@@ -9,11 +9,19 @@ pub(super) struct Gap {
     /// It was after them, or before.
     after: bool,
     look: Option<Elem>,
+    /// It is there again, beside what is being written.
+    back: bool,
+    /// Where what is being written begins.
+    first: Option<u32>,
 }
 impl Gap {
     /// Whether it comes back before `s`, that is written there. A sign needs none, nor another space.
     pub(super) fn returns_before(&self, s: &str) -> bool {
         !self.after && s.chars().next().is_some_and(|c| !c.is_whitespace() && !closes(c))
+    }
+    /// The same after what was being written has been corrected, with the cursor now in another place.
+    pub(super) fn moved(&self, from: TextPos, at: TextPos) -> Option<Box<Self>> {
+        (self.at == from && at.p == from.p).then(|| Box::new(Gap { at, first: self.first.map(|i| i.min(at.i)), ..self.clone() }))
     }
     /// The look of what is written at the start of a paragraph: with no letter before it, it had that of the space.
     pub(super) fn look_at(&self, at: u32) -> Look {
@@ -122,6 +130,12 @@ impl Editor {
         b.i = t.get(..b.i as usize)?.trim_end_matches(' ').len() as u32;
         (a.i < b.i && self.ranges_of(sel).is_none() && self.whole_words((a, b))).then_some((a, b))
     }
+    /// What `s` goes over when it is written on a selection: not the space after some words, if it was chosen with
+    /// them, unless it brings its own or is a sign.
+    pub fn words_under(&self, sel: Selection, s: &str) -> Selection {
+        let apart = !s.ends_with(char::is_whitespace) && !s.starts_with(|c: char| closes(c) || c.is_whitespace()) && !s.is_empty();
+        self.words_of(sel).filter(|w| apart && w.1.i + 1 == self.normalized(sel).1.i).unwrap_or(sel)
+    }
     /// Some words with the space that would be left over without them, if there is one: the one after them
     /// or, at the end or before a sign, the one before.
     fn with_gap(&self, sel: Selection) -> Selection {
@@ -165,9 +179,12 @@ impl Editor {
     }
     /// Does `f` with some words and the space that is left over or, if that space cannot be touched, only with them.
     fn without_gap(&mut self, sel: Selection, f: impl Fn(&mut Self, Selection) -> R<Selection>) -> R<Selection> {
-        let ((a, b), gap) = (self.normalized(sel), self.with_gap(sel));
-        if gap == (a, b) {
-            return f(self, sel);
+        let whole = self.normalized(sel);
+        let ((mut a, mut b), mut gap) = (whole, self.with_gap(sel));
+        if gap == whole {
+            // The space may be chosen too, as Ctrl+Shift+Right does.
+            let Some(words) = self.words_of(sel).filter(|w| w.1.i + 1 == b.i && self.with_gap(*w) == whole) else { return f(self, sel) };
+            ((a, b), gap) = (words, whole);
         }
         let after = gap.1 != b;
         let space = if after { (b, gap.1) } else { (gap.0, a) };
@@ -181,7 +198,7 @@ impl Editor {
             self.as_one(|e| {
                 if after {
                     e.delete(space)?;
-                    return f(e, sel);
+                    return f(e, (a, b));
                 }
                 let end = f(e, sel)?.1;
                 let was = e.len(a.p);
@@ -195,14 +212,63 @@ impl Editor {
             Err(_) => return f(self, sel),
         };
         if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark && r.0 == r.1) {
-            u.gap = Some(Box::new(Gap { at: r.1, after, look }));
+            u.gap = Some(Box::new(Gap { at: r.1, after, look, back: false, first: None }));
         }
         Ok(r)
     }
     /// The space that comes back if something is written at a place: the last thing done was to take away
     /// the words that were there, and the cursor has not moved since.
     pub(super) fn gap_at(&self, sel: Selection) -> Option<Box<Gap>> {
+        self.last_gap(sel).filter(|g| !g.back)
+    }
+    pub(super) fn last_gap(&self, sel: Selection) -> Option<Box<Gap>> {
         self.done.last()?.gap.clone().filter(|g| sel == (g.at, g.at) && g.at.i <= self.len(g.at.p))
+    }
+    /// The same when it has come back, with what is being written next to it.
+    pub(super) fn gap_back(&self, sel: Selection) -> Option<Box<Gap>> {
+        self.last_gap(sel).filter(|g| g.back)
+    }
+    /// The space that came back after what is being written, if `s` ends in another one: only one is left.
+    pub(super) fn space_over(&self, g: &Gap, s: &str) -> Option<Selection> {
+        let next = TextPos { i: g.at.i + 1, ..g.at };
+        (g.after && s.ends_with([' ', '\t', '\n']) && self.logical(g.at.p).get(g.at.i as usize..next.i as usize) == Some(" ")).then_some((g.at, next))
+    }
+    /// What was being written goes on up to `at`, in the last step. Without `back`, a typed space is there instead.
+    pub(super) fn gap_goes_on(&mut self, g: Gap, at: TextPos, back: bool) {
+        self.gap_left(Gap { at, back, ..g });
+    }
+    /// How it is in the last step. Where the cursor stays.
+    pub(super) fn gap_left(&mut self, g: Gap) -> Selection {
+        let at = g.at;
+        if let Some(u) = self.done.last_mut() {
+            u.gap = Some(Box::new(g));
+        }
+        (at, at)
+    }
+    /// Going back from `s` to `to` in what is being written where some words were: what is deleted, for there to be
+    /// one space, and how the gap is then.
+    pub(super) fn gap_going_back(&self, s: TextPos, to: TextPos) -> Option<(Selection, Gap)> {
+        let g = *self.last_gap((s, s))?;
+        let first = g.first?;
+        if to.p != s.p || to.i < first {
+            return None;
+        }
+        let t = self.logical(s.p);
+        let is = |i: u32| t.get(i as usize..i as usize + 1) == Some(" ");
+        let left = to.i > first;
+        if !g.after {
+            let from = TextPos { i: if left { to.i } else { first.checked_sub(1).filter(|i| is(*i))? }, ..to };
+            return Some(((from, s), Gap { at: from, back: left, first: Some(first).filter(|_| left), ..g }));
+        }
+        let back = left && !t.get(..to.i as usize)?.ends_with(char::is_whitespace);
+        let sel = match (g.back, back) {
+            (true, false) if is(s.i) => (to, TextPos { i: s.i + 1, ..s }),
+            // The one that was typed instead stays, after the cursor.
+            (false, true) if is(to.i) => (TextPos { i: to.i + 1, ..to }, s),
+            (a, b) if a == b => (to, s),
+            _ => return None,
+        };
+        Some((sel, Gap { at: to, back, first: Some(first).filter(|_| left), ..g }))
     }
     /// The cursor has been taken somewhere: what is written next has nothing to do with the last change.
     pub fn cursor_left(&mut self) {
@@ -224,10 +290,13 @@ impl Editor {
     pub(super) fn gap_filled(&mut self, g: Gap, s: &str, mark: u64, at: TextPos, typed: bool) {
         // A space alone does not take its place: the word may come next.
         let waits = g.after && s.chars().all(char::is_whitespace);
+        let back = if g.after { g.returns_after(s) } else { g.returns_before(s) };
+        let first = g.first.or(Some(at.i - s.len().min(at.i as usize) as u32));
         let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) else { return };
-        if waits {
-            u.gap = Some(Box::new(Gap { at, ..g }));
-        } else if typed {
+        if waits || back && at.p == g.at.p && !s.contains('\n') {
+            u.gap = Some(Box::new(Gap { at, back, first, ..g }));
+        }
+        if !waits && typed {
             // The next letters are undone with this one.
             self.first_words = u.id;
         }
@@ -236,9 +305,18 @@ impl Editor {
     pub fn paste_in_gap(&mut self, sel: Selection, f: impl FnOnce(&mut Self) -> R<Selection>) -> R<Selection> {
         let Some(g) = self.gap_at(sel) else { return f(self) };
         let bare = |c: Option<char>| c.is_some_and(|c| !c.is_whitespace());
-        self.as_one(|e| {
+        let mut first = None;
+        let r = self.as_one(|e| {
             let r = f(e)?;
             let (from, mut end) = (g.at, r.1);
+            // A note is written elsewhere, and its number is here.
+            if end.p != from.p && e.logical(from.p).get(from.i as usize..).is_some_and(|t| t.starts_with('\u{1}')) {
+                let next = TextPos { i: from.i + 1, ..from };
+                if g.after && matches!(e.left_beside(next), (_, a) if bare(a)) {
+                    e.step(r, false, |e| e.put_gap(next, &g).map(|_| r))?;
+                }
+                return Ok(r);
+            }
             // Of what only floats nothing is seen in the text.
             if !e.exists(from) || !e.exists(end) || end == from || e.past_floats(from, 1) == end {
                 return Ok(r);
@@ -246,13 +324,19 @@ impl Editor {
             if g.after {
                 if matches!(e.left_beside(end), (b, a) if bare(b) && bare(a)) {
                     e.step((end, end), false, |e| e.put_gap(end, &g).map(|_| (end, end)))?;
+                    first = Some(from.i);
                 }
             } else if matches!(e.left_beside(from), (b, a) if bare(b) && bare(a) && !a.is_some_and(closes)) {
                 e.step((from, from), false, |e| e.put_gap(from, &g).map(|_| (from, from)))?;
                 end.i += (end.p == from.p) as u32;
+                first = Some(from.i + 1);
             }
             Ok((end, end))
-        })
+        })?;
+        if let (Some(_), Some(u)) = (first.filter(|_| r.1.p == g.at.p), self.done.last_mut()) {
+            u.gap = Some(Box::new(Gap { at: r.1, back: true, first: g.first.or(first), ..*g }));
+        }
+        Ok(r)
     }
     /// What is cut of a word goes without what floats anchored in it, that stays: see `around_floats`.
     pub fn copy_to_cut(&self, sel: Selection) -> Option<Clip> {

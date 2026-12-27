@@ -22,7 +22,7 @@ fn page(o: Vec<RunContent>, cell: bool) -> Page {
     if cell {
         let c = Cell { columns: 1, union: UnionV::No, blocks: b, background: None, borders: Default::default(), margin: [0.; 4], vertical: Vertical::Top, width: Some(400.), turn: 0 };
         let row = Row { cells: vec![c], ..Default::default() };
-        b = vec![Block::Table(Table { grid: vec![400.], rows: vec![row], align: Align::Left, indent: 0., width: TableWidth::Points(400.), fixed_layout: true, space: [0.; 2], float: None })];
+        b = vec![Block::Table(Table { grid: vec![400.], rows: vec![row], align: Align::Left, indent: 0., width: TableWidth::Points(400.), fixed_layout: true, space: [0.; 2], float: None, web: None })];
     }
     let d = Document { sections: vec![Section { width: 440., height: 2000., margin: [20.; 4], blocks: b, ..Default::default() }], default_tab: 36., ..Default::default() };
     layout(&d, &mut render::Fonts::default()).remove(0)

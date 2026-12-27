@@ -243,7 +243,8 @@ pub fn give_back(said: &str, k: &str, c: &mut HeaderSet) {
             "e" if c.even_pages == c.normal => c.even_pages = None,
             "1" if c.first_line == c.normal => c.first_line = None,
             "n" if empty(&c.normal) => c.normal = None,
-            "0" if empty(&c.first_line) => c.first_line = Some(vec![]),
+            // Without a first page of its own there is none to leave empty.
+            "0" if c.first_line.is_some() && empty(&c.first_line) => c.first_line = Some(vec![]),
             _ => {}
         }
     }

@@ -405,6 +405,55 @@ fn a_new_header_is_not_for_a_first_page_with_its_own_style() {
     }
 }
 
+/// A section after a cover with a style of its own has no cover: its header and its footer are written for all of its
+/// pages, those of the first section stay as they were, and without the break it is all as before.
+#[test]
+fn a_new_section_after_a_first_page_with_its_own_style() {
+    use document::edit::{header_text::Pages, TextPos};
+    let masters = r#"<style:master-page style:name="First_20_Page" style:display-name="First Page" style:page-layout-name="pm1" style:next-style-name="Standard"/><style:master-page style:name="Standard" style:page-layout-name="pm1"><style:footer><text:p>foot</text:p></style:footer></style:master-page>"#;
+    let autos = r#"<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Standard" style:master-page-name="First_20_Page"/>"#;
+    let b = odt("", autos, r#"<text:p text:style-name="P1">cover</text:p><text:p>rest</text:p>"#, masters);
+    let read = |e: &mut Editor| from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    let seen = |odt: &[u8]| {
+        let e = Editor::new(to_docx(odt).unwrap().bytes).unwrap();
+        let of = |k: usize, footer: bool, p: Pages| e.story_start(k, footer, p).map_or(String::new(), |p| e.text_before(TextPos { i: e.len(p.p), ..p }));
+        e.doc.sections.iter().enumerate().map(|(k, s)| (s.title_page, [false, true].map(|f| if s.title_page { [of(k, f, Pages::First), of(k, f, Pages::Usual)].join("/") } else { of(k, f, Pages::Usual) }))).collect::<Vec<_>>()
+    };
+    let is = |title: bool, h: &str, f: &str| (title, [h.to_string(), f.to_string()]);
+    let mut e = Editor::new(to_docx(&b).unwrap().bytes).unwrap();
+    let was = seen(&read(&mut e));
+    assert_eq!(was, [is(true, "/", "/foot")]);
+    for own in [false, true] {
+        let mut e = Editor::new(to_docx(&b).unwrap().bytes).unwrap();
+        let end = e.end_of(e.start().p);
+        let at = e.section_break((end, end)).unwrap();
+        let at = e.write(at, "two", &[]).unwrap();
+        if own {
+            e.follow_previous(1, false, Pages::Usual, false).unwrap();
+            let h = e.story_start(1, false, Pages::Usual).unwrap();
+            e.write((h, h), "head", &[]).unwrap();
+        }
+        let odt = read(&mut e);
+        assert_eq!(seen(&odt), [was[0].clone(), is(false, if own { "head" } else { "" }, "foot")], "{own}");
+        let x = part(&odt, "styles.xml");
+        assert!(x.contains("style:next-style-name=\"Standard\"") && !x.contains("-first>"), "{x}");
+        // Saved once more.
+        let mut again = Editor::new(to_docx(&odt).unwrap().bytes).unwrap();
+        assert_eq!(seen(&read(&mut again)), seen(&odt));
+        // The break goes.
+        e.delete((end, TextPos { i: 0, ..at.1 })).unwrap();
+        let odt = read(&mut e);
+        assert_eq!(seen(&odt), [is(true, if own { "/head" } else { "/" }, "/foot")]);
+        // With another header its page is not the one that there was.
+        assert!(own || part(&odt, "styles.xml").contains("style:next-style-name=\"Standard\""));
+    }
+    // The first page is no longer apart.
+    let mut e = Editor::new(to_docx(&b).unwrap().bytes).unwrap();
+    let at = e.start();
+    e.title_page((at, at), false).unwrap();
+    assert_eq!(seen(&read(&mut e)), [is(false, "", "foot")]);
+}
+
 /// Word has only a colour behind a paragraph: that of the middle, with the gradient beside it.
 #[test]
 fn the_gradient_of_a_paragraph_round_trips() {

@@ -7,7 +7,7 @@ fn deleted(t: &Run) -> bool {
     t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted)
 }
 /// What a field shows now, in the language of its text.
-fn field(c: &fields::Field, t: &Run, data: &fields::FieldData) -> String {
+pub(crate) fn field(c: &fields::Field, t: &Run, data: &fields::FieldData) -> String {
     c.value(data, &lang::name(t.prop.lang).unwrap_or_else(ooxml::text_language))
 }
 /// Writes the document as text, and takes note of what is left out.
@@ -115,7 +115,9 @@ pub fn text(d: &Document) -> (String, Vec<String>) {
 /// With what no page nor text has a place for.
 fn losses(d: &Document, mut lost: Lost) -> Vec<String> {
     lost.layout = d.sections.iter().any(|s| s.headers.iter().chain(&s.footers).flatten().any(|b| b.iter().any(carried::has_content)));
-    lost.notes = !d.comments.is_empty();
+    lost.layout |= d.sections.iter().any(|s| s.columns > 1);
+    all_paragraphs(d, &mut |p| lost.layout |= p.chunks.iter().any(|c| matches!(c.content, RunContent::PageBreak | RunContent::ColumnBreak | RunContent::PageNum | RunContent::PageCount)));
+    lost.notes = !d.comments.is_empty() || !d.notes.is_empty();
     lost.warnings(false, d.has_hidden_sections())
 }
 

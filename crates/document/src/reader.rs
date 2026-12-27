@@ -1627,6 +1627,7 @@ impl DocReader<'_> {
             space: ["above", "below"].map(|k| twips(tp, k).unwrap_or(0.).clamp(0., 1000.)),
             // Before Word 2013 the place is that of the letters of the first cell.
             float: crate::typography::table_float(tp, if self.indent_of_text { margin[3] } else { 0. }).map(Box::new),
+            web: tp.attr("html").map(Into::into),
         })
     }
 

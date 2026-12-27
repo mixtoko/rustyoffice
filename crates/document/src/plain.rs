@@ -183,7 +183,10 @@ enum Kind {
     Code(String),
     /// A line of source kept as it is.
     Raw,
-    Rule,
+    /// With what its tag says of its look.
+    Rule(String),
+    /// The title of the table that goes after it or, with `true`, before it.
+    Caption(bool),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Item {
@@ -221,11 +224,33 @@ enum Node {
     Table(Vec<Vec<Cell>>, u8, Option<crate::html::HtmlFloat>, Lines),
 }
 /// The lines of a table of a document.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct Lines {
     drawn: bool,
     /// They are not those that it was opened with.
     other: bool,
+    /// What the page it came from said (`Told`).
+    web: Option<std::sync::Arc<str>>,
+}
+/// What the tag of a table says of its lines, and what goes in it before its first row. It goes with the table, and
+/// back to the page: another one that looks like it does not take it.
+pub(crate) struct Told<'a> {
+    /// It was opened with lines.
+    pub drawn: bool,
+    /// The attributes, as they are written.
+    lines: &'a str,
+    head: &'a str,
+}
+impl Told<'_> {
+    pub fn of(s: &str) -> Told<'_> {
+        let (drawn, s) = s.strip_prefix('-').map_or((true, s), |s| (false, s));
+        // There is none inside of an attribute that is written here.
+        let (lines, head) = s.split_once('>').unwrap_or((s, ""));
+        Told { drawn, lines, head }
+    }
+    fn write(&self) -> String {
+        format!("{}{}>{}", if self.drawn { "" } else { "-" }, self.lines, self.head)
+    }
 }
 
 // ---------- To DOCX ----------
@@ -241,6 +266,8 @@ const STYLES: &str = concat!(
     r#"<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="BFBFBF"/></w:pBdr></w:pPr><w:rPr><w:color w:val="595959"/></w:rPr></w:style>"#,
     r#"<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="40"/></w:pPr></w:style>"#,
     r#"<w:style w:type="paragraph" w:styleId="HorizontalRule"><w:name w:val="Horizontal Rule"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="A6A6A6"/></w:pBdr><w:spacing w:before="120" w:after="240"/></w:pPr></w:style>"#,
+    r#"<w:style w:type="paragraph" w:styleId="TableCaption"><w:name w:val="Table Caption"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:after="60"/><w:jc w:val="center"/></w:pPr></w:style>"#,
+    r#"<w:style w:type="paragraph" w:styleId="TableCaptionBelow"><w:name w:val="Table Caption Below"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:spacing w:before="60"/><w:jc w:val="center"/></w:pPr></w:style>"#,
     r#"<w:style w:type="paragraph" w:styleId="SourceCode"><w:name w:val="Source Code"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:rFonts w:ascii="Liberation Mono" w:hAnsi="Liberation Mono" w:cs="Liberation Mono"/><w:noProof/><w:sz w:val="19"/></w:rPr></w:style>"#,
     r#"<w:style w:type="paragraph" w:styleId="SourceMarkup"><w:name w:val="Source Markup"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:rFonts w:ascii="Liberation Mono" w:hAnsi="Liberation Mono" w:cs="Liberation Mono"/><w:noProof/><w:color w:val="7A7A7B"/><w:sz w:val="18"/></w:rPr></w:style>"#,
     r#"<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style>"#,
@@ -300,6 +327,8 @@ struct Docx {
     links: Vec<String>,
     /// Languages of the code, each with its style.
     languages: Vec<String>,
+    /// What the tags of the lines across say of their look, each with its style.
+    rules: Vec<String>,
     /// Lists seen: id → (ordered, first number) of each level.
     lists: BTreeMap<u32, [(bool, u32); 9]>,
     pictures: Vec<Picture>,
@@ -413,7 +442,14 @@ impl Docx {
                 format!("SourceCode-{}", escape(l))
             }
             Kind::Raw => "SourceMarkup".into(),
-            Kind::Rule => "HorizontalRule".into(),
+            Kind::Rule(l) if l.is_empty() => "HorizontalRule".into(),
+            Kind::Rule(l) => {
+                if !self.rules.contains(l) {
+                    self.rules.push(l.clone());
+                }
+                format!("HorizontalRule-{}", escape(l))
+            }
+            Kind::Caption(below) => if *below { "TableCaptionBelow" } else { "TableCaption" }.into(),
             Kind::Normal if p.item.is_some() || p.inside > 0 => "ListParagraph".into(),
             Kind::Normal if p.quote > 0 => "Quote".into(),
             Kind::Normal => String::new(),
@@ -435,7 +471,9 @@ impl Docx {
             let left = if p.item.is_some() { String::new() } else { format!(" w:left=\"{}\"", inside.max(quote)) };
             let _ = write!(x, "<w:ind{left} w:right=\"{quote}\"/>");
         }
-        if let Some(a) = jc(p.align) {
+        // Those of a title are in the middle by their style.
+        let title = matches!(p.kind, Kind::Caption(_));
+        if let Some(a) = jc(p.align).or(title.then_some("left")).filter(|a| !title || *a != "center") {
             let _ = write!(x, "<w:jc w:val=\"{a}\"/>");
         }
         self.body.push_str("<w:p>");
@@ -445,7 +483,7 @@ impl Docx {
         self.runs(&p.runs, false, &Letters::usual(&p.kind, style == "Quote"));
         self.body.push_str("</w:p>");
     }
-    fn table(&mut self, rows: &[Vec<Cell>], quote: u8, float: Option<crate::html::HtmlFloat>) {
+    fn table(&mut self, rows: &[Vec<Cell>], quote: u8, float: Option<crate::html::HtmlFloat>, web: Option<&str>) {
         // Cells that go on from the row above: column → rows left and columns it takes.
         let mut open: BTreeMap<usize, (usize, usize)> = BTreeMap::new();
         // First, where each one starts, to know how many columns there are.
@@ -489,7 +527,13 @@ impl Docx {
         let total = grid.iter().filter_map(|l| l.last()).map(|c| c.0 + c.2).max().unwrap_or(0).max(1);
         let columns = total.min(MAX_COLS * 4);
         let mut width = 9000 / columns;
-        self.body.push_str("<w:tbl><w:tblPr>");
+        let told = web.map_or(String::new(), |w| {
+            let mut o = String::new();
+            xml(&mut o, w);
+            let o = o.replace('"', "&quot;").replace('\t', "&#9;").replace('\n', "&#10;").replace('\r', "&#13;");
+            format!(" xmlns:ro=\"{}\" ro:html=\"{o}\"", ooxml::chart::ODF_URI)
+        });
+        let _ = write!(self.body, "<w:tbl><w:tblPr{told}>");
         if let Some(f) = float {
             let mut longest = vec![0; columns];
             for (k, c, _) in grid.iter().flatten().filter(|c| c.2 == 1) {
@@ -498,14 +542,18 @@ impl Docx {
                 }
             }
             width = ((f.wide(480., longest.into_iter()) * 20.) as usize / columns).max(1);
-            let _ = write!(self.body, "{}<w:tblW w:w=\"{}\" w:type=\"dxa\"/><w:tblBorders>", f.place(), width * columns);
+            let _ = write!(self.body, "{}<w:tblW w:w=\"{}\" w:type=\"dxa\"/>", f.place(), width * columns);
         } else {
-            self.body.push_str("<w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>");
+            self.body.push_str("<w:tblW w:w=\"5000\" w:type=\"pct\"/>");
         }
-        for s in ["top", "left", "bottom", "right", "insideH", "insideV"] {
-            let _ = write!(self.body, "<w:{s} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"A6A6A6\"/>");
+        if web.is_none_or(|w| Told::of(w).drawn) {
+            self.body.push_str("<w:tblBorders>");
+            for s in ["top", "left", "bottom", "right", "insideH", "insideV"] {
+                let _ = write!(self.body, "<w:{s} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"A6A6A6\"/>");
+            }
+            self.body.push_str("</w:tblBorders>");
         }
-        self.body.push_str("</w:tblBorders></w:tblPr><w:tblGrid>");
+        self.body.push_str("</w:tblPr><w:tblGrid>");
         for _ in 0..total {
             let _ = write!(self.body, "<w:gridCol w:w=\"{width}\"/>");
         }
@@ -568,6 +616,9 @@ fn package(d: Docx, defaults: &str) -> Result<Vec<u8>, String> {
     for l in &d.languages {
         let l = escape(l);
         let _ = write!(styles, "<w:style w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"SourceCode-{l}\"><w:name w:val=\"Source Code {l}\"/><w:basedOn w:val=\"SourceCode\"/></w:style>");
+    }
+    for (i, l) in d.rules.iter().enumerate() {
+        let _ = write!(styles, "<w:style w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"HorizontalRule-{}\"><w:name w:val=\"Horizontal Rule {}\"/><w:basedOn w:val=\"HorizontalRule\"/></w:style>", escape(l), i + 1);
     }
     styles.push_str("</w:styles>");
     let mut rels = format!("{X}<Relationships xmlns=\"{P}/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId2\" Type=\"{REL}/numbering\" Target=\"numbering.xml\"/><Relationship Id=\"rId3\" Type=\"{REL}/settings\" Target=\"settings.xml\"/>");
@@ -669,7 +720,7 @@ pub fn to_docx(b: &[u8], f: Format) -> Result<(Vec<u8>, Vec<String>), String> {
             for n in &nodes {
                 match n {
                     Node::Para(p) => d.para(p),
-                    Node::Table(t, quote, float, _) => d.table(t, *quote, *float),
+                    Node::Table(t, quote, float, lines) => d.table(t, *quote, *float, lines.web.as_deref()),
                 }
             }
             defaults("Calibri", 22, "<w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/>")
@@ -755,7 +806,8 @@ impl Reader<'_> {
                     continue;
                 }
                 RunContent::Gone(_) => continue,
-                RunContent::PageNum | RunContent::PageCount | RunContent::Field(_) => {
+                RunContent::Field(x) => crate::export::field(x, t, &self.d.field_data),
+                RunContent::PageNum | RunContent::PageCount => {
                     self.lost.layout = true;
                     continue;
                 }
@@ -825,7 +877,8 @@ impl Reader<'_> {
         let kind = match p.prop.outline {
             _ if lang.is_some() && mono(&p.end) => Kind::Code(lang.and_then(|l| l.strip_prefix('-')).unwrap_or("").into()),
             _ if p.prop.style == "SourceMarkup" => Kind::Raw,
-            _ if p.prop.style == "HorizontalRule" && p.chunks.is_empty() || crate::unsaid::is_rule(p) => Kind::Rule,
+            _ if p.prop.style.starts_with("HorizontalRule") && p.chunks.is_empty() || crate::unsaid::is_rule(p) => Kind::Rule(p.prop.style.strip_prefix("HorizontalRule-").unwrap_or("").into()),
+            None if p.prop.style.starts_with("TableCaption") && self.f == Format::Html => Kind::Caption(p.prop.style == "TableCaptionBelow"),
             Some(n) if n < 6 => Kind::Heading(n + 1),
             _ => Kind::Normal,
         };
@@ -931,7 +984,7 @@ impl Reader<'_> {
             out.push(line);
         }
         self.lost.format |= t.float.is_some() && self.f != Format::Html;
-        Node::Table(out, quote, t.float.as_ref().and_then(|f| f.side(t.grid.iter().sum())), Lines { drawn: crate::unsaid::has_lines(t), other: self.d.of_page && crate::unsaid::has_other_lines(t) })
+        Node::Table(out, quote, t.float.as_ref().and_then(|f| f.side(t.grid.iter().sum())), Lines { drawn: crate::unsaid::has_lines(t), other: self.d.of_page && crate::unsaid::has_other_lines(t), web: t.web.clone().filter(|_| self.f == Format::Html) })
     }
 }
 
@@ -958,7 +1011,7 @@ pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str
     }
     r.lost.notes |= !d.comments.is_empty();
     if !d.notes.is_empty() {
-        nodes.push(Node::Para(Para { kind: if f == Format::Text { Kind::Normal } else { Kind::Rule }, ..Default::default() }));
+        nodes.push(Node::Para(Para { kind: if f == Format::Text { Kind::Normal } else { Kind::Rule(String::new()) }, ..Default::default() }));
         for n in &d.notes {
             let at = nodes.len();
             r.blocks(&n.blocks, &mut nodes);

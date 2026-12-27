@@ -205,7 +205,7 @@ impl App {
                     vec![op("Responder…", "", Action::Writer(Extra::Reply(i))), op("Editar…", "", Action::Writer(Extra::EditComment(i))), op(if resolved { "Reabrir" } else { "Resolver" }, "", Action::Writer(Extra::Resolve(i))), rule(), op("Eliminar", "", Action::Writer(Extra::DeleteComment(i)))],
                 );
             }
-            Extra::Note(end) => self.edit_word(|e, s| e.insert_note(s, end)),
+            Extra::Note(end) => self.edit_word(|e, s| e.paste_in_gap(s, |e| e.insert_note(s, end))),
             Extra::TextField(c) => {
                 self.as_printed();
                 let (page_idx, total) = match self.view() {
@@ -217,7 +217,7 @@ impl App {
                     return None;
                 }
                 let c = [NewField::Page, NewField::Pages, NewField::Date][c as usize % 3];
-                self.edit_word(|e, s| e.insert_field(s, c, page_idx, total));
+                self.edit_word(|e, s| e.paste_in_gap(s, |e| e.insert_field(s, c, page_idx, total)));
             }
             Extra::DifferentFirst => self.different_first(),
             Extra::LinkPrevious => self.follow_previous(),

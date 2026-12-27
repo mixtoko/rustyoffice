@@ -89,6 +89,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- RustyWriter: a comment added right after typing, with the cursor after a space or a full stop, goes on the word before.
+- RustyWriter: the title of a table of a web page (its caption) is no longer lost: it is a paragraph above the table, or below it, and the title again when the page is saved.
+- RustyWriter: a horizontal line of a web page keeps its thickness, its width and its colour when it is saved.
+- RustyWriter: a document with page breaks, columns or notes saved as a web page says the first time that they are not kept, and not the second; and a date in it is not left out from the second time on.
 - RustyCalc: nothing that is pasted stays hidden under a merged cell that was there: it comes apart if it covers something of what arrives.
 - RustyCalc: "1 234,50 €" with a hard space, "−12,5" with the minus sign of printers and dates with parts of a second are pasted as numbers and dates, and not as texts. A time can be typed with parts of a second too.
 - RustyCalc: the total of a column of hours in a table goes beyond a day: 28:30 and not 4:30.
@@ -96,11 +100,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: columns of an ODS saved by an earlier version also widen for the date or the amount that is typed, if nobody had resized them.
 - RustyWriter, RustyImpress and RustyDraw: typing over a link that is selected keeps the whole new text in the link, and not only its first letter.
 - RustyWriter: typing or pasting right after deleting or cutting a word puts back the space that went with it, so "one two three" with another word instead of "two" is no longer "onenew three". A word with its full stop has its spaces too.
+  So it is if the space was selected with the word, as Ctrl+Shift+Right does, or if what comes there is a date, a note or an equation. Typing a space after the new word leaves one and not two, and so does deleting it
+  letter by letter.
 - RustyWriter: a word with a text box anchored in it is cut and pasted without a second box.
 - RustyWriter: Ctrl+Backspace after a footnote takes the word before it and not the note.
 - RustyWriter: a web page only warns of what it loses if it loses something: not for a horizontal line, a quote, code, a comment or a form, nor each time that the same file is saved.
-- RustyWriter: a web page that is saved again keeps the lines of its tables.
-- RustyWriter: in an ODT whose cover has its own page style, a new header or footer in the other pages is not on the cover, as in a DOCX.
+- RustyWriter: a web page that is saved again keeps the lines of its tables. Each one has its own, also after adding or deleting a table or a column, and one left with no lines has none when it is opened again.
+- RustyWriter: in an ODT whose cover has its own page style, a new header or footer in the other pages is not on the cover, as in a DOCX. Nor does a new section leave the header and the footer of its first page empty.
 - RustyWriter: Find a Command knows "insert date", "double column", "read mode", "remove link", "duplicate" and other names.
 - **RustyCalc: a postcode or an account that is a text in Excel is pasted as a text**: 08001 lost its zero, and an account of 20 figures its last ones. So it is with what LibreOffice and Google Sheets say of their
   cells. A pasted number of more than 15 figures that nobody says what it is stays as a text, with all of them.
