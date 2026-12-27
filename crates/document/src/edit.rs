@@ -1340,7 +1340,8 @@ fn isolate(a: &mut Tree, p: &mut Elem, f: &mut Vec<Font>, i: u32) {
         let r = c.len() - 1;
         let Some(e) = p.at_path_mut(&c[..r]) else { return };
         let n = cut(a, e, &c[r..], m);
-        let new = n.elems().find(|e| e.is("t")).map_or(0, |e| e.id);
+        // What is struck out has its own name.
+        let new = n.elems().find(|e| e.is("t") || e.is("delText")).map_or(0, |e| e.id);
         f[k].len = b as u32;
         f.insert(k + 1, Font { id: new, len: t.len - b as u32, text: true, form: t.form, deleted: t.deleted });
         insert_after(p, &c[..r], n);
