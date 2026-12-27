@@ -245,6 +245,13 @@ pub(crate) fn line(ln: Option<&Node>, theme: &Theme, thickness: f32, color: Opti
     Some(Line { thickness, color, alpha: alpha as f32, dash, own_dash: ln.and_then(ooxml::dash::own), cap, join: LineJoin::of_shape(ln, styled), heads: [head("headEnd"), head("tailEnd")] })
 }
 
+/// A shape that is not in a text, such as one over the cells of a sheet, from its `spPr`. `color`: that of its
+/// fill and that of its line, if it does not say them; `styled`, whether a style gives it its line.
+pub fn alone(sp: &Node, theme: &Theme, color: (Option<Color>, Option<Color>), thickness: f32, styled: bool) -> Art {
+    let line = line(sp.child("ln"), theme, thickness, color.1, styled);
+    art(sp, theme, fill(sp, theme, color.0, |_| None), line, None, Letters::default())
+}
+
 /// The degrees an `spPr` is turned, clockwise, and how it is mirrored.
 pub(crate) fn placed(sp: Option<&Node>) -> (f32, (bool, bool)) {
     let xf = sp.and_then(|s| s.child("xfrm"));

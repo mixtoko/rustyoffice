@@ -282,13 +282,30 @@ fn with_map(t: &Theme, m: Option<&Node>) -> Theme {
     r
 }
 
-fn color(t: &Theme, n: &Node, ph: Option<u32>) -> Option<Color> {
+pub(crate) fn color(t: &Theme, n: &Node, ph: Option<u32>) -> Option<Color> {
     // The one a style is asked for, as it is.
     if let Some(p) = ph.filter(|_| n.child("schemeClr").is_some_and(|s| s.attr("val") == Some("phClr") && s.children.is_empty())) {
         return Some(Color::from_rgb(p));
     }
     // It keeps being one of the theme.
     t.color_alpha(n, ph.map(plain)).map(|(c, a)| Color { rgb: c | from_dml(n).unwrap_or(0), alpha: a as f32, auto: false })
+}
+
+/// An `a:gradFill`.
+pub(crate) fn gradient(f: &Node, t: &Theme, ph: Option<u32>) -> Option<Gradient> {
+    let mut stops: Vec<(f32, Color)> = f.child("gsLst").into_iter().flat_map(|l| l.all_items("gs")).take(50).filter_map(|g| Some(((g.num::<f32>("pos").unwrap_or(0.) / 100_000.).clamp(0., 1.), color(t, g, ph)?))).collect();
+    stops.light_sort_by(|a, b| a.0.total_cmp(&b.0));
+    if stops.is_empty() {
+        return None;
+    }
+    let radial = f.child("path").is_some();
+    let angle = num::<f32>(f.child("lin"), "ang").unwrap_or(0.) / 60_000.;
+    let to = f.path(&["path", "fillToRect"]);
+    let at = |a: &str, b: &str| {
+        let v = |k| num::<f32>(to, k).unwrap_or(0.) / 100_000.;
+        ((v(a) + 1. - v(b)) / 2.).clamp(0., 1.)
+    };
+    Some(Gradient { stops, angle, radial, square: f.child("path").and_then(|p| p.attr("path")).is_some_and(|p| p != "circle"), stays: false, center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
 }
 
 fn num<T: std::str::FromStr>(n: Option<&Node>, k: &str) -> Option<T> {
@@ -439,19 +456,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             "grpFill" => self.group_fill.clone().unwrap_or(Fill::Nothing),
             "solidFill" => Fill::Solid(color(&c.theme, f, ph)?),
             "gradFill" => {
-                let mut stops: Vec<(f32, Color)> = f.child("gsLst").into_iter().flat_map(|l| l.all_items("gs")).take(50).filter_map(|g| Some(((g.num::<f32>("pos").unwrap_or(0.) / 100_000.).clamp(0., 1.), color(&c.theme, g, ph)?))).collect();
-                stops.light_sort_by(|a, b| a.0.total_cmp(&b.0));
-                if stops.is_empty() {
-                    return None;
-                }
-                let radial = f.child("path").is_some();
-                let angle = num::<f32>(f.child("lin"), "ang").unwrap_or(0.) / 60_000.;
-                let to = f.path(&["path", "fillToRect"]);
-                let at = |a: &str, b: &str| {
-                    let v = |k| num::<f32>(to, k).unwrap_or(0.) / 100_000.;
-                    ((v(a) + 1. - v(b)) / 2.).clamp(0., 1.)
-                };
-                Fill::Gradient(Gradient { stops, angle, radial, square: f.child("path").and_then(|p| p.attr("path")).is_some_and(|p| p != "circle"), stays: false, center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
+                Fill::Gradient(gradient(f, &c.theme, ph)?)
             }
             "blipFill" => {
                 let mut m = f.child("blip").and_then(|b| self.blip(rels, b, b.rel("embed")?))?;

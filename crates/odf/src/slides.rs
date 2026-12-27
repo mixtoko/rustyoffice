@@ -22,6 +22,7 @@ mod groups;
 pub(crate) use groups::mirrored_turn;
 mod guides;
 mod hatch;
+pub(crate) mod cell_fill;
 mod native;
 pub(crate) mod language;
 pub(crate) mod links;
