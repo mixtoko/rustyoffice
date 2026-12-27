@@ -179,7 +179,8 @@ programa.
             pasa un documento a PDF sin abrir la ventana
   --convert ARCHIVO SALIDA
             guarda un documento en el formato de la extensión de SALIDA (.odt,
-            .xlsx, .csv, .pdf…) sin abrir la ventana
+            .xlsx, .csv, .pdf…; .mp4, .webm o .gif de una presentación) sin
+            abrir la ventana
   --version muestra la versión
   --help    muestra esto
 
@@ -214,7 +215,8 @@ to its app: RustyWriter (text), RustyCalc (spreadsheets), RustyImpress
             convert a document to PDF without opening a window
   --convert FILE OUTPUT
             save a document in the format of OUTPUT's extension (.odt, .xlsx,
-            .csv, .pdf…) without opening a window
+            .csv, .pdf…; .mp4, .webm or .gif of a presentation) without opening
+            a window
   --version show the version
   --help    show this
 

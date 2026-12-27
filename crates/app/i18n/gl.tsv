@@ -5759,7 +5759,15 @@ Borrar las reglas de la hoja	Borrar as regras da folla
 Administrar reglas…	Administrar regras…
 Ahí no hay reglas de formato condicional	Aí non hai regras de formato condicional
 Formato automático…	Formato automático…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dos vídeos das diapositivas sae a súa primeira imaxe, quieta e sen son.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	Os vídeos das diapositivas móvense, medio minuto como moito.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	Os vídeos e sons das diapositivas van dentro. Os que agardan un clic comezan ao final da súa.
+el sistema no sabe descomprimirlo	o sistema non o sabe descomprimir
+falta GStreamer, que es lo que lee los vídeos	falta GStreamer, que é o que le os vídeos
+hay demasiados a la vez	hai demasiados á vez
+su archivo no se puede leer	non se pode ler o seu ficheiro
+su descodificador no responde	o seu descodificador non responde
+«{}», de la diapositiva {}, no se mueve: {}	«{}», da diapositiva {}, non se move: {}
+«{}», de la diapositiva {}, no se oye: {}	«{}», da diapositiva {}, non se oe: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	O ficheiro non cabe enteiro nunha folla: aquí só se ve unha parte
 Seguir en otras hojas	Seguir noutras follas
 Quedarse con lo que cabe	Quedar co que cabe

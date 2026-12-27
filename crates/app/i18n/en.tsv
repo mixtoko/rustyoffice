@@ -5825,7 +5825,15 @@ Borrar las reglas de la hoja	Clear Rules from Sheet
 Administrar reglas…	Manage Rules…
 Ahí no hay reglas de formato condicional	There are no conditional formatting rules there
 Formato automático…	AutoFormat…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	The videos in the slides come out as their first picture, still and without sound.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	The videos in the slides move, for half a minute at most.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	The videos and sounds in the slides are in it. Those that wait for a click start at the end of their slide.
+el sistema no sabe descomprimirlo	the system does not know how to decompress it
+falta GStreamer, que es lo que lee los vídeos	GStreamer, which reads the videos, is missing
+hay demasiados a la vez	there are too many at the same time
+su archivo no se puede leer	its file cannot be read
+su descodificador no responde	its decoder does not answer
+«{}», de la diapositiva {}, no se mueve: {}	“{}”, on slide {}, does not move: {}
+«{}», de la diapositiva {}, no se oye: {}	“{}”, on slide {}, is not heard: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	The whole file does not fit in a sheet: only a part of it is seen here
 Seguir en otras hojas	Go On in Other Sheets
 Quedarse con lo que cabe	Keep What Fits

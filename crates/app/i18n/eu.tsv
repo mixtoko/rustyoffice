@@ -5759,7 +5759,15 @@ Borrar las reglas de la hoja	Garbitu orriaren arauak
 Administrar reglas…	Kudeatu arauak…
 Ahí no hay reglas de formato condicional	Hor ez dago baldintzapeko formatuaren araurik
 Formato automático…	Formatu automatikoa…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Diapositibetako bideoen lehen irudia ateratzen da, geldirik eta soinurik gabe.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	Diapositibetako bideoak mugitzen dira, minutu erdiz gehienez.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	Diapositibetako bideoak eta soinuak barruan doaz. Klik baten zain daudenak beren diapositibaren amaieran hasten dira.
+el sistema no sabe descomprimirlo	sistemak ez daki deskonprimatzen
+falta GStreamer, que es lo que lee los vídeos	GStreamer falta da, bideoak irakurtzen dituena
+hay demasiados a la vez	gehiegi daude aldi berean
+su archivo no se puede leer	ezin da haren fitxategia irakurri
+su descodificador no responde	haren deskodetzaileak ez du erantzuten
+«{}», de la diapositiva {}, no se mueve: {}	«{}», {}. diapositibakoa, ez da mugitzen: {}
+«{}», de la diapositiva {}, no se oye: {}	«{}», {}. diapositibakoa, ez da entzuten: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	Fitxategia ez da osorik sartzen orri batean: hemen zati bat bakarrik ikusten da
 Seguir en otras hojas	Jarraitu beste orri batzuetan
 Quedarse con lo que cabe	Sartzen dena bakarrik gorde

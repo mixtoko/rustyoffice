@@ -4,6 +4,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **RustyImpress: the videos and sounds of the slides are in the exported video**, moving in their place and heard with the narration, as in the show: with their part, volume, fades, repetitions and the slides they go on for. The sounds of
+  transitions and effects are there too. A slide waits for the clips that began by themselves, unless it has recorded times, and one that waits for a click on it starts after the last click of its slide. If the system cannot read one,
+  it stays as its picture and it is said which one and why. In a GIF the videos move too, for half a minute at most.
+- `--convert` makes a video or a GIF of a presentation: `rustyoffice --convert deck.pptx show.mp4`.
+
 ### Changed
 - **A format asked for with the cursor inside a word is for the whole word**, without selecting it, in RustyWriter and RustyImpress, as in Word, PowerPoint and LibreOffice. It was only for what was typed next.
 - **The colour buttons of the ribbon put the last colour at once**, which is seen in their icon: red letters and yellow behind until another is picked. The arrow beside them opens the palette.
@@ -19,6 +25,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **Linux: in an exported MP4 the voice comes with its picture.** It was 43 thousandths of a second late, because of the silence that the encoder puts before it.
 - **Windows: the shortcuts with Ctrl+Alt do something.** Those of a letter that writes nothing with AltGr, which are most of them, were not heard: a comment (Ctrl+Alt+C), a footnote (Ctrl+Alt+F), a link (Ctrl+Alt+K).
 - RustyImpress and RustyDraw: in a turned shape, the red line of a word goes under it, and so does the right button on it. A link in one is clicked where it is seen, in the show and in the PDF.
 - **What is not saved is kept when the session closes.** Told to end (the session closes, the computer goes off, the terminal it was started from is closed) or left without its window server, the program ended at once and what had been written since the last recovery copy was lost. Now it leaves a copy of everything first, also of what is half written in a cell, a header or a comment, and offers it the next time.

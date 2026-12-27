@@ -5823,7 +5823,15 @@ Borrar las reglas de la hoja	Cancella regole dal foglio
 Administrar reglas…	Gestisci regole…
 Ahí no hay reglas de formato condicional	Qui non ci sono regole di formattazione condizionale
 Formato automático…	Formattazione automatica…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dei video delle diapositive resta la prima immagine, ferma e senza audio.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	I video delle diapositive si muovono, per mezzo minuto al massimo.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	I video e i suoni delle diapositive sono inclusi. Quelli che aspettano un clic iniziano alla fine della loro diapositiva.
+el sistema no sabe descomprimirlo	il sistema non sa decomprimerlo
+falta GStreamer, que es lo que lee los vídeos	manca GStreamer, che legge i video
+hay demasiados a la vez	ce ne sono troppi insieme
+su archivo no se puede leer	il suo file non si può leggere
+su descodificador no responde	il suo decodificatore non risponde
+«{}», de la diapositiva {}, no se mueve: {}	«{}», della diapositiva {}, non si muove: {}
+«{}», de la diapositiva {}, no se oye: {}	«{}», della diapositiva {}, non si sente: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	Il file non sta tutto in un foglio: qui se ne vede solo una parte
 Seguir en otras hojas	Continua in altri fogli
 Quedarse con lo que cabe	Tieni quello che ci sta

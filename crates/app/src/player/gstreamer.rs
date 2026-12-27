@@ -88,8 +88,8 @@ pub(crate) struct Message {
 }
 pub(crate) const EOS: c_int = 1 << 0;
 pub(crate) const ERROR: c_int = 1 << 1;
-const ELEMENT: c_int = 1 << 15;
-const ASYNC_DONE: c_int = 1 << 21;
+pub(crate) const ELEMENT: c_int = 1 << 15;
+pub(crate) const ASYNC_DONE: c_int = 1 << 21;
 const NULL: c_int = 1;
 const PAUSED: c_int = 3;
 const PLAYING: c_int = 4;

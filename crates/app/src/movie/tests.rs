@@ -23,7 +23,8 @@ impl Encoder for Log {
         writeln!(self.file, "F {at} {n} {:02X}{:02X}{:02X}", px[i + 2], px[i + 1], px[i]).map_err(|e| e.to_string())
     }
     fn sound(&mut self, v: &[i16]) -> Result<(), String> {
-        writeln!(self.file, "S {} {} {}", v.len(), v[0], v[v.len() - 1]).map_err(|e| e.to_string())
+        let runs: Vec<String> = v.chunk_by(|a, b| a == b).map(|r| format!("{}*{}", r[0], r.len())).collect();
+        writeln!(self.file, "S {} {} {}\nV {}", v.len(), v[0], v[v.len() - 1], runs.join(" ")).map_err(|e| e.to_string())
     }
     fn finish(mut self) -> Result<(), String> {
         writeln!(self.file, "E").map_err(|e| e.to_string())
@@ -46,6 +47,25 @@ pub(super) fn in_a_thread(file: &Path, s: Shape, stop: &Arc<AtomicBool>) -> Opti
         };
     });
     Some(Writer::over(Box::new(out), said, End { child: None, over: Default::default(), file: file.into() }, s, stop))
+}
+/// Every sample that a file of that encoder has.
+pub(crate) fn heard(f: &Path) -> Vec<i16> {
+    let s = std::fs::read_to_string(f).unwrap();
+    s.lines().filter_map(|l| l.strip_prefix("V ")).flat_map(|l| l.split(' ')).flat_map(|r| {
+        let (v, n) = r.split_once('*').unwrap();
+        std::iter::repeat_n(v.parse().unwrap(), n.parse().unwrap())
+    }).collect()
+}
+/// What the tests hear of a file: `tone=VALUE,MILLISECONDS` in it, or that nobody knows it.
+pub(super) fn a_sound(file: &Path) -> Option<Result<Sound, Mute>> {
+    let b = std::fs::read(file).ok()?;
+    let s = String::from_utf8_lossy(&b);
+    if s.contains("odd tone") {
+        return Some(Err(Mute::Unknown));
+    }
+    let Some((_, t)) = s.split_once("tone=") else { return Some(Err(Mute::Nothing)) };
+    let (v, ms) = t.split_whitespace().next()?.split_once(',')?;
+    Some(Ok(Sound { hz: HZ, samples: vec![v.parse().ok()?; ms.parse::<usize>().ok()? * HZ as usize / 1000] }))
 }
 fn shape(rate: u32, sound: bool) -> Shape {
     Shape { w: 4, h: 4, rate, sound, kind: Kind::Mp4 }

@@ -1,9 +1,10 @@
 //! File > Export as Video…, or as Animated GIF or Pictures…: which slides, how large and how long each one lasts.
 //! `slides::export` makes it in another thread.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
-use super::super::slides::export::{self, As, Film, MAX_HOLD, MAX_SIDE, RATES, VIDEO_RATES, VIDEO_WIDTHS, WIDTHS};
+use super::super::slides::export::{self, As, Film, Lost, Made, MAX_HOLD, MAX_SIDE, RATES, VIDEO_RATES, VIDEO_WIDTHS, WIDTHS};
 use super::show_settings::{format_slides, parse_slides};
 use super::*;
+use crate::movie::reel::Why;
 use crate::ui::numbered::Numbered;
 
 const WHAT: u8 = 10;
@@ -23,6 +24,26 @@ const JPG: usize = 2;
 const VIDEO: usize = 3;
 const KINDS: usize = if cfg!(any(windows, target_os = "macos")) { 4 } else { 5 };
 
+/// What happened to a clip that is not in it as it should: which one, and why.
+fn told(l: &Lost) -> String {
+    let why = crate::lang::tr(match l.why {
+        Why::NoLibrary if cfg!(windows) => "Windows no tiene Media Foundation: se instala con el paquete de características multimedia",
+        Why::NoLibrary if cfg!(target_os = "macos") => "no se puede cargar AVFoundation",
+        Why::NoLibrary => "falta GStreamer, que es lo que lee los vídeos",
+        Why::NoDecoder => "el sistema no sabe descomprimirlo",
+        Why::Broken => "su archivo no se puede leer",
+        Why::Silent => "su descodificador no responde",
+        Why::TooMany => "hay demasiados a la vez",
+    });
+    if l.sound { trf!("«{}», de la diapositiva {}, no se oye: {}", l.name, l.slide + 1, why) } else { trf!("«{}», de la diapositiva {}, no se mueve: {}", l.name, l.slide + 1, why) }
+}
+fn all_told(v: &[Lost]) -> Vec<String> {
+    const SOME: usize = 3;
+    let mut o: Vec<String> = v.iter().take(SOME).map(told).collect();
+    o.extend((v.len() > SOME).then(|| trf!("y {} más", v.len() - SOME)));
+    o
+}
+
 /// An export already chosen, waiting for the name of the file.
 #[derive(Debug)]
 pub(in crate::ui) struct Chosen {
@@ -34,8 +55,8 @@ pub(in crate::ui) struct Chosen {
 pub enum Message {
     /// The slide it is at, of how many.
     Slide(usize, usize),
-    /// The files made, and the name chosen.
-    Done(Result<(usize, String), String>),
+    /// What was made, and the name chosen.
+    Done(Result<(Made, String), String>),
 }
 
 struct FilmDialog {
@@ -50,7 +71,7 @@ struct FilmDialog {
     transitions: bool,
     timings: bool,
     again: bool,
-    /// Some slide has a video.
+    /// Some slide has a video or a sound.
     films: bool,
     n: usize,
     page: (f32, f32),
@@ -117,7 +138,8 @@ impl Content for FilmDialog {
             ]);
             v.extend((!video).then(|| check(AGAIN, "Repetir sin fin", self.again)));
             v.extend((video && self.told).then(|| check(VOICE, "Con la narración grabada", self.voice)));
-            v.extend(self.films.then(|| vec![Control::Muted("De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.".into())]));
+            let films = if video { "Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya." } else { "Los vídeos de las diapositivas se mueven, medio minuto como mucho." };
+            v.extend(self.films.then(|| vec![Control::Muted(films.into())]));
             return v;
         }
         if self.what == JPG {
@@ -171,11 +193,24 @@ impl App {
         let Some(v) = self.slides() else { return };
         let (n, page, shown) = (v.num(), v.sizes(), v.shown());
         let told = v.editor.as_mut().is_some_and(|e| (0..n).any(|k| !e.narration(k).is_empty()));
-        let films = v.editor.as_mut().is_some_and(|e| (0..n).any(|k| e.media(k).iter().any(|c| c.video)));
+        let films = v.editor.as_mut().is_some_and(|e| (0..n).any(|k| !e.media(k).is_empty()));
         let voice = v.editor.as_mut().is_none_or(|e| e.show_settings().narration);
         let timings = v.editor.as_mut().is_none_or(|e| e.show_settings().use_timings);
         let d = FilmDialog { what: if video { VIDEO } else { GIF }, rate: 1, video_rate: 3, told, voice, transitions: true, timings, again: true, films, n, page };
         self.open_dialog(Box::new(d), vec![(SLIDES, format_slides(&shown)), (WIDTH, if video { "1920" } else { "960" }.into()), (HOLD, "3".into()), (QUALITY, "90".into())], WHAT);
+    }
+    /// Every slide in view as a video or a GIF, as the dialog would make it. What it could not take.
+    pub(in crate::ui) fn film_to(&mut self, path: &Path, ext: &str) -> Result<Vec<String>, String> {
+        self.load_slides()?;
+        let v = self.slides().ok_or("no se puede exportar")?;
+        let slides = v.shown();
+        let e = v.editor.as_mut().ok_or("no se puede exportar")?;
+        let s = e.show_settings();
+        let to = if ext == "gif" { As::Gif { rate: RATES[1], again: true } } else { As::Video { rate: VIDEO_RATES[3], voice: s.narration, webm: ext == "webm" } };
+        let film = Film { to, slides, width: if ext == "gif" { 960 } else { 1920 }, hold: 3000, timings: s.use_timings, transitions: true };
+        let e = e.fork().ok_or("no se ha podido leer la presentación")?;
+        let made = export::run(e, &film, path, &Arc::new(AtomicBool::new(false)), &|_, _| {})?;
+        Ok(all_told(&made.lost))
     }
     /// The file chooser of an export chosen in the dialog, once.
     pub(in crate::ui) fn ask_film(&mut self) -> Option<WindowCommand> {
@@ -233,15 +268,22 @@ impl App {
         };
         let stopped = p.conversion.take().is_some_and(|c| c.load(Relaxed));
         p.filming = None;
-        p.note = Some(match r {
-            Err(_) if stopped => "Exportación cancelada".into(),
-            Err(e) => trf!("No se ha exportado: {}", crate::lang::message(&e)),
-            Ok((0, name)) => trf!("Exportado el vídeo {}", name),
-            Ok((n, name)) if [".mp4", ".webm"].iter().any(|e| name.to_lowercase().ends_with(e)) => if n == 1 { trf!("Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer", name) } else { trf!("Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer", name, n) },
-            Ok((1, name)) => trf!("Exportada la imagen {}", name),
-            Ok((_, name)) if name.to_lowercase().ends_with(".gif") => trf!("Exportada la imagen {}", name),
-            Ok((n, name)) => trf!("Exportadas {} imágenes junto a {}", n, name),
-        });
+        let (made, name) = match r {
+            Err(_) if stopped => return p.note = Some("Exportación cancelada".into()),
+            Err(e) => return p.note = Some(trf!("No se ha exportado: {}", crate::lang::message(&e))),
+            Ok(r) => r,
+        };
+        let film = [".mp4", ".webm"].iter().any(|e| name.to_lowercase().ends_with(e));
+        let gif = name.to_lowercase().ends_with(".gif");
+        let mut note = vec![match (made.files, made.mute) {
+            (_, 0) if film => trf!("Exportado el vídeo {}", name),
+            (_, 1) if film => trf!("Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer", name),
+            (_, n) if film => trf!("Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer", name, n),
+            (n, _) if gif || n == 1 => trf!("Exportada la imagen {}", name),
+            (n, _) => trf!("Exportadas {} imágenes junto a {}", n, name),
+        }];
+        note.extend(all_told(&made.lost));
+        p.note = Some(note.join(". "));
     }
 }
 
