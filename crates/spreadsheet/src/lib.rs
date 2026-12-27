@@ -262,12 +262,20 @@ pub fn cell_ref(s: &str) -> Option<(u32, u32)> {
 /// The same, as it comes in a file.
 pub(crate) fn cell_ref_of(s: &[u8]) -> Option<(u32, u32)> {
     // As they are written in a file: up to three capital letters and seven figures, which fit in any case.
-    let n = s.iter().take(4).take_while(|b| b.is_ascii_uppercase()).count();
-    let (l, d) = s.split_at(n);
-    if (1..=3).contains(&n) && (1..=7).contains(&d.len()) && d.iter().all(u8::is_ascii_digit) {
-        let c = l.iter().fold(0, |c, b| c * 26 + (b - b'A') as u32 + 1);
-        let f = d.iter().fold(0, |f, b| f * 10 + (b - b'0') as u32);
-        return (f > 0 && c <= MAX_COLS && f <= MAX_ROWS).then(|| (f - 1, c - 1));
+    let (mut n, mut c) = (0, 0);
+    while let Some(b) = s.get(n).filter(|b| b.is_ascii_uppercase() && n < 3) {
+        c = c * 26 + (b - b'A') as u32 + 1;
+        n += 1;
+    }
+    if n > 0 && (n + 1..=n + 7).contains(&s.len()) {
+        let (mut f, mut i) = (0, n);
+        while let Some(x) = s.get(i).map(|b| b.wrapping_sub(b'0')).filter(|x| *x < 10) {
+            f = f * 10 + x as u32;
+            i += 1;
+        }
+        if i == s.len() {
+            return (f > 0 && c <= MAX_COLS && f <= MAX_ROWS).then(|| (f - 1, c - 1));
+        }
     }
     // Past this they are out of the sheet however they go on.
     const TOO_FAR: u64 = 1 << 40;

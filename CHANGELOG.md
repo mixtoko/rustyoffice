@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyImpress: going through slides with photos is faster**: a photo is brought to its size on the screen in two thirds of the time.
+- Every application takes 3 to 6 MB less memory when it starts: the code that runs then is together again.
 - **A format asked for with the cursor inside a word is for the whole word**, without selecting it, in RustyWriter and RustyImpress, as in Word, PowerPoint and LibreOffice. It was only for what was typed next.
 - **The colour buttons of the ribbon put the last colour at once**, which is seen in their icon: red letters and yellow behind until another is picked. The arrow beside them opens the palette.
 - **RustyCalc: an arrow ends the formula that is being typed** and goes to the next cell, as it already did with numbers and texts. After a sign or a parenthesis it still points at the cells.
@@ -14,7 +16,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: Backspace over whole rows, whole columns or a whole table takes them away; Delete still empties them.
 - With Microsoft Office's shortcuts, Ctrl+Shift+V in RustyCalc pastes the values at once, the menus say Ctrl+S, Ctrl+O and Ctrl+P (or those of its language) instead of those with F12, Ctrl+Shift+8 shows the formatting marks
   and, in Spanish, Ctrl+Alt+O and Ctrl+Alt+L put a footnote and an endnote.
-- **RustyCalc: big workbooks open sooner**: a third fewer instructions for a big XLSX, and a fifth fewer for a big ODS. A big CSV no longer costs more than in 0.11.0.
+- **RustyCalc: big workbooks open sooner**: a third fewer instructions for a big XLSX, and a quarter fewer for a big ODS, which is also saved with a quarter fewer. A big CSV no longer costs more than in 0.11.0.
 - RustyWriter: deleting a section break leaves the page numbers as the section that follows says, as in Word. They went on from the first number of the section that was gone.
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 

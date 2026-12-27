@@ -99,6 +99,10 @@ fn small(b: &[u8]) -> Option<u16> {
 }
 /// The formula of a cell as it is kept, if it has any.
 fn own_formula(x: std::borrow::Cow<str>) -> Option<Formula> {
+    // Most of them have neither, and are looked at once.
+    if !x.bytes().fold(false, |o, c| o | (c == b'!') | (c == b'_')) {
+        return Some(x.into()).filter(|x: &Box<str>| !x.is_empty()).map(Formula::Own);
+    }
     let x = crate::sheet_span::quoted(&x).map_or(x, Into::into);
     let x = if x.contains('_') { crate::arrays::known_names(x.into_owned()).into() } else { x.into() };
     Some(x).filter(|x: &Box<str>| !x.is_empty()).map(Formula::Own)
@@ -388,7 +392,7 @@ impl ReadState<'_> {
                                 let mut own: Option<String> = None;
                                 if let Some(x) = &plain {
                                     has_v = x.value.is_some();
-                                    formula = x.formula.as_ref().and_then(|r| own_formula(String::from_utf8_lossy(l.at(r))));
+                                    formula = x.formula.as_ref().and_then(|r| own_formula(ooxml::xml::unescape(l.at(r))));
                                 }
                                 while plain.is_none() {
                                     match l.next()? {

@@ -103,11 +103,31 @@ pub fn local(n: &[u8]) -> &[u8] {
     }
 }
 
+/// The text, if all of it is ASCII and there is no `&`: nearly all the attributes, which are short. Eight
+/// bytes at a time, the last ones seen twice if need be.
+#[inline]
+fn as_is(b: &[u8]) -> Option<&str> {
+    const ONE: u64 = 0x0101_0101_0101_0101;
+    // The high bit of some byte, if any of them has it or is `&`.
+    let other = |v: u64| {
+        let amp = v ^ ONE * b'&' as u64;
+        (v | amp.wrapping_sub(ONE) & !amp) & ONE << 7
+    };
+    let other = if let (Some(first), Some(last)) = (b.first_chunk(), b.last_chunk()) {
+        b.chunks_exact(8).skip(1).fold(other(u64::from_le_bytes(*first)) | other(u64::from_le_bytes(*last)), |o, c| o | other(u64::from_le_bytes(c.try_into().unwrap_or_default())))
+    } else if let (Some(first), Some(last)) = (b.first_chunk(), b.last_chunk()) {
+        other(u32::from_le_bytes(*first) as u64 | (u32::from_le_bytes(*last) as u64) << 32)
+    } else {
+        b.iter().fold(0, |o, c| o | other(*c as u64))
+    };
+    // SAFETY: ASCII is UTF-8.
+    (other == 0).then(|| unsafe { std::str::from_utf8_unchecked(b) })
+}
 /// The same, added to `o`: what has nothing to change goes straight in.
 pub fn unescape_into(o: &mut String, b: &[u8]) {
-    match std::str::from_utf8(b) {
-        Ok(s) if !b.contains(&b'&') => o.push_str(s),
-        _ => o.push_str(&unescape(b)),
+    match as_is(b) {
+        Some(s) => o.push_str(s),
+        None => o.push_str(&unescape(b)),
     }
 }
 
@@ -120,6 +140,9 @@ pub fn loose_amps_seen() -> bool {
     LOOSE.take()
 }
 pub fn unescape(b: &[u8]) -> Cow<'_, str> {
+    if let Some(s) = as_is(b) {
+        return Cow::Borrowed(s);
+    }
     // Nearly always it is right: finding out where it is not takes longer.
     let s = std::str::from_utf8(b).map_or_else(|_| String::from_utf8_lossy(b), Cow::Borrowed);
     if memchr(b'&', b).is_none() {
@@ -725,12 +748,13 @@ pub struct PlainCell {
     /// Empty if it does not say it, as `kind`.
     pub style: Range<usize>,
     pub kind: Range<usize>,
+    /// With what it has to unescape.
     pub formula: Option<Range<usize>>,
     pub value: Option<Range<usize>>,
 }
 impl Reader<'_> {
     /// If what comes next is a whole cell of a sheet as nearly every program writes nearly all of them,
-    /// `<c r="B2" s="1" t="s"><f>A1</f><v>0</v></c>` with nothing to unescape, goes past it: reading its five
+    /// `<c r="B2" s="1" t="s"><f>A1</f><v>0</v></c>` with nothing to unescape in the value, goes past it: reading its five
     /// or six tags one by one takes several times longer. `None`, without moving, for anything else.
     pub fn plain_cell(&mut self) -> Option<PlainCell> {
         // What `next` has still to say comes before.
@@ -766,7 +790,7 @@ impl Reader<'_> {
             if skip(&mut i, b"<f>") {
                 let from = i;
                 i += soon(b'<', b.get(i..)?)?;
-                if b[from..i].contains(&b'&') || !skip(&mut i, b"</f>") {
+                if !skip(&mut i, b"</f>") {
                     return None;
                 }
                 formula = Some(self.pos + from..self.pos + i - 4);
@@ -884,6 +908,10 @@ impl Reader<'_> {
 
 pub fn escape(s: &str) -> String {
     let b = s.as_bytes();
+    // Most of it has nothing to change: without leaving halfway, many bytes are looked at together.
+    if !b.iter().fold(false, |o, c| o | (*c < b' ') | (*c == b'&') | (*c == b'<') | (*c == b'>') | (*c == b'"') | (*c == 0xEF)) {
+        return s.to_string();
+    }
     let mut o = String::with_capacity(s.len() + 8);
     // What needs nothing is copied at once.
     let mut from = 0;
@@ -1220,6 +1248,18 @@ mod tests {
             assert_eq!(l.text(), text);
         }
     }
+    #[test]
+    fn text_as_is() {
+        for len in 0..40 {
+            for at in 0..len.max(1) {
+                for c in 0..=255u8 {
+                    let mut b = vec![b'a'; len];
+                    b.iter_mut().skip(at).take(1).for_each(|x| *x = c);
+                    assert_eq!(as_is(&b).map(str::as_bytes), (b.is_ascii() && !b.contains(&b'&')).then_some(&b[..]), "{b:?}");
+                }
+            }
+        }
+    }
     /// Looked at sixteen bytes at a time, tags and attributes are the same as byte by byte.
     #[test]
     fn tags_as_byte_by_byte() {
@@ -1292,9 +1332,10 @@ mod tests {
         assert_eq!(read("<c r=\"B2\"><v>-1.5</v></c><z/>"), some("B2", "", "", None, Some("-1.5")));
         assert_eq!(read("<c r=\"B2\" s=\"3\"/><z/>"), some("B2", "3", "", None, None));
         assert_eq!(read("<c r=\"B2\" t=\"b\"><f>\u{f1}</f></c><z/>"), some("B2", "", "b", Some("\u{f1}"), None));
+        assert_eq!(read("<c r=\"B2\"><f>A1&amp;A2</f></c><z/>"), some("B2", "", "", Some("A1&amp;A2"), None));
         for x in [
             "", "<c", "<z/>", "<c r=\"B2", "<c r=\"B2\"", "<c r=\"B2\"><v>1", "<c r=\"B2\"><v>1</v>", "<c r='B2'><v>1</v></c>", "<c t=\"s\" r=\"B2\"/>", "<c r=\"B2\" cm=\"1\"/>", "<x:c r=\"B2\"/>",
-            "<c r=\"B2\"><v>1&lt;2</v></c>", "<c r=\"B2\"><v>\u{f1}</v></c>", "<c r=\"B2\"><f t=\"shared\" si=\"0\"/></c>", "<c r=\"B2\"><f>A1&amp;A2</f></c>", "<c r=\"B2\"><v>1<!-- --></v></c>", "<c r=\"B2\"><is/></c>",
+            "<c r=\"B2\"><v>1&lt;2</v></c>", "<c r=\"B2\"><v>\u{f1}</v></c>", "<c r=\"B2\"><f t=\"shared\" si=\"0\"/></c>", "<c r=\"B2\"><v>1<!-- --></v></c>", "<c r=\"B2\"><is/></c>",
         ] {
             assert_eq!(read(x), None, "{x}");
         }
