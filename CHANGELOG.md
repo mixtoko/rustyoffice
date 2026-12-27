@@ -110,6 +110,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyDraw: the comments of a PDF stay where they are when it is saved again**, however many times. They went down a little each time; those of other programs too, and those of turned pages.
 - **What is typed after a link of a slide, a drawing or a shape of a spreadsheet is no longer in the link**, nor the paragraph begun with Enter at the end of it. In the middle it still is.
 - **RustyImpress: a title or a content pasted in a slide where its own is still empty fills it**, as PowerPoint does. It was put over it, and the empty one was left behind.
+- **RustyImpress: a picture copied and pasted in a slide whose content is still empty takes its place**, as an inserted one. It was put over "Click to add text".
 - RustyImpress and RustyDraw: an object pasted where it was copied from is seen beside it the first time as well; it covered the other one exactly.
 - **RustyImpress and RustyDraw: a pasted table does not break words in two if there is room for them**, and keeps its merged cells.
 - RustyImpress and RustyDraw: a link put on a chosen object, and not on its text, begins with its address; it began with "None". One without an address, but with a text for it, is no longer closed without a word.

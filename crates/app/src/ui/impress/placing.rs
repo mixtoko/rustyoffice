@@ -96,6 +96,30 @@ impl SlidesView {
         self.sel = vec![id];
         Ok(id)
     }
+    /// Pastes shapes and chooses them. A picture alone takes the place of an empty placeholder, as an inserted one.
+    pub(in crate::ui) fn paste_in_place(&mut self, f: &mut Fonts, paste: impl FnOnce(&mut Editor, usize) -> Result<Vec<u32>, String>) -> Result<(), String> {
+        self.leave_text();
+        self.ensure(f);
+        let (place, i) = (self.object_place(None), self.current);
+        let e = self.editor.as_mut().ok_or("no se puede editar")?;
+        self.sel = e.group(|e| {
+            let ids = paste(e, i)?;
+            if let (Some((old, [x, y, w, h])), &[id]) = (place, &ids[..]) {
+                let shown = if e.loose_picture(i, id) { e.draw(i, f)?.1.into_iter().find(|s| s.id == id) } else { None };
+                if let Some(s) = shown {
+                    let ([_, _, a, b], (sin, cos)) = (s.bbox, s.rotation.to_radians().sin_cos());
+                    let (sin, cos) = (sin.abs(), cos.abs());
+                    let k = (w / (a * cos + b * sin).max(0.01)).min(h / (a * sin + b * cos).max(0.01)).min(1.);
+                    // One that is not to be moved stays over it.
+                    if e.set_boxes(i, &[(id, [x + (w - a * k) / 2., y + (h - b * k) / 2., a * k, b * k])]).is_ok() {
+                        e.take_out(i, &[old])?;
+                    }
+                }
+            }
+            Ok(ids)
+        })?;
+        Ok(())
+    }
     /// Inserts what `put` makes in slide `i` while the user goes on with something else, there or in another
     /// one: what is chosen and the text being typed stay as they are.
     pub(in crate::ui) fn insert_apart(&mut self, f: &mut Fonts, i: usize, fit: Fit, put: impl FnOnce(&mut Editor, usize, &mut Fonts) -> Result<u32, String>) -> Result<u32, String> {
@@ -297,6 +321,79 @@ mod tests {
         key(&mut b, Key::Char('z'), true, false);
         assert_eq!(v(&mut b).shapes()[1].bbox, place);
         assert_eq!(v(&mut b).shapes().len(), 2);
+    }
+    #[test]
+    fn a_pasted_picture_takes_the_empty_placeholder() {
+        let picture = |c: u8| render::image_write::fast_png(&[c; 40 * 20 * 4], 40, 20).unwrap();
+        let copy = |b: &mut Bench| {
+            let Some(WindowCommand::Copy(s)) = b.app.make(Action::Copy) else { panic!("nothing copied") };
+            crate::clip::Offer::new(s, b.app.take_extra())
+        };
+        let new_slide = |b: &mut Bench| {
+            b.app.impress_op(Op::New(1));
+            b.paint();
+        };
+        let boxes = |b: &mut Bench| v(b).shapes().iter().map(|s| (s.placeholder.clone(), s.bbox)).collect::<Vec<_>>();
+        let middle = |c: [f32; 4]| (c[0] + c[2] / 2., c[1] + c[3] / 2.);
+        let near = |a: [f32; 4], b: [f32; 4]| (middle(a).0 - middle(b).0).abs() < 0.1 && (middle(a).1 - middle(b).1).abs() < 0.1;
+        let mut b = deck();
+        new_slide(&mut b);
+        b.app.with_slides(|v, f| v.insert_object(f, Fit::pixels(400, 200), |e, i, _| e.insert_image(i, picture(9), "png", 400, 200))).unwrap();
+        b.paint();
+        let inserted = boxes(&mut b);
+        let o = copy(&mut b);
+        let paste = |b: &mut Bench, o: &std::sync::Arc<crate::clip::Offer>| {
+            let text = o.text.clone();
+            if !b.app.paste_shapes_from(Some(&text), &mut crate::clip::Memory(Some(o.clone()))) {
+                b.app.paste(&text);
+            }
+            b.paint();
+        };
+        // From this presentation and from another one, the same as inserted.
+        for own in [true, false] {
+            new_slide(&mut b);
+            if !own {
+                v(&mut b).clip = None;
+            }
+            let was = boxes(&mut b);
+            paste(&mut b, &o);
+            assert_eq!(boxes(&mut b), inserted, "own: {own}");
+            let w = v(&mut b);
+            assert_eq!(w.sel, [w.shapes()[1].id]);
+            // With nothing empty left it goes aside, where it is seen.
+            paste(&mut b, &o);
+            let now = boxes(&mut b);
+            assert!(now.len() == 3 && now[1] == inserted[1] && now[2].1 != now[1].1, "{now:?}");
+            for _ in 0..2 {
+                key(&mut b, Key::Char('z'), true, false);
+            }
+            assert_eq!(boxes(&mut b), was, "a step each");
+        }
+        // Turned a quarter, it still fits; with something else, everything stays as it was copied.
+        new_slide(&mut b);
+        let place = boxes(&mut b)[1].1;
+        let mut from = Editor::blank();
+        let id = from.insert_image(0, picture(5), "png", 1600, 400).unwrap();
+        from.rotate_shapes(0, &[(id, [0.; 4], 90.)]).unwrap();
+        let other = from.insert_shape(0, 0, [5., 5., 20., 20.]).unwrap();
+        let bbox = |e: &mut Editor, id| e.draw(0, &mut Fonts::default()).unwrap().1.iter().find(|s| s.id == id).unwrap().bbox;
+        let (pb, ob) = (bbox(&mut from, id), bbox(&mut from, other));
+        let both = from.copy(0, &[(id, pb), (other, ob)]).unwrap();
+        b.app.with_slides(|v, f| v.paste_in_place(f, |e, i| e.paste(i, &both)));
+        b.paint();
+        assert_eq!(boxes(&mut b).len(), 4);
+        key(&mut b, Key::Char('z'), true, false);
+        let alone = from.copy(0, &[(id, pb)]).unwrap();
+        b.app.with_slides(|v, f| v.paste_in_place(f, |e, i| e.paste(i, &alone)));
+        b.paint();
+        let now = boxes(&mut b);
+        assert!(now.len() == 2 && near(now[1].1, place) && now[1].1[2] <= place[3] + 0.1 && now[1].1[2] > now[1].1[3] * 3.9, "{now:?} {place:?}");
+        // A loose shape does not take it.
+        new_slide(&mut b);
+        let shape = from.copy(0, &[(other, ob)]).unwrap();
+        b.app.with_slides(|v, f| v.paste_in_place(f, |e, i| e.paste(i, &shape)));
+        b.paint();
+        assert_eq!(boxes(&mut b).len(), 3);
     }
     #[test]
     fn a_chart_does_not_cover_the_title() {

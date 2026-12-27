@@ -71,6 +71,12 @@ pub(super) fn settle(c: &mut Elem, empty: &Elem) {
 }
 
 impl Editor {
+    /// Whether a shape of a slide is a picture or a video that is not in a placeholder.
+    pub fn loose_picture(&mut self, i: usize, shape: u32) -> bool {
+        let Ok(x) = self.xml(i) else { return false };
+        let sound = |e: &Elem| e.elems().find_map(|h| h.child("nvPr")).is_some_and(|n| n.child("audioFile").is_some());
+        x.0.root.find(shape).is_some_and(|e| e.is("pic") && placeholder_of(e).is_none() && !sound(e))
+    }
     /// Where the shapes of a slide that do not say their own place are, as it is copied.
     pub(super) fn inherited_places(&mut self, i: usize) -> Vec<[i64; 4]> {
         if i >= MASTER {
