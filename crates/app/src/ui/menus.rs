@@ -297,7 +297,7 @@ pub(super) fn opens_menu(a: Action) -> bool {
         Action::Data(super::data::DataAction::Tool(super::data_tools::Tool::Table(3 | 4))) => true,
         Action::RecentMenu(_) | Action::FontsMenu | Action::MenuColor(_) | Action::MenuSize => false,
         // They choose a colour, as the ones above.
-        Action::WriterLayout(super::writer_layout::Am::PageColorMenu) | Action::Impress(super::impress::Op::OutlineMenu) => false,
+        Action::WriterLayout(super::writer_layout::Am::PageColorMenu | super::writer_layout::Am::More(super::writer_layout::more_tools::More::ShadeMenu)) | Action::Impress(super::impress::Op::OutlineMenu) => false,
         _ => {
             let s = format!("{a:?}");
             s.split('(').any(|w| w == "Menu") || matches!(s.trim_end_matches(')').rsplit('(').next(), Some(l) if l.ends_with("Menu") || l == "MenuShow" || l == "Tools")

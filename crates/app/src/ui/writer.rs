@@ -456,6 +456,7 @@ impl App {
         if e.change_at(s.1) {
             o.extend([op("Aceptar el cambio", "", f(Extra::Decide(true))), op("Rechazar el cambio", "", f(Extra::Decide(false)))]);
         }
+        o.extend(Self::this_note_option(e, s.1));
         o.push(op("Copiar formato", "", Action::Letters(letters::Op::Brush)));
         o.push(op("Carácter…", "", Action::Letters(letters::Op::Dialog)));
         o.push(op("Párrafo…", "", f(Extra::Paragraph)));

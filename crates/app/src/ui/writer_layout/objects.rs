@@ -890,7 +890,7 @@ impl App {
         m.splice(0..0, inside);
         if !self.more_chosen().is_empty() {
             // These are for one alone.
-            let all = [Am::WrapMenu, Am::Border, Am::Fill, Am::Effects, Am::Group, Am::Duplicate, Am::DeleteObject].map(Action::WriterLayout);
+            let all = [Am::WrapMenu, Am::Border, Am::Fill, Am::Effects, Am::Group, Am::More(more_tools::More::AlignMenu), Am::Duplicate, Am::DeleteObject].map(Action::WriterLayout);
             let any = |a: &Action| all.contains(a) || matches!(a, Action::Cut | Action::Copy | Action::Paste);
             m.iter_mut().filter(|c| c.order.is_some_and(|a| !any(&a))).for_each(|c| c.off = true);
         }

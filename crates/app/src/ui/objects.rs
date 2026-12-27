@@ -541,6 +541,7 @@ impl App {
                     menu("Al cambiar las celdas", Group::Hold).only_if(some),
                     op("Posición y tamaño…", "F4", ask(Ask::Place)).only_if(any),
                     op("Duplicar", "Ctrl+D", ask(Ask::Duplicate)).only_if(any),
+                    Self::to_sheet_entry().only_if(any),
                     rule(),
                     op(marked("Seleccionar objetos", arrow), "", ask(Ask::Arrow)),
                 ]
@@ -553,6 +554,7 @@ impl App {
             op(format!("{} ▸", crate::lang::tr("Organizar")), "", Action::Data(data::DataAction::Tool(Tool::Menu(Group::Arrange)))),
             op("Posición y tamaño…", "F4", ask(Ask::Place)),
             op("Duplicar", "Ctrl+D", ask(Ask::Duplicate)),
+            Self::to_sheet_entry(),
         ];
         // Only a group may be a diagram: for anything else the file is not read again just to show a menu.
         let group = self.sheet_view().is_some_and(|v| matches!(v.picks()[..], [Item::Object(k)] if v.workbook.is_group(v.idx, k)));

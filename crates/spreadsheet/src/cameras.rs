@@ -788,6 +788,18 @@ impl Editor {
             })
         })
     }
+    /// A picture of some cells as they are now: it does not change with them.
+    pub fn insert_cells_picture(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), (j, r): (usize, Range)) -> R<usize> {
+        if j >= l.sheets.len() {
+            return Err("Esa hoja ya no existe".into());
+        }
+        if !l.pay_for_cells(j, r, &mut MOST_EACH.clone()) {
+            return Err(TOO_MANY.into());
+        }
+        let (w, h) = l.size_seen(j, r).ok_or(TOO_MANY)?;
+        let b = Making::new(l, &self.shots).picture(j, r).ok_or(TOO_MANY)?;
+        self.insert_image(l, i, at, b.to_vec(), "png", ((w as u32).max(1), (h as u32).max(1)))
+    }
     /// What somebody has written as the cells of a camera.
     fn looked(l: &Workbook, i: usize, source: &str) -> R<(Camera, usize, Range)> {
         let source = clean(source).ok_or("Escribe las celdas que se verán, como A1:D8")?;

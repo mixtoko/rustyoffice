@@ -22,6 +22,12 @@ pub(in crate::ui) fn shown(e: &StyleInfo) -> String {
     crate::lang::style_name(&e.data.name, e.own)
 }
 
+impl Panel {
+    pub(super) fn style(&self, i: u16) -> Option<&StyleInfo> {
+        self.list.get(i as usize)
+    }
+}
+
 impl App {
     pub(in crate::ui) fn toggle_styles(&mut self) {
         if self.writer_layout.styles.take().is_some() {

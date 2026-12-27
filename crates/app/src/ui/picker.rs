@@ -38,6 +38,8 @@ pub(super) enum Target {
     Cells,
     /// The pages of a document.
     Page,
+    /// Behind the chosen paragraphs of a document.
+    Paragraph,
     /// The outline of the chosen shapes of a slide.
     Outline,
 }
@@ -534,7 +536,7 @@ impl App {
             Target::Dialog(i) => self.dialog_picked(i, &text),
             Target::Side(s, i) => self.side_picked(s, i, &text),
             // Only colours.
-            Target::Form(_) | Target::Cells | Target::Page | Target::Outline => {}
+            Target::Form(_) | Target::Cells | Target::Page | Target::Paragraph | Target::Outline => {}
             Target::Preference => match r {
                 Row::Font(f, _) => self.pick_preference(Some(f), None),
                 Row::Size(v) => self.pick_preference(None, Some(v)),
@@ -557,7 +559,7 @@ impl App {
     /// Whether a click goes on; one on anything that is not the list closes it.
     pub(super) fn picker_press(&mut self, a: Option<Action>) {
         if !matches!(a, Some(Action::Picker(_) | Action::TextField(FieldId::Picker))) {
-            if let Some(Action::Color(_, Some(c)) | Action::Dialog(dialog::Act::Color(_, Some(c))) | Action::WriterLayout(writer_layout::Am::Shade(Some(c)) | writer_layout::Am::PageColor(Some(c))) | Action::Impress(super::impress::Op::Outline(Some(c)))) = a.filter(|_| self.picker.open.is_some()) {
+            if let Some(Action::Color(_, Some(c)) | Action::Dialog(dialog::Act::Color(_, Some(c))) | Action::WriterLayout(writer_layout::Am::Shade(Some(c)) | writer_layout::Am::PageColor(Some(c)) | writer_layout::Am::More(writer_layout::more_tools::More::Shade(Some(c)))) | Action::Impress(super::impress::Op::Outline(Some(c)))) = a.filter(|_| self.picker.open.is_some()) {
                 let of_theme = self.picker.open.iter().filter_map(|p| p.theme).flatten().any(|v| v.contains(&c));
                 if !of_theme {
                     self.used_color(c);
@@ -800,6 +802,7 @@ fn color_action(target: Target, fill: bool, c: Option<u32>) -> Action {
         Target::Form(i) => Action::WriterLayout(writer_layout::Am::Color(i, c)),
         Target::Cells => Action::WriterLayout(writer_layout::Am::Shade(c)),
         Target::Page => Action::WriterLayout(writer_layout::Am::PageColor(c)),
+        Target::Paragraph => Action::WriterLayout(writer_layout::Am::More(writer_layout::more_tools::More::Shade(c))),
         Target::Outline => Action::Impress(super::impress::Op::Outline(c)),
         Target::Command | Target::Preference => Action::Color(fill, c),
     }

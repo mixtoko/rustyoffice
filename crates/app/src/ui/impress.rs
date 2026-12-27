@@ -61,7 +61,7 @@ pub(super) mod layout_menu;
 mod hit;
 mod mouse;
 mod svg;
-mod stroke;
+pub(super) mod stroke;
 mod swap_font;
 pub(super) mod clip;
 pub(super) mod paste_special;

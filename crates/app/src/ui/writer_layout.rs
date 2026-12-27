@@ -62,6 +62,7 @@ mod float_table_tests;
 #[cfg(test)]
 mod redact_tests;
 pub(super) mod tools;
+pub(super) mod more_tools;
 #[cfg(test)]
 mod protect_tests;
 #[cfg(test)]
@@ -162,6 +163,7 @@ pub(super) enum Am {
     Columns(u8),
     PageColorMenu,
     PageColor(Option<u32>),
+    More(more_tools::More),
     ColumnLine,
     EvenOdd,
     PageXOfY,
@@ -470,6 +472,7 @@ impl App {
             Am::ReferencesMenu | Am::Reference | Am::Contents | Am::Citation | Am::Sources | Am::Bibliography | Am::UpdateAll => self.reference_cmd(a),
             Am::HyphenOptions => self.hyphen_options_dialog(),
             Am::Tool(t) => return self.tool_cmd(t),
+            Am::More(m) => self.more_cmd(m),
             Am::Changes(c) => self.changes_cmd(c),
             Am::Check(c) => return self.check_cmd(c),
             Am::Redact(r) => return self.redact_cmd(r),

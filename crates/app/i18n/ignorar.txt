@@ -361,6 +361,7 @@ Etiquetas de columna
 Formato/Combinar formas
 Formato/Girar y voltear
 Hoja/Rellenar celdas
+Datos/Filtrar por esta celda
 Editar/Pegar solo
 Formato/Combinar celdas
 Formato/Orientación del texto

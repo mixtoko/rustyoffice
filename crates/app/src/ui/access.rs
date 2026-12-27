@@ -773,7 +773,7 @@ impl App {
             (false, false) => format!("{tip}: {text}"),
         };
         let name = match a {
-            Action::Color(_, Some(k)) | Action::Dialog(dialog::Act::Color(_, Some(k))) | Action::WriterLayout(writer_layout::Am::Shade(Some(k)) | writer_layout::Am::Color(_, Some(k)) | writer_layout::Am::PageColor(Some(k))) | Action::Impress(impress::Op::Outline(Some(k))) => picker::theme_name(k).unwrap_or_else(|| picker::color_text(k)),
+            Action::Color(_, Some(k)) | Action::Dialog(dialog::Act::Color(_, Some(k))) | Action::WriterLayout(writer_layout::Am::Shade(Some(k)) | writer_layout::Am::Color(_, Some(k)) | writer_layout::Am::PageColor(Some(k)) | writer_layout::Am::More(writer_layout::more_tools::More::Shade(Some(k)))) | Action::Impress(impress::Op::Outline(Some(k))) => picker::theme_name(k).unwrap_or_else(|| picker::color_text(k)),
             Action::Table(f, c) => format!("{f} × {c}"),
             _ => name,
         };

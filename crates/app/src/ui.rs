@@ -128,6 +128,7 @@ mod calc_tools;
 mod calc_cells;
 mod cell_list;
 mod calc_more;
+mod calc_handy;
 mod calc_quick;
 mod formula_refs;
 mod cameras;
@@ -3434,6 +3435,10 @@ impl App {
             Some(Action::Tab(i) | Action::Close(i)) => {
                 self.choose(i);
                 let v = self.tab_options();
+                self.open_menu(x, y, v);
+            }
+            Some(Action::WriterLayout(writer_layout::Am::Apply(i))) => {
+                let v = self.panel_style_options(i);
                 self.open_menu(x, y, v);
             }
             Some(Action::Sheet(i)) => {

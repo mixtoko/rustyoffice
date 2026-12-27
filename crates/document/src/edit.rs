@@ -44,6 +44,7 @@ pub use contents::{Scope as TocScope, TocOptions};
 pub use citations::{CITATION_STYLES, Citation, CitationStyle, Source};
 mod formulas;
 mod notes;
+mod notes_convert;
 mod own_copies;
 mod stories;
 pub(crate) mod anchors;
