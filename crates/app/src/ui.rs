@@ -1598,6 +1598,7 @@ impl App {
         let t = self.theme();
         let (aw, ah) = (w as f32 / e, h as f32 / e);
         self.areas.clear();
+        self.mini_bar_new_frame();
         self.pointer.frame = None;
         access::begin(aw, ah, e);
         let mut l = Canvas::new(px, w, h);
@@ -1750,6 +1751,7 @@ impl App {
         self.paint_text_number(&mut o, t);
         self.paint_comment(&mut o, aw, ah, t);
         self.paint_note_over(&mut o, t);
+        self.paint_mini_bar(&mut o, aw, t);
         self.paint_fly(&mut o, aw, ah, t);
         self.help_of_signs(ah);
         self.paint_help(&mut o, aw, t);
@@ -2775,10 +2777,12 @@ impl App {
             // What is held can be let go in the other pane.
             self.enter_pane(x, y);
         }
-        match self.over_pane((x, y), |a| a.move_in_pane(x, y)) {
+        let changed = self.mini_bar_move(x, y);
+        let (again, cursor) = match self.over_pane((x, y), |a| a.move_in_pane(x, y)) {
             Some(r) => r,
             None => self.move_in_pane(x, y),
-        }
+        };
+        (again || changed, cursor)
     }
     fn move_in_pane(&mut self, x: f32, y: f32) -> (bool, Cursor) {
         let before = self.area(self.mouse.0, self.mouse.1);
@@ -2996,6 +3000,7 @@ impl App {
         self.enter_pane(x, y);
         let m = self.extended_click(x, y, m);
         self.mouse = (x, y);
+        self.mini_bar_press((x, y), m);
         self.still = Some((x, y));
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
@@ -3238,6 +3243,13 @@ impl App {
         None
     }
     pub fn release(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
+        // Not a table taken by its handle, nor a picture.
+        let selecting = !matches!(self.view(), Some(View::Word(_))) || self.dnd == Drag::Selection;
+        let r = self.released_at(x, y);
+        self.mini_bar_release((x, y), selecting);
+        r
+    }
+    fn released_at(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
         if self.film_release() || self.ink_release() {
             return None;
         }
@@ -3350,6 +3362,7 @@ impl App {
             self.show_window_right_click(x, y);
             return;
         }
+        self.hide_mini_bar();
         if self.glance_ends() {
             return;
         }
@@ -3416,6 +3429,7 @@ impl App {
             self.show_window_wheel(dy);
             return;
         }
+        self.hide_mini_bar();
         if self.glance.is_some() {
             return;
         }
@@ -3544,6 +3558,7 @@ impl App {
             return self.dropper_key(k);
         }
         self.ribbon_alt_used();
+        self.mini_bar_key();
         self.still = Some(self.mouse);
         self.layout_before(self.is_typing(k, m));
         let (k, m, text) = match self.own_key(k, m) {

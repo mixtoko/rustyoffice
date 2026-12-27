@@ -88,7 +88,9 @@ impl App {
         match Pattern::new(s, self.herr.options) {
             Ok(p) => {
                 self.herr.failure = None;
-                let p = if self.herr.whole && matches!(self.view(), Some(View::Sheet(_))) { p.whole() } else { p };
+                let sheet = matches!(self.view(), Some(View::Sheet(_)));
+                let p = if self.herr.whole && sheet { p.whole() } else { p };
+                let p = if sheet { p.as_written() } else { p };
                 Some(p.with_format(self.shared.format.clone()))
             }
             Err(f) => {

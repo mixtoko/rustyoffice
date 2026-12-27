@@ -359,3 +359,56 @@ fn one_in_the_format_of_a_paragraph_is_none() {
     let mut e = open(&e.bytes().unwrap());
     assert_eq!(e.open_zones().len(), 2);
 }
+
+/// Rows and columns removed at once: what is allowed is looked at in all of them, and not only where the first is.
+#[test]
+fn chosen_rows_and_columns_partly_outside() {
+    let c = |t: &str| cell("", &p(&r(t)));
+    let row = |cells: String| format!("<w:tr>{cells}</w:tr>");
+    let grid = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"2000\"/></w:tblGrid>";
+    let three = |k: usize| ["a", "b", "c"].map(|x| c(&format!("{x}{k}"))).concat();
+    let rows = |open: std::ops::Range<usize>| {
+        let v: String = (0..4).map(|k| [if k == open.start { all(1) } else { String::new() }, if k == open.end { to(1) } else { String::new() }, row(three(k))].concat()).collect();
+        format!("{}{grid}{v}</w:tbl>{}", p(&r("before")), p(&r("after")))
+    };
+    let named = |e: &Editor, t: &str| TextPos { p: *e.ids.iter().find(|p| e.logical(**p) == t).unwrap(), i: 0 };
+    // The first two rows are open.
+    for (from, until) in [("a0", "c2"), ("a1", "c2"), ("a1", "c3"), ("a2", "c3")] {
+        let mut e = doc("readOnly", &rows(0..2));
+        let was = xml(&mut e);
+        let s = (named(&e, from), named(&e, until));
+        assert!(e.remove_rows(s).is_err(), "{from} {until}");
+        assert_eq!(xml(&mut e), was, "{from} {until}");
+    }
+    // A column goes through rows that are not open.
+    for (from, until) in [("a0", "a1"), ("a0", "b0"), ("b0", "c1")] {
+        let mut e = doc("readOnly", &rows(0..2));
+        let was = xml(&mut e);
+        let s = (named(&e, from), named(&e, until));
+        assert!(e.remove_columns(s).is_err(), "{from} {until}");
+        assert_eq!(xml(&mut e), was, "{from} {until}");
+    }
+    // What is allowed of a row or a column alone is allowed at once.
+    let mut one = doc("readOnly", &rows(0..2));
+    let mut both = doc("readOnly", &rows(0..2));
+    let alone = one.table(named(&one, "a0"), false, true).is_ok();
+    let s = (named(&both, "a0"), named(&both, "c1"));
+    assert_eq!(both.remove_rows(s).is_ok(), alone);
+    // Without protection the same choice goes.
+    let mut e = doc("", &rows(0..2));
+    let s = (named(&e, "a1"), named(&e, "c2"));
+    e.remove_rows(s).unwrap();
+    assert_eq!(text(&e), "before|a0|b0|c0|a3|b3|c3|after");
+    // Only filling in forms, and a control with its content locked in one of the rows that go.
+    let mut e = doc("", &rows(0..2));
+    let s = (e.start(), e.start());
+    e.protect(s, Allows::Forms, "").unwrap();
+    let s = (named(&e, "a0"), named(&e, "c1"));
+    assert!(e.remove_rows(s).is_err() && e.remove_columns(s).is_err());
+    let locked = "<w:sdt><w:sdtPr><w:lock w:val=\"sdtContentLocked\"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>fijo</w:t></w:r></w:p></w:sdtContent></w:sdt>";
+    let body = format!("{}{grid}{}{}{}</w:tbl>{}", p(&r("before")), row(three(0)), row([c("a1"), cell("", &(locked.to_string() + &p(""))), c("c1")].concat()), row(three(2)), p(&r("after")));
+    let (mut one, mut both) = (doc("", &body), doc("", &body));
+    let alone = one.table(named(&one, "a1"), false, true).is_ok();
+    let s = (named(&both, "a0"), named(&both, "c1"));
+    assert_eq!(both.remove_rows(s).is_ok(), alone, "as removing that row alone");
+}

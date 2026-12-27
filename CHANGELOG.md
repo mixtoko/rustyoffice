@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyWriter and RustyImpress: replacing keeps the capitals of what was found**, as Word does: "house" for "home" makes "House" of "Home" and "HOUSE" of "HOME". With "Match case" or a regular expression it is written as it is.
+- **RustyCalc: the % button shows the decimals that are needed**, up to two: 0.5 is 50% and 0.125 is 12.5%, and never 13%. "12.50%" in the list still gives two.
+- RustyWriter: the first letter of each cell of a table is made a capital when leaving it with Tab, as that of a sentence. It is one of the options of AutoCorrect.
+- RustyCalc: printing with several cells selected prints the sheet; the selection is one of the choices of the dialog.
 - RustyCalc: the message typed for a cell in *Data Validation* is shown when it is chosen, as in Excel. A box had to be ticked too.
 - RustyCalc: the results of a data table have the format of their formula, and the scenario summary closes its dialog.
 - **RustyImpress: going through slides with photos is faster**: a photo is brought to its size on the screen in two thirds of the time.
@@ -23,6 +27,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **RustyWriter: Delete Rows and Delete Columns take away all the chosen ones**, and not only that of the cursor, in one step to undo. Two thousand rows go in a moment.
 - **RustyCalc: putting the filter buttons, or taking them away, leaves the rows hidden by hand or by the outline as they are.** It showed them all.
 - **RustyCalc: a total with decimals makes its column grow** instead of being seen as 1.17E+09, and a date typed in a protected sheet too, instead of #####.
 - RustyCalc: dotted and brick patterns are kept in an ODS, as the closest hatch in LibreOffice and exactly when opened again here.
@@ -53,6 +58,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: automatic hyphenation splits a text that does not say its language by the language it is in, not by the one in the preferences.
 
 ### Added
+- **A small bar with the font, the size, bold, colors and lists comes up beside a text chosen with the mouse**, in RustyWriter, in slides and in a cell being written. It is faint until the mouse goes to it, leaves with the keyboard or by going away, and can be turned off in Preferences > Writing. Screen readers do not hear of it.
 - RustyCalc: VSTACK, HSTACK, TOCOL and TOROW take the same cells of several sheets, `=VSTACK(Jan:Dec!A2:D7)`, as in Excel.
 - RustyCalc: a cell with HYPERLINK is a link that can be followed with Ctrl+click, and one to a sheet can be typed without its `#`: `Sheet2!B3`.
 - **RustyImpress: PowerPoint's zooms of a slide, of a section and of a summary work.** They are seen with their picture and kept when saving; in the show, a click comes near the slide, and after the last one it goes back.

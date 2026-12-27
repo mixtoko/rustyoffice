@@ -552,7 +552,7 @@ impl App {
                 self.hidden.iter().map(|(a, on)| op(mark(*on, hidden_label(*a, k)), "", *a)).collect()
             }
             // The text goes last, as it does everywhere.
-            Action::FormatMenu => (0..=8).chain([10, 11, 9]).map(|i| op(super::sheet::format_label(i), "", Action::Format(i as u8))).chain([rule(), op("Más formatos de número…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Format)))]).collect(),
+            Action::FormatMenu => (0..=8).chain([10, 11, 9]).map(|i| op(super::sheet::format_label(i), "", Action::Format(if i == 5 { super::sheet::TWO_DECIMALS } else { i as u8 }))).chain([rule(), op("Más formatos de número…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Format)))]).collect(),
             Action::BordersMenu => super::calc_quick::BORDERS.iter().map(|(s, k)| op(*s, "", Action::Borders(*k))).chain([rule(), op("Más bordes…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Borders)))]).collect(),
             Action::ChartMenu => [op("Gráficos recomendados…", "", Action::Data(super::data::DataAction::Advised)), rule()].into_iter().chain(::spreadsheet::objects::CHARTS.iter().chain(&::spreadsheet::objects::MODERN).enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8)))).collect(),
             Action::StylesMenu => match self.view() {

@@ -14,6 +14,7 @@ pub(super) mod icons;
 mod chart_looks;
 pub(super) use chart_looks::Dress;
 mod kept;
+pub(super) mod mini_bar;
 pub(super) mod table_looks;
 pub(super) mod quick_looks;
 mod tips;
@@ -284,6 +285,8 @@ pub(super) type Can = (Option<bool>, bool);
 pub(super) struct State {
     /// The tab of each app, by its kind.
     tab: [u8; 4],
+    /// The one by a text chosen with the mouse.
+    mini: mini_bar::Mini,
     /// The window is too low for the groups.
     low: bool,
     fly: Option<Fly>,

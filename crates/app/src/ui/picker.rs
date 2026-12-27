@@ -309,6 +309,13 @@ impl State {
     }
 }
 impl App {
+    pub(super) fn picker_is_open(&self) -> bool {
+        self.picker.open.is_some()
+    }
+    #[cfg(test)]
+    pub(super) fn picker_place(&self) -> Option<Rect> {
+        self.picker.open.as_ref().map(|p| p.at)
+    }
     /// What the button of a colour puts at once: red letters and a yellow background until another
     /// is picked, as in Office.
     pub(super) fn last_color(&self, fill: bool) -> Option<u32> {
@@ -327,7 +334,10 @@ impl App {
     }
     /// Opens it for the command of a button of the format bar (or a menu entry in its place).
     pub(super) fn pick_for_command(&mut self, a: Action) {
-        let mut at = self.areas.iter().find(|z| z.1 == a).map_or([self.menu_pos.0, self.menu_pos.1, 120., 0.], |z| z.0);
+        let (x, y) = self.mouse;
+        // There may be two of them: the one that was pressed.
+        let pressed = self.areas.iter().rev().find(|z| z.1 == a && inside(z.0, x, y));
+        let mut at = pressed.or_else(|| self.areas.iter().find(|z| z.1 == a)).map_or([self.menu_pos.0, self.menu_pos.1, 120., 0.], |z| z.0);
         // Under the whole button, and not under its arrow.
         if let Action::MenuColor(fill) = a {
             if let Some(b) = self.areas.iter().find(|z| z.1 == Action::LastColor(fill) && z.0[1] == at[1] && (z.0[0] + z.0[2] - at[0]).abs() < 1.) {

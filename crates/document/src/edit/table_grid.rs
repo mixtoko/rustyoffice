@@ -194,7 +194,11 @@ impl Editor {
     }
     /// Removes the columns of the cursor's cell; with the last one goes the table.
     pub fn remove_column(&mut self, cur: TextPos) -> R<Selection> {
-        let c = self.chosen((cur, cur))?;
+        self.remove_columns((cur, cur))
+    }
+    /// All those that are chosen, at once.
+    pub fn remove_columns(&mut self, sel: Selection) -> R<Selection> {
+        let (c, cur) = (self.chosen(sel)?, self.normalized(sel).0);
         let (a, b) = (c.from, c.to);
         self.step((cur, cur), false, |e| {
             let InTable { parent, i, mut table, .. } = c.t;

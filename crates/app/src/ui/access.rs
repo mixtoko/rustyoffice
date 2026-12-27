@@ -73,6 +73,22 @@ pub(super) fn field(bbox: Rect, s: &str) {
     note(|n| n.fields.push((bbox, s.to_string())));
 }
 
+/// What `f` paints is not said: it has the same as the bars, and comes by itself.
+pub(super) fn unsaid<T>(f: impl FnOnce() -> T) -> T {
+    let had = NOTES.with(|n| {
+        let n = n.borrow();
+        (n.texts.len(), n.checks.len(), n.pressed.len(), n.fields.len())
+    });
+    let r = f();
+    note(|n| {
+        n.texts.truncate(had.0);
+        n.checks.truncate(had.1);
+        n.pressed.truncate(had.2);
+        n.fields.truncate(had.3);
+    });
+    r
+}
+
 // ---------- The tree ----------
 
 /// Fixed nodes.
@@ -394,6 +410,7 @@ impl App {
             }
         }
         let n = starts.len();
+        let unsaid = self.mini_bar_areas();
         (0..n)
             .map(|k| {
                 let (a, backdrop) = starts[k];
@@ -401,7 +418,7 @@ impl App {
                 // A text drawn just before the backdrop belongs below it.
                 let texts = (0..notes.texts.len()).filter(|&t| (k == 0 || notes.texts[t].seq > a) && (k + 1 == n || notes.texts[t].seq <= z)).collect();
                 // What covers the window under it is not a control.
-                Layer { areas: (a + backdrop.is_some() as usize..z).collect(), texts, backdrop }
+                Layer { areas: (a + backdrop.is_some() as usize..z).filter(|i| !unsaid.contains(i)).collect(), texts, backdrop }
             })
             .collect()
     }
