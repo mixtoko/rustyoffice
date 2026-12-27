@@ -260,6 +260,17 @@ fn alike((w, h): (u32, u32), own: Option<(u32, u32)>) -> (u32, u32) {
     let k = kw.max(kh).min((MAX_PIXELS as f64 / (ow as f64 * oh as f64)).sqrt());
     (((ow as f64 * k) as u32).clamp(2, 8192), ((oh as f64 * k) as u32).clamp(2, 8192))
 }
+/// A size with square pixels, for one whose pixels are `x` by `y`: that side which grows does, so that no
+/// detail is lost.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+fn square((w, h): (u32, u32), (x, y): (u32, u32)) -> (u32, u32) {
+    let grown = |a: u32, x: u32, y: u32| (a as u64 * x as u64 / y as u64).min(1 << 15) as u32;
+    match (x, y) {
+        (0, _) | (_, 0) => (w, h),
+        _ if x >= y => (grown(w, x, y), h),
+        _ => (w, grown(h, y, x)),
+    }
+}
 /// From seconds, if it is a time.
 #[cfg_attr(not(any(windows, target_os = "macos", clip_check, test)), allow(dead_code))]
 fn milliseconds(s: f64) -> Option<u64> {

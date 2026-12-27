@@ -37,6 +37,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **RustyImpress: a video goes in with its real proportions**, also when its pixels are not square, and when the system cannot read it, by what the file itself says. Another picture for its poster no longer changes its shape.
+- **RustyImpress: the summary zoom of an ODP does not cover its title.**
+- **The lists of the small bar that comes up by the selected text open under their button.** Those of the highlight opened in the corner of the window.
+- **PDF: words with joined letters, as "final" in many documents, are found in what is saved**: the joined letters of another PDF went on as a single sign, that some readers do not find.
 - RustyImpress: the pictures of a summary zoom that is made larger or smaller are of that size in PowerPoint too.
 - **Mail merge: "Preview with data" works with the ribbon on its Home tab.** It went back to the fields at once.
 - **RustyWriter: a table of contents updated in a long document has the right pages.** Those after the first ones were the pages from before, or a question mark.

@@ -588,9 +588,12 @@ impl App {
     /// What a button opens is under it. A double click on a tab folds the ribbon.
     pub(super) fn ribbon_press(&mut self, a: Option<Action>, times: u32) -> bool {
         let (x, y) = self.mouse;
-        if a.is_some() && self.has_ribbon() && self.menu.is_none() && (y < TAB_HEIGHT + BAR_HEIGHT + self.format_height() || self.ribbon.fly.is_some()) {
+        let in_ribbon = self.has_ribbon() && (y < TAB_HEIGHT + BAR_HEIGHT + self.format_height() || self.ribbon.fly.is_some());
+        if a.is_some() && self.menu.is_none() && (in_ribbon || self.is_mini_bar_at(x, y)) {
             if let Some(z) = self.areas.iter().rev().find(|z| Some(z.1) == a && inside(z.0, x, y)) {
-                self.menu_pos = (z.0[0], z.0[1] + z.0[3] + 1.);
+                // Under the whole button, and not under its arrow.
+                let whole = a.and_then(last_of).and_then(|a| self.areas.iter().find(|b| b.1 == a && b.0[1] == z.0[1] && (b.0[0] + b.0[2] - z.0[0]).abs() < 1.));
+                self.menu_pos = (whole.unwrap_or(z).0[0], z.0[1] + z.0[3] + 1.);
             }
         }
         self.quick_pressed(a);

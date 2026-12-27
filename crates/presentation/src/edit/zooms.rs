@@ -191,6 +191,15 @@ fn in_rows(n: usize, [x, y, w, h]: [f32; 4], shape: f32) -> Vec<[f32; 4]> {
     (0..n).map(|k| [x0 + (k % across) as f32 * pw * 1.1, y0 + (k / across) as f32 * ph * 1.1, pw, ph]).collect()
 }
 
+/// Where the pictures of a summary go down the slide, for a title that goes from here to there, all of them parts
+/// of its height: under it or, if it is at the bottom, over it.
+fn beside_title(title: Option<[f32; 2]>) -> (f32, f32) {
+    match title {
+        Some([_, end]) if (0.25..=0.6).contains(&end) => (end + 0.02, 0.92),
+        Some([from, end]) if end > 0.6 && from >= 0.35 => (0.06, from.min(0.94) - 0.02),
+        _ => (0.27, 0.92),
+    }
+}
 /// The pictures inside a summary, that have their place in its frame, change with it.
 pub(super) fn fit_summary(shape: &mut Elem, to: [f32; 4]) {
     let Some(f) = shape.child_mut("Choice").and_then(|c| c.child_mut("graphicFrame")) else { return };
@@ -328,7 +337,9 @@ impl Editor {
                 each.push((sid, id, name, image, link));
             }
             let (sw, sh) = e.size_of(i);
-            let area = [sw * 0.07, sh * 0.27, sw * 0.86, sh * 0.65];
+            let title = e.layouts.get(layout).and_then(|l| l.title).map(|t| t.map(|y| y / sh.max(1.)));
+            let (top, end) = beside_title(title);
+            let area = [sw * 0.07, sh * top, sw * 0.86, sh * (end - top)];
             let places = in_rows(each.len(), area, sw / sh.max(1.));
             e.put(i, |p, a, r, n| {
                 let name = format!("{} {n}", ooxml::word("Zoom de resumen"));
