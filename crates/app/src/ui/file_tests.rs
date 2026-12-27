@@ -220,7 +220,7 @@ fn empty_files_open_as_new_ones() {
         let mut b = Bench::new();
         b.app.open(p);
         b.wait();
-        assert!(matches!(b.app.view(), Some(View::Error(e)) if e == "El archivo está vacío."), "{name}");
+        assert!(matches!(b.app.view(), Some(View::Error(e)) if e.starts_with("El archivo está vacío")), "{name}");
     }
 }
 

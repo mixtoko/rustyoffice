@@ -542,3 +542,5 @@ pág
 ParenBoth
 ParenR
 Ver/Color o escala de grises
+dañado
+demasiado grande

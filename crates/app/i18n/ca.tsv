@@ -71,7 +71,6 @@ Cerrar	Tanca
 Convirtiendo con LibreOffice…	S'està convertint amb LibreOffice…
 Datos ▾	Dades ▾
 El archivo ha cambiado y no se puede leer: ves la versión anterior	El fitxer ha canviat i no es pot llegir: es mostra la versió anterior
-El archivo no existe.	El fitxer no existeix.
 El archivo tiene algo que RustyOffice no sabe leer.	El fitxer conté alguna cosa que RustyOffice no pot llegir.
 Eliminar hoja	Suprimeix el full
 Este enlace no se abre por seguridad	Per seguretat, aquest enllaç no s'obre
@@ -88,7 +87,6 @@ No hay memoria para abrir el archivo.	No hi ha prou memòria per a obrir el fitx
 No se ha podido abrir	No s'ha pogut obrir
 No se puede leer el archivo: {}	No es pot llegir el fitxer: {}
 No se puede mostrar este archivo.	Aquest fitxer no es pot mostrar.
-No tienes permiso para leer este archivo.	No teniu permís per a llegir aquest fitxer.
 Notas	Notes
 Otro programa ha cambiado el archivo: aquí siguen tus cambios	Un altre programa ha canviat el fitxer: els vostres canvis continuen aquí
 Preparando el PDF…	S'està preparant el PDF…
@@ -96,11 +94,9 @@ Preparando páginas…	S'estan preparant les pàgines…
 Presentar	Inicia la presentació
 Reemplazar	Reemplaça
 Reemplazar por	Reemplaça per
-RustyOffice todavía no tiene vista propia para este formato.	RustyOffice encara no pot mostrar aquest format pel seu compte.
 Se ha cancelado la conversión	S'ha cancel·lat la conversió
 Se ha cancelado la conversión para volver a leer el archivo	S'ha cancel·lat la conversió per a tornar a carregar el fitxer
 Sin resultados	No hi ha resultats
-Sin vista propia	Sense visualitzador propi
 Suelta para abrir	Deixeu anar per a obrir
 Suelta para abrir, o una imagen para insertarla aquí	Deixeu anar per a obrir, o una imatge per a inserir-la ací
 Tema claro	Tema clar
@@ -4221,13 +4217,7 @@ Usar los controles con el teclado	Fes servir els controls amb el teclat
 vacía: ninguna	buida: cap
 Insertar control	Insereix un control
 Más…	Més…
-Codificación: {}	Codificació: {}
-Fechas: {}	Dates: {}
-Hay fechas que parecen {} y se han quedado como texto	Hi ha dates que semblen {} i s'han quedat com a text
 Lo que has cambiado en la hoja se pierde.	El que has canviat al full es perd.
-Puede haber acentos mal leídos	Pot haver-hi accents mal llegits
-Separador: {}	Separador: {}
-Todo está en una columna: puede que el separador sea otro	Tot és en una columna: potser el separador és un altre
 Volver a leer	Torna a llegir
 ¿Volver a leer «{}»?	Vols tornar a llegir «{}»?
 Hay conceptos repetidos, cada uno en su porción.	Hi ha conceptes repetits, cadascun en la seva porció.
@@ -6532,3 +6522,67 @@ Goma de borrar	Goma d’esborrar
 Grosor del lápiz	Gruix del llapis
 Arrastra sobre las líneas dibujadas a mano para borrarlas. Esc lo deja	Arrossega sobre les línies dibuixades a mà per esborrar-les. Esc ho deixa
 Rotulador	Retolador
+el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	el fitxer està malmès: aquí hi ha el que s'ha pogut llegir. L'original no es canvia: desa'l amb un altre nom
+un PDF	un PDF
+un archivo de texto	un fitxer de text
+un dibujo de OpenDocument	un dibuix d'OpenDocument
+un documento RTF	un document RTF
+un documento de Word	un document de Word
+un texto de OpenDocument	un text d'OpenDocument
+una hoja de cálculo de Excel	un full de càlcul d'Excel
+una hoja de cálculo de OpenDocument	un full de càlcul d'OpenDocument
+una imagen	una imatge
+una lista de texto (CSV)	una llista de text (CSV)
+una presentación de OpenDocument	una presentació d'OpenDocument
+una presentación de PowerPoint	una presentació de PowerPoint
+una página web	una pàgina web
+El archivo está dañado y puede faltar algo. Se guarda con otro nombre: el original no se cambia	El fitxer està malmès i hi pot faltar alguna cosa. Es desa amb un altre nom: l'original no es canvia
+Columnas de ancho fijo	Columnes d'amplada fixa
+Columnas separadas por {}	Columnes separades per {}
+Fechas leídas como {}	Dates llegides com a {}
+Hay fechas escritas como {} que no se han reconocido	Hi ha dates escrites com a {} que no s'han reconegut
+Otras opciones…	Altres opcions…
+Puede haber letras con acento mal leídas	Hi pot haver lletres amb accent mal llegides
+Reconocerlas	Reconeix-les
+Separar por los espacios	Separa pels espais
+Separar por {}	Separa per {}
+Todo ha quedado en una sola columna	Tot ha quedat en una sola columna
+punto y coma	punt i coma
+coma	coma
+tabulador	tabulació
+espacio	espai
+día/mes/año	dia/mes/any
+mes/día/año	mes/dia/any
+año/mes/día	any/mes/dia
+¿No se ve bien? Cambiar…	No es veu bé? Canvia…
+No se ha guardado: ese nombre es de otra clase de archivo. Elige otro nombre	No s'ha desat: aquest nom és d'una altra classe de fitxer. Tria un altre nom
+Abrir otro…	Obre'n un altre…
+Abrir «{}»	Obre «{}»
+El archivo está dañado y no se puede leer. Busca una copia anterior, o consíguelo otra vez.	El fitxer està malmès i no es pot llegir. Busca'n una còpia anterior o aconsegueix-lo una altra vegada.
+El archivo está dañado, pero se puede leer una parte. Recupérala y guárdala con otro nombre: el original no se cambia.	El fitxer està malmès, però se'n pot llegir una part. Recupera-la i desa-la amb un altre nom: l'original no es canvia.
+El archivo ocupa {} y es demasiado grande para abrirlo aquí. Si puedes, divídelo en varios.	El fitxer ocupa {} i és massa gran per obrir-lo aquí. Si pots, divideix-lo en diversos.
+Es correo de Outlook, que RustyOffice no abre. Ábrelo con Outlook y guarda aparte lo que lleve adjunto.	És correu d'Outlook, que RustyOffice no obre. Obre'l amb Outlook i desa a part els fitxers adjunts.
+Es solo un enlace a un documento de Google, sin el documento dentro. Ábrelo en el navegador y descárgalo como Word, Excel o PowerPoint.	Només és un enllaç a un document de Google, sense el document a dins. Obre'l al navegador i baixa'l com a Word, Excel o PowerPoint.
+Es un archivo comprimido, no un documento. Descomprímelo y abre lo que lleve dentro.	És un fitxer comprimit, no un document. Descomprimeix-lo i obre el que hi hagi a dins.
+Es un diagrama de Visio, que RustyOffice no abre. En Visio, guárdalo como PDF o SVG.	És un diagrama de Visio, que RustyOffice no obre. A Visio, desa'l com a PDF o SVG.
+Es un documento de Microsoft Works, que RustyOffice no abre. Pide que lo guarden como DOCX, XLSX o RTF.	És un document de Microsoft Works, que RustyOffice no obre. Demana que el desin com a DOCX, XLSX o RTF.
+Es un documento de Pages, de Apple, que RustyOffice no abre. En Pages, expórtalo a Word o a PDF.	És un document de Pages, d'Apple, que RustyOffice no obre. A Pages, exporta'l a Word o a PDF.
+Es un documento de WordPerfect, que RustyOffice no abre. Pide que lo guarden como DOCX o RTF.	És un document de WordPerfect, que RustyOffice no obre. Demana que el desin com a DOCX o RTF.
+Es un libro electrónico, que RustyOffice no abre. Ábrelo con un lector de libros.	És un llibre electrònic, que RustyOffice no obre. Obre'l amb un lector de llibres.
+Es un plano de CAD, que RustyOffice no abre. Pide que lo guarden como PDF o SVG.	És un plànol de CAD, que RustyOffice no obre. Demana que el desin com a PDF o SVG.
+Es un programa, no un documento.	És un programa, no un document.
+Es un proyecto de Microsoft Project, que RustyOffice no abre. En Project, expórtalo a Excel o a PDF.	És un projecte de Microsoft Project, que RustyOffice no obre. A Project, exporta'l a Excel o a PDF.
+Es un vídeo o un sonido, no un documento. Ábrelo con un reproductor.	És un vídeo o un so, no un document. Obre'l amb un reproductor.
+Es una base de datos de Access, que RustyOffice no abre. En Access, exporta a Excel las tablas que necesites.	És una base de dades d'Access, que RustyOffice no obre. A Access, exporta a Excel les taules que necessitis.
+Es una hoja de cálculo de Numbers, de Apple, que RustyOffice no abre. En Numbers, expórtala a Excel.	És un full de càlcul de Numbers, d'Apple, que RustyOffice no obre. A Numbers, exporta'l a Excel.
+Es una imagen de un tipo que RustyOffice no abre. Guárdala como PNG o JPEG desde otro programa.	És una imatge d'un tipus que RustyOffice no obre. Desa-la com a PNG o JPEG des d'un altre programa.
+Es una presentación de Keynote, de Apple, que RustyOffice no abre. En Keynote, expórtala a PowerPoint.	És una presentació de Keynote, d'Apple, que RustyOffice no obre. A Keynote, exporta-la a PowerPoint.
+Es una publicación de Publisher, que RustyOffice no abre. En Publisher, guárdala como PDF.	És una publicació de Publisher, que RustyOffice no obre. A Publisher, desa-la com a PDF.
+Este archivo solo indica que alguien tiene abierto un documento: no lo lleva dentro. Abre el documento, que está o estaba en la misma carpeta.	Aquest fitxer només indica que algú té obert un document: no el porta a dins. Obre el document, que és o era a la mateixa carpeta.
+Este archivo solo indica que alguien tiene abierto «{}»: no lleva el documento dentro.	Aquest fitxer només indica que algú té obert «{}»: no porta el document a dins.
+No se ha podido leer: {}	No s'ha pogut llegir: {}
+No tienes permiso para leer este archivo. Pídeselo a su dueño, o cámbialo en las propiedades del archivo si es tuyo.	No tens permís per llegir aquest fitxer. Demana'l al propietari, o canvia'l a les propietats del fitxer si és teu.
+Recuperar lo que se pueda	Recupera el que es pugui
+Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	Són notes d'OneNote, que RustyOffice no obre. A OneNote, exporta-les a Word o a PDF.
+«{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	«{}» és en realitat {}, i així s'ha obert. Per desar canvis, tria un altre nom
+«{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	«{}» és una pàgina web. Si l'has baixada, pot ser un avís del web i no el fitxer que volies

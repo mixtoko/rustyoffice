@@ -71,7 +71,6 @@ Cerrar	Fechar
 Convirtiendo con LibreOffice…	A converter com o LibreOffice…
 Datos ▾	Dados ▾
 El archivo ha cambiado y no se puede leer: ves la versión anterior	O ficheiro foi alterado e não pode ser lido: está a ver a versão anterior
-El archivo no existe.	O ficheiro não existe.
 El archivo tiene algo que RustyOffice no sabe leer.	O ficheiro contém algo que o RustyOffice não consegue ler.
 Eliminar hoja	Eliminar folha
 Este enlace no se abre por seguridad	Esta ligação não é aberta por motivos de segurança
@@ -88,7 +87,6 @@ No hay memoria para abrir el archivo.	Não há memória suficiente para abrir o 
 No se ha podido abrir	Não foi possível abrir
 No se puede leer el archivo: {}	Não é possível ler o ficheiro: {}
 No se puede mostrar este archivo.	Este ficheiro não pode ser mostrado.
-No tienes permiso para leer este archivo.	Não tem permissão para ler este ficheiro.
 Notas	Notas
 Otro programa ha cambiado el archivo: aquí siguen tus cambios	Outro programa alterou o ficheiro: as suas alterações continuam aqui
 Preparando el PDF…	A preparar o PDF…
@@ -96,11 +94,9 @@ Preparando páginas…	A preparar as páginas…
 Presentar	Iniciar apresentação
 Reemplazar	Substituir
 Reemplazar por	Substituir por
-RustyOffice todavía no tiene vista propia para este formato.	O RustyOffice ainda não consegue mostrar este formato por si próprio.
 Se ha cancelado la conversión	A conversão foi cancelada
 Se ha cancelado la conversión para volver a leer el archivo	A conversão foi cancelada para voltar a ler o ficheiro
 Sin resultados	Sem resultados
-Sin vista propia	Sem visualizador próprio
 Suelta para abrir	Largue para abrir
 Suelta para abrir, o una imagen para insertarla aquí	Largue para abrir, ou uma imagem para a inserir aqui
 Tema claro	Tema claro
@@ -4221,13 +4217,7 @@ Usar los controles con el teclado	Usar os controlos com o teclado
 vacía: ninguna	vazia: nenhuma
 Insertar control	Inserir controlo
 Más…	Mais…
-Codificación: {}	Codificação: {}
-Fechas: {}	Datas: {}
-Hay fechas que parecen {} y se han quedado como texto	Há datas que parecem {} e ficaram como texto
 Lo que has cambiado en la hoja se pierde.	O que alterou na folha perde-se.
-Puede haber acentos mal leídos	Pode haver acentos mal lidos
-Separador: {}	Separador: {}
-Todo está en una columna: puede que el separador sea otro	Está tudo numa coluna: o separador pode ser outro
 Volver a leer	Ler novamente
 ¿Volver a leer «{}»?	Ler novamente «{}»?
 Hay conceptos repetidos, cada uno en su porción.	Há categorias repetidas, cada uma na sua fatia.
@@ -6532,3 +6522,67 @@ Goma de borrar	Borracha
 Grosor del lápiz	Espessura do lápis
 Arrastra sobre las líneas dibujadas a mano para borrarlas. Esc lo deja	Arraste sobre as linhas desenhadas à mão para as apagar. Esc termina
 Rotulador	Marcador fluorescente
+el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	o ficheiro está danificado: aqui está o que foi possível ler. O original não é alterado: guarde-o com outro nome
+un PDF	um PDF
+un archivo de texto	um ficheiro de texto
+un dibujo de OpenDocument	um desenho OpenDocument
+un documento RTF	um documento RTF
+un documento de Word	um documento do Word
+un texto de OpenDocument	um texto OpenDocument
+una hoja de cálculo de Excel	uma folha de cálculo do Excel
+una hoja de cálculo de OpenDocument	uma folha de cálculo OpenDocument
+una imagen	uma imagem
+una lista de texto (CSV)	uma lista de texto (CSV)
+una presentación de OpenDocument	uma apresentação OpenDocument
+una presentación de PowerPoint	uma apresentação do PowerPoint
+una página web	uma página web
+El archivo está dañado y puede faltar algo. Se guarda con otro nombre: el original no se cambia	O ficheiro está danificado e pode faltar alguma coisa. É guardado com outro nome: o original não é alterado
+Columnas de ancho fijo	Colunas de largura fixa
+Columnas separadas por {}	Colunas separadas por {}
+Fechas leídas como {}	Datas lidas como {}
+Hay fechas escritas como {} que no se han reconocido	Há datas escritas como {} que não foram reconhecidas
+Otras opciones…	Outras opções…
+Puede haber letras con acento mal leídas	Pode haver letras com acento mal lidas
+Reconocerlas	Reconhecê-las
+Separar por los espacios	Separar pelos espaços
+Separar por {}	Separar por {}
+Todo ha quedado en una sola columna	Ficou tudo numa só coluna
+punto y coma	ponto e vírgula
+coma	vírgula
+tabulador	tabulação
+espacio	espaço
+día/mes/año	dia/mês/ano
+mes/día/año	mês/dia/ano
+año/mes/día	ano/mês/dia
+¿No se ve bien? Cambiar…	Não se vê bem? Alterar…
+No se ha guardado: ese nombre es de otra clase de archivo. Elige otro nombre	Não foi guardado: esse nome é de outro tipo de ficheiro. Escolha outro nome
+Abrir otro…	Abrir outro…
+Abrir «{}»	Abrir «{}»
+El archivo está dañado y no se puede leer. Busca una copia anterior, o consíguelo otra vez.	O ficheiro está danificado e não se consegue ler. Procure uma cópia anterior ou obtenha-o de novo.
+El archivo está dañado, pero se puede leer una parte. Recupérala y guárdala con otro nombre: el original no se cambia.	O ficheiro está danificado, mas consegue-se ler uma parte. Recupere-a e guarde-a com outro nome: o original não é alterado.
+El archivo ocupa {} y es demasiado grande para abrirlo aquí. Si puedes, divídelo en varios.	O ficheiro ocupa {} e é demasiado grande para se abrir aqui. Se puder, divida-o em vários.
+Es correo de Outlook, que RustyOffice no abre. Ábrelo con Outlook y guarda aparte lo que lleve adjunto.	É correio do Outlook, que o RustyOffice não abre. Abra-o com o Outlook e guarde os anexos à parte.
+Es solo un enlace a un documento de Google, sin el documento dentro. Ábrelo en el navegador y descárgalo como Word, Excel o PowerPoint.	É só uma ligação a um documento do Google, sem o documento lá dentro. Abra-o no navegador e transfira-o como Word, Excel ou PowerPoint.
+Es un archivo comprimido, no un documento. Descomprímelo y abre lo que lleve dentro.	É um ficheiro comprimido, não um documento. Descomprima-o e abra o que tiver dentro.
+Es un diagrama de Visio, que RustyOffice no abre. En Visio, guárdalo como PDF o SVG.	É um diagrama do Visio, que o RustyOffice não abre. No Visio, guarde-o como PDF ou SVG.
+Es un documento de Microsoft Works, que RustyOffice no abre. Pide que lo guarden como DOCX, XLSX o RTF.	É um documento do Microsoft Works, que o RustyOffice não abre. Peça que o guardem como DOCX, XLSX ou RTF.
+Es un documento de Pages, de Apple, que RustyOffice no abre. En Pages, expórtalo a Word o a PDF.	É um documento do Pages, da Apple, que o RustyOffice não abre. No Pages, exporte-o para Word ou PDF.
+Es un documento de WordPerfect, que RustyOffice no abre. Pide que lo guarden como DOCX o RTF.	É um documento do WordPerfect, que o RustyOffice não abre. Peça que o guardem como DOCX ou RTF.
+Es un libro electrónico, que RustyOffice no abre. Ábrelo con un lector de libros.	É um livro eletrónico, que o RustyOffice não abre. Abra-o com um leitor de livros.
+Es un plano de CAD, que RustyOffice no abre. Pide que lo guarden como PDF o SVG.	É um desenho de CAD, que o RustyOffice não abre. Peça que o guardem como PDF ou SVG.
+Es un programa, no un documento.	É um programa, não um documento.
+Es un proyecto de Microsoft Project, que RustyOffice no abre. En Project, expórtalo a Excel o a PDF.	É um projeto do Microsoft Project, que o RustyOffice não abre. No Project, exporte-o para Excel ou PDF.
+Es un vídeo o un sonido, no un documento. Ábrelo con un reproductor.	É um vídeo ou um som, não um documento. Abra-o com um leitor multimédia.
+Es una base de datos de Access, que RustyOffice no abre. En Access, exporta a Excel las tablas que necesites.	É uma base de dados do Access, que o RustyOffice não abre. No Access, exporte para Excel as tabelas de que precisar.
+Es una hoja de cálculo de Numbers, de Apple, que RustyOffice no abre. En Numbers, expórtala a Excel.	É uma folha de cálculo do Numbers, da Apple, que o RustyOffice não abre. No Numbers, exporte-a para Excel.
+Es una imagen de un tipo que RustyOffice no abre. Guárdala como PNG o JPEG desde otro programa.	É uma imagem de um tipo que o RustyOffice não abre. Guarde-a como PNG ou JPEG noutro programa.
+Es una presentación de Keynote, de Apple, que RustyOffice no abre. En Keynote, expórtala a PowerPoint.	É uma apresentação do Keynote, da Apple, que o RustyOffice não abre. No Keynote, exporte-a para PowerPoint.
+Es una publicación de Publisher, que RustyOffice no abre. En Publisher, guárdala como PDF.	É uma publicação do Publisher, que o RustyOffice não abre. No Publisher, guarde-a como PDF.
+Este archivo solo indica que alguien tiene abierto un documento: no lo lleva dentro. Abre el documento, que está o estaba en la misma carpeta.	Este ficheiro só indica que alguém tem um documento aberto: não o tem dentro. Abra o documento, que está ou estava na mesma pasta.
+Este archivo solo indica que alguien tiene abierto «{}»: no lleva el documento dentro.	Este ficheiro só indica que alguém tem «{}» aberto: não tem o documento dentro.
+No se ha podido leer: {}	Não foi possível lê-lo: {}
+No tienes permiso para leer este archivo. Pídeselo a su dueño, o cámbialo en las propiedades del archivo si es tuyo.	Não tem permissão para ler este ficheiro. Peça-a ao dono ou, se for seu, altere-a nas propriedades do ficheiro.
+Recuperar lo que se pueda	Recuperar o que for possível
+Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	São notas do OneNote, que o RustyOffice não abre. No OneNote, exporte-as para Word ou PDF.
+«{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	«{}» é na realidade {}, e assim foi aberto. Para guardar alterações, escolha outro nome
+«{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	«{}» é uma página web. Se a transferiu, pode ser um aviso do site e não o ficheiro que queria
