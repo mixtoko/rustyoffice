@@ -192,6 +192,33 @@ fn envelope_before_the_document() {
     }
 }
 
+/// For the people of some data and with nothing else written, there is no blank page after it.
+#[test]
+fn envelope_for_people_is_the_whole_document() {
+    let v = Envelope { to: "«Nombre»\n«Ciudad»".into(), ..dl() };
+    let mut e = Editor::blank();
+    let a = e.start();
+    e.insert_envelope((a, a), &v).unwrap();
+    assert_eq!(e.doc.sections.len(), 1);
+    assert!((e.doc.sections[0].width - 623.6).abs() < 0.1);
+    assert_eq!(e.envelope().unwrap().1, "Luis\nVigo");
+    // Changed, it is still alone, and undone the page comes back.
+    let a = e.start();
+    e.insert_envelope((a, a), &Envelope { from: "Eva".into(), ..v.clone() }).unwrap();
+    assert_eq!((e.doc.sections.len(), e.envelope().unwrap().1), (1, "Eva".to_string()));
+    let d = read(e.merge_template().unwrap().generate(&data(3), &[0, 1, 2], &mut |_| true).unwrap());
+    assert_eq!(d.sections.len(), 3);
+    e.undo(false);
+    e.undo(false);
+    assert!((e.doc.sections[0].width - 595.3).abs() < 0.1);
+    // With something written it goes before it.
+    let a = e.start();
+    e.write((a, a), "Hola", &[]).unwrap();
+    let a = e.start();
+    e.insert_envelope((a, a), &v).unwrap();
+    assert_eq!(e.doc.sections.len(), 2);
+}
+
 #[test]
 fn envelope_merges_and_drops_empty_lines() {
     let v = Envelope { to: "«Nombre»\n«Piso»\n«Ciudad»".into(), ..dl() };
