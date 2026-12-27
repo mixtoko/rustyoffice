@@ -2569,8 +2569,8 @@ impl Editor {
     fn subst(&mut self, parent: u32, i: usize, n: usize, new_ones: Vec<Child>) {
         self.guard_sections(parent, i, n, &new_ones);
         self.links_touched |= self.doc.linked_boxes && linked::any(&new_ones);
-        // Typing is a paragraph in the place of itself: no caption comes or goes.
-        let news = (!self.captions_touched && !matches!(&new_ones[..], [Child::E(x)] if n == 1 && x.is("p"))).then(|| legends::captions_in(&new_ones));
+        // Also a paragraph in the place of itself: its caption may have been deleted.
+        let news = (!self.captions_touched).then(|| legends::captions_in(&new_ones));
         let Some(c) = self.apply(Subst { parent, i, n, new_ones }) else { return };
         self.links_touched |= self.doc.linked_boxes && linked::any(&c.new_ones);
         self.captions_touched |= news.is_some_and(|v| v != legends::captions_in(&c.new_ones));

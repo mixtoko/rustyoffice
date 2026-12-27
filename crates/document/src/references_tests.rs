@@ -450,6 +450,12 @@ fn references_follow_the_figures() {
     assert_eq!((e.logical(mapa).as_str(), e.logical(q).as_str()), ("Figura 1: Mapa", "ver Figura 1"));
     e.undo(false);
     assert_eq!(e.logical(q), "ver Figura 2");
+    // Only its letters, which leaves the paragraph empty.
+    let plano = find(&e, "Plano");
+    e.write((TextPos { p: plano, i: 0 }, TextPos { p: plano, i: e.len(plano) }), "", &[]).unwrap();
+    assert_eq!((e.logical(plano).as_str(), e.logical(mapa).as_str(), e.logical(q).as_str()), ("", "Figura 1: Mapa", "ver Figura 1"));
+    e.undo(false);
+    assert_eq!(e.logical(mapa), "Figura 2: Mapa");
     // And moved below the other one.
     let plano = find(&e, "Plano");
     while e.logical(nth(&e, 3)) != e.logical(plano) {
