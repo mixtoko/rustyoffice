@@ -450,8 +450,11 @@ impl App {
         });
     }
     pub fn new_drawing(&mut self) {
+        self.new_drawing_with(Editor::blank_drawing());
+    }
+    pub(super) fn new_drawing_with(&mut self, e: Editor) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Dibujo {}", n))).unwrap_or(1);
-        let mut v = SlidesView::fresh(Editor::blank_drawing());
+        let mut v = SlidesView::fresh(e);
         v.set_drawing(Some(Box::default()));
         self.add_tab(trf!("Dibujo {}", n), View::Slides(Box::new(v)));
     }
@@ -783,7 +786,7 @@ impl App {
             if let Some(i) = v.thumb_at(x, y) {
                 let _ = v.go_to(i);
                 v.panel_focus = true;
-                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide)), op("Insertar páginas de un archivo…", "", deck::deck(deck::DeckCmd::Pages)), rule(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu)))]);
+                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide)), op("Insertar páginas de un archivo…", "", deck::deck(deck::DeckCmd::Pages)), op("Extraer páginas…", "", deck::deck(deck::DeckCmd::Extract)), op("Girar la página a la derecha", "", deck::deck(deck::DeckCmd::TurnPage(true))), op("Girar la página a la izquierda", "", deck::deck(deck::DeckCmd::TurnPage(false))), rule(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu)))]);
                 o.splice(3..3, App::move_entries());
             } else {
                 v.panel_focus = true;

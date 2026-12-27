@@ -46,7 +46,7 @@ impl Drop for Previews {
     }
 }
 /// The slide in the middle of a picture of that size.
-fn picture(e: &mut Editor, i: usize, (w, h): (u32, u32), f: &mut Fonts, painter: &mut Painter) -> Option<Vec<u8>> {
+pub(super) fn picture(e: &mut Editor, i: usize, (w, h): (u32, u32), f: &mut Fonts, painter: &mut Painter) -> Option<Vec<u8>> {
     let page = e.draw(i, f).ok()?.0;
     let mut px = vec![0xFFFFFF; w as usize * h as usize];
     let k = (w as f32 / page.width.max(1.)).min(h as f32 / page.height.max(1.));

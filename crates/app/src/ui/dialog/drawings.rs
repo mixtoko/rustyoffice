@@ -1,6 +1,7 @@
 //! Shapes and sparklines of a sheet.
 use super::form::{range_text, Form, Item, Values};
 use super::*;
+use presentation::edit::DASHES;
 use ::spreadsheet::shapes::{Outline, Place, Shape};
 use ::spreadsheet::sparklines::{Class, Group};
 use ::spreadsheet::{Content as Object, Range};
@@ -73,15 +74,23 @@ impl App {
         if now.is_none() {
             kinds.push("La del archivo".into());
         }
+        // Those of the other programs, and that of the file if it is another one.
+        let mut dashes: Vec<(Option<&'static str>, &'static str)> = DASHES.iter().map(|d| (Some(d.1).filter(|x| *x != "solid"), d.0)).collect();
+        let dash_now = dashes.iter().position(|d| d.0 == s.dash).unwrap_or_else(|| {
+            dashes.push((s.dash, "La del archivo"));
+            dashes.len() - 1
+        });
+        let clear = |s: &Shape| ((1. - s.opacity.0) * 100.).round().to_string();
         let mut items = vec![];
         if !s.line {
             items.extend([
                 Item::Lines(1, "Texto", 3),
                 Item::Choice(2, "Forma", kinds, now.unwrap_or(13)),
                 Item::Color(3, "Relleno", s.fill),
+                Item::Text(14, "Transparencia (%)", 80., ""),
             ]);
         }
-        items.extend([Item::Color(4, "Línea", s.border), Item::Text(5, "Grosor de la línea", 80., "puntos")]);
+        items.extend([Item::Color(4, "Línea", s.border), Item::Text(5, "Grosor de la línea", 80., "puntos"), Item::Choice(15, "Trazo", dashes.iter().map(|d| d.1.to_string()).collect(), dash_now)]);
         if s.line {
             items.extend([Item::Check(12, "Punta al principio", s.heads.0), Item::Check(13, "Punta al final", s.heads.1)]);
         } else {
@@ -98,6 +107,7 @@ impl App {
         let mut texts = vec![(5, short(s.width * 0.75)), (7, short(s.size))];
         if !s.line {
             texts.insert(0, (1, s.text.clone()));
+            texts.push((14, clear(&s)));
         }
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let mut n = s.clone();
@@ -105,6 +115,9 @@ impl App {
             // Shown with two decimals: what is not touched stays as it was.
             if v.text(5) != short(s.width * 0.75) {
                 n.width = (v.number(5)? as f32 / 0.75).clamp(0.25, 100.);
+            }
+            if v.choice(15) != dash_now {
+                n.dash = dashes.get(v.choice(15)).and_then(|d| d.0);
             }
             if s.line {
                 n.heads = (v.on(12), v.on(13));
@@ -114,6 +127,9 @@ impl App {
                     n.outline = Outline::Preset(x.1.into(), vec![]);
                 }
                 n.fill = v.color(3);
+                if v.text(14) != clear(&s) {
+                    n.opacity.0 = if v.text(14).is_empty() { 1. } else { 1. - (v.number(14)? as f32).clamp(0., 100.) / 100. };
+                }
                 n.color = v.color(6).unwrap_or(0);
                 if let Some(w) = n.warp.as_mut().filter(|_| n.color != s.color) {
                     w.fill = Some((n.color, n.color));

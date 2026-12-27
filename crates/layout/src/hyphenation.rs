@@ -14,6 +14,18 @@ pub(crate) fn language(lang: u16) -> Arc<str> {
     document::lang::name(lang).unwrap_or_else(spellcheck::hyphen::default_language)
 }
 
+/// The same in a document: a text that says none is in the one it seems to be in, as for its spelling.
+fn language_in(d: &document::Document, lang: u16) -> Arc<str> {
+    if lang != document::lang::UNSPECIFIED {
+        return language(lang);
+    }
+    let usual = spellcheck::hyphen::default_language();
+    // Of those of the same one, that of the preferences.
+    let base = |s: &str| s.split(['-', '_']).next().unwrap_or("").to_ascii_lowercase();
+    let guess = d.supposed.get_or_init(|| spellcheck::guess::guess(document::lang::undeclared(d).into_iter()).map(Arc::from));
+    guess.clone().filter(|g| base(g) != base(&usual)).unwrap_or(usual)
+}
+
 impl Engine<'_> {
     /// Splits a text atom into the part that fits in `room` points with its hyphen, the hyphen
     /// and the rest. `None` if the word has no hyphenation point that fits.
@@ -27,7 +39,7 @@ impl Engine<'_> {
         if o.no_caps && (a.prop.caps || !text.chars().any(char::is_lowercase)) {
             return None;
         }
-        let points = spellcheck::hyphen::hyphenate(&language(a.prop.lang), &text);
+        let points = spellcheck::hyphen::hyphenate(&language_in(self.doc, a.prop.lang), &text);
         if points.is_empty() {
             return None;
         }

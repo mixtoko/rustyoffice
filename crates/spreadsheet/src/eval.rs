@@ -85,9 +85,10 @@ pub struct Ctx<'a> {
 }
 type Named<'a> = (String, Option<std::rc::Rc<lambda::Closure<'a>>>);
 /// What a calculation has spent.
-#[derive(Default)]
 pub struct Count {
     pub(crate) cells: Cell<u64>,
+    /// What it can spend: with less than usual, what it reads is counted before going through it.
+    most: Cell<u64>,
     /// The result cannot be trusted: the formula has to be shown.
     doubtful: Cell<bool>,
     depth: Cell<u32>,
@@ -99,7 +100,37 @@ pub struct Count {
     pub(crate) is_missing: Cell<Option<(usize, u32, u32)>>,
 }
 const MAX_CELLS: u64 = 5_000_000;
+impl Default for Count {
+    fn default() -> Count {
+        Count { cells: Cell::new(0), most: Cell::new(MAX_CELLS), doubtful: Cell::new(false), depth: Cell::new(0), calls: Cell::new((0, 0)), endless: Cell::new(false), is_missing: Cell::new(None) }
+    }
+}
+impl Count {
+    /// Whether it has less than usual to spend.
+    fn is_short(&self) -> bool {
+        self.most.get() < MAX_CELLS
+    }
+}
 
+/// What finding out where the link of a formula leads can cost with the pointer over it, and when it is followed.
+pub const LINK_OVER: u64 = 20_000;
+pub const LINK_FOLLOWED: u64 = 1_000_000;
+/// Where a cell with `=HYPERLINK(…)` leads: its first argument, if it is something that a link may be. Nothing if
+/// knowing it costs more than `most`: a file can say anything there, and it is asked for while the pointer moves.
+pub fn formula_link(l: &Workbook, h: &Sheet, f: u32, c: u32, most: u64) -> Option<crate::Link> {
+    let t = h.formula(f, c).filter(|t| t.get(..10).is_some_and(|x| x.eq_ignore_ascii_case("HYPERLINK(")))?;
+    let Expr::F(n, a) = crate::parse::compile_cell(&t)? else { return None };
+    if n != "HYPERLINK" {
+        return None;
+    }
+    let x = Ctx::limited(l, h, (f, c), most);
+    let Txt(to) = x.eval(a.first()?) else { return None };
+    if x.count.doubtful.get() || x.count.endless.get() {
+        return None;
+    }
+    let target = l.place_named(&to).or_else(|| crate::links::is_valid_target(&to).ok())?;
+    Some(crate::Link { range: Range::single(f, c), target, tip: String::new() })
+}
 pub fn cell_value(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Value {
     h.cell(f, c).map_or(Empty, |x| value(l, h, x))
 }
@@ -357,6 +388,12 @@ impl<'a> Ctx<'a> {
     pub fn new(workbook: &'a Workbook, sheet: &'a Sheet, cell: (u32, u32), base: (u32, u32)) -> Ctx<'a> {
         Ctx { workbook, sheet, cell, base, count: Default::default(), pending_items: None, without_result: None, vars: Default::default(), is_array: Cell::new(false), functions: Default::default(), cache: None, own: None, lacking: None }
     }
+    /// The same, giving up when it has spent `most`: for what is not the calculation of a cell.
+    pub(crate) fn limited(workbook: &'a Workbook, sheet: &'a Sheet, cell: (u32, u32), most: u64) -> Ctx<'a> {
+        let x = Ctx::new(workbook, sheet, cell, cell);
+        x.count.most.set(most.min(MAX_CELLS - 1));
+        x
+    }
     fn locate(&self, r: &Corner) -> Option<(u32, u32)> {
         let m = |x: u32, fixed: bool, a: u32, b: u32, max: u32| {
             let y = if fixed { x as i64 } else { x as i64 + a as i64 - b as i64 };
@@ -439,6 +476,23 @@ impl<'a> Ctx<'a> {
         let r = self.place(e);
         if let Some(Ok((h, g))) = &r {
             self.reads(h, g);
+            if !self.can_read(h, g) {
+                return Some(Err(VALUE));
+            }
+        }
+        r
+    }
+    /// With little to spend, the cells of a range are counted before anything goes through them.
+    fn can_read(&self, h: &Sheet, g: &Range) -> bool {
+        let used = |a: u32, b: u32, n: u32| (b + 1).min(n).saturating_sub(a) as u64;
+        !self.count.is_short() || self.spend(1 + used(g.f0, g.f1, h.used.0.saturating_add(1)) * used(g.c0, g.c1, h.used.1.saturating_add(1)))
+    }
+    /// Where a name leads; what finding it out has cost counts too if there is little to spend.
+    fn through_name(&self, e: &Expr) -> Option<Result<(&'a Sheet, Range), u8>> {
+        let x = self.abs();
+        let r = x.range_of(e);
+        if self.count.is_short() {
+            self.spend(x.count.cells.get());
         }
         r
     }
@@ -466,7 +520,7 @@ impl<'a> Ctx<'a> {
                     return Some(Err(REF));
                 }
                 // Of a table, or of another name: `abs` counts how deep they go.
-                let r = (matches!(e, Expr::R(_) | Expr::Name(_)) || da_ref(&e)).then(|| self.abs().range_of(&e)).flatten();
+                let r = (matches!(e, Expr::R(_) | Expr::Name(_)) || da_ref(&e)).then(|| self.through_name(&e)).flatten();
                 if da_ref(&e) {
                     self.arrived(&r);
                 }
@@ -502,6 +556,9 @@ impl<'a> Ctx<'a> {
         let mut c = Ctx::new(self.workbook, self.sheet, self.cell, self.cell);
         (c.pending_items, c.without_result, c.lacking) = (self.pending_items, self.without_result, self.lacking);
         c.count.depth.set(self.count.depth.get() + 1);
+        if self.count.is_short() {
+            c.count.most.set(self.count.most.get().saturating_sub(self.count.cells.get()));
+        }
         c
     }
     fn range_of(&self, e: &Expr) -> Option<Result<(&'a Sheet, Range), u8>> {
@@ -515,6 +572,9 @@ impl<'a> Ctx<'a> {
         let p = self.count.depth.get();
         if p > 200 {
             self.doubt();
+            return None;
+        }
+        if self.count.is_short() && !self.spend(1) {
             return None;
         }
         self.count.depth.set(p + 1);
@@ -547,7 +607,7 @@ impl<'a> Ctx<'a> {
                 return Some(self.r1c1(&t.txt()));
             }
             return match crate::parse::parse(&t.txt()) {
-                Some(e @ (Expr::R(_) | Expr::Name(_))) => Some(self.abs().range_of(&e).unwrap_or(Err(REF))),
+                Some(e @ (Expr::R(_) | Expr::Name(_))) => Some(self.through_name(&e).unwrap_or(Err(REF))),
                 _ => Some(Err(REF)),
             };
         }
@@ -605,7 +665,8 @@ impl<'a> Ctx<'a> {
             Some(x.workbook.sheets_between(a, b).and_then(|v| {
                 let (a, b) = (x.locate(&r.a)?, x.locate(&r.b)?);
                 let r = bbox(&(a.1, true, a.0, true), &(b.1, true, b.0, true));
-                Some(x.workbook.sheets[v].iter().map(|h| (&**h, r)).collect())
+                let v: Vec<(&'a Sheet, Range)> = x.workbook.sheets[v].iter().map(|h| (&**h, r)).collect();
+                v.iter().all(|(h, r)| self.can_read(h, r)).then_some(v)
             }))
         };
         match e {
@@ -620,6 +681,29 @@ impl<'a> Ctx<'a> {
             }
             _ => None,
         }
+    }
+    /// The table of an argument, or that of each sheet with `Jan:Dec!A1:B9`: for what puts tables together.
+    fn tables(&self, e: &Expr) -> Result<Vec<Mat>, u8> {
+        let Some(places) = self.several_sheets(e) else { return Ok(vec![self.matrix(e)?]) };
+        let Some(places) = places else {
+            self.doubt();
+            return Err(REF);
+        };
+        let cells = |r: &Range| (r.f1 - r.f0 + 1).min(MAX_ROWS - 1) as u64 * (r.c1 - r.c0 + 1) as u64;
+        if places.iter().map(|x| cells(&x.1)).sum::<u64>() > MAX {
+            self.doubt();
+            return Err(VALUE);
+        }
+        places
+            .into_iter()
+            .map(|(h, r)| {
+                self.reads(h, &r);
+                if !h.loaded {
+                    self.doubt();
+                }
+                self.range_values(h, r)
+            })
+            .collect()
     }
     /// Whether it is, or computes with, the cells of several sheets that are there.
     fn on_several(&self, e: &Expr) -> bool {
@@ -688,7 +772,7 @@ impl<'a> Ctx<'a> {
     fn spend(&self, n: u64) -> bool {
         let c = &self.count;
         c.cells.set(c.cells.get() + n);
-        if c.cells.get() > MAX_CELLS {
+        if c.cells.get() > c.most.get() {
             self.doubt();
         }
         !c.doubtful.get()

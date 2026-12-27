@@ -1080,6 +1080,11 @@ impl App {
                 HAlign::Right => 2,
                 _ => 9,
             },
+            v_align: Some(match e.v {
+                VAlign::Top => 0,
+                VAlign::Center => 1,
+                VAlign::Bottom => 2,
+            }),
             wrap_text: e.wrap_text,
             merged_at: h.merged_at(f, c).is_some(),
             format: format.into(),

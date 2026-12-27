@@ -25,6 +25,12 @@ impl Editor {
         if let Some(j) = link::jump(target) {
             return Some(ClickAction::Jump(j));
         }
+        if let Some(id) = target.strip_prefix(link::SLIDE_ID) {
+            return self.slide_of_id(id).map(ClickAction::Slide);
+        }
+        if let Some(id) = target.strip_prefix(link::SECTION) {
+            return self.section_of_id(id).map(|v| ClickAction::Slide(v.start));
+        }
         if ooxml::is_safe_link(target) {
             return Some(ClickAction::Web(target.into()));
         }
@@ -212,6 +218,16 @@ mod tests {
     fn targets(e: &mut Editor, i: usize) -> Vec<ClickAction> {
         let p = e.draw(i, &mut Fonts::default()).unwrap().0;
         p.links.iter().filter_map(|l| e.action_of(&l.target)).collect()
+    }
+    #[test]
+    fn the_link_of_a_turned_shape_is_where_it_is_seen() {
+        let mut e = Editor::blank();
+        let id = e.insert_shape(0, 0, [100., 200., 400., 100.]).unwrap();
+        e.set_click_action(0, &[id], Some(&ClickAction::Web("https://example.org/a".into()))).unwrap();
+        e.rotate_shapes(0, &[(id, [100., 200., 400., 100.], 90.)]).unwrap();
+        let p = e.draw(0, &mut Fonts::default()).unwrap().0;
+        let on = |x: f32, y: f32| p.links.iter().any(|l| l.holds(x, y));
+        assert!(on(300., 420.) && on(300., 80.) && !on(120., 250.) && !on(480., 250.));
     }
     #[test]
     fn clicks_on_shapes() {

@@ -6256,7 +6256,47 @@ Ajustar los espacios al cortar, pegar o arrastrar palabras	Doitu zuriuneak hitza
 No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Ez dago titulurik, epigraferik, oharrik, zenbakitutako paragraforik edo laster-markarik erreferentzia egiteko
 Recortar en %…	Moztu %-tan…
 Falta la dirección del enlace	Estekaren helbidea falta da
+Cuentagotas para el relleno	Tanta-kontagailua betegarrirako
+Cuentagotas para la letra	Tanta-kontagailua testurako
+Cuentagotas para el contorno	Tanta-kontagailua ingeradarako
+Extraer páginas…	Atera orriak…
+Extraer páginas	Atera orriak
+Dividir en varios PDF…	Zatitu hainbat PDFtan…
+Dividir en varios PDF	Zatitu hainbat PDFtan
+Dividir en PDF	Zatitu PDFtan
+Girar la página a la derecha	Biratu orria eskuinera
+Girar la página a la izquierda	Biratu orria ezkerrera
+Esto se hace en las páginas de un dibujo	Hau marrazki baten orrietan egiten da
+Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Orria biratu da. Taulak eta diagramak ezin dira biratu: zutik geratu dira
+Escribe números de página, como 1-3, 5	Idatzi orri-zenbakiak, adibidez 1-3, 5
+Escribe cuántas páginas lleva cada archivo	Idatzi zenbat orri dituen fitxategi bakoitzak
+Salen demasiados archivos: como mucho, {}	Fitxategi gehiegi: gehienez {}
+Los PDF quedarán sin contraseña	PDFak pasahitzik gabe geratuko dira
+Este dibujo se queda con todas.	Marrazki honek denak gordetzen ditu.
+Elegir la carpeta…	Aukeratu karpeta…
+Cada cierto número de páginas	Orri kopuru bakoitzeko
+Por cada grupo de páginas	Orri-talde bakoitzeko
+Páginas en cada uno	Orriak bakoitzean
+Sale 1 archivo	Fitxategi 1 aterako da
+Salen {} archivos	{} fitxategi aterako dira
+Grupos	Taldeak
+de {}	{} guztira
+Van a	Nora
+Un PDF nuevo	PDF berri bat
+Otro dibujo	Beste marrazki bat
 Ampliar la selección a toda la lista	Hedatu hautapena zerrenda osora
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Zentsuratzeko markatutako guneak daude: esportatu aurretik PDF zentsuratu bat, eta atera orriak hortik
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Orriren bat ezin da PDFra pasa: ez da ezer egin
+PDF: {}. Guardados: {} de {}, en {}	PDF: {}. Gordeta: {} / {}, hemen: {}
+Zoom de diapositiva…	Diapositiba-zooma…
+Zoom de diapositiva	Diapositiba-zooma
+Actualizar las imágenes de los zooms	Eguneratu zoomen irudiak
+Hace falta otra diapositiva a la que ir	Beste diapositiba bat behar da hara joateko
+No hay ningún zoom que actualizar	Ez dago eguneratzeko zoomik
+Zooms actualizados: {}	Eguneratutako zoomak: {}
+Volver aquí después de cada una	Itzuli hona bakoitzaren ondoren
+Elige otra: el zoom va en esta diapositiva	Aukeratu beste bat: zooma diapositiba honetan doa
+Son demasiadas: como mucho, {}	Gehiegi dira: gehienez {}
 Barra de formato al elegir texto con el ratón	Formatu-barra testua saguarekin hautatzean
 Copiar las celdas	Kopiatu gelaxkak
 Rellenar como serie	Bete serie gisa

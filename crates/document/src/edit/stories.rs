@@ -139,6 +139,68 @@ impl Editor {
         v.push((from, b.i));
         Some(v.into_iter().filter(|r| r.0 < r.1).map(|r| (TextPos { p: a.p, i: r.0 }, TextPos { p: a.p, i: r.1 })).collect())
     }
+    /// Adds to the replacements of a paragraph those of the words with something floating among their letters:
+    /// whoever looks for a word reads it whole, and what floats stays. The first piece takes what is new and the
+    /// others go, so that all of a paragraph is done at once. How many of them are only the rest of another one.
+    pub(super) fn add_split(&self, p: u32, t: &str, pattern: &search::Pattern, by: &str, only: Option<TextPos>, v: &mut Vec<(usize, usize, String)>) -> usize {
+        // What has to look in some way is looked for in each stretch.
+        if pattern.no_text() || !self.format.empty() || !self.new_format.empty() {
+            return 0;
+        }
+        let Some(q) = self.paragraph(p) else { return 0 };
+        // Where each one is, and how long are all until it, with it.
+        let (mut at, mut long, mut spans) = (0, 0, vec![]);
+        for c in &q.chunks {
+            let n = c.content.len();
+            if matches!(&c.content, RunContent::Object(o) if o.anchor.is_some()) {
+                long += n;
+                spans.push((at, at + n, long));
+            }
+            at += n;
+        }
+        if spans.is_empty() {
+            return 0;
+        }
+        let (mut bare, mut from) = (String::with_capacity(t.len()), 0);
+        for x in &spans {
+            bare += t.get(from..x.0).unwrap_or("");
+            from = x.1;
+        }
+        bare += t.get(from..).unwrap_or("");
+        // From a place of the text without them to the same one with them; those there, before or after.
+        let real = |i: usize, past: bool| {
+            let k = spans.partition_point(|x| x.1 - x.2 < i || past && x.1 - x.2 == i);
+            i + k.checked_sub(1).map_or(0, |k| spans[k].2)
+        };
+        let mut found: Vec<(usize, usize, String)> = pattern.replacements(&bare, by).into_iter().map(|x| (real(x.0, true), real(x.1, false), x.2)).collect();
+        let first = |i: usize| spans.partition_point(|s| s.0 <= i);
+        found.retain(|x| spans.get(first(x.0)).is_some_and(|s| s.1 < x.1) && only.is_none_or(|s| s.p == p && s.i as usize == x.0));
+        // One word: what goes past its spaces is left as it is.
+        found.retain(|x| t.get(x.0..x.1).is_some_and(|w| w.contains(char::is_alphanumeric) && !w.contains(char::is_whitespace)));
+        if found.is_empty() {
+            return 0;
+        }
+        self.keep_within(p, t, &mut found, false);
+        // What somebody deleted, and what is replaced already.
+        let fonts = if self.doc.has_changes { self.fonts(p) } else { vec![] };
+        let gone = runs(&fonts).filter(|(_, x)| x.deleted && x.len > 0).map(|(a, x)| (a as usize, (a + x.len) as usize));
+        for taken in [gone.collect::<Vec<_>>(), v.iter().map(|x| (x.0, x.1)).collect()] {
+            found.retain(|x| taken.get(taken.partition_point(|g| g.1 <= x.0)).is_none_or(|g| g.0 >= x.1));
+        }
+        let mut rest = 0;
+        for (from, to, new) in found {
+            let (mut from, mut new) = (from, Some(new));
+            for s in spans[first(from)..].iter().take_while(|s| s.0 < to).map(|s| (s.0, s.1)).chain([(to, to)]) {
+                if from < s.0 {
+                    rest += new.is_none() as usize;
+                    v.push((from, s.0, new.take().unwrap_or_default()));
+                }
+                from = s.1;
+            }
+        }
+        v.sort_by_key(|x| x.0);
+        rest
+    }
     /// The place past the floating objects next to it: they are anchored there, but in the text
     /// there is nothing to stop at.
     pub fn past_floats(&self, s: TextPos, d: i32) -> TextPos {

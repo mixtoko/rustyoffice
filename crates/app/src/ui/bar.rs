@@ -1077,6 +1077,8 @@ pub(crate) struct Appearance {
     pub fill: Option<u32>,
     /// 0 left, 1 centre, 2 right, 3 justified.
     pub align: u8,
+    /// 0 top, 1 middle, 2 bottom, in a cell or in a shape of a sheet.
+    pub v_align: Option<u8>,
     pub wrap_text: bool,
     pub merged_at: bool,
     pub format: String,

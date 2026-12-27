@@ -791,3 +791,19 @@ fn effects_both_ways() {
         }
     }
 }
+/// The usual cells are read whole, and tag by tag if something in them is not as usual: what is written is the same.
+#[test]
+fn plain_cells_are_written_the_same_both_ways() {
+    let row = |n: usize| {
+        format!(
+            "<row r=\"{n}\"><c r=\"A{n}\" s=\"1\"><v>{n}.25</v></c><c r=\"B{n}\" t=\"str\"><f>A{n}&amp;\"x &lt;\"</f><v>{n}_x0041_</v></c><c r=\"C{n}\" s=\"1\"/><c r=\"D{n}\"/>\
+             <c r=\"E{n}\"><f>A{n}*2</f><v>1e3</v></c><c r=\"F{n}\" t=\"b\"><v>1</v></c><c r=\"G{n}\" t=\"e\"><v>#DIV/0!</v></c><c r=\"H{n}\"><f></f><v></v></c><c r=\"I{n}\"><f>A1/0</f></c>\
+             <c r=\"J{n}\" t=\"str\"><v>\u{f1} </v></c><c r=\"L{n}\" s=\"\" t=\"\"><v>nada</v></c><c r=\"$m{n}\"><v>5</v></c><c r=\"\"><v>6</v></c><c r=\"P{n}\" t=\"d\"><v>2024-02-03</v></c></row>"
+        )
+    };
+    let x = format!("<sheetData>{}</sheetData>", (1..300).map(row).collect::<String>());
+    let of = |x: &str| part(&crate::sheets::from_xlsx(&xlsx("", x, "")).unwrap().bytes, "content.xml");
+    let o = of(&x);
+    assert!(o.matches("<table:table-cell").count() > 299 * 10);
+    assert_eq!(o, of(&x.replace("<c r=", "<c  r=")));
+}

@@ -91,7 +91,7 @@ pub(super) fn write_over(path: &Path, b: &[u8], keep: Keep) -> Result<(), String
 fn keep_previous(path: &Path, once: bool) -> std::io::Result<()> {
     // Beside the file itself, not beside a link to it.
     let Ok(path) = path.canonicalize() else { return Ok(()) };
-    let beside = |end: String| path.with_file_name(format!("{}{end}", path.file_name().unwrap_or_default().to_string_lossy()));
+    let beside = |end: String| path.with_file_name(ooxml::fits(&path.file_name().unwrap_or_default().to_string_lossy(), &end));
     let copy = beside(".bak".into());
     if !path.is_file() || once && copy.symlink_metadata().is_ok() {
         return Ok(());

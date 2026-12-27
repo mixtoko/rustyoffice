@@ -41,6 +41,8 @@ mod ask;
 mod transitions;
 #[path = "show_morph.rs"]
 mod morph;
+#[path = "show_zoom.rs"]
+mod zoom;
 #[cfg(test)]
 pub(super) use transitions::frame;
 #[cfg(test)]
@@ -216,8 +218,9 @@ struct Step {
 }
 enum Run {
     /// From (slide, clicks shown; `None` is black) to the step's slide. Both images and the start
-    /// time are made on the first paint. With `morph`, that is what is drawn, and they are empty.
-    Transition { de: Option<(usize, usize)>, t: Transition, maps: Option<(Map, Map, Instant)>, morph: Option<Box<presentation::morph::Morph>> },
+    /// time are made on the first paint. With `morph`, that is what is drawn, and they are empty; with
+    /// `spot`, the new one grows from there (or the old one goes into it).
+    Transition { de: Option<(usize, usize)>, t: Transition, maps: Option<(Map, Map, Instant)>, morph: Option<Box<presentation::morph::Morph>>, spot: Option<zoom::Spot> },
     /// The effects of a click, and its scene, made on the first paint.
     Effects { plays: Vec<play::Playing>, scene: Option<Box<play::Scene>> },
 }
@@ -422,7 +425,7 @@ impl App {
                 return None;
             }
         }
-        if d < 0 && i == 0 {
+        if d < 0 && i == 0 || d > 0 && self.zoom_back() {
             return None;
         }
         let p = self.show.as_ref()?;
@@ -462,7 +465,7 @@ impl App {
         p.step = match p.order.get(a) {
             Some(&k) => t.filter(|t| t.kind != Kind::Nothing && t.ms > 0).map(|t| {
                 let seed = p.moved_at.elapsed().subsec_micros() as usize + a;
-                Step { a: (k, 0), run: Run::Transition { de, t: transitions::chosen(t, seed), maps: None, morph: None } }
+                Step { a: (k, 0), run: Run::Transition { de, t: transitions::chosen(t, seed), maps: None, morph: None, spot: None } }
             }),
             None => None,
         };
@@ -943,12 +946,15 @@ impl App {
     fn show_frame(&mut self, l: &mut Canvas) -> bool {
         let Some((films, Step { a, run })) = self.show.as_mut().and_then(|p| Some((&p.films, p.step.as_mut()?))) else { return true };
         match run {
-            Run::Transition { t, maps: Some((m0, m1, t0)), morph, .. } => {
+            Run::Transition { t, maps: Some((m0, m1, t0)), morph, spot, .. } => {
                 let k = t0.elapsed().as_secs_f32() * 1000. / t.ms.max(1) as f32;
                 match morph {
                     _ if k >= 1. => {}
                     Some(m) => m.draw(l, k, &mut self.painter),
-                    None => transitions::frame(l, m0, m1, t, k),
+                    None => match spot {
+                        Some(s) => transitions::from_spot(l, m0, m1, *s, t.dir == Direction::Right, k),
+                        None => transitions::frame(l, m0, m1, t, k),
+                    },
                 }
                 k >= 1.
             }

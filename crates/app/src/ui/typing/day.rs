@@ -10,7 +10,7 @@ pub use chores::{Chore, CHORES};
 
 /// What a day is like.
 pub struct Plan {
-    /// Extension of the document worked on: docx, odt, xlsx, ods, pptx, odp or odg.
+    /// Extension of the document worked on: docx, odt, rtf, xlsx, ods, csv, tsv, pptx, odp or odg.
     pub ext: String,
     pub seed: u64,
     pub steps: usize,
@@ -18,6 +18,9 @@ pub struct Plan {
     pub every: usize,
     /// Entries of the menus are chosen too, whatever they do.
     pub menus: bool,
+    /// The document is saved, closed and opened again each time that it looks, and gone on with; and the
+    /// recovery copy is read.
+    pub reopen: bool,
     /// Only the step of this name, to find which one costs.
     pub only: Option<String>,
 }
@@ -97,6 +100,8 @@ const COMMON: &[(usize, &str, Do)] = &[
 const TEXT: &[(usize, &str, Do)] = &[(10, "format", Day::format), (3, "table", Day::table), (4, "delete", Day::delete), (3, "comment", Day::comment), (3, "move", Day::move_about)];
 const CELLS_DO: &[(usize, &str, Do)] =
     &[(30, "cells", Day::cells), (10, "formula", Day::formula), (8, "format", Day::format), (4, "rows", Day::rows), (3, "sheet", Day::sheet), (4, "delete", Day::delete), (2, "chart", Day::chart), (2, "sort", Day::sort)];
+/// A CSV has one sheet and only what it says.
+const NOT_IN_CSV: [&str; 2] = ["sheet", "chart"];
 const SLIDES_DO: &[(usize, &str, Do)] = &[(8, "format", Day::format), (6, "slide", Day::slide), (8, "shape", Day::shape), (4, "delete", Day::delete), (2, "show", Day::show), (6, "drag", Day::drag)];
 
 fn plural(n: usize, what: &str) -> String {
@@ -109,13 +114,14 @@ impl Typist {
         crate::settings::keep_in_memory();
         lang::set_global(Lang::Es);
         let kind = match p.ext.as_str() {
-            "docx" | "odt" => "docx",
+            "docx" | "odt" | "rtf" => "docx",
             "xlsx" | "ods" => "xlsx",
+            "csv" | "tsv" => "csv",
             "pptx" | "odp" => "pptx",
             _ => "odg",
         };
         let main = dir.join(format!("main.{}", p.ext));
-        std::fs::write(&main, self.file(kind, &p.ext, dir)).expect("the document is written");
+        std::fs::write(&main, self.file(if p.ext == "tsv" { "tsv" } else { kind }, &p.ext, dir)).expect("the document is written");
         let others = [("docx", "docx"), ("docx", "odt"), ("xlsx", "xlsx"), ("xlsx", "ods"), ("pptx", "pptx"), ("pptx", "odp"), ("odg", "odg"), ("csv", "csv")].into_iter().map(|(k, e)| {
             let f = dir.join(format!("other.{e}"));
             let _ = std::fs::write(&f, self.file(k, e, dir));
@@ -134,10 +140,13 @@ impl Typist {
         let mut y = Day { d, px: vec![], r: Dice((p.seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1).into()), dir: dir.into(), main, others, pictures, menu, n: 0, did: String::new() };
         let own = match kind {
             "docx" => TEXT,
-            "xlsx" => CELLS_DO,
+            "xlsx" | "csv" => CELLS_DO,
             _ => SLIDES_DO,
         };
         let mut all: Vec<(usize, &str, Do)> = COMMON.iter().chain(own).copied().collect();
+        if kind == "csv" {
+            all.retain(|x| !NOT_IN_CSV.contains(&x.1));
+        }
         if p.menus {
             all.push((12, "menu", Day::any_menu));
         }
@@ -170,6 +179,11 @@ impl Typist {
             }
             if n % (p.every * 3) == 0 {
                 y.undone_and_redone(w);
+            }
+            if p.reopen && n % p.every == 0 {
+                y.copy_read();
+                y.reopened();
+                y.back();
             }
         }
         y.reopened();
@@ -668,18 +682,52 @@ impl Day {
     }
     /// What is saved is what is seen.
     fn reopened(&mut self) {
+        self.d.finish_cell();
         self.save();
         self.quiet();
-        let before = self.d.said();
+        assert!(!self.d.app.tabs[0].is_modified(), "step {}: it is not saved: {:?}", self.n, self.d.app.tabs[0].note);
+        let before = self.all_said();
         self.close_this();
         self.d.app.open(self.main.clone());
+        self.d.app.accept_csv();
         self.quiet();
-        let after = self.d.said();
+        let after = self.all_said();
+        self.compared("read", before, after);
+    }
+    /// The recovery copy says what is seen, as it is before it is saved.
+    fn copy_read(&mut self) {
+        self.d.finish_cell();
+        self.back();
+        self.d.app.copy_only(0);
+        self.quiet();
+        let id = self.d.app.tabs[0].id;
+        let Some(s) = self.d.app.common.recovery.storage.clone() else { return };
+        let ext = recover::copy_ext(&self.d.app.tabs[0]);
+        let b = std::fs::read(s.borrow().name(id, &ext)).unwrap_or_else(|e| panic!("step {}: there is no copy: {e}", self.n));
+        let before = self.all_said();
+        self.d.app.tab_from_bytes("copy".into(), &ext, super::unaccepted::take(b).0).unwrap_or_else(|e| panic!("step {}: the copy is not read: {e}", self.n));
+        self.quiet();
+        let after = self.all_said();
+        self.close_this();
+        self.compared("copy", before, after);
+    }
+    fn all_said(&mut self) -> Vec<String> {
+        if self.sheet_now() && !self.is_text_file() { self.d.state() } else { self.d.said() }
+    }
+    fn is_text_file(&self) -> bool {
+        self.main.extension().is_some_and(|e| e == "csv" || e == "tsv")
+    }
+    fn compared(&self, what: &str, before: Vec<String>, after: Vec<String>) {
         let words = |v: Vec<String>| v.iter().flat_map(|s| s.split_whitespace()).map(str::to_string).collect::<Vec<_>>();
-        if self.main.extension().is_some_and(|e| e == "odt") {
-            same("read", &words(before), &words(after));
+        let what = format!("step {}, {what}", self.n);
+        if self.main.extension().is_some_and(|e| e == "odt" || e == "rtf") {
+            same(&what, &words(before), &words(after));
+        } else if self.is_text_file() {
+            // A text that happens to say `#¡VaLOR!` is read as that error.
+            let small = |v: Vec<String>| v.iter().map(|s| s.to_lowercase()).collect::<Vec<_>>();
+            same(&what, &small(before), &small(after));
         } else {
-            same("read", &before, &after);
+            same(&what, &before, &after);
         }
     }
     fn all_closed(&mut self, w: &mut dyn Watch) {

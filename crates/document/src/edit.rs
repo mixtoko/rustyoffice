@@ -1140,24 +1140,37 @@ fn unit(p: &Elem, id: u32) -> Option<Vec<usize>> {
 fn in_link(p: &Elem, id: u32) -> bool {
     p.path(id).is_some_and(|c| (0..c.len()).any(|n| p.at_path(&c[..n]).is_some_and(|e| e.is("hyperlink"))))
 }
-/// If a comment ends right after a run of the paragraph, the place after its mark.
-fn after_comment(p: &Elem, id: u32) -> Option<usize> {
-    let from = *p.path(id)?.first()?;
-    let run = |c: &Child| matches!(c, Child::E(e) if e.is("r"));
-    if !run(p.children.get(from)?) {
+/// If a comment ends right after a run, the last of its marks: what is typed next goes after it. The
+/// marks may be out of the change or the link that the run ends.
+fn after_comment(p: &Elem, run: &[usize]) -> Option<Vec<usize>> {
+    let reference = |e: &Elem| e.is("r") && e.child("commentReference").is_some();
+    let mut last = None;
+    let mut c = run.to_vec();
+    if !p.at_path(&c)?.is("r") {
         return None;
     }
-    let mut last = None;
-    for (k, c) in p.children.iter().enumerate().skip(from + 1) {
-        let Child::E(e) = c else { continue };
-        match e.local() {
-            "commentRangeEnd" => last = Some(k + 1),
-            "r" if last.is_some() && e.child("commentReference").is_some() => last = Some(k + 1),
-            "bookmarkEnd" | "proofErr" => {}
-            _ => break,
+    while let Some((from, parent)) = c.split_last() {
+        let holder = p.at_path(parent)?;
+        for (k, x) in holder.children.iter().enumerate().skip(from + 1) {
+            let Child::E(e) = x else { continue };
+            let inserted = |e: &Elem| e.is("ins") && e.elems().next().is_some() && e.elems().all(reference);
+            match e.local() {
+                "commentRangeEnd" => last = Some([parent, &[k]].concat()),
+                _ if last.is_some() && (reference(e) || inserted(e)) => last = Some([parent, &[k]].concat()),
+                "bookmarkEnd" | "proofErr" => {}
+                _ => return last,
+            }
         }
+        if !matches!(holder.local(), "ins" | "hyperlink") {
+            break;
+        }
+        c.pop();
     }
     last
+}
+/// The same for a piece of the text, or for the end of a field.
+fn comment_after(p: &Elem, id: u32) -> Option<Vec<usize>> {
+    after_comment(p, &unit(p, id)?)
 }
 /// What is typed at a position goes after the link that ends there.
 fn leaves_link(p: &Elem, f: &[Font], i: u32) -> bool {
@@ -2840,10 +2853,10 @@ impl Editor {
         let right = runs(f).find(|(a, x)| *a == i && x.len > 0);
         let at_edge = left.is_some_and(|(a, x)| i == a + x.len);
         // At the end of what has a comment, typing goes after it, and not in the comment.
-        if let Some(k) = left.filter(|_| at_edge && border.is_none()).and_then(|(_, x)| after_comment(p, x.id)) {
+        if let Some(c) = left.filter(|_| at_edge && border.is_none()).and_then(|(_, x)| comment_after(p, x.id)) {
             let rpr = how.unwrap_or_else(|| links::format_typed(p, f, i));
             let fresh = self.run(s, rpr.as_ref());
-            p.children.insert(k, Child::E(fresh));
+            insert_after(p, &c, fresh);
             return i;
         }
         // At the end of a link, typing goes outside it.
@@ -3818,12 +3831,12 @@ impl Editor {
     }
     /// Replaces each occurrence of a text. With `only`, the one that starts there.
     pub fn replace(&mut self, de: &str, a: &str, only: Option<TextPos>, sel: Selection) -> R<(usize, Selection)> {
-        let mut n = 0;
         let pattern = search::Pattern::lines(de, self.search).map_err(|_| "la expresión regular no es válida")?;
         let a = &*search::replacement(a, self.search.regex);
         if pattern.across() || pattern.blank() || a.contains(search::PARAGRAPH) {
             return self.replace_across(&pattern, a, only, sel);
         }
+        let (mut n, pattern) = (0, &pattern);
         let look = self.new_look()?;
         let s = self.step(sel, false, |e| {
             let mut end = sel;
@@ -3840,7 +3853,10 @@ impl Editor {
                 }
                 let cap = if pattern.no_text() { None } else { e.cap_and_rest(p, only.is_some()).filter(|(c, r)| !locked.contains(c) && !locked.contains(r)) };
                 if let Some(parts) = cap {
-                    (places, again) = e.replacements_past_cap(parts, &pattern, a, only, a.is_empty() && !look.is_empty());
+                    (places, again) = e.replacements_past_cap(parts, pattern, a, only, a.is_empty() && !look.is_empty());
+                    for (p, v) in &mut places {
+                        again += e.add_split(*p, &e.logical(*p), pattern, a, only, v);
+                    }
                 } else {
                     let t = e.logical(p);
                     // Each place with its own replacement: `$1` and `&` differ from one to the next.
@@ -3856,6 +3872,7 @@ impl Editor {
                         v.retain(|x| !gone.iter().any(|g| x.0 < g.1 && g.0 < x.1));
                     }
                     e.keep_format(p, &mut v);
+                    again += e.add_split(p, &t, pattern, a, only, &mut v);
                     places.push((p, v));
                 }
                 for (p, v) in &places {
@@ -3883,34 +3900,30 @@ impl Editor {
                     n += grown.len();
                     // Of each one, how much is gone and where the new text is.
                     let mut done: Vec<Done> = v.iter().map(|x| Done { from: x.0 as u32, to: x.1 as u32, at: 0, gone: (x.1 - x.0) as u32, len: x.2.len() as u32 }).collect();
-                    let tracked: Vec<(u32, u32)> = if e.doc.track_changes { v.iter().map(|x| (x.0 as u32, x.1 as u32)).collect() } else { vec![] };
-                    if tracked.len() > 1 {
-                        e.by_windows(&mut x, &mut f.clone(), &tracked, true, &mut |e, x, f, at, which| {
-                            for k in which.rev() {
-                                let (d, h, a) = &v[k];
-                                let (d, h) = (*d as u32 - at, *h as u32 - at);
-                                let (removed, to) = if a.is_empty() { (e.strike_at(x, &mut f.clone(), d, h), d) } else { e.replace_in(x, f, d, h, a) };
-                                (done[k].gone, done[k].at) = (removed, to.saturating_sub(d));
-                                grown.push((h + at, a.len() as i64 - removed as i64));
-                                n += 1;
-                            }
-                        });
-                    }
-                    for k in others.into_iter().filter(|_| tracked.len() < 2).rev() {
-                        let (d, h, a) = &v[k];
-                        let (removed, to) = if a.is_empty() && e.doc.track_changes {
-                            (e.strike_at(&mut x, &mut f.clone(), *d as u32, *h as u32), *d as u32)
-                        } else if a.is_empty() {
-                            delete_in(&mut x, &f, *d as u32, *h as u32);
-                            ((h - d) as u32, *d as u32)
-                        } else {
-                            e.replace_in(&mut x, &f, *d as u32, *h as u32, a)
-                        };
-                        (done[k].gone, done[k].at) = (removed, to.saturating_sub(*d as u32));
-                        // What is struck out is still there.
-                        grown.push((*h as u32, a.len() as i64 - removed as i64));
-                        n += 1;
-                    }
+                    let spots: Vec<(u32, u32)> = others.iter().map(|k| (v[*k].0 as u32, v[*k].1 as u32)).collect();
+                    e.by_windows(&mut x, &mut f.clone(), &spots, true, &mut |e, x, f, at, which| {
+                        for k in which.rev().map(|k| others[k]) {
+                            let (d, h, a) = &v[k];
+                            let (d, h) = (*d as u32 - at, *h as u32 - at);
+                            let (removed, to) = if a.is_empty() && e.doc.track_changes {
+                                (e.strike_at(x, &mut f.clone(), d, h), d)
+                            } else if a.is_empty() {
+                                // An emptied part is not an emptied paragraph: its mark stays.
+                                let mark = x.child("pPr").filter(|_| spots.len() > 1).cloned();
+                                delete_in(x, f, d, h);
+                                if let (Some(m), Some(q)) = (mark, x.child_mut("pPr")) {
+                                    *q = m;
+                                }
+                                (h - d, d)
+                            } else {
+                                e.replace_in(x, f, d, h, a)
+                            };
+                            (done[k].gone, done[k].at) = (removed, to.saturating_sub(d));
+                            // What is struck out is still there.
+                            grown.push((h + at, a.len() as i64 - removed as i64));
+                            n += 1;
+                        }
+                    });
                     if !inside.is_empty() {
                         many::replace_inside(&mut x, inside, &v);
                     }
@@ -3933,7 +3946,7 @@ impl Editor {
             }
             // Where the look or the place of what is found matters, only the text is looked at.
             if only.is_none() && !pattern.no_text() && e.format.empty() && e.within.is_none() {
-                n += e.replace_in_arts(&pattern, a, &locked)?;
+                n += e.replace_in_arts(pattern, a, &locked)?;
             }
             if only.is_none() {
                 // The cursor stays in the text where it was.

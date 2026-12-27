@@ -54,6 +54,8 @@ pub mod quick_looks;
 mod versions;
 pub use versions::{Changes, Comparison, Difference};
 pub(crate) mod sections;
+mod zooms;
+pub use zooms::Zoom;
 pub use narration::{Recorded, Voice};
 pub use media::{MediaClip, MediaCut, MediaPlay, MediaSound, MediaStart, ALL_SLIDES};
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
@@ -2112,6 +2114,7 @@ impl Editor {
         // The list of slides, in order.
         let mut list = pres.new(&format!("{pp}:sldIdLst"));
         let document = self.sizes();
+        let (places, named) = self.zoom_places();
         for (i, d) in self.state.slides.clone().into_iter().enumerate() {
             // `set_attr` would confuse `id` with `r:id`.
             let s = pres.from_text(&format!("<{pp}:sldId id=\"{}\" {rp}:id=\"{}\">{}</{pp}:sldId>", d.sid, d.rid, self.size_ext(&d, &pp, document)));
@@ -2119,6 +2122,9 @@ impl Editor {
             let Some((xml, rels)) = d.x.as_deref() else { continue };
             let mut rels = rels.clone();
             let mut xml = std::borrow::Cow::Borrowed(xml);
+            if let Some(x) = zooms::settle(&xml, &rels, dir_of(&d.part), &places, &named) {
+                xml = std::borrow::Cow::Owned(x);
+            }
             let gone = list_rels(&rels, dir_of(&d.part)).values().any(|r| r.kind == "slide" && !r.external && !current.contains(&key(&r.target))) && links::drop_dead_links(xml.to_mut(), &mut rels, dir_of(&d.part), &current);
             if let Some(c) = &d.comments {
                 self.write_comments(&d.part, c, &mut rels, &mut authors, &mut pres_rels, &mut new_ct, &mut written, &mut deleted)?;

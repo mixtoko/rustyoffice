@@ -219,7 +219,12 @@ impl App {
     /// What is stored for a link that has been typed. One to a file that would never be opened is not taken.
     pub(in super::super) fn link_target(&self, typed: &str) -> Result<String, String> {
         use crate::file_link::{check, Refusal};
-        let t = ::spreadsheet::links::is_valid_target(typed)?;
+        // A sheet of the workbook or a cell of one, also without the «#», as Excel asks for them.
+        let inside = self.tabs.get(self.current).and_then(|t| if let View::Sheet(v) = &t.view { v.workbook.place_named(typed) } else { None });
+        let t = match inside {
+            Some(x) => x,
+            None => ::spreadsheet::links::is_valid_target(typed)?,
+        };
         if ::spreadsheet::links::is_file(&t) {
             match check(&t, self.folder().as_deref()) {
                 // It can be there another day.

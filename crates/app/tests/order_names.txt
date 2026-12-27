@@ -364,6 +364,7 @@ Calc WriterLayout(Check(Toggle))
 Draw >Archivo/Exportar como imagen
 Draw >Formato/Alinear
 Draw >Formato/Combinar formas
+Draw >Formato/Cuentagotas
 Draw >Formato/Girar y voltear
 Draw >Formato/Grupo
 Draw >Formato/Listas
@@ -460,6 +461,7 @@ Draw Impress(Extra(Obj(Curve(Slant))))
 Draw Impress(Extra(Obj(Deck(ChangePicture))))
 Draw Impress(Extra(Obj(Deck(CopyMaster))))
 Draw Impress(Extra(Obj(Deck(DeleteMaster))))
+Draw Impress(Extra(Obj(Deck(Extract))))
 Draw Impress(Extra(Obj(Deck(FieldMenu))))
 Draw Impress(Extra(Obj(Deck(Gallery))))
 Draw Impress(Extra(Obj(Deck(MoveTo(false)))))
@@ -469,6 +471,9 @@ Draw Impress(Extra(Obj(Deck(Pages))))
 Draw Impress(Extra(Obj(Deck(PasteSpecial))))
 Draw Impress(Extra(Obj(Deck(RenameMaster))))
 Draw Impress(Extra(Obj(Deck(Shapes))))
+Draw Impress(Extra(Obj(Deck(Split))))
+Draw Impress(Extra(Obj(Deck(TurnPage(false)))))
+Draw Impress(Extra(Obj(Deck(TurnPage(true)))))
 Draw Impress(Extra(Obj(DuplicateDialog)))
 Draw Impress(Extra(Obj(EnterGroup)))
 Draw Impress(Extra(Obj(Even(false))))
@@ -480,6 +485,9 @@ Draw Impress(Extra(Obj(LeaveGroup)))
 Draw Impress(Extra(Obj(Merge)))
 Draw Impress(Extra(Obj(NewComment)))
 Draw Impress(Extra(Obj(Object(ChangeShape))))
+Draw Impress(Extra(Obj(Object(Dropper(Fill)))))
+Draw Impress(Extra(Obj(Object(Dropper(Letters)))))
+Draw Impress(Extra(Obj(Object(Dropper(Outline)))))
 Draw Impress(Extra(Obj(Object(JoinTexts))))
 Draw Impress(Extra(Obj(Object(NewStyle))))
 Draw Impress(Extra(Obj(Object(Pane))))
@@ -647,6 +655,7 @@ Draw Zoom(1)
 Impress >Diapositiva/Sección
 Impress >Formato/Alinear
 Impress >Formato/Combinar formas
+Impress >Formato/Cuentagotas
 Impress >Formato/Girar y voltear
 Impress >Formato/Grupo
 Impress >Formato/Listas
@@ -743,6 +752,7 @@ Impress Impress(Extra(Obj(Deck(NotesMaster))))
 Impress Impress(Extra(Obj(Deck(PasteSpecial))))
 Impress Impress(Extra(Obj(Deck(Properties))))
 Impress Impress(Extra(Obj(Deck(RenameMaster))))
+Impress Impress(Extra(Obj(Deck(RenewZooms))))
 Impress Impress(Extra(Obj(Deck(Reset))))
 Impress Impress(Extra(Obj(Deck(Section(Add)))))
 Impress Impress(Extra(Obj(Deck(Section(Delete)))))
@@ -756,6 +766,7 @@ Impress Impress(Extra(Obj(Deck(Section(Rename)))))
 Impress Impress(Extra(Obj(Deck(Shapes))))
 Impress Impress(Extra(Obj(Deck(Summary))))
 Impress Impress(Extra(Obj(Deck(Versus))))
+Impress Impress(Extra(Obj(Deck(Zoom))))
 Impress Impress(Extra(Obj(DuplicateDialog)))
 Impress Impress(Extra(Obj(EnterGroup)))
 Impress Impress(Extra(Obj(Even(false))))
@@ -768,6 +779,9 @@ Impress Impress(Extra(Obj(ListMenu)))
 Impress Impress(Extra(Obj(Merge)))
 Impress Impress(Extra(Obj(NewComment)))
 Impress Impress(Extra(Obj(Object(ChangeShape))))
+Impress Impress(Extra(Obj(Object(Dropper(Fill)))))
+Impress Impress(Extra(Obj(Object(Dropper(Letters)))))
+Impress Impress(Extra(Obj(Object(Dropper(Outline)))))
 Impress Impress(Extra(Obj(Object(JoinTexts))))
 Impress Impress(Extra(Obj(Object(NewStyle))))
 Impress Impress(Extra(Obj(Object(Pane))))

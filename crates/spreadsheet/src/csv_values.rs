@@ -303,6 +303,10 @@ pub(crate) fn decimal_clue(s: &str, sep: u8) -> Option<u8> {
         end -= 1;
     }
     for t in s[..end].split([sep as char, '\n', '"']) {
+        // Most fields have none, and looking at the rest takes longer.
+        if !t.bytes().any(|b| matches!(b, b',' | b'.')) {
+            continue;
+        }
         let t = t.trim();
         let t = crate::input::currency_code(t, false).map_or(t, |x| x.0);
         let t = t.trim_start_matches(['-', '(', '€', '$', '£']).trim_end_matches(['%', '€', '$', '£', ')', '-']).trim();

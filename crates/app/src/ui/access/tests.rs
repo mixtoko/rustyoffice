@@ -412,3 +412,36 @@ fn controls_of_the_cell_format_have_their_names() {
         assert!(v.iter().any(|x| x == some) && v.iter().all(|x| x.contains(' ') && !x.ends_with(' ')), "{v:?}");
     }
 }
+/// Every field of a dialog has a name of its own: never an option of the list beside it, nor what another
+/// control has now.
+#[test]
+fn fields_are_not_named_as_an_option() {
+    use dialog::Open::*;
+    let mut b = Bench::new();
+    b.action(Action::New);
+    let fields = |b: &mut Bench| {
+        let t = tree(b);
+        let mut v = vec![];
+        every(t.state().root(), &mut v);
+        v.iter().filter(|n| matches!(n.role(), Role::TextInput | Role::ComboBox | Role::PasswordInput)).map(label).collect::<Vec<_>>()
+    };
+    b.app.make(Action::Dialog(dialog::Act::Open(Format)));
+    b.app.make(Action::Dialog(dialog::Act::Choose(10, 10)));
+    let v = fields(&mut b);
+    assert!(v.iter().any(|n| n == "Código") && !v.iter().any(|n| n == "Fecha"), "{v:?}");
+    b.app.key(Key::Esc, Mods::default(), None);
+    b.app.make(Action::Dialog(dialog::Act::Open(NewConditional)));
+    let v = fields(&mut b);
+    assert!(v.iter().filter(|n| n.starts_with("Valor")).count() == 2, "{v:?}");
+    b.app.key(Key::Esc, Mods::default(), None);
+    for o in [Borders, NewConditional, Validation, NewChart, Link, Series, Sort, Protect(Some(0)), Protect(None), Names, Standard(0), SheetPrint, SheetPaper, NewCellStyle] {
+        b.app.make(Action::Dialog(dialog::Act::Open(o)));
+        let v = fields(&mut b);
+        assert!(!v.iter().any(|n| n.is_empty() || n == "Campo de texto"), "{v:?}");
+        b.app.key(Key::Esc, Mods::default(), None);
+    }
+    // Those of a panel, also the ones without the keyboard.
+    b.app.make(Action::Data(data::DataAction::GoalSeek));
+    let v = fields(&mut b);
+    assert!(["Celda con la fórmula", "Valor buscado", "Celda variable"].iter().all(|x| v.iter().any(|n| n == x)), "{v:?}");
+}

@@ -439,7 +439,9 @@ impl App {
                     return true;
                 }
                 let d = if k == Key::Backspace { -1 } else { 1 };
+                self.note_erasing(d, m.ctrl);
                 self.erase(d, m.ctrl);
+                self.note_erased();
             }
             Key::Enter if m.ctrl => self.break_page(|e, s| e.page_break(s)),
             Key::Enter if m.shift => self.edit_word(|e, s| e.write(s, "\n", &[])),
@@ -524,7 +526,7 @@ impl App {
         self.auto_rules(true).is_some_and(|r| r.word_spaces)
     }
     /// What is chosen, or what is beside the cursor, with Delete or Backspace.
-    fn erase(&mut self, d: i32, word: bool) {
+    pub(super) fn erase(&mut self, d: i32, word: bool) {
         let words = self.word_spaces();
         self.edit_word(|e, s| {
             if s.0 == s.1 {

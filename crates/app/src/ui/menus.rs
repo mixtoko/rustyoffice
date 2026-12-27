@@ -511,7 +511,7 @@ impl App {
     }
     /// Check mark of what is on or off, and whether it can be done, for what is always there.
     pub(super) fn menus_state(&mut self, a: Action, now: &mut Option<bar::Appearance>) -> (Option<bool>, bool) {
-        let about_text = matches!(a, Action::Undo | Action::Redo | Action::Bold | Action::Italic | Action::Underline | Action::HAlign(_) | Action::ListText(_) | Action::WrapText);
+        let about_text = matches!(a, Action::Undo | Action::Redo | Action::Bold | Action::Italic | Action::Underline | Action::HAlign(_) | Action::VAlign(_) | Action::ListText(_) | Action::WrapText);
         if about_text && now.is_none() {
             *now = self.appearance();
         }
@@ -523,6 +523,14 @@ impl App {
             Action::Italic => (Some(e.is_some_and(|e| e.italic)), true),
             Action::Underline => (Some(e.is_some_and(|e| e.underline)), true),
             Action::HAlign(k) => (Some(e.is_some_and(|e| e.align == k)), true),
+            Action::VAlign(k) => (Some(e.is_some_and(|e| e.v_align == Some(k))), true),
+            Action::WriterLayout(writer_layout::Am::Cells(1, k)) => {
+                let now = match self.view() {
+                    Some(View::Word(v)) => v.with_editor(|e| v.cursor_pos().and_then(|s| e.cell_vertical(s.p))).flatten(),
+                    _ => None,
+                };
+                (Some(now.is_some_and(|v| v as u8 == k)), true)
+            }
             Action::ListText(numbers) => (Some(e.is_some_and(|e| e.list == 1 + numbers as u8)), true),
             Action::WrapText => (Some(e.is_some_and(|e| e.wrap_text)), true),
             Action::Theme => (Some(self.dark), true),

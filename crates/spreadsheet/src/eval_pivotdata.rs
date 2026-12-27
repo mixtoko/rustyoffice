@@ -62,8 +62,11 @@ impl<'a> Ctx<'a> {
             v => Ok(v),
         }
     }
-    /// The cell of the table with what it asks for.
+    /// The cell of the table where what is asked for is.
     pub(crate) fn pivot_cell(&self, a: &[Expr]) -> Result<(&'a Sheet, u32, u32), u8> {
+        if a.len() < 2 {
+            return Err(VALUE);
+        }
         let wanted = match self.eval(&a[0]) {
             Error(e) => return Err(e),
             v => v.txt(),
@@ -88,8 +91,8 @@ impl<'a> Ctx<'a> {
             }
             let (rows, cols) = l.find(&wanted, &pairs, &same).ok_or(REF)?;
             // The heading of a group has nothing when its subtotal is below.
-            let cells = rows.iter().take(8).flat_map(|f| cols.iter().take(8).map(move |c| (*f, *c)));
-            return cells.map(|(f, c)| (h, f, c)).find(|x| !matches!(cell_value(self.workbook, h, x.1, x.2), Empty)).ok_or(REF);
+            let mut cells = rows.iter().take(8).flat_map(|f| cols.iter().take(8).map(move |c| (*f, *c)));
+            return cells.find(|(f, c)| !matches!(cell_value(self.workbook, h, *f, *c), Empty)).map(|(f, c)| (h, f, c)).ok_or(REF);
         }
         let t = match self.shown(h, r) {
             Some(t) if size <= MAX_CELLS && self.spend((r.f1 - r.f0 + r.c1 - r.c0) as u64) => t,
@@ -157,6 +160,23 @@ mod tests {
     use super::*;
     use crate::pivot::{tests::{workbook, SALES}, Data, Definition, Function};
 
+    /// The format it takes from the table is not looked for at any price.
+    #[test]
+    fn its_format_does_not_cost_too_much() {
+        let (mut l, mut e) = workbook(SALES);
+        let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
+        d.rows = vec![0];
+        let mut v = Data::new(2, Function::Sum);
+        v.format = Some(2);
+        d.values = vec![v];
+        e.create_pivot(&mut l, &d, crate::pivot_edit::Target::Cell(0, 10, 0)).unwrap();
+        e.write(&mut l, 0, (0..300).flat_map(|f| (0..200).map(move |c| (100 + f, 20 + c, "1".to_string()))).collect()).unwrap();
+        let code = |f: &str| crate::inherit::code(&l, 0, &format!("GETPIVOTDATA({f},A11)"));
+        assert_eq!(code("\"Ventas\"").as_deref(), Some("0.00"));
+        assert_eq!(code("IF(SUM(U101:U400)>0,\"Ventas\")").as_deref(), Some("0.00"));
+        assert_eq!(code("IF(SUM(U101:HL400)>0,\"Ventas\")"), None);
+    }
+
     #[test]
     fn columns_fit_their_totals() {
         let (mut l, mut e) = workbook(&["Zona;Mes;Importe", "Sur;a;1234567891", "Sur;b;2", "Norte;b;3"]);
@@ -167,28 +187,6 @@ mod tests {
         assert!(w(&l, 1) >= 80. && w(&l, 2) < w(&l, 1), "{} {}", w(&l, 1), w(&l, 2));
         e.undo(&mut l, false).unwrap();
         assert_eq!(l.sheets.len(), 1);
-    }
-
-    /// The amounts of the table are amounts in the cell that asks for one.
-    #[test]
-    fn takes_the_format_of_the_table() {
-        let (mut l, mut e) = workbook(&["Zona;Mes;Importe", "Sur;a;10", "Sur;b;2,5", "Norte;b;3"]);
-        let mut d = Definition::fresh(0, Range::read("A1:C4").unwrap());
-        (d.rows, d.columns, d.values) = (vec![0], vec![1], vec![Data::new(2, Function::Sum)]);
-        let (i, r) = e.create_pivot(&mut l, &d, crate::pivot_edit::Target::NewSheet).unwrap();
-        let ask = |l: &mut Workbook, e: &mut crate::edit::Editor, f: &str| {
-            let at = (r.f1 + 2, r.c0);
-            e.write(l, i, vec![(at.0, at.1, format!("=IMPORTARDATOSDINAMICOS(\"Importe\";{}{f})", Range::single(r.f0, r.c0).a1()))]).unwrap();
-            let t = l.visible(&l.sheets[i], at.0, at.1);
-            e.undo(l, false).unwrap();
-            t
-        };
-        assert_eq!(ask(&mut l, &mut e, ";\"Zona\";\"Sur\""), "12,5");
-        e.style(&mut l, i, r, &|_, _| vec![crate::Restyle::Format("#,##0.00\\ \"€\"".into())]).unwrap();
-        assert_eq!(ask(&mut l, &mut e, ";\"Zona\";\"Sur\""), "12,50 €");
-        assert_eq!(ask(&mut l, &mut e, ""), "15,50 €");
-        // One that is not there is an error, as before.
-        assert_eq!(ask(&mut l, &mut e, ";\"Zona\";\"Este\""), "#¡REF!");
     }
 
     #[test]
@@ -209,6 +207,19 @@ mod tests {
         assert_eq!(q(&l, "GETPIVOTDATA(\"Ventas\",A11,\"Producto\",\"uvas\",\"Región\",\"Este\")"), Some(Num(7.)));
         for bad in ["\"Unidades\",A11", "\"Ventas\",A11,\"Región\",\"Oeste\"", "\"Ventas\",H1"] {
             assert_eq!(q(&l, &format!("GETPIVOTDATA({bad})")), Some(Error(REF)), "{bad}");
+        }
+    }
+    /// What is taken from a table is seen as the table shows it.
+    #[test]
+    fn with_the_format_of_the_table() {
+        let (mut l, mut e) = workbook(&["Zona;Importe", "Sur;1.200,50 €", "Norte;30,00 €"]);
+        let mut d = Definition::fresh(0, Range::read("A1:B3").unwrap());
+        (d.rows, d.values) = (vec![0], vec![Data::new(1, Function::Sum)]);
+        e.create_pivot(&mut l, &d, crate::pivot_edit::Target::Cell(0, 10, 0)).unwrap();
+        for (f, x) in [("=IMPORTARDATOSDINAMICOS(\"Importe\";A11)", "1.230,50 €"), ("=IMPORTARDATOSDINAMICOS(\"Importe\";A11;\"Zona\";\"Sur\")*2", "2.401,00 €"), ("=SI.ERROR(IMPORTARDATOSDINAMICOS(\"Importe\";A11;\"Zona\";\"Este\");0)", "0")] {
+            e.write(&mut l, 0, vec![(0, 5, f.into())]).unwrap();
+            assert_eq!(l.visible(&l.sheets[0], 0, 5), x, "{f}");
+            e.undo(&mut l, false);
         }
     }
     #[test]

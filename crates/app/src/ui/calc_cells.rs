@@ -308,7 +308,7 @@ impl App {
     pub(super) fn click_cells(&mut self, x: f32, y: f32) {
         let drop = std::mem::take(&mut self.calc.drop_place);
         let Some(v) = self.sheet_view() else { return };
-        if drop && v.link_at(x, y).is_none() {
+        if drop && v.link_pressed_at(x, y).is_none() {
             v.drop_place(x, y);
         }
     }

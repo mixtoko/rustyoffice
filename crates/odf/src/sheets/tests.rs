@@ -1158,6 +1158,18 @@ fn the_usual_width_is_not_by_hand() {
     }
 }
 
+/// LibreOffice says the width of all the columns: that of the last ones is the usual one, whatever it is.
+#[test]
+fn the_width_of_the_last_columns_is_the_usual_one() {
+    let auto = ["1.889cm", "4cm"].iter().enumerate().map(|(k, w)| format!("<style:style style:name=\"co{}\" style:family=\"table-column\"><style:table-column-properties style:column-width=\"{w}\"/></style:style>", k + 1)).collect::<String>();
+    for (rest, usual) in [(16382, true), (1022, true), (5, false)] {
+        let col = |k: u32, n: u32| format!("<table:table-column table:style-name=\"co{k}\" table:number-columns-repeated=\"{n}\"/>");
+        let body = format!("<table:table table:name=\"H\">{}{}{}<table:table-row><table:table-cell office:value-type=\"string\"><text:p>a</text:p></table:table-cell></table:table-row></table:table>", col(1, 1), col(2, 1), col(1, rest));
+        let h = workbook(&to_xlsx(&ods(&auto, &body, "", "")).unwrap().bytes);
+        assert_eq!([0, 1, 2].map(|c| h.sheets[0].holds_width(c)), [!usual, true, !usual], "{rest}");
+    }
+}
+
 /// Cells inserted, moved, resized, hidden and filled are the same after going through ODS.
 #[test]
 fn edited_cells_round_trip() {
@@ -1645,4 +1657,62 @@ fn what_is_said_of_cells_goes_to_ods() {
     assert_eq!((bold(l, was), bold(&back, h)), ([true, false, true], [true, false, true]));
     assert_eq!(h.validations.iter().flat_map(|v| v.ranges.clone()).collect::<Vec<_>>(), [r("H1:H4")]);
     assert_eq!([0, 1, 2].map(|f| (back.visible(h, f, 2), h.formula(f, 2).is_some())), [("1".to_string(), true), ("#¡DIV/0!".to_string(), false), ("3".to_string(), false)]);
+}
+
+/// What is seen through a shape, its dashes and its straight gradients go to ODS and come back.
+#[test]
+fn the_looks_of_shapes_go_to_ods() {
+    use spreadsheet::{edit::Editor, shapes::Shape, Content};
+    let b = spreadsheet::blank::template("Hoja1").write().unwrap();
+    let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::new(b, false).unwrap();
+    let made = Shape { fill: Some(0x0000FF), opacity: (0.4, 0.7), dash: Some("lgDash"), ..Shape::new("rect") };
+    e.insert_shape(&mut l, 0, [20., 20., 100., 60.], &made).unwrap();
+    let gs = |v: &[(u32, &str, u32)]| v.iter().map(|(p, c, a)| format!("<a:gs pos=\"{p}\"><a:srgbClr val=\"{c}\">{}</a:srgbClr></a:gs>", if *a < 100_000 { format!("<a:alpha val=\"{a}\"/>") } else { String::new() })).collect::<String>();
+    let (whole, half) = (100_000, 50_000);
+    let looks = [
+        format!("<a:gradFill><a:gsLst>{}</a:gsLst><a:lin ang=\"2700000\" scaled=\"0\"/></a:gradFill>", gs(&[(0, "FF0000", whole), (40_000, "00FF00", whole), (100_000, "0000FF", whole)])),
+        format!("<a:gradFill><a:gsLst>{}</a:gsLst><a:lin ang=\"0\" scaled=\"0\"/></a:gradFill>", gs(&[(0, "FF0000", whole), (100_000, "FF0000", 10_000)])),
+        format!("<a:gradFill><a:gsLst>{}</a:gsLst><a:path path=\"circle\"><a:fillToRect l=\"50000\" t=\"50000\" r=\"50000\" b=\"50000\"/></a:path></a:gradFill>", gs(&[(0, "FFFFFF", half), (100_000, "0000FF", half)])),
+        "<a:pattFill prst=\"wdUpDiag\"><a:fgClr><a:srgbClr val=\"CC0000\"/></a:fgClr><a:bgClr><a:srgbClr val=\"FFFF00\"/></a:bgClr></a:pattFill>".into(),
+        "<a:solidFill><a:srgbClr val=\"DDE8F7\"/></a:solidFill>".into(),
+    ];
+    for k in 0..looks.len() {
+        e.insert_shape(&mut l, 0, [20. + 120. * k as f64, 120., 100., 60.], &Shape { fill: Some(0x123450 + k as u32), ..Shape::new("ellipse") }).unwrap();
+    }
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let mut d = String::from_utf8(q.part("xl/drawings/drawing1.xml").unwrap()).unwrap();
+    for (k, look) in looks.iter().enumerate() {
+        let at = d.find(&format!("12345{k}")).unwrap();
+        let (from, to) = (d[..at].rfind("<a:solidFill").unwrap(), at + d[at..].find("</a:solidFill>").unwrap() + 14);
+        d.replace_range(from..to, look);
+    }
+    let end = d.rfind("</xdr:spPr>").unwrap();
+    d.insert_str(end, "<a:effectLst><a:outerShdw blurRad=\"50800\" dist=\"63500\" dir=\"2700000\"><a:srgbClr val=\"102030\"><a:alpha val=\"40000\"/></a:srgbClr></a:outerShdw></a:effectLst>");
+    q.set("xl/drawings/drawing1.xml", d.into_bytes());
+    let ods = from_xlsx(&q.write().unwrap()).unwrap().bytes;
+    let mut back = to_xlsx(&ods).unwrap().bytes;
+    // And the same the second time.
+    for _ in 0..2 {
+        let w = workbook(&back);
+        let s: Vec<&Shape> = w.sheets[0].objects.iter().filter_map(|o| if let Content::Shape(s) = &o.content { Some(&**s) } else { None }).collect();
+        assert_eq!((s[0].fill, s[0].opacity, s[0].dash), (Some(0xFF), (0.4, 0.7), Some("lgDash")));
+        let g = |k: usize| s[k].look.as_ref().unwrap().child("gradFill").unwrap();
+        let stops = |k: usize| g(k).child("gsLst").unwrap().children.iter().map(|s| {
+            let c = &s.children[0];
+            (s.num::<u32>("pos").unwrap(), c.attr("val").unwrap().to_string(), c.child("alpha").and_then(|a| a.num::<u32>("val")).unwrap_or(100_000))
+        }).collect::<Vec<_>>();
+        let of = |v: &[(u32, &str, u32)]| v.iter().map(|x| (x.0, x.1.to_string(), x.2)).collect::<Vec<_>>();
+        assert_eq!(stops(1), of(&[(0, "FF0000", whole), (40_000, "00FF00", whole), (100_000, "0000FF", whole)]));
+        assert_eq!(g(1).child("lin").unwrap().attr("ang"), Some("2700000"));
+        assert_eq!(stops(2), of(&[(0, "FF0000", whole), (100_000, "FF0000", 10_000)]));
+        assert_eq!(stops(3), of(&[(0, "FFFFFF", half), (100_000, "0000FF", half)]));
+        assert_eq!(g(3).child("path").unwrap().attr("path"), Some("circle"));
+        let p = s[4].look.as_ref().unwrap().child("pattFill").unwrap();
+        assert_eq!((p.attr("prst"), p.child("fgClr").unwrap().children[0].attr("val"), p.child("bgClr").unwrap().children[0].attr("val")), (Some("wdUpDiag"), Some("CC0000"), Some("FFFF00")));
+        let d = s[5].look.as_ref().unwrap().path(&["effectLst", "outerShdw"]).unwrap();
+        assert!((d.num::<i64>("dist").unwrap() - 63_500).abs() < 100 && (d.num::<i64>("dir").unwrap() - 2_700_000).abs() < 9_000 && (d.num::<i64>("blurRad").unwrap() - 50_800).abs() < 400);
+        assert_eq!((d.children[0].attr("val"), d.children[0].child("alpha").unwrap().attr("val")), (Some("102030"), Some("40000")));
+        back = to_xlsx(&from_xlsx(&back).unwrap().bytes).unwrap().bytes;
+    }
 }

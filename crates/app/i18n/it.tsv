@@ -6320,7 +6320,47 @@ Ajustar los espacios al cortar, pegar o arrastrar palabras	Regola gli spazi quan
 No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Non ci sono titoli, didascalie, note, paragrafi numerati o segnalibri a cui rimandare
 Recortar en %…	Ritaglia in %…
 Falta la dirección del enlace	Manca l'indirizzo del collegamento
+Cuentagotas para el relleno	Contagocce per il riempimento
+Cuentagotas para la letra	Contagocce per il testo
+Cuentagotas para el contorno	Contagocce per il contorno
+Extraer páginas…	Estrai pagine…
+Extraer páginas	Estrai pagine
+Dividir en varios PDF…	Dividi in più PDF…
+Dividir en varios PDF	Dividi in più PDF
+Dividir en PDF	Dividi in PDF
+Girar la página a la derecha	Ruota la pagina a destra
+Girar la página a la izquierda	Ruota la pagina a sinistra
+Esto se hace en las páginas de un dibujo	Questo si fa nelle pagine di un disegno
+Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Pagina ruotata. Le tabelle e i grafici non si possono ruotare: restano dritti
+Escribe números de página, como 1-3, 5	Scrivi dei numeri di pagina, come 1-3, 5
+Escribe cuántas páginas lleva cada archivo	Scrivi quante pagine ha ogni file
+Salen demasiados archivos: como mucho, {}	Troppi file: al massimo {}
+Los PDF quedarán sin contraseña	I PDF resteranno senza password
+Este dibujo se queda con todas.	Questo disegno le conserva tutte.
+Elegir la carpeta…	Scegli la cartella…
+Cada cierto número de páginas	Ogni tot pagine
+Por cada grupo de páginas	Per ogni gruppo di pagine
+Páginas en cada uno	Pagine in ciascuno
+Sale 1 archivo	Ne esce 1 file
+Salen {} archivos	Ne escono {} file
+Grupos	Gruppi
+de {}	di {}
+Van a	Destinazione
+Un PDF nuevo	Un nuovo PDF
+Otro dibujo	Un altro disegno
 Ampliar la selección a toda la lista	Estendi la selezione a tutto l'elenco
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Ci sono zone segnate da censurare: esporta prima un PDF censurato e prendi le pagine da quello
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Una pagina non si può convertire in PDF: non è stato fatto nulla
+PDF: {}. Guardados: {} de {}, en {}	PDF: {}. Salvati: {} di {}, in {}
+Zoom de diapositiva…	Zoom diapositiva…
+Zoom de diapositiva	Zoom diapositiva
+Actualizar las imágenes de los zooms	Aggiorna le immagini degli zoom
+Hace falta otra diapositiva a la que ir	Serve un'altra diapositiva a cui andare
+No hay ningún zoom que actualizar	Non c'è nessuno zoom da aggiornare
+Zooms actualizados: {}	Zoom aggiornati: {}
+Volver aquí después de cada una	Torna qui dopo ciascuna
+Elige otra: el zoom va en esta diapositiva	Scegline un'altra: lo zoom va in questa diapositiva
+Son demasiadas: como mucho, {}	Sono troppe: al massimo {}
 Barra de formato al elegir texto con el ratón	Barra di formattazione quando si seleziona testo con il mouse
 Copiar las celdas	Copia le celle
 Rellenar como serie	Riempi come serie

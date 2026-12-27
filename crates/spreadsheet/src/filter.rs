@@ -702,6 +702,13 @@ impl Editor {
         })
     }
     fn apply_filter(&mut self, l: &mut Workbook, i: usize, new: Option<Filter>, r: Range) {
+        let hides = |g: Option<&Filter>| g.is_some_and(Filter::active);
+        if !hides(l.sheets[i].filter.as_ref()) && !hides(new.as_ref()) {
+            // Only the buttons come or go: what is hidden by hand or folded in the outline stays so.
+            Arc::make_mut(&mut l.sheets[i]).filter = new;
+            self.k[i].filter = true;
+            return;
+        }
         let (a, b, show) = l.shown_rows(i, new.as_ref(), r);
         self.set_shown(l, i, new, (a, b), &|f| show[(f - a) as usize]);
     }
@@ -930,6 +937,26 @@ mod tests {
         e.undo(&mut l, false);
         assert_eq!(vis(&l).len(), 9);
         assert!(l.sheets[0].filter.is_some());
+    }
+
+    /// The buttons of the filter showed every row of an outline that was folded.
+    #[test]
+    fn its_buttons_leave_hidden_rows_as_they_are() {
+        let mut q = blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..6).map(|f| (f, 0, format!("v{f}"))).collect()).unwrap();
+        e.show_rows(&mut l, 0, true, &[(2, 3)], false).unwrap();
+        let seen = |l: &Workbook| (0..6).filter(|f| l.sheets[0].height.size(*f) > 0.).collect::<Vec<u32>>();
+        for r in [Range::read("A1:A6"), None] {
+            e.filter_values(&mut l, 0, r).unwrap();
+            assert_eq!((seen(&l), l.sheets[0].filter.is_some()), (vec![0, 1, 4, 5], r.is_some()));
+        }
+        e.filter_values(&mut l, 0, Range::read("A1:A6")).unwrap();
+        e.filter_column(&mut l, 0, 0, Some(vec!["v4".into()])).unwrap();
+        assert_eq!(seen(&l), [0, 4]);
+        e.filter_values(&mut l, 0, None).unwrap();
+        assert_eq!(seen(&l), [0, 1, 2, 3, 4, 5]);
     }
 
     fn condition(op: Comparison, v: &str) -> Condition {

@@ -34,6 +34,20 @@ pub fn is_valid_target(d: &str) -> Result<String, String> {
     }
 }
 
+impl Workbook {
+    /// The target for a place of this workbook typed without its `#`: `Enero`, `Enero!B2`, `'Mi hoja'!A1:C3`.
+    pub fn place_named(&self, t: &str) -> Option<String> {
+        let t = t.trim();
+        let (sheet, cells) = match t.rsplit_once('!') {
+            Some((h, c)) => (h, crate::Range::read(&c.replace('$', "")).map(|r| r.a1())?),
+            None => (t, "A1".to_string()),
+        };
+        let name = sheet.strip_prefix('\'').and_then(|h| h.strip_suffix('\'')).map_or_else(|| sheet.to_string(), |h| h.replace("''", "'"));
+        let h = &self.sheets.get(self.sheet_index(&name)?)?.name;
+        Some(format!("#{}!{cells}", crate::functions::quote_sheet(h)))
+    }
+}
+
 /// Whether it names a file: with an extension or in some folder, so that a word alone is not one.
 pub fn is_file(d: &str) -> bool {
     !ooxml::is_safe_link(d) && ooxml::is_file_link(d) && d.contains(['.', '/', '\\'])
@@ -363,6 +377,57 @@ mod tests {
     fn reread(e: &mut Editor, l: &Workbook) -> Workbook {
         let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
         Workbook::from_package(&mut q, &mut |_| {}).unwrap()
+    }
+
+    /// A sheet is where a link leads also without its `#`; what is not a sheet of the workbook is not made up.
+    #[test]
+    fn places_typed_without_their_mark() {
+        let l = {
+            let mut l = Workbook::from_package(&mut ooxml::Package::from_bytes(crate::blank::template("Enero").write().unwrap()).unwrap(), &mut |_| {}).unwrap();
+            let mut x = (*l.sheets[0]).clone();
+            x.name = "Mi hoja".into();
+            l.sheets.push(x.into());
+            l
+        };
+        let p = |t: &str| l.place_named(t);
+        assert_eq!([p("enero"), p("Enero!$B$2"), p("Mi hoja!a1:c3")], ["#Enero!A1", "#Enero!B2", "#'Mi hoja'!A1:C3"].map(|x| Some(x.to_string())));
+        assert_eq!([p("'Mi hoja'!A1"), p("Marzo!A1"), p("Enero!x"), p("A1")], [Some("#'Mi hoja'!A1".to_string()), None, None, None]);
+    }
+
+    /// A cell with `HYPERLINK` leads where its formula says, and nowhere else than a written link could.
+    #[test]
+    fn links_of_formulas() {
+        let mut q = crate::blank::template("Enero");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let v = ["Enero", "=HIPERVINCULO(\"#\"&A1&\"!B3\";\"Ir\")", "=HIPERVINCULO(\"https://a.example\")", "=HIPERVINCULO(\"javascript:x\")", "=1+1"];
+        e.write(&mut l, 0, v.iter().enumerate().map(|(k, t)| (k as u32, 0, t.to_string())).collect()).unwrap();
+        let to = |f: u32| crate::eval::formula_link(&l, &l.sheets[0], f, 0, crate::eval::LINK_OVER).map(|k| k.target);
+        assert_eq!([to(0), to(1), to(2), to(3), to(4)], [None, Some("#Enero!B3".into()), Some("https://a.example".into()), None, None]);
+    }
+
+    /// Knowing where one leads does not go through what a file says, however it says it.
+    #[test]
+    fn a_link_that_costs_too_much_is_none() {
+        use crate::eval::{formula_link, LINK_FOLLOWED, LINK_OVER};
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..30_000).map(|f| (f, 0, "1".to_string())).collect()).unwrap();
+        e.define_name(&mut l, None, "todo", None, "=H!$A$1:$A$30000").unwrap();
+        let mut to = |t: String, most: u64| {
+            e.write(&mut l, 0, vec![(0, 3, format!("=HIPERVINCULO({t})"))]).unwrap();
+            formula_link(&l, &l.sheets[0], 0, 3, most).map(|k| k.target)
+        };
+        for x in ["SUMAPRODUCTO(A1:A30000*1)", "SUMA(A:A)", "SUMA(todo)", "CONTAR.SI(A1:A30000;1)", "CONTAR.BLANCO(A1:A30000)", "COINCIDIR(2;A1:A30000)", "SUMA(INDIRECTO(\"A1:A30000\"))", "SUMA(DESREF(A1;0;0;30000;1))", "FILAS(SECUENCIA(30000))"] {
+            let t = format!("\"#A\"&{x}*0+1");
+            assert_eq!(to(t.clone(), LINK_OVER), None, "{x}");
+            assert_eq!(to(t, LINK_FOLLOWED).as_deref(), Some("#A1"), "{x}");
+        }
+        // Many times a little is a lot too.
+        let many = vec!["SUMA(A1:A3000)"; 9].join("+");
+        assert_eq!(to(format!("\"#A\"&({many})*0+1"), LINK_OVER), None);
+        assert_eq!(to("\"#A\"&SUMA(A1:A3000)*0+1".into(), LINK_OVER).as_deref(), Some("#A1"));
     }
 
     /// Emptying a cell takes its link too: another text written there is not that link.
