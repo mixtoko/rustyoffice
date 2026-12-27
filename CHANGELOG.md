@@ -4,6 +4,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Changed
+- RustyWriter: deleting a section break leaves the page numbers as the section that follows says, as in Word. They went on from the first number of the section that was gone.
+- RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
+
+### Fixed
+- **RustyWriter: with the changes tracked, what is typed after a commented word is no longer inside the comment**, nor what is typed after a commented link.
+- **RustyWriter: a word dragged to another place with the changes tracked leaves one space**, not two, once they are accepted.
+- RustyWriter: *Replace All*, and changing a misspelled word everywhere, also reach a word with a box or a picture anchored among its letters.
+- RustyWriter, web pages: the color behind a paragraph is read and saved, and `<mark>` stays.
+- RustyWriter and RustyCalc: the ribbon shows pressed the vertical alignment of the cell.
+- RustyWriter: automatic hyphenation splits a text that does not say its language by the language it is in, not by the one in the preferences.
+
 ## [0.12.0-alpha] - 2026-12-27
 
 ### Fixed first
