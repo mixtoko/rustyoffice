@@ -70,6 +70,28 @@ fn a_list_goes_on_with_its_sign() {
     assert_eq!(texts(&b), ["a)>uno", "medio", "a)>otra"]);
 }
 
+#[test]
+fn the_next_number_goes_on_with_the_list_above() {
+    // An exam: a question, its answers, something in the middle, and the next question.
+    let mut b = writer("1) uno\n\nmedio\n");
+    write(&mut b, "2) dos\ntres");
+    assert_eq!(texts(&b), ["1)>uno", "medio", "2)>dos", "3)>tres"]);
+    let mut b = writer("a) uno\ndos\n\nmedio\n");
+    write(&mut b, "c) tres");
+    assert_eq!(texts(&b), ["a)>uno", "b)>dos", "medio", "c)>tres"]);
+    // It is a step of its own.
+    let mut b = writer("1. uno\n\nmedio\n");
+    write(&mut b, "2. ");
+    b.app.make(Action::Undo);
+    assert_eq!(texts(&b), ["1.>uno", "medio", "2. "]);
+    // Neither another number, nor with another sign.
+    for s in ["4) ", "2. ", "(2) "] {
+        let mut b = writer("1) uno\n\nmedio\n");
+        write(&mut b, s);
+        assert_eq!(texts(&b)[2], s);
+    }
+}
+
 /// A point of the left margin beside a text.
 fn beside(b: &Bench, what: &str) -> (f32, f32) {
     let v = view(b);

@@ -4,6 +4,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 ### Changed
+- **RustyWriter: a list goes on after a picture, an equation or a paragraph by typing its next number**, as in Word: `4) ` when the last item above is `3)`. Only `1)` started one.
+- RustyCalc: a conditional format that compares the value of a cell takes an empty one as a 0, as Excel and LibreOffice do: "less than 5" marks it.
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 - **RustyImpress: the right button on the mark of a comment gives Reply, Edit, Resolve and Delete.** It was the menu of the slide.
 - RustyDraw: the name offered when extracting pages says which ones they are: "report 1,3-5" and not "report 1-5".
@@ -40,6 +42,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- RustyWriter: a sheet put in a DOCX no longer looks smaller in LibreOffice each time that it is changed.
 - **RustyCalc: the password of a sheet or of the workbook structure protected in Excel is not lost when saving to ODS**: RustyOffice still asks for it, also after going back to XLSX. ODF has no place for it, and the notice says that in other programs the sheet stays protected but can be unprotected without it.
 - RustyCalc: resting the pointer on a cell whose `HYPERLINK` has to look through more than 20,000 cells shows where it leads. It was only known with the click.
 - **RustyWriter: with changes tracked, accepting everything gives what would have been written without tracking** in more long jobs: typing over a table that somebody else added no longer joins the line after it, paragraphs joined by a struck out end move as one and are not joined to the last of the document, and a new table does not cut them.

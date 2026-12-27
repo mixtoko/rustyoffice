@@ -421,11 +421,10 @@ pub fn effect_with(l: &Workbook, h: &Sheet, f: u32, c: u32, cache: Option<&Cache
                 use std::cmp::Ordering::*;
                 let a = x.known(&e[0]);
                 let ca = compare(&v, &a);
-                let is_blank = v == Value::Empty;
                 match op.as_str() {
                     "equal" => ca == Some(Equal),
                     "notEqual" => ca.is_some_and(|o| o != Equal),
-                    _ if is_blank => false,
+                    // An empty cell is a 0 also here, as in Excel and LibreOffice.
                     "lessThan" => ca == Some(Less),
                     "lessThanOrEqual" => matches!(ca, Some(Less | Equal)),
                     "greaterThan" => ca == Some(Greater),
