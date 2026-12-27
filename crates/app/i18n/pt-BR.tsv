@@ -21,7 +21,6 @@ Buscando…	Procurando…
 Cambiar nombre…	Renomear…
 Convirtiendo con LibreOffice…	Convertendo com o LibreOffice…
 El archivo ha cambiado y no se puede leer: ves la versión anterior	O arquivo foi alterado e não pode ser lido: exibindo a versão anterior
-El archivo no existe.	O arquivo não existe.
 El archivo tiene algo que RustyOffice no sabe leer.	O arquivo contém algo que o RustyOffice não consegue ler.
 Eliminar hoja	Excluir planilha
 Este enlace no se abre por seguridad	Este link não é aberto por motivos de segurança
@@ -35,11 +34,9 @@ No es un archivo.	Não é um arquivo.
 No hay memoria para abrir el archivo.	Não há memória suficiente para abrir o arquivo.
 No se puede leer el archivo: {}	Não é possível ler o arquivo: {}
 No se puede mostrar este archivo.	Este arquivo não pode ser exibido.
-No tienes permiso para leer este archivo.	Você não tem permissão para ler este arquivo.
 Otro programa ha cambiado el archivo: aquí siguen tus cambios	Outro programa alterou o arquivo: suas alterações continuam aqui
 Preparando el PDF…	Preparando o PDF…
 Preparando páginas…	Preparando as páginas…
-RustyOffice todavía no tiene vista propia para este formato.	O RustyOffice ainda não consegue exibir este formato por conta própria.
 Se ha cancelado la conversión para volver a leer el archivo	A conversão foi cancelada para recarregar o arquivo
 Suelta para abrir	Solte para abrir
 Suelta para abrir, o una imagen para insertarla aquí	Solte para abrir, ou uma imagem para inseri-la aqui
@@ -2501,3 +2498,34 @@ La presentación no tiene notas	A apresentação não tem anotações
 Unir en un solo párrafo	Unir em um só parágrafo
 Arreglar las líneas	Arrumar as linhas
 Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Ficam as que têm por cima uma imagem, um comentário ou células mescladas: {}
+el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	o arquivo está danificado: aqui está o que foi possível ler. O original não é alterado: salve-o com outro nome
+un archivo de texto	um arquivo de texto
+una hoja de cálculo de Excel	uma planilha do Excel
+una hoja de cálculo de OpenDocument	uma planilha OpenDocument
+una página web	uma página da web
+El archivo está dañado y puede faltar algo. Se guarda con otro nombre: el original no se cambia	O arquivo está danificado e pode faltar alguma coisa. É salvo com outro nome: o original não é alterado
+Todo ha quedado en una sola columna	Tudo ficou em uma só coluna
+¿No se ve bien? Cambiar…	Não está certo? Alterar…
+No se ha guardado: ese nombre es de otra clase de archivo. Elige otro nombre	Não foi salvo: esse nome é de outro tipo de arquivo. Escolha outro nome
+Abrir «{}»	Abrir “{}”
+El archivo está dañado y no se puede leer. Busca una copia anterior, o consíguelo otra vez.	O arquivo está danificado e não pode ser lido. Procure uma cópia anterior ou obtenha-o de novo.
+El archivo está dañado, pero se puede leer una parte. Recupérala y guárdala con otro nombre: el original no se cambia.	O arquivo está danificado, mas dá para ler uma parte. Recupere-a e salve-a com outro nome: o original não é alterado.
+El archivo ocupa {} y es demasiado grande para abrirlo aquí. Si puedes, divídelo en varios.	O arquivo ocupa {} e é grande demais para ser aberto aqui. Se puder, divida-o em vários.
+Es correo de Outlook, que RustyOffice no abre. Ábrelo con Outlook y guarda aparte lo que lleve adjunto.	É um e-mail do Outlook, que o RustyOffice não abre. Abra-o com o Outlook e salve os anexos à parte.
+Es solo un enlace a un documento de Google, sin el documento dentro. Ábrelo en el navegador y descárgalo como Word, Excel o PowerPoint.	É só um link para um documento do Google, sem o documento dentro. Abra-o no navegador e baixe-o como Word, Excel ou PowerPoint.
+Es un archivo comprimido, no un documento. Descomprímelo y abre lo que lleve dentro.	É um arquivo compactado, não um documento. Descompacte-o e abra o que tiver dentro.
+Es un diagrama de Visio, que RustyOffice no abre. En Visio, guárdalo como PDF o SVG.	É um diagrama do Visio, que o RustyOffice não abre. No Visio, salve-o como PDF ou SVG.
+Es un documento de Microsoft Works, que RustyOffice no abre. Pide que lo guarden como DOCX, XLSX o RTF.	É um documento do Microsoft Works, que o RustyOffice não abre. Peça que o salvem como DOCX, XLSX ou RTF.
+Es un documento de WordPerfect, que RustyOffice no abre. Pide que lo guarden como DOCX o RTF.	É um documento do WordPerfect, que o RustyOffice não abre. Peça que o salvem como DOCX ou RTF.
+Es un libro electrónico, que RustyOffice no abre. Ábrelo con un lector de libros.	É um livro eletrônico, que o RustyOffice não abre. Abra-o com um leitor de livros.
+Es un plano de CAD, que RustyOffice no abre. Pide que lo guarden como PDF o SVG.	É um desenho de CAD, que o RustyOffice não abre. Peça que o salvem como PDF ou SVG.
+Es un vídeo o un sonido, no un documento. Ábrelo con un reproductor.	É um vídeo ou um som, não um documento. Abra-o com um reprodutor de mídia.
+Es una base de datos de Access, que RustyOffice no abre. En Access, exporta a Excel las tablas que necesites.	É um banco de dados do Access, que o RustyOffice não abre. No Access, exporte para o Excel as tabelas de que precisar.
+Es una hoja de cálculo de Numbers, de Apple, que RustyOffice no abre. En Numbers, expórtala a Excel.	É uma planilha do Numbers, da Apple, que o RustyOffice não abre. No Numbers, exporte-a para Excel.
+Es una imagen de un tipo que RustyOffice no abre. Guárdala como PNG o JPEG desde otro programa.	É uma imagem de um tipo que o RustyOffice não abre. Salve-a como PNG ou JPEG em outro programa.
+Es una publicación de Publisher, que RustyOffice no abre. En Publisher, guárdala como PDF.	É uma publicação do Publisher, que o RustyOffice não abre. No Publisher, salve-a como PDF.
+Este archivo solo indica que alguien tiene abierto un documento: no lo lleva dentro. Abre el documento, que está o estaba en la misma carpeta.	Este arquivo só indica que alguém está com um documento aberto: não o tem dentro. Abra o documento, que está ou estava na mesma pasta.
+Este archivo solo indica que alguien tiene abierto «{}»: no lleva el documento dentro.	Este arquivo só indica que alguém está com “{}” aberto: não tem o documento dentro.
+No tienes permiso para leer este archivo. Pídeselo a su dueño, o cámbialo en las propiedades del archivo si es tuyo.	Você não tem permissão para ler este arquivo. Peça-a ao dono ou, se for seu, altere-a nas propriedades do arquivo.
+«{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	“{}” é na realidade {}, e assim foi aberto. Para salvar alterações, escolha outro nome
+«{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	“{}” é uma página da web. Se você a baixou, pode ser um aviso do site e não o arquivo que queria

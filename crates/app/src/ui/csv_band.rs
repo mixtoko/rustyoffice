@@ -3,7 +3,6 @@
 use super::data::DataAction;
 use super::file::Prompt;
 use super::*;
-use ::spreadsheet::csv::ColumnKind;
 use ::spreadsheet::csv_reading::{Doubt, Reading};
 
 pub(super) struct Band {
@@ -17,39 +16,60 @@ pub(super) struct Band {
 }
 const HEIGHT: f32 = 28.;
 const CHANGE: Action = Action::Data(DataAction::CsvChange);
+const SUGGESTED: Action = Action::Data(DataAction::CsvAsSuggested);
 const SHEETS: Action = Action::Data(DataAction::CsvFit(true));
 const KEEP: Action = Action::Data(DataAction::CsvFit(false));
 const CLOSE: Action = Action::Data(DataAction::CsvBandClosed);
 
-/// The order of the dates, as the kinds of column of the dialog name it between brackets.
+/// The order of the dates, as somebody would say it.
 fn order_name(k: u8) -> &'static str {
-    let t = crate::lang::tr(ColumnKind::Date(k).name());
-    t.split_once('(').map_or(t, |x| x.1.trim_end_matches(')'))
+    use crate::lang::tr;
+    match k {
+        0 => tr("día/mes/año"),
+        1 => tr("mes/día/año"),
+        _ => tr("año/mes/día"),
+    }
+}
+/// What is between the columns, in the middle of a sentence.
+fn between(sep: u8) -> String {
+    use crate::lang::tr;
+    let s = match sep {
+        b';' => tr("punto y coma"),
+        b',' => tr("coma"),
+        b'\t' => tr("tabulador"),
+        b' ' => tr("espacio"),
+        _ => return format!("«{}»", sep as char),
+    };
+    s.into()
 }
 impl Band {
     /// What it says, and whether there is a doubt.
     fn text(&self) -> (String, bool) {
         let r = &self.reading;
-        let sep = match (r.options.sep, &r.options.cuts) {
-            (_, Some(_)) => "Ancho fijo",
-            (b';', _) => "Punto y coma",
-            (b',', _) => "Coma",
-            (b'\t', _) => "Tabulador",
-            (b' ', _) => "Espacio",
-            _ => "",
-        };
-        let sep = if sep.is_empty() { format!("«{}»", r.options.sep as char) } else { crate::lang::tr(sep).into() };
-        let mut v = vec![match r.doubt {
-            Some(Doubt::Dates(k)) => trf!("Hay fechas que parecen {} y se han quedado como texto", order_name(k)),
-            Some(Doubt::OneColumn) => crate::lang::tr("Todo está en una columna: puede que el separador sea otro").into(),
-            Some(Doubt::Letters) => crate::lang::tr("Puede haber acentos mal leídos").into(),
-            None => String::new(),
+        if let Some(d) = r.doubt {
+            return (match d {
+                Doubt::Dates(k) => trf!("Hay fechas escritas como {} que no se han reconocido", order_name(k)),
+                Doubt::OneColumn => crate::lang::tr("Todo ha quedado en una sola columna").into(),
+                Doubt::Letters => crate::lang::tr("Puede haber letras con acento mal leídas").into(),
+            }, true);
+        }
+        let mut v = vec![match (&r.options.cuts, r.options.sep) {
+            (Some(_), _) => crate::lang::tr("Columnas de ancho fijo").into(),
+            (_, sep) => trf!("Columnas separadas por {}", between(sep)),
         }];
-        v.retain(|s| !s.is_empty());
-        v.push(trf!("Separador: {}", sep));
-        v.extend(r.order.map(|k| trf!("Fechas: {}", order_name(k))));
-        v.push(trf!("Codificación: {}", r.encoding));
-        (v.join(" · "), r.doubt.is_some())
+        v.extend(r.order.map(|k| trf!("Fechas leídas como {}", order_name(k))));
+        (v.join(" · "), false)
+    }
+    /// What puts the doubt right with a click, if it is known.
+    fn remedy(&self) -> Option<String> {
+        let r = &self.reading;
+        match r.doubt? {
+            Doubt::Dates(_) => Some(crate::lang::tr("Reconocerlas").into()),
+            Doubt::OneColumn if r.suggested.cuts.is_some() => Some(crate::lang::tr("Separar por los espacios").into()),
+            Doubt::OneColumn => Some(trf!("Separar por {}", between(r.suggested.sep))),
+            // Some would be put right and others wrong.
+            Doubt::Letters => None,
+        }
     }
 }
 /// A CSV has finished being read: the band is of the sheet it is in.
@@ -77,17 +97,22 @@ impl App {
         let Some((mut text, mut doubt)) = self.csv_band().map(Band::text) else { return };
         // It does not fit in the sheet, and it may be for its rows.
         let cut = self.sheet_view().and_then(|v| v.workbook.sheets.first().map(|h| (h.truncated, h.used.0 >= ::spreadsheet::MAX_ROWS)));
-        let mut buttons = vec![("Cambiar…", CHANGE)];
+        let tr = |s: &str| crate::lang::tr(s).to_string();
+        // Who sees it well has nothing to press: the button says when it is for.
+        let mut buttons = match self.csv_band().and_then(Band::remedy) {
+            Some(s) => vec![(s, SUGGESTED), (tr("Otras opciones…"), CHANGE)],
+            None => vec![(tr("¿No se ve bien? Cambiar…"), CHANGE)],
+        };
         if let Some((true, rows)) = cut {
             (text, doubt) = (crate::lang::tr("El archivo no cabe entero en una hoja: aquí solo se ve una parte").into(), true);
-            buttons = [("Seguir en otras hojas", SHEETS), ("Quedarse con lo que cabe", KEEP), ("Cambiar…", CHANGE)].into_iter().filter(|x| rows || x.1 != SHEETS).collect();
+            buttons = [("Seguir en otras hojas", SHEETS), ("Quedarse con lo que cabe", KEEP), ("Otras opciones…", CHANGE)].into_iter().filter(|x| rows || x.1 != SHEETS).map(|(s, a)| (tr(s), a)).collect();
         }
         o.push(Command::Rect { x: 0., y, w: aw, h: HEIGHT, color: if doubt { t.active_header } else { t.bar } });
         o.push(Command::Rect { x: 0., y: y + HEIGHT - 1., w: aw, h: 1., color: t.line });
         if doubt {
             o.push(Command::Rect { x: 0., y, w: 4., h: HEIGHT, color: t.accent });
         }
-        let buttons: Vec<_> = buttons.into_iter().map(|(s, a)| (crate::lang::tr(s), a)).map(|(s, a)| (s, a, self.raw_width(s, SIZE, false) + 20.)).collect();
+        let buttons: Vec<_> = buttons.into_iter().map(|(s, a)| (self.raw_width(&s, SIZE, false) + 20., s, a)).map(|(w, s, a)| (s, a, w)).collect();
         let w: f32 = buttons.iter().map(|b| b.2 + 6.).sum::<f32>() - 6.;
         let room = (aw - w - 60.).max(20.);
         let long = self.raw_width(&text, SIZE, false).min(room);
@@ -101,7 +126,7 @@ impl App {
             if doubt {
                 o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.accent));
             }
-            self.raw_label(o, s, c[0] + 10., y + HEIGHT / 2., SIZE, t.accent, false);
+            self.raw_label(o, &s, c[0] + 10., y + HEIGHT / 2., SIZE, t.accent, false);
             self.areas.push((c, a));
             x += w + 6.;
         }
@@ -137,6 +162,15 @@ impl App {
             return;
         }
         self.reread_csv();
+    }
+    /// The file is read again as it seems that it is. What has been written meanwhile is not lost without asking.
+    pub(super) fn csv_as_suggested(&mut self) {
+        let Some((t, b)) = self.tabs.get(self.current).and_then(|t| Some((t, t.csv.as_ref()?))) else { return };
+        if t.is_modified() || t.is_open() {
+            return self.change_csv();
+        }
+        let (id, path, o) = (t.id, b.path.clone(), b.reading.suggested.clone());
+        self.reread_csv_as(id, path, o);
     }
     /// The file could not be read again.
     pub(super) fn not_read_again(&mut self, new: u64, old: u64, e: String) {
@@ -202,7 +236,8 @@ mod tests {
         b.app.choose(1);
         b.paint();
         let (t, doubt) = b.app.csv_band().unwrap().text();
-        assert!(doubt && t.contains("MDA") && t.contains("Separador: Coma") && t.contains("UTF-8"), "{t}");
+        assert_eq!((t.as_str(), doubt), ("Hay fechas escritas como mes/día/año que no se han reconocido", true));
+        assert_eq!(b.app.csv_band().unwrap().remedy().as_deref(), Some("Reconocerlas"));
         b.action(CHANGE);
         assert!(b.app.prompt.is_none() && b.app.data.panel.is_some());
         b.key(Key::Enter, false);
@@ -234,6 +269,34 @@ mod tests {
         assert!(b.app.data.panel.is_none() && b.app.tabs[1].note.is_some());
         b.action(CLOSE);
         assert!(!there(&b));
+    }
+    /// What is said without a doubt, and what puts one right with a click.
+    #[test]
+    fn it_is_understood_and_put_right() {
+        let mut b = Bench::new();
+        for (data, says) in [("a;b\n1;01/12/2026\n", "Columnas separadas por punto y coma · Fechas leídas como día/mes/año"), ("a\tb\n1\t2\n", "Columnas separadas por tabulador"), ("a|b\n1|2\n", "Columnas separadas por «|»")] {
+            b.open("says.csv", data.as_bytes());
+            assert_eq!(b.app.csv_band().unwrap().text(), (says.into(), false));
+            assert!(there(&b) && !b.app.areas.iter().any(|a| a.1 == SUGGESTED));
+        }
+        let p = open(&mut b, "band-4.csv", b"ana:1:x\nluis:2:y\neva:3:z\n");
+        b.paint();
+        assert_eq!(b.app.csv_band().unwrap().remedy().as_deref(), Some("Separar por «:»"));
+        let n = b.app.tabs.len();
+        b.action(SUGGESTED);
+        b.wait();
+        assert_eq!((b.app.tabs.len(), shown(&b, 1, 0), shown(&b, 1, 2)), (n, "luis".into(), "y".into()));
+        assert!(!b.app.csv_band().unwrap().text().1 && b.app.tabs[n - 1].path.as_os_str().is_empty());
+        std::fs::remove_file(p).unwrap();
+        // With something written, it asks first.
+        let p = open(&mut b, "band-5.csv", b"n,day\n1,12/31/2026\n");
+        "mine".chars().for_each(|c| drop(b.key(Key::Char(c), false)));
+        b.key(Key::Enter, false);
+        b.action(SUGGESTED);
+        assert!(b.app.prompt.is_some());
+        b.key(Key::Esc, false);
+        assert_eq!((shown(&b, 0, 0), shown(&b, 1, 1)), ("mine".into(), "12/31/2026".into()));
+        std::fs::remove_file(p).unwrap();
     }
     #[test]
     fn a_large_one_and_one_that_goes_wrong() {

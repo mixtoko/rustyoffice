@@ -458,7 +458,7 @@ impl App {
             }
             seen.push(a);
             let Some(id) = self.access_area(b, notes, (&l.texts, &l.texts), &mut used_texts, r, a) else { continue };
-            if pane.is_some_and(|p| p.1 == a) || self.side_has(a) {
+            if pane.is_some_and(|p| p.1 == a) || self.side_has(a) || self.trouble_has(a) {
                 focus = Some(id);
             }
             self.access_side(b, notes, &l.texts, r, a);

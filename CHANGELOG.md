@@ -25,8 +25,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: the blank between the pages can be hidden**, with their headers and footers, to read the text straight on (View, or a double click between two pages, as in Word). It is only what is seen: the document and what is printed are the same.
 - **A chart of RustyCalc can be pasted linked to its workbook** in RustyWriter, RustyImpress and RustyDraw: *Paste Special > Chart linked to its workbook*. It is saved as Office does, with what it shows inside, and also in ODT, ODP and ODG, where other programs see the chart but not the link. *Edit > Charts Linked to Workbooks* updates it, gives it another workbook or breaks the link, leaving the data inside; so does the right button on the chart. The workbook is only read when that is asked for, with its whole path seen first, and never from the network.
 - RustyWriter: *Paste Special*, with what was copied as a chart with its data, a picture, text with its format or plain text.
+- **A file that does not open says what happens and what to do**, instead of "damaged or not valid": empty, cut, damaged, too large, without permission, moved, a folder, or of a program that RustyOffice does not read (Pages, Numbers, Keynote, OneNote, Publisher, Access, WordPerfect, Visio…), with how to get it in a format that opens. Below, buttons to open another one, its folder, or see it with LibreOffice, also with the keyboard and for screen readers.
+- **Recover What Can Be Read**, for a DOCX, XLSX, PPTX or OpenDocument damaged in the middle. It is offered only if there is something, and the original is never written over.
+- **A file whose name says one kind and has another inside opens as what it is**, and says so: a workbook, a PDF, a web page or a picture called `.docx`. Saving asks for another name.
 
 ### Changed
+- **RustyCalc: the band over a CSV is understood without knowing what a separator is**: "Columns separated by semicolon · Dates read as day/month/year". When something looks wrong, a button puts it right with a click.
 - **The guide of F1 covers what is done every day**: opening and saving, printing, recovering what was not saved, lists, pictures, tables, margins, formulas, filling, sheets, a CSV from the bank, slides and presenting. It had only the less usual. It begins with what the four applications share.
 - "Open in LibreOffice" is called "View with LibreOffice" in English and seven other languages, which is what it does: it shows the document as LibreOffice draws it.
 - README: what it is and for whom at the beginning, every format that is opened and saved, and the known limits by how many people they affect.
@@ -57,6 +61,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyDraw: tables and charts turn with their page**, with their text, and can still be written in. They stayed upright. In ODG, LibreOffice shows the charts turned and the tables upright, in the same place.
 - **RustyImpress: a video or a sound that is grouped still plays as it did**: when it starts, how loud and how many times. Grouping it left it waiting for a click.
 - RustyImpress: changing the size of the slides changes the pictures of a summary zoom with it, also for PowerPoint.
+- **RustyWriter: an ODT whose text is damaged no longer opens as a blank document**, which saving left without its text.
+- RustyCalc: a CSV in UTF-16 that does not say so, as some programs write them, is read right. It had a blank between every two letters.
 
 ## [0.13.0-alpha] - 2026-12-27
 
