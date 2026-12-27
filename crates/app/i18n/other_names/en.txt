@@ -83,7 +83,7 @@ Data(GoalSeek)	what-if analysis; target value
 Data(Tool(Menu(Compute)))	solver; scenario manager; consolidate; analysis toolpak
 ~Tabla de datos (operaciones múltiples)…	!data table; !multiple operations
 Data(Tool(Menu(Trace)))	formula auditing; error checking; watch window; evaluate formula; detective
-Dialog(Open(Names))	name manager; define name; named ranges
+Dialog(Open(Names))	name manager; define name; named ranges; define range
 Dialog(Calc(More(Titles)))	create from selection
 Dialog(Open(FunctionWizard))	insert function; formulas; list of functions; sum if; sumif; count if; vlookup; round; concatenate; if function
 Data(Advised)	insert chart; chart wizard; pie chart; bar chart; line chart; histogram; recommended charts
@@ -94,7 +94,7 @@ Data(Refresh)	refresh pivot table; refresh
 Sum	sum automatically; total
 Dialog(Calc(Cells(Formulas)))	view formulas; show the formulas
 Dialog(Calc(Cells(Recalculate)))	calculate now; calculate sheet
-Dialog(Calc(Cells(Calculation)))	manual calculation; iterative calculation; circular reference; iterations; calculation options
+Dialog(Calc(Cells(Calculation)))	manual calculation; iterative calculation; circular reference; iterations; calculation options; automatic calculation
 Dialog(Calc(More(Special)))	go to special; select blank cells; blanks; visible cells only
 Dialog(Calc(More(Clear)))	clear all; clear formats; clear comments; delete contents
 Dialog(Calc(Cells(Series)))	autofill; fill handle; number the rows
@@ -142,7 +142,9 @@ Dialog(Calc(More(Handy(Cross))))	focus cell; highlight active row
 Dialog(Calc(More(Handy(Filter(Value)))))	filter by selected cell's value
 Dialog(Calc(More(Handy(Filter(Background)))))	filter by color
 Dialog(Calc(More(Handy(SheetsMenu))))	move chart
-Dialog(Calc(More(Handy(PastePicture))))	paste as picture
+Dialog(Calc(More(Handy(PastePicture))))	paste as picture; copy as picture
+Data(Tool(Menu(Align)))	align objects
+Find	find and select
 =writer
 ~Quitar hipervínculo	remove link; delete hyperlink; unlink
 Writer(TextField(2))	insert date
@@ -230,6 +232,11 @@ WriterLayout(More(AllNotes(true)))	convert notes
 WriterLayout(TableAutoFormat)	table autoformat; table styles
 Ribbon(Part(Recipients))	edit recipient list; select recipients
 WriterLayout(InsertDocument)	text from file; insert file
+>Editar/Comentarios	delete comments; show comments; next comment; previous comment
+Writer(ShowChanges)	show markup
+WriterLayout(Tool(SelectMenu))	select objects
+WriterLayout(Tool(ReplacePicture))	change picture
+WriterLayout(Tool(OrderMenu))	bring forward; send backward
 =impress
 Ribbon(Part(Slides(Show(0))))	presenter view; use presenter view; two screens; presenter mode
 Print	handouts; print handouts; print notes; slides per page; several slides on a sheet
@@ -239,7 +246,7 @@ Ribbon(Part(SlideSizes))	widescreen; 16:9; 4:3; slide format; page setup; change
 Impress(Master(Designs))	themes; theme; design templates; master slides; design ideas; change template; change theme
 Impress(Master(Colors))	variants; theme colors; theme fonts
 Impress(Extra(Obj(Object(Pane))))	selection pane; navigator; hide object; navigation pane
-Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; reflection; glow; alt text; height and width; text direction
+Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; reflection; glow; alt text; height and width; text direction; autofit text; shrink text on overflow; vertical text box
 Impress(Extra(Obj(Object(Style))))	shape styles; quick styles; style gallery
 Shared(Recolor)	remove background; set transparent color; transparent background; artistic effects; corrections
 Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
@@ -317,12 +324,13 @@ Ribbon(Part(Slides(Starts)))	trigger
 Impress(Extra(Obj(Snap(Menu))))	smart guides
 Impress(Extra(InWindow))	reading view
 Impress(Extra(Obj(Object(ToPicture))))	convert to bitmap
+Impress(Extra(Obj(Comments)))	show comments; delete comments
 =draw
 Shared(ToDiagram)	convert to smartart
 Impress(Master(BackgroundMenu))	format background; background styles; background color; background picture; change background; slide background
 Impress(Master(Colors))	variants; theme colors; theme fonts
 Impress(Extra(Obj(Object(Pane))))	selection pane; navigator; hide object; navigation pane
-Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; reflection; glow; alt text; height and width; text direction
+Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; reflection; glow; alt text; height and width; text direction; fit text to frame; vertical text box
 Impress(Extra(Obj(Object(Style))))	shape styles; quick styles; style gallery
 Shared(Recolor)	remove background; set transparent color; transparent background
 Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
