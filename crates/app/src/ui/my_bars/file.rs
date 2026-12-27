@@ -269,6 +269,8 @@ impl All {
     }
     pub fn save(&self) -> Result<(), String> {
         let Some(p) = All::path() else { return Ok(()) };
+        // One that could not be read is not written over with what this program has instead.
+        crate::settings::kept_text(&p, MAX_FILE).map_err(|e| format!("no se han guardado las preferencias: {e}"))?;
         let r = if *self == All::default() {
             match std::fs::remove_file(&p) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
