@@ -1123,7 +1123,7 @@ fn signatures(b: &[u8]) -> bool {
         if let Ok(p) = pdf_import::signed::prepare(b, None, &new(), Some(&look)) {
             let out = p.finish(&[0x30, 0]).expect("room for a signature");
             assert!(out.starts_with(b), "signing a PDF changes what it was");
-            if let Err(e) = pdf_import::check_kept(b, &out, None) {
+            if let Err(e) = pdf_import::check_signed(b, &out, None) {
                 panic!("signing a PDF: {e}");
             }
         }

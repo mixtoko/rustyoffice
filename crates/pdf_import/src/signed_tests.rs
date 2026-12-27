@@ -1233,7 +1233,7 @@ fn encrypted_files_are_signed_without_a_word_in_the_clear() {
             assert_eq!(&f.contents[..5], &[0x30, 3, 1, 2, 3]);
         }
         assert_eq!(super::after(&twice, pw, once.len()), After::Signatures, "{}", way.0);
-        crate::write::check_kept(&b, &twice, pw).unwrap();
+        crate::write::check_signed(&b, &twice, pw).unwrap();
         // Neither the names, nor the date, nor what is drawn.
         for word in [&b"D:2026"[..], b"443A32303236", b"Signature1", b"5369676E6174757265", b" re S", b"0050007200750065"] {
             assert!(!twice.windows(word.len()).any(|w| w == word), "{}: {}", way.0, String::from_utf8_lossy(word));

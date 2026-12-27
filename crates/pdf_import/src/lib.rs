@@ -29,7 +29,7 @@ mod text;
 mod update;
 mod write;
 #[doc(hidden)]
-pub use write::check_kept;
+pub use write::{check_kept, check_signed};
 
 use content::{Interp, Item, Letters, M};
 use object::{Dict, Obj};

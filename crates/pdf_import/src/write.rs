@@ -271,7 +271,16 @@ impl<'a> Update<'a> {
 /// For the tests and the fuzzer.
 #[doc(hidden)]
 pub fn check_kept(before: &[u8], after: &[u8], password: Option<&str>) -> Result<(), String> {
+    kept(before, after, password, false)
+}
+/// The same for signing, which also adds to the lists of annotations and fields, and to the tags.
+#[doc(hidden)]
+pub fn check_signed(before: &[u8], after: &[u8], password: Option<&str>) -> Result<(), String> {
+    kept(before, after, password, true)
+}
+fn kept(before: &[u8], after: &[u8], password: Option<&str>, signed: bool) -> Result<(), String> {
     const CHANGE: [&[u8]; 13] = [b"V", b"I", b"RV", b"AS", b"AP", b"XFA", b"AcroForm", b"Annots", b"Fields", b"SigFlags", b"StructTreeRoot", b"Extensions", b"Version"];
+    const TAGS: [&[u8]; 5] = [b"K", b"Nums", b"ParentTree", b"ParentTreeNextKey", b"Tabs"];
     let open = |b: &[u8]| File::open(b.to_vec(), password).map_err(|e| format!("{e:?}"));
     let (old, new) = (open(before)?, open(after)?);
     // A string or a dictionary that nobody closes goes on to the end of the file: with something
@@ -294,12 +303,13 @@ pub fn check_kept(before: &[u8], after: &[u8], password: Option<&str>) -> Result
         }
     }
     let rest = |o: &Obj| match o {
-        Obj::Dict(d) => Obj::Dict(Dict(d.0.iter().filter(|(k, _)| !CHANGE.contains(&&k[..])).cloned().collect())),
+        Obj::Dict(d) => Obj::Dict(Dict(d.0.iter().filter(|(k, _)| !CHANGE.contains(&&k[..]) && !(signed && TAGS.contains(&&k[..]))).cloned().collect())),
         o => o.clone(),
     };
     for n in old.entries().keys() {
         let (a, b) = (old.get(*n), new.get(*n));
         let same = match (a.as_deref(), b.as_deref()) {
+            (Some(Obj::Array(a)), Some(Obj::Array(b))) if signed => b.starts_with(a),
             (Some(a), Some(b)) => a == b || rest(a) == rest(b),
             // What could not be read before is nothing to keep.
             (a, _) => a.is_none(),
