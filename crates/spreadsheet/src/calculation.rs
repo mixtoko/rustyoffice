@@ -407,7 +407,7 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
         }
         if !good {
             for (p, _) in &v {
-                no_result(l, *p);
+                no_result(l, *p, false);
                 bad.put(*p);
             }
         }

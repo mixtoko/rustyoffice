@@ -1160,7 +1160,7 @@ impl<'a> Ctx<'a> {
             _ => {
                 let r = self.stats_scalar(n, v).or_else(|| self.engineering_scalar(n, v)).or_else(|| self.finance_scalar(n, v)).or_else(|| self.words_scalar(n, v));
                 r.unwrap_or_else(|| {
-                    self.doubt();
+                    self.unknown_call(n);
                     Err(NAME)
                 })
             }

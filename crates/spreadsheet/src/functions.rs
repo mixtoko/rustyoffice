@@ -239,8 +239,12 @@ pub(crate) fn from_typed(f: &str, known: &dyn Fn(&str) -> bool) -> Result<String
 }
 /// The first function that a formula of the file calls and that nobody knows.
 pub fn unknown_function(f: &str, known: &dyn Fn(&str) -> bool) -> Option<String> {
+    unknown_functions(f, known).next()
+}
+/// All of them.
+pub(crate) fn unknown_functions(f: &str, known: &dyn Fn(&str) -> bool) -> impl Iterator<Item = String> {
     let v = tokens(f);
-    v.iter().zip(v.iter().skip(1)).find_map(|(n, next)| match n {
+    let names: Vec<String> = v.iter().zip(v.iter().skip(1)).filter_map(|(n, next)| match n {
         // With a prefix it is a newer one, or that of another program.
         Token::Ident(n) if *next == Token::Op("(") && !n.starts_with('_') && !n.contains(['!', '[', ':']) => {
             let u = n.to_uppercase();
@@ -248,8 +252,25 @@ pub fn unknown_function(f: &str, known: &dyn Fn(&str) -> bool) -> Option<String>
             (!foreign && crate::catalog::by_en_name(&u).is_none() && crate::parse::signature(&u).is_none() && !known(n)).then_some(u)
         }
         _ => None,
-    })
+    }).collect();
+    names.into_iter()
 }
+/// The functions typed here that do not exist, in capitals: they are `#NAME?` wherever they are, and
+/// not something of another program whose result has to be kept.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Misspelt(std::sync::Arc<std::sync::RwLock<std::collections::BTreeSet<String>>>);
+impl Misspelt {
+    pub(crate) fn add(&self, names: Vec<String>) {
+        let mut v = self.0.write().unwrap_or_else(|e| e.into_inner());
+        if v.len() < MAX_MISSPELT {
+            v.extend(names);
+        }
+    }
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.0.read().unwrap_or_else(|e| e.into_inner()).contains(name)
+    }
+}
+const MAX_MISSPELT: usize = 1000;
 /// Looks at many formulas for a function that does not exist: those that do are not looked up again.
 #[derive(Default)]
 pub(crate) struct Called(std::collections::HashSet<String>);

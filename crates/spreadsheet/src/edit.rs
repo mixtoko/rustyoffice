@@ -1140,9 +1140,10 @@ impl Editor {
             let plain = crate::inherit::without_tables(l, i, (f, c), &x);
             let y = plain.as_deref().unwrap_or(&x);
             let suits = (fmt.is_general() && !crate::inherit::is_days(l, i, y)).then(|| functions::returns_date(&x).map(Into::into).or_else(|| crate::inherit::code(l, i, y).map(Into::into))).flatten();
-            let unknown = functions::unknown_function(&x, &|n| l.defined(n)).is_some();
+            let unknown: Vec<String> = functions::unknown_functions(&x, &|n| l.defined(n)).collect();
             let mut x = Self::typed_formula(l, i, f, c, x);
-            if unknown {
+            if !unknown.is_empty() {
+                l.misspelt.add(unknown);
                 x.value = Value::Error(crate::eval::NAME);
             }
             return Ok((x, suits));
@@ -1251,7 +1252,7 @@ impl Editor {
                 continue;
             }
             let (x, fmt) = self.read(l, i, f, c, &t)?;
-            let mut e = fmt.map(|k| self.derive(l, style, &Restyle::Format(k.into()))).transpose()?;
+            let mut e = self.typed_look(l, i, (f, c), x.formula.as_deref().unwrap_or(""), fmt)?;
             if self.csv.is_some() {
                 e = Some(0);
             }

@@ -229,8 +229,7 @@ fn circular_ones() {
     en(|| {
         let mut t = T::new(&[]);
         t.put("A1", "=SEQUENCE(3)+A3");
-        assert!(t.see("A1").starts_with('='), "{}", t.see("A1:A3"));
-        assert_eq!(t.see("A2:A3"), "/");
+        assert_eq!(t.see("A1:A3"), "0//");
         let mut t = T::new(&[]);
         t.put("B1", "=COUNT(A1:A9)");
         // It changes size with the cells it fills: it never settles.

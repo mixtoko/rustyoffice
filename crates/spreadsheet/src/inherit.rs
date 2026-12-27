@@ -199,6 +199,11 @@ fn of<'a>(l: &'a Workbook, i: usize, e: &Expr, depth: usize) -> Option<&'a Forma
                 (Expr::R(r), Some(Expr::V(crate::eval::Value::Num(n)))) if *n >= 1. => cells(l, i, r, Some(*n as u32 - 1), true),
                 _ => None,
             },
+            // That of the cell of the table.
+            "GETPIVOTDATA" if v.len() > 1 => {
+                let (h, f, c) = crate::eval::Ctx::new(l, l.sheets.get(i)?, (0, 0), (0, 0)).pivot_cell(v).ok()?;
+                Some(l.styles.format(h.style(f, c))).filter(|f| !f.is_general() && !f.is_text())
+            }
             _ => None,
         },
         _ => None,

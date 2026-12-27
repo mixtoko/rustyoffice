@@ -164,7 +164,9 @@ pub(crate) fn seen(l: &Workbook) -> (String, String) {
         for i in 0..x.rows.len() {
             let f = x.rows[i].num;
             for c in x.row_range(i).iter().filter(|c| c.kind != Kind::Blank || c.style != 0 || c.formula) {
-                let _ = writeln!(s, "{} «{}» {:?} {} {:?}", Range::single(f, c.col as u32).a1(), l.visible(x, f, c.col as u32), x.formula(f, c.col as u32), c.style, x.arrays.at(f, c.col as u32).map(|a| a.range));
+                // One that reads both a circle and what cannot be computed shows either, by the order.
+                let shown = if x.no_value.contains(&(f, c.col as u32)) { "none".into() } else { l.visible(x, f, c.col as u32) };
+                let _ = writeln!(s, "{} «{shown}» {:?} {} {:?}", Range::single(f, c.col as u32).a1(), x.formula(f, c.col as u32), c.style, x.arrays.at(f, c.col as u32).map(|a| a.range));
             }
         }
         for f in 0..30 {

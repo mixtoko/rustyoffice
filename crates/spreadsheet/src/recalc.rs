@@ -255,6 +255,10 @@ impl Sheet {
         self.texts.push_str(t);
         (a as u64) << 24 | (t.len() as u64).min(0xFF_FFFF)
     }
+    pub(crate) fn own_text(&self, datum: u64) -> &str {
+        let (a, n) = ((datum >> 24) as usize, (datum & 0xFF_FFFF) as usize);
+        self.texts.get(a..a + n).unwrap_or("")
+    }
     /// A result as a cell keeps it.
     fn stored(&mut self, v: Value) -> (Kind, u64) {
         match v {
@@ -384,6 +388,8 @@ struct Laid {
     p: Pos,
     size: (u32, u32),
     values: Option<Vec<Value>>,
+    /// Without them because it reads itself.
+    circular: bool,
 }
 
 /// Computes the given formulas, each one after those it needs. Those that cannot be
@@ -548,6 +554,8 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             on_stack[index] = true;
             run.work += n.refs.iter().map(Read::count).sum::<u64>();
             let mut bad_one = n.e.is_none() || run.work > MAX_WORK || run.new > MAX_NEW || run.circular.contains(&p) || n.refs.iter().any(|r| r.any_found(&bad).is_some());
+            // It reads itself, or one that does.
+            let mut circular = run.circular.contains(&p) || bad_one && n.refs.iter().filter_map(|r| r.any_found(&bad)).any(|k| l.sheets[k.0].is_in_circle(k.1, k.2));
             if !bad_one {
                 if let Some(k) = n.refs.iter().find_map(|r| r.any_found(&pending)) {
                     let k = anchors.get(&k).copied().unwrap_or(k);
@@ -555,8 +563,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
                         stack.push(k);
                         continue;
                     }
-                    // Circular reference.
-                    bad_one = true;
+                    (bad_one, circular) = (true, true);
                 }
             }
             // Nearly all the formulas have one value: it does not need a list.
@@ -589,9 +596,12 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
                     // Writing them down costs more than reading them.
                     run.work += size.0 as u64 * size.1 as u64 * 8;
                 }
-                if let Some(k) = x.count.is_missing.get().map(|k| anchors.get(&k).copied().unwrap_or(k)).filter(|k| !is_on(&on_stack, k)) {
-                    stack.push(k);
-                    continue;
+                if let Some(k) = x.count.is_missing.get().map(|k| anchors.get(&k).copied().unwrap_or(k)) {
+                    if !is_on(&on_stack, &k) {
+                        stack.push(k);
+                        continue;
+                    }
+                    circular = true;
                 }
             }
             // One written here with a function that does not exist says so. What a file had of a
@@ -602,7 +612,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             // It would read the cells it fills.
             let to = Range { f1: p.1.saturating_add(size.0 - 1), c1: p.2.saturating_add(size.1 - 1), f0: p.1, c0: p.2 };
             if dynamic && res.is_some() && !to.is_single() && n.refs.iter().any(|r| r.reads(p.0) && intersect(r.range, to).is_some()) {
-                res = None;
+                (res, circular) = (None, true);
             }
             stack.pop();
             on_stack[index] = false;
@@ -627,7 +637,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             // An array that changes size, or one from a file with cells missing.
             let settled = if res.is_none() { g.is_single() && wants.is_none() } else { to == g };
             if dynamic && (!settled || missing(&l.sheets[p.0], g)) || array && !dynamic && res.is_some() && missing(&l.sheets[p.0], g) {
-                let x = Laid { p, size, values: res };
+                let x = Laid { p, size, values: res, circular };
                 run.moved += l.sheets[p.0].cells.len();
                 if run.moved < MAX_MOVED {
                     let from = deltas.len();
@@ -654,7 +664,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
                         }
                     }
                 }
-                None => run.photos.extend(no_result(l, p)),
+                None => run.photos.extend(no_result(l, p, circular)),
             }
         }
     }
@@ -686,7 +696,7 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
         let books = &l.books;
         let h = Arc::make_mut(&mut l.sheets[i]);
         let mut items: Vec<(u32, u32, Option<Cell>, Option<Formula>)> = vec![];
-        for Laid { p, size, values } in batch {
+        for Laid { p, size, values, circular } in batch {
             let Some(mut a) = h.arrays.at(p.1, p.2).copied() else { continue };
             let (old, was) = (a.range, a.wanted);
             let computed = values.is_some();
@@ -732,7 +742,7 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
                 items.push((f, c, (x.style != 0).then_some(Cell { kind: Kind::Blank, datum: 0, formula: false, ..x }), None));
             }
             if !computed {
-                run.photos.extend(no_result_in(h, books, p, a.range));
+                run.photos.extend(no_result_in(h, books, p, a.range, circular || run.circular.contains(&p)));
                 continue;
             }
             let mut changed = false;
@@ -760,26 +770,48 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
     }
 }
 
-/// Leaves the cell showing its formula.
-pub(crate) fn no_result(l: &mut Workbook, p: Pos) -> Vec<Snapshot> {
+/// Leaves the cell without a result: see `Sheet::shows_its_text`.
+pub(crate) fn no_result(l: &mut Workbook, p: Pos, circular: bool) -> Vec<Snapshot> {
     let h = &l.sheets[p.0];
-    if h.no_value.contains(&(p.1, p.2)) || h.cell(p.1, p.2).is_none_or(|x| !x.formula) {
+    if h.stays_without(p, circular) || h.cell(p.1, p.2).is_none_or(|x| !x.formula) {
         return vec![];
     }
     let g = h.arrays.at(p.1, p.2).map_or(Range::single(p.1, p.2), |a| a.range);
-    no_result_in(Arc::make_mut(&mut l.sheets[p.0]), &l.books, p, g)
+    no_result_in(Arc::make_mut(&mut l.sheets[p.0]), &l.books, p, g, circular)
 }
-fn no_result_in(h: &mut Sheet, books: &crate::books::Books, p: Pos, g: Range) -> Vec<Snapshot> {
-    if h.no_value.contains(&(p.1, p.2)) {
+impl Sheet {
+    /// A formula without a result shows its text; one that reads itself, 0 as in Excel.
+    pub(crate) fn shows_its_text(&self, f: u32, c: u32) -> bool {
+        self.no_value.contains(&(f, c)) && self.cell(f, c).is_some_and(|x| x.kind == Kind::Inline && self.own_text(x.datum).starts_with('='))
+    }
+    fn is_in_circle(&self, f: u32, c: u32) -> bool {
+        self.no_value.contains(&(f, c)) && !self.shows_its_text(f, c)
+    }
+    /// It had no result either, and it shows what it has to.
+    fn stays_without(&self, p: Pos, circular: bool) -> bool {
+        self.no_value.contains(&(p.1, p.2)) && self.shows_its_text(p.1, p.2) != circular
+    }
+}
+fn no_result_in(h: &mut Sheet, books: &crate::books::Books, p: Pos, g: Range, circular: bool) -> Vec<Snapshot> {
+    if h.stays_without(p, circular) {
         return vec![];
     }
     let mut v = vec![h.snapshot(p)];
+    if circular {
+        h.set_value(p.1, p.2, Value::Num(0.));
+        h.no_value.insert((p.1, p.2));
+        if g.is_single() {
+            return v;
+        }
+    }
     let t = format!("={}", h.formula(p.1, p.2).map(|t| books.local(&t)).unwrap_or_default());
     let others: Vec<(u32, u32)> = if g.is_single() { vec![] } else { h.in_range(g).map(|(f, c)| (f, c.col as u32)).filter(|q| *q != (p.1, p.2)).collect() };
     v.extend(others.iter().map(|q| h.snapshot((p.0, q.0, q.1))));
-    let d = h.save_text(&t);
-    if let Some(x) = h.cell_mut(p.1, p.2) {
-        (x.kind, x.datum) = (Kind::Inline, d);
+    if !circular {
+        let d = h.save_text(&t);
+        if let Some(x) = h.cell_mut(p.1, p.2) {
+            (x.kind, x.datum) = (Kind::Inline, d);
+        }
     }
     h.no_value.insert((p.1, p.2));
     // The rest of an array formula no longer has a trustworthy value either.
