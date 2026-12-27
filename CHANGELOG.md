@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **A file that does not open says what happens and what to do**, instead of "damaged or not valid": empty, cut, damaged, too large, without permission, moved, a folder, or of a program that RustyOffice does not read (Pages, Numbers, Keynote, OneNote, Publisher, Access, WordPerfect, Visio…), with how to get it in a format that opens. Below, buttons to open another one, its folder, or see it with LibreOffice, also with the keyboard and for screen readers.
+- **Recover What Can Be Read**, for a DOCX, XLSX, PPTX or OpenDocument damaged in the middle. It is offered only if there is something, and the original is never written over.
+- **A file whose name says one kind and has another inside opens as what it is**, and says so: a workbook, a PDF, a web page or a picture called `.docx`. Saving asks for another name.
 - **The signature of a PDF can be seen**: a box drawn with the mouse on the page, with the name, the date, the comment and a picture of yours, when signing an existing PDF or exporting a signed one. When a signature with a box is added after another, the first one says so.
 - **Documents with a password can be signed**: PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP and ODG. They keep their password, and nothing decrypted is written to the disk. The signatures inside a protected Office document are checked when it opens, and an unchanged copy of a protected signed document keeps them.
 - **The password to modify of an old `.ppt` is asked for**, as that of a `.doc` or an `.xls`: until it is typed, the presentation can only be read. The ones PowerPoint encrypted only for having that password open without asking for another.
@@ -36,6 +39,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: *Paste Special*, with what was copied as a chart with its data, a picture, text with its format or plain text.
 
 ### Changed
+- **RustyCalc: the band over a CSV is understood without knowing what a separator is**: "Columns separated by semicolon · Dates read as day/month/year". When something looks wrong, a button puts it right with a click.
 - **RustyWriter: a document with thousands of notes answers at once**: typing in an endnote, and adding, deleting or undoing a note, only work out the page that is touched and the numbers after it. With 20,000 of them each letter of an endnote took a second. So do letters in documents with thousands of comments or of pictures beside the text, and Enter in a paragraph that has any of them.
 - **Find a Command also has what was only in a key, a tab or a box**: the start and the end of a document, a vertical line, the open windows, all the sheets, the date of today, the list of a cell and the Name Box. "Slides from outline" finds the order that brings them.
 - **The guide of F1 covers what is done every day**: opening and saving, printing, recovering what was not saved, lists, pictures, tables, margins, formulas, filling, sheets, a CSV from the bank, slides and presenting. It had only the less usual. It begins with what the four applications share.
@@ -49,6 +53,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- **RustyWriter: an ODT whose text is damaged no longer opens as a blank document**, which saving left without its text.
+- RustyCalc: a CSV in UTF-16 that does not say so, as some programs write them, is read right. It had a blank between every two letters.
 - RustyCalc: a formula written before the sheet that it names gets its result when that sheet is added. It stayed as #REF! until the file was opened again.
 - RustyWriter: a line drawn straight down is upright. It ended a little to the right.
 - **`./install.sh --uninstall` no longer deletes the recovery copies of unsaved documents nor the dictionaries installed from the program**, and says where what stays is. The packages never did.

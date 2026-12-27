@@ -239,6 +239,7 @@ dependencies = [
  "wayland-protocols",
  "winit",
  "x11rb",
+ "zip",
 ]
 
 [[package]]

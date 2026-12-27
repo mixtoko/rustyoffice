@@ -796,8 +796,9 @@ mod tests {
         assert_eq!(std::fs::read(&r).unwrap(), pl);
         // A broken template says so in its own tab.
         let broken = d.join("rota.xltx");
-        std::fs::write(&broken, b"no es un zip").unwrap();
+        std::fs::write(&broken, b"\x01\x02\x03").unwrap();
         b.app.open(broken);
+        b.wait();
         assert!(matches!(b.app.tabs[1].view, View::Error(_)));
         std::fs::remove_dir_all(&d).unwrap();
     }

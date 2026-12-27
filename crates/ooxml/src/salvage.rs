@@ -44,6 +44,14 @@ fn made(parts: &mut Parts, name: &str, b: Vec<u8>) {
 pub fn salvage(b: &[u8]) -> Option<Vec<u8>> {
     let mut parts = read(b);
     let main = *MAIN.iter().find(|m| parts.contains_key(**m))?;
+    // All of it came, and it may not be right: up to where it is.
+    let whole = match &parts[main].data {
+        Data::Whole(raw, method, _, size) if *size as usize <= CUT => Some(Inflater::new().run(raw, *method, &mut { MAX_PART }, CUT).kept),
+        _ => None,
+    };
+    if let Some(x) = whole.filter(|b| !b.contains(&0)).and_then(|b| mended(b.clone()).filter(|x| *x != b)) {
+        made(&mut parts, main, x);
+    }
     if main == ODF {
         parts.contains_key("mimetype").then_some(())?;
         // Without the end nothing says whether it has a password, but then this is not an XML.
@@ -233,8 +241,14 @@ fn written(parts: Parts) -> Option<Vec<u8>> {
     Some(o)
 }
 
-/// An XML that is cut, up to its last whole tag and with everything closed.
+/// An XML that is cut or damaged, up to its last whole tag that is right and with everything closed.
 fn mended(mut b: Vec<u8>) -> Option<Vec<u8>> {
+    // What is not text is damage. In UTF-16 it is all like that, and it is only cut.
+    if !b.contains(&0) {
+        let good = std::str::from_utf8(&b).map_or_else(|e| e.valid_up_to(), str::len);
+        let odd = b[..good].iter().position(|c| *c < 32 && !matches!(c, b'\t' | b'\n' | b'\r'));
+        b.truncate(odd.unwrap_or(good));
+    }
     let mut open: Vec<std::ops::Range<usize>> = vec![];
     let (mut at, mut end, mut any) = (0, 0, false);
     while let Some(i) = memchr::memchr(b'<', b.get(at..)?) {
@@ -255,7 +269,11 @@ fn mended(mut b: Vec<u8>) -> Option<Vec<u8>> {
         match tag.get(1) {
             Some(b'!' | b'?') => {}
             Some(b'/') => {
-                open.pop()?;
+                // It closes something else: from here on nobody knows what goes where.
+                if open.last().is_none_or(|n| b[n.clone()] != *tag[2..long - 1].trim_ascii_end()) {
+                    break;
+                }
+                open.pop();
             }
             _ => {
                 any = true;
@@ -439,6 +457,18 @@ mod tests {
             if let Some(b) = mended(DOC.as_bytes()[..i].to_vec()) {
                 crate::xml::Node::read(&b).unwrap_or_else(|e| panic!("{i}: {e}"));
             }
+        }
+    }
+    /// What is damaged in the middle of a text, and in the middle of its tags.
+    #[test]
+    fn a_damaged_xml_is_read_up_to_there() {
+        for (bad, good) in [
+            (&b"<a><b>one</b><b>t\xffwo</b></a>"[..], "<a><b>one</b><b></b></a>"),
+            (b"<a><b>one</b><b>t\x01wo</b></a>", "<a><b>one</b><b></b></a>"),
+            (b"<a><b>one</b><c>two</d></a>", "<a><b>one</b><c></c></a>"),
+            (b"<a><b>one</b ></a>", "<a><b>one</b ></a>"),
+        ] {
+            assert_eq!(mended(bad.to_vec()).map(|b| String::from_utf8(b).unwrap()).as_deref(), Some(good));
         }
     }
     #[test]

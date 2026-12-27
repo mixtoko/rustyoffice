@@ -75,6 +75,8 @@ pub(super) enum DataAction {
     /// Reading it in another way, from the band over the sheet; the second one, knowing what is lost.
     CsvChange,
     CsvReread,
+    /// As it seems that it should have been read.
+    CsvAsSuggested,
     /// The rows that do not fit in a sheet: in others, or left out.
     CsvFit(bool),
     CsvBandClosed,
@@ -152,6 +154,7 @@ impl App {
             DataAction::CsvOutput => self.output_options(),
             DataAction::CsvChange => self.change_csv(),
             DataAction::CsvReread => self.reread_csv(),
+            DataAction::CsvAsSuggested => self.csv_as_suggested(),
             DataAction::CsvFit(sheets) => self.fit_csv(sheets),
             DataAction::CsvBandClosed => self.close_csv_band(),
             DataAction::Advised => self.open_advised_charts(),
