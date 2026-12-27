@@ -133,3 +133,25 @@ fn long_texts() {
     let (a, b) = (time(1000), time(8000));
     assert!(b < a.max(0.02) * 40., "{a} {b}");
 }
+#[test]
+fn narrow_lines_only_when_they_are_chosen() {
+    let letter = ["Hola, María:", "Esta es una carta pegada", "de un correo con las líneas", "cortadas a mano.", "Un saludo"];
+    let joined = ["Hola, María:", "Esta es una carta pegada de un correo con las líneas cortadas a mano.", "Un saludo"];
+    assert_eq!(tidy(&lines(&letter), Tidy::Cut, None).0, 0);
+    let (n, v) = tidy(&lines(&letter), Tidy::Cut, Some((0, 4)));
+    assert_eq!((n, v.iter().map(|x| x.as_str()).collect::<Vec<_>>()), (2, joined.to_vec()));
+    // Only what is chosen, although the end of the sentence is out of it. And between line breaks.
+    assert_eq!(tidy(&lines(&letter), Tidy::Cut, Some((1, 2))).0, 1);
+    assert_eq!(tidy(&lines(&[&letter.join("\n")]), Tidy::Cut, Some((0, 0))), (2, vec![joined.join("\n")]));
+    // Lists and addresses stay, also chosen.
+    for t in [
+        &["leche", "pan", "tomates", "aceite de oliva", "arroz"][..],
+        &["Lista de la compra", "aceite de oliva virgen", "leche", "pan de molde"],
+        &["Para la cena de hoy:", "aceite de oliva", "huevos."],
+        &["María Pérez Gil", "calle Mayor, 3", "puerta b", "28001 Madrid"],
+        &["Muebles García y Cía. S.A.", "calle del Olmo 4", "puerta b"],
+        &["Salimos a las ocho.", "nota de última hora", "traed agua"],
+    ] {
+        assert_eq!(tidy(&lines(t), Tidy::Cut, Some((0, t.len() - 1))).0, 0, "{t:?}");
+    }
+}

@@ -149,7 +149,7 @@ impl Sheet {
     /// What there is to glue the end of a line to at a point, or that near; not in the object `except`.
     pub fn join_near(&self, p: P, tolerance: f64, except: Option<usize>) -> Option<Near> {
         let q = seen(p, self.rtl);
-        for k in (0..self.objects.len()).rev().filter(|k| Some(*k) != except) {
+        for k in (0..self.objects.len()).rev().filter(|k| Some(*k) != except && !self.objects[*k].hidden) {
             // Turned, it is never further from its centre than its corners.
             let [x, y, w, h] = bbox(self, &self.objects[k].anchor);
             if far(p, (x + w / 2., y + h / 2.)) > w.hypot(h) / 2. + tolerance * 2. {

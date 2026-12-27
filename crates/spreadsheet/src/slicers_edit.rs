@@ -442,7 +442,7 @@ impl Editor {
         let mut s = Slicer { source, caption: caption.into(), time: time.then(Default::default), ..Slicer::named(&name) };
         (s.cache, s.part, s.cache_part) = (cache, part, cache_part);
         let h = Arc::make_mut(&mut l.sheets[i]);
-        h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Slicer(Arc::new(s)), n, art: false });
+        h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Slicer(Arc::new(s)), n, art: false, hidden: false });
         Ok(h.objects.len() - 1)
     }
     /// Its place in the drawing. Programs that do not know slicers show a box with its name.

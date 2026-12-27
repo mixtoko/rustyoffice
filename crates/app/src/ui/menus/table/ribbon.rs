@@ -135,6 +135,7 @@ const DRAW: &[Tab] = &[
 
 // ---------- Inicio ----------
 
+const PASTE_PICTURE_AS: Action = object(crate::ui::embedded::Op::Picture);
 const PASTE_SHEET_AS: Action = object(crate::ui::embedded::Op::Paste);
 const FIND_LIST: &[Entry] = &[on(Action::Find), on(Action::Keys(Do::Replace)), on(wt(Wt::GoToPage)), on(crate::ui::habits::habit(crate::ui::habits::Habit::LastChange)), Bar, on(AGAIN)];
 const AGAIN: Action = Action::Shared(Cmd::Repeat);
@@ -191,7 +192,7 @@ const HOME_WRITER: &[Set] = &[
         keep: 5,
         corner: None,
         items: &[
-            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(Action::Shared(Cmd::PasteSpecial(Special::Ask))), on(PASTE_SHEET_AS), Bar, on(letter(Le::PasteLook))]),
+            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(Action::Shared(Cmd::PasteSpecial(Special::Ask))), on(PASTE_PICTURE_AS), on(PASTE_SHEET_AS), Bar, on(letter(Le::PasteLook))]),
             Small(ic::CUT, "", Action::Cut),
             Small(ic::COPY, "", Action::Copy),
             Small(ic::BRUSH, "", letter(Le::Brush)),
@@ -592,8 +593,8 @@ const REFERENCES: &[Set] = &[
 const MAILINGS: &[Set] = &[
     set("Crear", ic::ENVELOPE, 4, &[Big(ic::ENVELOPE, "Sobre", opens(Open::Envelope)), Big(ic::LABELS, "Etiquetas", opens(Open::Labels)), Big(ic::CARD, "Tarjetas de visita", opens(Open::Cards))]),
     set("Iniciar combinación", ic::MERGE_MAIL, 6, &[Big(ic::MERGE_MAIL, "Combinar correspondencia", Action::MailMerge(mail_merge::Oc::Open)), Big(ic::RECIPIENTS, "Seleccionar destinatarios", part(Part::Recipients))]),
-    set("Campos", ic::FIELD, 5, &[Big(ic::ENTRY, "Insertar campo combinado", part(Part::Fields)), Small(ic::ENVELOPE, "Bloque de direcciones", part(Part::Address)), Small(ic::COMMENT, "Línea de saludo", part(Part::Greeting)), Big(ic::FIELD, "Campos", wr(Wr::FieldsMenu))]),
-    set("Vista previa", ic::PREVIEW, 3, &[Big(ic::PREVIEW, "Vista previa", part(Part::Preview)), Small(ic::PREVIOUS, "Registro anterior", part(Part::Record(-1))), Small(ic::NEXT, "Registro siguiente", part(Part::Record(1)))]),
+    set("Campos", ic::FIELD, 5, &[Big(ic::ENTRY, "Insertar campo combinado", part(Part::Fields)), Small(ic::ENVELOPE, "Bloque de direcciones", part(Part::Address)), Small(ic::COMMENT, "Línea de saludo", part(Part::Greeting)), Small(ic::BRUSH, "Resaltar los campos", Action::MailMerge(mail_merge::Oc::Shade)), Big(ic::FIELD, "Campos", wr(Wr::FieldsMenu))]),
+    set("Vista previa", ic::PREVIEW, 3, &[Big(ic::PREVIEW, "Vista previa", part(Part::Preview)), Small(ic::PREVIOUS, "Registro anterior", part(Part::Record(-1))), Small(ic::NEXT, "Registro siguiente", part(Part::Record(1))), Small(ic::FIND, "Buscar destinatario", Action::MailMerge(mail_merge::Oc::Find))]),
     set("Finalizar", ic::FINISH, 5, &[Big(ic::FINISH, "Finalizar y combinar", part(Part::Finish))]),
 ];
 const REVIEW_WRITER: &[Set] = &[
@@ -619,7 +620,7 @@ const REVIEW_WRITER: &[Set] = &[
 ];
 const LOOK_WRITER: &[Set] = &[
     set("Vistas", ic::READING, 6, &[Big(ic::READING, "", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Big(ic::PAGE, "Diseño de impresión", part(Part::PrintView)), Big(ic::GLOBE, "", wl(Am::WebView)), Small(ic::BREAK, "", wl(Am::Blank))]),
-    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", wl(Am::Rulers)), Small(ic::NAVIGATOR, "", wl(Am::Navigator)), Small(ic::MARKS, "", wl(Am::Marks)), Small(ic::TABLE, "", wl(Am::CellEdges)), Small(ic::STYLES, "", wl(Am::Styles)), Small(ic::CODES, "", wl(Am::AllCodes))]),
+    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", wl(Am::Rulers)), Small(ic::NAVIGATOR, "", wl(Am::Navigator)), Small(ic::MARKS, "", wl(Am::Marks)), Small(ic::TABLE, "", wl(Am::CellEdges)), Small(ic::STYLES, "", wl(Am::Styles)), Small(ic::OBJECTS, "", OBJECTS_PANE), Small(ic::CODES, "", wl(Am::AllCodes))]),
     set("Zoom", ic::ZOOM, 4, &[Big(ic::ZOOM, "", ZOOM_MENU), Big(ic::HUNDRED, "100%", zoom_to(To::Percent(100))), Small(ic::PAGE, "Una página", zoom_to(To::Whole)), Small(ic::READING, "Dos páginas", zoom_to(To::Pages(2))), Small(ic::FIT_WIDTH, "Ancho de página", zoom_to(To::Width))]),
     WINDOWS_SET,
     set("Dividir", ic::SPLIT, 2, &[Big(ic::SPLIT, "", Action::Shared(Cmd::Split))]),
@@ -828,7 +829,7 @@ const REVIEW_CALC: &[Set] = &[
 ];
 const LOOK_CALC: &[Set] = &[
     set("Vistas del libro", ic::PAGE, 6, &[Small(ic::BREAK, "Saltos de página", dt(Dt::BreakView)), Small(ic::PAGE, "", dt(Dt::PageView)), Small(ic::VIEWS, "", dt(Dt::CustomViews))]),
-    set("cinta::Mostrar", ic::GRID, 5, &[Small(ic::GRID, "", more(More::Show(Shows::Gridlines))), Small(ic::HEADERS, "Encabezados", more(More::Show(Shows::Headers))), Small(ic::ZERO, "", more(More::Show(Shows::Zeros))), Small(ic::HIGHLIGHT, "", more(More::Colors)), Small(ic::MIDDLE, "Fila y columna", hd(Hd::Cross)), Small(ic::CODES, "", cells(CellsOp::Formulas))]),
+    set("cinta::Mostrar", ic::GRID, 5, &[Small(ic::GRID, "", more(More::Show(Shows::Gridlines))), Small(ic::HEADERS, "Encabezados", more(More::Show(Shows::Headers))), Small(ic::ZERO, "", more(More::Show(Shows::Zeros))), Small(ic::HIGHLIGHT, "", more(More::Colors)), Small(ic::MIDDLE, "Fila y columna", hd(Hd::Cross)), Small(ic::OBJECTS, "", OBJECTS_PANE), Small(ic::CODES, "", cells(CellsOp::Formulas))]),
     set("Zoom", ic::ZOOM, 4, &[Big(ic::ZOOM, "", ZOOM_MENU)]),
     set(
         "Inmovilizar",

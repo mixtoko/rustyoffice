@@ -11,9 +11,11 @@ pub enum Depth {
     Forward,
     Backward,
     Back,
+    /// Over that one if it was under it, and under it if it was over.
+    Past(u32),
 }
 
-fn depth_of(m: &Elem) -> u32 {
+pub(super) fn depth_of(m: &Elem) -> u32 {
     m.attr("relativeHeight").and_then(|v| v.parse().ok()).unwrap_or(0)
 }
 
@@ -45,6 +47,7 @@ impl Editor {
             Depth::Forward => (i + 1).min(v.len() - 1),
             Depth::Backward => i.saturating_sub(1),
             Depth::Back => 0,
+            Depth::Past(other) => v.iter().position(|x| x.0 == other).ok_or("no se encuentra el objeto")?,
         };
         if i == j {
             return Ok(sel);

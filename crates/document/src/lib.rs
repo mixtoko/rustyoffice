@@ -935,6 +935,8 @@ pub enum Drawing {
     /// A picture turned these degrees, clockwise, and mirrored from side to side or upside down; or a
     /// group, only turned.
     Placed(Box<Drawing>, f32, (bool, bool)),
+    /// One that floats and is hidden: it is neither seen nor printed, and the text does not go round it.
+    Hidden,
 }
 /// The bytes of a picture, told from others without writing them all: what is read is compared at
 /// each key as it is shown here.
@@ -957,6 +959,7 @@ impl std::fmt::Debug for Drawing {
             Drawing::Group(v) => write!(f, "Group({v:?})"),
             Drawing::Art(a) => write!(f, "Art({a:?})"),
             Drawing::Figure { geometry, background, border, dash, inside } => write!(f, "Figure({geometry:?}, {background:?}, {border:?}, {dash:?}, {inside:?})"),
+            Drawing::Hidden => write!(f, "Hidden"),
             Drawing::Label(l) => write!(f, "Label({l:?})"),
             Drawing::Stub(t) => write!(f, "Stub({t:?})"),
             Drawing::Washout(d) => write!(f, "Washout({d:?})"),

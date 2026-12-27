@@ -76,6 +76,11 @@ fn read(b: &[u8]) -> Option<Read<'_>> {
     let (inner, data) = b.split_at_checked(u32::from_le_bytes(*n) as usize)?;
     Some(Read { key: *key, partial: partial & 1 != 0, words: partial & 2 != 0, inner, data })
 }
+/// What was copied in a document, and whether it stops inside its last paragraph.
+pub(super) fn package(b: &[u8]) -> Option<(Package, bool)> {
+    let r = read(b).filter(|r| !r.data.is_empty())?;
+    Some((Package::from_bytes(r.data.to_vec()).ok()?, r.partial))
+}
 /// What a copy of a document has for the sheets and the slides, that only take some of it. Any other
 /// is as it was.
 pub(super) fn for_others(b: Vec<u8>) -> Option<Vec<u8>> {

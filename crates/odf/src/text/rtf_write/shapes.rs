@@ -39,6 +39,10 @@ fn rgb(c: &drawing::Color) -> i64 {
 fn fixed(v: f64) -> i64 {
     (v * 65_536.).round() as i64
 }
+/// What says that it is hidden, if it is.
+pub(super) fn unseen(w: &crate::text::word_kept::WordKept) -> &'static str {
+    if crate::text::word_kept::is_hidden(w) { "{\\sp{\\sn fHidden}{\\sv 1}}" } else { "" }
+}
 /// EMU to twips.
 fn twips(v: i64) -> i64 {
     (v as f64 / 635.).round() as i64
@@ -179,7 +183,7 @@ impl RtfWriter<'_> {
 
     pub(super) fn text_box(&mut self, b: &TextBox) {
         let text = self.story(|w| w.blocks(&b.blocks, End::Par));
-        let mut p = property("shapeType", 202);
+        let mut p = property("shapeType", 202) + unseen(&b.kept.word);
         if let Some(s) = &b.fill {
             p += &self.fill(s.fill.as_ref());
         } else {
@@ -231,6 +235,7 @@ impl RtfWriter<'_> {
         if matches!(&s.kind, Kind::Geom { prst, .. } if box_like(prst)) && s.id.and_then(|i| f.texts.iter().find(|t| t.0 == i)).is_some_and(|t| t.1.iter().any(says)) {
             more.insert_str(0, &property("shapeType", 202));
         }
+        more += unseen(&f.kept.word);
         let x = self.placed(f.anchor.as_ref(), size, on_its_side(s.bbox.rot), &s.name, s.description.as_deref().unwrap_or(""), &more);
         let changed = self.changed();
         let _ = match &s.kind {

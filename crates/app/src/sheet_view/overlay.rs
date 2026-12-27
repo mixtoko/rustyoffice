@@ -66,7 +66,7 @@ impl SheetView {
         if self.overlay.breaks && self.overlay.layout.is_none() {
             let wider = self.on_print(f);
             let mut h = h.clone();
-            if h.print.without != [false; 4] {
+            if h.leaves_out() {
                 Arc::make_mut(&mut h).on_paper();
             }
             self.overlay.layout = Some(self.page_layout(&h, None, wider, f));

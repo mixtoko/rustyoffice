@@ -1457,3 +1457,4 @@ Elige una celda de los datos, debajo de su título	Choose a cell of the data, be
 los permisos del PDF no dejan firmarlo	the permissions of the PDF do not allow signing it
 Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	The links of the charts to their workbook are kept, but other programs do not see them: only the chart with the data it has.
 Selecciona las líneas que quieres unir	Select the lines to join
+Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Hidden pictures and text boxes are saved as hidden in ODT, but LibreOffice shows them.

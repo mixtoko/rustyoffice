@@ -2,35 +2,12 @@
 //! outline and making one of several texts.
 use super::*;
 use crate::{GlyphInfo, ParaInfo, Spacing};
+use ooxml::listed;
+pub use ooxml::listed::{Object, ObjectKind};
 use std::collections::HashMap;
 
 /// Shapes told of at most; a slide with more is a map.
 const MAX_LISTED: usize = 5000;
-/// Characters of the text of a shape in the list.
-const MAX_TEXT: usize = 60;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ObjectKind {
-    Text,
-    Shape,
-    Line,
-    Picture,
-    Table,
-    Chart,
-    Group,
-    Other,
-}
-/// An object of a slide, as a list shows it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Object {
-    pub id: u32,
-    pub name: String,
-    /// How its text starts.
-    pub text: String,
-    pub kind: ObjectKind,
-    pub hidden: bool,
-}
-
 /// How a paragraph is seen, and its letters by stretches.
 type SeenParagraph = Option<(ParaInfo, Vec<(usize, usize, GlyphInfo)>)>;
 
@@ -145,46 +122,7 @@ fn each_properties(f: &mut Elem, change: &mut dyn FnMut(&mut Elem)) {
     }
 }
 fn is_hidden(f: &Elem) -> bool {
-    properties(f).and_then(|c| c.attr("hidden")).is_some_and(|v| matches!(v.as_str(), "1" | "true"))
-}
-fn kind_of(f: &Elem) -> ObjectKind {
-    let f = first_way(f);
-    match f.local() {
-        "pic" => ObjectKind::Picture,
-        "grpSp" => ObjectKind::Group,
-        "cxnSp" => ObjectKind::Line,
-        "graphicFrame" => match f.child("graphic").and_then(|g| g.child("graphicData")) {
-            Some(d) if d.child("tbl").is_some() => ObjectKind::Table,
-            Some(d) if d.child("chart").is_some() => ObjectKind::Chart,
-            _ => ObjectKind::Other,
-        },
-        "sp" => {
-            let nv = f.child("nvSpPr");
-            let holder = nv.and_then(|n| n.child("nvPr")).is_some_and(|n| n.child("ph").is_some());
-            let text_box = nv.and_then(|n| n.child("cNvSpPr")).and_then(|c| c.attr("txBox")).is_some_and(|v| matches!(v.as_str(), "1" | "true"));
-            if holder || text_box { ObjectKind::Text } else { ObjectKind::Shape }
-        }
-        _ => ObjectKind::Other,
-    }
-}
-fn start_of_text(f: &Elem) -> String {
-    let mut o = String::new();
-    if let Some(b) = first_way(f).child("txBody") {
-        for p in b.elems().filter(|e| e.is("p")) {
-            if !o.is_empty() {
-                o.push(' ');
-            }
-            p.walk(&mut |e| {
-                if e.is("t") && o.len() < 4 * MAX_TEXT {
-                    o += &e.text();
-                }
-            });
-            if o.len() >= 4 * MAX_TEXT {
-                break;
-            }
-        }
-    }
-    o.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(MAX_TEXT).collect()
+    listed::is_hidden(properties(f))
 }
 fn is_shape(e: &Elem) -> bool {
     matches!(e.local(), "sp" | "pic" | "graphicFrame" | "grpSp" | "cxnSp" | "contentPart" | "AlternateContent")
@@ -198,7 +136,7 @@ impl Editor {
             .elems()
             .filter(|e| is_shape(e))
             .take(MAX_LISTED)
-            .map(|f| Object { id: f.id, name: properties(f).and_then(|c| c.attr("name")).unwrap_or_default(), text: start_of_text(f), kind: kind_of(f), hidden: is_hidden(f) })
+            .map(|f| Object { id: f.id, name: properties(f).and_then(|c| c.attr("name")).unwrap_or_default(), text: listed::start_of_text(first_way(f)), kind: listed::kind_of(first_way(f)), hidden: is_hidden(f) })
             .collect();
         v.reverse();
         v
@@ -208,13 +146,7 @@ impl Editor {
         self.make(None, |e| {
             let t = scoped_mut(&mut e.touch(i)?.0).ok_or("diapositiva sin formas")?;
             for f in t.elems_mut().filter(|f| ids.contains(&f.id) && is_hidden(f) != on) {
-                each_properties(f, &mut |c| {
-                    if on {
-                        c.set_attr("hidden", "1");
-                    } else {
-                        c.remove_attr("hidden");
-                    }
-                });
+                each_properties(f, &mut |c| listed::hide(c, on));
             }
             Ok(())
         })

@@ -453,6 +453,7 @@ impl Engine<'_> {
                         a.note = Some(*i);
                     }
                 }
+                RunContent::Object(o) if matches!(o.drawing, document::Drawing::Hidden) => {}
                 RunContent::Object(o) => {
                     let c = face(self);
                     let o = &self.grown(o);

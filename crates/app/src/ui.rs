@@ -9,8 +9,10 @@ mod bar;
 mod crop;
 mod note;
 mod paste_look;
+mod as_picture;
 mod menus;
 mod objects;
+mod objects_pane;
 mod draw_over;
 mod picker;
 mod keys;
@@ -575,6 +577,7 @@ enum Action {
     /// Format of the letters beyond bold and colour, their case, and the brush.
     Letters(letters::Op),
     Lists(lists::Op),
+    ObjectsPane(objects_pane::Pane),
     Keys(keys::Do),
     Habit(habits::Habit),
     /// Font or fill.
@@ -789,8 +792,10 @@ pub struct App {
     /// Buttons of the format bar that do not fit in the window, and if they are pressed.
     hidden: Vec<(Action, bool)>,
     picker: picker::State,
-    /// The list of objects of the slides is in view.
+    /// The list of objects is in view.
     object_pane: bool,
+    /// That of a document or a sheet.
+    listing: objects_pane::Listing,
     side: impress::side_panel::Side,
     brush: Option<brush::Brush>,
     /// The format copied with the keyboard, and in which document.
@@ -1135,6 +1140,7 @@ impl App {
             hidden: vec![],
             picker: Default::default(),
             object_pane: false,
+            listing: Default::default(),
             side: Default::default(),
             brush: None,
             copied_look: None,
@@ -2600,6 +2606,7 @@ impl App {
             Action::Picker(o) => return self.picker_op(o),
             Action::Letters(o) => self.letters_op(o),
             Action::Lists(o) => self.lists_op(o),
+            Action::ObjectsPane(p) => self.objects_pane_cmd(p),
             Action::Keys(o) => return self.keys_op(o),
             Action::Habit(h) => return self.habit(h),
             Action::Tab(i) => self.choose(i),
@@ -3173,7 +3180,7 @@ impl App {
                     self.lock_brush();
                     return None;
                 }
-                if self.lock_tool(a) {
+                if self.lock_tool(a) || self.pane_double(a) {
                     return None;
                 }
             }

@@ -26,6 +26,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: a chart, a picture or a shape is moved to another sheet**, or to a new one, from its menu.
 - RustyCalc: copied cells are pasted as a picture that does not change with them (Paste Only).
 - RustyCalc: the row and the column of the active cell can be highlighted (View). It is not printed.
+- **RustyWriter and RustyCalc: a list of the objects of the page or the sheet** (View > Selection Pane, Alt+F10), as in the presentations: to choose what is under something else, hide it, change its order and its name. What is hidden is not printed nor exported, and stays in DOCX, ODT, RTF, XLSX and ODS. LibreOffice shows the hidden pictures and text boxes of an ODT, and it is said when saving.
+- RustyWriter: Paste as Picture (Edit). Cells, a table or text are pasted as they look.
+- **RustyWriter: Find Recipient in the mail merge**, to see the letter of somebody without going through all of them, and Highlight Merge Fields, on screen only.
+- RustyWriter: Join Cut Lines also joins the narrow lines of a text when they are selected and their sentence goes on. Without a selection they stay, as lists and addresses always do.
 - Find a Command knows more names from other programs, most of them in the twelve languages.
 - **RustyWriter: the blank between the pages can be hidden**, with their headers and footers, to read the text straight on (View, or a double click between two pages, as in Word). It is only what is seen: the document and what is printed are the same.
 - **A chart of RustyCalc can be pasted linked to its workbook** in RustyWriter, RustyImpress and RustyDraw: *Paste Special > Chart linked to its workbook*. It is saved as Office does, with what it shows inside, and also in ODT, ODP and ODG, where other programs see the chart but not the link. *Edit > Charts Linked to Workbooks* updates it, gives it another workbook or breaks the link, leaving the data inside; so does the right button on the chart. The workbook is only read when that is asked for, with its whole path seen first, and never from the network.
@@ -45,6 +49,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- RustyCalc: a formula written before the sheet that it names gets its result when that sheet is added. It stayed as #REF! until the file was opened again.
 - RustyWriter: a line drawn straight down is upright. It ended a little to the right.
 - **`./install.sh --uninstall` no longer deletes the recovery copies of unsaved documents nor the dictionaries installed from the program**, and says where what stays is. The packages never did.
 - **Settings, bars, automatic texts and AutoCorrect tables that cannot be read whole are not written over** with those from the factory: one wrong letter in the file of settings was enough to lose them all with the next change. A settings file that is a link stays one.

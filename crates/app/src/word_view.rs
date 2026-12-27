@@ -92,6 +92,8 @@ pub struct WordView {
     pub cell_edges: bool,
     /// What the zoom follows, and pages in a row (0 or 1: one under another).
     shades: forms::Shades,
+    /// The same for the merge fields, when they are to be seen.
+    merge_shades: Option<Box<forms::Shades>>,
     fit: Option<Fit>,
     cols: u8,
     cells: cells::Cells,
