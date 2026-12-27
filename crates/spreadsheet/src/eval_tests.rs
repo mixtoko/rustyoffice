@@ -104,7 +104,7 @@ fn chains_cycles_and_growing_text() {
     assert!(t.elapsed().as_secs() < 40);
     let (mut l, sin) = with_formulas(4, |i| ["B2", "B1", "A1", "B1+1"][i as usize].into());
     complete(&mut l, &sin);
-    assert_eq!(remaining(&l), 3);
+    assert_eq!((remaining(&l), b(&l, 3)), (2, Num(1.)));
     let (mut l, sin) = with_formulas(40, |i| if i == 0 { "\"ab\"".into() } else { format!("B{i}&B{i}") });
     complete(&mut l, &sin);
     assert!(l.sheets[0].texts.len() < 100_000);

@@ -943,7 +943,7 @@ impl App {
                 w
             }
             // Its other half is the arrow.
-            _ if matches!(b.a, Action::MenuColor(_)) => 24.,
+            _ if last_of(b.a).is_some() => 24.,
             _ if drops(b.a) => {
                 b.arrow = Some((x + 30., y + H / 2.));
                 37.
@@ -953,10 +953,10 @@ impl App {
         b.c = [x, y, w, H];
         let name = b.name;
         // The last colour at once, and the arrow for another.
-        if let (Action::MenuColor(fill), Look::Icon) = (b.a, b.look) {
-            let row = b.row;
-            v.push(Button { a: Action::LastColor(fill), ..b });
-            v.push(Button { c: [x + w, y, 13., H], look: Look::Arrow, arrow: Some((x + w + 6., y + H / 2.)), row, ..plain(Action::MenuColor(fill), name) });
+        if let (Some(last), Look::Icon) = (last_of(b.a), b.look) {
+            let (row, list) = (b.row, b.a);
+            v.push(Button { a: last, ..b });
+            v.push(Button { c: [x + w, y, 13., H], look: Look::Arrow, arrow: Some((x + w + 6., y + H / 2.)), row, ..plain(list, name) });
             return x + w + 14.;
         }
         v.push(b);
@@ -1354,7 +1354,11 @@ impl App {
         access::pressed(c, on == Some(true));
         let off = bar::half(t.line, t.muted);
         let color = if can { t.text } else { off };
-        let given = if let Action::LastColor(fill) = b.a { self.last_color(fill).or((!fill).then_some(color)) } else { given_color(b.a, e, color) };
+        let given = match b.a {
+            Action::LastColor(fill) => self.last_color(fill).or((!fill).then_some(color)),
+            LAST_MARK => impress::at_hand::mark_color(self.picker.mark),
+            _ => given_color(b.a, e, color),
+        };
         let paint = Paint { main: color, accent: if can { t.accent } else { off }, pale: t.muted, paper: t.field, given };
         let middle = c[1] + c[3] / 2.;
         match b.look {
@@ -1578,7 +1582,11 @@ impl App {
         if y < top {
             return Some(None);
         }
-        let find = |l: &Laid, ox: f32, oy: f32| l.buttons.iter().find(|b| inside([b.c[0] + ox, b.c[1] + oy, b.c[2], b.c[3]], x, y)).map(|b| if let Action::LastColor(fill) = b.a { Action::MenuColor(fill) } else { b.a });
+        let find = |l: &Laid, ox: f32, oy: f32| l.buttons.iter().find(|b| inside([b.c[0] + ox, b.c[1] + oy, b.c[2], b.c[3]], x, y)).map(|b| match b.a {
+            Action::LastColor(fill) => Action::MenuColor(fill),
+            LAST_MARK => MARKS,
+            a => a,
+        });
         // A group that flies is over what there is under it.
         if let (Some(Fly::Group(_)), Some((l, w))) = (self.ribbon.fly, &self.ribbon.group) {
             if let Some(c) = self.areas.iter().rev().find(|z| z.1 == Action::MenuOff && z.0[3] == HEIGHT && z.0[2] == *w).map(|z| z.0).filter(|c| inside(*c, x, y)) {
@@ -1667,6 +1675,16 @@ fn effect_icon(a: Action) -> Option<(Icon, bool)> {
         impress::Op::Transition(k) => Some((icons::TRANSITIONS.get(k as usize)?, false)),
         impress::Op::Effect(k, leaves) => Some((icons::SHAPE_EFFECTS.get(k as usize)?, leaves)),
         impress::Op::Master(impress::OpP::Emphasis(k)) => Some((icons::EMPHASIS.get(k as usize)?, false)),
+        _ => None,
+    }
+}
+const MARKS: Action = impress::at_hand::at_hand(impress::at_hand::AtHand::Marks);
+const LAST_MARK: Action = impress::at_hand::at_hand(impress::at_hand::AtHand::LastMark);
+/// What the button of a list of colours does without its arrow: it puts the last one.
+fn last_of(a: Action) -> Option<Action> {
+    match a {
+        Action::MenuColor(fill) => Some(Action::LastColor(fill)),
+        MARKS => Some(LAST_MARK),
         _ => None,
     }
 }

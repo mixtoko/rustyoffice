@@ -22,7 +22,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress: going through slides with photos is faster**: a photo is brought to its size on the screen in two thirds of the time.
 - Every application takes 3 to 6 MB less memory when it starts: the code that runs then is together again.
 - **A format asked for with the cursor inside a word is for the whole word**, without selecting it, in RustyWriter and RustyImpress, as in Word, PowerPoint and LibreOffice. It was only for what was typed next.
-- **The colour buttons of the ribbon put the last colour at once**, which is seen in their icon: red letters and yellow behind until another is picked. The arrow beside them opens the palette.
+- **The colour buttons of the ribbon put the last colour at once**, which is seen in their icon: red letters and yellow behind until another is picked. The arrow beside them opens the palette. Those of the classic bars do the same, and so does the highlighter of RustyImpress.
+- **RustyCalc: a formula that depends on its own cell shows 0**, as in Excel, and not its text, and the others that read it are calculated with that 0. The message that explains it is the same, opening a workbook with some says how many there are, and a file with a result for it keeps it while nothing that it reads changes.
+- **RustyCalc: a formula typed with `HYPERLINK` is blue and underlined**, as in Excel, if the cell had no look of its own.
 - **RustyCalc: an arrow ends the formula that is being typed** and goes to the next cell, as it already did with numbers and texts. After a sign or a parenthesis it still points at the cells.
 - **The search opens with the words that are selected**, or with what was looked for last; Enter goes to it.
 - **RustyWriter: the lines of a list go together, with no space between them**: plain text in a list takes the List Paragraph style, as in Word.
@@ -82,6 +84,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter, web pages: the color behind a paragraph is read and saved, and `<mark>` stays.
 - RustyWriter and RustyCalc: the ribbon shows pressed the vertical alignment of the cell.
 - RustyWriter: automatic hyphenation splits a text that does not say its language by the language it is in, not by the one in the preferences.
+- RustyCalc: `IFERROR` with a function that does not exist inside gives its second value.
+- **RustyCalc: the shapes and pictures with effects keep them in ODS**: shadows, glows and soft edges are seen in LibreOffice too, and inner shadows, reflections and bevels, which ODF does not have, go along and are there again in XLSX. Saving says so. They were lost without a word.
+- RustyWriter: a DOCX that says nothing of its margins has in ODT those that Word gives it; it began higher.
+- RustyWriter: the gallery of styles keeps its look when a document with no styles of its own is changed.
+- RustyCalc: the cell of a total of a table has an arrow with its functions (Alt+Down too), as in Excel.
+- RustyCalc: how much is seen through a shape and the dashes of its line, in its dialog.
+- **RustyImpress and RustyDraw: an eyedropper** (Format > Eyedropper, and in every list of colours) takes a colour of the slide for the letters, the area, the outline or a field of a dialog. The colour it would take is seen beside the mouse.
+- **RustyDraw: a page is turned with all it has** (Page > Rotate Page Right, and Left), also a page of a PDF. Tables and charts go to their new place, but stay upright.
+- **RustyDraw: Extract Pages and Split into Several PDFs** (Page menu): the pages you choose go to a PDF or to another drawing, and all of them to several PDFs, every so many pages or by groups such as 1-3, 4, 5-8. No file is written over, and hidden pages come out too if they are chosen.
 
 ### Added
 - RustyImpress: PowerPoint's Ctrl+L for the laser pointer and Ctrl+A for the arrow again, during the show.
@@ -93,6 +104,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   transitions and effects are there too. A slide waits for the clips that began by themselves, unless it has recorded times, and one that waits for a click on it starts after the last click of its slide. If the system cannot read one,
   it stays as its picture and it is said which one and why. In a GIF the videos move too, for half a minute at most.
 - `--convert` makes a video or a GIF of a presentation: `rustyoffice --convert deck.pptx show.mp4`.
+- **RustyWriter: the right button on a word offers its first synonyms**, and the way to the others.
+- RustyImpress: Ctrl with the mouse button held is the laser pointer, as in PowerPoint, on the show and on the slide of the presenter console.
 - **A small bar with the font, the size, bold, colors and lists comes up beside a text chosen with the mouse**, in RustyWriter, in slides and in a cell being written. It is faint until the mouse goes to it, leaves with the keyboard or by going away, and can be turned off in Preferences > Writing. Screen readers do not hear of it.
 - RustyCalc: VSTACK, HSTACK, TOCOL and TOROW take the same cells of several sheets, `=VSTACK(Jan:Dec!A2:D7)`, as in Excel.
 - RustyCalc: a cell with HYPERLINK is a link that can be followed with Ctrl+click, and one to a sheet can be typed without its `#`: `Sheet2!B3`.
@@ -108,11 +121,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: a click over a column of a table chooses it, and one beside a row, the row**; two clicks on the edge of a column make it as wide as its text needs. Chosen cells are painted whole, also the empty ones, and not only their text.
 - RustyCalc: "Values Only" is in the menu of the cells, without opening Paste Only.
 - RustyWriter: a right click on a table of contents offers updating it.
-- RustyCalc: the cell of a total of a table has an arrow with its functions (Alt+Down too), as in Excel.
-- RustyCalc: how much is seen through a shape and the dashes of its line, in its dialog.
-- **RustyImpress and RustyDraw: an eyedropper** (Format > Eyedropper, and in every list of colours) takes a colour of the slide for the letters, the area, the outline or a field of a dialog. The colour it would take is seen beside the mouse.
-- **RustyDraw: a page is turned with all it has** (Page > Rotate Page Right, and Left), also a page of a PDF. Tables and charts go to their new place, but stay upright.
-- **RustyDraw: Extract Pages and Split into Several PDFs** (Page menu): the pages you choose go to a PDF or to another drawing, and all of them to several PDFs, every so many pages or by groups such as 1-3, 4, 5-8. No file is written over, and hidden pages come out too if they are chosen.
 
 ## [0.12.1-alpha] - 2026-12-27
 

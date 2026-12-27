@@ -441,6 +441,12 @@ impl<'a> Ctx<'a> {
         let (a, b) = (self.locate(&r.a).ok_or(REF)?, self.locate(&r.b).ok_or(REF)?);
         Ok((h, bbox(&(a.1, true, a.0, true), &(b.1, true, b.0, true))))
     }
+    /// A function that nobody knows: unless it was misspelt here, it may be of another program.
+    fn unknown_call(&self, n: &str) {
+        if !self.workbook.misspelt.has(&n.to_uppercase()) {
+            self.doubt();
+        }
+    }
     fn doubt(&self) {
         self.count.doubtful.set(true);
     }

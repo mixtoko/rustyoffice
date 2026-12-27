@@ -250,6 +250,7 @@ impl Editor {
         let name = self.free_name_of(l, (2..).map(|k| format!("{short} ({k})"))).unwrap_or_default();
         let following = i + 1;
         self.whole(l, (following, Range::single(0, 0)), |s, l| {
+            let circles: Vec<(u32, u32)> = l.sheets[i].no_value.iter().copied().filter(|p| l.sheets[i].is_in_circle(p.0, p.1)).collect();
             s.dump(l)?;
             let origin = s.parts[i].clone();
             let x = crate::chunks::text(&s.package.part(&origin).map_err(err)?).map_err(err)?;
@@ -327,6 +328,13 @@ impl Editor {
             s.reread(l)?;
             l.active = active;
             s.recompute_spans(l);
+            // One that read its own cell by the name of the sheet reads the other one now: it has a value, and
+            // whoever reads it had taken the 0.
+            let open: Vec<(usize, u32, u32)> = circles.into_iter().filter(|p| !l.sheets[following].no_value.contains(p)).map(|p| (following, p.0, p.1)).collect();
+            if !open.is_empty() {
+                let what = crate::recalc::Graph::new(l).affected(l, &open);
+                s.recompute(l, &what, &mut vec![]);
+            }
             Ok((following, lost))
         })
     }

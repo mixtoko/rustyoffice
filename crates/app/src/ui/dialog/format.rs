@@ -532,6 +532,13 @@ impl Content for Format {
     fn title(&self) -> String {
         "Formato de celdas".into()
     }
+    fn list_name(&self, id: u8) -> &'static str {
+        match id {
+            10 => "Categoría",
+            14..=16 => "Tipo",
+            _ => "",
+        }
+    }
     fn width(&self) -> f32 {
         560.
     }

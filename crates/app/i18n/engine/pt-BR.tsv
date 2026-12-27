@@ -305,6 +305,7 @@ controles u objetos incrustados no visibles	controles ou objetos incorporados n�
 flechas y líneas no visibles	setas e linhas não exibidas
 hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	planilha grande demais: exibida incompleta. Para tê-la inteira, divida-a em vários arquivos com o programa que a criou
 hoja dañada, se muestra lo que se pudo leer ({})	planilha danificada, é exibido o que foi possível ler ({})
+{} fórmulas que dependen de sí mismas: muestran 0	{} fórmulas que dependem de si mesmas: mostram 0
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmulas sem resultado salvo, calculadas ao abrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sem resultado salvo: a fórmula é exibida
 {} no visible	{} não exibido

@@ -1077,6 +1077,7 @@ pub struct Workbook {
     pub changes: Option<Arc<changes::Track>>,
     /// The pictures that are the content of cells.
     pub pictures: Arc<cell_pictures::Pictures>,
+    pub(crate) misspelt: functions::Misspelt,
 }
 
 /// The warning of a workbook that an earlier version left with something that others do not read.
@@ -1349,8 +1350,7 @@ impl Workbook {
         match c.kind {
             Kind::SharedStr => self.texts.get(c.datum as usize),
             Kind::Inline => {
-                let (a, n) = ((c.datum >> 24) as usize, (c.datum & 0xFF_FFFF) as usize);
-                h.texts.get(a..a + n).unwrap_or("")
+                h.own_text(c.datum)
             }
             Kind::Error => functions::error_local(c.fault()),
             _ => "",

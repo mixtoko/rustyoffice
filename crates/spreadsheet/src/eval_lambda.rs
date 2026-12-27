@@ -143,7 +143,7 @@ impl<'a> Ctx<'a> {
                     Some(f) => (Ok(f), a),
                     None => {
                         // Neither a function of ours nor of the workbook.
-                        self.doubt();
+                        self.unknown_call(n);
                         (Err(NAME), a)
                     }
                 },

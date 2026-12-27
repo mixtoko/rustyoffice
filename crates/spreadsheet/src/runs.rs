@@ -334,7 +334,7 @@ pub(super) fn stretch(l: &mut Workbook, order: Vec<Pos>, run: &mut Run) -> Vec<P
     inside.iter().for_each(|p| apart.put(*p));
     for (i, h) in l.sheets.iter().enumerate() {
         for (f, c) in &h.no_value {
-            if order.binary_search(&(i, *f, *c)).is_err() {
+            if order.binary_search(&(i, *f, *c)).is_err() && !h.is_in_circle(*f, *c) {
                 bad.put((i, *f, *c));
             }
         }

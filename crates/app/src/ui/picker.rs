@@ -93,8 +93,12 @@ pub(super) struct State {
     colors: Option<Vec<u32>>,
     /// What was picked last for the letters and for what is behind them; `Some(None)`, none.
     last: [Option<Option<u32>>; 2],
+    /// The one of the markers of a slide, by its place in their list.
+    pub mark: u8,
 }
 
+/// What the button of a colour takes in a format bar, with its arrow.
+pub(super) const COLOR_BUTTON: f32 = 39.;
 const ROW_H: f32 = 24.;
 const FIELD_H: f32 = 28.;
 const WIDTH: f32 = 300.;
@@ -307,6 +311,10 @@ impl State {
     pub(super) fn below(&self) -> Option<(f32, f32)> {
         self.open.as_ref().map(|p| (p.at[0], p.at[1] + p.at[3] + 1.))
     }
+    /// Whether it drops down from a button that ends with this one.
+    pub(super) fn is_under(&self, c: Rect) -> bool {
+        self.open.as_ref().is_some_and(|p| p.at[1] == c[1] && (p.at[0] + p.at[2] - c[0] - c[2]).abs() < 0.5)
+    }
 }
 impl App {
     pub(super) fn picker_is_open(&self) -> bool {
@@ -330,6 +338,19 @@ impl App {
                 a
             }
             _ => a,
+        }
+    }
+    /// The button of a colour in a format bar: the drawing puts the last one, and the arrow opens the
+    /// others. It takes [`COLOR_BUTTON`].
+    pub(super) fn color_button(&mut self, o: &mut Vec<Command>, x: f32, fill: bool, t: &Theme) {
+        let last = self.last_color(fill);
+        let c = self.checkbox(o, x, 25., false, Action::LastColor(fill), t);
+        let m = c[1] + c[3] / 2.;
+        self.icon(o, if fill { bar::Icon::Fill(last) } else { bar::Icon::Char(last) }, x + 12.5, m, t.text, t);
+        let x = x + 25.;
+        self.checkbox(o, x, 13., false, Action::MenuColor(fill), t);
+        for (a, b) in [((x + 3.5, m - 1.5), (x + 6.5, m + 1.5)), ((x + 6.5, m + 1.5), (x + 9.5, m - 1.5))] {
+            o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.3, color: t.muted, dash: render::Dash::Solid });
         }
     }
     /// Opens it for the command of a button of the format bar (or a menu entry in its place).

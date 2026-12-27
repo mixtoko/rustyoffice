@@ -120,6 +120,11 @@ struct L<'b, 'p> {
     paint: Option<super::PaintChart<'p>>,
 }
 
+/// The page of a DOCX that does not say its margins: an inch, as Word and the editor give it.
+fn word_page() -> Page {
+    Page { margin: [72.; 4], header_dist: 36., footer_dist: 36., ..Page::default() }
+}
+
 pub fn read(b: &[u8]) -> Result<Doc, String> {
     read_painting(b, None)
 }
@@ -744,7 +749,7 @@ impl L<'_, '_> {
     // ---------- Sections ----------
 
     fn basic_page(&mut self, s: &E) -> Page {
-        let mut p = Page::default();
+        let mut p = word_page();
         if let Some(g) = s.child("w:pgSz") {
             p.width = g.attr("w:w").and_then(tw).unwrap_or(612.).clamp(36., 5000.);
             p.height = g.attr("w:h").and_then(tw).unwrap_or(792.).clamp(36., 5000.);
@@ -818,7 +823,7 @@ impl L<'_, '_> {
     fn section(&mut self, s: Option<&E>, blocks: Vec<Block>, headers: &mut [Option<String>; 6]) -> Section {
         let Some(s) = s else {
             self.line_numbers.push(None);
-            return Section { page: Page::default(), continuous: false, blocks };
+            return Section { page: word_page(), continuous: false, blocks };
         };
         let mut p = self.basic_page(s);
         super::typography::docx_section(s, &mut p, &mut self.doc);

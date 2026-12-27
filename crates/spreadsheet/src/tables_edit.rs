@@ -367,7 +367,7 @@ impl Editor {
             let renamed = |x: &&(u32, u32, String)| !titles.contains(&(x.0, x.1));
             for (f, c, t) in v.iter().filter(renamed).chain(&names) {
                 let (x, fmt) = self.read(l, i, *f, *c, t)?;
-                let e = fmt.map(|k| self.derive(l, l.sheets[i].style(*f, *c), &crate::Restyle::Format(k.into()))).transpose()?;
+                let e = self.typed_look(l, i, (*f, *c), x.formula.as_deref().unwrap_or(""), fmt)?;
                 r.push((*f, *c, Some(x), e));
             }
             for (f, c, x) in &extra {

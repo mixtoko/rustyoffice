@@ -411,7 +411,9 @@ impl App {
                     };
                     points.windows(2).for_each(|v| line(o, v[0], v[1], g, c));
                 }
-                ("p" | "q", _) => o.push(Command::Polygon { points, color }),
+                // The line of a marker is of the colour that it puts.
+                ("q", _) => o.push(Command::Polygon { points, color: p.given.unwrap_or(color) }),
+                ("p", _) => o.push(Command::Polygon { points, color }),
                 ("r" | "z" | "y" | "f" | "g" | "k", &[a, b, w0, h0]) => {
                     let (x, y, w0, h0) = (x0 + a * k, y0 + b * k, w0 * k, h0 * k);
                     if matches!(w, "f" | "g" | "k") {

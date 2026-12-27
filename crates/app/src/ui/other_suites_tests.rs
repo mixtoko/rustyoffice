@@ -485,3 +485,46 @@ fn the_right_button_updates_a_table_of_contents() {
     assert!(b.app.menu.is_some(), "{c:?}");
     assert!(!b.app.areas.iter().any(|z| z.1 == update));
 }
+/// In the classic bars too: the drawing puts the last colour, and only the arrow opens the others.
+#[test]
+fn the_format_bars_put_the_last_colour() {
+    for what in ["text", "sheet", "slides", "drawing"] {
+        let mut b = Bench::new();
+        match what {
+            "text" => drop(b.app.make(Action::NewDocument)),
+            "sheet" => drop(b.app.make(Action::New)),
+            "slides" => b.app.new_presentation(),
+            _ => b.app.new_drawing(),
+        }
+        b.paint();
+        // The colour of the letters does not fit in the bar of a drawing.
+        for fill in [false, true].into_iter().skip((what == "drawing") as usize) {
+            let at = |b: &Bench, a: Action| b.app.areas.iter().find(|z| z.1 == a).unwrap_or_else(|| panic!("{what}: {a:?}")).0;
+            let (c, arrow) = (at(&b, Action::LastColor(fill)), at(&b, Action::MenuColor(fill)));
+            assert!((c[0] + c[2] - arrow[0]).abs() < 0.5, "{what}: {c:?} {arrow:?}");
+            b.action(Action::MenuColor(fill));
+            assert_eq!(b.app.picker_place().unwrap()[0], c[0], "{what}: under the whole button");
+            key(&mut b, Key::Esc, NONE);
+        }
+    }
+}
+#[test]
+fn the_marker_of_a_slide_puts_the_last_one() {
+    use crate::ui::impress::at_hand::{at_hand, AtHand};
+    let mut b = Bench::presentation();
+    b.type_text("uno dos");
+    let mark = |b: &mut Bench| {
+        let x = ::ooxml::Package::from_bytes(b.app.tabs[0].bytes().unwrap()).unwrap().part("ppt/slides/slide1.xml").unwrap();
+        String::from_utf8(x).unwrap().split_once("<a:highlight>").map(|s| s.1[..30].to_string())
+    };
+    b.app.make(Action::All);
+    b.app.make(at_hand(AtHand::LastMark));
+    assert!(mark(&mut b).unwrap().contains("FFFF00"));
+    b.app.make(at_hand(AtHand::Mark(2)));
+    b.app.make(at_hand(AtHand::Mark(u8::MAX)));
+    assert_eq!(mark(&mut b), None);
+    b.app.make(at_hand(AtHand::Mark(2)));
+    b.app.make(Action::Undo);
+    b.app.make(at_hand(AtHand::LastMark));
+    assert!(mark(&mut b).unwrap().contains("60F0F0"));
+}

@@ -49,9 +49,10 @@ pub(in crate::ui) enum AtHand {
     /// The columns of a text: the list, and how many.
     Columns,
     InColumns(u8),
-    /// The colour behind the letters, as a marker leaves it: the list, and one of `MARKS`.
+    /// The colour behind the letters, as a marker leaves it: the list, one of `MARKS` and the last one.
     Marks,
     Mark(u8),
+    LastMark,
     /// Draws by hand: with the pencil, or with the marker.
     Pen(u8),
     /// The colour of the one in the hand: the list, and one.
@@ -74,6 +75,10 @@ const DELAYS: [u16; 8] = [0, 25, 50, 100, 150, 200, 300, 500];
 const STAYS: [u16; 10] = [0, 1, 2, 3, 5, 10, 15, 20, 30, 60];
 
 const ANCHORS: [&str; 3] = ["Arriba", "En el centro", "Abajo"];
+/// The colour of one of `MARKS`; past them, none.
+pub(in crate::ui) fn mark_color(k: u8) -> Option<u32> {
+    MARKS.get(k as usize).map(|m| m.1)
+}
 const MARKS: [(&str, u32); 8] = [("Amarillo", 0xFFFF00), ("Verde claro", 0x92FF60), ("Turquesa", 0x60F0F0), ("Rosa", 0xFFA0E0), ("Naranja", 0xFFC000), ("Azul claro", 0xA0D0FF), ("Rojo", 0xFF6060), ("Gris claro", 0xD0D0D0)];
 /// Borders of the cells: left, right, top and bottom, and between rows and columns.
 const LINES: [(&str, [bool; 6]); 8] = [
@@ -364,7 +369,11 @@ impl App {
                 v.extend([rule(), op("Sin resaltado", "", at_hand(AtHand::Mark(u8::MAX)))]);
                 self.open_menu(x, y, v);
             }
-            AtHand::Mark(k) => self.text_formats(vec![TextFormat::Highlight(MARKS.get(k as usize).map(|m| m.1))]),
+            AtHand::Mark(k) => {
+                self.picker.mark = k;
+                self.text_formats(vec![TextFormat::Highlight(mark_color(k))]);
+            }
+            AtHand::LastMark => self.at_hand_op(AtHand::Mark(self.picker.mark)),
             AtHand::Pen(k) => self.hold_pen(k == 1),
             AtHand::PenColors => self.pen_colors((x, y)),
             AtHand::PenColor(k) => self.pen_color(k),

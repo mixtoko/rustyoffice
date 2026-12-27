@@ -1,8 +1,8 @@
-//! Fills and effects of the shapes over the cells of a sheet: `xdr:sp` and `draw:custom-shape` say them with
+//! Fills of the shapes over the cells of a sheet: `xdr:sp` and `draw:custom-shape` say them with
 //! the same words as those of a slide.
-use super::dom::{self, El, Xml};
+use super::dom::{self, Xml};
 use super::model::{Color, Gradient, Hatch, Rect};
-use super::{hatch, look, read_odp, read_pptx, write_odp, write_pptx};
+use super::{hatch, read_odp, read_pptx, write_odp, write_pptx};
 use ooxml::theme::Theme;
 use ooxml::xml::Node;
 use std::collections::BTreeMap;
@@ -87,20 +87,6 @@ pub(crate) fn to_odf(sp: &Node, theme: &Theme, b: &Rect, named: &mut BTreeMap<St
     let under = bg.map_or("false".into(), |c| format!("true\" draw:fill-color=\"{}", write_odp::hex(c.rgb)));
     let see = bg.filter(|c| c.alpha < 0.999).map_or(String::new(), |c| format!(" draw:opacity=\"{}%\"", (c.alpha * 100.).round()));
     Some(format!(" draw:fill=\"hatch\" draw:fill-hatch-name=\"{name}\" draw:fill-hatch-solid=\"{under}\"{see}"))
-}
-/// The shadow, the glow and the soft edges of an `spPr`.
-pub(crate) fn effects_to_odf(sp: &Node, theme: &Theme) -> String {
-    let Some(e) = sp.child("effectLst") else { return String::new() };
-    let radius = |k: &str| e.child(k).and_then(|n| n.num::<i64>("rad")).filter(|r| *r > 0).map(|r| r.min(36_000_000));
-    let glow = radius("glow").and_then(|r| Some((read_pptx::color(theme, e.child("glow")?, None)?, r)));
-    look::odf_style(&look::Look { shadow: look::shadow_of(sp, theme), glow, soft: radius("softEdge"), ..Default::default() }, false)
-}
-/// Those that go in an `a:effectLst`, which comes whole.
-pub(crate) fn effects_from_odf(prop: &Prop) -> String {
-    const SAID: [&str; 11] = ["draw:shadow", "draw:shadow-color", "draw:shadow-opacity", "draw:shadow-offset-x", "draw:shadow-offset-y", "loext:shadow-blur", "loext:glow-radius", "loext:glow-color", "loext:glow-transparency", "loext:softedge-radius", "loext:glow-text-radius"];
-    let said = SAID.map(|k| k.split_once(':').and_then(|k| prop(k.1)));
-    let l = look::from_odf(&El::new("draw:custom-shape"), |k| said[SAID.iter().position(|s| *s == k)?].as_deref());
-    look::pptx_effects(&look::Look { shadow: l.shadow, glow: l.glow, soft: l.soft, ..Default::default() })
 }
 /// One with a name as [`from_odf`] reads it: the sheets are read without prefixes.
 pub(crate) fn written(n: &Node) -> String {

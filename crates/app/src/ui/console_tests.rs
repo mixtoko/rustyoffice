@@ -64,6 +64,39 @@ fn the_laser_follows_the_pointer_over_the_slide() {
     b.app.show_window_move(3., 300.);
     assert!(b.app.show.as_ref().unwrap().now().1.0 < 0.);
 }
+/// Ctrl and the button held are the laser pointer while they last, from the console and on the show.
+#[test]
+fn the_pointer_held_with_ctrl() {
+    let mut b = console();
+    let ctrl = Mods { ctrl: true, ..Mods::default() };
+    let laser = |b: &mut Bench| {
+        let mut px = vec![0; 800 * 600];
+        b.app.paint_separate(&mut px, 800, 600, 1.);
+        px.iter().any(|c| c & 0xFFFFFF == super::super::slides::LASER)
+    };
+    let (x, y) = at(&mut b, 480., 270.);
+    assert!(!laser(&mut b));
+    b.app.press(x, y, ctrl, 1);
+    assert!(laser(&mut b) && b.app.show.as_ref().unwrap().i == 0, "it points, and the show does not go on");
+    let (x, y) = at(&mut b, 600., 270.);
+    assert!(b.app.show_window_move(x, y).0);
+    let m = b.app.show.as_ref().unwrap().now().1;
+    assert!((m.0 - 500.).abs() < 1. && (m.1 - 300.).abs() < 1., "{m:?}");
+    b.app.release(x, y);
+    assert!(!laser(&mut b));
+    // On the screen of the show.
+    b.app.click_separate(300., 200., false, true);
+    assert!(b.app.move_separate(320., 210.) && laser(&mut b) && b.app.cursor_hidden());
+    b.app.release_separate();
+    assert!(!laser(&mut b) && b.app.show.as_ref().unwrap().i == 0);
+    // Without Ctrl it is a click, and with the pen it draws.
+    b.app.press(x, y, Mods::default(), 1);
+    b.app.release(x, y);
+    assert_eq!(b.app.show.as_ref().unwrap().i, 1);
+    b.app.show_key(Key::Char('p'), ctrl);
+    b.app.press(x, y, ctrl, 1);
+    assert!(!laser(&mut b) && b.app.show.as_ref().unwrap().extra.ink.busy());
+}
 #[test]
 fn notes_begin_at_their_first_line_on_each_slide() {
     let mut b = console();

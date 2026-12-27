@@ -1274,3 +1274,102 @@ fn a_function_that_does_not_exist() {
     while e.undo(&mut l, false).is_some() {}
     assert_eq!(ve(&l, 0, "B1"), "");
 }
+/// Around one there is the other value, as in Excel, and it goes on when what it reads changes.
+#[test]
+fn a_function_that_does_not_exist_inside_another() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "3"), ("B1", "=SI.ERROR(NOEXISTE(1);\"x\")"), ("C1", "=SI.ERROR(NOEXISTE(1);A1)"), ("D1", "=ESERROR(NOEXISTE(A1))"), ("E1", "=SI(A1>2;A1;NOEXISTE(1))")]);
+    assert_eq!(["B1", "C1", "D1", "E1"].map(|p| ve(&l, 0, p)), ["x", "3", "VERDADERO", "3"]);
+    put(&mut e, &mut l, &[("A1", "7")]);
+    assert_eq!(ve(&l, 0, "C1"), "7");
+    let again = saved(&mut e, &l);
+    assert_eq!(all(&again), all(&l));
+}
+/// The ones of a circle show 0, and not their text; who reads them is calculated with that.
+#[test]
+fn a_circular_formula_shows_a_zero() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "=A1+1"), ("B1", "100"), ("C1", "=SUMA(A1:B1)"), ("D1", "=C1*2"), ("A2", "=B2+1"), ("B2", "=A2*2+B1"), ("C2", "=SUMA(A1:B2)"), ("D2", "=SI.ERROR(C2/A2;\"x\")")]);
+    let shown = |l: &Workbook| ["A1", "C1", "D1", "A2", "B2", "C2", "D2"].map(|p| ve(l, 0, p));
+    assert_eq!(shown(&l), ["0", "100", "200", "0", "0", "100", "x"]);
+    assert_eq!([(0, 0), (0, 2), (0, 3), (1, 0), (1, 1), (1, 2)].map(|p| l.is_circular(0, p.0, p.1)), [true, false, false, true, true, false]);
+    // The same when all is calculated at once, on opening and when only one that reads it changes.
+    e.recalculate_all(&mut l).unwrap();
+    assert_eq!(shown(&l), ["0", "100", "200", "0", "0", "100", "x"]);
+    let mut again = saved(&mut e, &l);
+    assert_eq!(all(&again), all(&l));
+    assert!(again.sheets[0].warnings.iter().any(|w| w == "3 fórmulas que dependen de sí mismas: muestran 0"), "{:?}", again.sheets[0].warnings);
+    let mut e2 = Editor::new(e.bytes(&l).unwrap(), false).unwrap();
+    put(&mut e2, &mut again, &[("B1", "50")]);
+    assert_eq!(shown(&again), ["0", "50", "100", "0", "0", "50", "x"]);
+    // A circle closed later, and broken.
+    put(&mut e, &mut l, &[("B1", "=D1")]);
+    assert_eq!(["B1", "C1", "D1", "C2"].map(|p| ve(&l, 0, p)), ["0", "0", "0", "0"]);
+    put(&mut e, &mut l, &[("B1", "5"), ("A1", "1"), ("A2", "1")]);
+    assert_eq!(shown(&l), ["1", "6", "12", "1", "7", "14", "14"]);
+    while e.undo(&mut l, false).is_some() {}
+    assert_eq!(ve(&l, 0, "C1"), "");
+}
+/// Many formulas down a column that read one in a circle, as they are calculated at once.
+#[test]
+fn many_that_read_a_circle() {
+    let (mut l, mut e) = empty();
+    let v = (0..3000u32).flat_map(|f| [(f, 1, f.to_string()), (f, 2, format!("=B{}+$A$1", f + 1))]);
+    e.write(&mut l, 0, v.collect()).unwrap();
+    put(&mut e, &mut l, &[("A1", "=A1+1")]);
+    assert_eq!(["A1", "C1", "C3000"].map(|p| ve(&l, 0, p)), ["0", "0", "2999"]);
+    e.recalculate_all(&mut l).unwrap();
+    assert_eq!(["A1", "C1", "C3000"].map(|p| ve(&l, 0, p)), ["0", "0", "2999"]);
+}
+/// A result that a file had for a function of another program is not lost because somebody types another one.
+#[test]
+fn a_function_of_another_program_keeps_its_result() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "4"), ("B1", "7"), ("C1", "8")]);
+    let mut p = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let mut x = String::from_utf8(p.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    for (c, f) in [("B1", "BDP(A1)"), ("C1", "SUM(BDP(A1),1)")] {
+        let was = x.find(&format!("<c r=\"{c}\"")).map(|i| x[i..i + x[i..].find("</c>").unwrap() + 4].to_string()).unwrap();
+        x = x.replace(&was, &was.replace("<v>", &format!("<f>{f}</f><v>")));
+    }
+    p.set("xl/worksheets/sheet1.xml", x.into_bytes());
+    let b = p.write().unwrap();
+    for typed in [false, true] {
+        let (mut l, mut e) = open(&b);
+        assert_eq!(["B1", "C1"].map(|p| ve(&l, 0, p)), ["7", "8"]);
+        if typed {
+            put(&mut e, &mut l, &[("D1", "=BDP(1)"), ("E1", "=NOEXISTE(1)"), ("F1", "=SI.ERROR(NOEXISTE(1);\"x\")")]);
+            assert_eq!(["B1", "C1", "D1", "E1", "F1"].map(|p| ve(&l, 0, p)), ["7", "8", "#¿NOMBRE?", "#¿NOMBRE?", "x"]);
+        }
+        let mut seen = vec![];
+        e.recalculate(&mut l).unwrap();
+        seen.push(["B1", "C1"].map(|p| ve(&l, 0, p)));
+        e.recalculate_all(&mut l).unwrap();
+        seen.push(["B1", "C1"].map(|p| ve(&l, 0, p)));
+        put(&mut e, &mut l, &[("A1", "5")]);
+        seen.push(["B1", "C1"].map(|p| ve(&l, 0, p)));
+        assert!(seen.iter().flatten().all(|t| t == "7" || t == "8" || t.starts_with('=')), "{seen:?}");
+    }
+}
+/// What a file had in one is not lost when something that it does not read changes.
+#[test]
+fn a_circular_formula_of_a_file_keeps_its_result() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "4"), ("B1", "=C1+A1"), ("C1", "7")]);
+    // Written by a program that repeats them, with their last results.
+    let mut p = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let x = String::from_utf8(p.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    let was = x.find("<c r=\"C1\"").map(|i| x[i..i + x[i..].find("</c>").unwrap() + 4].to_string()).unwrap();
+    p.set("xl/worksheets/sheet1.xml", x.replace(&was, "<c r=\"C1\"><f>B1-A1</f><v>7</v></c>").into_bytes());
+    let (mut l, mut e) = open(&p.write().unwrap());
+    assert_eq!(["B1", "C1"].map(|p| ve(&l, 0, p)), ["11", "7"]);
+    put(&mut e, &mut l, &[("A2", "5")]);
+    assert_eq!(["B1", "C1"].map(|p| ve(&l, 0, p)), ["11", "7"]);
+    let again = saved(&mut e, &l);
+    assert_eq!(["B1", "C1"].map(|p| ve(&again, 0, p)), ["11", "7"]);
+    // Asked for again, they have none until the change is undone.
+    put(&mut e, &mut l, &[("A1", "5")]);
+    assert_eq!(["B1", "C1"].map(|p| ve(&l, 0, p)), ["0", "0"]);
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(["A1", "B1", "C1"].map(|p| ve(&l, 0, p)), ["4", "11", "7"]);
+}

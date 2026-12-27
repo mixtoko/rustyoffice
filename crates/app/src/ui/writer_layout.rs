@@ -184,6 +184,8 @@ pub(super) enum Am {
     LineNumbering,
     ParagraphLineNumbers,
     Thesaurus,
+    /// One of those in the menu of the right button.
+    Synonym(u8),
     PictureWatermark,
     // Alphabetical index: an entry, or the index.
     IndexEntry,
@@ -272,6 +274,8 @@ pub(super) struct WriterLayout {
     check: Option<check_ui::Panel>,
     redaction: redact_ui::State,
     pub(super) dialog: Option<dialog::Dialog>,
+    /// What the menu of the right button offers for a word, and where it is.
+    synonyms: Option<(document::edit::Selection, Vec<String>)>,
     object: Option<objects::Selected>,
     /// Whether an object can be turned: its tab, the version of the document, the object and the answer.
     turns: Option<((u64, u64, u32), bool)>,
@@ -485,7 +489,7 @@ impl App {
             Am::Direction(rtl) => self.paragraph_direction(rtl),
             Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
             Am::TableFormula | Am::UpdateFormulas | Am::TableNumbers | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
-            Am::DropCap | Am::Ruby | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),
+            Am::DropCap | Am::Ruby | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::Synonym(_) | Am::PictureWatermark => self.typography_order(a),
             _ => self.object_cmd(a),
         }
         None
