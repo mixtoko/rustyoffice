@@ -897,7 +897,8 @@ impl App {
     }
     /// Anything to ask about before quitting.
     pub fn unsaved(&self) -> bool {
-        self.has_recorded() || self.any_printing() || self.tabs.iter().any(|p| p.is_open() || p.is_modified() || self.unaccepted(p.id).is_some() || self.written_in_place(p.id).is_some())
+        // The workbook that knows whether it is saved may be in another thread.
+        self.has_recorded() || self.any_printing() || self.tabs.iter().any(|p| self.is_apart(p.id)) || self.tabs.iter().any(|p| p.is_open() || p.is_modified() || self.unaccepted(p.id).is_some() || self.written_in_place(p.id).is_some())
     }
     /// Quits if nothing is left unsaved or half printed here; if something is, shows it and asks.
     pub fn quit(&mut self) -> Option<WindowCommand> {

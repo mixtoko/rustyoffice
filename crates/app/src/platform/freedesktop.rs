@@ -42,6 +42,41 @@ pub fn at_start() {
     #[cfg(all(target_os = "linux", target_env = "gnu", target_pointer_width = "64"))]
     relocations::let_go();
 }
+/// When the X server goes away its library ends the program at once. Told not to, it is
+/// ended as the session would, with copies of what is not saved: see `told_to_end`. Old versions of the library
+/// cannot be told, and go on as they were.
+pub fn outlive_x11(e: &ActiveEventLoop) {
+    type Broken = unsafe extern "C" fn(*mut libc::c_void) -> libc::c_int;
+    type Exit = unsafe extern "C" fn(*mut libc::c_void, *mut libc::c_void);
+    static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    unsafe extern "C" fn broken(_: *mut libc::c_void) -> libc::c_int {
+        0
+    }
+    unsafe extern "C" fn stay(_: *mut libc::c_void, _: *mut libc::c_void) {
+        // It is called again for whatever is still asked of the server; and when the session closes, the program
+        // may be ending already: another signal would leave it no time.
+        if !TOLD.swap(true, std::sync::atomic::Ordering::Relaxed) && !super::unix::is_ending() {
+            // SAFETY: a signal for this process.
+            unsafe { libc::kill(libc::getpid(), libc::SIGTERM) };
+        }
+    }
+    let Ok(RawDisplayHandle::Xlib(h)) = e.display_handle().map(|h| h.as_raw()) else { return };
+    let Some(d) = h.display else { return };
+    // SAFETY: the library is the one already loaded, both functions have had those types since they exist, and
+    // the connection is open. What they call neither unwinds nor touches the connection.
+    unsafe {
+        let lib = libc::dlopen(c"libX11.so.6".as_ptr(), libc::RTLD_NOW | libc::RTLD_NOLOAD);
+        if lib.is_null() {
+            return;
+        }
+        let (on_exit, on_error) = (libc::dlsym(lib, c"XSetIOErrorExitHandler".as_ptr()), libc::dlsym(lib, c"XSetIOErrorHandler".as_ptr()));
+        if !on_exit.is_null() && !on_error.is_null() {
+            std::mem::transmute::<*mut libc::c_void, unsafe extern "C" fn(*mut libc::c_void, Exit, *mut libc::c_void)>(on_exit)(d.as_ptr(), stay, std::ptr::null_mut());
+            // The usual one ends the program before it gets there.
+            std::mem::transmute::<*mut libc::c_void, unsafe extern "C" fn(Broken) -> Option<Broken>>(on_error)(broken);
+        }
+    }
+}
 /// Before the process ends. Inside an AppImage the files live in a mount that disappears
 /// when the first process ends: the windows it opened must end first.
 pub fn at_exit() {

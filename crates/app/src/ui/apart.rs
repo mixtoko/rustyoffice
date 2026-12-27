@@ -256,6 +256,14 @@ impl App {
             self.come_back(r);
         }
     }
+    /// The same when the program ends without asking: it does not wait for ever.
+    pub(super) fn leave_apart_soon(&mut self, max: Duration) {
+        let Some(j) = &self.apart.job else { return };
+        j.stop.store(true, Relaxed);
+        if let Ok(r) = j.back.recv_timeout(max) {
+            self.come_back(Some(r));
+        }
+    }
     fn come_back(&mut self, r: Option<Back>) -> Went {
         let Some(job) = self.apart.job.take() else { return Went::Failed };
         // Its dialog gives way to the one it was asked from.
