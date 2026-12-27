@@ -192,7 +192,7 @@ const HOME_WRITER: &[Set] = &[
         keep: 5,
         corner: None,
         items: &[
-            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(PASTE_PICTURE_AS), on(PASTE_SHEET_AS), Bar, on(letter(Le::PasteLook))]),
+            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(Action::Shared(Cmd::PasteSpecial(Special::Ask))), on(PASTE_PICTURE_AS), on(PASTE_SHEET_AS), Bar, on(letter(Le::PasteLook))]),
             Small(ic::CUT, "", Action::Cut),
             Small(ic::COPY, "", Action::Copy),
             Small(ic::BRUSH, "", letter(Le::Brush)),
@@ -341,6 +341,7 @@ const HOME_CALC: &[Set] = &[
     },
 ];
 
+const CHART_LINKS: Action = Action::Shared(Cmd::ChartLinks(LinkOp::List));
 const PASTE_SLIDES: Item = Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(deck(DeckCmd::PasteSpecial)), on(PASTE_SHEET_AS), on(letter(Le::PasteLook)), Bar, on(obj(OpO::DuplicateDialog)), on(im(Im::DeleteShapes))]);
 const CLIPBOARD_SLIDES: Set = Set {
     name: "Portapapeles",
@@ -512,6 +513,7 @@ const CORRECT: Item = Small(ic::FLASH, "Autocorrección", spell(Oo::Autocorrect)
 const CORRECT_SETUP: Item = Small(ic::FLASH_SETUP, "Opciones", spell(Oo::AutocorrectOptions));
 const TYPING: Item = Small(ic::WAVY, "", spell(Oo::Activate));
 /// Pictures, wherever they are.
+const CUTS_OUT: Item = Big(ic::CUT_OUT, "Quitar el fondo", Action::Shared(Cmd::CutOut));
 const RECOLORS: Item = Small(ic::RECOLOR, "", Action::Shared(Cmd::Recolor));
 const FILTERS: Item = Big(ic::EFFECTS, "Efectos de la imagen", Action::Shared(Cmd::Filter));
 const MAP: Item = Small(ic::IMAGE_MAP, "", Action::Shared(Cmd::ImageMap));
@@ -526,7 +528,7 @@ const INSERT_IN_WRITER: &[Set] = &[
     set("Páginas", ic::PAGE, 2, &[SmallBoth(ic::COVER, "", wt(Wt::Cover), &[on(wt(Wt::Cover)), on(wt(Wt::RemoveCover))]), Small(ic::BLANK, "", wt(Wt::BlankPage)), Small(ic::BREAK, "", Action::PageBreak)]),
     set("Tablas", ic::TABLE, 9, &[NEW_TABLE]),
     set("Ilustraciones", ic::PICTURE, 8, &[Big(ic::PICTURE, "", Action::Image), Big(ic::SHAPES, "Formas", wl(Am::ShapesMenu)), Small(ic::CHART, "", opens(Open::NewChart)), SMALL_DIAGRAM, SMALL_QR]),
-    set("Vínculos", ic::LINK, 5, &[Small(ic::LINK, "", wr(Wr::Link)), Small(ic::BOOKMARK, "Marcador", wr(Wr::Bookmarks)), Small(ic::REFER, "Referencia cruzada", wl(Am::Reference))]),
+    set("Vínculos", ic::LINK, 5, &[Small(ic::LINK, "", wr(Wr::Link)), Small(ic::BOOKMARK, "Marcador", wr(Wr::Bookmarks)), Small(ic::REFER, "Referencia cruzada", wl(Am::Reference)), Small(ic::UPDATE, "Gráficos vinculados…", CHART_LINKS)]),
     set("Comentarios", ic::COMMENT, 4, &[Big(ic::COMMENT, "", wr(Wr::Comment))]),
     set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "Encabezado", part(Part::Edge(false))), Small(ic::FOOTER, "Pie de página", part(Part::Edge(true))), SmallBoth(ic::PAGE_NUMBER, "Número de página", part(Part::PageNumberHere), PAGE_NUMBERS)]),
     set(
@@ -681,7 +683,7 @@ const PLACED_WRITER: Set = set(
 );
 const SAID_WRITER: Set = set("Accesibilidad", ic::ALT_TEXT, 2, &[Small(ic::ALT_TEXT, "Texto alternativo…", wl(Am::AltText)), Small(ic::CAPTION, "Insertar leyenda…", wl(Am::Legend)), Small(ic::LINK, "Hipervínculo…", wl(Am::ObjectLink))]);
 const PICTURE_WRITER: &[Set] = &[
-    set("Ajustar", ic::EFFECTS, 6, &[Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Reemplazar imagen…", wt(Wt::ReplacePicture)), Small(ic::SAVE_PICTURE, "Guardar imagen…", wt(Wt::SavePicture))]),
+    set("Ajustar", ic::EFFECTS, 6, &[CUTS_OUT, Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Reemplazar imagen…", wt(Wt::ReplacePicture)), Small(ic::SAVE_PICTURE, "Guardar imagen…", wt(Wt::SavePicture))]),
     SAID_WRITER,
     PLACED_WRITER,
     set("Tamaño", ic::CROP, 5, &[Big(ic::CROP, "Recortar", wl(Am::Crop)), Small(ic::CROP, "Recortar en %…", wl(Am::CropNumbers)), Small(ic::SIZE, "Tamaño…", wl(Am::Size)), Small(ic::FRAME, "Borde…", wl(Am::Border)), MAP]),
@@ -858,7 +860,7 @@ const PLACED_CALC: Set = set(
 );
 const SAID_CALC: Set = set("Accesibilidad", ic::ALT_TEXT, 2, &[Big(ic::ALT_TEXT, "Texto alternativo…", wl(Am::Check(CheckOp::Describe)))]);
 const PICTURE_CALC: &[Set] = &[
-    set("Ajustar", ic::EFFECTS, 6, &[Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Reemplazar imagen…", opens(Open::ReplacePicture))]),
+    set("Ajustar", ic::EFFECTS, 6, &[CUTS_OUT, Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Reemplazar imagen…", opens(Open::ReplacePicture))]),
     SAID_CALC,
     PLACED_CALC,
     EVERYTHING,
@@ -870,8 +872,8 @@ const DIAGRAM_CALC: &[Set] = &[EDIT_DIAGRAM, SAID_CALC, PLACED_CALC, EVERYTHING]
 
 // ---------- Impress ----------
 
-const LINKS_IMPRESS: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), BigList(ic::ZOOM, "Zoom", &[on(deck(DeckCmd::SummaryZoom)), on(deck(DeckCmd::SectionZoom)), on(deck(DeckCmd::Zoom)), Bar, on(deck(DeckCmd::RenewZooms))])]);
-const LINKS_SLIDES: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction))]);
+const LINKS_IMPRESS: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Big(ic::UPDATE, "Gráficos vinculados…", CHART_LINKS), BigList(ic::ZOOM, "Zoom", &[on(deck(DeckCmd::SummaryZoom)), on(deck(DeckCmd::SectionZoom)), on(deck(DeckCmd::Zoom)), Bar, on(deck(DeckCmd::RenewZooms))])]);
+const LINKS_SLIDES: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Big(ic::UPDATE, "Gráficos vinculados…", CHART_LINKS)]);
 const COMMENTS_SLIDES: Set = set("Comentarios", ic::COMMENT, 4, &[Big(ic::COMMENT, "Nuevo comentario", obj(OpO::NewComment)), Big(ic::COMMENTS, "Comentarios", obj(OpO::Comments))]);
 const TEXT_SLIDES_REST: [Item; 4] = [Small(ic::HEADER, "Encabezado y pie", master(OpP::Footer)), ART, OBJECT_LIST, Small(ic::FIELD, "", deck(DeckCmd::FieldMenu))];
 const SYMBOLS: Set = set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), FIELD_SIGNS]);
@@ -990,7 +992,7 @@ const PLACED_SLIDES: Set = cornered(
 );
 const PICTURE_SLIDES: &[Set] = &[
     set("Estilos de imagen", ic::PICTURE, 7, &[Quick(true), Small(ic::DASHES, "Borde de la imagen", dr(DrawCmd::LineDialog)), Small(ic::EFFECTS, "Sombra y efectos", obj(OpO::Format(3)))]),
-    set("Ajustar", ic::EFFECTS, 6, &[Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Cambiar imagen…", deck(DeckCmd::ChangePicture)), MAP]),
+    set("Ajustar", ic::EFFECTS, 6, &[CUTS_OUT, Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Cambiar imagen…", deck(DeckCmd::ChangePicture)), MAP]),
     set("Tamaño", ic::CROP, 5, &[Big(ic::CROP, "", obj(OpO::Crop)), Small(ic::CHANGE_SHAPE, "Recortar a una forma…", thing(ObjectCmd::ChangeShape)), Small(ic::MEDIA, "Reproducción", show(OpX::MediaOptions)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction))]),
     PLACED_SLIDES,
     EVERYTHING,

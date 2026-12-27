@@ -2,6 +2,8 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	eguneratu estekak;editatu fitxategietarako estekak
+Shared(CutOut)	atzeko planoa kendu; silueta moztu; atzeko plano gardena; ezabatu atzeko planoa
 Letters(Brush)	formatu-pintzela; klonatu formatua
 PasteValues	itsatsi balioak; irauli; itsatsi formaturik gabe
 Print	inprimatzeko aurrebista; inprimagailua; inprimatu hautapena; inprimatu bi aldeetan
@@ -164,7 +166,6 @@ WriterLayout(TextToTable)	bihurtu testua taula
 WriterLayout(WrapMenu)	doitu testua; testuaren aurrean; testuaren atzean
 StylesMenu	estiloen galeria; 1. izenburua
 Letters(Caps)	aldatu maiuskulak eta minuskulak
-PasteValues	itsatsi berezia
 Dialog(Open(Envelope))	gutun-azalak
 WriterLayout(UpdateAll)	eguneratu eremua; eguneratu eremuak
 Ribbon(Part(Paper))	orriaren tamaina; paperaren tamaina
@@ -197,7 +198,7 @@ Impress(Master(Colors))	aldaerak; gaiaren koloreak; gaiaren letra-tipoak
 Impress(Extra(Obj(Object(Pane))))	hautapen-panela; nabigatzailea; ezkutatu objektua
 Impress(Extra(Obj(Object(Properties))))	formaren formatua; formaren efektuak; itzala; isla; distira; ordezko testua; altuera eta zabalera
 Impress(Extra(Obj(Object(Style))))	forma-estiloak; estilo bizkorrak
-Shared(Recolor)	kendu atzeko planoa; ezarri kolore gardena
+Shared(Recolor)	ezarri kolore gardena
 Shared(File(Lighter))	konprimatu irudiak; txikitu fitxategia
 Impress(Extra(Obj(Deck(Import))))	berrerabili diapositibak; txertatu diapositibak fitxategitik; batu aurkezpenak
 Impress(Extra(Obj(ClickAction)))	ekintza-botoiak; interakzioa; diapositiba baterako esteka
@@ -269,7 +270,7 @@ Impress(Master(Colors))	aldaerak; gaiaren koloreak; gaiaren letra-tipoak
 Impress(Extra(Obj(Object(Pane))))	hautapen-panela; nabigatzailea; ezkutatu objektua
 Impress(Extra(Obj(Object(Properties))))	formaren formatua; formaren efektuak; itzala; isla; distira; ordezko testua; altuera eta zabalera
 Impress(Extra(Obj(Object(Style))))	forma-estiloak; estilo bizkorrak
-Shared(Recolor)	kendu atzeko planoa; ezarri kolore gardena
+Shared(Recolor)	ezarri kolore gardena
 Shared(File(Lighter))	konprimatu irudiak; txikitu fitxategia
 Impress(Extra(Obj(ClickAction)))	ekintza-botoiak; interakzioa; diapositiba baterako esteka
 Impress(Extra(InsertMedia))	txertatu bideoa; txertatu musika; soinua; filma; jarri musika; atzeko musika

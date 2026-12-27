@@ -2,6 +2,8 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	update links;edit links to files;external links
+Shared(CutOut)	background removal; cut out the object; make background transparent; erase background; remove the background of a photo
 Letters(Brush)	format painter; paintbrush; clone formatting
 PasteValues	paste values; paste without formatting; transpose; paste options; paste unformatted text
 Print	print preview; printer; print layout preview; page preview; print selection; print on both sides
@@ -220,7 +222,6 @@ TableCells(false, true)	delete rows
 TableCells(true, true)	delete columns
 ~Más formas…	shapes; insert shapes
 Equation	equation; math; insert equation; square root
-PasteValues	paste special
 Writer(Decide(true))	accept change; accept changes
 Writer(Decide(false))	reject change; reject changes
 RemoveTable	remove table
@@ -255,7 +256,7 @@ WriterLayout(CellsMenu)	text direction; align top left; cell alignment
 WriterLayout(Tool(Cover))	title page
 ~Quitar formato	clear direct formatting; reset formatting
 WriterLayout(Draw(0))	frame; text frame
-Shared(Recolor)	remove background; set transparent color
+Shared(Recolor)	set transparent color
 WriterLayout(Effects)	picture styles; picture effects
 Print	printer setup; printer settings
 Password(SaveAs)	remove password
@@ -280,7 +281,7 @@ Impress(Master(Colors))	variants; theme colors; theme fonts
 Impress(Extra(Obj(Object(Pane))))	selection pane; navigator; hide object; navigation pane; select objects
 Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; reflection; glow; alt text; height and width; text direction; autofit text; shrink text on overflow; vertical text box
 Impress(Extra(Obj(Object(Style))))	shape styles; quick styles; style gallery
-Shared(Recolor)	remove background; set transparent color; transparent background; artistic effects; corrections
+Shared(Recolor)	set transparent color; artistic effects; corrections
 Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
 Impress(Extra(Obj(Deck(Import))))	reuse slides; insert slides from file; merge presentations
 Impress(Extra(Obj(ClickAction)))	action buttons; interaction; link to a slide; run a program
@@ -371,7 +372,7 @@ Impress(Master(Colors))	variants; theme colors; theme fonts
 Impress(Extra(Obj(Object(Pane))))	selection pane; navigator; hide object; navigation pane
 Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; reflection; glow; alt text; height and width; text direction; fit text to frame; vertical text box
 Impress(Extra(Obj(Object(Style))))	shape styles; quick styles; style gallery
-Shared(Recolor)	remove background; set transparent color; transparent background
+Shared(Recolor)	set transparent color
 Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
 Impress(Extra(Obj(ClickAction)))	action buttons; interaction; link to a slide; run a program
 Impress(Extra(InsertMedia))	insert video; insert music; sound; movie; add music; background music

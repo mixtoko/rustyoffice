@@ -6327,6 +6327,23 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Os dicionarios de LibreOffice que se instalan en «Idiomas e dicionarios» traen tamén os sinónimos da súa lingua.
 Más sinónimos…	Máis sinónimos…
 No existe la carpeta {}	Non existe o cartafol {}
+Quitar el fondo	Retirar o fondo
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	Así queda. Se algo non está ben, escolle un pincel e píntao por riba.
+Buscando lo que hay delante…	Buscando o que hai diante…
+Deshacer el trazo	Desfacer o trazo
+Empezar de nuevo	Comezar de novo
+La imagen es demasiado grande para quitarle el fondo	A imaxe é grande de máis para retirarlle o fondo
+Lo que se quita no se guarda: solo vuelve con Deshacer.	O que se retira non se garda: só volve con Desfacer.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	O que se retira, e tamén o que está recortado, non se garda: só volve con Desfacer.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	O que se vai retirar está tinguido. Se algo non está ben, escolle un pincel e píntao por riba.
+No queda nada: pinta encima de lo que se conserva.	Non queda nada: pinta por riba do que se conserva.
+No se ha podido leer la imagen	Non se puido ler a imaxe
+No se quita nada: pinta encima de lo que sobra.	Non se retira nada: pinta por riba do que sobra.
+Pincel	Pincel
+Quitando el fondo…	Retirando o fondo…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	Gardarase con {0} × {1} puntos, os que se ven no seu tamaño. Agora ten {2} × {3}.
+Ver cómo queda	Ver como queda
+Quitar el fondo…	Retirar o fondo…
 Un gráfico dinámico no puede ir a otra hoja	Unha gráfica dinámica non pode ir a outra folla
 Resaltar la fila y la columna	Resaltar a fila e a columna
 Ajustar la tabla a la página	Axustar a táboa á páxina
@@ -6351,6 +6368,33 @@ Como imagen	Como imaxe
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notas convertidas: {}. Quedan como estaban, por algo que non se pode levar: {}
 Ocultar el blanco entre páginas	Agochar o branco entre páxinas
 Se oculta cuando las páginas se ven una debajo de otra	Agóchase cando as páxinas se ven unha debaixo doutra
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Cámbiaos alí e actualiza a ligazón. Para escribilos aquí, rómpea antes: botón dereito na gráfica.
+Los datos están en otro libro: «{}»	Os datos están noutro libro: «{}»
+Gráfico con una copia de sus datos	Gráfica cunha copia dos seus datos
+Gráfico vinculado a su libro	Gráfica ligada ao seu libro
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Garda antes o libro da gráfica e volve copiala: a ligazón leva ao seu ficheiro
+Gráficos vinculados a otros libros…	Gráficas ligadas a outros libros…
+Gráficos vinculados…	Gráficas ligadas…
+1 gráfico	1 gráfica
+1 gráfico actualizado	1 gráfica actualizada
+1 gráfico con sus datos dentro	1 gráfica cos seus datos dentro
+Actualizar el vínculo…	Actualizar a ligazón…
+El gráfico no dice de qué celdas son sus datos	A gráfica non di de que celas son os seus datos
+El gráfico pide demasiadas celdas	A gráfica pide demasiadas celas
+El gráfico tiene ahora sus datos dentro	A gráfica ten agora os seus datos dentro
+Elige antes un gráfico vinculado a otro libro	Escolle antes unha gráfica ligada a outro libro
+Este documento no tiene gráficos vinculados.	Este documento non ten gráficas ligadas.
+Gráficos vinculados a otros libros	Gráficas ligadas a outros libros
+Ninguno de esos libros se puede leer: se queda lo que hay	Ningún deses libros se pode ler: queda o que hai
+No se puede vincular a ese archivo: tiene que estar en este equipo	Non se pode ligar a ese ficheiro: ten que estar neste equipo
+Se queda lo que hay.	Queda o que hai.
+Se van a leer estos archivos de tu equipo:	Vanse ler estes ficheiros do teu equipo:
+{} gráficos	{} gráficas
+{} gráficos actualizados	{} gráficas actualizadas
+{} gráficos con sus datos dentro	{} gráficas cos seus datos dentro
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Libros que non caben na lista: {}. Para velos, escolle antes unha das súas gráficas.
+Siguen vinculados: {}. Sus datos no caben de una vez	Seguen ligadas: {}. Os seus datos non caben dunha vez
+Son demasiados datos para actualizarlos de una vez	Son demasiados datos para actualizalos dunha vez
 Quitar las filas vacías	Retirar as filas baleiras
 Quitar los espacios sobrantes	Retirar os espazos sobrantes
 Celdas con espacios de más arregladas: {}	Celas con espazos de máis arranxadas: {}

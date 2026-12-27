@@ -104,8 +104,8 @@ Tema claro	Jasny motyw
 Tema oscuro	Ciemny motyw
 Toda la hoja	Cały arkusz
 Todo	Wszystko
-Ver con LibreOffice	Otwórz w LibreOffice
-Ver con LibreOffice: {}	Otwórz w LibreOffice: {}
+Ver con LibreOffice	Zobacz w LibreOffice
+Ver con LibreOffice: {}	Zobacz w LibreOffice: {}
 la fuente {} no está instalada: se usa {}	czcionka {} nie jest zainstalowana: używana jest {}
 y {} más	i jeszcze {}
 {} de {}	{} z {}
@@ -6327,6 +6327,23 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Słowniki LibreOffice instalowane w „Języki i słowniki” zawierają też synonimy swojego języka.
 Más sinónimos…	Więcej synonimów…
 No existe la carpeta {}	Folder {} nie istnieje
+Quitar el fondo	Usuń tło
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	Tak to będzie wyglądać. Jeśli coś jest nie tak, wybierz pędzel i zamaluj to miejsce.
+Buscando lo que hay delante…	Szukanie tego, co jest na pierwszym planie…
+Deshacer el trazo	Cofnij pociągnięcie
+Empezar de nuevo	Zacznij od nowa
+La imagen es demasiado grande para quitarle el fondo	Obraz jest za duży, aby usunąć z niego tło
+Lo que se quita no se guarda: solo vuelve con Deshacer.	To, co zostanie usunięte, nie jest zachowywane: przywraca je tylko Cofnij.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	To, co zostanie usunięte, także to, co przycięto, nie jest zachowywane: przywraca je tylko Cofnij.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	To, co zostanie usunięte, jest zabarwione. Jeśli coś jest nie tak, wybierz pędzel i zamaluj to miejsce.
+No queda nada: pinta encima de lo que se conserva.	Nic nie zostaje: zamaluj to, co ma pozostać.
+No se ha podido leer la imagen	Nie można odczytać obrazu
+No se quita nada: pinta encima de lo que sobra.	Nic nie jest usuwane: zamaluj to, co zbędne.
+Pincel	Pędzel
+Quitando el fondo…	Usuwanie tła…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	Obraz zostanie zapisany w rozmiarze {0} × {1} pikseli, tylu, ile widać przy jego wielkości. Teraz ma {2} × {3}.
+Ver cómo queda	Pokaż wynik
+Quitar el fondo…	Usuń tło…
 Un gráfico dinámico no puede ir a otra hoja	Wykres przestawny nie może trafić do innego arkusza
 Resaltar la fila y la columna	Wyróżnij wiersz i kolumnę
 Ajustar la tabla a la página	Dopasuj tabelę do strony
@@ -6351,6 +6368,33 @@ Como imagen	Jako obraz
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Przekonwertowane przypisy: {}. Pozostawione bez zmian z powodu czegoś, czego nie można przenieść: {}
 Ocultar el blanco entre páginas	Ukryj puste miejsce między stronami
 Se oculta cuando las páginas se ven una debajo de otra	Jest ukrywane, gdy strony są widoczne jedna pod drugą
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Zmień je tam i zaktualizuj łącze. Aby wpisać je tutaj, najpierw je przerwij: prawy przycisk na wykresie.
+Los datos están en otro libro: «{}»	Dane są w innym skoroszycie: „{}”
+Gráfico con una copia de sus datos	Wykres z kopią danych
+Gráfico vinculado a su libro	Wykres połączony ze swoim skoroszytem
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Najpierw zapisz skoroszyt wykresu i skopiuj go ponownie: łącze prowadzi do jego pliku
+Gráficos vinculados a otros libros…	Wykresy połączone ze skoroszytami…
+Gráficos vinculados…	Połączone wykresy…
+1 gráfico	1 wykres
+1 gráfico actualizado	Zaktualizowano 1 wykres
+1 gráfico con sus datos dentro	1 wykres z danymi w środku
+Actualizar el vínculo…	Aktualizuj łącze…
+El gráfico no dice de qué celdas son sus datos	Wykres nie podaje, z których komórek pochodzą jego dane
+El gráfico pide demasiadas celdas	Wykres wymaga zbyt wielu komórek
+El gráfico tiene ahora sus datos dentro	Wykres ma teraz swoje dane w środku
+Elige antes un gráfico vinculado a otro libro	Najpierw wybierz wykres połączony z innym skoroszytem
+Este documento no tiene gráficos vinculados.	Ten dokument nie ma połączonych wykresów.
+Gráficos vinculados a otros libros	Wykresy połączone ze skoroszytami
+Ninguno de esos libros se puede leer: se queda lo que hay	Żadnego z tych skoroszytów nie można odczytać: wszystko zostaje bez zmian
+No se puede vincular a ese archivo: tiene que estar en este equipo	Nie można połączyć z tym plikiem: musi być na tym komputerze
+Se queda lo que hay.	Wszystko zostaje bez zmian.
+Se van a leer estos archivos de tu equipo:	Zostaną odczytane te pliki z Twojego komputera:
+{} gráficos	Wykresy: {}
+{} gráficos actualizados	Zaktualizowane wykresy: {}
+{} gráficos con sus datos dentro	Wykresy z danymi w środku: {}
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Skoroszyty, które nie mieszczą się na liście: {}. Aby je zobaczyć, wybierz najpierw jeden z ich wykresów.
+Siguen vinculados: {}. Sus datos no caben de una vez	Nadal połączone: {}. Ich dane nie mieszczą się naraz
+Son demasiados datos para actualizarlos de una vez	To zbyt wiele danych, aby zaktualizować je naraz
 Quitar las filas vacías	Usuń puste wiersze
 Quitar los espacios sobrantes	Usuń zbędne spacje
 Celdas con espacios de más arregladas: {}	Poprawione komórki ze zbędnymi spacjami: {}

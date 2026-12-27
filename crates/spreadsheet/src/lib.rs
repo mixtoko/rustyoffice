@@ -39,6 +39,7 @@ pub mod labels;
 pub mod sparklines;
 pub mod validation;
 mod chart_caches;
+pub mod chart_link;
 mod chart_names;
 mod chart_place;
 pub use chart_place::ChartAt;
@@ -243,6 +244,10 @@ impl Range {
         let (a, b) = s.split_once(':').unwrap_or((s, s));
         let (a, b) = (cell_ref(a)?, cell_ref(b)?);
         Some(Range { f0: a.0.min(b.0), c0: a.1.min(b.1), f1: a.0.max(b.0), c1: a.1.max(b.1) })
+    }
+    /// How many it has.
+    pub fn cells(&self) -> u64 {
+        (self.f1 - self.f0 + 1) as u64 * (self.c1 - self.c0 + 1) as u64
     }
     /// `B2:C5`, or `B2` if it is a single cell.
     pub fn a1(&self) -> String {
@@ -1175,27 +1180,31 @@ fn levels((h, r): (usize, Range), (_, values): (usize, Range)) -> Option<Vec<(us
     Some(if down { (r.c0..=r.c1).rev().take(6).map(|c| (h, Range { c0: c, c1: c, ..r })).collect() } else { (r.f0..=r.f1).rev().take(6).map(|f| (h, Range { f0: f, f1: f, ..r })).collect() })
 }
 
+/// Cells of one reference of a chart that are read. One with more stays as it was.
+fn most_cells(g: &Chart) -> u64 {
+    if g.modern.is_some() { chart_caches::MOST_MODERN } else { 20_000 }
+}
 /// Where the sheets that some references name are; nothing for those that are not there.
 pub(crate) type SheetsSeen = std::collections::HashMap<String, Option<usize>>;
 impl Workbook {
     /// The chart with the values its cells have now.
     /// Some programs save charts without a copy of their data, and others an old one.
     pub fn refreshed_chart(&self, g: &Chart, sheet: usize) -> Chart {
-        let most = if g.modern.is_some() { chart_caches::MOST_MODERN } else { 20_000 };
+        self.refreshed_within(g, sheet, &chart_link::Room::endless())
+    }
+    /// The same while there is room for what is read. Without it the chart is only half done.
+    pub(crate) fn refreshed_within(&self, g: &Chart, sheet: usize, room: &chart_link::Room) -> Chart {
+        let most = most_cells(g);
         let place = |r: &Option<String>| {
             let r = r.as_deref()?;
-            let h = match r.rsplit_once('!') {
-                Some((n, _)) => self.sheet_index(&parse::sheet_name(&format!("{n}!")))?,
-                None => sheet,
-            };
+            let h = self.sheet_of(r, sheet).ok()?;
             let r = Range::read(r)?;
-            let n = (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64;
-            (n <= most).then_some((h, r))
+            (r.cells() <= most).then_some((h, r))
         };
         let cells = |(h, r): (usize, Range)| (r.f0..=r.f1).flat_map(move |f| (r.c0..=r.c1).map(move |c| (h, f, c))).collect::<Vec<_>>();
-        let read = |r: &Option<String>| place(r).map(cells);
+        let read = |r: &Option<String>| place(r).filter(|p| room.take(p.1.cells())).map(cells);
         let num = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.sheets[h].cell(f, c).and_then(|x| self.number(x)));
-        let txt = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.visible(&self.sheets[h], f, c)).collect::<Vec<_>>();
+        let txt = |v: Vec<(usize, u32, u32)>| v.into_iter().map_while(|(h, f, c)| Some(self.visible(&self.sheets[h], f, c)).filter(|t| room.take(t.len() as u64 / chart_link::LETTERS))).collect::<Vec<_>>();
         let mut g = g.clone();
         let how = g.x.time.how;
         let by_date = g.modern.is_none() && how != ooxml::chart::How::Texts;
@@ -1211,15 +1220,15 @@ impl Workbook {
             }
             if let Some(v) = place(&s.refs[1]).and_then(|c| levels(c, place(&s.refs[2])?)) {
                 s.dates.clear();
-                let mut v = v.into_iter().map(|c| txt(cells(c)));
+                let mut v = v.into_iter().map(|c| if room.take(c.1.cells()) { txt(cells(c)) } else { vec![] });
                 s.categories = v.next().unwrap_or_default();
                 s.levels = v.collect();
             } else if let Some(v) = read(&s.refs[1]) {
                 s.levels.clear();
-                if points || !s.xs.is_empty() {
+                if (points || !s.xs.is_empty()) && room.take(v.len() as u64) {
                     s.xs = num(v.clone()).enumerate().map(|(i, x)| x.unwrap_or(i as f64 + 1.)).collect();
                 }
-                (s.dates, s.date_format) = if by_date && !points { self.dates(&v, how, &s.dates) } else { Default::default() };
+                (s.dates, s.date_format) = if by_date && !points && room.take(v.len() as u64) { self.dates(&v, how, &s.dates) } else { Default::default() };
                 s.categories = txt(v);
             }
             if let Some(v) = read(&s.refs[2]) {
@@ -1233,7 +1242,7 @@ impl Workbook {
             }
         }
         if g.pivot.is_some() {
-            self.name_pivot_points(&mut g, sheet, false);
+            room.take(self.name_pivot_points(&mut g, sheet, false));
         }
         g
     }
@@ -1308,6 +1317,12 @@ impl Workbook {
             let code = self.sheets[h].cell(r.f0, r.c0).map(|c| self.styles.format(c.style).code().to_string())?;
             Some(((h, r.f0, r.c0), if code == "@" { "General".into() } else { code }))
         })
+    }
+    /// The sheet of a reference of a chart: `sheet` if it names none, and its name if it is not there.
+    fn sheet_of(&self, r: &str, sheet: usize) -> Result<usize, String> {
+        let Some((n, _)) = r.rsplit_once('!') else { return Ok(sheet) };
+        let n = parse::sheet_name(&format!("{n}!"));
+        self.sheet_index(&n).ok_or(n)
     }
     pub fn sheet_index(&self, n: &str) -> Option<usize> {
         self.sheets.iter().position(|h| h.name == n).or_else(|| {

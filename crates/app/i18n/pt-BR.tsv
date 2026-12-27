@@ -2452,6 +2452,19 @@ Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» tr
 Más sinónimos…	Mais sinônimos…
 No existe la carpeta {}	A pasta {} não existe
 Deshacer el último trazo (Ctrl+Z)	Desfazer o último traço (Ctrl+Z)
+Quitar el fondo	Remover o plano de fundo
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	É assim que vai ficar. Se algo não estiver certo, escolha um pincel e pinte por cima.
+Buscando lo que hay delante…	Procurando o que está na frente…
+Deshacer el trazo	Desfazer o traço
+La imagen es demasiado grande para quitarle el fondo	A imagem é grande demais para remover o plano de fundo
+Lo que se quita no se guarda: solo vuelve con Deshacer.	O que é removido não fica guardado: só volta com Desfazer.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	O que é removido, e também o que está cortado, não fica guardado: só volta com Desfazer.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	O que será removido está tingido. Se algo não estiver certo, escolha um pincel e pinte por cima.
+No queda nada: pinta encima de lo que se conserva.	Não sobra nada: pinte por cima do que será mantido.
+No se quita nada: pinta encima de lo que sobra.	Nada é removido: pinte por cima do que está sobrando.
+Quitando el fondo…	Removendo o plano de fundo…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	Será salva com {0} × {1} pixels, os que se veem no tamanho dela. Agora tem {2} × {3}.
+Quitar el fondo…	Remover o plano de fundo…
 Un gráfico dinámico no puede ir a otra hoja	Um gráfico dinâmico não pode ir para outra planilha
 Convertir las notas al final en notas al pie	Converter as notas de fim em notas de rodapé
 Convertir las notas al pie en notas al final	Converter as notas de rodapé em notas de fim
@@ -2460,6 +2473,28 @@ Pon el cursor en una nota	Coloque o cursor em uma nota
 Por el color de la letra	Pela cor da fonte
 Mover a otra hoja	Mover para outra planilha
 Se oculta cuando las páginas se ven una debajo de otra	Fica oculto quando as páginas são vistas uma abaixo da outra
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Altere-os lá e atualize o vínculo. Para digitá-los aqui, quebre-o antes: botão direito no gráfico.
+Los datos están en otro libro: «{}»	Os dados estão em outra pasta de trabalho: “{}”
+Gráfico con una copia de sus datos	Gráfico com uma cópia dos dados
+Gráfico vinculado a su libro	Gráfico vinculado à sua pasta de trabalho
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Salve antes a pasta do gráfico e copie-o de novo: o vínculo leva ao arquivo dela
+Gráficos vinculados a otros libros…	Gráficos vinculados a outras pastas…
+Gráficos vinculados…	Gráficos vinculados…
+1 gráfico con sus datos dentro	1 gráfico com os dados dentro
+Actualizar el vínculo…	Atualizar o vínculo…
+El gráfico no dice de qué celdas son sus datos	O gráfico não diz de quais células são os dados
+El gráfico pide demasiadas celdas	O gráfico pede células demais
+El gráfico tiene ahora sus datos dentro	O gráfico agora tem os dados dentro
+Elige antes un gráfico vinculado a otro libro	Escolha antes um gráfico vinculado a outra pasta
+Este documento no tiene gráficos vinculados.	Este documento não tem gráficos vinculados.
+Gráficos vinculados a otros libros	Gráficos vinculados a outras pastas
+Ninguno de esos libros se puede leer: se queda lo que hay	Nenhuma dessas pastas pode ser lida: fica o que há
+No se puede vincular a ese archivo: tiene que estar en este equipo	Não é possível vincular a esse arquivo: ele precisa estar neste computador
+Se van a leer estos archivos de tu equipo:	Estes arquivos do seu computador serão lidos:
+{} gráficos con sus datos dentro	{} gráficos com os dados dentro
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Pastas de trabalho que não cabem na lista: {}. Para vê-las, escolha primeiro um de seus gráficos.
+Siguen vinculados: {}. Sus datos no caben de una vez	Continuam vinculados: {}. Os dados não cabem de uma só vez
+Son demasiados datos para actualizarlos de una vez	São dados demais para atualizar de uma só vez
 Crear un documento con las diapositivas y sus notas	Criar um documento com os slides e suas anotações
 Crear un documento solo con las notas	Criar um documento só com as anotações
 La presentación no tiene notas	A apresentação não tem anotações

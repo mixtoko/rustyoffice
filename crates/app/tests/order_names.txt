@@ -319,6 +319,7 @@ Calc Rows(2)
 Calc Save
 Calc SaveAs
 Calc Shared(Buttons)
+Calc Shared(CutOut)
 Calc Shared(Diagram)
 Calc Shared(File(CloseAll))
 Calc Shared(File(Lighter))
@@ -603,6 +604,8 @@ Draw Ribbon(Use(true))
 Draw Save
 Draw SaveAs
 Draw Shared(Buttons)
+Draw Shared(ChartLinks(List))
+Draw Shared(CutOut)
 Draw Shared(Diagram)
 Draw Shared(File(CloseAll))
 Draw Shared(File(Lighter))
@@ -944,6 +947,8 @@ Impress Ribbon(Use(true))
 Impress Save
 Impress SaveAs
 Impress Shared(Buttons)
+Impress Shared(ChartLinks(List))
+Impress Shared(CutOut)
 Impress Shared(Diagram)
 Impress Shared(File(CloseAll))
 Impress Shared(File(Lighter))
@@ -1004,6 +1009,7 @@ Writer >Editar/Control de cambios
 Writer >Formato/Alinear
 Writer >Formato/Listas
 Writer >Formato/Texto
+Writer >Herramientas/Arreglar las líneas
 Writer >Herramientas/Idioma
 Writer >Insertar/Objeto
 Writer >Insertar/Salto de sección
@@ -1131,6 +1137,8 @@ Writer Save
 Writer SaveAs
 Writer Shared(Aloud(Read))
 Writer Shared(Buttons)
+Writer Shared(ChartLinks(List))
+Writer Shared(CutOut)
 Writer Shared(Diagram)
 Writer Shared(File(CloseAll))
 Writer Shared(File(ExportEpub))
@@ -1158,6 +1166,7 @@ Writer Shared(Object(New(Text)))
 Writer Shared(Object(Paste))
 Writer Shared(Object(Picture))
 Writer Shared(Palette)
+Writer Shared(PasteSpecial(Ask))
 Writer Shared(Qr)
 Writer Shared(Reading(Toggle))
 Writer Shared(Recolor)

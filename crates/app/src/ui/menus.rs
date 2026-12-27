@@ -289,6 +289,33 @@ fn paths(at: &str, v: &[Row]) -> Vec<String> {
         })
         .collect()
 }
+/// Every menu, submenu and order, as they are found in the language of the interface, with the
+/// order it gives or, for a submenu, its path as `sub_of` takes it.
+#[cfg(test)]
+pub(super) fn places_shown(k: Kind) -> Vec<(Vec<String>, Result<Action, String>)> {
+    fn walk(at: &[String], spanish: &str, v: &'static [Row], o: &mut Vec<(Vec<String>, Result<Action, String>)>) {
+        for r in v {
+            let (Do(s, _) | Own(s, _) | Always(s, ..) | Sub(s, ..)) = *r else { continue };
+            let here: Vec<String> = at.iter().cloned().chain([named(s).to_string()]).collect();
+            match *r {
+                Do(_, a) | Own(_, a) | Always(_, _, a) if !s.is_empty() => o.push((here, Ok(a))),
+                Sub(_, v, _) => {
+                    let path = format!("{spanish}/{}", bare(s));
+                    o.push((here.clone(), Err(path.clone())));
+                    walk(&here, &path, v, o);
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut o = vec![];
+    for t in table::bar(k) {
+        let at = vec![t.0.text().to_string()];
+        o.push((at.clone(), Err(bare(t.0.0).to_string())));
+        walk(&at, bare(t.0.0), t.1, &mut o);
+    }
+    o
+}
 /// Whether choosing it opens another menu.
 pub(super) fn opens_menu(a: Action) -> bool {
     match a {
@@ -541,7 +568,7 @@ impl App {
             Action::Letters(letters::Op::PasteLook) => (None, self.look_to_paste().is_some()),
             Action::Dialog(dialog::Act::Open(dialog::Open::Picture)) => (None, self.picture_chosen()),
             Action::Shared(shared::Cmd::ImageMap) => (None, self.look_chosen()),
-            Action::Shared(shared::Cmd::Recolor | shared::Cmd::Filter) => (None, self.picture_chosen()),
+            Action::Shared(shared::Cmd::CutOut | shared::Cmd::Recolor | shared::Cmd::Filter) => (None, self.picture_chosen()),
             Action::Impress(impress::Op::Extra(impress::OpX::Obj(impress::OpO::Paragraph))) => (None, !matches!(self.view(), Some(View::Sheet(_))) || self.about_shape_text()),
             Action::Impress(impress::Op::Extra(impress::OpX::MediaOptions)) => (None, self.clip_chosen()),
             Action::Notes => (Some(matches!(self.view(), Some(View::Slides(v)) if !v.without_notes)), true),

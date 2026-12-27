@@ -26,6 +26,7 @@ fn shown(b: &Bench) -> String {
 /// one of the interface, in every language.
 #[test]
 fn orders_and_texts_exist() {
+    let mut wrong = vec![];
     for l in Lang::ALL {
         set_global(l);
         let t = texts(l).unwrap();
@@ -46,12 +47,14 @@ fn orders_and_texts_exist() {
                 if let Some(v) = s.strip_prefix("= ") {
                     on = v.split(' ').any(|x| x == *name);
                 } else if let Some((_, path)) = s.split_once('\t').filter(|_| on) {
-                    assert!(super::super::menus::find(*kind, path).is_some(), "{l:?} {name}: no order is at {path}");
+                    if super::super::menus::find(*kind, path).is_none() {
+                        wrong.push(format!("{l:?} {name}: no order is at {path}"));
+                    }
                     paths += 1;
                 }
             }
             let v = topics(k, &t);
-            assert!((12..=26).contains(&v.len()), "{name}: {}", v.len());
+            assert!((12..=45).contains(&v.len()), "{name}: {}", v.len());
             assert_eq!(v.iter().flat_map(|t| &t.steps).filter(|s| s.order.is_some()).count(), paths);
             for t in &v {
                 assert!((1..=6).contains(&t.steps.len()), "{l:?} {}", t.title);
@@ -60,6 +63,7 @@ fn orders_and_texts_exist() {
         }
     }
     set_global(Lang::Es);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 /// The languages say the same, line by line.
 #[test]
@@ -82,7 +86,7 @@ fn languages_match() {
 fn f1_finds_and_does() {
     let mut b = bench(0);
     b.key(Key::F1, false);
-    assert_eq!(shown(&b), "Poner un membrete");
+    assert_eq!(shown(&b), "Abrir y guardar");
     // By its title, by the name LibreOffice gives it and by what its steps say.
     write(&mut b, "horizontal");
     assert_eq!(shown(&b), "Poner una página en horizontal");
@@ -112,9 +116,9 @@ fn keyboard_goes_everywhere() {
     let focus = |b: &Bench| b.app.dialog.as_ref().unwrap().focus;
     assert_eq!(focus(&b), SEARCH);
     b.key(Key::Down, false);
-    assert_eq!((focus(&b), shown(&b).as_str()), (LIST, "Fijar la fila de títulos"));
+    assert_eq!((focus(&b), shown(&b).as_str()), (LIST, "Abrir y guardar"));
     b.key(Key::Down, false);
-    assert_eq!(shown(&b), "Imprimir en una página");
+    assert_eq!(shown(&b), "Deshacer un error");
     b.key(Key::PageDown, false);
     b.key(Key::Up, false);
     b.key(Key::PageUp, false);
@@ -129,7 +133,7 @@ fn keyboard_goes_everywhere() {
     b.paint();
     b.app.dialog.as_mut().unwrap().set(SEARCH, "");
     b.paint();
-    assert_eq!(shown(&b), "Poner un membrete");
+    assert_eq!(shown(&b), "Abrir y guardar");
     b.app.dialog_action(Act::Button(STEPS));
     assert_eq!(b.app.dialog.as_ref().unwrap().note.as_deref(), Some("Abre antes un documento de RustyWriter"));
     b.app.dialog.as_mut().unwrap().set(SEARCH, "zzzz");
@@ -146,7 +150,7 @@ fn over_a_dialog() {
     b.action(Action::Dialog(Act::Open(dialog::Open::Format)));
     let title = b.app.dialog.as_ref().unwrap().access_title();
     b.key(Key::F1, false);
-    assert_eq!(shown(&b), "Fijar la fila de títulos");
+    assert_eq!(shown(&b), "Abrir y guardar");
     b.key(Key::Enter, false);
     b.key(Key::Enter, false);
     assert!(b.app.dialog.as_ref().unwrap().note.is_some() && b.app.shared.chosen.is_none());
@@ -162,32 +166,38 @@ fn without_a_document() {
     b.app.suite.component = Component::Calc;
     b.paint();
     b.key(Key::F1, false);
-    assert_eq!(shown(&b), "Fijar la fila de títulos");
+    assert_eq!(shown(&b), "Abrir y guardar");
     b.key(Key::Enter, false);
     b.key(Key::Enter, false);
     assert!(b.app.dialog.as_ref().unwrap().note.is_some());
 }
-/// `docs/guide.md` and `docs/guide.es.md` say the same as the program. `tools/guide.sh` writes them.
+/// `docs/guide.md` and `docs/guide.es.md` say the same as the program, with the keys of each
+/// order. `tools/guide.sh` writes them.
 #[test]
 fn documentation_is_up_to_date() {
     for (l, file, all, head) in [
-        (Lang::En, "guide.md", "Every program", "# How to…\n\nThe guide that F1 shows inside the program, to read or search here. *[En español](guide.es.md)*\n"),
-        (Lang::Es, "guide.es.md", "Todos los programas", "# Cómo se hace\n\nLa guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In English](guide.md)*\n"),
+        (Lang::En, "guide.md", "Every program", include_str!("head.en.md")),
+        (Lang::Es, "guide.es.md", "Todos los programas", include_str!("head.es.md")),
     ] {
         set_global(l);
         // The names of the functions are those of the regional settings.
         ooxml::regional::set_for_thread(Some(if l == Lang::En { ooxml::regional::Regional::EnUs } else { ooxml::regional::Regional::EsEs }));
         let t = texts(l).unwrap();
-        let mut o = String::from(head);
+        let mut o = head.replace("\r\n", "\n");
         let every: Vec<Vec<Topic>> = (0..KINDS.len()).map(|k| topics(k, &t)).collect();
         let common = |t: &Topic| every.iter().all(|v| v.iter().any(|x| x.title == t.title));
-        // What is the same in the four programs goes once, at the end.
-        for k in 0..=KINDS.len() {
+        // What is the same in the four programs goes once, before them.
+        for k in (0..=KINDS.len()).rev().take(1).chain(0..KINDS.len()) {
             o += &format!("\n## {}\n", KINDS.get(k).map_or(all, |k| k.2.name()));
+            let b = bench(k % KINDS.len());
+            b.app.key_set.set(Some(crate::ui::keys::Set::Usual));
             for t in every.get(k).unwrap_or(&every[0]).iter().filter(|t| common(t) == (k == KINDS.len())) {
                 o += &format!("\n### {}\n\n", t.title);
                 for (i, s) in t.steps.iter().enumerate() {
-                    let path = s.order.as_ref().map_or(String::new(), |o| format!("**{}**", o.path));
+                    let path = s.order.as_ref().map_or(String::new(), |o| match lang::shortcut(b.app.keys_of(o.action)) {
+                        k if k.is_empty() => format!("**{}**", o.path),
+                        k => format!("**{}** ({k})", o.path),
+                    });
                     o += &format!("{}. {}\n", i + 1, [s.text.as_str(), &path].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" "));
                 }
             }
@@ -242,7 +252,7 @@ fn ready_for(kind: usize, title: &str) -> Bench {
     b
 }
 /// What needs a file or the mouse, or is in a dialog of its own: topic and step, tried by hand.
-const BY_HAND: &[(&str, usize)] = &[("Rellenar un PDF", 2), ("Hacer cartas para muchas personas", 4), ("Rodear una imagen con texto", 1), ("Rodear una imagen con texto", 2), ("Escribir notas para quien presenta", 3), ("Poner un vídeo o música", 2), ("Mover varios objetos a la vez", 2), ("Meter una hoja de cálculo", 4)];
+const BY_HAND: &[(&str, usize)] = &[("Rellenar un PDF", 2), ("Hacer cartas para muchas personas", 4), ("Rodear una imagen con texto", 1), ("Rodear una imagen con texto", 2), ("Escribir notas para quien presenta", 3), ("Poner un vídeo o música", 2), ("Mover varios objetos a la vez", 2), ("Meter una hoja de cálculo", 4), ("Cambiar la letra", 3), ("Cambiar el idioma o el tamaño del programa", 1)];
 /// Whether a text of the interface is on screen or in the dialog that is open, looking in its
 /// tabs and choosing from its lists as somebody following the step would.
 fn there(b: &mut Bench, w: &str) -> bool {

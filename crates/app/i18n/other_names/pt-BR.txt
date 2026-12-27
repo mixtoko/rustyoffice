@@ -2,6 +2,8 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	atualizar vínculos;editar links para arquivos
+Shared(CutOut)	remover plano de fundo; remover fundo; recortar o objeto; fundo transparente; apagar o fundo
 Letters(Brush)	pincel de formatação; clonar formatação
 PasteValues	colar valores; transpor; opções de colagem
 Print	visualizar impressão; visualização de impressão; impressora; imprimir seleção; imprimir frente e verso
@@ -168,7 +170,6 @@ WriterLayout(TextToTable)	converter texto em tabela
 WriterLayout(WrapMenu)	quebra de texto; na frente do texto; atrás do texto; alinhado com o texto
 StylesMenu	galeria de estilos; título 1
 Letters(Caps)	maiúsculas e minúsculas; tudo em maiúsculas
-PasteValues	colar especial
 Dialog(Open(Envelope))	envelopes
 WriterLayout(UpdateAll)	atualizar campo; atualizar campos; atualizar índice
 Ribbon(Part(Paper))	tamanho da página; tamanho do papel
@@ -207,7 +208,7 @@ Impress(Master(Colors))	variantes; cores do tema; fontes do tema
 Impress(Extra(Obj(Object(Pane))))	painel de seleção; navegador; ocultar objeto
 Impress(Extra(Obj(Object(Properties))))	formatar forma; efeitos de forma; sombra; reflexo; brilho; texto alternativo; altura e largura
 Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos
-Shared(Recolor)	remover plano de fundo; definir cor transparente; efeitos artísticos; correções
+Shared(Recolor)	definir cor transparente; efeitos artísticos; correções
 Shared(File(Lighter))	compactar imagens; reduzir tamanho do arquivo
 Impress(Extra(Obj(Deck(Import))))	reutilizar slides; inserir slides de arquivo; mesclar apresentações
 Impress(Extra(Obj(ClickAction)))	botões de ação; interação; link para um slide
@@ -283,7 +284,7 @@ Impress(Master(Colors))	variantes; cores do tema; fontes do tema
 Impress(Extra(Obj(Object(Pane))))	painel de seleção; navegador; ocultar objeto
 Impress(Extra(Obj(Object(Properties))))	formatar forma; efeitos de forma; sombra; reflexo; brilho; texto alternativo; altura e largura
 Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos
-Shared(Recolor)	remover plano de fundo; definir cor transparente
+Shared(Recolor)	definir cor transparente
 Shared(File(Lighter))	compactar imagens; reduzir tamanho do arquivo
 Impress(Extra(Obj(ClickAction)))	botões de ação; interação; link para um slide
 Impress(Extra(InsertMedia))	inserir vídeo; inserir música; som; filme; adicionar música; música de fundo

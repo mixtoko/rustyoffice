@@ -341,7 +341,7 @@ fn the_guide_is_read() {
     let mut v = vec![];
     every(s.root(), &mut v);
     let said: Vec<String> = v.iter().map(|n| if label(n).is_empty() { n.value().unwrap_or_default() } else { label(n) }).collect();
-    for w in ["Guía de uso", "Fijar la fila de títulos", "Ver > Inmovilizar la primera fila", "2. Para fijar más"] {
+    for w in ["Guía de uso", "Abrir y guardar", "Archivo > Abrir…", "3. Para cambiarle el nombre"] {
         assert!(said.iter().any(|x| x.starts_with(w)), "{w}: {said:?}");
     }
     crate::a11y::set_on(false);

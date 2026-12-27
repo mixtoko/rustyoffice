@@ -107,8 +107,8 @@ Tema claro	Tema chiaro
 Tema oscuro	Tema scuro
 Toda la hoja	Intero foglio
 Todo	Tutto
-Ver con LibreOffice	Apri in LibreOffice
-Ver con LibreOffice: {}	Apri in LibreOffice: {}
+Ver con LibreOffice	Vedi con LibreOffice
+Ver con LibreOffice: {}	Vedi con LibreOffice: {}
 la fuente {} no está instalada: se usa {}	il tipo di carattere {} non è installato: si usa {}
 y {} más	e altri {}
 {} de {}	{} di {}
@@ -6391,6 +6391,23 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	I dizionari di LibreOffice che si installano in «Lingue e dizionari» contengono anche i sinonimi della loro lingua.
 Más sinónimos…	Altri sinonimi…
 No existe la carpeta {}	La cartella {} non esiste
+Quitar el fondo	Rimuovi sfondo
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	Ecco il risultato. Se qualcosa non va, scegli un pennello e dipingici sopra.
+Buscando lo que hay delante…	Ricerca di ciò che sta davanti…
+Deshacer el trazo	Annulla il tratto
+Empezar de nuevo	Ricomincia
+La imagen es demasiado grande para quitarle el fondo	L’immagine è troppo grande per rimuoverne lo sfondo
+Lo que se quita no se guarda: solo vuelve con Deshacer.	Ciò che viene rimosso non viene conservato: si recupera solo con Annulla.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	Ciò che viene rimosso, comprese le parti ritagliate, non viene conservato: si recupera solo con Annulla.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	Ciò che verrà rimosso è colorato. Se qualcosa non va, scegli un pennello e dipingici sopra.
+No queda nada: pinta encima de lo que se conserva.	Non resta nulla: dipingi sopra ciò che va conservato.
+No se ha podido leer la imagen	Impossibile leggere l’immagine
+No se quita nada: pinta encima de lo que sobra.	Non viene rimosso nulla: dipingi sopra ciò che è di troppo.
+Pincel	Pennello
+Quitando el fondo…	Rimozione dello sfondo…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	Verrà salvata con {0} × {1} pixel, quelli visibili alla sua dimensione. Ora ne ha {2} × {3}.
+Ver cómo queda	Mostra il risultato
+Quitar el fondo…	Rimuovi sfondo…
 Un gráfico dinámico no puede ir a otra hoja	Un grafico pivot non può andare in un altro foglio
 Resaltar la fila y la columna	Evidenzia riga e colonna
 Ajustar la tabla a la página	Adatta tabella alla pagina
@@ -6415,6 +6432,33 @@ Como imagen	Come immagine
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Note convertite: {}. Rimaste com'erano, per qualcosa che non si può trasferire: {}
 Ocultar el blanco entre páginas	Nascondi gli spazi bianchi tra le pagine
 Se oculta cuando las páginas se ven una debajo de otra	Si nascondono quando le pagine sono mostrate una sotto l’altra
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Modificali lì e aggiorna il collegamento. Per scriverli qui, prima interrompilo: clic destro sul grafico.
+Los datos están en otro libro: «{}»	I dati sono in un’altra cartella: «{}»
+Gráfico con una copia de sus datos	Grafico con una copia dei suoi dati
+Gráfico vinculado a su libro	Grafico collegato alla sua cartella
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Salva prima la cartella del grafico e copialo di nuovo: il collegamento porta al suo file
+Gráficos vinculados a otros libros…	Grafici collegati ad altre cartelle…
+Gráficos vinculados…	Grafici collegati…
+1 gráfico	1 grafico
+1 gráfico actualizado	1 grafico aggiornato
+1 gráfico con sus datos dentro	1 grafico con i suoi dati all’interno
+Actualizar el vínculo…	Aggiorna collegamento…
+El gráfico no dice de qué celdas son sus datos	Il grafico non dice da quali celle vengono i suoi dati
+El gráfico pide demasiadas celdas	Il grafico chiede troppe celle
+El gráfico tiene ahora sus datos dentro	Il grafico ha ora i suoi dati all’interno
+Elige antes un gráfico vinculado a otro libro	Scegli prima un grafico collegato a un’altra cartella
+Este documento no tiene gráficos vinculados.	Questo documento non ha grafici collegati.
+Gráficos vinculados a otros libros	Grafici collegati ad altre cartelle
+Ninguno de esos libros se puede leer: se queda lo que hay	Nessuna di quelle cartelle si può leggere: resta tutto com’è
+No se puede vincular a ese archivo: tiene que estar en este equipo	Non si può collegare a quel file: deve essere su questo computer
+Se queda lo que hay.	Resta tutto com’è.
+Se van a leer estos archivos de tu equipo:	Verranno letti questi file del tuo computer:
+{} gráficos	{} grafici
+{} gráficos actualizados	{} grafici aggiornati
+{} gráficos con sus datos dentro	{} grafici con i loro dati all’interno
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Cartelle che non entrano nell’elenco: {}. Per vederle, scegli prima uno dei loro grafici.
+Siguen vinculados: {}. Sus datos no caben de una vez	Ancora collegati: {}. I loro dati non entrano in una volta sola
+Son demasiados datos para actualizarlos de una vez	Sono troppi dati per aggiornarli in una volta sola
 Quitar las filas vacías	Rimuovi le righe vuote
 Quitar los espacios sobrantes	Rimuovi gli spazi superflui
 Celdas con espacios de más arregladas: {}	Celle con spazi superflui corrette: {}

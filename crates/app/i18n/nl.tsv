@@ -104,8 +104,8 @@ Tema claro	Licht thema
 Tema oscuro	Donker thema
 Toda la hoja	Hele werkblad
 Todo	Alles
-Ver con LibreOffice	Openen met LibreOffice
-Ver con LibreOffice: {}	Openen met LibreOffice: {}
+Ver con LibreOffice	Bekijken met LibreOffice
+Ver con LibreOffice: {}	Bekijken met LibreOffice: {}
 la fuente {} no está instalada: se usa {}	het lettertype {} is niet geïnstalleerd: {} wordt gebruikt
 y {} más	en nog {}
 {} de {}	{} van {}
@@ -6327,6 +6327,23 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	De woordenboeken van LibreOffice die u bij ‘Talen en woordenboeken’ installeert, bevatten ook de synoniemen van hun taal.
 Más sinónimos…	Meer synoniemen…
 No existe la carpeta {}	De map {} bestaat niet
+Quitar el fondo	Achtergrond verwijderen
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	Zo komt het eruit te zien. Als er iets niet klopt, kies dan een kwast en verf eroverheen.
+Buscando lo que hay delante…	Zoeken naar wat er op de voorgrond staat…
+Deshacer el trazo	Streek ongedaan maken
+Empezar de nuevo	Opnieuw beginnen
+La imagen es demasiado grande para quitarle el fondo	De afbeelding is te groot om de achtergrond te verwijderen
+Lo que se quita no se guarda: solo vuelve con Deshacer.	Wat wordt verwijderd, wordt niet bewaard: alleen Ongedaan maken brengt het terug.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	Wat wordt verwijderd, en ook wat is bijgesneden, wordt niet bewaard: alleen Ongedaan maken brengt het terug.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	Wat wordt verwijderd, is gekleurd. Als er iets niet klopt, kies dan een kwast en verf eroverheen.
+No queda nada: pinta encima de lo que se conserva.	Er blijft niets over: verf over wat moet blijven.
+No se ha podido leer la imagen	De afbeelding kan niet worden gelezen
+No se quita nada: pinta encima de lo que sobra.	Er wordt niets verwijderd: verf over wat weg moet.
+Pincel	Kwast
+Quitando el fondo…	Achtergrond verwijderen…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	De afbeelding wordt opgeslagen met {0} × {1} pixels, zoveel als op dit formaat te zien zijn. Nu zijn het er {2} × {3}.
+Ver cómo queda	Resultaat tonen
+Quitar el fondo…	Achtergrond verwijderen…
 Un gráfico dinámico no puede ir a otra hoja	Een draaidiagram kan niet naar een ander blad
 Resaltar la fila y la columna	Rij en kolom markeren
 Ajustar la tabla a la página	Tabel aan pagina aanpassen
@@ -6351,6 +6368,33 @@ Como imagen	Als afbeelding
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Noten omgezet: {}. Gebleven zoals ze waren, door iets dat niet kan worden meegenomen: {}
 Ocultar el blanco entre páginas	Witruimte tussen pagina's verbergen
 Se oculta cuando las páginas se ven una debajo de otra	Die wordt verborgen als de pagina's onder elkaar staan
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Wijzig ze daar en werk de koppeling bij. Om ze hier te typen, verbreekt u die eerst: rechtsklik op de grafiek.
+Los datos están en otro libro: «{}»	De gegevens staan in een andere werkmap: “{}”
+Gráfico con una copia de sus datos	Grafiek met een kopie van de gegevens
+Gráfico vinculado a su libro	Grafiek gekoppeld aan de werkmap
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Sla eerst de werkmap van de grafiek op en kopieer hem opnieuw: de koppeling leidt naar dat bestand
+Gráficos vinculados a otros libros…	Aan werkmappen gekoppelde grafieken…
+Gráficos vinculados…	Gekoppelde grafieken…
+1 gráfico	1 grafiek
+1 gráfico actualizado	1 grafiek bijgewerkt
+1 gráfico con sus datos dentro	1 grafiek met de gegevens erin
+Actualizar el vínculo…	Koppeling bijwerken…
+El gráfico no dice de qué celdas son sus datos	De grafiek zegt niet uit welke cellen de gegevens komen
+El gráfico pide demasiadas celdas	De grafiek vraagt om te veel cellen
+El gráfico tiene ahora sus datos dentro	De grafiek heeft de gegevens nu zelf
+Elige antes un gráfico vinculado a otro libro	Kies eerst een grafiek die aan een andere werkmap is gekoppeld
+Este documento no tiene gráficos vinculados.	Dit document heeft geen gekoppelde grafieken.
+Gráficos vinculados a otros libros	Aan werkmappen gekoppelde grafieken
+Ninguno de esos libros se puede leer: se queda lo que hay	Geen van die werkmappen kan worden gelezen: alles blijft zoals het is
+No se puede vincular a ese archivo: tiene que estar en este equipo	Dat bestand kan niet worden gekoppeld: het moet op deze computer staan
+Se queda lo que hay.	Alles blijft zoals het is.
+Se van a leer estos archivos de tu equipo:	Deze bestanden van uw computer worden gelezen:
+{} gráficos	{} grafieken
+{} gráficos actualizados	{} grafieken bijgewerkt
+{} gráficos con sus datos dentro	{} grafieken met de gegevens erin
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Werkmappen die niet in de lijst passen: {}. Kies eerst een van hun grafieken om ze te zien.
+Siguen vinculados: {}. Sus datos no caben de una vez	Nog gekoppeld: {}. Hun gegevens passen niet in één keer
+Son demasiados datos para actualizarlos de una vez	Het zijn te veel gegevens om in één keer bij te werken
 Quitar las filas vacías	Lege rijen verwijderen
 Quitar los espacios sobrantes	Overbodige spaties verwijderen
 Celdas con espacios de más arregladas: {}	Cellen met overbodige spaties hersteld: {}

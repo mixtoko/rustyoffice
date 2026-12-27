@@ -857,7 +857,8 @@ impl App {
         let Some(i) = info else { return false };
         let mut m = vec![op("Ajuste del texto…", "", Action::WriterLayout(Am::WrapMenu))];
         if self.chosen_chart() {
-            m.splice(0..0, [crate::ui::dialog::edit_chart(), crate::ui::save_picture::chart_entry()]);
+            let links = self.chart_link_choices();
+            m.splice(0..0, [crate::ui::dialog::edit_chart(), crate::ui::save_picture::chart_entry()].into_iter().chain(links));
         }
         if i.image {
             m.extend([op("Girar 90° a la derecha", "", Action::WriterLayout(Am::Rotate(true))), op("Girar 90° a la izquierda", "", Action::WriterLayout(Am::Rotate(false)))]);

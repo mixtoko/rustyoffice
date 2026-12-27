@@ -6327,6 +6327,23 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	«Hizkuntzak eta hiztegiak» atalean instalatzen diren LibreOffice-ren hiztegiek beren hizkuntzako sinonimoak ere badakartzate.
 Más sinónimos…	Sinonimo gehiago…
 No existe la carpeta {}	{} karpeta ez da existitzen
+Quitar el fondo	Kendu atzeko planoa
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	Honela geratuko da. Zerbait gaizki badago, aukeratu pintzel bat eta margotu gainetik.
+Buscando lo que hay delante…	Aurrean dagoena bilatzen…
+Deshacer el trazo	Desegin marra
+Empezar de nuevo	Hasi berriro
+La imagen es demasiado grande para quitarle el fondo	Irudia handiegia da atzeko planoa kentzeko
+Lo que se quita no se guarda: solo vuelve con Deshacer.	Kentzen dena ez da gordetzen: Desegin aginduarekin bakarrik itzultzen da.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	Kentzen dena, eta moztuta dagoena ere bai, ez da gordetzen: Desegin aginduarekin bakarrik itzultzen da.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	Kenduko dena tindatuta dago. Zerbait gaizki badago, aukeratu pintzel bat eta margotu gainetik.
+No queda nada: pinta encima de lo que se conserva.	Ez da ezer geratzen: margotu gorde nahi denaren gainetik.
+No se ha podido leer la imagen	Ezin izan da irudia irakurri
+No se quita nada: pinta encima de lo que sobra.	Ez da ezer kentzen: margotu soberan dagoenaren gainetik.
+Pincel	Pintzela
+Quitando el fondo…	Atzeko planoa kentzen…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	{0} × {1} puntuarekin gordeko da, bere tamainan ikusten direnekin. Orain {2} × {3} ditu.
+Ver cómo queda	Ikusi nola geratzen den
+Quitar el fondo…	Kendu atzeko planoa…
 Un gráfico dinámico no puede ir a otra hoja	Diagrama dinamiko bat ezin da beste orri batera joan
 Resaltar la fila y la columna	Nabarmendu errenkada eta zutabea
 Ajustar la tabla a la página	Doitu taula orrira
@@ -6351,6 +6368,33 @@ Como imagen	Irudi gisa
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Bihurtutako oharrak: {}. Zeuden bezala geratu dira, eraman ezin den zerbaitengatik: {}
 Ocultar el blanco entre páginas	Ezkutatu orrien arteko zuriunea
 Se oculta cuando las páginas se ven una debajo de otra	Orriak bata bestearen azpian ikusten direnean ezkutatzen da
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Aldatu han eta eguneratu esteka. Hemen idazteko, hautsi lehenago: eskuineko botoia diagraman.
+Los datos están en otro libro: «{}»	Datuak beste liburu batean daude: «{}»
+Gráfico con una copia de sus datos	Diagrama, bere datuen kopiarekin
+Gráfico vinculado a su libro	Bere liburuari estekatutako diagrama
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Gorde lehenago diagramaren liburua eta kopiatu berriro: estekak haren fitxategira eramaten du
+Gráficos vinculados a otros libros…	Beste liburuei estekatutako diagramak…
+Gráficos vinculados…	Estekatutako diagramak…
+1 gráfico	Diagrama 1
+1 gráfico actualizado	Diagrama 1 eguneratuta
+1 gráfico con sus datos dentro	Diagrama 1, bere datuak barruan dituela
+Actualizar el vínculo…	Eguneratu esteka…
+El gráfico no dice de qué celdas son sus datos	Diagramak ez du esaten bere datuak zein gelaxkatakoak diren
+El gráfico pide demasiadas celdas	Diagramak gelaxka gehiegi eskatzen ditu
+El gráfico tiene ahora sus datos dentro	Diagramak orain barruan ditu bere datuak
+Elige antes un gráfico vinculado a otro libro	Aukeratu lehenago beste liburu bati estekatutako diagrama bat
+Este documento no tiene gráficos vinculados.	Dokumentu honek ez du estekatutako diagramarik.
+Gráficos vinculados a otros libros	Beste liburuei estekatutako diagramak
+Ninguno de esos libros se puede leer: se queda lo que hay	Liburu horietako bat ere ezin da irakurri: dagoena geratzen da
+No se puede vincular a ese archivo: tiene que estar en este equipo	Ezin da fitxategi horri estekatu: ordenagailu honetan egon behar du
+Se queda lo que hay.	Dagoena geratzen da.
+Se van a leer estos archivos de tu equipo:	Zure ordenagailuko fitxategi hauek irakurriko dira:
+{} gráficos	{} diagrama
+{} gráficos actualizados	{} diagrama eguneratuta
+{} gráficos con sus datos dentro	{} diagrama, beren datuak barruan dituztela
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Zerrendan sartzen ez diren liburuak: {}. Ikusteko, aukeratu lehenik haien diagrametako bat.
+Siguen vinculados: {}. Sus datos no caben de una vez	Oraindik estekatuta: {}. Haien datuak ez dira batera sartzen
+Son demasiados datos para actualizarlos de una vez	Datu gehiegi dira batera eguneratzeko
 Quitar las filas vacías	Kendu errenkada hutsak
 Quitar los espacios sobrantes	Kendu soberako zuriuneak
 Celdas con espacios de más arregladas: {}	Soberako zuriuneak zituzten gelaxka konponduak: {}

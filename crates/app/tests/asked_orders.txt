@@ -11,9 +11,10 @@ modo lectura	Shared(Reading(Toggle))
 quitar hipervínculo	Writer(RemoveLink)
 quitar enlace	Writer(RemoveLink)
 duplicar	WriterLayout(Duplicate)
-pegado especial	PasteValues
-pegar especial	PasteValues
+pegado especial	Shared(PasteSpecial(Ask))
+pegar especial	Shared(PasteSpecial(Ask))
 pegar sin formato	PasteValues
+actualizar vínculos	Shared(ChartLinks(List))
 borrar formato	ClearFormat
 limpiar formato directo	ClearFormat
 borrar todo el formato	ClearFormat
@@ -305,7 +306,7 @@ puntero láser	Present
 3d	-
 formato 3d	-
 temas	Impress(Master(Designs))
-quitar fondo	Shared(Recolor)
+quitar fondo	Shared(CutOut)
 nueva diapositiva	Impress(NewSlideMenu)
 diapositiva nueva	Impress(NewSlideMenu)
 duplicar diapositiva	Impress(Duplicate)
@@ -603,7 +604,7 @@ double column	Writer(ColumnsMenu)
 remove hyperlink	Writer(RemoveLink)
 emoji	Herr(SpecialChars)
 duplicate	WriterLayout(Duplicate)
-paste special	PasteValues
+paste special	Shared(PasteSpecial(Ask))
 clear formatting	ClearFormat
 clear direct formatting	ClearFormat
 envelopes	Dialog(Open(Envelope))
@@ -770,7 +771,7 @@ set password	Password(SaveAs)
 themes	Impress(Master(Designs))
 grid	Impress(Extra(Obj(Snap(Menu))))
 laser pointer	Present
-remove background	Shared(Recolor)
+remove background	Shared(CutOut)
 new slide	Impress(NewSlideMenu)
 duplicate slide	Impress(Duplicate)
 hide slide	Impress(Hide)

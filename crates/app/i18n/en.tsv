@@ -109,8 +109,8 @@ Tema claro	Light Theme
 Tema oscuro	Dark Theme
 Toda la hoja	Entire sheet
 Todo	All
-Ver con LibreOffice	Open in LibreOffice
-Ver con LibreOffice: {}	Open in LibreOffice: {}
+Ver con LibreOffice	View with LibreOffice
+Ver con LibreOffice: {}	View with LibreOffice: {}
 la fuente {} no está instalada: se usa {}	the font {} is not installed: using {}
 y {} más	and {} more
 {} de {}	{} of {}
@@ -6393,6 +6393,23 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	The LibreOffice dictionaries that are installed in “Languages and Dictionaries” also bring the synonyms of their language.
 Más sinónimos…	More synonyms…
 No existe la carpeta {}	The folder {} does not exist
+Quitar el fondo	Remove Background
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	This is how it will look. If something is wrong, choose a brush and paint over it.
+Buscando lo que hay delante…	Finding what is in front…
+Deshacer el trazo	Undo Stroke
+Empezar de nuevo	Start Again
+La imagen es demasiado grande para quitarle el fondo	The picture is too large to remove its background
+Lo que se quita no se guarda: solo vuelve con Deshacer.	What is removed is not kept: only Undo brings it back.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	What is removed, and also what is cropped, is not kept: only Undo brings it back.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	What will be removed is tinted. If something is wrong, choose a brush and paint over it.
+No queda nada: pinta encima de lo que se conserva.	Nothing is left: paint over what is to be kept.
+No se ha podido leer la imagen	The picture could not be read
+No se quita nada: pinta encima de lo que sobra.	Nothing is removed: paint over what is to go.
+Pincel	Brush
+Quitando el fondo…	Removing the background…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	It will be saved with {0} × {1} pixels, those seen at its size. It has {2} × {3} now.
+Ver cómo queda	Show the result
+Quitar el fondo…	Remove Background…
 Un gráfico dinámico no puede ir a otra hoja	A pivot chart cannot go to another sheet
 Resaltar la fila y la columna	Highlight Row and Column
 Ajustar la tabla a la página	Fit Table to Page
@@ -6417,6 +6434,33 @@ Como imagen	As Picture
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notes converted: {}. Left as they were, because of something that cannot be carried over: {}
 Ocultar el blanco entre páginas	Hide White Space
 Se oculta cuando las páginas se ven una debajo de otra	It is hidden when the pages are seen one below another
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Change it there and update the link. To type it here, break the link first: right-click the chart.
+Los datos están en otro libro: «{}»	The data is in another workbook: “{}”
+Gráfico con una copia de sus datos	Chart with a copy of its data
+Gráfico vinculado a su libro	Chart linked to its workbook
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Save the workbook of the chart first and copy it again: the link leads to its file
+Gráficos vinculados a otros libros…	Charts Linked to Workbooks…
+Gráficos vinculados…	Linked Charts…
+1 gráfico	1 chart
+1 gráfico actualizado	1 chart updated
+1 gráfico con sus datos dentro	1 chart with its data inside
+Actualizar el vínculo…	Update Link…
+El gráfico no dice de qué celdas son sus datos	The chart does not say which cells its data comes from
+El gráfico pide demasiadas celdas	The chart asks for too many cells
+El gráfico tiene ahora sus datos dentro	The chart now has its data inside
+Elige antes un gráfico vinculado a otro libro	Choose a chart linked to another workbook first
+Este documento no tiene gráficos vinculados.	This document has no linked charts.
+Gráficos vinculados a otros libros	Charts Linked to Workbooks
+Ninguno de esos libros se puede leer: se queda lo que hay	None of those workbooks can be read: everything stays as it is
+No se puede vincular a ese archivo: tiene que estar en este equipo	That file cannot be linked: it has to be on this computer
+Se queda lo que hay.	Everything stays as it is.
+Se van a leer estos archivos de tu equipo:	These files of your computer are going to be read:
+{} gráficos	{} charts
+{} gráficos actualizados	{} charts updated
+{} gráficos con sus datos dentro	{} charts with their data inside
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Workbooks that do not fit in the list: {}. To see them, choose one of their charts first.
+Siguen vinculados: {}. Sus datos no caben de una vez	Still linked: {}. Their data does not fit at once
+Son demasiados datos para actualizarlos de una vez	It is too much data to update at once
 Quitar las filas vacías	Remove Empty Rows
 Quitar los espacios sobrantes	Remove Extra Spaces
 Celdas con espacios de más arregladas: {}	Cells with extra spaces fixed: {}

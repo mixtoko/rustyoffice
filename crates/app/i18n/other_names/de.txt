@@ -2,6 +2,8 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	verknüpfungen aktualisieren;verknüpfungen mit dateien bearbeiten
+Shared(CutOut)	freistellen; bild freistellen; transparenter hintergrund; hintergrund löschen
 Letters(Brush)	format übertragen; pinsel; format kopieren
 PasteValues	inhalte einfügen; werte einfügen; transponieren; einfügeoptionen
 Print	seitenansicht; druckvorschau; drucker; auswahl drucken; beidseitig drucken
@@ -174,7 +176,6 @@ WriterLayout(TextToTable)	Text in Tabelle umwandeln
 WriterLayout(WrapMenu)	Zeilenumbruch; vor den Text; hinter den Text; mit Text in Zeile; Umlauf
 StylesMenu	Formatvorlagen; Überschrift 1
 Letters(Caps)	Groß-/Kleinschreibung; Großbuchstaben
-PasteValues	inhalte einfügen
 Dialog(Open(Envelope))	umschläge; briefumschlag
 WriterLayout(UpdateAll)	feld aktualisieren; felder aktualisieren; inhaltsverzeichnis aktualisieren
 Ribbon(Part(Paper))	papierformat; seitengröße; seitenformat
@@ -215,7 +216,7 @@ Impress(Master(Colors))	varianten; designfarben; designschriftarten
 Impress(Extra(Obj(Object(Pane))))	auswahlbereich; navigator; objekt ausblenden
 Impress(Extra(Obj(Object(Properties))))	form formatieren; formeffekte; schatten; spiegelung; leuchten; alternativtext; höhe und breite
 Impress(Extra(Obj(Object(Style))))	formenarten; schnellformatvorlagen
-Shared(Recolor)	freistellen; hintergrund entfernen; transparente farbe bestimmen; künstlerische effekte; korrekturen
+Shared(Recolor)	transparente farbe bestimmen; künstlerische effekte; korrekturen
 Shared(File(Lighter))	bilder komprimieren; dateigröße verringern; präsentation verkleinern
 Impress(Extra(Obj(Deck(Import))))	folien wiederverwenden; folien aus datei einfügen; präsentationen zusammenführen
 Impress(Extra(Obj(ClickAction)))	interaktive schaltflächen; interaktion; link zu einer folie
@@ -292,7 +293,7 @@ Impress(Master(Colors))	varianten; designfarben; designschriftarten
 Impress(Extra(Obj(Object(Pane))))	auswahlbereich; navigator; objekt ausblenden
 Impress(Extra(Obj(Object(Properties))))	form formatieren; formeffekte; schatten; spiegelung; leuchten; alternativtext; höhe und breite
 Impress(Extra(Obj(Object(Style))))	formenarten; schnellformatvorlagen
-Shared(Recolor)	freistellen; hintergrund entfernen; transparente farbe bestimmen
+Shared(Recolor)	transparente farbe bestimmen
 Shared(File(Lighter))	bilder komprimieren; dateigröße verringern; präsentation verkleinern
 Impress(Extra(Obj(ClickAction)))	interaktive schaltflächen; interaktion; link zu einer folie
 Impress(Extra(InsertMedia))	video einfügen; musik einfügen; sound; film; hintergrundmusik

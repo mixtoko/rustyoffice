@@ -11,6 +11,7 @@ use ooxml::xml::Node;
 use ooxml::Package;
 
 mod extras;
+pub(crate) mod link;
 mod read;
 mod solid;
 #[cfg(test)]
@@ -76,6 +77,8 @@ pub(crate) struct Part {
     /// In a document, what it is if it is one of Office 2016: the other is what goes for the programs
     /// that do not know them.
     pub modern: Option<Box<ModernPart>>,
+    /// The workbook outside the document that has its data. That of the part does not count then.
+    pub link: Option<String>,
 }
 impl Part {
     fn len(&self) -> usize {
@@ -92,9 +95,16 @@ pub struct ModernPart {
 /// A part to write: its name in the folder of the document, its content type and what it has.
 type Written = (String, Option<&'static str>, Vec<u8>);
 /// The parts of the `n`-th chart of a document.
-pub(crate) fn written(n: usize, xml: String, book: Option<Vec<u8>>, modern: Option<Box<ModernPart>>) -> Vec<Written> {
+pub(crate) fn written(n: usize, xml: String, book: Option<Vec<u8>>, modern: Option<Box<ModernPart>>, link: Option<&str>) -> Vec<Written> {
     let mut v = vec![(format!("charts/chart{n}.xml"), Some(CONTENT_TYPE), xml.into_bytes())];
+    if let Some(t) = link {
+        let part = if modern.is_some() { format!("chartEx{n}") } else { format!("chart{n}") };
+        v.push((format!("charts/_rels/{part}.xml.rels"), None, link_rels(t).into_bytes()));
+    }
     let mut with = |part: String, n: String, b: Vec<u8>| {
+        if link.is_some() {
+            return;
+        }
         v.push((format!("charts/_rels/{part}.xml.rels"), None, book_rels(&n).into_bytes()));
         v.push((format!("embeddings/{n}"), None, b));
     };
@@ -418,6 +428,9 @@ pub(crate) fn book_name(n: usize) -> String {
 /// Relationships of the chart part, which look for that workbook.
 pub(crate) fn book_rels(book: &str) -> String {
     format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/package\" Target=\"../embeddings/{book}\"/></Relationships>")
+}
+fn link_rels(target: &str) -> String {
+    format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/{}\" Target=\"{}\" TargetMode=\"External\"/></Relationships>", ooxml::chart::link::KIND, ooxml::tree::escape(target))
 }
 /// Content type of those workbooks.
 pub(crate) const BOOK_TYPE: &str = "<Default Extension=\"xlsx\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\"/>";
