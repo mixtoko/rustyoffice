@@ -19,6 +19,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- RustyImpress: what leads to another slide, zooms included, leads to its page in the PDF. It did nothing.
 - RustyImpress: "Use Destination Theme" pastes slides with the design of the one before them. After pasting some with their own design, it took that one.
 - RustyImpress: slides pasted go after all those chosen, and not after the first of them.
 - RustyImpress: a design applied to a presentation gives each slide the layout that serves the same purpose. A title with text could get that of the heading of a section.
