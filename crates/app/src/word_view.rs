@@ -24,7 +24,7 @@ pub mod habits;
 mod zoom;
 pub use zoom::{Fit, MAX_COLUMNS};
 pub use panes::Panes;
-pub use edit::{ColumnBorder, Gap, NavChanges, ObjectView, Operation, TableBox};
+pub use edit::{lines_of, ColumnBorder, Line, Gap, NavChanges, ObjectView, Operation, TableBox};
 pub use ruler::RuledPage;
 use ooxml::light_sort::LightSort as _;
 use crate::{Rect, Theme};
@@ -249,6 +249,14 @@ impl WordView {
         } else {
             self.x = p
         }
+    }
+    /// What part of the document is seen, to see it again after a change.
+    pub fn seen_from(&self) -> (f64, f64) {
+        (self.x, self.y)
+    }
+    pub fn see_from(&mut self, (x, y): (f64, f64)) {
+        self.scroll_to(false, x);
+        self.scroll_to(true, y);
     }
     pub fn shift(&mut self, dx: f64, dy: f64) {
         self.scroll_to(false, self.x + dx);

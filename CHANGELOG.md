@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyWriter and RustyCalc: writing by hand over the page or the sheet** with a pencil, a highlighter and an eraser (Insert > Draw by Hand), with their colors and widths: to sign or to point at something. Each line is a shape that LibreOffice, Word and Excel show, and it is saved in DOCX, ODT, XLSX and ODS.
+- RustyImpress and RustyDraw: the slides are seen in greys or in black and white (View > Color or Grayscale), to know how they will be printed. The document does not change.
+- **RustyCalc: Report Filter Pages** (Data > Pivot Table), a sheet with the table for each value of one of its filters, up to 100.
+- RustyCalc: the default width of the columns (Format > Columns), the formula bar can be hidden (View), and what the workbook has: cells, formulas, tables, charts and more (Tools > Workbook Statistics).
 - **The password to modify of an old `.ppt` is asked for**, as that of a `.doc` or an `.xls`: until it is typed, the presentation can only be read. The ones PowerPoint encrypted only for having that password open without asking for another.
 - **PDF forms have dates, and can be PDF/A**: a date field of RustyWriter keeps its format in the PDF, the viewers that know it check what is typed, and RustyDraw does too when it fills in the form. Forms are no longer left out of PDF/A files: their fonts go inside.
 - **EPUB books carry their fonts, and equations are mathematics**: the fonts the document is seen with go inside, if their owner lets them and they are not too large (it says which ones are left out), and equations are MathML, which the reader draws and reads aloud, instead of plain text.
@@ -53,6 +57,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- RustyWriter: a picture in the line that does not fit beside a floating object goes under it, as in LibreOffice. It ran over the object or out of the page.
 - **RustyWriter: an ODT whose text is damaged no longer opens as a blank document**, which saving left without its text.
 - RustyCalc: a CSV in UTF-16 that does not say so, as some programs write them, is read right. It had a blank between every two letters.
 - RustyCalc: a formula written before the sheet that it names gets its result when that sheet is added. It stayed as #REF! until the file was opened again.

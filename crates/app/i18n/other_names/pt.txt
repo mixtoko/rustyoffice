@@ -46,6 +46,12 @@ Signing(ExportSigned)	assinatura digital; assinar documento; certificado
 Size(-1)	reduzir letra
 Size(1)	aumentar letra
 =calc
+Shared(Pencil(Hold(Pencil)))	assinar; assinatura à mão; tinta; linha à mão livre
+Shared(Pencil(Hold(Marker)))	marcador fluorescente; caneta marca-texto
+Dialog(Calc(More(FormulaBar)))	ocultar a barra de fórmulas; linha de entrada
+Dialog(Calc(More(UsualWidth)))	largura padrão das colunas; largura das colunas por omissão
+Dialog(Calc(More(Census)))	contar células; estatísticas da folha
+Data(FilterPages)	mostrar páginas de filtro de relatórios; uma folha por valor
 Dialog(Calc(More(Handy(EmptyRows))))	eliminar linhas vazias; excluir linhas em branco
 Dialog(Calc(More(Handy(Trim))))	eliminar espaços
 Dialog(Calc(More(Quick(Merge { rows: true }))))	unir horizontalmente; unir por linhas
@@ -135,6 +141,8 @@ Dialog(Open(Books))	editar ligações
 Data(Behind)	alterar origem de dados
 ObjectsPane(Toggle)	painel de seleção; navegador; ocultar objeto
 =writer
+Shared(Pencil(Hold(Pencil)))	assinar; assinatura à mão; tinta; linha à mão livre
+Shared(Pencil(Hold(Marker)))	marcador fluorescente; caneta marca-texto
 WriterLayout(More(Lines(Cut)))	unir parágrafos; remover quebras de linha
 WriterLayout(More(Lines(One)))	juntar linhas
 WriterLayout(More(Lines(Blank)))	eliminar parágrafos vazios
@@ -203,6 +211,8 @@ MailMerge(Find)	procurar destinatário; procurar registo
 MailMerge(Shade)	sombreado dos campos; realçar campos de impressão em série
 Shared(Object(Picture))	colar especial; mapa de bits
 =impress
+Impress(Tone(Grey))	ver em tons de cinzento; tons de cinza
+Impress(Tone(BlackWhite))	preto e branco puro; ver a preto e branco
 Shared(File(NotesToText(true)))	criar folhetos
 Shared(File(NotesToText(false)))	exportar notas
 Ribbon(Part(Slides(Show(0))))	vista do apresentador; dois ecrãs; modo apresentador; vista de apresentador
@@ -284,6 +294,8 @@ Impress(Extra(Obj(Deck(Album))))	álbum de fotografias
 Impress(TransitionAll)	aplicar a tudo
 Impress(Extra(InWindow))	vista de leitura
 =draw
+Impress(Tone(Grey))	ver em tons de cinzento; tons de cinza
+Impress(Tone(BlackWhite))	preto e branco puro; ver a preto e branco
 Shared(ToDiagram)	converter em smartart
 Impress(Master(BackgroundMenu))	formatar fundo; estilos de fundo; cor de fundo; imagem de fundo; mudar o fundo; alterar fundo
 Impress(Master(Colors))	variantes; cores do tema; tipos de letra do tema

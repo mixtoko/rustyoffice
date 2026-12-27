@@ -6501,6 +6501,31 @@ Resaltar los campos de combinación	Highlight Merge Fields
 Pegar como imagen	Paste as Picture
 Elige solo un objeto	Select only one object
 Lo que va en la línea del texto no se puede ocultar: cambia antes su ajuste	What is in line with the text cannot be hidden: change its wrapping first
+Celdas con datos	Cells with data
+Enlaces	Links
+Esta hoja	This sheet
+Estadísticas del libro	Workbook Statistics
+Estadísticas del libro…	Workbook Statistics…
+La tabla dinámica no tiene ningún campo en Filtros	The pivot table has no field in Filters
+Otros objetos	Other objects
+Páginas de filtro de informe	Report Filter Pages
+Páginas de filtro de informe…	Report Filter Pages…
+Páginas de filtro	Filter Pages
+Se hace una hoja con la tabla para cada valor de este filtro.	A sheet with the table is made for each value of this filter.
+Se han hecho {} hojas	Sheets made: {}
+Se han hecho {} hojas: faltan {} valores, que ya no caben	Sheets made: {}. Values left out because there is no room: {}
+Tablas dinámicas	Pivot tables
+Ancho predeterminado	Default Width
+Ancho predeterminado…	Default Width…
+El de las columnas que no tienen uno propio.	The width of the columns that have none of their own.
+Color o escala de grises	Color or Grayscale
+En blanco y negro	Black and White
+En color	Color
+En escala de grises	Grayscale
+Goma de borrar	Eraser
+Grosor del lápiz	Pen Width
+Arrastra sobre las líneas dibujadas a mano para borrarlas. Esc lo deja	Drag over the hand-drawn lines to erase them. Esc stops
+Rotulador	Highlighter
 el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	the file is damaged: this is what could be read. The original is not changed: save it with another name
 un PDF	a PDF
 un archivo de texto	a text file

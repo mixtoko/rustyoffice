@@ -47,6 +47,12 @@ Signing(ExportSigned)	firma digital; firmar documento; certificado
 Size(-1)	reducir letra
 Size(1)	aumentar letra
 =calc
+Shared(Pencil(Hold(Pencil)))	firmar; firma a mano; tinta; dibujar con el lápiz; forma libre
+Shared(Pencil(Hold(Marker)))	resaltar; subrayador; rotulador
+Dialog(Calc(More(FormulaBar)))	ocultar la barra de fórmulas; mostrar la barra de fórmulas; línea de entrada
+Dialog(Calc(More(UsualWidth)))	ancho estándar; ancho estándar de columna; ancho por defecto
+Dialog(Calc(More(Census)))	contar celdas; número de celdas; estadísticas de la hoja; estadísticas del documento
+Data(FilterPages)	mostrar páginas de filtro de informes; una hoja por valor; dividir la tabla dinámica
 Dialog(Calc(More(Handy(EmptyRows))))	eliminar filas vacías; borrar filas en blanco; quitar filas en blanco
 Dialog(Calc(More(Handy(Trim))))	eliminar espacios; quitar espacios en blanco; recortar espacios; espacios de más
 Dialog(Calc(More(Quick(Merge { rows: true }))))	combinar horizontalmente; unir por filas
@@ -162,6 +168,8 @@ ObjectsPane(Toggle)	panel de selección; navegador; ocultar objeto; panel de nav
 ~Desplegar la lista de la celda	lista de selección; elegir de la lista desplegable
 ~Cuadro de nombre	seleccionar rango; ir a la celda
 =writer
+Shared(Pencil(Hold(Pencil)))	firmar; firma a mano; tinta; dibujar con el lápiz; forma libre
+Shared(Pencil(Hold(Marker)))	resaltar; subrayador; rotulador
 WriterLayout(More(Lines(Cut)))	unir párrafos; quitar saltos de línea; combinar párrafos de una línea; texto copiado de un pdf
 WriterLayout(More(Lines(One)))	unir líneas; juntar párrafos
 WriterLayout(More(Lines(Blank)))	eliminar líneas en blanco; quitar párrafos vacíos; eliminar párrafos vacíos
@@ -280,6 +288,8 @@ Shared(Object(Picture))	pegado especial; pegar como mapa de bits; copiar como im
 ~Cambiar de ventana	cambiar ventanas; ventanas abiertas
 ~Línea vertical	raya vertical
 =impress
+Impress(Tone(Grey))	ver en grises; tonos de gris
+Impress(Tone(BlackWhite))	blanco y negro puro; ver en blanco y negro
 Shared(File(NotesToText(true)))	crear documentos; exportar notas; páginas de notas a word
 Shared(File(NotesToText(false)))	exportar notas a texto; guion
 Ribbon(Part(Slides(Show(0))))	vista del moderador; vista moderador; dos pantallas; modo presentador; vista de moderador; usar vista moderador
@@ -382,6 +392,8 @@ Shared(UsualShape)	definir como forma predeterminada
 Ribbon(Part(Slides(Stays)))	tiempo por diapositiva
 ~Cambiar de ventana	cambiar ventanas; ventanas abiertas
 =draw
+Impress(Tone(Grey))	ver en grises; tonos de gris
+Impress(Tone(BlackWhite))	blanco y negro puro; ver en blanco y negro
 Shared(ToDiagram)	convertir a smartart; convertir en smartart
 Impress(Master(BackgroundMenu))	formato del fondo; estilos de fondo; color de fondo; imagen de fondo; cambiar fondo; cambiar el fondo; poner fondo
 Impress(Master(Colors))	variantes; colores del tema; fuentes del tema

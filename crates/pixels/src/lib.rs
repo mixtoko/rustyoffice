@@ -299,6 +299,16 @@ impl<'a> Canvas<'a> {
             self.row(y, c.x0, c.x1).fill(color);
         }
     }
+    /// What is already there, in shades of grey.
+    pub fn grey(&mut self, x: f32, y: f32, w: f32, h: f32) {
+        let c = self.clip.cut(Rect { x0: red(x), y0: red(y), x1: red(x + w), y1: red(y + h) });
+        if c.is_blank() {
+            return;
+        }
+        for y in c.y0..c.y1 {
+            greyscale(self.row(y, c.x0, c.x1));
+        }
+    }
     pub fn overlay(&mut self, x: f32, y: f32, w: f32, h: f32, color: Color, alpha: f32) {
         let c = self.clip.cut(Rect { x0: red(x), y0: red(y), x1: red(x + w), y1: red(y + h) });
         if c.is_blank() {

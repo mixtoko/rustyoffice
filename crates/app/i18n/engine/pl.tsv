@@ -1437,3 +1437,6 @@ los permisos del PDF no dejan firmarlo	uprawnienia pliku PDF nie pozwalają go p
 Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Łącza wykresów z ich skoroszytem są zapisywane, ale inne programy ich nie widzą: tylko wykres z danymi, które ma.
 Selecciona las líneas que quieres unir	Zaznacz linie do połączenia
 Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Ukryte obrazy i pola tekstowe są zapisywane w ODT jako ukryte, ale LibreOffice je pokazuje.
+no hay nada dibujado	nic nie narysowano
+El ancho tiene que estar entre 1 y 1790 píxeles	Szerokość musi mieścić się między 1 a 1790 pikseli
+Ese campo no filtra la tabla dinámica	To pole nie filtruje tabeli przestawnej

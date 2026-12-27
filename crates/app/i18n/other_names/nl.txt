@@ -46,6 +46,12 @@ Signing(ExportSigned)	digitale handtekening; document ondertekenen; certificaat
 Size(-1)	lettertype verkleinen
 Size(1)	lettertype vergroten
 =calc
+Shared(Pencil(Hold(Pencil)))	ondertekenen; handgeschreven handtekening; inkt; vrije vorm; lijn uit de vrije hand
+Shared(Pencil(Hold(Marker)))	markeerstift
+Dialog(Calc(More(FormulaBar)))	formulebalk verbergen; invoerregel
+Dialog(Calc(More(UsualWidth)))	standaardkolombreedte
+Dialog(Calc(More(Census)))	cellen tellen; bladstatistieken
+Data(FilterPages)	rapportfilterpagina’s weergeven; een blad per waarde
 Dialog(Calc(More(Handy(EmptyRows))))	lege rijen wissen
 Dialog(Calc(More(Handy(Trim))))	spaties wissen
 Dialog(Calc(More(Quick(Merge { rows: true }))))	samenvoegen per rij; cellen horizontaal samenvoegen
@@ -135,6 +141,8 @@ Dialog(Open(Books))	koppelingen bewerken
 Data(Behind)	andere gegevensbron
 ObjectsPane(Toggle)	selectiedeelvenster; navigator; object verbergen
 =writer
+Shared(Pencil(Hold(Pencil)))	ondertekenen; handgeschreven handtekening; inkt; vrije vorm; lijn uit de vrije hand
+Shared(Pencil(Hold(Marker)))	markeerstift
 WriterLayout(More(Lines(Cut)))	alinea's samenvoegen; regeleinden verwijderen
 WriterLayout(More(Lines(One)))	regels verbinden
 WriterLayout(More(Lines(Blank)))	lege alinea's verwijderen
@@ -204,6 +212,8 @@ MailMerge(Find)	adres zoeken; record zoeken
 MailMerge(Shade)	samenvoegvelden markeren; veldarcering
 Shared(Object(Picture))	plakken speciaal; bitmap
 =impress
+Impress(Tone(Grey))	grijswaarden; weergeven in grijstinten
+Impress(Tone(BlackWhite))	zuiver zwart-wit
 Shared(File(NotesToText(true)))	hand-outs maken
 Shared(File(NotesToText(false)))	notities exporteren
 Ribbon(Part(Slides(Show(0))))	presentatorweergave; twee schermen; presentatormodus; weergave voor presentator
@@ -287,6 +297,8 @@ Letters(Dialog)	tekenafstand
 Impress(Extra(InWindow))	leesweergave
 Impress(Extra(MediaOptions))	video bijsnijden
 =draw
+Impress(Tone(Grey))	grijswaarden; weergeven in grijstinten
+Impress(Tone(BlackWhite))	zuiver zwart-wit
 Shared(ToDiagram)	converteren naar smartart
 Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding; achtergrond wijzigen
 Impress(Master(Colors))	varianten; themakleuren; themalettertypen

@@ -88,6 +88,8 @@ mod table_side;
 pub use table_side::Gap;
 mod inside;
 mod linked;
+mod by_hand;
+pub use by_hand::{lines_of, Line};
 
 /// Of how many steps it is kept what was seen.
 const MOST_SEEN: usize = 500;

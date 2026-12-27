@@ -7,6 +7,7 @@ pub mod light_sort;
 mod linked;
 pub mod listed;
 pub mod image_map;
+pub mod ink;
 pub mod named_section;
 pub mod note_signs;
 pub mod odf_lines;
