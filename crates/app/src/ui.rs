@@ -4070,6 +4070,8 @@ mod language_tests;
 mod regional_tests;
 #[cfg(test)]
 mod theme_colors_tests;
+#[cfg(test)]
+mod docs_tests;
 
 #[cfg(test)]
 mod tests {

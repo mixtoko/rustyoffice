@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- [A page for those who come from Microsoft Office or LibreOffice](docs/coming-from-office.md): where everything is, with menus and with the ribbon, the shortcuts, what happens to the files and what there is not.
 - **RustyCalc: a row typed below a list goes on with it**, as in Excel: what is typed takes the format that its column has in at least three of the five rows above, the formulas that those rows share are put when the cells they read are typed, and a `SUM` of the numbers above counts the new one. It is one step to undo, it leaves alone what already has content or a format, and Preferences > Spreadsheets turns it off.
 - **RustyImpress: an eraser during the show** (Ctrl+E, or Draw in its menu), also on the console: it takes away only the strokes it goes over. Ctrl+Z brings them back.
 - **RustyWriter: footnotes turn into endnotes, and back**: the one under the cursor from its menu, or all of them from the Tools menu, thousands of them in less than a second. If one has something that cannot go with it, it stays and it is said.
@@ -22,6 +23,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: *Paste Special*, with what was copied as a chart with its data, a picture, text with its format or plain text.
 
 ### Changed
+- **The guide of F1 covers what is done every day**: opening and saving, printing, recovering what was not saved, lists, pictures, tables, margins, formulas, filling, sheets, a CSV from the bank, slides and presenting. It had only the less usual. It begins with what the four applications share.
+- "Open in LibreOffice" is called "View with LibreOffice" in English and seven other languages, which is what it does: it shows the document as LibreOffice draws it.
+- README: what it is and for whom at the beginning, every format that is opened and saved, and the known limits by how many people they affect.
 - The packages say whether they are an alpha, a beta, a release candidate or a stable release. All of them said alpha, and the software centres of Linux took any version for a pre-release and 1.0.0-rc.1 for newer than 1.0.0.
 - Uninstalling with the Windows installer (`.exe`) leaves no empty keys of the file types in the registry.
 - **RustyWriter: a list goes on after a picture, an equation or a paragraph by typing its next number**, as in Word: `4) ` when the last item above is `3)`. Only `1)` started one.

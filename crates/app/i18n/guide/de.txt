@@ -1,4 +1,43 @@
+= writer calc impress draw
+* Öffnen und speichern | Datei, Format, Endung, docx, xlsx, pptx, odt
+Um Namen, Ordner oder Format zu ändern:
+* Einen Fehler rückgängig machen | zurück, wiederherstellen
+Wenn es zu weit zurückging:
+* Nicht Gespeichertes zurückholen | Absturz, Stromausfall, Wiederherstellung, automatisch speichern
+Wenn das Programm oder der Rechner plötzlich ausfällt, bietet das Programm beim nächsten Öffnen das nicht Gespeicherte an.
+Unter {} wird gewählt, wie oft die Kopie erstellt wird.
+* Drucken | Drucker, Kopien, Seiten, beidseitig, Vorschau
+Die Seiten wählen; daneben ist zu sehen, wie sie aussehen werden.
+* Die Tastenkürzel von Microsoft Office verwenden | Tasten, Tastatur, Word, Excel, PowerPoint
+Bei {} Microsoft Office wählen.
+Um alle zu sehen:
+* Die Sprache oder Größe des Programms ändern | Deutsch, größere Menüs, kleine Schrift, vergrößern
+Sie stehen unter {} und {}.
+Um nur das Dokument größer zu sehen:
+= writer calc impress
+* Mit einer Vorlage beginnen | Brief, Lebenslauf, Rechnung, Budget, Muster
+Um eine eigene zu speichern:
 = writer
+* Die Schrift ändern | Schriftart, Größe, Farbe, fett, kursiv
+Den Text auswählen oder, wenn es alles ist:
+Damit neue Dokumente mit einer anderen beginnen, sie bei {} wählen.
+* Eine Liste erstellen | Aufzählungszeichen, Nummerierung, Striche, Ebenen
+Am Zeilenanfang einen Bindestrich oder 1. und ein Leerzeichen schreiben.
+Die Eingabetaste fügt den nächsten Eintrag hinzu; noch einmal, ohne etwas zu schreiben, beendet sie die Liste.
+Tab geht eine Ebene tiefer, Umschalt+Tab eine höher.
+Wenn der Text schon da ist, ihn auswählen.
+* Ein Bild einfügen | Foto, Logo, Größe
+Darauf klicken und an einer Ecke ziehen, um die Größe zu ändern.
+* Eine Tabelle einfügen | Raster, Zeilen hinzufügen, Spalten
+Tab geht zur nächsten Zelle und fügt in der letzten eine Zeile hinzu.
+Um mehrere in der Mitte hinzuzufügen:
+* Ränder oder Papier ändern | A4, Letter, Seitengröße, Ausrichtung
+* Abstand zwischen Zeilen oder Absätzen | Zeilenabstand, doppelt, Absatzabstand, Einzug
+Den Cursor in den Absatz setzen oder mehrere auswählen.
+Für den Abstand davor und danach und die Einzüge:
+* Auf einer neuen Seite beginnen | Seitenumbruch
+* Die Wörter zählen | Wortanzahl, Zeichen, wie viele Seiten
+Die des Dokuments stehen immer in der Leiste unten. Für einen Teil diesen auswählen.
 * Einen Briefkopf einfügen | Kopfzeile, Logo, Briefpapier
 Name und Anschrift eingeben.
 Wenn er nur für die erste Seite ist, {} ankreuzen.
@@ -52,6 +91,31 @@ Falls schon eingefügt, den Text auswählen.
 Die Stelle auswählen und {} wählen.
 Im selben Menü {} wählen.
 = calc
+* Eine Formel schreiben | addieren, subtrahieren, multiplizieren, dividieren, $
+Das = und die Rechnung schreiben, etwa =B2*C2, und die Eingabetaste drücken.
+Statt den Namen einer Zelle zu schreiben, kann man sie anklicken.
+F4 hält sie fest ($B$2): Sie ändert sich beim Kopieren der Formel nicht.
+* Eine Spalte summieren | Summe, gesamt, AutoSumme, Mittelwert
+Zur Zelle unter den Zahlen gehen.
+Um sie zu sehen, ohne sie zu schreiben, die Zahlen auswählen: Sie steht in der Leiste unten.
+* Eine Formel wiederholen oder eine Reihe fortsetzen | ausfüllen, ziehen, nach unten kopieren, Monate, Daten
+Die erste schreiben, bei einer Reihe die ersten zwei, und auswählen.
+Das kleine Quadrat in der Ecke ziehen oder doppelt darauf klicken, um bis zum Ende der Liste zu füllen.
+* Euro, Prozente oder Daten anzeigen | Zahlenformat, Währung, Dezimalstellen, Tausender
+Die Zellen auswählen.
+Um mehr oder weniger Stellen zu sehen:
+* Die Breite einer Spalte ändern | anpassen, ###, Zeilenhöhe
+Den rechten Rand ihres Buchstabens ziehen oder doppelt darauf klicken, um sie an den Inhalt anzupassen.
+Um ein genaues Maß anzugeben:
+* Zeilen und Spalten einfügen oder löschen | hinzufügen, entfernen
+So viele auswählen, wie hinzugefügt oder entfernt werden sollen.
+* Mit mehreren Tabellen arbeiten | Register, umbenennen, andere Tabelle
+Doppelt auf ihr Register klicken, um den Namen zu ändern.
+Um in einer Formel eine Zelle einer anderen Tabelle zu verwenden, = schreiben, zu dieser Tabelle gehen und sie anklicken.
+* Dateien der Bank oder eines anderen Programms öffnen | CSV, Trennzeichen, Semikolon, Umlaute
+Die .csv-Datei öffnen.
+Wenn Spalten, Daten oder Umlaute falsch sind, dies in der Leiste über der Tabelle ändern.
+Eine .csv-Datei behält weder Farben noch Formeln: Um sie zu behalten, ein anderes Format wählen.
 * Die Zeile mit den Überschriften fixieren | Fenster fixieren, einfrieren
 Um mehr zu fixieren, in die erste Zelle gehen, die sich bewegen soll.
 * Auf eine Seite drucken | anpassen, Skalierung, verkleinern
@@ -97,6 +161,14 @@ Unter {} das Häkchen bei {} entfernen.
 Einen Rahmen um sie ziehen.
 Damit sie immer zusammenbleiben:
 = impress
+* Folien hinzufügen | neue Folie, duplizieren, Layout
+Um zu ändern, wo Titel und Inhalt stehen:
+Um von einer vorhandenen auszugehen:
+* Vorführen | Bildschirmpräsentation, Vollbild, Beamer, nächste Folie
+Eingabetaste oder Klick geht weiter, die Rücktaste zurück, Esc beendet.
+Eine Zahl und die Eingabetaste gehen zu dieser Folie.
+* Ein Bild einfügen | Foto, Logo, zuschneiden
+Um Überflüssiges zu entfernen, es auswählen.
 * Notizen für den Vortrag schreiben | Sprechernotizen, Notizseite
 Unter die Folie schreiben.
 Zum Drucken {} bei {} wählen.
@@ -131,6 +203,10 @@ Um mehrere Fassungen davon zu haben:
 * Die Reihenfolge ändern | Folien verschieben, Foliensortierung
 An ihren Platz ziehen.
 = draw
+* Eine Form zeichnen | Rechteck, Ellipse, Pfeil, Farbe, Rahmen
+Eine auswählen und auf der Seite ziehen.
+Mit Umschalt wird es ein Quadrat oder ein Kreis.
+Für den Rahmen:
 * Zwei Formen mit einer Linie verbinden | Verbinder, Organigramm, Flussdiagramm
 Von einer Form zur anderen ziehen: Die Linie folgt ihnen, wenn sie sich bewegen.
 * Ein PDF ausfüllen | Formular
