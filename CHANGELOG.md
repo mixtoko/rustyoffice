@@ -51,6 +51,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress and RustyDraw: an eyedropper** (Format > Eyedropper, and in every list of colours) takes a colour of the slide for the letters, the area, the outline or a field of a dialog. The colour it would take is seen beside the mouse.
 - **RustyDraw: a page is turned with all it has** (Page > Rotate Page Right, and Left), also a page of a PDF. Tables and charts go to their new place, but stay upright.
 - **RustyDraw: Extract Pages and Split into Several PDFs** (Page menu): the pages you choose go to a PDF or to another drawing, and all of them to several PDFs, every so many pages or by groups such as 1-3, 4, 5-8. No file is written over.
+- **A document whose name is almost as long as a disk takes can be saved.** The temporary file beside it had a longer one, and it failed; so did the copy of the previous version.
+- Saving through a symbolic link whose file is not there yet makes the file and leaves the link. It was replaced by the document.
+- Saving keeps the group, the access lists and the tags (`user.*`) of a file, and nobody else can read the new one while it is written.
+- On Linux nothing is left beside a document if the program is killed while it saves; on other systems, and on disks that do not let, what was left is removed when that document is saved a day later.
+- The Flatpak opens a second file in the window that is already open, as the other packages do.
+- A recovery copy that cannot be encrypted is told, as any other that cannot be made.
 
 ## [0.12.0-alpha] - 2026-12-27
 
