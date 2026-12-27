@@ -602,3 +602,30 @@ fn numbers_recognized_in_a_table() {
     let (p, align) = first.unwrap();
     assert_eq!((again.recognizes_numbers(p), align), (Some(true), document::Align::Right));
 }
+
+#[test]
+fn notes_turned_into_the_other_kind() {
+    let mut e = Editor::blank();
+    let s = e.start();
+    e.write((s, s), "uno dos tres", &[]).unwrap();
+    let p = e.start().p;
+    for (i, t, end) in [(12, "al final", true), (7, "segunda", false), (3, "primera", false)] {
+        let at = document::edit::TextPos { p, i };
+        let s = e.insert_note((at, at), end).unwrap();
+        e.write(s, t, &[]).unwrap();
+    }
+    for (to_end, notes) in [(true, 2), (false, 3)] {
+        let s = (e.start(), e.start());
+        assert_eq!(e.convert_notes(s, to_end, None).unwrap().done, notes);
+        let odt = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+        well_formed(&odt);
+        let x = part(&odt, "content.xml");
+        let class = |c: &str| x.matches(&format!("text:note-class=\"{c}\"")).count();
+        assert_eq!([class("endnote"), class("footnote")], if to_end { [3, 0] } else { [0, 3] });
+        let at: Vec<usize> = ["primera", "segunda", "al final"].iter().map(|t| x.find(t).unwrap()).collect();
+        assert!(at.is_sorted());
+        // And read again.
+        let back = Editor::new(to_docx(&odt).unwrap().bytes).unwrap();
+        assert_eq!(back.doc.notes.iter().filter(|n| n.final_ == to_end).count(), 3);
+    }
+}

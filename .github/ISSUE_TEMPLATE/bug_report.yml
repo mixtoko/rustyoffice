@@ -13,14 +13,14 @@ body:
     id: app
     attributes:
       label: App
-      options: [RustyWriter, RustyCalc, RustyImpress, RustyOffice launcher]
+      options: [RustyWriter, RustyCalc, RustyImpress, RustyDraw, RustyOffice launcher]
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: Version and system / Versión y sistema
-      placeholder: "0.12.1-alpha, Arch Linux, Wayland (GNOME)"
+      placeholder: "0.13.0-alpha, Arch Linux, Wayland (GNOME)"
     validations:
       required: true
   - type: textarea

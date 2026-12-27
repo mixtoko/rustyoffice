@@ -11,31 +11,37 @@
 
 <p align="center">
   <a href="https://github.com/mixtoko/rustyoffice/actions/workflows/ci.yml?query=branch%3Adevelop"><img src="https://github.com/mixtoko/rustyoffice/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI (develop)"></a>
-  <a href="https://github.com/mixtoko/rustyoffice/releases"><img src="https://img.shields.io/github/v/release/mixtoko/rustyoffice?include_prereleases&label=release" alt="Última versión, preliminares incluidas"></a>
+  <a href="https://github.com/mixtoko/rustyoffice/releases"><img src="docs/images/release.svg" alt="Última versión, preliminares incluidas"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-blue" alt="Licencia: MPL-2.0"></a>
   <a href="https://ko-fi.com/mixtoko"><img src="https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white" alt="Apoyar en Ko-fi"></a>
 </p>
 
 <p align="center">
-  <a href="#descargar">Descargar</a> · <a href="#qué-hace">Qué hace</a> · <a href="#idiomas">Idiomas</a> · <a href="#por-qué-rustyoffice">Medidas</a> · <a href="#compilar">Compilar</a> · <a href="README.md">Read in English</a>
+  <a href="#descargar">Descargar</a> · <a href="#qué-hace">Qué hace</a> · <a href="#idiomas">Idiomas</a> · <a href="#por-qué-rustyoffice">Medidas</a> · <a href="docs/guide.es.md">Guía</a> · <a href="#compilar">Compilar</a> · <a href="README.md">Read in English</a>
 </p>
 
 ![RustyWriter, RustyCalc, RustyImpress y RustyDraw](docs/images/hero.png)
 
-> **Estado: alfa.** La v0.12.1-alpha es la última versión. RustyOffice sirve para los documentos de cada día, pero es joven y cambia deprisa: guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
+> **Estado: alfa.** La v0.13.0-alpha es la última versión. RustyOffice sirve para los documentos de cada día, pero es joven y cambia deprisa: guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
 
 Las capturas están en inglés; la interfaz sale en español si el sistema está en español.
 
-## La suite
-| Programa | Para | Abre y guarda |
-|---|---|---|
-| **RustyWriter** | textos | `.docx`, `.docm`, `.dotx`, `.txt`, `.md`, `.html` |
-| **RustyCalc** | hojas de cálculo | `.xlsx`, `.xlsm`, `.xltx`, `.xlsb`, `.csv`, `.tsv`, `.tab` |
-| **RustyImpress** | presentaciones | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
-| **RustyDraw** | dibujos y diagramas | `.odg` (también abre `.otg`, `.fodg` y `.pdf`) |
-| **RustyOffice** | lanzador | documento nuevo, abrir y recientes |
+## En un minuto
+- **Qué es:** textos, hojas de cálculo, presentaciones y dibujos en un solo programa pequeño que se abre al momento. Es software libre, para Windows, macOS y Linux, sin cuenta y sin mandar tus documentos a ningún sitio.
+- **Para quién es:** para quien abre, escribe e imprime cartas, informes, cuentas y diapositivas, también las que llegan en `.docx`, `.xlsx`, `.pptx` u OpenDocument, y lo quiere rápido o tiene un ordenador viejo.
+- **Para quién no es todavía:** para quien depende de macros, de bases de datos o de escribir varios a la vez en la nube, ni para quien no pueda guardar copia de lo importante: es una alfa. [Lo que no funciona](#estado-y-planes).
+- **Para empezar:** baja [el paquete de tu sistema](#descargar), pulsa F1 para ver la [guía](docs/guide.es.md) y, si vienes de otra suite, mira [dónde está cada cosa](docs/coming-from-office.es.md).
 
-Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas), los `.xlsb` y los `.rtf` se abren en su programa con una traducción en memoria y se pueden editar; al guardar se ofrece el formato moderno en vez de sobrescribirlos. Los archivos OpenDocument (`.odt`, `.ods`, `.odp`, `.odg`) se abren y se guardan con la misma traducción en memoria; lo que no se pueda traducir se abre con LibreOffice, si está instalado. Las formas, los gráficos y las tablas dinámicas pasan de una familia a otra, y los `.xls` antiguos traen sus imágenes, formas, gráficos, formato condicional y validación.
+## La suite
+| Programa | Para | Abre y guarda | También abre |
+|---|---|---|---|
+| **RustyWriter** | textos | `.docx`, `.docm`, `.dotx`, `.dotm`, `.odt`, `.ott`, `.rtf`, `.txt`, `.md`, `.html` | `.doc`, `.dot`, `.fodt`, `.odm` |
+| **RustyCalc** | hojas de cálculo | `.xlsx`, `.xlsm`, `.xltx`, `.xltm`, `.ods`, `.ots`, `.csv`, `.tsv`, `.tab` | `.xls`, `.xlt`, `.xlsb`, `.fods` |
+| **RustyImpress** | presentaciones | `.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.potx`, `.potm`, `.odp`, `.otp` | `.ppt`, `.pps`, `.pot`, `.fodp` |
+| **RustyDraw** | dibujos y diagramas | `.odg`, `.otg` | `.fodg`, `.pdf` |
+| **RustyOffice** | lanzador | documento nuevo, abrir y recientes | |
+
+Lo que solo se abre también se puede editar: al guardarlo se ofrece el formato moderno en vez de sobrescribirlo. Antes de escribir encima de un `.rtf`, RustyWriter dice lo que se perdería. OpenDocument y los formatos antiguos de Office pasan por una traducción en memoria; un archivo que no se pueda traducir se puede ver con LibreOffice, si está instalado. Las formas, los gráficos y las tablas dinámicas pasan de una familia a otra, y los `.xls` antiguos traen sus imágenes, formas, gráficos, formato condicional y validación.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="El lanzador de RustyOffice con los archivos recientes"></p>
 
@@ -62,10 +68,10 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas), los `
 | 50 diapositivas con fotos (pptx) | **RustyOffice** | **0,01 s** | **0,07 s** | **48 MB** | 0 |
 | | LibreOffice | 1,27 s | 1,47 s | 555 MB | 1 |
 
-| Tamaño | RustyOffice 0.12.1-alpha | LibreOffice 26.8.3 (paquete de Arch) |
+| Tamaño | RustyOffice 0.13.0-alpha | LibreOffice 26.8.3 (paquete de Arch) |
 |---|---:|---:|
-| Descarga | 22,7 MiB (`.tar.gz`) | 148,6 MiB |
-| Instalado | 45,7 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
+| Descarga | 23,0 MiB (`.tar.gz`) | 148,6 MiB |
+| Instalado | 46,2 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
 
 <details>
 <summary>Cómo se ha medido</summary>
@@ -154,7 +160,7 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 
 **¿Cómo se hace…?** Pulsa F1 en cualquier programa o [lee aquí la guía](docs/guide.es.md).
 
-**Si vienes de Microsoft Office o de LibreOffice.** Las órdenes están en menús y barras, o en una cinta con pestañas y la distribución que conoce quien viene de Microsoft Office: *Ver > Interfaz*. Los atajos de teclado de Microsoft Office se eligen en *Herramientas > Preferencias*. Y *Ayuda > Buscar una orden* (Mayús+Esc) entiende los nombres que usan esos programas: escribe «Inmovilizar paneles» o «Combinar y centrar» y te lleva allí, en cualquiera de los doce idiomas.
+**Si vienes de Microsoft Office o de LibreOffice.** Las órdenes están en menús y barras, o en una cinta con pestañas y la distribución que conoce quien viene de Microsoft Office: *Ver > Interfaz*. Los atajos de teclado de Microsoft Office se eligen en *Herramientas > Preferencias*. Y *Ayuda > Buscar una orden* (Mayús+Esc) entiende los nombres que usan esos programas: escribe «Inmovilizar paneles» o «Combinar y centrar» y te lleva allí, en cualquiera de los doce idiomas. **[Dónde está cada cosa y qué no hay](docs/coming-from-office.es.md)**.
 
 ![RustyWriter con la cinta en vez de los menús](docs/images/writer-ribbon.png)
 
@@ -239,13 +245,30 @@ cd rustyoffice
 En Windows y macOS, `cargo build --release -p rustyoffice` deja el programa en `target/release/rustyoffice`; los paquetes se hacen con `tools/packaging/` (ver `.github/workflows/release.yml`).
 
 ## Estado y planes
-RustyOffice es una alfa: sirve para los documentos de cada día, pero aún tiene asperezas. Lo que todavía no funciona:
-- Las macros se conservan al guardar (salvo las de `.xlsb` y los formatos binarios antiguos), pero nunca se ejecutan. La «contraseña para modificar» de los `.ppt` antiguos no se lee.
-- Firmas digitales: no se comprueba la revocación (ni OCSP ni CRL: nada sale a la red), las firmas no llevan sello de tiempo (XAdES-T, PAdES-T), las firmas que se añaden a un PDF son invisibles (sin recuadro de firma en la página), las firmas de macros no se leen y los documentos con contraseña aún no se pueden firmar. Las firmas con SHA-1 o claves RSA de menos de 2048 bits salen como válidas con un algoritmo débil, y los certificados que no son para firmar documentos (como los de servidores web) como no válidos. En Windows los certificados salen como no comprobados, porque no se leen las raíces del sistema.
+RustyOffice es una alfa: sirve para los documentos de cada día, pero aún tiene asperezas. Lo que no hace, empezando por lo que afecta a más gente:
+
+**Antes de fiarte**
+- No se ha probado con el propio Microsoft Office: lo que escribe se comprueba con LibreOffice. Guarda copia de lo importante.
 - OpenDocument es más reciente que los formatos de Office y está menos probado: guarda una copia de los `.odt`, `.ods` y `.odp` importantes.
-- Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux.
-- Los PDF etiquetados solo se declaran PDF/UA si todas las imágenes tienen texto alternativo, y no se han pasado por un validador de PDF/UA; las diapositivas se etiquetan como párrafos en el orden en que se dibujan. Los formularios PDF no se crean en los PDF/A (sus fuentes no van incrustadas) y las fechas son campos de texto. Los libros EPUB no llevan fuentes incrustadas, ni ecuaciones en MathML, ni gráficos (solo su texto alternativo).
-- Al importar un PDF, el texto se dibuja con las fuentes que lleva dentro, que casi siempre traen solo las letras usadas en el documento: las demás letras que se escriban salen con la fuente instalada de ese nombre o una parecida. Las fuentes Type 3 que dicen qué letras dibujan y las de escrituras de derecha a izquierda e índicas se sustituyen por instaladas. Los degradados de malla o de función y las tramas repetidas cientos de veces pasan a colores lisos, y no se aplican las máscaras de transparencia de grupos enteros.
+- Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux, y no van firmadas por un editor que el sistema conozca, así que avisa al instalarlas.
+
+**Lo que no hay**
+- Las macros nunca se ejecutan. Se conservan al guardar en la misma familia de formatos, salvo las de `.xlsb` y los formatos binarios antiguos.
+- La «contraseña para modificar» de los `.ppt` antiguos no se lee: se pueden cambiar sin ella.
+- No hay bases de datos, ni conexiones a ellas, ni se puede escribir varios a la vez.
+- En RustyCalc no hay hojas de gráfico, ni imagen de fondo en la hoja, ni elementos calculados en las tablas dinámicas (campos calculados, sí). No se hacen gráficos de mapa ni modelos 3D.
+- [Qué hacer en cada caso](docs/coming-from-office.es.md#lo-que-no-hay).
+
+**PDF y libros electrónicos**
+- Al abrir un PDF, el texto se dibuja con las fuentes que lleva dentro, que casi siempre traen solo las letras usadas en el documento: las demás letras que se escriban salen con la fuente instalada de ese nombre o una parecida. Las fuentes Type 3 que dicen qué letras dibujan y las de escrituras de derecha a izquierda e índicas se sustituyen por instaladas. Los degradados de malla o de función y las tramas repetidas cientos de veces pasan a colores lisos, y no se aplican las máscaras de transparencia de grupos enteros.
+- Los PDF etiquetados solo se declaran PDF/UA si todas las imágenes tienen texto alternativo, y no se han pasado por un validador de PDF/UA; las diapositivas se etiquetan como párrafos en el orden en que se dibujan. Los formularios PDF no se crean en los PDF/A (sus fuentes no van incrustadas) y las fechas son campos de texto.
+- Los libros EPUB no llevan fuentes incrustadas ni gráficos (solo su texto alternativo), y las ecuaciones van como texto.
+
+**Firmas digitales**
+- Los documentos con contraseña aún no se pueden firmar, y las firmas que se añaden a un PDF son invisibles (sin recuadro de firma en la página).
+- No se comprueba la revocación (ni OCSP ni CRL: nada sale a la red), las firmas no llevan sello de tiempo (XAdES-T, PAdES-T) y las firmas de macros no se leen.
+- En Windows los certificados salen como no comprobados, porque no se leen las raíces del sistema.
+- Las firmas con SHA-1 o claves RSA de menos de 2048 bits salen como válidas con un algoritmo débil, y los certificados que no son para firmar documentos (como los de servidores web) como no válidos.
 
 ## Contribuir
 Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.md](CONTRIBUTING.md). El desarrollo sigue git flow: **las pull requests van a `develop`**. El código y los comentarios están en inglés; los textos de la interfaz se escriben en español y se traducen en `crates/app/i18n/<idioma>.tsv` (`tools/i18n_extract.py` dice qué le falta a cada idioma).

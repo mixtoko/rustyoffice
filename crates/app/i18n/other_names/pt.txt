@@ -2,6 +2,7 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	atualizar ligações;editar ligações para ficheiros
 Shared(CutOut)	remover fundo; recortar o objeto; fundo transparente; apagar o fundo
 Letters(Brush)	pincel de formatação; clonar formatação
 PasteValues	colar valores; transpor; opções de colagem
@@ -45,6 +46,8 @@ Signing(ExportSigned)	assinatura digital; assinar documento; certificado
 Size(-1)	reduzir letra
 Size(1)	aumentar letra
 =calc
+Dialog(Calc(More(Handy(EmptyRows))))	eliminar linhas vazias; excluir linhas em branco
+Dialog(Calc(More(Handy(Trim))))	eliminar espaços
 Dialog(Calc(More(Quick(Merge { rows: true }))))	unir horizontalmente; unir por linhas
 Habit(PasteOnly(0))	colar valores; colar sem fórmulas
 Indent(1)	aumentar avanço; avanço
@@ -94,7 +97,7 @@ Data(Refresh)	atualizar tabela dinâmica
 Sum	soma automática; total
 Dialog(Calc(Cells(Formulas)))	mostrar fórmulas; ver fórmulas
 Dialog(Calc(Cells(Recalculate)))	calcular agora; recalcular
-Dialog(Calc(Cells(Calculation)))	cálculo manual; cálculo iterativo; referência circular; iterações
+Dialog(Calc(Cells(Calculation)))	cálculo manual; cálculo iterativo; referência circular; iterações; opções de cálculo
 Dialog(Calc(More(Special)))	ir para especial; células em branco; células visíveis
 Dialog(Calc(More(Clear)))	limpar tudo; limpar formatos; limpar comentários; eliminar conteúdo
 Dialog(Calc(Cells(Series)))	preencher série; preenchimento automático; numerar linhas
@@ -126,7 +129,15 @@ Columns(-1)	apagar coluna; remover coluna
 ExportPdf	passar para pdf
 Password(SaveAs)	pôr palavra-passe
 Habit(PasteOnly(5))	ligar células
+Find	localizar e selecionar
+Dialog(Calc(More(Theme)))	temas
+Dialog(Open(Books))	editar ligações
+Data(Behind)	alterar origem de dados
 =writer
+WriterLayout(More(Lines(Cut)))	unir parágrafos; remover quebras de linha
+WriterLayout(More(Lines(One)))	juntar linhas
+WriterLayout(More(Lines(Blank)))	eliminar parágrafos vazios
+WriterLayout(Blank)	ocultar espaço em branco; mostrar espaço em branco
 MenuColor(true)	realçar; marcador fluorescente; cor de realce
 Writer(Paragraph)	avanço; avanço pendente; avanço da primeira linha; espaçamento; manter com o seguinte
 LineSpacingMenu	espaçamento duplo; espaçamento entre linhas e parágrafos
@@ -141,7 +152,7 @@ Writer(Note(false))	nota de rodapé
 Writer(Track)	registar alterações; revisão; controlo de alterações
 Writer(Compare(Combine))	intercalar documentos; combinar revisões
 WriterLayout(Protect)	restringir edição; só de leitura
-MailMerge(Open)	impressão em série; cartas modelo
+MailMerge(Open)	impressão em série; cartas modelo; iniciar impressão em série
 WriterLayout(PageFormat)	configurar página; estilo de página; tamanho do papel
 WriterLayout(PageNumbers)	iniciar numeração em; números romanos
 Ribbon(Part(Turned))	horizontal; vertical; paisagem; página na horizontal
@@ -164,7 +175,6 @@ WriterLayout(TextToTable)	converter texto em tabela
 WriterLayout(WrapMenu)	moldar texto; à frente do texto; atrás do texto; em linha com o texto
 StylesMenu	galeria de estilos; título 1; cabeçalho 1
 Letters(Caps)	maiúsculas e minúsculas; tudo em maiúsculas
-PasteValues	colar especial
 Dialog(Open(Envelope))	envelopes
 WriterLayout(UpdateAll)	atualizar campo; atualizar campos; atualizar índice
 Ribbon(Part(Paper))	tamanho da página; tamanho do papel
@@ -182,8 +192,15 @@ WriterLayout(Crop)	recortar foto
 WriterLayout(Tool(FitColumns))	ajuste automático
 WriterLayout(TableFormula)	soma; somar
 WriterLayout(ShadeMenu)	cor da célula
+WriterLayout(WebView)	esquema web
+Shared(Zoom(Set(Pages(2))))	várias páginas
+WriterLayout(More(ShadeMenu))	sombreado
+WriterLayout(Styles)	gerir estilos
+Lists(Chapters)	numeração de capítulos
 =impress
-Ribbon(Part(Slides(Show(0))))	vista do apresentador; dois ecrãs; modo apresentador
+Shared(File(NotesToText(true)))	criar folhetos
+Shared(File(NotesToText(false)))	exportar notas
+Ribbon(Part(Slides(Show(0))))	vista do apresentador; dois ecrãs; modo apresentador; vista de apresentador
 Print	folhetos; imprimir notas; diapositivos por página; imprimir folhetos; vários diapositivos por página
 Shared(ToDiagram)	converter em smartart
 Impress(Master(BackgroundMenu))	formatar fundo; estilos de fundo; cor de fundo; imagem de fundo; mudar o fundo; alterar fundo
@@ -193,7 +210,7 @@ Impress(Master(Colors))	variantes; cores do tema; tipos de letra do tema
 Impress(Extra(Obj(Object(Pane))))	painel de seleção; navegador; ocultar objeto
 Impress(Extra(Obj(Object(Properties))))	formatar forma; efeitos de forma; sombra; reflexo; brilho; texto alternativo; altura e largura
 Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos
-Shared(Recolor)	definir cor transparente
+Shared(Recolor)	definir cor transparente; efeitos artísticos; correções
 Shared(File(Lighter))	comprimir imagens; reduzir tamanho do ficheiro
 Impress(Extra(Obj(Deck(Import))))	reutilizar diapositivos; inserir diapositivos de ficheiro; unir apresentações
 Impress(Extra(Obj(ClickAction)))	botões de ação; interação; ligação a um diapositivo
@@ -258,6 +275,9 @@ Impress(Extra(Obj(Object(Dropper(Fill)))))	capturar cor; copiar cor; seletor de 
 Impress(Extra(Obj(Deck(Zoom))))	zoom; miniatura do diapositivo
 Impress(Extra(Obj(Deck(SummaryZoom))))	índice com miniaturas
 Impress(Extra(Obj(Deck(SectionZoom))))	miniatura da secção
+Impress(Extra(Obj(Deck(Album))))	álbum de fotografias
+Impress(TransitionAll)	aplicar a tudo
+Impress(Extra(InWindow))	vista de leitura
 =draw
 Shared(ToDiagram)	converter em smartart
 Impress(Master(BackgroundMenu))	formatar fundo; estilos de fundo; cor de fundo; imagem de fundo; mudar o fundo; alterar fundo

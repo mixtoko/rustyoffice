@@ -124,12 +124,19 @@ impl App {
         if let Some(r) = self.paste_slides_from(b) {
             return r;
         }
+        self.paste_shapes_with(b, |e, i| e.paste_bytes(i, b))
+    }
+    /// The chart of a workbook, linked to it.
+    pub(in crate::ui) fn paste_linked_on_slide(&mut self, b: &[u8]) -> bool {
+        self.paste_shapes_with(b, |e, i| e.paste_linked_chart(i, b))
+    }
+    fn paste_shapes_with(&mut self, b: &[u8], paste: impl Fn(&mut presentation::edit::Editor, usize) -> Result<Vec<u32>, String>) -> bool {
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
         v.leave_text();
         v.ensure(&mut self.fonts);
         // The chart of a sheet takes the empty place for the content, as one made here.
         if v.object_place(None).is_some() && crate::clip::guarded(|| Some(ClippedChart::without_place(b))) == Some(true) {
-            let put = |e: &mut presentation::edit::Editor, i: usize, _: &mut Fonts| crate::clip::guarded(|| e.paste_bytes(i, b).ok()).and_then(|ids| ids.first().copied()).ok_or_else(|| "no se ha podido hacer".to_string());
+            let put = |e: &mut presentation::edit::Editor, i: usize, _: &mut Fonts| crate::clip::guarded(|| paste(e, i).ok()).and_then(|ids| ids.first().copied()).ok_or_else(|| "no se ha podido hacer".to_string());
             let done = v.insert_object(&mut self.fonts, super::placing::Fit::Fill, put).is_ok();
             if done {
                 v.touched();
@@ -137,7 +144,7 @@ impl App {
             }
             return done;
         }
-        match v.paste_in_place(&mut self.fonts, |e, i| crate::clip::guarded(|| Some(e.paste_bytes(i, b))).unwrap_or_else(|| Err("no se ha podido hacer".into()))) {
+        match v.paste_in_place(&mut self.fonts, |e, i| crate::clip::guarded(|| Some(paste(e, i))).unwrap_or_else(|| Err("no se ha podido hacer".into()))) {
             Ok(()) => {
                 v.touched();
                 self.tabs[self.current].note = None;

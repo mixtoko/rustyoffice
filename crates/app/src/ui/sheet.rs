@@ -1186,6 +1186,7 @@ impl App {
             op(self.sort_name(false), "", Action::Sort(false)),
             op(self.sort_name(true), "", Action::Sort(true)),
             op(if filtered { "Quitar el filtro" } else { "Filtrar" }, "Ctrl+Mayús+L", Action::Filter),
+            Self::filter_like_entry(),
             op("Insertar gráfico…", "", Action::ChartMenu),
             op("Combinar o separar celdas", "", Action::Merge),
             op("Alinear arriba", "", Action::VAlign(0)),

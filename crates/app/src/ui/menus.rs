@@ -289,6 +289,33 @@ fn paths(at: &str, v: &[Row]) -> Vec<String> {
         })
         .collect()
 }
+/// Every menu, submenu and order, as they are found in the language of the interface, with the
+/// order it gives or, for a submenu, its path as `sub_of` takes it.
+#[cfg(test)]
+pub(super) fn places_shown(k: Kind) -> Vec<(Vec<String>, Result<Action, String>)> {
+    fn walk(at: &[String], spanish: &str, v: &'static [Row], o: &mut Vec<(Vec<String>, Result<Action, String>)>) {
+        for r in v {
+            let (Do(s, _) | Own(s, _) | Always(s, ..) | Sub(s, ..)) = *r else { continue };
+            let here: Vec<String> = at.iter().cloned().chain([named(s).to_string()]).collect();
+            match *r {
+                Do(_, a) | Own(_, a) | Always(_, _, a) if !s.is_empty() => o.push((here, Ok(a))),
+                Sub(_, v, _) => {
+                    let path = format!("{spanish}/{}", bare(s));
+                    o.push((here.clone(), Err(path.clone())));
+                    walk(&here, &path, v, o);
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut o = vec![];
+    for t in table::bar(k) {
+        let at = vec![t.0.text().to_string()];
+        o.push((at.clone(), Err(bare(t.0.0).to_string())));
+        walk(&at, bare(t.0.0), t.1, &mut o);
+    }
+    o
+}
 /// Whether choosing it opens another menu.
 pub(super) fn opens_menu(a: Action) -> bool {
     match a {
@@ -297,7 +324,7 @@ pub(super) fn opens_menu(a: Action) -> bool {
         Action::Data(super::data::DataAction::Tool(super::data_tools::Tool::Table(3 | 4))) => true,
         Action::RecentMenu(_) | Action::FontsMenu | Action::MenuColor(_) | Action::MenuSize => false,
         // They choose a colour, as the ones above.
-        Action::WriterLayout(super::writer_layout::Am::PageColorMenu) | Action::Impress(super::impress::Op::OutlineMenu) => false,
+        Action::WriterLayout(super::writer_layout::Am::PageColorMenu | super::writer_layout::Am::More(super::writer_layout::more_tools::More::ShadeMenu)) | Action::Impress(super::impress::Op::OutlineMenu) => false,
         _ => {
             let s = format!("{a:?}");
             s.split('(').any(|w| w == "Menu") || matches!(s.trim_end_matches(')').rsplit('(').next(), Some(l) if l.ends_with("Menu") || l == "MenuShow" || l == "Tools")

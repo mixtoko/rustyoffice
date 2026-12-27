@@ -2,7 +2,8 @@
 # Install test of the Windows packages, in Git Bash on a Windows runner of the same
 # architecture: the portable .zip unpacked and run, then the Inno Setup installer run
 # silently for the current user, the installed program, its Start menu shortcuts and its
-# "Open with" registry entries checked, and the silent uninstaller run.
+# "Open with" registry entries checked, and the silent uninstaller run. With PREVIOUS_DIR, the
+# installer of an earlier version is run too and this one over it.
 # Usage: tools/packaging/windows-test.sh VERSION ARCH DIST_DIR SAMPLES_DIR
 #   ARCH: x64 or arm64. EXPECT_VERSION is passed on to smoke.sh.
 set -euo pipefail
@@ -15,6 +16,38 @@ fail() { echo "WINDOWS TEST FAIL: $*" >&2; exit 1; }
 # Runs a Windows program with its /switches untouched (Git Bash would turn them into paths).
 native() { MSYS_NO_PATHCONV=1 "$@"; }
 
+DIR=$(cygpath -m "$LOCALAPPDATA")/Programs/RustyOffice
+MENU=$(cygpath -u "$APPDATA")/Microsoft/Windows/Start\ Menu/Programs
+setup() {  # FILE
+  native "$1" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER "/LOG=$T/setup.log" \
+    || { rc=$?; cat "$T/setup.log"; fail "$1 exited with $rc"; }
+  [ -x "$DIR/rustyoffice.exe" ] || { cat "$T/setup.log"; fail "nothing installed in $DIR"; }
+}
+shortcuts() {
+  local n
+  for n in RustyOffice RustyWriter RustyCalc RustyImpress RustyDraw; do
+    [ -f "$MENU/$n.lnk" ] || fail "no Start menu shortcut $n.lnk"
+  done
+  echo "ok 5 Start menu shortcuts"
+}
+# The versions in Settings > Apps.
+entries() {
+  powershell -NoProfile -Command "@(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'RustyOffice' | ForEach-Object DisplayVersion) -join ' '" | tr -d '\r\n'
+}
+uninstall() {
+  # The uninstaller restarts itself from a temporary copy, so wait for its folder to go.
+  native "$DIR/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+  for _ in $(seq 60); do [ -e "$DIR" ] || break; sleep 1; done
+  [ ! -e "$DIR" ] || { ls -R "$DIR"; fail "the uninstaller left $DIR"; }
+  [ ! -f "$MENU/RustyWriter.lnk" ] || fail "the uninstaller left the shortcuts"
+  ! native reg query 'HKCU\Software\Classes\.docx\OpenWithProgids' /v RustyOffice.rustywriter >/dev/null 2>&1 || fail "the uninstaller left the Open with entry"
+  ! native reg query 'HKCU\Software\Classes\RustyOffice.rustywriter' >/dev/null 2>&1 || fail "the uninstaller left the RustyOffice.rustywriter key"
+  # Nothing else on the machine opens master documents.
+  ! native reg query 'HKCU\Software\Classes\.odm' >/dev/null 2>&1 || fail "the uninstaller left an empty .odm key"
+  [ -z "$(entries)" ] || fail "the uninstaller left an entry in Settings: $(entries)"
+  echo "ok uninstalled"
+}
+
 echo "::group::Portable rustyoffice-$V-windows-$ARCH.zip"
 # PowerShell rather than 7-Zip: every Windows image has it.
 powershell -NoProfile -Command "Expand-Archive -LiteralPath '$(cygpath -w "$D/rustyoffice-$V-windows-$ARCH.zip")' -DestinationPath '$T/zip'"
@@ -22,17 +55,10 @@ powershell -NoProfile -Command "Expand-Archive -LiteralPath '$(cygpath -w "$D/ru
 echo "::endgroup::"
 
 echo "::group::Installer rustyoffice-$V-windows-$ARCH-setup.exe"
-native "$D/rustyoffice-$V-windows-$ARCH-setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER "/LOG=$T/setup.log" \
-  || { rc=$?; cat "$T/setup.log"; fail "the installer exited with $rc"; }
-DIR=$(cygpath -m "$LOCALAPPDATA")/Programs/RustyOffice
-[ -x "$DIR/rustyoffice.exe" ] || { cat "$T/setup.log"; fail "nothing installed in $DIR"; }
+setup "$D/rustyoffice-$V-windows-$ARCH-setup.exe"
 ls "$DIR" "$DIR/icons"
 "$SMOKE" "$S" "$T/smoke-setup" "$DIR/rustyoffice.exe"
-MENU=$(cygpath -u "$APPDATA")/Microsoft/Windows/Start\ Menu/Programs
-for n in RustyOffice RustyWriter RustyCalc RustyImpress RustyDraw; do
-  [ -f "$MENU/$n.lnk" ] || fail "no Start menu shortcut $n.lnk"
-done
-echo "ok 5 Start menu shortcuts"
+shortcuts
 native reg query 'HKCU\Software\Classes\.docx\OpenWithProgids' /v RustyOffice.rustywriter >/dev/null || fail ".docx does not offer RustyWriter in Open with"
 grep -q 'rustyoffice.exe" --component rustycalc "%1"' <<<"$(native reg query 'HKCU\Software\Classes\RustyOffice.rustycalc\shell\open\command' /ve)" \
   || fail "RustyCalc's open command is wrong"
@@ -42,12 +68,29 @@ echo "ok Open with entries"
 echo "::endgroup::"
 
 echo "::group::Uninstaller"
-# The uninstaller restarts itself from a temporary copy, so wait for the files to go.
-native "$DIR/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-for _ in $(seq 60); do [ -e "$DIR/rustyoffice.exe" ] || break; sleep 1; done
-[ ! -e "$DIR/rustyoffice.exe" ] || fail "the uninstaller left $DIR/rustyoffice.exe"
-[ ! -f "$MENU/RustyWriter.lnk" ] || fail "the uninstaller left the shortcuts"
-! native reg query 'HKCU\Software\Classes\.docx\OpenWithProgids' /v RustyOffice.rustywriter >/dev/null 2>&1 || fail "the uninstaller left the Open with entry"
-echo "ok uninstalled"
+uninstall
 echo "::endgroup::"
+
+if [ -n "${PREVIOUS_DIR:-}" ]; then
+  OLD=("$PREVIOUS_DIR"/rustyoffice-*-windows-"$ARCH"-setup.exe)
+  [ -f "${OLD[0]}" ] || fail "no installer for $ARCH in $PREVIOUS_DIR"
+  echo "::group::Upgrade from $(basename "${OLD[0]}")"
+  setup "${OLD[0]}"
+  "$DIR/rustyoffice.exe" --version
+  # What a user has, which no installer may touch.
+  MINE=$(cygpath -u "$APPDATA")/rustyoffice
+  mkdir -p "$MINE"
+  printf 'oscuro\naviso_donar=no\n' > "$MINE/tema"
+  printf '# RustyOffice settings\nfuente=Arial\nnombre=Ana\n' > "$MINE/ajustes"
+  printf 'mixtoko\n' > "$MINE/dictionary.txt"
+  sums=$(cd "$MINE" && sha256sum tema ajustes dictionary.txt)
+  setup "$D/rustyoffice-$V-windows-$ARCH-setup.exe"
+  [ "$(entries)" = "$V" ] || fail "expected only version $V in Settings, found '$(entries)'"
+  "$SMOKE" "$S" "$T/smoke-upgrade" "$DIR/rustyoffice.exe"
+  shortcuts
+  uninstall
+  [ "$(cd "$MINE" && sha256sum tema ajustes dictionary.txt)" = "$sums" ] || fail "the files of the user are not as they were"
+  rm -rf "$MINE"
+  echo "::endgroup::"
+fi
 echo "WINDOWS TEST OK ($ARCH)"

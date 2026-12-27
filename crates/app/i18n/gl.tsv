@@ -6344,3 +6344,72 @@ Quitando el fondo…	Retirando o fondo…
 Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	Gardarase con {0} × {1} puntos, os que se ven no seu tamaño. Agora ten {2} × {3}.
 Ver cómo queda	Ver como queda
 Quitar el fondo…	Retirar o fondo…
+Un gráfico dinámico no puede ir a otra hoja	Unha gráfica dinámica non pode ir a outra folla
+Resaltar la fila y la columna	Resaltar a fila e a columna
+Ajustar la tabla a la página	Axustar a táboa á páxina
+Color de fondo del párrafo	Cor do fondo do parágrafo
+Convertir las notas al final en notas al pie	Converter as notas finais en notas a rodapé
+Convertir las notas al pie en notas al final	Converter as notas a rodapé en notas finais
+Seleccionar el texto con el mismo formato	Seleccionar o texto co mesmo formato
+Convertir	Converter
+Convertir en nota al final	Converter en nota final
+Convertir en nota al pie	Converter en nota a rodapé
+Elige varios objetos, con Mayús y un clic en cada uno	Escolla varios obxectos, con Maiús e un clic en cada un
+No hay texto así	Non hai texto así
+Pon el cursor en una nota	Poña o cursor nunha nota
+Seleccionar todo ({})	Seleccionar todo ({})
+{} notas convertidas	{} notas convertidas
+Filtrar por esta celda	Filtrar por esta cela
+Por el valor de la celda	Polo valor da cela
+Por el color de la celda	Pola cor da cela
+Por el color de la letra	Pola cor da letra
+Mover a otra hoja	Mover a outra folla
+Como imagen	Como imaxe
+Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notas convertidas: {}. Quedan como estaban, por algo que non se pode levar: {}
+Ocultar el blanco entre páginas	Agochar o branco entre páxinas
+Se oculta cuando las páginas se ven una debajo de otra	Agóchase cando as páxinas se ven unha debaixo doutra
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Cámbiaos alí e actualiza a ligazón. Para escribilos aquí, rómpea antes: botón dereito na gráfica.
+Los datos están en otro libro: «{}»	Os datos están noutro libro: «{}»
+Gráfico con una copia de sus datos	Gráfica cunha copia dos seus datos
+Gráfico vinculado a su libro	Gráfica ligada ao seu libro
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Garda antes o libro da gráfica e volve copiala: a ligazón leva ao seu ficheiro
+Gráficos vinculados a otros libros…	Gráficas ligadas a outros libros…
+Gráficos vinculados…	Gráficas ligadas…
+1 gráfico	1 gráfica
+1 gráfico actualizado	1 gráfica actualizada
+1 gráfico con sus datos dentro	1 gráfica cos seus datos dentro
+Actualizar el vínculo…	Actualizar a ligazón…
+El gráfico no dice de qué celdas son sus datos	A gráfica non di de que celas son os seus datos
+El gráfico pide demasiadas celdas	A gráfica pide demasiadas celas
+El gráfico tiene ahora sus datos dentro	A gráfica ten agora os seus datos dentro
+Elige antes un gráfico vinculado a otro libro	Escolle antes unha gráfica ligada a outro libro
+Este documento no tiene gráficos vinculados.	Este documento non ten gráficas ligadas.
+Gráficos vinculados a otros libros	Gráficas ligadas a outros libros
+Ninguno de esos libros se puede leer: se queda lo que hay	Ningún deses libros se pode ler: queda o que hai
+No se puede vincular a ese archivo: tiene que estar en este equipo	Non se pode ligar a ese ficheiro: ten que estar neste equipo
+Se queda lo que hay.	Queda o que hai.
+Se van a leer estos archivos de tu equipo:	Vanse ler estes ficheiros do teu equipo:
+{} gráficos	{} gráficas
+{} gráficos actualizados	{} gráficas actualizadas
+{} gráficos con sus datos dentro	{} gráficas cos seus datos dentro
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Libros que non caben na lista: {}. Para velos, escolle antes unha das súas gráficas.
+Siguen vinculados: {}. Sus datos no caben de una vez	Seguen ligadas: {}. Os seus datos non caben dunha vez
+Son demasiados datos para actualizarlos de una vez	Son demasiados datos para actualizalos dunha vez
+Quitar las filas vacías	Retirar as filas baleiras
+Quitar los espacios sobrantes	Retirar os espazos sobrantes
+Celdas con espacios de más arregladas: {}	Celas con espazos de máis arranxadas: {}
+Filas vacías eliminadas: {}	Filas baleiras eliminadas: {}
+No hay espacios que quitar	Non hai espazos que retirar
+No hay filas vacías que quitar	Non hai filas baleiras que retirar
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Quedan as que teñen enriba unha imaxe, un comentario ou celas combinadas: {}
+Arreglar las líneas	Arranxar as liñas
+Unir las líneas cortadas	Unir as liñas cortadas
+Unir en un solo párrafo	Unir nun só parágrafo
+Quitar las líneas en blanco	Retirar as liñas en branco
+Líneas unidas: {}	Liñas unidas: {}
+Líneas en blanco quitadas: {}	Liñas en branco retiradas: {}
+No hay líneas que unir	Non hai liñas que unir
+No hay líneas en blanco que quitar	Non hai liñas en branco que retirar
+Crear un documento con las diapositivas y sus notas	Crear un documento coas diapositivas e as súas notas
+Crear un documento solo con las notas	Crear un documento só coas notas
+La presentación no tiene notas	A presentación non ten notas

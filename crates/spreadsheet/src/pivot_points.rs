@@ -165,7 +165,9 @@ fn name(l: &Workbook, h: &Sheet, heads: &[(u32, Vec<u32>)], c: u32) -> String {
 impl Workbook {
     /// The names of what a pivot chart draws, as its table says them. With `point_at`, its references
     /// are those of all the labels.
-    pub(crate) fn name_pivot_points(&self, g: &mut Chart, sheet: usize, point_at: bool) {
+    ///
+    /// Returns what it took, as `chart_link::Room` counts it.
+    pub(crate) fn name_pivot_points(&self, g: &mut Chart, sheet: usize, point_at: bool) -> u64 {
         // All the series have the same rows, and most charts are of a single table.
         let mut last: Option<(usize, u32, u32, usize, Vec<Vec<String>>)> = None;
         let mut heads: Vec<(*const Points, Vec<(u32, Vec<u32>)>)> = vec![];
@@ -233,5 +235,6 @@ impl Workbook {
                 (g.title, g.title_ref) = (Some(s.name.clone()), s.refs[0].clone());
             }
         }
+        (MAX_LOOKED - left) as u64 / 8 + (MAX_TEXTS - texts) as u64 / crate::chart_link::LETTERS
     }
 }

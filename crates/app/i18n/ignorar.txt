@@ -335,6 +335,7 @@ a name that is no text
 a picture without a size
 no address or no player
 no asset
+not wanted
 no item or no player
 no library: a function is not there
 no mode for the loop
@@ -361,10 +362,12 @@ Etiquetas de columna
 Formato/Combinar formas
 Formato/Girar y voltear
 Hoja/Rellenar celdas
+Datos/Filtrar por esta celda
 Editar/Pegar solo
 Formato/Combinar celdas
 Formato/Orientación del texto
 Datos/Agrupar y esquema
+Herramientas/Arreglar las líneas
 m 4.5 2 2.5 2 2.5 7 1 8 2.5 9 2.5 14 4.5 14 m 11.5 2 13.5 2 13.5 7 15 8 13.5 9 13.5 14 11.5 14 u 8 8 9 fx
 r 1.5 2.5 13 11 u 8 8 10 ab
 t 4 4 9 fx a 5 7.5 5 11.5 8.5 11.5 a 7 9.8 8.7 11.5 7 13.2 u 12.5 11.5 9 12
@@ -535,3 +538,6 @@ setTimeRange:
 dña
 núm
 pág
+# Kinds of numbers of a slide.
+ParenBoth
+ParenR

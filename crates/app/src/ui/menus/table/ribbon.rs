@@ -191,7 +191,7 @@ const HOME_WRITER: &[Set] = &[
         keep: 5,
         corner: None,
         items: &[
-            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(PASTE_SHEET_AS), Bar, on(letter(Le::PasteLook))]),
+            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(Action::Shared(Cmd::PasteSpecial(Special::Ask))), on(PASTE_SHEET_AS), Bar, on(letter(Le::PasteLook))]),
             Small(ic::CUT, "", Action::Cut),
             Small(ic::COPY, "", Action::Copy),
             Small(ic::BRUSH, "", letter(Le::Brush)),
@@ -213,6 +213,7 @@ const HOME_WRITER: &[Set] = &[
                 button(ic::MORE, Action::Indent(1)),
                 Mini::Gap,
                 button(ic::SORT, wt(Wt::SortText)),
+                Mini::List(ic::JOIN_LINES, "Arreglar las líneas", &[Inside("Herramientas/Arreglar las líneas")]),
                 button(ic::MARKS, wl(Am::Marks)),
             ],
             &[
@@ -222,6 +223,7 @@ const HOME_WRITER: &[Set] = &[
                 button(ic::JUSTIFY, Action::HAlign(3)),
                 Mini::Gap,
                 button(ic::SPACING, Action::LineSpacingMenu),
+                button(ic::BUCKET, wm(Wm::ShadeMenu)),
                 Mini::Named(ic::BORDERS, "Bordes", part(Part::Borders)),
                 Mini::Gap,
                 button(ic::TO_RIGHT, wl(Am::Direction(false))),
@@ -235,7 +237,7 @@ const HOME_WRITER: &[Set] = &[
         icon: ic::FIND,
         keep: 1,
         corner: None,
-        items: &[SmallBoth(ic::FIND, "", Action::Find, FIND_LIST), Small(ic::REPLACE, "", Action::Keys(Do::Replace)), Small(ic::POINTER, "", Action::All)],
+        items: &[SmallBoth(ic::FIND, "", Action::Find, FIND_LIST), Small(ic::REPLACE, "", Action::Keys(Do::Replace)), SmallBoth(ic::POINTER, "", Action::All, &[on(Action::All), on(wm(Wm::Alike))])],
     },
 ];
 
@@ -338,6 +340,7 @@ const HOME_CALC: &[Set] = &[
     },
 ];
 
+const CHART_LINKS: Action = Action::Shared(Cmd::ChartLinks(LinkOp::List));
 const PASTE_SLIDES: Item = Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(deck(DeckCmd::PasteSpecial)), on(PASTE_SHEET_AS), on(letter(Le::PasteLook)), Bar, on(obj(OpO::DuplicateDialog)), on(im(Im::DeleteShapes))]);
 const CLIPBOARD_SLIDES: Set = Set {
     name: "Portapapeles",
@@ -524,7 +527,7 @@ const INSERT_IN_WRITER: &[Set] = &[
     set("Páginas", ic::PAGE, 2, &[SmallBoth(ic::COVER, "", wt(Wt::Cover), &[on(wt(Wt::Cover)), on(wt(Wt::RemoveCover))]), Small(ic::BLANK, "", wt(Wt::BlankPage)), Small(ic::BREAK, "", Action::PageBreak)]),
     set("Tablas", ic::TABLE, 9, &[NEW_TABLE]),
     set("Ilustraciones", ic::PICTURE, 8, &[Big(ic::PICTURE, "", Action::Image), Big(ic::SHAPES, "Formas", wl(Am::ShapesMenu)), Small(ic::CHART, "", opens(Open::NewChart)), SMALL_DIAGRAM, SMALL_QR]),
-    set("Vínculos", ic::LINK, 5, &[Small(ic::LINK, "", wr(Wr::Link)), Small(ic::BOOKMARK, "Marcador", wr(Wr::Bookmarks)), Small(ic::REFER, "Referencia cruzada", wl(Am::Reference))]),
+    set("Vínculos", ic::LINK, 5, &[Small(ic::LINK, "", wr(Wr::Link)), Small(ic::BOOKMARK, "Marcador", wr(Wr::Bookmarks)), Small(ic::REFER, "Referencia cruzada", wl(Am::Reference)), Small(ic::UPDATE, "Gráficos vinculados…", CHART_LINKS)]),
     set("Comentarios", ic::COMMENT, 4, &[Big(ic::COMMENT, "", wr(Wr::Comment))]),
     set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "Encabezado", part(Part::Edge(false))), Small(ic::FOOTER, "Pie de página", part(Part::Edge(true))), SmallBoth(ic::PAGE_NUMBER, "Número de página", part(Part::PageNumberHere), PAGE_NUMBERS)]),
     set(
@@ -580,7 +583,7 @@ const LAYOUT_WRITER: &[Set] = &[
 ];
 const REFERENCES: &[Set] = &[
     set("Tabla de contenido", ic::INDEX, 7, &[Big(ic::INDEX, "Tabla de contenido", wl(Am::Contents)), Big(ic::UPDATE, "Actualizar todo", wl(Am::UpdateAll))]),
-    cornered("Notas al pie", ic::NOTE, 6, wl(Am::NotesDialog), &[Big(ic::NOTE, "", wr(Wr::Note(false))), Small(ic::END_NOTE, "", wr(Wr::Note(true))), Small(ic::RULE, "Línea de las notas al pie…", wl(Am::NoteLineDialog))]),
+    cornered("Notas al pie", ic::NOTE, 6, wl(Am::NotesDialog), &[Big(ic::NOTE, "", wr(Wr::Note(false))), Small(ic::END_NOTE, "", wr(Wr::Note(true))), SmallList(ic::REPLACE, "Convertir", &[on(wm(Wm::AllNotes(true))), on(wm(Wm::AllNotes(false)))]), Small(ic::RULE, "Línea de las notas al pie…", wl(Am::NoteLineDialog))]),
     set("Citas y bibliografía", ic::CITATION, 5, &[Big(ic::CITATION, "Insertar cita", wl(Am::Citation)), Small(ic::LIST, "Administrar fuentes", wl(Am::Sources)), Small(ic::BOOKS, "Bibliografía", wl(Am::Bibliography))]),
     set("Leyendas y referencias", ic::CAPTION, 4, &[Big(ic::CAPTION, "", wl(Am::Legend)), Small(ic::FIGURES, "Tabla de ilustraciones", wl(Am::FiguresIndex)), Small(ic::LINK, "Referencia cruzada", wl(Am::Reference)), Small(ic::BOOKMARK, "Marcador y referencia", wr(Wr::Bookmarks))]),
     set("cinta::Índice", ic::ENTRY, 3, &[Small(ic::ENTRY, "Marcar entrada", wl(Am::IndexEntry)), Small(ic::SORT, "Insertar índice", wl(Am::AlphabeticalIndex))]),
@@ -615,7 +618,7 @@ const REVIEW_WRITER: &[Set] = &[
     set("Proteger", ic::LOCK, 1, &[Big(ic::LOCK, "Guardar con contraseña", Action::Password(password::Op::SaveAs)), Big(ic::PROTECT, "Proteger el documento", wl(Am::Protect)), Small(ic::PROTECT, "Siguiente zona editable", wl(Am::NextZone)), Big(ic::REDACT, "", wl(Am::Redact(RedactOp::Menu)))]),
 ];
 const LOOK_WRITER: &[Set] = &[
-    set("Vistas", ic::READING, 6, &[Big(ic::READING, "", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Big(ic::PAGE, "Diseño de impresión", part(Part::PrintView)), Big(ic::GLOBE, "", wl(Am::WebView))]),
+    set("Vistas", ic::READING, 6, &[Big(ic::READING, "", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Big(ic::PAGE, "Diseño de impresión", part(Part::PrintView)), Big(ic::GLOBE, "", wl(Am::WebView)), Small(ic::BREAK, "", wl(Am::Blank))]),
     set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", wl(Am::Rulers)), Small(ic::NAVIGATOR, "", wl(Am::Navigator)), Small(ic::MARKS, "", wl(Am::Marks)), Small(ic::TABLE, "", wl(Am::CellEdges)), Small(ic::STYLES, "", wl(Am::Styles)), Small(ic::CODES, "", wl(Am::AllCodes))]),
     set("Zoom", ic::ZOOM, 4, &[Big(ic::ZOOM, "", ZOOM_MENU), Big(ic::HUNDRED, "100%", zoom_to(To::Percent(100))), Small(ic::PAGE, "Una página", zoom_to(To::Whole)), Small(ic::READING, "Dos páginas", zoom_to(To::Pages(2))), Small(ic::FIT_WIDTH, "Ancho de página", zoom_to(To::Width))]),
     WINDOWS_SET,
@@ -657,7 +660,7 @@ const TABLE_LAYOUT: &[Set] = &[
         ],
     ),
     set("Combinar", ic::MERGE, 6, &[Small(ic::MERGE, "", wl(Am::Merge)), Small(ic::DIVIDE, "", wl(Am::Divide)), Small(ic::SPLIT_TABLE, "", wl(Am::SplitTable)), Small(ic::JOIN_TABLES, "", wl(Am::JoinTables))]),
-    set("Tamaño", ic::CELLS_SIZE, 4, &[Big(ic::CELLS_SIZE, "Ancho y alto", wl(Am::TableSize)), Small(ic::FIT_COLUMNS, "Ancho óptimo", wt(Wt::FitColumns)), Small(ic::SPREAD, "", wl(Am::Distribute(true))), Small(ic::SPREAD_ROWS, "", wl(Am::Distribute(false)))]),
+    set("Tamaño", ic::CELLS_SIZE, 4, &[Big(ic::CELLS_SIZE, "Ancho y alto", wl(Am::TableSize)), Small(ic::FIT_COLUMNS, "Ancho óptimo", wt(Wt::FitColumns)), Small(ic::FIT_COLUMNS, "Ajustar a la página", wm(Wm::FitWindow)), Small(ic::SPREAD, "", wl(Am::Distribute(true))), Small(ic::SPREAD_ROWS, "", wl(Am::Distribute(false)))]),
     set("Alineación", ic::MIDDLE, 3, &[Two(
         &[button(ic::LEFT, Action::HAlign(0)), button(ic::CENTER, Action::HAlign(1)), button(ic::RIGHT, Action::HAlign(2))],
         &[Mini::Named(ic::TOP, "Alinear arriba", wl(Am::Cells(1, 0))), Mini::Named(ic::MIDDLE, "Alinear en el centro", wl(Am::Cells(1, 1))), Mini::Named(ic::BOTTOM, "Alinear abajo", wl(Am::Cells(1, 2)))],
@@ -672,6 +675,7 @@ const PLACED_WRITER: Set = set(
         Big(ic::WRAP_TEXT, "Ajuste del texto…", wl(Am::WrapMenu)),
         Big(ic::ARRANGE, "Orden", wt(Wt::OrderMenu)),
         Small(ic::GROUP, "Agrupar", wl(Am::Group)),
+        Small(ic::ALIGN, "", wm(Wm::AlignMenu)),
         SmallList(ic::TURN, "cinta::Girar", &[Named("Girar 90° a la derecha", wl(Am::Rotate(true))), Named("Girar 90° a la izquierda", wl(Am::Rotate(false))), Bar, Named("Voltear horizontalmente", wt(Wt::Flip(false))), Named("Voltear verticalmente", wt(Wt::Flip(true)))]),
         Small(ic::PLACE, "Posición y separación…", wl(Am::FramePosition)),
     ],
@@ -777,7 +781,7 @@ const DATA_TAB: &[Set] = &[
         "Ordenar y filtrar",
         ic::FUNNEL,
         8,
-        &[Small(ic::UP_AZ, "De menor a mayor", Action::Sort(false)), Small(ic::DOWN_ZA, "De mayor a menor", Action::Sort(true)), Big(ic::SORT, "", opens(Open::Sort)), Big(ic::FILTER, "", Action::Filter), Small(ic::ERASER, "Borrar el filtro", dt(Dt::AllRows)), Small(ic::UPDATE, "Volver a aplicar", dt(Dt::Reapply)), SmallList(ic::FUNNEL, "Avanzadas", &[on(opens(Open::Standard(u32::MAX))), on(dt(Dt::Menu(Group::Filter)))])],
+        &[Small(ic::UP_AZ, "De menor a mayor", Action::Sort(false)), Small(ic::DOWN_ZA, "De mayor a menor", Action::Sort(true)), Big(ic::SORT, "", opens(Open::Sort)), Big(ic::FILTER, "", Action::Filter), Small(ic::ERASER, "Borrar el filtro", dt(Dt::AllRows)), Small(ic::UPDATE, "Volver a aplicar", dt(Dt::Reapply)), SmallList(ic::FUNNEL, "Avanzadas", &[Inside("Datos/Filtrar por esta celda"), Bar, on(opens(Open::Standard(u32::MAX))), on(dt(Dt::Menu(Group::Filter)))])],
     ),
     set(
         "Herramientas de datos",
@@ -789,7 +793,7 @@ const DATA_TAB: &[Set] = &[
             Small(ic::DUPLICATES, "", opens(Open::Duplicates)),
             SmallBoth(ic::VALID, "", opens(Open::Validation), &[on(opens(Open::Validation)), on(more(More::Invalid))]),
             Small(ic::FORM, "", opens(Open::DataForm)),
-            SmallList(ic::DOTS, "Más herramientas", &[on(quick(Quick::ToNumbers)), on(more(More::ToValues)), Bar, on(more(More::Random)), on(more(More::Shuffle)), Bar, Entry::Rest("Datos"), Entry::Rest("Hoja")]),
+            SmallList(ic::DOTS, "Más herramientas", &[on(hd(Hd::EmptyRows)), on(hd(Hd::Trim)), on(quick(Quick::ToNumbers)), on(more(More::ToValues)), Bar, on(more(More::Random)), on(more(More::Shuffle)), Bar, Entry::Rest("Datos"), Entry::Rest("Hoja")]),
         ],
     ),
     set("Análisis", ic::WHAT_IF, 5, &[Big(ic::WHAT_IF, "Calcular y analizar", dt(Dt::Menu(Group::Compute))), Small(ic::TARGET, "", data(Da::GoalSeek)), Small(ic::FORECAST, "", dt(Dt::Forecast)), Small(ic::STATISTICS, "Estadísticas", data(Da::Statistics))]),
@@ -824,7 +828,7 @@ const REVIEW_CALC: &[Set] = &[
 ];
 const LOOK_CALC: &[Set] = &[
     set("Vistas del libro", ic::PAGE, 6, &[Small(ic::BREAK, "Saltos de página", dt(Dt::BreakView)), Small(ic::PAGE, "", dt(Dt::PageView)), Small(ic::VIEWS, "", dt(Dt::CustomViews))]),
-    set("cinta::Mostrar", ic::GRID, 5, &[Small(ic::GRID, "", more(More::Show(Shows::Gridlines))), Small(ic::HEADERS, "Encabezados", more(More::Show(Shows::Headers))), Small(ic::ZERO, "", more(More::Show(Shows::Zeros))), Small(ic::HIGHLIGHT, "", more(More::Colors)), Small(ic::CODES, "", cells(CellsOp::Formulas))]),
+    set("cinta::Mostrar", ic::GRID, 5, &[Small(ic::GRID, "", more(More::Show(Shows::Gridlines))), Small(ic::HEADERS, "Encabezados", more(More::Show(Shows::Headers))), Small(ic::ZERO, "", more(More::Show(Shows::Zeros))), Small(ic::HIGHLIGHT, "", more(More::Colors)), Small(ic::MIDDLE, "Fila y columna", hd(Hd::Cross)), Small(ic::CODES, "", cells(CellsOp::Formulas))]),
     set("Zoom", ic::ZOOM, 4, &[Big(ic::ZOOM, "", ZOOM_MENU)]),
     set(
         "Inmovilizar",
@@ -851,7 +855,7 @@ const PLACED_CALC: Set = set(
     "Organizar",
     ic::ARRANGE,
     5,
-    &[BigList(ic::ARRANGE, "Organizar", &[Inside("Formato/Organizar")]), Small(ic::ALIGN, "Alinear", dt(Dt::Menu(Group::Align))), Small(ic::GROUP, "", ob(Ask::Group)), Small(ic::PLACE, "", ob(Ask::Place)), Small(ic::COPY, "", ob(Ask::Duplicate)), Small(ic::FIT, "", ob(Ask::FitCell))],
+    &[BigList(ic::ARRANGE, "Organizar", &[Inside("Formato/Organizar")]), Small(ic::ALIGN, "Alinear", dt(Dt::Menu(Group::Align))), Small(ic::GROUP, "", ob(Ask::Group)), Small(ic::PLACE, "", ob(Ask::Place)), Small(ic::COPY, "", ob(Ask::Duplicate)), Small(ic::FIT, "", ob(Ask::FitCell)), Small(ic::MOVE_SLIDE, "", hd(Hd::SheetsMenu))],
 );
 const SAID_CALC: Set = set("Accesibilidad", ic::ALT_TEXT, 2, &[Big(ic::ALT_TEXT, "Texto alternativo…", wl(Am::Check(CheckOp::Describe)))]);
 const PICTURE_CALC: &[Set] = &[
@@ -867,8 +871,8 @@ const DIAGRAM_CALC: &[Set] = &[EDIT_DIAGRAM, SAID_CALC, PLACED_CALC, EVERYTHING]
 
 // ---------- Impress ----------
 
-const LINKS_IMPRESS: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), BigList(ic::ZOOM, "Zoom", &[on(deck(DeckCmd::SummaryZoom)), on(deck(DeckCmd::SectionZoom)), on(deck(DeckCmd::Zoom)), Bar, on(deck(DeckCmd::RenewZooms))])]);
-const LINKS_SLIDES: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction))]);
+const LINKS_IMPRESS: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Big(ic::UPDATE, "Gráficos vinculados…", CHART_LINKS), BigList(ic::ZOOM, "Zoom", &[on(deck(DeckCmd::SummaryZoom)), on(deck(DeckCmd::SectionZoom)), on(deck(DeckCmd::Zoom)), Bar, on(deck(DeckCmd::RenewZooms))])]);
+const LINKS_SLIDES: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Big(ic::UPDATE, "Gráficos vinculados…", CHART_LINKS)]);
 const COMMENTS_SLIDES: Set = set("Comentarios", ic::COMMENT, 4, &[Big(ic::COMMENT, "Nuevo comentario", obj(OpO::NewComment)), Big(ic::COMMENTS, "Comentarios", obj(OpO::Comments))]);
 const TEXT_SLIDES_REST: [Item; 4] = [Small(ic::HEADER, "Encabezado y pie", master(OpP::Footer)), ART, OBJECT_LIST, Small(ic::FIELD, "", deck(DeckCmd::FieldMenu))];
 const SYMBOLS: Set = set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), FIELD_SIGNS]);

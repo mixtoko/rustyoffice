@@ -158,6 +158,7 @@ impl App {
             op("Seleccionar ▸", "", tool(Tool::SelectMenu)),
             op("Insertar varias filas o columnas…", "", tool(Tool::InsertMany)),
             op("Ancho óptimo de las columnas", "", tool(Tool::FitColumns)),
+            Self::fit_window_option(),
         ]
     }
     /// In the Tools menu.

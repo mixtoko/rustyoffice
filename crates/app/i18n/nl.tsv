@@ -104,8 +104,8 @@ Tema claro	Licht thema
 Tema oscuro	Donker thema
 Toda la hoja	Hele werkblad
 Todo	Alles
-Ver con LibreOffice	Openen met LibreOffice
-Ver con LibreOffice: {}	Openen met LibreOffice: {}
+Ver con LibreOffice	Bekijken met LibreOffice
+Ver con LibreOffice: {}	Bekijken met LibreOffice: {}
 la fuente {} no está instalada: se usa {}	het lettertype {} is niet geïnstalleerd: {} wordt gebruikt
 y {} más	en nog {}
 {} de {}	{} van {}
@@ -6344,3 +6344,72 @@ Quitando el fondo…	Achtergrond verwijderen…
 Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	De afbeelding wordt opgeslagen met {0} × {1} pixels, zoveel als op dit formaat te zien zijn. Nu zijn het er {2} × {3}.
 Ver cómo queda	Resultaat tonen
 Quitar el fondo…	Achtergrond verwijderen…
+Un gráfico dinámico no puede ir a otra hoja	Een draaidiagram kan niet naar een ander blad
+Resaltar la fila y la columna	Rij en kolom markeren
+Ajustar la tabla a la página	Tabel aan pagina aanpassen
+Color de fondo del párrafo	Achtergrondkleur van alinea
+Convertir las notas al final en notas al pie	Eindnoten omzetten in voetnoten
+Convertir las notas al pie en notas al final	Voetnoten omzetten in eindnoten
+Seleccionar el texto con el mismo formato	Tekst met dezelfde opmaak selecteren
+Convertir	Omzetten
+Convertir en nota al final	Omzetten in eindnoot
+Convertir en nota al pie	Omzetten in voetnoot
+Elige varios objetos, con Mayús y un clic en cada uno	Kies meerdere objecten, met Shift en een klik op elk
+No hay texto así	Er is geen tekst zoals deze
+Pon el cursor en una nota	Plaats de cursor in een noot
+Seleccionar todo ({})	Alles selecteren ({})
+{} notas convertidas	{} noten omgezet
+Filtrar por esta celda	Filteren op deze cel
+Por el valor de la celda	Op waarde van de cel
+Por el color de la celda	Op kleur van de cel
+Por el color de la letra	Op tekstkleur
+Mover a otra hoja	Naar een ander blad verplaatsen
+Como imagen	Als afbeelding
+Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Noten omgezet: {}. Gebleven zoals ze waren, door iets dat niet kan worden meegenomen: {}
+Ocultar el blanco entre páginas	Witruimte tussen pagina's verbergen
+Se oculta cuando las páginas se ven una debajo de otra	Die wordt verborgen als de pagina's onder elkaar staan
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Wijzig ze daar en werk de koppeling bij. Om ze hier te typen, verbreekt u die eerst: rechtsklik op de grafiek.
+Los datos están en otro libro: «{}»	De gegevens staan in een andere werkmap: “{}”
+Gráfico con una copia de sus datos	Grafiek met een kopie van de gegevens
+Gráfico vinculado a su libro	Grafiek gekoppeld aan de werkmap
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Sla eerst de werkmap van de grafiek op en kopieer hem opnieuw: de koppeling leidt naar dat bestand
+Gráficos vinculados a otros libros…	Aan werkmappen gekoppelde grafieken…
+Gráficos vinculados…	Gekoppelde grafieken…
+1 gráfico	1 grafiek
+1 gráfico actualizado	1 grafiek bijgewerkt
+1 gráfico con sus datos dentro	1 grafiek met de gegevens erin
+Actualizar el vínculo…	Koppeling bijwerken…
+El gráfico no dice de qué celdas son sus datos	De grafiek zegt niet uit welke cellen de gegevens komen
+El gráfico pide demasiadas celdas	De grafiek vraagt om te veel cellen
+El gráfico tiene ahora sus datos dentro	De grafiek heeft de gegevens nu zelf
+Elige antes un gráfico vinculado a otro libro	Kies eerst een grafiek die aan een andere werkmap is gekoppeld
+Este documento no tiene gráficos vinculados.	Dit document heeft geen gekoppelde grafieken.
+Gráficos vinculados a otros libros	Aan werkmappen gekoppelde grafieken
+Ninguno de esos libros se puede leer: se queda lo que hay	Geen van die werkmappen kan worden gelezen: alles blijft zoals het is
+No se puede vincular a ese archivo: tiene que estar en este equipo	Dat bestand kan niet worden gekoppeld: het moet op deze computer staan
+Se queda lo que hay.	Alles blijft zoals het is.
+Se van a leer estos archivos de tu equipo:	Deze bestanden van uw computer worden gelezen:
+{} gráficos	{} grafieken
+{} gráficos actualizados	{} grafieken bijgewerkt
+{} gráficos con sus datos dentro	{} grafieken met de gegevens erin
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Werkmappen die niet in de lijst passen: {}. Kies eerst een van hun grafieken om ze te zien.
+Siguen vinculados: {}. Sus datos no caben de una vez	Nog gekoppeld: {}. Hun gegevens passen niet in één keer
+Son demasiados datos para actualizarlos de una vez	Het zijn te veel gegevens om in één keer bij te werken
+Quitar las filas vacías	Lege rijen verwijderen
+Quitar los espacios sobrantes	Overbodige spaties verwijderen
+Celdas con espacios de más arregladas: {}	Cellen met overbodige spaties hersteld: {}
+Filas vacías eliminadas: {}	Lege rijen verwijderd: {}
+No hay espacios que quitar	Er zijn geen overbodige spaties
+No hay filas vacías que quitar	Er zijn geen lege rijen
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Rijen met een afbeelding, een opmerking of samengevoegde cellen blijven staan: {}
+Arreglar las líneas	Regels opschonen
+Unir las líneas cortadas	Afgebroken regels samenvoegen
+Unir en un solo párrafo	Samenvoegen tot één alinea
+Quitar las líneas en blanco	Lege regels verwijderen
+Líneas unidas: {}	Samengevoegde regels: {}
+Líneas en blanco quitadas: {}	Lege regels verwijderd: {}
+No hay líneas que unir	Er zijn geen regels om samen te voegen
+No hay líneas en blanco que quitar	Er zijn geen lege regels
+Crear un documento con las diapositivas y sus notas	Document maken met de dia’s en hun notities
+Crear un documento solo con las notas	Document maken met alleen de notities
+La presentación no tiene notas	De presentatie heeft geen notities

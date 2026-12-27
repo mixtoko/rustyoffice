@@ -153,7 +153,7 @@ fn several_shapes_in_a_group() {
     press(&mut b, q, shift);
     assert!(b.app.more_chosen().is_empty());
     press(&mut b, q, shift);
-    assert!(b.app.object_menu(q.0, q.1) && b.app.group_options().len() == 1);
+    assert!(b.app.object_menu(q.0, q.1) && b.app.group_options().len() == 2);
     key(&mut b, Key::Esc, Mods::default());
     b.app.writer_layout_cmd(Am::Group);
     b.paint();

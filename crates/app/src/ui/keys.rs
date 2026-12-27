@@ -525,6 +525,13 @@ fn lists(l: Lang, set: Set) -> [&'static [Entry]; 6] {
         _ => [a, b, c, &[], &[], COMMON],
     }
 }
+/// Every combination that does something in some program, with any of the sets, as it is shown.
+#[cfg(test)]
+pub(super) fn all_shown() -> Vec<String> {
+    let l = crate::lang::lang();
+    let of_tables = Set::ALL.into_iter().flat_map(|b| with_tables(lists(l, b))).chain(RIBBON).map(|e| e.1);
+    of_tables.chain(SAME.iter().map(|x| x.1)).map(|k| crate::lang::shortcut(k).into_owned()).collect()
+}
 /// Whether both work in some place.
 fn meet(a: At, b: At) -> bool {
     a == b || a == All || b == All || matches!((a, b), (Letters, Writer | Slides) | (Writer | Slides, Letters))
@@ -741,6 +748,13 @@ impl App {
         // These are of when Office had no others: nobody looks for them.
         const OLD: [&str; 4] = ["Mayús+F12", "Ctrl+F12", "Ctrl+Mayús+F12", "Ctrl+F2"];
         if OLD.contains(&first) { all().find(|k| !OLD.contains(k)).unwrap_or(first) } else { first }
+    }
+    /// Every combination of an action that works.
+    #[cfg(test)]
+    pub(super) fn all_keys_of(&self, a: Action) -> Vec<String> {
+        let of = |at: At, keys: &str| SAME.contains(&(at, keys, a));
+        let works = |e: &Entry| self.shortcuts().find(|x| x.1 == e.1).is_some_and(|x| gives(&x, a, &of));
+        self.shortcuts().filter(|e| gives(e, a, &of) && works(e)).map(|e| crate::lang::shortcut(e.1).into_owned()).collect()
     }
     /// The one a menu entry shows: the real one, whatever it was written with.
     pub(super) fn shown_keys(&self, a: Option<Action>, written: &'static str) -> &'static str {
