@@ -42,7 +42,7 @@ fn opendocument(p: &Tab) -> bool {
 pub(super) fn suggested(p: &Tab, opendocument: bool) -> (String, Option<PathBuf>) {
     let dir = p.path.parent().filter(|d| d.is_absolute() && !crate::embedded::is_child(&p.path)).map(Path::to_path_buf);
     let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
-    let ext = p.path.extension().map(|e| e.to_string_lossy().to_lowercase());
+    let ext = p.path.extension().map(|_| crate::formats::extension(&p.path));
     // One that was not in any file.
     let opendocument = opendocument && ext.is_none();
     let ext = match (&p.view, ext.as_deref()) {
@@ -140,6 +140,7 @@ impl App {
             reloading: false,
             previous: None,
             unreadable: None,
+            trouble: None,
             editor: None,
             cell: None,
             pdf: false,
@@ -315,7 +316,7 @@ impl App {
     }
     /// What the CSV of the current tab would lose, if it is saved as one.
     fn csv_losses(&self) -> Vec<&'static str> {
-        let Some(p) = self.tabs.get(self.current).filter(|p| class(&p.path) == Class::Csv) else { return vec![] };
+        let Some(p) = self.tabs.get(self.current).filter(|p| class_when_opened(&p.path) == Class::Csv) else { return vec![] };
         match (&p.view, &p.editor) {
             (View::Sheet(v), Some(e)) => e.csv_losses(&v.workbook),
             _ => vec![],
@@ -583,6 +584,15 @@ impl App {
             self.notify("No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre");
             return None;
         }
+        match self.tabs.get(self.current) {
+            // Under a name that says something else there is what it was, and it stays.
+            Some(p) if crate::misnamed::really(&path).is_some() && super::paper::same_file(&p.path, &path) => {
+                self.following = After::Nothing;
+                self.notify("No se ha guardado: ese nombre es de otra clase de archivo. Elige otro nombre");
+                return None;
+            }
+            _ => crate::misnamed::forget(&path),
+        }
         let ready = self.shared.files.rtf.take();
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         if self.signing_holds(&path) {
@@ -818,7 +828,7 @@ impl App {
         }
         super::impress::names::tell(p);
         App::tell_word(p, &mut self.fonts);
-        p.warnings.retain(|a| a != crate::formats::CUT && a != document::edit::DAMAGED && a != ::presentation::edit::mend::DAMAGED);
+        p.warnings.retain(|a| a != crate::formats::CUT && a != crate::formats::DAMAGED && a != document::edit::DAMAGED && a != ::presentation::edit::mend::DAMAGED);
         match at {
             Some(m) => m.mark_saved(p),
             None => p.mark_saved(),
@@ -983,7 +993,7 @@ impl App {
                     self.reload();
                     return false;
                 };
-                let csv = class(&p.path) == Class::Csv;
+                let csv = class_when_opened(&p.path) == Class::Csv;
                 match b.map_err(|e| e.to_string()).and_then(|b| if csv { Ok(Editor::from_csv(b, ::spreadsheet::csv::prefers_tabs(&p.path))) } else { Editor::new(b, false) }.map_err(|e| e.to_string())) {
                     Ok(mut e) => {
                         if let View::Sheet(v) = &mut p.view {
@@ -1058,7 +1068,7 @@ impl Tab {
     }
     /// Its file is not whole, and what is seen is what could be read.
     pub(super) fn is_cut(&self) -> bool {
-        self.warnings.iter().any(|a| a == crate::formats::CUT)
+        self.warnings.iter().any(|a| a == crate::formats::CUT || a == crate::formats::DAMAGED)
     }
     /// A cell or the text of a shape is being written: it goes to the workbook when it is left.
     pub(super) fn is_open(&self) -> bool {
@@ -1134,7 +1144,7 @@ fn named(p: &Tab, asked: &Path) -> PathBuf {
 }
 /// The extension a document has, and those it can be saved with besides.
 fn own_formats(p: &Tab) -> (String, &'static [&'static str]) {
-    let custom = p.path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let custom = crate::formats::extension(&p.path);
     let valid = match &p.view {
         View::Slides(v) if v.is_drawing() => crate::formats::DRAWING_EXTS,
         View::Slides(_) => crate::formats::SLIDES_EXTS,

@@ -282,6 +282,11 @@ impl App {
         let (id, path, o) = (t.id, b.path.clone(), b.reading.options.clone());
         self.bring_csv(path, None, true, o, Some(id), if sheets { Fit::Sheets } else { Fit::Keep });
     }
+    /// The same with these options.
+    pub(super) fn reread_csv_as(&mut self, id: u64, path: PathBuf, o: Options) {
+        let large = std::fs::metadata(&path).is_ok_and(|m| m.len() > LARGE);
+        self.bring_csv(path, None, large, o, Some(id), Fit::Seen);
+    }
     /// Reads a CSV into a new tab, that takes the place of `again`. `first`: all of it, if it is short.
     fn bring_csv(&mut self, path: PathBuf, first: Option<Vec<u8>>, large: bool, o: Options, again: Option<u64>, fit: Fit) {
         let name = path.file_stem().map_or("Datos".into(), |n| n.to_string_lossy().into_owned());

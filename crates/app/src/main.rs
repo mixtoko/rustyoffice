@@ -25,6 +25,7 @@ mod kept;
 mod ui;
 mod launcher;
 mod libreoffice;
+mod misnamed;
 mod modify;
 mod outside;
 mod package;
