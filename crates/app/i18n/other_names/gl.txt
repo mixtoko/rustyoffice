@@ -45,6 +45,8 @@ Signing(ExportSigned)	sinatura dixital; asinar o documento; certificado
 Size(-1)	reducir letra
 Size(1)	aumentar letra
 =calc
+Dialog(Calc(More(Handy(EmptyRows))))	eliminar filas baleiras
+Dialog(Calc(More(Handy(Trim))))	eliminar espazos
 Dialog(Calc(More(Quick(Merge { rows: true }))))	combinar horizontalmente; unir por filas
 Habit(PasteOnly(0))	pegar valores; pegar sen fórmulas
 Indent(1)	aumentar sangría; aumentar sangrado
@@ -128,6 +130,9 @@ Password(SaveAs)	poñer contrasinal
 Habit(PasteOnly(5))	ligar celas
 Dialog(Calc(More(Theme)))	temas
 =writer
+WriterLayout(More(Lines(Cut)))	unir parágrafos
+WriterLayout(More(Lines(One)))	xuntar liñas
+WriterLayout(More(Lines(Blank)))	eliminar parágrafos baleiros
 WriterLayout(Blank)	agochar espazos en branco
 MenuColor(true)	resaltar; realzar; rotulador fluorescente
 Writer(Paragraph)	sangría; sangría francesa; sangría da primeira liña; espazamento; manter co seguinte
@@ -187,6 +192,8 @@ WriterLayout(WebView)	deseño web
 Shared(Zoom(Set(Pages(2))))	varias páxinas
 WriterLayout(More(ShadeMenu))	sombreado
 =impress
+Shared(File(NotesToText(true)))	crear documentos
+Shared(File(NotesToText(false)))	exportar notas
 Ribbon(Part(Slides(Show(0))))	vista do moderador; dúas pantallas; modo presentador
 Print	folletos; imprimir notas; diapositivas por páxina; imprimir os folletos
 Shared(ToDiagram)	converter en smartart

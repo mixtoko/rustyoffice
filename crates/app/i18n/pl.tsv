@@ -6378,3 +6378,21 @@ Se van a leer estos archivos de tu equipo:	Zostaną odczytane te pliki z Twojego
 Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Skoroszyty, które nie mieszczą się na liście: {}. Aby je zobaczyć, wybierz najpierw jeden z ich wykresów.
 Siguen vinculados: {}. Sus datos no caben de una vez	Nadal połączone: {}. Ich dane nie mieszczą się naraz
 Son demasiados datos para actualizarlos de una vez	To zbyt wiele danych, aby zaktualizować je naraz
+Quitar las filas vacías	Usuń puste wiersze
+Quitar los espacios sobrantes	Usuń zbędne spacje
+Celdas con espacios de más arregladas: {}	Poprawione komórki ze zbędnymi spacjami: {}
+Filas vacías eliminadas: {}	Usunięte puste wiersze: {}
+No hay espacios que quitar	Nie ma zbędnych spacji
+No hay filas vacías que quitar	Nie ma pustych wierszy
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Zostają te, na których jest obraz, komentarz lub scalone komórki: {}
+Arreglar las líneas	Uporządkuj linie
+Unir las líneas cortadas	Połącz podzielone linie
+Unir en un solo párrafo	Połącz w jeden akapit
+Quitar las líneas en blanco	Usuń puste linie
+Líneas unidas: {}	Połączone linie: {}
+Líneas en blanco quitadas: {}	Usunięte puste linie: {}
+No hay líneas que unir	Nie ma linii do połączenia
+No hay líneas en blanco que quitar	Nie ma pustych linii
+Crear un documento con las diapositivas y sus notas	Utwórz dokument ze slajdami i ich notatkami
+Crear un documento solo con las notas	Utwórz dokument tylko z notatkami
+La presentación no tiene notas	Prezentacja nie ma notatek

@@ -38,6 +38,7 @@ mod poster;
 mod sheets;
 mod dialog;
 mod outline;
+mod notes_send;
 mod outline_send;
 pub(crate) mod printer;
 pub(crate) mod strips;

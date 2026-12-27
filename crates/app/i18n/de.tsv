@@ -6442,3 +6442,21 @@ Se van a leer estos archivos de tu equipo:	Diese Dateien Ihres Computers werden 
 Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Arbeitsmappen, die nicht in die Liste passen: {}. Wählen Sie zuerst eines ihrer Diagramme aus, um sie zu sehen.
 Siguen vinculados: {}. Sus datos no caben de una vez	Noch verknüpft: {}. Ihre Daten passen nicht auf einmal
 Son demasiados datos para actualizarlos de una vez	Das sind zu viele Daten, um sie auf einmal zu aktualisieren
+Quitar las filas vacías	Leere Zeilen entfernen
+Quitar los espacios sobrantes	Überflüssige Leerzeichen entfernen
+Celdas con espacios de más arregladas: {}	Zellen mit überflüssigen Leerzeichen bereinigt: {}
+Filas vacías eliminadas: {}	Leere Zeilen entfernt: {}
+No hay espacios que quitar	Es gibt keine überflüssigen Leerzeichen
+No hay filas vacías que quitar	Es gibt keine leeren Zeilen
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Zeilen mit einem Bild, einem Kommentar oder verbundenen Zellen bleiben: {}
+Arreglar las líneas	Zeilen aufräumen
+Unir las líneas cortadas	Umbrochene Zeilen zusammenfügen
+Unir en un solo párrafo	Zu einem Absatz zusammenfügen
+Quitar las líneas en blanco	Leere Zeilen entfernen
+Líneas unidas: {}	Zusammengefügte Zeilen: {}
+Líneas en blanco quitadas: {}	Leere Zeilen entfernt: {}
+No hay líneas que unir	Es gibt keine Zeilen zum Zusammenfügen
+No hay líneas en blanco que quitar	Es gibt keine leeren Zeilen
+Crear un documento con las diapositivas y sus notas	Dokument mit den Folien und ihren Notizen erstellen
+Crear un documento solo con las notas	Dokument nur mit den Notizen erstellen
+La presentación no tiene notas	Die Präsentation hat keine Notizen

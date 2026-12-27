@@ -6442,3 +6442,21 @@ Se van a leer estos archivos de tu equipo:	Ces fichiers de votre ordinateur vont
 Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Classeurs qui ne tiennent pas dans la liste : {}. Pour les voir, choisissez d’abord un de leurs graphiques.
 Siguen vinculados: {}. Sus datos no caben de una vez	Encore liés : {}. Leurs données ne tiennent pas en une fois
 Son demasiados datos para actualizarlos de una vez	Il y a trop de données pour les mettre à jour en une fois
+Quitar las filas vacías	Supprimer les lignes vides
+Quitar los espacios sobrantes	Supprimer les espaces superflus
+Celdas con espacios de más arregladas: {}	Cellules avec des espaces superflus corrigées : {}
+Filas vacías eliminadas: {}	Lignes vides supprimées : {}
+No hay espacios que quitar	Il n’y a pas d’espaces à supprimer
+No hay filas vacías que quitar	Il n’y a pas de lignes vides à supprimer
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Celles qui portent une image, un commentaire ou des cellules fusionnées restent : {}
+Arreglar las líneas	Arranger les lignes
+Unir las líneas cortadas	Réunir les lignes coupées
+Unir en un solo párrafo	Réunir en un seul paragraphe
+Quitar las líneas en blanco	Supprimer les lignes vides
+Líneas unidas: {}	Lignes réunies : {}
+Líneas en blanco quitadas: {}	Lignes vides supprimées : {}
+No hay líneas que unir	Il n’y a pas de lignes à réunir
+No hay líneas en blanco que quitar	Il n’y a pas de lignes vides à supprimer
+Crear un documento con las diapositivas y sus notas	Créer un document avec les diapos et leurs notes
+Crear un documento solo con las notas	Créer un document avec les notes seules
+La presentación no tiene notas	La présentation n’a pas de notes

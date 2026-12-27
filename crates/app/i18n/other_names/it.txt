@@ -45,6 +45,8 @@ Signing(ExportSigned)	firma digitale; firma documento; certificato
 Size(-1)	riduci carattere
 Size(1)	ingrandisci carattere
 =calc
+Dialog(Calc(More(Handy(EmptyRows))))	elimina righe vuote
+Dialog(Calc(More(Handy(Trim))))	elimina spazi
 Dialog(Calc(More(Quick(Merge { rows: true }))))	unisci attraverso; unisci righe
 Habit(PasteOnly(0))	incolla valori; incolla senza formule
 Indent(1)	aumenta rientro; rientro
@@ -131,6 +133,9 @@ Dialog(Calc(More(Theme)))	temi
 Dialog(Open(Books))	modifica collegamenti
 Data(Behind)	cambia origine dati
 =writer
+WriterLayout(More(Lines(Cut)))	unisci paragrafi; rimuovi interruzioni di riga
+WriterLayout(More(Lines(One)))	unisci righe
+WriterLayout(More(Lines(Blank)))	elimina paragrafi vuoti
 WriterLayout(Blank)	nascondi spazi bianchi; nascondi spazio vuoto
 MenuColor(true)	evidenziare; evidenziatore; colore evidenziatore testo
 Writer(Paragraph)	rientro; rientro sporgente; rientro prima riga; spaziatura; mantieni con il successivo
@@ -193,6 +198,8 @@ WriterLayout(More(ShadeMenu))	sfondo
 WriterLayout(Styles)	gestisci stili
 Lists(Chapters)	numerazione capitoli
 =impress
+Shared(File(NotesToText(true)))	crea stampati
+Shared(File(NotesToText(false)))	esporta note
 Ribbon(Part(Slides(Show(0))))	visualizzazione relatore; due schermi; modalità presentatore; modalità relatore
 Print	stampati; stampare le note; diapositive per pagina; stampare gli stampati; più diapositive per pagina
 Shared(ToDiagram)	converti in smartart

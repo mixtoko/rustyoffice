@@ -45,6 +45,8 @@ Signing(ExportSigned)	signatura digital; signa el document; certificat
 Size(-1)	redueix la lletra
 Size(1)	augmenta la lletra
 =calc
+Dialog(Calc(More(Handy(EmptyRows))))	elimina files buides
+Dialog(Calc(More(Handy(Trim))))	elimina espais
 Dialog(Calc(More(Quick(Merge { rows: true }))))	combina horitzontalment; uneix per files
 Habit(PasteOnly(0))	enganxa valors; enganxa sense fórmules
 Indent(1)	augmenta el sagnat; sagnat
@@ -128,6 +130,9 @@ Password(SaveAs)	posa una contrasenya
 Habit(PasteOnly(5))	enllaça les cel·les
 Dialog(Calc(More(Theme)))	temes
 =writer
+WriterLayout(More(Lines(Cut)))	uneix paràgrafs
+WriterLayout(More(Lines(One)))	ajunta línies
+WriterLayout(More(Lines(Blank)))	elimina paràgrafs buits
 WriterLayout(Blank)	amaga els espais en blanc
 MenuColor(true)	ressaltar; ressaltat; retolador fluorescent
 Writer(Paragraph)	sagnia; sagnia francesa; sagnia de primera línia; espaiat; conservar amb el següent
@@ -187,6 +192,8 @@ WriterLayout(WebView)	disseny web
 Shared(Zoom(Set(Pages(2))))	diverses pàgines
 WriterLayout(More(ShadeMenu))	ombrejat
 =impress
+Shared(File(NotesToText(true)))	crea documents
+Shared(File(NotesToText(false)))	exporta notes
 Ribbon(Part(Slides(Show(0))))	visualització del moderador; dues pantalles; mode presentador
 Print	documents; prospectes; imprimir les notes; diapositives per pàgina; imprimir els prospectes
 Shared(ToDiagram)	convertir en smartart

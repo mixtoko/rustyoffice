@@ -20,6 +20,7 @@ fn stretches(p: &Paragraph, f: &Format) -> Vec<(u32, u32)> {
     v
 }
 /// The look replaced text gets: that of the letters, and the style of their paragraph.
+#[derive(Default)]
 pub(super) struct Look {
     letters: Vec<CharFormat>,
     style: Option<String>,

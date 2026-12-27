@@ -6444,3 +6444,21 @@ Se van a leer estos archivos de tu equipo:	These files of your computer are goin
 Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Workbooks that do not fit in the list: {}. To see them, choose one of their charts first.
 Siguen vinculados: {}. Sus datos no caben de una vez	Still linked: {}. Their data does not fit at once
 Son demasiados datos para actualizarlos de una vez	It is too much data to update at once
+Quitar las filas vacías	Remove Empty Rows
+Quitar los espacios sobrantes	Remove Extra Spaces
+Celdas con espacios de más arregladas: {}	Cells with extra spaces fixed: {}
+Filas vacías eliminadas: {}	Empty rows removed: {}
+No hay espacios que quitar	There are no extra spaces
+No hay filas vacías que quitar	There are no empty rows
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Those with a picture, a comment or merged cells over them stay: {}
+Arreglar las líneas	Tidy Lines
+Unir las líneas cortadas	Join Broken Lines
+Unir en un solo párrafo	Join into One Paragraph
+Quitar las líneas en blanco	Remove Blank Lines
+Líneas unidas: {}	Lines joined: {}
+Líneas en blanco quitadas: {}	Blank lines removed: {}
+No hay líneas que unir	There are no lines to join
+No hay líneas en blanco que quitar	There are no blank lines
+Crear un documento con las diapositivas y sus notas	Create a Document with the Slides and Their Notes
+Crear un documento solo con las notas	Create a Document with Only the Notes
+La presentación no tiene notas	The presentation has no notes

@@ -6442,3 +6442,21 @@ Se van a leer estos archivos de tu equipo:	Verranno letti questi file del tuo co
 Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Cartelle che non entrano nell’elenco: {}. Per vederle, scegli prima uno dei loro grafici.
 Siguen vinculados: {}. Sus datos no caben de una vez	Ancora collegati: {}. I loro dati non entrano in una volta sola
 Son demasiados datos para actualizarlos de una vez	Sono troppi dati per aggiornarli in una volta sola
+Quitar las filas vacías	Rimuovi le righe vuote
+Quitar los espacios sobrantes	Rimuovi gli spazi superflui
+Celdas con espacios de más arregladas: {}	Celle con spazi superflui corrette: {}
+Filas vacías eliminadas: {}	Righe vuote rimosse: {}
+No hay espacios que quitar	Non ci sono spazi da rimuovere
+No hay filas vacías que quitar	Non ci sono righe vuote da rimuovere
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Restano quelle con sopra un’immagine, un commento o celle unite: {}
+Arreglar las líneas	Sistema le righe
+Unir las líneas cortadas	Unisci le righe spezzate
+Unir en un solo párrafo	Unisci in un solo paragrafo
+Quitar las líneas en blanco	Rimuovi le righe vuote
+Líneas unidas: {}	Righe unite: {}
+Líneas en blanco quitadas: {}	Righe vuote rimosse: {}
+No hay líneas que unir	Non ci sono righe da unire
+No hay líneas en blanco que quitar	Non ci sono righe vuote da rimuovere
+Crear un documento con las diapositivas y sus notas	Crea un documento con le diapositive e le loro note
+Crear un documento solo con las notas	Crea un documento solo con le note
+La presentación no tiene notas	La presentazione non ha note

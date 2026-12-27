@@ -119,6 +119,7 @@ mod frames;
 mod float_table;
 mod find_format;
 mod find_lines;
+pub use find_lines::tidy::Tidy;
 mod cell_block;
 mod tracked_blocks;
 mod tracked_drawings;

@@ -3,7 +3,7 @@
 //! the other kind.
 use super::*;
 use crate::ui::impress::stroke::{align, distribute};
-use document::edit::{ParaChange, ParaFormat};
+use document::edit::{ParaChange, ParaFormat, Tidy};
 use search::Format;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -23,6 +23,8 @@ pub(in crate::ui) enum More {
     AllNotes(bool),
     /// Only the one of the cursor.
     ThisNote,
+    /// The lines of a text that came from a PDF or a web page.
+    Lines(Tidy),
 }
 const fn more(m: More) -> Action {
     Action::WriterLayout(Am::More(m))
@@ -110,7 +112,23 @@ impl App {
             }
             More::AllNotes(end) => self.turn_notes(end, false),
             More::ThisNote => self.turn_notes(false, true),
+            More::Lines(t) => self.tidy_lines(t),
         }
+    }
+    fn tidy_lines(&mut self, what: Tidy) {
+        let mut done = None;
+        self.edit_word(|e, s| {
+            let (n, s) = e.tidy_lines(s, what)?;
+            done = Some(n);
+            Ok(s)
+        });
+        self.notify(match (done, what) {
+            (None, _) => return,
+            (Some(0), Tidy::Blank) => crate::lang::tr("No hay líneas en blanco que quitar").to_string(),
+            (Some(0), _) => crate::lang::tr("No hay líneas que unir").to_string(),
+            (Some(n), Tidy::Blank) => trf!("Líneas en blanco quitadas: {}", n),
+            (Some(n), _) => trf!("Líneas unidas: {}", n),
+        });
     }
     fn turn_notes(&mut self, end: bool, here: bool) {
         let (mut n, mut left) = (0, 0);
@@ -317,6 +335,25 @@ mod tests {
         b.app.make(Action::Undo);
         b.paint();
         assert!(boxes(&mut b).iter().zip(&before).all(|(a, b)| (a[0] - b[0]).abs() < 0.5));
+    }
+    #[test]
+    fn lines_of_a_text_that_was_pasted() {
+        let mut b = bench("");
+        write(&mut b, "Un texto que viene de un documento PDF y que tiene\nsus líneas cortadas.\n\nOtro.");
+        run(&mut b, More::Lines(Tidy::Cut));
+        assert_eq!(texts(&mut b), ["Un texto que viene de un documento PDF y que tiene sus líneas cortadas.", "", "Otro."]);
+        run(&mut b, More::Lines(Tidy::Blank));
+        assert_eq!(texts(&mut b).len(), 2);
+        // Without a selection it does not guess which ones.
+        run(&mut b, More::Lines(Tidy::One));
+        assert_eq!(texts(&mut b).len(), 2);
+        b.app.make(Action::All);
+        run(&mut b, More::Lines(Tidy::One));
+        assert_eq!(texts(&mut b).len(), 1);
+        b.app.make(Action::Undo);
+        b.app.make(Action::Undo);
+        b.app.make(Action::Undo);
+        assert_eq!(texts(&mut b).len(), 4);
     }
     #[test]
     fn notes_of_the_other_kind() {

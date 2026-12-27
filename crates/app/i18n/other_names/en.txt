@@ -46,6 +46,8 @@ Signing(ExportSigned)	digital signature; sign document; certificate
 Size(-1)	shrink font
 Size(1)	grow font
 =calc
+Dialog(Calc(More(Handy(EmptyRows))))	delete blank rows; delete empty rows
+Dialog(Calc(More(Handy(Trim))))	trim spaces; remove extra spaces; clean text
 Dialog(Calc(More(Quick(Merge { rows: true }))))	merge across; merge rows
 Habit(PasteOnly(0))	paste values; paste without formulas; values and number
 Indent(1)	increase indent; indent
@@ -153,6 +155,9 @@ PageMenu	page style; page styles
 Data(CsvOutput)	export as csv; save as csv
 Data(DDesign)	pivottable options
 =writer
+WriterLayout(More(Lines(Cut)))	merge paragraphs; remove line breaks; combine single line paragraphs; unwrap text
+WriterLayout(More(Lines(One)))	join lines; join paragraphs
+WriterLayout(More(Lines(Blank)))	delete blank lines; remove empty paragraphs
 WriterLayout(Blank)	hide whitespace; show white space
 ~Quitar hipervínculo	remove link; delete hyperlink; unlink
 Writer(TextField(2))	insert date
@@ -258,6 +263,8 @@ Lists(Custom)	define new number format; define new multilevel list
 Shared(File(Reload))	undo all
 Spell(Check)	editor
 =impress
+Shared(File(NotesToText(true)))	create handouts; send to word; export notes
+Shared(File(NotesToText(false)))	notes to text; script
 Ribbon(Part(Slides(Show(0))))	presenter view; use presenter view; two screens; presenter mode
 Print	handouts; print handouts; print notes; slides per page; several slides on a sheet
 Shared(ToDiagram)	convert to smartart
