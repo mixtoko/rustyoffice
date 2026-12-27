@@ -726,7 +726,7 @@ impl App {
         let object = if group.is_none() { self.sheet_object_out(&picture) } else { None };
         let mark = group.or(object).unwrap_or_else(|| {
             self.calc.copies += 1;
-            format!("rustyoffice sheet objects {} {}", std::process::id(), self.calc.copies).into_bytes()
+            format!("rustyoffice sheet objects {} {}", ooxml::own_number(), self.calc.copies).into_bytes()
         });
         let left_out = what.left_out > 0;
         self.calc.several = Some(Several { tab, mark: mark.clone(), what });

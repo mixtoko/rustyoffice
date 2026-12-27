@@ -78,6 +78,7 @@ pub fn at_start() {
 }
 pub fn release_memory() {}
 pub fn at_exit() {}
+pub use super::end_win::told_to_end;
 
 pub fn path_to_bytes(p: &Path) -> Option<Cow<'_, [u8]>> {
     p.to_str().map(|s| Cow::Borrowed(s.as_bytes()))
