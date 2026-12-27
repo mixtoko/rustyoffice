@@ -118,6 +118,7 @@ pub use arrange::{Look, Series};
 mod pane;
 pub use pane::{Object, ObjectKind};
 mod links;
+mod refill;
 mod text_clip;
 pub use text_clip::TextClip;
 pub(crate) mod comments;
@@ -1527,8 +1528,20 @@ impl Editor {
         self.keep_for(&c);
         Ok(c)
     }
-    /// Pastes copied shapes. Returns the new ones.
+    /// Pastes copied shapes. Returns the new ones. A title or a content goes in the placeholder for it that
+    /// the slide has empty.
     pub fn paste(&mut self, i: usize, r: &Clip) -> R<Vec<u32>> {
+        self.load(i)?;
+        let inside = i >= MASTER || self.inside_of().is_some();
+        let places = if inside { vec![] } else { refill::places(&self.xml(i)?.0.root, &r.shapes) };
+        self.paste_in(i, r, places)
+    }
+    /// The same, but nothing goes in what is empty.
+    fn paste_apart(&mut self, i: usize, r: &Clip) -> R<Vec<u32>> {
+        self.paste_in(i, r, vec![])
+    }
+    /// `places`: which child of the slide each one takes the place of, if any.
+    fn paste_in(&mut self, i: usize, r: &Clip, places: Vec<Option<usize>>) -> R<Vec<u32>> {
         let part = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
         self.load(i)?;
         // What is not shared between slides is copied first, if these shapes use it: the slide may
@@ -1555,20 +1568,24 @@ impl Editor {
         let busy: Vec<(String, Option<String>)> = tree_of(&self.xml(i)?.0.root).into_iter().flat_map(|t| t.elems()).filter_map(placeholder_of).collect();
         // A repeated placeholder stops being one.
         let repeated = |f: &Elem| placeholder_of(f).is_some_and(|m| busy.contains(&m));
-        let mut freed: Vec<Elem> = r.shapes.iter().filter(|f| i < MASTER && repeated(f)).cloned().collect();
+        let place = |k: usize| places.get(k).copied().flatten();
+        let mut freed: Vec<Elem> = r.shapes.iter().enumerate().filter(|(k, f)| i < MASTER && place(*k).is_none() && repeated(f)).map(|x| x.1.clone()).collect();
         self.on_their_own(i, &mut freed);
         let mut freed = freed.into_iter();
+        let inherited = self.inherited_places(i);
         self.make(None, |e| {
             let x = e.touch(i)?;
             let rp = prefix(&mut x.0.root, RNS, "r");
             let mut next = next_cnv(&x.0.root);
-            let mut new_ones = vec![];
+            let (mut new_ones, mut filled_ones) = (vec![], vec![]);
             let mut numbers: Vec<(String, String)> = vec![];
             let mut rels = ManyRels::of(&x.1, dir_of(&part));
             let t = scoped(&x.0).ok_or("diapositiva sin formas")?;
             let end = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
-            for (at, f) in (end..).zip(&r.shapes) {
-                let freed = if repeated(f) { freed.next() } else { None };
+            let mut at = end;
+            for (k, f) in r.shapes.iter().enumerate() {
+                let filled = place(k);
+                let freed = if filled.is_none() && repeated(f) { freed.next() } else { None };
                 let mut c = x.0.copy(freed.as_ref().unwrap_or(f));
                 let mut pending_items = vec![];
                 let prefixes = reference_prefixes(&c, &rp);
@@ -1588,6 +1605,21 @@ impl Editor {
                         el.set_attr(&n, &nid);
                     }
                 }
+                if let Some(k) = filled {
+                    let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
+                    let Some(Child::E(empty)) = t.children.get_mut(k) else { return Err("diapositiva sin formas".into()) };
+                    let was = c.elems().find_map(|h| h.child("cNvPr")).and_then(|n| n.attr("id"));
+                    refill::settle(&mut c, empty);
+                    let is = c.elems().find_map(|h| h.child("cNvPr")).and_then(|n| n.attr("id"));
+                    // The number it was given is not that of the placeholder, which it has now.
+                    if let (Some(was), Some(is)) = (was, is) {
+                        numbers.iter_mut().filter(|n| n.1 == was).for_each(|n| n.1.clone_from(&is));
+                    }
+                    filled_ones.push(c.id);
+                    new_ones.push(c.id);
+                    *empty = c;
+                    continue;
+                }
                 if repeated(&c) {
                     c.walk_mut(&mut |el| {
                         if el.is("nvPr") {
@@ -1602,8 +1634,10 @@ impl Editor {
                 new_ones.push(c.id);
                 let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
                 t.children.insert(at.min(t.children.len()), Child::E(c));
+                at += 1;
             }
-            arrange::step_aside(&mut x.0, &new_ones);
+            let loose: Vec<u32> = new_ones.iter().filter(|n| !filled_ones.contains(n)).copied().collect();
+            arrange::step_aside(&mut x.0, &loose, &inherited);
             // Connectors copied with what they join, join the copies. What was not copied may not be here, or
             // be something else with its number.
             let mut renamed = std::collections::HashMap::new();
