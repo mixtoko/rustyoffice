@@ -41,6 +41,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: Remove Duplicates with only some columns of a list selected takes whole rows away.** It took the cells of those columns alone, and what was left no longer matched the rest. The dialog says so, and it can be turned off.
 - RustyWriter: Enter at the start of a table that begins the document makes room over it; there was no way to write there.
 - **Mail merge: "Preview with data" works with the ribbon on its Home tab.** It went back to the fields at once.
+## [0.12.1-alpha] - 2026-12-27
+
+### Fixed
+- **What was not saved is offered again after a crash also in the Flatpak.** Every program in a sandbox may have the same process number, which the names of the recovery copies had: the copies of the one that ended badly were
+  not offered, and those of the next one were written over them. Two programs open at once could do the same to each other. Each start has its own names now; the copies left by earlier versions are still offered.
+- **What is not saved is kept when the session closes.** Told to end (the session closes, the computer goes off, the terminal it was started from is closed) or left without its window server, the program ended at once and what had been written since the last recovery copy was lost. Now it leaves a copy of everything first, also of what is half written in a cell, a header or a comment, and offers it the next time.
+- **Windows: the shortcuts with Ctrl+Alt do something.** Those of a letter that writes nothing with AltGr, which are most of them, were not heard: a comment (Ctrl+Alt+C), a footnote (Ctrl+Alt+F), a link (Ctrl+Alt+K).
+- Windows: two windows that recover the same copy at the same moment no longer have it both, and one that discards it does not delete what the other has just recovered.
+- Two programs that save the same file at the same moment in different sandboxes no longer share a temporary file, nor the folder of an object that is being edited.
 
 ## [0.12.0-alpha] - 2026-12-27
 
@@ -2850,6 +2859,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.12.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.12.1-alpha
 [0.12.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.12.0-alpha
 [0.11.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.11.0-alpha
 [0.10.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.10.0-alpha

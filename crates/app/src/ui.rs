@@ -251,6 +251,8 @@ pub enum Event {
     /// The system asks to quit (the Dock of a Mac): with changes, the window asks first.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Quit,
+    /// The program is told to end (the session closes, the computer goes off): nobody will answer anything.
+    End,
     /// Text that no key says: from the emoji panel, dictation or another program (Windows, macOS).
     #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
     Typed(String),
@@ -1561,7 +1563,7 @@ impl App {
             Event::Books(m) => self.books_event(m),
             Event::Brought(m) => self.brought_event(m),
             Event::Shared(m) => self.shared_event(m),
-            Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit | Event::Typed(_) => {}
+            Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit | Event::End | Event::Typed(_) => {}
             #[cfg(all(unix, not(target_os = "macos")))]
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
