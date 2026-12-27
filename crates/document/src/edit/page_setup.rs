@@ -410,7 +410,7 @@ impl Editor {
 
     /// Restarts the list of the paragraph at the cursor at `start`, or with `None` makes it
     /// go on from the previous list of the same kind. The paragraphs below in the same list
-    /// follow it, as in Word.
+    /// follow it, as in Word; to go on, also those above, or nothing would be seen to change.
     pub fn restart_list(&mut self, sel: Selection, start: Option<u32>) -> R<Selection> {
         let p = sel.1.p;
         let Some((num, level)) = self.paragraph(p).and_then(|x| x.prop.num).filter(|n| n.0 > 0) else {
@@ -423,7 +423,10 @@ impl Editor {
             a.root.elems().find(|x| x.is("num") && x.attr("numId").as_deref() == Some(n.as_str())).and_then(|x| x.child("abstractNumId")?.attr("val"))
         };
         let abs = abs_of(&a, num).ok_or("la lista no está en el documento")?;
-        let k = *self.order.get(&p).ok_or("el párrafo no está en el documento")?;
+        let mut k = *self.order.get(&p).ok_or("el párrafo no está en el documento")?;
+        if start.is_none() {
+            k = self.ids[..k].iter().position(|q| self.paragraph(*q).and_then(|x| x.prop.num).is_some_and(|n| n.0 == num)).unwrap_or(k);
+        }
         let new = match start {
             Some(v) => {
                 let v = v.min(99_999);
