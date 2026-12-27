@@ -586,6 +586,7 @@ formato de número no reconocido	unbekanntes Zahlenformat
 no se pudieron leer todos los textos	nicht alle Texte konnten gelesen werden
 hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	Blatt zu groß: Es wird unvollständig angezeigt. Um es ganz zu haben, teilen Sie es mit dem Programm, das es erstellt hat, in mehrere Dateien auf
 hoja dañada, se muestra lo que se pudo leer ({})	beschädigtes Tabellenblatt, angezeigt wird, was gelesen werden konnte ({})
+{} fórmulas que dependen de sí mismas: muestran 0	{} Formeln, die von sich selbst abhängen: Sie zeigen 0
 {} fórmulas sin resultado guardado, calculadas al abrir	{} Formeln ohne gespeichertes Ergebnis, beim Öffnen berechnet
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} Formeln ohne gespeichertes Ergebnis: Die Formel wird angezeigt
 Imagen dañada	Beschädigtes Bild

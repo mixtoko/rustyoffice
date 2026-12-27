@@ -586,6 +586,7 @@ formato de número no reconocido	formato de número desconhecido
 no se pudieron leer todos los textos	não foi possível ler todos os textos
 hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	folha demasiado grande: mostrada incompleta. Para a ter inteira, divida-a em vários ficheiros com o programa que a criou
 hoja dañada, se muestra lo que se pudo leer ({})	folha danificada, mostra-se o que foi possível ler ({})
+{} fórmulas que dependen de sí mismas: muestran 0	{} fórmulas que dependem de si mesmas: mostram 0
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmulas sem resultado guardado, calculadas ao abrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sem resultado guardado: mostra-se a fórmula
 Imagen dañada	Imagem danificada

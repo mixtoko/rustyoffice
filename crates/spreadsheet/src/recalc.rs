@@ -507,7 +507,8 @@ pub(crate) fn any_reads(l: &Workbook, mut what: impl Iterator<Item = Pos>, i: us
 /// One round: the given formulas in the order they need each other. Returns the cells that
 /// arrays have taken or left meanwhile.
 fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
-    // `bad` are the ones that cannot be computed; whatever depends on them cannot either.
+    // `bad` are the ones that cannot be computed; whatever depends on them cannot either. Those of a
+    // circle are 0, and that is what the others read.
     let (mut pending, mut bad) = (Maps::default(), Maps::default());
     let mut order = what.to_vec();
     order.sort_unstable();
@@ -534,12 +535,14 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
     }
     for (i, h) in l.sheets.iter().enumerate() {
         for (f, c) in &h.no_value {
-            if find(&(i, *f, *c)).is_none() {
+            if find(&(i, *f, *c)).is_none() && !h.is_in_circle(*f, *c) {
                 bad.put_all(i, h, *f, *c);
             }
         }
     }
     let cache = crate::eval::Cache::default();
+    // Looked for as soon as one has no result: before any of them is done, for it not to depend on the order.
+    let mut circles: Option<HashSet<Pos>> = None;
     // The formulas being looked at, by their place in `order`.
     let mut on_stack = vec![false; order.len()];
     let is_on = |on: &[bool], p: &Pos| find(p).is_some_and(|i| on[i]);
@@ -553,9 +556,11 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             };
             on_stack[index] = true;
             run.work += n.refs.iter().map(Read::count).sum::<u64>();
-            let mut bad_one = n.e.is_none() || run.work > MAX_WORK || run.new > MAX_NEW || run.circular.contains(&p) || n.refs.iter().any(|r| r.any_found(&bad).is_some());
-            // It reads itself, or one that does.
-            let mut circular = run.circular.contains(&p) || bad_one && n.refs.iter().filter_map(|r| r.any_found(&bad)).any(|k| l.sheets[k.0].is_in_circle(k.1, k.2));
+            let mut circular = circles.as_ref().is_some_and(|v| v.contains(&p));
+            let mut bad_one = circular || n.e.is_none() || run.work > MAX_WORK || run.new > MAX_NEW || run.circular.contains(&p) || n.refs.iter().any(|r| r.any_found(&bad).is_some());
+            if !circular && bad_one {
+                circular = circles.get_or_insert_with(|| crate::calculation::in_circles(&order, &nodes)).contains(&p);
+            }
             if !bad_one {
                 if let Some(k) = n.refs.iter().find_map(|r| r.any_found(&pending)) {
                     let k = anchors.get(&k).copied().unwrap_or(k);
@@ -563,7 +568,9 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
                         stack.push(k);
                         continue;
                     }
-                    (bad_one, circular) = (true, true);
+                    // If it only is so by what OFFSET takes, it is not known which ones they are.
+                    circular = circles.get_or_insert_with(|| crate::calculation::in_circles(&order, &nodes)).contains(&p);
+                    bad_one = true;
                 }
             }
             // Nearly all the formulas have one value: it does not need a list.
@@ -601,7 +608,6 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
                         stack.push(k);
                         continue;
                     }
-                    circular = true;
                 }
             }
             // One written here with a function that does not exist says so. What a file had of a
@@ -627,7 +633,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
                     cache.invalidate((p.0, f, c));
                 }
             }
-            if res.is_none() {
+            if res.is_none() && !circular {
                 if area(&g) > MANY {
                     bad.put_wide(p.0, g);
                 } else {
@@ -742,7 +748,7 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
                 items.push((f, c, (x.style != 0).then_some(Cell { kind: Kind::Blank, datum: 0, formula: false, ..x }), None));
             }
             if !computed {
-                run.photos.extend(no_result_in(h, books, p, a.range, circular || run.circular.contains(&p)));
+                run.photos.extend(no_result_in(h, books, p, a.range, circular));
                 continue;
             }
             let mut changed = false;
@@ -784,7 +790,7 @@ impl Sheet {
     pub(crate) fn shows_its_text(&self, f: u32, c: u32) -> bool {
         self.no_value.contains(&(f, c)) && self.cell(f, c).is_some_and(|x| x.kind == Kind::Inline && self.own_text(x.datum).starts_with('='))
     }
-    fn is_in_circle(&self, f: u32, c: u32) -> bool {
+    pub(crate) fn is_in_circle(&self, f: u32, c: u32) -> bool {
         self.no_value.contains(&(f, c)) && !self.shows_its_text(f, c)
     }
     /// It had no result either, and it shows what it has to.

@@ -575,6 +575,7 @@ formato de número no reconocido	formato numérico non recoñecido
 no se pudieron leer todos los textos	non se puideron ler todos os textos
 hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	folla grande de máis: móstrase incompleta. Para tela enteira, divídea en varios ficheiros co programa que a fixo
 hoja dañada, se muestra lo que se pudo leer ({})	folla danada, móstrase o que se puido ler ({})
+{} fórmulas que dependen de sí mismas: muestran 0	{} fórmulas que dependen de si mesmas: mostran 0
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmulas sen resultado gardado, calculadas ao abrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sen resultado gardado: móstrase a fórmula
 Imagen dañada	Imaxe danada

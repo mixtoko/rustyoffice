@@ -257,20 +257,36 @@ pub(crate) fn unknown_functions(f: &str, known: &dyn Fn(&str) -> bool) -> impl I
 }
 /// The functions typed here that do not exist, in capitals: they are `#NAME?` wherever they are, and
 /// not something of another program whose result has to be kept.
+/// `false`: a formula that was already in the workbook calls it, and its result is not to be lost.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Misspelt(std::sync::Arc<std::sync::RwLock<std::collections::BTreeSet<String>>>);
+pub(crate) struct Misspelt(std::sync::Arc<std::sync::RwLock<std::collections::BTreeMap<String, bool>>>);
 impl Misspelt {
-    pub(crate) fn add(&self, names: Vec<String>) {
+    pub(crate) fn add(&self, l: &crate::Workbook, names: Vec<String>) {
         let mut v = self.0.write().unwrap_or_else(|e| e.into_inner());
-        if v.len() < MAX_MISSPELT {
-            v.extend(names);
+        for n in names {
+            // Each one is looked for in every formula, only the first time.
+            if v.len() < MAX_MISSPELT && !v.contains_key(&n) {
+                let own = !is_called(l, &n);
+                v.insert(n, own);
+            }
         }
     }
     pub(crate) fn has(&self, name: &str) -> bool {
-        self.0.read().unwrap_or_else(|e| e.into_inner()).contains(name)
+        self.0.read().unwrap_or_else(|e| e.into_inner()).get(name) == Some(&true)
     }
 }
-const MAX_MISSPELT: usize = 1000;
+const MAX_MISSPELT: usize = 100;
+/// Whether a formula of the workbook has that name (in capitals) in it.
+fn is_called(l: &crate::Workbook, name: &str) -> bool {
+    let within = |t: &str| t.to_uppercase().contains(name);
+    let cells = l.sheets.iter().any(|h| {
+        h.formulas.iter().any(|(f, c, x)| match x {
+            crate::Formula::Own(t) => within(t),
+            _ => h.formula(*f, *c as u32).is_some_and(|t| within(&t)),
+        })
+    });
+    cells || l.names.iter().any(|n| within(&n.formula))
+}
 /// Looks at many formulas for a function that does not exist: those that do are not looked up again.
 #[derive(Default)]
 pub(crate) struct Called(std::collections::HashSet<String>);

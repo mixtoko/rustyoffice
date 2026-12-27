@@ -587,6 +587,7 @@ formato de número no reconocido	unknown number format
 no se pudieron leer todos los textos	not all texts could be read
 hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	sheet too large: shown incomplete. To have all of it, split it into several files with the program that made it
 hoja dañada, se muestra lo que se pudo leer ({})	damaged sheet, showing what could be read ({})
+{} fórmulas que dependen de sí mismas: muestran 0	{} formulas that depend on themselves: they show 0
 {} fórmulas sin resultado guardado, calculadas al abrir	{} formulas without a saved result, calculated on opening
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} formulas without a saved result: the formula is shown
 Imagen dañada	Damaged picture

@@ -1514,6 +1514,9 @@ impl Workbook {
                 if n > remaining {
                     h.warnings.push(format!("{} fórmulas sin resultado guardado, calculadas al abrir", n - remaining));
                 }
+                if remaining > texts {
+                    h.warnings.push(format!("{} fórmulas que dependen de sí mismas: muestran 0", remaining - texts));
+                }
                 if texts > 0 {
                     h.warnings.push(format!("{texts} fórmulas sin resultado guardado: se muestra la fórmula"));
                 }
@@ -1677,7 +1680,7 @@ pub(crate) mod tests {
         assert_eq!(l.visible(h, 1, 2), "9");
         assert_eq!(l.visible(h, 1, 3), "=SERVICIOWEB(\"m\")");
         assert_eq!(l.visible(h, 1, 4), "0");
-        assert_eq!(h.warnings.len(), 2);
+        assert_eq!(h.warnings.len(), 3);
     }
     #[test]
     fn conditional_and_merged() {

@@ -1143,7 +1143,7 @@ impl Editor {
             let unknown: Vec<String> = functions::unknown_functions(&x, &|n| l.defined(n)).collect();
             let mut x = Self::typed_formula(l, i, f, c, x);
             if !unknown.is_empty() {
-                l.misspelt.add(unknown);
+                l.misspelt.add(l, unknown);
                 x.value = Value::Error(crate::eval::NAME);
             }
             return Ok((x, suits));

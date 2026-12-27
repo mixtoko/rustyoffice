@@ -14,7 +14,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Every application takes 3 to 6 MB less memory when it starts: the code that runs then is together again.
 - **A format asked for with the cursor inside a word is for the whole word**, without selecting it, in RustyWriter and RustyImpress, as in Word, PowerPoint and LibreOffice. It was only for what was typed next.
 - **The colour buttons of the ribbon put the last colour at once**, which is seen in their icon: red letters and yellow behind until another is picked. The arrow beside them opens the palette. Those of the classic bars do the same, and so does the highlighter of RustyImpress.
-- **RustyCalc: a formula that depends on its own cell shows 0**, as in Excel, and not its text. The message that explains it is the same, and a file with a result for it keeps it while nothing that it reads changes.
+- **RustyCalc: a formula that depends on its own cell shows 0**, as in Excel, and not its text, and the others that read it are calculated with that 0. The message that explains it is the same, opening a workbook with some says how many there are, and a file with a result for it keeps it while nothing that it reads changes.
 - **RustyCalc: a formula typed with `HYPERLINK` is blue and underlined**, as in Excel, if the cell had no look of its own.
 - **RustyCalc: an arrow ends the formula that is being typed** and goes to the next cell, as it already did with numbers and texts. After a sign or a parenthesis it still points at the cells.
 - **The search opens with the words that are selected**, or with what was looked for last; Enter goes to it.
