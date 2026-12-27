@@ -108,7 +108,7 @@ impl App {
         // An odd document must not bring the application down.
         let fonts = &mut self.fonts;
         let (em, id) = (self.sender.clone(), p.id);
-        let path: std::sync::Arc<str> = p.path.to_string_lossy().into();
+        let path: std::sync::Arc<str> = crate::mcp::shown(&p.path).to_string_lossy().into();
         let r = b.map_err(|e| e.to_string()).and_then(|b| {
             catch_unwind(AssertUnwindSafe(|| Editor::new(b).map(|mut e| {
                 e.doc.field_data.path = Some(path);

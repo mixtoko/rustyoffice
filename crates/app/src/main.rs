@@ -30,6 +30,10 @@ mod outside;
 mod package;
 mod pdf_open;
 mod master;
+#[cfg(not(feature = "typing"))]
+mod mcp;
+#[cfg(feature = "typing")]
+pub mod mcp;
 mod templates;
 mod platform;
 mod player;
@@ -181,6 +185,10 @@ programa.
             guarda un documento en el formato de la extensión de SALIDA (.odt,
             .xlsx, .csv, .pdf…; .mp4, .webm o .gif de una presentación) sin
             abrir la ventana
+  --mcp [--folder CARPETA]... [--read-only]
+            atiende por la entrada y la salida estándar a un agente de IA (Model
+            Context Protocol), que solo llega a esas carpetas; con --read-only no
+            puede escribir en ellas
   --version muestra la versión
   --help    muestra esto
 
@@ -217,6 +225,10 @@ to its app: RustyWriter (text), RustyCalc (spreadsheets), RustyImpress
             save a document in the format of OUTPUT's extension (.odt, .xlsx,
             .csv, .pdf…; .mp4, .webm or .gif of a presentation) without opening
             a window
+  --mcp [--folder FOLDER]... [--read-only]
+            serve an AI agent through standard input and output (Model Context
+            Protocol); it only reaches those folders, and with --read-only it
+            cannot write in them
   --version show the version
   --help    show this
 
@@ -559,6 +571,28 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// A document in a window that nobody sees, read whole, and where what it does afterwards is told.
+fn opened(file: &std::path::Path) -> Result<(App, std::sync::mpsc::Receiver<Event>), String> {
+    settings::keep_in_memory();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let tx = std::sync::Mutex::new(tx);
+    let em: EventSender = Arc::new(move |e| {
+        let _ = tx.lock().map(|t| t.send(e));
+    });
+    let mut app = App::fresh(em, false);
+    app.unseen = true;
+    app.open(file.into());
+    // Nobody can be asked how to read a CSV that leaves doubts: it is read as it seems to be.
+    app.accept_csv();
+    while app.is_loading() {
+        let _ = app.handle_event(rx.recv().map_err(|e| e.to_string())?);
+    }
+    match app.tabs.first().map(|p| &p.view) {
+        Some(ui::View::Error(e) | ui::View::Foreign(e)) => Err(e.clone()),
+        Some(_) => Ok((app, rx)),
+        None => Err("No se ha podido abrir".into()),
+    }
+}
 /// Writes a file in the format of `output`: a PDF goes through the print engine, the rest through
 /// Save As. Returns what that format could not take.
 pub fn convert(file: &std::path::Path, output: &std::path::Path, pdf: bool) -> Result<Vec<String>, String> {
@@ -570,51 +604,29 @@ pub fn pdf_as_on_screen(file: &std::path::Path, output: &std::path::Path) -> Res
     converted(file, output, true, true)
 }
 fn converted(file: &std::path::Path, output: &std::path::Path, pdf: bool, on_screen: bool) -> Result<Vec<String>, String> {
-    settings::keep_in_memory();
     let output = std::path::absolute(output).map_err(|e| e.to_string())?;
     // Before a presentation is drawn whole to be a video, and in words that say what happens.
     if let Some(d) = output.parent().filter(|d| !d.is_dir()) {
         return Err(trf!("No existe la carpeta {}", d.display()));
     }
     let pdf = pdf || output.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
-    let (tx, rx) = std::sync::mpsc::channel();
-    let tx = std::sync::Mutex::new(tx);
-    let em: EventSender = Arc::new(move |e| {
-        let _ = tx.lock().map(|t| t.send(e));
-    });
-    let mut app = App::fresh(em, false);
-    app.unseen = true;
-    app.open(file.into());
-    // Nobody can be asked how to read a CSV that leaves doubts: it is read as it seems to be.
-    app.accept_csv();
-    let mut requested = false;
-    loop {
-        while app.is_loading() {
-            let _ = app.handle_event(rx.recv().map_err(|e| e.to_string())?);
-        }
-        if requested {
-            break;
-        }
-        match app.tabs.first().map(|p| &p.view) {
-            Some(ui::View::Error(e) | ui::View::Foreign(e)) => return Err(e.clone()),
-            Some(_) => {}
-            None => return Err("No se ha podido abrir".into()),
-        }
-        wait_signatures(&mut app, &rx);
-        if let Some(s) = app.signatures_summary() {
-            eprintln!("{s}");
-        }
-        if !pdf {
-            return app.convert_to(&output);
-        }
-        if app.has_redaction_marks() {
-            eprintln!("{}", lang::tr("Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa"));
-        }
-        if on_screen {
-            app.measured_columns();
-        }
-        app.export(output.clone());
-        requested = true;
+    let (mut app, rx) = opened(file)?;
+    wait_signatures(&mut app, &rx);
+    if let Some(s) = app.signatures_summary() {
+        eprintln!("{s}");
+    }
+    if !pdf {
+        return app.convert_to(&output);
+    }
+    if app.has_redaction_marks() {
+        eprintln!("{}", lang::tr("Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa"));
+    }
+    if on_screen {
+        app.measured_columns();
+    }
+    app.export(output.clone());
+    while app.is_loading() {
+        let _ = app.handle_event(rx.recv().map_err(|e| e.to_string())?);
     }
     if let Some(n) = app.export_was_cut() {
         eprintln!("{n}");
@@ -888,6 +900,7 @@ pub fn main() {
         Some(s) if s == player::OPTION => player::main(&own.collect::<Vec<_>>()),
         Some(s) if s == speaker::OPTION => speaker::main(),
         Some(s) if s == movie::OPTION => movie::main(&own.collect::<Vec<_>>()),
+        Some(s) if s == mcp::OPTION => mcp::main(&own.collect::<Vec<_>>()),
         _ => {}
     }
     let _ = presentation::TRANSLATE.set(lang::tr);
@@ -911,6 +924,7 @@ pub fn main() {
         Some("--screenshot") => screenshot(&text[1..]),
         Some("--pdf") => to_file(&text[1..], true),
         Some("--convert") => to_file(&text[1..], false),
+        Some(mcp::DOCUMENT) => mcp::document(),
         Some("--components") => {
             component::ALL.iter().for_each(|c| say!("{}", c.id()));
             Ok(())
