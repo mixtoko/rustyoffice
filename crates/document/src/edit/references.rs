@@ -544,7 +544,11 @@ impl Editor {
         let mut values: Vec<(String, Option<String>)> = vec![];
         for c in fields(&x) {
             let i = instruction(&x, &c);
+            // Asked also for one that is locked, which stays as it is: it counts for those after it.
             let v = value(self, &i).filter(|v| {
+                if c.begin.and_then(|b| x.find(b)).and_then(|b| b.attr("fldLock")).is_some_and(|l| !matches!(&*l, "0" | "false" | "off")) {
+                    return false;
+                }
                 let mut old = String::new();
                 field_text(&x, &c, &mut old);
                 old != *v

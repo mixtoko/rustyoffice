@@ -218,6 +218,17 @@ fn envelope_for_people_is_the_whole_document() {
     e.insert_envelope((a, a), &v).unwrap();
     assert_eq!(e.doc.sections.len(), 2);
 }
+/// A table of two rows of a fixed height is what somebody wrote, and not an envelope to be replaced.
+#[test]
+fn a_table_like_an_envelope_is_not_one() {
+    let row = |t: &str| format!("<w:tr><w:trPr><w:trHeight w:val=\"900\" w:hRule=\"exact\"/></w:trPr><w:tc><w:p><w:r><w:t>{t}</w:t></w:r></w:p></w:tc></w:tr>");
+    let mut e = crate::index_tests::editor_with(&format!("<w:tbl>{}{}</w:tbl><w:p/>", row("Kept"), row("Too")));
+    assert_eq!(e.envelope(), None);
+    let a = e.start();
+    e.insert_envelope((a, a), &Envelope { to: "«Nombre»".into(), ..dl() }).unwrap();
+    let d = read(e.bytes().unwrap());
+    assert!(format!("{d:?}").contains("Kept"));
+}
 
 #[test]
 fn envelope_merges_and_drops_empty_lines() {

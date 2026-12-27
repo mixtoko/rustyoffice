@@ -8,7 +8,7 @@ use ooxml::Package;
 /// Twips in a millimetre.
 const K: f64 = 1440. / 25.4;
 /// Height of the paragraph a table must have after it.
-const TAIL: i64 = 20;
+pub(crate) const TAIL: i64 = 20;
 const MAX_CELLS: usize = 1000;
 const MAX_TEXT: usize = 5000;
 /// What a `NEXT` field shows: like merge fields, its name.

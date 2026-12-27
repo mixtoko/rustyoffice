@@ -95,8 +95,10 @@ impl Editor {
         let rows: Vec<&Elem> = t.elems().filter(|x| x.is("tr")).collect();
         let zero = p.child("pPr").and_then(|q| q.child("sectPr")).and_then(|s| s.child("pgNumType")).and_then(|n| n.attr("start"));
         let table = t.is("tbl") && rows.len() == 2 && rows.iter().all(|r| exact_row(r).is_some() && r.elems().filter(|c| c.is("tc")).count() == 1);
-        // One of its own document has nothing after it but its paper.
-        let own = || p.text().is_empty() && body.children.len() == 3 && child(body, 2).is_some_and(|x| x.is("sectPr"));
+        // One of its own document has nothing after it but its paper. A table like this one that somebody
+        // made has not the paragraph of an envelope after it, one point high.
+        let line = p.child("pPr").and_then(|q| q.child("spacing")).filter(|s| s.attr("lineRule").as_deref() == Some("exact")).and_then(|s| s.attr("line"));
+        let own = || line == Some(crate::mailings::TAIL.to_string()) && p.text().is_empty() && body.children.len() == 3 && child(body, 2).is_some_and(|x| x.is("sectPr"));
         if table && p.is("p") && (zero.as_deref() == Some("0") || own()) { 2 } else { 0 }
     }
     /// After the first `from` there is at most an empty paragraph, and no headers.

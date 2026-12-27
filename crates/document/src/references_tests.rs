@@ -466,3 +466,12 @@ fn references_follow_the_figures() {
     e.write(at(mapa, e.len(mapa)), "s", &[]).unwrap();
     assert_eq!(e.logical(mapa), "Figura 1: Mapas");
 }
+/// One whose field is locked keeps what it says, and counts for the others.
+#[test]
+fn a_locked_caption_stays() {
+    let locked = caption(1, "b").replace("<w:fldSimple ", "<w:fldSimple w:fldLock=\"1\" ");
+    let mut e = editor_with(&[p("uno"), caption(1, "a"), locked, caption(3, "c")].concat());
+    let first = nth(&e, 0);
+    e.insert_caption(at(first, 0), "Figura", "new").unwrap();
+    assert_eq!(texts(&e), ["uno", "Figura 1: new", "Figura 2: a", "Figura 1: b", "Figura 4: c"]);
+}
