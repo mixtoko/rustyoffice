@@ -3835,14 +3835,7 @@ impl Editor {
         if pattern.across() || pattern.blank() || a.contains(search::PARAGRAPH) {
             return self.replace_across(&pattern, a, only, sel);
         }
-        // Words with something floating among their letters: they are read whole.
-        if !pattern.no_text() && !self.split_by_floats(&pattern, a, only).is_empty() {
-            return self.replace_split(&pattern, a, only, sel);
-        }
-        self.replace_whole(&pattern, a, only, sel)
-    }
-    fn replace_whole(&mut self, pattern: &search::Pattern, a: &str, only: Option<TextPos>, sel: Selection) -> R<(usize, Selection)> {
-        let mut n = 0;
+        let (mut n, pattern) = (0, &pattern);
         let look = self.new_look()?;
         let s = self.step(sel, false, |e| {
             let mut end = sel;
@@ -3860,6 +3853,9 @@ impl Editor {
                 let cap = if pattern.no_text() { None } else { e.cap_and_rest(p, only.is_some()).filter(|(c, r)| !locked.contains(c) && !locked.contains(r)) };
                 if let Some(parts) = cap {
                     (places, again) = e.replacements_past_cap(parts, pattern, a, only, a.is_empty() && !look.is_empty());
+                    for (p, v) in &mut places {
+                        again += e.add_split(*p, &e.logical(*p), pattern, a, only, v);
+                    }
                 } else {
                     let t = e.logical(p);
                     // Each place with its own replacement: `$1` and `&` differ from one to the next.
@@ -3875,6 +3871,7 @@ impl Editor {
                         v.retain(|x| !gone.iter().any(|g| x.0 < g.1 && g.0 < x.1));
                     }
                     e.keep_format(p, &mut v);
+                    again += e.add_split(p, &t, pattern, a, only, &mut v);
                     places.push((p, v));
                 }
                 for (p, v) in &places {
@@ -3902,34 +3899,30 @@ impl Editor {
                     n += grown.len();
                     // Of each one, how much is gone and where the new text is.
                     let mut done: Vec<Done> = v.iter().map(|x| Done { from: x.0 as u32, to: x.1 as u32, at: 0, gone: (x.1 - x.0) as u32, len: x.2.len() as u32 }).collect();
-                    let tracked: Vec<(u32, u32)> = if e.doc.track_changes { v.iter().map(|x| (x.0 as u32, x.1 as u32)).collect() } else { vec![] };
-                    if tracked.len() > 1 {
-                        e.by_windows(&mut x, &mut f.clone(), &tracked, true, &mut |e, x, f, at, which| {
-                            for k in which.rev() {
-                                let (d, h, a) = &v[k];
-                                let (d, h) = (*d as u32 - at, *h as u32 - at);
-                                let (removed, to) = if a.is_empty() { (e.strike_at(x, &mut f.clone(), d, h), d) } else { e.replace_in(x, f, d, h, a) };
-                                (done[k].gone, done[k].at) = (removed, to.saturating_sub(d));
-                                grown.push((h + at, a.len() as i64 - removed as i64));
-                                n += 1;
-                            }
-                        });
-                    }
-                    for k in others.into_iter().filter(|_| tracked.len() < 2).rev() {
-                        let (d, h, a) = &v[k];
-                        let (removed, to) = if a.is_empty() && e.doc.track_changes {
-                            (e.strike_at(&mut x, &mut f.clone(), *d as u32, *h as u32), *d as u32)
-                        } else if a.is_empty() {
-                            delete_in(&mut x, &f, *d as u32, *h as u32);
-                            ((h - d) as u32, *d as u32)
-                        } else {
-                            e.replace_in(&mut x, &f, *d as u32, *h as u32, a)
-                        };
-                        (done[k].gone, done[k].at) = (removed, to.saturating_sub(*d as u32));
-                        // What is struck out is still there.
-                        grown.push((*h as u32, a.len() as i64 - removed as i64));
-                        n += 1;
-                    }
+                    let spots: Vec<(u32, u32)> = others.iter().map(|k| (v[*k].0 as u32, v[*k].1 as u32)).collect();
+                    e.by_windows(&mut x, &mut f.clone(), &spots, true, &mut |e, x, f, at, which| {
+                        for k in which.rev().map(|k| others[k]) {
+                            let (d, h, a) = &v[k];
+                            let (d, h) = (*d as u32 - at, *h as u32 - at);
+                            let (removed, to) = if a.is_empty() && e.doc.track_changes {
+                                (e.strike_at(x, &mut f.clone(), d, h), d)
+                            } else if a.is_empty() {
+                                // An emptied part is not an emptied paragraph: its mark stays.
+                                let mark = x.child("pPr").filter(|_| spots.len() > 1).cloned();
+                                delete_in(x, f, d, h);
+                                if let (Some(m), Some(q)) = (mark, x.child_mut("pPr")) {
+                                    *q = m;
+                                }
+                                (h - d, d)
+                            } else {
+                                e.replace_in(x, f, d, h, a)
+                            };
+                            (done[k].gone, done[k].at) = (removed, to.saturating_sub(d));
+                            // What is struck out is still there.
+                            grown.push((h + at, a.len() as i64 - removed as i64));
+                            n += 1;
+                        }
+                    });
                     if !inside.is_empty() {
                         many::replace_inside(&mut x, inside, &v);
                     }
