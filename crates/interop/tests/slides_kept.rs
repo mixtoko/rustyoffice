@@ -281,7 +281,7 @@ fn what_odf_cannot_say_is_warned_about() {
     let s = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
     let v: Vec<(u32, [f32; 4])> = views(&mut e, 0).iter().filter(|f| [t, s].contains(&f.id)).map(|s| (s.id, s.bbox)).collect();
     let g = e.group_shapes(0, &v).unwrap();
-    let said = |e: &mut Editor| through_odf(e, false).1.iter().any(|w| w.contains("grupo girado"));
+    let said = |e: &mut Editor| through_odf(e, false).1.iter().any(|w| w.contains("tablas giradas"));
     assert!(!said(&mut e));
     let b = views(&mut e, 0).iter().find(|s| s.id == g).unwrap().bbox;
     e.rotate_shapes(0, &[(g, b, 30.)]).unwrap();
