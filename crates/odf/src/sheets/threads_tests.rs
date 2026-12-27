@@ -71,7 +71,9 @@ fn one_of_an_ods_is_answered() {
 /// What the file says wrong does no harm: neither the note nor the workbook is lost.
 #[test]
 fn what_is_not_right() {
-    let good = from_xlsx(&talks()).unwrap().bytes;
+    // Only once: each one is written at its own time.
+    let first = talks();
+    let good = from_xlsx(&first).unwrap().bytes;
     let c = content(&good);
     let id = |k: usize| {
         let t = c.match_indices("loext:id=\"").nth(k).unwrap().0 + 10;
@@ -84,7 +86,7 @@ fn what_is_not_right() {
         testdir::package::check("wrong comments", &x);
         said(&workbook(&x))
     };
-    let all = said(&workbook(&talks()));
+    let all = said(&workbook(&first));
     let texts = |v: &[String]| v.iter().map(|s| s.rsplit(": ").next().unwrap().to_string()).collect::<Vec<_>>();
     // The same identifier twice, one that is not, and none.
     for to in [id(1), "x\"y".replace('"', "&quot;"), String::new()] {
