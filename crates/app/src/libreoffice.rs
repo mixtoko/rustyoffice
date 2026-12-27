@@ -26,7 +26,7 @@ fn folder(p: &Path) -> std::io::Result<()> {
 pub fn new_dir() -> std::io::Result<PathBuf> {
     static N: AtomicU32 = AtomicU32::new(0);
     let base = cache().ok_or_else(|| std::io::Error::other("no hay carpeta de caché"))?;
-    let d = base.join("pdf").join(format!("copy-{}-{}", std::process::id(), N.fetch_add(1, Relaxed)));
+    let d = base.join("pdf").join(format!("copy-{}-{}", ooxml::own_number(), N.fetch_add(1, Relaxed)));
     let _ = std::fs::remove_dir_all(&d);
     folder(&d)?;
     Ok(d)
@@ -89,7 +89,7 @@ fn convert_with(program: &Path, file: &Path, base: &Path, cancel: &AtomicBool, t
     folder(&profile.join("user")).map_err(e)?;
     // Always rewritten: nothing can have turned macros back on.
     std::fs::write(profile.join("user/registrymodifications.xcu"), settings(macros)).map_err(e)?;
-    let dir = base.join("pdf").join(format!("{}-{}", std::process::id(), N.fetch_add(1, Relaxed)));
+    let dir = base.join("pdf").join(format!("{}-{}", ooxml::own_number(), N.fetch_add(1, Relaxed)));
     let _ = std::fs::remove_dir_all(&dir);
     folder(&dir).map_err(e)?;
     // A name of our own: the original could be mistaken for an option or a filter.

@@ -536,7 +536,8 @@ impl App {
                     Ok(()) => (vec![i as usize], if another { self.save_as() } else { None }),
                     Err(e) => {
                         self.notify(trf!("No se ha recuperado «{}»: {}", h.info.title, e));
-                        (vec![], None)
+                        // One that another window took is not here to be asked for again.
+                        (if h.copy.exists() { vec![] } else { vec![i as usize] }, None)
                     }
                 }
             }
@@ -829,7 +830,7 @@ mod tests {
         b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(5));
         assert!(copies(&d).is_empty());
         tic(&mut b);
-        let pid = std::process::id();
+        let pid = b.app.common.recovery.storage.as_ref().unwrap().borrow().key;
         let id = b.app.tabs[0].id;
         assert_eq!(copies(&d), [format!("{pid}-{id}.docx"), format!("{pid}-{id}.info"), format!("sesion-{pid}")]);
         let before = std::fs::metadata(d.join(format!("{pid}-{id}.docx"))).unwrap().modified().unwrap();
@@ -894,7 +895,7 @@ mod tests {
         b.app.key(Key::Char('h'), Mods::default(), Some("hola"));
         b.paint();
         tic(&mut b);
-        let copy = format!("{}-{}.docx", std::process::id(), b.app.tabs[0].id);
+        let copy = format!("{}-{}.docx", b.app.common.recovery.storage.as_ref().unwrap().borrow().key, b.app.tabs[0].id);
         assert!(copies(&d).contains(&copy));
         use crate::ui::shared::{files, Cmd};
         b.app.make(Action::Shared(Cmd::File(files::Op::Revert)));
@@ -1386,10 +1387,101 @@ mod tests {
         a.app.save_to(a.app.tabs[0].id, f.clone());
         assert!(!a.app.unsaved() && b.app.unsaved());
         crate::window::end([&mut a.app, &mut b.app].into_iter(), false);
-        let pid = std::process::id();
+        let pid = a.app.common.recovery.storage.as_ref().unwrap().borrow().key;
         assert_eq!(copies(&d), [format!("{pid}-{two}.docx"), format!("{pid}-{two}.info"), format!("sesion-{pid}"), "uno.docx".into()]);
         crate::window::end([&mut a.app, &mut b.app].into_iter(), false);
         assert_eq!(copies(&d), ["uno.docx"]);
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    /// One of the programs of `the_same_number_in_two_sandboxes`: `SANDBOX_ROLE` says what it does.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "it is started by another test"]
+    fn in_a_sandbox() {
+        let (Ok(role), Some(d)) = (std::env::var("SANDBOX_ROLE"), std::env::var_os("SANDBOX_DIR").map(PathBuf::from)) else { return };
+        let (what, name) = role.split_once(':').unwrap();
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.join("copies")));
+        let mut said = vec![];
+        if what == "recovers" {
+            b.app.answer_recovery(Op::RecoverAll);
+            b.wait();
+            said.extend(b.app.tabs.iter().filter_map(|p| if let View::Word(v) = &p.view { v.document() } else { None }).map(|d| String::from_utf8(document::plain::from_document(d, document::plain::Format::Text, None, "").0).unwrap().trim().to_string()));
+            said.sort();
+        } else {
+            dirty(&mut b, name);
+        }
+        let to = d.join(name);
+        std::fs::write(to.with_extension("tmp"), format!("{} {}", std::process::id(), said.join(","))).unwrap();
+        std::fs::rename(to.with_extension("tmp"), &to).unwrap();
+        if what == "stays" {
+            std::thread::sleep(Duration::from_secs(120));
+        }
+        // It ends asking everybody: nothing of its own is left.
+        crate::window::Screen::finish(&mut b.app, true);
+    }
+    /// Each sandbox counts its processes from one: two programs that are open, or one after another, have the
+    /// same number and the same folder.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_same_number_in_two_sandboxes() {
+        use std::process::{Command, Stdio};
+        const WAYS: [&[&str]; 2] = [&["bwrap", "--dev-bind", "/", "/", "--unshare-user", "--unshare-pid", "--proc", "/proc", "--die-with-parent"], &["unshare", "--user", "--map-current-user", "--pid", "--fork", "--mount-proc", "--kill-child=SIGKILL"]];
+        let quiet = |v: &[&str]| {
+            let mut c = Command::new(v[0]);
+            c.args(&v[1..]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+            c
+        };
+        let Some(way) = WAYS.into_iter().find(|v| quiet(v).arg("true").status().is_ok_and(|s| s.success())) else {
+            eprintln!("there are no sandboxes here");
+            return;
+        };
+        let d = folder("sandboxes");
+        std::fs::create_dir_all(&d).unwrap();
+        let start = |role: &str| quiet(way).arg(std::env::current_exe().unwrap()).args(["--ignored", "--exact", "ui::recover::tests::in_a_sandbox"]).env("SANDBOX_ROLE", role).env("SANDBOX_DIR", &d).spawn().unwrap();
+        let said = |name: &str| {
+            let t = Instant::now();
+            loop {
+                if let Ok(s) = std::fs::read_to_string(d.join(name)) {
+                    return s.split_once(' ').map(|(a, b)| (a.to_string(), b.to_string())).unwrap();
+                }
+                assert!(t.elapsed() < Duration::from_secs(60), "{name} does nothing");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        let (mut one, mut two) = (start("stays:one"), start("stays:two"));
+        let same = said("one").0;
+        assert_eq!(said("two").0, same, "they have the same number");
+        // Both are alive: nothing is offered. Another that comes and goes takes nothing with it.
+        assert!(start("recovers:first").wait().unwrap().success());
+        assert_eq!(said("first"), (same.clone(), String::new()));
+        assert!(start("leaves:three").wait().unwrap().success());
+        // One is killed: its copy is offered, and not that of the other.
+        one.kill().unwrap();
+        one.wait().unwrap();
+        let since = Instant::now();
+        for n in 0.. {
+            // What was inside the sandbox may take a moment to end.
+            let name = format!("second{n}");
+            assert!(start(&format!("recovers:{name}")).wait().unwrap().success());
+            let (pid, got) = said(&name);
+            assert_eq!(pid, same);
+            if got == "one" {
+                break;
+            }
+            assert!(got.is_empty() && since.elapsed() < Duration::from_secs(60), "{got}");
+        }
+        assert_eq!(copies(&d.join("copies")).len(), 3, "that of the other is there: {:?}", copies(&d.join("copies")));
+        two.kill().unwrap();
+        two.wait().unwrap();
+        let since = Instant::now();
+        while Store::new(d.join("copies")).orphans().is_empty() {
+            assert!(since.elapsed() < Duration::from_secs(60));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(start("recovers:last").wait().unwrap().success());
+        assert_eq!(said("last"), (same, "two".into()));
         std::fs::remove_dir_all(&d).ok();
     }
 
@@ -1448,10 +1540,12 @@ mod tests {
         assert_eq!(b.app.save(After::Nothing), None);
         assert!(!b.app.tabs[i].is_modified());
         assert_ne!(std::fs::read(&original).unwrap(), saved);
-        // Nothing from the dead session.
+        // Nothing from the dead session. As it is of an earlier version, its own file waits for an hour.
         b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(5));
-        assert!(!copies(&d).iter().any(|n| n.contains(&dead.to_string())), "{:?}", copies(&d));
-        assert!(Store::new(d.clone()).orphans().is_empty());
+        let left: Vec<String> = copies(&d).into_iter().filter(|n| n.contains(&dead.to_string())).collect();
+        assert_eq!(left, [format!("sesion-{dead}")]);
+        std::fs::File::options().write(true).open(d.join(&left[0])).unwrap().set_modified(std::time::SystemTime::now() - Duration::from_secs(7200)).unwrap();
+        assert!(Store::new(d.clone()).orphans().is_empty() && !d.join(&left[0]).exists());
         std::fs::remove_dir_all(&d).ok();
     }
 

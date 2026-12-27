@@ -124,7 +124,7 @@ fn write(path: &PathBuf, b: &[u8]) -> std::io::Result<()> {
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d)?;
     }
-    let tmp = path.with_file_name(format!(".diccionario.txt.{}", std::process::id()));
+    let tmp = path.with_file_name(format!(".diccionario.txt.{}", ooxml::own_number()));
     let r = (|| {
         let mut f = std::fs::File::create(&tmp)?;
         f.write_all(b)?;

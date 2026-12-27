@@ -168,7 +168,8 @@ fn computer() -> u32 {
     std::fs::read("/etc/machine-id").ok().hash(h);
     h.finish() as u32
 }
-fn place() -> String {
+/// The computer, and the space where its process numbers mean something.
+pub fn place() -> String {
     // `pid:[4026531836]`
     let space: String = std::fs::read_link("/proc/self/ns/pid").map(|p| p.to_string_lossy().chars().filter(char::is_ascii_digit).collect()).unwrap_or_default();
     format!("{:x}-{space}", computer())
