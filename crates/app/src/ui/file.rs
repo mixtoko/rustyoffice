@@ -97,7 +97,7 @@ fn keep_previous(path: &Path, once: bool) -> std::io::Result<()> {
         return Ok(());
     }
     // The file is replaced and not changed: another name for it is a copy that takes no time.
-    let new = beside(format!(".{}.bak~", std::process::id()));
+    let new = beside(format!(".{}.bak~", ooxml::own_number()));
     let _ = std::fs::remove_file(&new);
     let r = std::fs::hard_link(&path, &new).or_else(|_| std::fs::copy(&path, &new).map(|_| ())).and_then(|_| std::fs::rename(&new, &copy));
     // It is still there if it could not be put, or if both were already the same one.
@@ -897,7 +897,8 @@ impl App {
     }
     /// Anything to ask about before quitting.
     pub fn unsaved(&self) -> bool {
-        self.has_recorded() || self.any_printing() || self.tabs.iter().any(|p| p.is_open() || p.is_modified() || self.unaccepted(p.id).is_some() || self.written_in_place(p.id).is_some())
+        // The workbook that knows whether it is saved may be in another thread.
+        self.has_recorded() || self.any_printing() || self.tabs.iter().any(|p| self.is_apart(p.id)) || self.tabs.iter().any(|p| p.is_open() || p.is_modified() || self.unaccepted(p.id).is_some() || self.written_in_place(p.id).is_some())
     }
     /// Quits if nothing is left unsaved or half printed here; if something is, shows it and asks.
     pub fn quit(&mut self) -> Option<WindowCommand> {

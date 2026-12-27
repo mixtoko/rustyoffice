@@ -29,6 +29,8 @@ mod typed;
 pub use shell::{component, launcher};
 #[cfg(test)]
 pub(crate) use shell::{end, place, who_asks};
+#[cfg(test)]
+pub(crate) use shell::last_seen_first;
 
 /// What the window shows: a component with its tabs, or the launcher.
 pub trait Screen {
@@ -100,6 +102,11 @@ pub trait Screen {
     /// The program ends, and `all` says that no window has anything unsaved: what was kept in
     /// case it ended badly goes.
     fn finish(&mut self, _all: bool) {}
+    /// What would be lost and has no copy as it is now: when it was last in view, and its number.
+    fn uncopied(&self) -> Vec<(Option<Instant>, u64)> {
+        vec![]
+    }
+    fn copy_now(&mut self, _tab: u64) {}
     /// On exit: drops the documents before closing the connection.
     fn flush(&mut self);
     /// The token requested with `WindowCommand::ActivationToken` is here (or cannot be had).
@@ -328,6 +335,12 @@ impl Screen for App {
     }
     fn finish(&mut self, all: bool) {
         self.finish_recovery(all)
+    }
+    fn uncopied(&self) -> Vec<(Option<Instant>, u64)> {
+        App::uncopied(self)
+    }
+    fn copy_now(&mut self, tab: u64) {
+        App::copy_now(self, tab)
     }
     fn flush(&mut self) {
         self.password_exit();
@@ -1070,10 +1083,10 @@ impl<P: Screen> Frame<P> {
                         },
                     },
                     WinitKey::Character(s) => match s.chars().next() {
-                        Some(c) => Key::Char(typed::shortcut(typed::plain(c, &event, self.mods).to_lowercase().next().unwrap_or(c), &event.physical_key, self.mods.ctrl)),
+                        Some(c) => Key::Char(typed::shortcut(typed::bare(&event, self.mods).unwrap_or(c).to_lowercase().next().unwrap_or(c), &event.physical_key, self.mods.ctrl)),
                         None => return,
                     },
-                    _ => match typed::from_text(event.text.as_deref(), self.mods.ctrl) {
+                    _ => match typed::bare(&event, self.mods).map(|c| Key::Char(typed::shortcut(c, &event.physical_key, true))).or_else(|| typed::from_text(event.text.as_deref(), self.mods.ctrl)) {
                         Some(k) => k,
                         None => return,
                     },

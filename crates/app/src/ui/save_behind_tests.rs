@@ -231,7 +231,7 @@ fn a_copy_of_what_does_not_save_itself() {
     let (t, p, mut b) = opened("itself", "docx");
     let store = b.app.common.recovery.storage.clone().unwrap();
     b.app.common.recovery.autosave = Some(true);
-    let copy = t.join("copies").join(format!("{}-{}.docx", std::process::id(), b.app.tabs[0].id));
+    let copy = t.join("copies").join(format!("{}-{}.docx", b.app.common.recovery.storage.as_ref().unwrap().borrow().key, b.app.tabs[0].id));
     let mode = |on| {
         let mut m = std::fs::metadata(&p).unwrap().permissions();
         m.set_readonly(on);
@@ -287,7 +287,7 @@ fn the_program_ends_while_it_is_written() {
         assert!(b.app.save_behind(true, b.app.tabs[0].stamp));
         let id = b.app.tabs[0].id;
         crate::window::end([&mut b.app].into_iter(), false);
-        let copy = t.join("copies").join(format!("{}-{}.docx", std::process::id(), id));
+        let copy = t.join("copies").join(format!("{}-{}.docx", b.app.common.recovery.storage.as_ref().unwrap().borrow().key, id));
         assert_eq!((said(&p) != before, copy.exists()), (!fails, fails));
         if fails {
             assert!(said(&copy).starts_with('x'));
@@ -355,7 +355,7 @@ fn copies_of_one_moment() {
         change(&mut b, 2);
         go.send(()).unwrap();
         store.borrow_mut().wait(Duration::from_secs(60));
-        let copy = t.join("copies").join(format!("{}-{}.{ext}", std::process::id(), b.app.tabs[0].id));
+        let copy = t.join("copies").join(format!("{}-{}.{ext}", b.app.common.recovery.storage.as_ref().unwrap().borrow().key, b.app.tabs[0].id));
         assert!(std::fs::read(&copy).unwrap() == std::fs::read(&c).unwrap(), "{ext}");
         // While the file is written there is no copy to make, and then the last one goes.
         b.action(Action::Save);

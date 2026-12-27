@@ -273,7 +273,7 @@ fn put(root: &Path, code: &str, mut files: Vec<(Kind, String, Vec<u8>)>) -> Resu
     }
     std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
     recover(root);
-    let tmp = root.join(format!(".partial-{code}-{}", std::process::id()));
+    let tmp = root.join(format!(".partial-{code}-{}", ooxml::own_number()));
     let _ = std::fs::remove_dir_all(&tmp);
     let r = (|| {
         std::fs::create_dir(&tmp).map_err(|e| e.to_string())?;
@@ -289,8 +289,7 @@ fn put(root: &Path, code: &str, mut files: Vec<(Kind, String, Vec<u8>)>) -> Resu
             }
         }
         let dest = root.join(code);
-        let old = root.join(format!(".old-{code}-{}", std::process::id()));
-        // A leftover with the same process number would make the rename fail.
+        let old = root.join(format!(".old-{code}-{}", ooxml::own_number()));
         let _ = std::fs::remove_dir_all(&old);
         if std::fs::symlink_metadata(&dest).is_ok() {
             std::fs::rename(&dest, &old).map_err(|e| e.to_string())?;

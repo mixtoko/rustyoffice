@@ -85,6 +85,8 @@ fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool
     let outside = sender(&proxy, To::Last);
     listen(outside.clone());
     crate::platform::external_documents(outside);
+    let ends = sender(&proxy, To::Last);
+    crate::platform::told_to_end(move || ends(Event::End));
     if dark.is_none() {
         let em = em.clone();
         std::thread::spawn(move || {
@@ -154,6 +156,8 @@ impl<P: Screen> Shell<P> {
         }
         let Some((w, _)) = self.frames.first().and_then(|f| f.window.as_ref()) else { return };
         self.clipboard.borrow_mut().connect(e, w, sender(&self.proxy, To::Last));
+        #[cfg(all(unix, not(target_os = "macos")))]
+        crate::platform::outlive_x11(e);
         let p = self.proxy.clone();
         crate::platform::listen_drops(e, move |s, event| {
             let _ = p.send_event(Sent { to: To::Surface(s), event });
@@ -303,6 +307,10 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
         self.attend(e);
     }
     fn user_event(&mut self, e: &ActiveEventLoop, s: Sent) {
+        // What is not saved is copied in `exiting`.
+        if let Event::End = s.event {
+            return e.exit();
+        }
         // The dictionaries are of all the windows.
         if let Event::Painted = s.event {
             return self.frames.iter_mut().for_each(|f| f.user_event(e, Event::Painted));
@@ -392,11 +400,21 @@ pub(crate) fn place<T, P: Screen>(v: &mut [T], app: impl Fn(&mut T) -> (u64, &mu
     }
     false
 }
+/// What has no copy yet: the window and the tab.
+pub(crate) fn last_seen_first<P: Screen>(v: &[&mut P]) -> Vec<(usize, u64)> {
+    let mut q: Vec<_> = v.iter().enumerate().flat_map(|(k, p)| p.uncopied().into_iter().map(move |(t, id)| (t, k, id))).collect();
+    q.sort_by_key(|x| std::cmp::Reverse(x.0));
+    q.into_iter().map(|(_, k, id)| (k, id)).collect()
+}
 /// The program ends with these windows. The recovery copies only go if everything was asked
 /// (`agreed`) or none has anything unsaved: the Dock of a Mac quits without asking.
 pub(crate) fn end<'a, P: Screen + 'a>(windows: impl Iterator<Item = &'a mut P>, agreed: bool) {
     let mut v: Vec<&mut P> = windows.collect();
     let all = agreed || !v.iter().any(|p| p.unsaved());
+    // Nobody has been asked, and there may be little time: first of all, what was being worked on.
+    if !all {
+        last_seen_first(&v).into_iter().for_each(|(k, id)| v[k].copy_now(id));
+    }
     v.iter_mut().for_each(|p| p.finish(all));
     v.iter_mut().for_each(|p| p.flush());
 }

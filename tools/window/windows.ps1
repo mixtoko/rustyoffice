@@ -456,6 +456,39 @@ Step 'asks before closing' {
     Check (Gone) 'without saving, it closes'
     Check (-not (Read-Office $f 'txt').Contains('Never saved')) 'and the file is as it was'
 }
+Step 'the session ends' {
+    $f = Copy-Sample 'report.docx' 'session.docx'
+    $before = (Get-FileHash $f).Hash
+    $w = Start-Office $f '*session.docx*'
+    Press Ctrl, End; Press Enter
+    [Native]::Type('Written before the session ended')
+    Check ([bool](Wait { Modified 'session.docx' } 5)) 'the title says it has changes'
+    # A comment half written too.
+    Press Ctrl, Alt, C; Start-Sleep -Milliseconds 500
+    [Native]::Type('half a comment')
+    Check-Painted $w 'session ends'
+    $copies = { @(foreach ($d in $env:APPDATA, $env:LOCALAPPDATA) { Get-ChildItem -Recurse -File (Join-Path $d 'rustyoffice') -Filter '*.docx' -ErrorAction SilentlyContinue }) }
+    Check (@(& $copies).Count -eq 0) 'there is no copy yet'
+    Check ([Native]::EndSession($w.Pid, $false)) 'it lets the session end'
+    Start-Sleep 1
+    Check ((@(Ours).Count -eq 1) -and (Modified 'session.docx')) 'if the session goes on, so does it'
+    $t = Get-Date
+    [Native]::EndSession($w.Pid, $true) | Out-Null
+    Check (Gone 5) ('it ended, {0:n1} s after it was told' -f ((Get-Date) - $t).TotalSeconds)
+    $c = @(& $copies)
+    Check ($c.Count -eq 1) "it left a copy: $($c.Name -join ', ')"
+    Check ((Get-FileHash $f).Hash -eq $before) 'and the file as it was'
+    if ($c.Count) {
+        $g = Join-Path $Work 'copy.docx'; Copy-Item $c[0].FullName $g -Force
+        Check ((Read-Office $g 'txt').Contains('Written before the session ended')) 'the copy has what was typed'
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $z = [IO.Compression.ZipFile]::OpenRead($g)
+        try { $e = $z.GetEntry('rustyoffice/unaccepted.txt'); $said = if ($e) { [IO.StreamReader]::new($e.Open()).ReadToEnd() } } finally { $z.Dispose() }
+        Check ("$said".Contains('half a comment')) "and the comment that was half written: $said"
+    }
+    $w = Start-Office @('--component', 'rustywriter') '*RustyWriter' 5
+    Check-Painted $w 'session offered again'
+}
 Step 'scale of 150' {
     if (-not [Native]::Scale(2)) { Write-Host '::warning::this screen has no other scale: not tested'; return }
     try {

@@ -14,21 +14,21 @@ use std::ffi::c_void;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-type Handle = *mut c_void;
-type WndProc = unsafe extern "system" fn(Handle, u32, usize, isize) -> isize;
+pub(super) type Handle = *mut c_void;
+pub(super) type WndProc = unsafe extern "system" fn(Handle, u32, usize, isize) -> isize;
 
 #[repr(C)]
-struct WndClassW {
-    style: u32,
-    proc_: Option<WndProc>,
-    cls_extra: i32,
-    wnd_extra: i32,
-    instance: Handle,
-    icon: Handle,
-    cursor: Handle,
-    background: Handle,
-    menu_name: *const u16,
-    class_name: *const u16,
+pub(super) struct WndClassW {
+    pub(super) style: u32,
+    pub(super) proc_: Option<WndProc>,
+    pub(super) cls_extra: i32,
+    pub(super) wnd_extra: i32,
+    pub(super) instance: Handle,
+    pub(super) icon: Handle,
+    pub(super) cursor: Handle,
+    pub(super) background: Handle,
+    pub(super) menu_name: *const u16,
+    pub(super) class_name: *const u16,
 }
 
 #[cfg_attr(windows, link(name = "user32"))]
@@ -41,13 +41,13 @@ extern "system" {
     fn GetClipboardOwner() -> Handle;
     fn IsClipboardFormatAvailable(format: u32) -> i32;
     fn RegisterClipboardFormatW(name: *const u16) -> u32;
-    fn RegisterClassW(c: *const WndClassW) -> u16;
-    fn CreateWindowExW(ex: u32, class: *const u16, name: *const u16, style: u32, x: i32, y: i32, w: i32, h: i32, parent: Handle, menu: Handle, instance: Handle, param: *mut c_void) -> Handle;
-    fn DefWindowProcW(w: Handle, msg: u32, wp: usize, lp: isize) -> isize;
+    pub(super) fn RegisterClassW(c: *const WndClassW) -> u16;
+    pub(super) fn CreateWindowExW(ex: u32, class: *const u16, name: *const u16, style: u32, x: i32, y: i32, w: i32, h: i32, parent: Handle, menu: Handle, instance: Handle, param: *mut c_void) -> Handle;
+    pub(super) fn DefWindowProcW(w: Handle, msg: u32, wp: usize, lp: isize) -> isize;
 }
 #[cfg_attr(windows, link(name = "kernel32"))]
 extern "system" {
-    fn GetModuleHandleW(name: *const u16) -> Handle;
+    pub(super) fn GetModuleHandleW(name: *const u16) -> Handle;
     fn GlobalAlloc(flags: u32, bytes: usize) -> Handle;
     fn GlobalLock(h: Handle) -> *mut c_void;
     fn GlobalUnlock(h: Handle) -> i32;
@@ -64,7 +64,7 @@ const WM_DESTROYCLIPBOARD: u32 = 0x0307;
 /// Parent of windows that only receive messages.
 const HWND_MESSAGE: isize = -3;
 
-fn wide(s: &str) -> Vec<u16> {
+pub(super) fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
 
