@@ -1,5 +1,6 @@
 //! Data validation: the dialog, the arrow of the lists, the input message
 //! and the warning when typing a value that is not allowed.
+use super::super::calc_tables::total_in;
 use super::*;
 use ::spreadsheet::functions::{to_spanish, to_english};
 use ::spreadsheet::validation::{subtract, Warning, Class, Validation};
@@ -440,18 +441,22 @@ impl App {
         let is_editing = self.tabs.get(self.current).is_some_and(|p| p.cell.is_some());
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
-        if h.validations.is_empty() {
+        if h.validations.is_empty() && h.tables.is_empty() {
             return;
         }
         let Some((_, (f, c))) = v.selection() else { return };
-        let Some(x) = h.validation(f, c) else { return };
+        let x = h.validation(f, c);
+        // The totals of a table have a list too, that of their functions.
+        if x.is_none() && total_in(&h, f, c).is_none() {
+            return;
+        }
         let bbox = v.bbox(h.merged_at(f, c).unwrap_or(Range::single(f, c)));
         let body = v.cells_area();
         let outside = bbox[0] + bbox[2] < body[0] || bbox[1] + bbox[3] < body[1] || bbox[0] > body[0] + body[2] || bbox[1] > body[1] + body[3];
         if outside {
             return;
         }
-        let (arrow, input) = (x.class == Class::List && x.dropdown, x.input.clone());
+        let (arrow, input) = x.map_or((true, None), |x| (x.class == Class::List && x.dropdown, x.input.clone()));
         if arrow && !is_editing {
             let s = bbox[3].clamp(14., 22.);
             let q = [bbox[0] + bbox[2] + 1., bbox[1] + bbox[3] - s, s, s];
@@ -493,7 +498,7 @@ impl App {
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
         let Some((_, (f, c))) = v.selection() else { return };
-        let Some(x) = h.validation(f, c) else { return };
+        let Some(x) = h.validation(f, c) else { return self.open_total_list() };
         let ops = x.options(&v.workbook, &h, (f, c));
         let bbox = v.bbox(h.merged_at(f, c).unwrap_or(Range::single(f, c)));
         if ops.is_empty() {
@@ -510,6 +515,9 @@ impl App {
         let Some((sheet, _, (f, c))) = self.active() else { return };
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
+        if h.validation(f, c).is_none() && total_in(&h, f, c).is_some() {
+            return self.choose_total(k as usize);
+        }
         let list = h.validation(f, c).map(|x| x.options(&v.workbook, &h, (f, c))).filter(|o| !o.is_empty());
         // Without one, those of Alt+Down: what the column has.
         let list = list.unwrap_or_else(|| ::spreadsheet::autoinput::ColumnIndex::build(&v.workbook, sheet, c, f).texts().map(String::from).collect());
