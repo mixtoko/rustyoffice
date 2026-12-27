@@ -9,7 +9,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **What was not saved is offered again after a crash also in the Flatpak.** Every program in a sandbox may have the same process number, which the names of the recovery copies had: the copies of the one that ended badly were
   not offered, and those of the next one were written over them. Two programs open at once could do the same to each other. Each start has its own names now; the copies left by earlier versions are still offered.
-- **What is not saved is kept when the session closes.** Told to end (the session closes, the computer goes off, the terminal it was started from is closed) or left without its window server, the program ended at once and what had been written since the last recovery copy was lost. Now it leaves a copy of everything first, also of what is half written in a cell, a header or a comment, and offers it the next time. Not on Windows yet.
+- **What is not saved is kept when the session closes.** Told to end (the session closes, the computer goes off, the terminal it was started from is closed) or left without its window server, the program ended at once and what had been written since the last recovery copy was lost. Now it leaves a copy of everything first, also of what is half written in a cell, a header or a comment, and offers it the next time.
+- **Windows: the shortcuts with Ctrl+Alt do something.** Those of a letter that writes nothing with AltGr, which are most of them, were not heard: a comment (Ctrl+Alt+C), a footnote (Ctrl+Alt+F), a link (Ctrl+Alt+K).
 - Two programs that save the same file at the same moment in different sandboxes no longer share a temporary file, nor the folder of an object that is being edited.
 
 ## [0.12.0-alpha] - 2026-12-27

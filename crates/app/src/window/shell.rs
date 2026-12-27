@@ -85,11 +85,8 @@ fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool
     let outside = sender(&proxy, To::Last);
     listen(outside.clone());
     crate::platform::external_documents(outside);
-    #[cfg(unix)]
-    {
-        let em = sender(&proxy, To::Last);
-        crate::platform::told_to_end(move || em(Event::End));
-    }
+    let ends = sender(&proxy, To::Last);
+    crate::platform::told_to_end(move || ends(Event::End));
     if dark.is_none() {
         let em = em.clone();
         std::thread::spawn(move || {
