@@ -176,8 +176,8 @@ fn says_no_lines(tag: &str) -> bool {
     of("border").is_some_and(|b| b.trim() == "0") && of("rules").is_none() && of("frame").is_none() && Said::of(&of("style").unwrap_or_default()).borders().is_none_or(|b| b.iter().all(Option::is_none))
 }
 /// What goes before the first row of a table, if it is that of the page or only says how its columns are: a document of
-/// others may say anything there.
-fn safe_head<'a>(head: &'a str, old: &str) -> &'a str {
+/// others may say anything there. `known`: see `column_tags`.
+fn safe_head<'a>(head: &'a str, known: &std::collections::HashSet<&str>) -> &'a str {
     let columns = |t: &str| {
         let tag = t.strip_prefix('<').and_then(|t| t.strip_suffix('>')).filter(|t| !t.contains(['<', '>']));
         tag.is_some_and(|t| matches!(t, "/colgroup" | "/col") || ["col", "colgroup"].iter().any(|n| t.split(|c: char| !c.is_ascii_alphanumeric()).next().is_some_and(|x| x.eq_ignore_ascii_case(n))) && attributes(t).is_some_and(|v| v.iter().all(|a| !a.0.get(..2).is_some_and(|n| n.eq_ignore_ascii_case("on")))))
@@ -186,12 +186,23 @@ fn safe_head<'a>(head: &'a str, old: &str) -> &'a str {
     while !rest.is_empty() {
         let end = rest.get(1..).and_then(|r| r.find('<')).map_or(rest.len(), |i| i + 1);
         let t = rest[..end].trim();
-        if !columns(t) && !old.contains(t) {
+        if !columns(t) && !known.contains(t) {
             return "";
         }
         rest = &rest[end..];
     }
     head
+}
+/// What a page says of the columns of its tables and its comments, each tag once.
+fn column_tags(s: &str) -> std::collections::HashSet<&str> {
+    let of = |t: &str| t.get(..4).is_some_and(|x| x.eq_ignore_ascii_case("<col")) || t.get(..5).is_some_and(|x| x.eq_ignore_ascii_case("</col")) || t.starts_with("<!");
+    let mut at = s.find('<');
+    let mut o = std::collections::HashSet::new();
+    while let Some(i) = at {
+        at = s[i + 1..].find('<').map(|k| i + 1 + k);
+        o.extend(Some(s[i..at.unwrap_or(s.len())].trim()).filter(|t| of(t)));
+    }
+    o
 }
 /// The longest look of a line across that goes with it.
 const LOOK: usize = 200;
@@ -993,7 +1004,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
         if x.is_empty() { x } else { format!("<caption{align}>{x}</caption>\n") }
     };
     let titled = |i: usize, below: bool| v.get(i).and_then(|n| if let Node::Para(p) = n { Some(p) } else { None }).filter(|p| p.kind == Kind::Caption(below));
-    let mut other_lines = false;
+    let (mut other_lines, mut known) = (false, None);
     let mut quote = 0u8;
     // Open lists, each with an item open.
     let mut lists: Vec<(u32, bool)> = vec![];
@@ -1059,7 +1070,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
                     _ if ruled => String::new(),
                     _ => LINES.into(),
                 };
-                let mut head = was.map_or(String::new(), |w| safe_head(w.head, old).to_string());
+                let mut head = was.map_or(String::new(), |w| if w.head.is_empty() { String::new() } else { safe_head(w.head, known.get_or_insert_with(|| column_tags(old))).to_string() });
                 if !head.is_empty() {
                     head.push('\n');
                 }

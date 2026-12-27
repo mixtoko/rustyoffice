@@ -570,3 +570,13 @@ fn what_goes_with_a_table_is_not_trusted() {
     assert_eq!(html(h), h);
     assert!(write(" border=\"1\"><colgroup><col width=\"5\"></colgroup>", " width=\"9\"", "").contains("<table border=\"1\">\n<colgroup><col width=\"5\"></colgroup>"));
 }
+/// Thousands of different ones take no longer.
+#[test]
+fn many_different_tables_and_lines_across() {
+    let one = |k: usize| format!("<table><col data-x=\"{k}\"><tr><td>a</td></tr></table><hr width=\"{k}\">\n");
+    let h = format!("<html><head></head>\n<body>\n{}</body></html>\n", (0..40_000).map(one).collect::<String>());
+    let time = testdir::CpuTimer::start();
+    let o = html(&h);
+    assert!(o.contains("data-x=\"39999\"") && o.contains("<hr width=\"9\">"));
+    assert!(time.elapsed().as_secs_f32() < 20., "{:?}", time.elapsed());
+}

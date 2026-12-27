@@ -321,6 +321,8 @@ const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relatio
 const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006";
 const WML: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
+/// Looks of the lines across that go with them.
+const MAX_RULES: usize = 500;
 #[derive(Default)]
 struct Docx {
     body: String,
@@ -442,7 +444,8 @@ impl Docx {
                 format!("SourceCode-{}", escape(l))
             }
             Kind::Raw => "SourceMarkup".into(),
-            Kind::Rule(l) if l.is_empty() => "HorizontalRule".into(),
+            // A page with so many different ones is not of a person.
+            Kind::Rule(l) if l.is_empty() || self.rules.len() >= MAX_RULES && !self.rules.contains(l) => "HorizontalRule".into(),
             Kind::Rule(l) => {
                 if !self.rules.contains(l) {
                     self.rules.push(l.clone());
