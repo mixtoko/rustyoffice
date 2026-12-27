@@ -84,6 +84,8 @@ pub(super) fn done(ask: &Json, dir: &Path) -> Result<Json, String> {
         let mut v = object! {"not_kept": look::messages(&lost)};
         // The formats that have no passwords leave the document open to anybody.
         if let (Json::Object(v), true) = (&mut v, args.get("password").str().is_some()) {
+            // As somebody who does not know it.
+            crate::encrypted::forget(&out);
             let has = crate::formats::package(&out).is_err_and(|e| crate::encrypted::prompt(&e).is_some());
             v.push(("copy_has_the_password".into(), has.into()));
         }

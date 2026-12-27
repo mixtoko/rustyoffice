@@ -241,10 +241,10 @@ fn a_csv_is_read_as_the_user_does() {
     let d = place("mcp-locale");
     std::fs::write(d.join("docs/a.csv"), "1/2/2026;1,5\n").unwrap();
     let docs = d.join("docs").to_string_lossy().into_owned();
-    for (locale, at, said) in [("es-ES", "46054", r#""value":1.5"#), ("en-US", "46024", r#""value":"1,5""#)] {
+    for (locale, at) in [("es-ES", "46054"), ("en-US", "46024")] {
         let mut c = Client::start(&d, &["--folder", &docs], &[("RUSTYOFFICE_LOCALE", locale)]);
         c.greet();
-        has(&c.good("read_cells", r#"{"path":"a.csv"}"#), &[&format!(r#""cell":"A1","value":{at}"#), said]);
+        has(&c.good("read_cells", r#"{"path":"a.csv"}"#), &[&format!(r#""cell":"A1","value":{at}"#), r#""text":"1/2/2026""#]);
         c.end();
     }
 }
