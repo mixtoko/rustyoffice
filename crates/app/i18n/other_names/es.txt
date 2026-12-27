@@ -2,6 +2,7 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(CutOut)	quitar fondo; quitar el fondo de la imagen; recortar la silueta; fondo transparente; borrar el fondo; eliminar fondo
 Letters(Brush)	brocha de formato; pincel; clonar formato
 PasteValues	pegar valores; pegar solo valores; pegar sin formato; trasponer; transponer; opciones de pegado
 Print	vista previa de impresión; vista preliminar; impresora; vista previa de página; imprimir selección; imprimir a doble cara
@@ -215,7 +216,7 @@ Impress(Master(Colors))	variantes; colores del tema; fuentes del tema
 Impress(Extra(Obj(Object(Pane))))	panel de selección; navegador; ocultar objeto; panel de navegación
 Impress(Extra(Obj(Object(Properties))))	formato de forma; efectos de forma; sombra; reflejo; resplandor; texto alternativo; alto y ancho
 Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos; galería de estilos
-Shared(Recolor)	quitar fondo; quitar el fondo de la imagen; color transparente; definir color transparente
+Shared(Recolor)	color transparente; definir color transparente
 Shared(File(Lighter))	comprimir imágenes; reducir tamaño; minimizar presentación
 Impress(Extra(Obj(Deck(Import))))	volver a utilizar diapositivas; reutilizar diapositivas; insertar diapositivas de un archivo; combinar presentaciones
 Impress(Extra(Obj(ClickAction)))	botones de acción; interacción; enlace a otra diapositiva; ir a diapositiva; abrir un programa
@@ -296,7 +297,7 @@ Impress(Master(Colors))	variantes; colores del tema; fuentes del tema
 Impress(Extra(Obj(Object(Pane))))	panel de selección; navegador; ocultar objeto; panel de navegación
 Impress(Extra(Obj(Object(Properties))))	formato de forma; efectos de forma; sombra; reflejo; resplandor; texto alternativo; alto y ancho
 Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos; galería de estilos
-Shared(Recolor)	quitar fondo; quitar el fondo de la imagen; color transparente; definir color transparente
+Shared(Recolor)	color transparente; definir color transparente
 Shared(File(Lighter))	comprimir imágenes; reducir tamaño; minimizar presentación
 Impress(Extra(Obj(ClickAction)))	botones de acción; interacción; enlace a otra diapositiva; ir a diapositiva; abrir un programa
 Impress(Extra(InsertMedia))	insertar vídeo; insertar música; sonido; película; poner música; añadir música; música de fondo

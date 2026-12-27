@@ -2,6 +2,7 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(CutOut)	background removal; cut out the object; make background transparent; erase background; remove the background of a photo
 Letters(Brush)	format painter; paintbrush; clone formatting
 PasteValues	paste values; paste without formatting; transpose; paste options; paste unformatted text
 Print	print preview; printer; print layout preview; page preview; print selection; print on both sides
@@ -216,7 +217,7 @@ Impress(Master(Colors))	variants; theme colors; theme fonts
 Impress(Extra(Obj(Object(Pane))))	selection pane; navigator; hide object; navigation pane
 Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; reflection; glow; alt text; height and width
 Impress(Extra(Obj(Object(Style))))	shape styles; quick styles; style gallery
-Shared(Recolor)	remove background; set transparent color; transparent background
+Shared(Recolor)	set transparent color
 Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
 Impress(Extra(Obj(Deck(Import))))	reuse slides; insert slides from file; merge presentations
 Impress(Extra(Obj(ClickAction)))	action buttons; interaction; link to a slide; run a program
@@ -292,7 +293,7 @@ Impress(Master(Colors))	variants; theme colors; theme fonts
 Impress(Extra(Obj(Object(Pane))))	selection pane; navigator; hide object; navigation pane
 Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; reflection; glow; alt text; height and width
 Impress(Extra(Obj(Object(Style))))	shape styles; quick styles; style gallery
-Shared(Recolor)	remove background; set transparent color; transparent background
+Shared(Recolor)	set transparent color
 Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
 Impress(Extra(Obj(ClickAction)))	action buttons; interaction; link to a slide; run a program
 Impress(Extra(InsertMedia))	insert video; insert music; sound; movie; add music; background music

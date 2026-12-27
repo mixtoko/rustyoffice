@@ -19,6 +19,8 @@ const ON: u8 = 9;
 /// Room for the picture, and how near something has to be to hold it.
 const ROOM: (f32, f32) = (520., 230.);
 const NEAR: f32 = 7.;
+/// Places of one line of a brush.
+const LONGEST: usize = 5_000;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum Tool {
@@ -28,6 +30,8 @@ pub(in crate::ui) enum Tool {
     Polygon,
     /// A place of the picture, whose colour is wanted (`recolor`).
     Pick,
+    /// Lines are drawn over it (`cut_out`), of that colour and thickness.
+    Brush(u32, f32),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Grip {
@@ -57,8 +61,12 @@ pub(in crate::ui) struct Board {
     /// Whether there was a list and something chosen when the mouse was pressed: the dialog does not
     /// change its size, which would move the picture, until it is let go.
     before: (bool, bool),
-    /// Corners of the polygon that is being drawn.
+    /// Corners of the polygon that is being drawn, or places a brush goes through.
     draft: Vec<[f32; 2]>,
+    /// The lines drawn with a brush, with its colour and thickness, until what they do is seen.
+    pub lines: Vec<(Vec<[f32; 2]>, u32, f32)>,
+    /// Nobody has asked for the last of them yet.
+    drawn: bool,
 }
 impl Board {
     /// Something that is only seen, no larger than `room`.
@@ -66,13 +74,20 @@ impl Board {
         let k = (room.0 / size.0.max(1.)).min(room.1 / size.1.max(1.));
         Board { size: (size.0 * k, size.1 * k), ..Board::to_pick(data, [0.; 4], size) }
     }
+    /// The last line drawn, the first time it is asked for.
+    pub fn fresh(&mut self) -> Option<(Vec<[f32; 2]>, u32, f32)> {
+        if std::mem::take(&mut self.drawn) { self.lines.last().cloned() } else { None }
+    }
+    pub fn set_brush(&mut self, color: u32, thickness: f32) {
+        self.tool = Tool::Brush(color, thickness);
+    }
     pub fn to_pick(data: Vec<u8>, clip: [f32; 4], size: (f32, f32)) -> Board {
         Board { tool: Tool::Pick, ..Board::new(data, clip, size, ImageMap::default()) }
     }
     fn new(data: Vec<u8>, clip: [f32; 4], size: (f32, f32), map: ImageMap) -> Board {
         let k = (ROOM.0 / size.0.max(1.)).min(ROOM.1 / size.1.max(1.));
         let size = ((size.0 * k).max(8.), (size.1 * k).max(8.));
-        Board { data: Arc::new(data), picked: None, clip, size, place: [0.; 4], chosen: (!map.0.is_empty()).then_some(0), map, shown: None, tool: Tool::Choose, grip: None, before: (false, false), draft: vec![] }
+        Board { data: Arc::new(data), picked: None, clip, size, place: [0.; 4], chosen: (!map.0.is_empty()).then_some(0), map, shown: None, tool: Tool::Choose, grip: None, before: (false, false), draft: vec![], lines: vec![], drawn: false }
     }
     fn at(&self, x: f32, y: f32) -> [f32; 2] {
         let c = self.place;
@@ -116,6 +131,7 @@ impl Board {
         self.grip = None;
         self.before = (!self.map.0.is_empty(), self.chosen.is_some());
         match self.tool {
+            Tool::Brush(..) => self.draft = vec![p],
             Tool::Pick => {
                 let c = self.clip;
                 self.picked = Some([c[0] + p[0] * (1. - c[0] - c[2]), c[1] + p[1] * (1. - c[1] - c[3])]);
@@ -143,6 +159,14 @@ impl Board {
     }
     pub fn drag(&mut self, x: f32, y: f32) {
         let p = self.at(x, y);
+        if let Tool::Brush(..) = self.tool {
+            // A step of a pixel or two is enough.
+            let far = self.draft.last().is_some_and(|q| ((q[0] - p[0]) * self.size.0).hypot((q[1] - p[1]) * self.size.1) >= 1.5);
+            if far && self.draft.len() < LONGEST {
+                self.draft.push(p);
+            }
+            return;
+        }
         let ratio = self.size.1 / self.size.0;
         let radius = |c: [f32; 2]| (p[0] - c[0]).hypot((p[1] - c[1]) * ratio);
         let between = |a: [f32; 2]| Zone::Rect([a[0].min(p[0]), a[1].min(p[1]), (a[0] - p[0]).abs(), (a[1] - p[1]).abs()]);
@@ -197,6 +221,14 @@ impl Board {
     }
     pub fn release(&mut self) {
         self.grip = None;
+        if let Tool::Brush(color, thickness) = self.tool {
+            let line = std::mem::take(&mut self.draft);
+            if !line.is_empty() {
+                self.lines.push((line, color, thickness));
+                self.drawn = true;
+            }
+            return;
+        }
         // One flattened to nothing could not be reached again.
         if let Some(Zone::Rect([_, _, w, h])) = self.chosen.and_then(|k| self.map.0.get_mut(k)).map(|a| &mut a.zone) {
             (*w, *h) = (w.max(0.005), h.max(0.005));
@@ -229,12 +261,31 @@ impl Board {
                 }
             }
         }
+        if let Tool::Brush(color, thickness) = self.tool {
+            let now = (!self.draft.is_empty()).then_some((&self.draft, color, thickness));
+            for (line, color, thickness) in self.lines.iter().map(|l| (&l.0, l.1, l.2)).chain(now) {
+                stroke(o, &line.iter().map(put).collect::<Vec<_>>(), color, thickness);
+            }
+            o.push(Command::EndClip);
+            return;
+        }
         let v: Vec<(f32, f32)> = self.draft.iter().map(put).collect();
         line(o, &v, false, accent);
         for (x, y) in &v {
             o.push(Command::Rect { x: x - 3., y: y - 3., w: 6., h: 6., color: accent });
         }
         o.push(Command::EndClip);
+    }
+}
+
+/// A thick line with round ends and corners.
+fn stroke(o: &mut Vec<Command>, v: &[(f32, f32)], color: u32, thickness: f32) {
+    for (i, (x, y)) in v.iter().enumerate() {
+        let points = (0..10).map(|k| (k as f32 * std::f32::consts::TAU / 10.).sin_cos()).map(|(s, c)| (x + c * thickness / 2., y + s * thickness / 2.)).collect();
+        o.push(Command::Polygon { points, color });
+        if let Some((x1, y1)) = v.get(i + 1) {
+            o.push(Command::Line { x0: *x, y0: *y, x1: *x1, y1: *y1, thickness, color, dash: render::Dash::Solid });
+        }
     }
 }
 
@@ -376,7 +427,7 @@ impl Content for Zones {
             Tool::Choose => "Elige una forma para dibujar una zona, o arrastra las que hay.",
             Tool::Rect => "Arrastra sobre la imagen de una esquina a la otra.",
             Tool::Circle => "Arrastra sobre la imagen desde el centro.",
-            Tool::Pick => "",
+            Tool::Pick | Tool::Brush(..) => "",
             Tool::Polygon => "Pulsa en cada esquina; para cerrarlo, pulsa otra vez en la primera o haz doble clic.",
         };
         let mut v = vec![vec![Control::Board(self.board.clone())], buttons, vec![Control::Muted(help.into())]];

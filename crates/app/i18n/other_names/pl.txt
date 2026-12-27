@@ -2,6 +2,7 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(CutOut)	usuwanie tła; wycinanie obiektu; przezroczyste tło; wymaż tło
 Letters(Brush)	malarz formatów; pędzel; klonuj formatowanie
 PasteValues	wklej wartości; transpozycja; opcje wklejania
 Print	podgląd wydruku; drukarka; drukuj zaznaczenie; drukuj dwustronnie
@@ -192,7 +193,7 @@ Impress(Master(Colors))	warianty; kolory motywu; czcionki motywu
 Impress(Extra(Obj(Object(Pane))))	okienko zaznaczenia; nawigator; ukryj obiekt
 Impress(Extra(Obj(Object(Properties))))	formatuj kształt; efekty kształtów; cień; odbicie; poświata; tekst alternatywny; wysokość i szerokość
 Impress(Extra(Obj(Object(Style))))	style kształtów; szybkie style
-Shared(Recolor)	usuń tło; ustaw kolor przezroczysty
+Shared(Recolor)	ustaw kolor przezroczysty
 Shared(File(Lighter))	kompresuj obrazy; zmniejsz rozmiar pliku
 Impress(Extra(Obj(Deck(Import))))	użyj ponownie slajdów; wstaw slajdy z pliku; scal prezentacje
 Impress(Extra(Obj(ClickAction)))	przyciski akcji; interakcja; łącze do slajdu
@@ -264,7 +265,7 @@ Impress(Master(Colors))	warianty; kolory motywu; czcionki motywu
 Impress(Extra(Obj(Object(Pane))))	okienko zaznaczenia; nawigator; ukryj obiekt
 Impress(Extra(Obj(Object(Properties))))	formatuj kształt; efekty kształtów; cień; odbicie; poświata; tekst alternatywny; wysokość i szerokość
 Impress(Extra(Obj(Object(Style))))	style kształtów; szybkie style
-Shared(Recolor)	usuń tło; ustaw kolor przezroczysty
+Shared(Recolor)	ustaw kolor przezroczysty
 Shared(File(Lighter))	kompresuj obrazy; zmniejsz rozmiar pliku
 Impress(Extra(Obj(ClickAction)))	przyciski akcji; interakcja; łącze do slajdu
 Impress(Extra(InsertMedia))	wstaw wideo; wstaw muzykę; dźwięk; film; dodaj muzykę; muzyka w tle

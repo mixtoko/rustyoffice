@@ -509,6 +509,7 @@ const CORRECT: Item = Small(ic::FLASH, "Autocorrección", spell(Oo::Autocorrect)
 const CORRECT_SETUP: Item = Small(ic::FLASH_SETUP, "Opciones", spell(Oo::AutocorrectOptions));
 const TYPING: Item = Small(ic::WAVY, "", spell(Oo::Activate));
 /// Pictures, wherever they are.
+const CUTS_OUT: Item = Big(ic::CUT_OUT, "Quitar el fondo", Action::Shared(Cmd::CutOut));
 const RECOLORS: Item = Small(ic::RECOLOR, "", Action::Shared(Cmd::Recolor));
 const FILTERS: Item = Big(ic::EFFECTS, "Efectos de la imagen", Action::Shared(Cmd::Filter));
 const MAP: Item = Small(ic::IMAGE_MAP, "", Action::Shared(Cmd::ImageMap));
@@ -677,7 +678,7 @@ const PLACED_WRITER: Set = set(
 );
 const SAID_WRITER: Set = set("Accesibilidad", ic::ALT_TEXT, 2, &[Small(ic::ALT_TEXT, "Texto alternativo…", wl(Am::AltText)), Small(ic::CAPTION, "Insertar leyenda…", wl(Am::Legend)), Small(ic::LINK, "Hipervínculo…", wl(Am::ObjectLink))]);
 const PICTURE_WRITER: &[Set] = &[
-    set("Ajustar", ic::EFFECTS, 6, &[Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Reemplazar imagen…", wt(Wt::ReplacePicture)), Small(ic::SAVE_PICTURE, "Guardar imagen…", wt(Wt::SavePicture))]),
+    set("Ajustar", ic::EFFECTS, 6, &[CUTS_OUT, Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Reemplazar imagen…", wt(Wt::ReplacePicture)), Small(ic::SAVE_PICTURE, "Guardar imagen…", wt(Wt::SavePicture))]),
     SAID_WRITER,
     PLACED_WRITER,
     set("Tamaño", ic::CROP, 5, &[Big(ic::CROP, "Recortar", wl(Am::Crop)), Small(ic::CROP, "Recortar en %…", wl(Am::CropNumbers)), Small(ic::SIZE, "Tamaño…", wl(Am::Size)), Small(ic::FRAME, "Borde…", wl(Am::Border)), MAP]),
@@ -854,7 +855,7 @@ const PLACED_CALC: Set = set(
 );
 const SAID_CALC: Set = set("Accesibilidad", ic::ALT_TEXT, 2, &[Big(ic::ALT_TEXT, "Texto alternativo…", wl(Am::Check(CheckOp::Describe)))]);
 const PICTURE_CALC: &[Set] = &[
-    set("Ajustar", ic::EFFECTS, 6, &[Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Reemplazar imagen…", opens(Open::ReplacePicture))]),
+    set("Ajustar", ic::EFFECTS, 6, &[CUTS_OUT, Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Reemplazar imagen…", opens(Open::ReplacePicture))]),
     SAID_CALC,
     PLACED_CALC,
     EVERYTHING,
@@ -986,7 +987,7 @@ const PLACED_SLIDES: Set = cornered(
 );
 const PICTURE_SLIDES: &[Set] = &[
     set("Estilos de imagen", ic::PICTURE, 7, &[Quick(true), Small(ic::DASHES, "Borde de la imagen", dr(DrawCmd::LineDialog)), Small(ic::EFFECTS, "Sombra y efectos", obj(OpO::Format(3)))]),
-    set("Ajustar", ic::EFFECTS, 6, &[Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Cambiar imagen…", deck(DeckCmd::ChangePicture)), MAP]),
+    set("Ajustar", ic::EFFECTS, 6, &[CUTS_OUT, Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Cambiar imagen…", deck(DeckCmd::ChangePicture)), MAP]),
     set("Tamaño", ic::CROP, 5, &[Big(ic::CROP, "", obj(OpO::Crop)), Small(ic::CHANGE_SHAPE, "Recortar a una forma…", thing(ObjectCmd::ChangeShape)), Small(ic::MEDIA, "Reproducción", show(OpX::MediaOptions)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction))]),
     PLACED_SLIDES,
     EVERYTHING,

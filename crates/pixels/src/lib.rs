@@ -2,11 +2,12 @@
 //! is built for speed and has almost nothing else, and none of what it offers is generic: generic code
 //! is built where it is used, with the settings of that crate.
 pub mod blur;
+pub mod cut_out;
 pub mod film;
 mod resize;
 pub mod sprite;
 mod write;
-pub use resize::resized;
+pub use resize::{resized, resized_rgba};
 pub use write::{fast_png, jpeg, jpeg_of, png, png_of, png_with};
 
 /// 0xRRGGBB.

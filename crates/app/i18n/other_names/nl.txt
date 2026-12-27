@@ -2,6 +2,7 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(CutOut)	vrijstaand maken; transparante achtergrond; achtergrond wissen; object uitknippen
 Letters(Brush)	opmaak kopiëren; kwast; opmaak klonen
 PasteValues	waarden plakken; transponeren; plakopties
 Print	afdrukvoorbeeld; printer; selectie afdrukken; dubbelzijdig afdrukken
@@ -192,7 +193,7 @@ Impress(Master(Colors))	varianten; themakleuren; themalettertypen
 Impress(Extra(Obj(Object(Pane))))	selectiedeelvenster; navigator; object verbergen
 Impress(Extra(Obj(Object(Properties))))	vorm opmaken; vormeffecten; schaduw; weerspiegeling; gloed; alternatieve tekst; hoogte en breedte
 Impress(Extra(Obj(Object(Style))))	vormstijlen; snelle stijlen
-Shared(Recolor)	achtergrond verwijderen; doorzichtige kleur instellen
+Shared(Recolor)	doorzichtige kleur instellen
 Shared(File(Lighter))	afbeeldingen comprimeren; bestandsgrootte verkleinen
 Impress(Extra(Obj(Deck(Import))))	dia's opnieuw gebruiken; dia's uit bestand invoegen; presentaties samenvoegen
 Impress(Extra(Obj(ClickAction)))	actieknoppen; interactie; koppeling naar een dia
@@ -264,7 +265,7 @@ Impress(Master(Colors))	varianten; themakleuren; themalettertypen
 Impress(Extra(Obj(Object(Pane))))	selectiedeelvenster; navigator; object verbergen
 Impress(Extra(Obj(Object(Properties))))	vorm opmaken; vormeffecten; schaduw; weerspiegeling; gloed; alternatieve tekst; hoogte en breedte
 Impress(Extra(Obj(Object(Style))))	vormstijlen; snelle stijlen
-Shared(Recolor)	achtergrond verwijderen; doorzichtige kleur instellen
+Shared(Recolor)	doorzichtige kleur instellen
 Shared(File(Lighter))	afbeeldingen comprimeren; bestandsgrootte verkleinen
 Impress(Extra(Obj(ClickAction)))	actieknoppen; interactie; koppeling naar een dia
 Impress(Extra(InsertMedia))	video invoegen; muziek invoegen; geluid; film; muziek toevoegen; achtergrondmuziek

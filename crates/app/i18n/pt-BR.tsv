@@ -2452,3 +2452,16 @@ Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» tr
 Más sinónimos…	Mais sinônimos…
 No existe la carpeta {}	A pasta {} não existe
 Deshacer el último trazo (Ctrl+Z)	Desfazer o último traço (Ctrl+Z)
+Quitar el fondo	Remover o plano de fundo
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	É assim que vai ficar. Se algo não estiver certo, escolha um pincel e pinte por cima.
+Buscando lo que hay delante…	Procurando o que está na frente…
+Deshacer el trazo	Desfazer o traço
+La imagen es demasiado grande para quitarle el fondo	A imagem é grande demais para remover o plano de fundo
+Lo que se quita no se guarda: solo vuelve con Deshacer.	O que é removido não fica guardado: só volta com Desfazer.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	O que é removido, e também o que está cortado, não fica guardado: só volta com Desfazer.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	O que será removido está tingido. Se algo não estiver certo, escolha um pincel e pinte por cima.
+No queda nada: pinta encima de lo que se conserva.	Não sobra nada: pinte por cima do que será mantido.
+No se quita nada: pinta encima de lo que sobra.	Nada é removido: pinte por cima do que está sobrando.
+Quitando el fondo…	Removendo o plano de fundo…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	Será salva com {0} × {1} pixels, os que se veem no tamanho dela. Agora tem {2} × {3}.
+Quitar el fondo…	Remover o plano de fundo…
