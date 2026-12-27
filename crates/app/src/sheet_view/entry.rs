@@ -126,11 +126,17 @@ const MAX_MEASURED: usize = 5000;
 /// A longer title does not widen its column any more.
 const MAX_TITLE: f32 = 240.;
 
-/// The digits of a whole number, with its sign, that a cell without a format shows whole: up to eleven. Longer ones,
-/// and those with decimals, are shortened to what fits, as in Excel.
+/// The digits before the decimals of a number, with its sign, that a cell without a format shows whole: up to eleven.
+/// Longer ones, and the decimals, are shortened to what fits, as in Excel.
 fn digits(n: f64) -> Option<u32> {
-    let whole = n.fract() == 0. && n.abs() < 1e11;
-    whole.then(|| (n.abs() as u64).checked_ilog10().unwrap_or(0) + 1 + (n < 0.) as u32)
+    let n = n.round();
+    (n.abs() < 1e11).then(|| (n.abs() as u64).checked_ilog10().unwrap_or(0) + 1 + (n < 0.) as u32)
+}
+/// Whether a text is a number that is not to be calculated with, such as an account or a card: one that is cut looks
+/// like another.
+fn is_code(s: &str) -> bool {
+    let digits = s.bytes().filter(u8::is_ascii_digit).count();
+    s.len() <= 40 && digits >= 6 && 2 * digits >= s.len() && s.bytes().all(|b| b.is_ascii_digit() || b.is_ascii_uppercase() || matches!(b, b' ' | b'-' | b'.' | b'/'))
 }
 impl SheetView {
     /// Widths for the columns whose numbers would be shown as `###`, or as 6,1E+08, in these ranges. Only for
@@ -142,9 +148,27 @@ impl SheetView {
         let mut first = vec![];
         let mut whole: HashMap<(u16, u16), (u32, u32, spreadsheet::Cell)> = HashMap::new();
         let mut ends: HashMap<(u16, u16), [(f64, u32, spreadsheet::Cell); 2]> = HashMap::new();
+        // Accounts and codes that are kept as texts.
+        let (mut codes, mut looked) = (vec![], 0);
+        // What is written may cover the one before, too.
+        for r in ranges.iter().filter(|r| r.c0 > 0) {
+            // Going through the rows costs also where there is nothing.
+            let near = Range { c0: r.c0 - 1, c1: r.c0 - 1, f1: r.f1.min(r.f0.saturating_add(MAX_MEASURED as u32)), ..*r };
+            for (fi, x) in h.in_range(near) {
+                if matches!(x.kind, Kind::SharedStr | Kind::Inline) && is_code(l.raw(&h, x)) {
+                    codes.push((fi, x.col as u32));
+                }
+            }
+        }
         for r in ranges {
             for (fi, x) in h.in_range(*r) {
                 if x.kind != Kind::Num {
+                    if looked < MAX_MEASURED && matches!(x.kind, Kind::SharedStr | Kind::Inline) {
+                        looked += 1;
+                        if is_code(l.raw(&h, x)) {
+                            codes.push((fi, x.col as u32));
+                        }
+                    }
                     continue;
                 }
                 if l.styles.format(x.style).is_general() {
@@ -189,13 +213,22 @@ impl SheetView {
             let fu = l.styles.font(e);
             let face = f.find(&fu.name, fu.bold, fu.italic);
             let (text, around) = (f.width(&face, &t.formatted.text) * fu.size * 96. / 72., 7. + e.indent as f32 * 9.);
-            if (text + around).ceil() <= now {
+            // The decimals of one without a format may go, but not what is before them: it would be 5,87E+09.
+            let short = l.number(x).filter(|n| n.fract() != 0. && l.styles.format(x.style).is_general());
+            let least = short.map_or(text, |n| f.width(&face, &ooxml::format::general(n.round(), 11)) * fu.size * 96. / 72.);
+            if (least + around).ceil() <= now {
                 continue;
             }
             let w = (text * super::OTHER_LETTERS + around).ceil();
             match v.iter_mut().find(|x| x.0 == c) {
                 Some(x) => x.2 = x.2.max(w),
                 None => v.push((c, c, w)),
+            }
+        }
+        for x in self.grow_texts(i, &codes, f) {
+            match v.iter_mut().find(|y| y.0 == x.0) {
+                Some(y) => y.2 = y.2.max(x.2),
+                None => v.push(x),
             }
         }
         self.grown.extend(v.iter().map(|x| (i, x.0)));
@@ -234,6 +267,8 @@ impl SheetView {
         let Some(h) = self.workbook.sheets.get(i) else { return vec![] };
         let l = &self.workbook;
         let mut v: Vec<(u32, u32, f32)> = vec![];
+        // Of those of a column with the same format, how many were measured and the longest one.
+        let mut done: HashMap<(u32, u16), (usize, usize)> = HashMap::new();
         for (fi, c) in cells.iter().copied().take(MAX_MEASURED) {
             let Some(x) = h.cell(fi, c) else { continue };
             let (e, now) = (l.styles.style(x.style), h.width.size(c) as f32);
@@ -241,6 +276,13 @@ impl SheetView {
             if now == 0. || !next || h.holds_width(c) || e.shrink || e.wrap_text || e.rotation != 0 || h.merged_at(fi, c).is_some() {
                 continue;
             }
+            // After some, only a longer one is likely to be wider: a list of accounts has thousands that measure the same.
+            let (times, longest) = done.entry((c, x.style)).or_default();
+            let long = l.raw(h, x).len();
+            if *times >= 50 && long <= *longest {
+                continue;
+            }
+            (*times, *longest) = (*times + 1, long.max(*longest));
             let fu = l.styles.font(e);
             let face = f.find(&fu.name, fu.bold, fu.italic);
             let text = f.width(&face, &l.text(h, x).formatted.text) * fu.size * 96. / 72.;

@@ -89,6 +89,10 @@ fn separator_and_doubt(s: &str) -> (u8, bool) {
                         v.push(n);
                     }
                     (n, len) = (0, 0);
+                    // Only these lines tell it.
+                    if v.len() == 20 {
+                        break;
+                    }
                 }
                 x if x == c && !q => n += 1,
                 _ => {}

@@ -682,3 +682,31 @@ fn a_bookmark_is_referred_to() {
     accept(&mut b);
     assert_eq!(texts(&mut b), ["Hola", "Hola1"]);
 }
+/// In a long document the pages after the contents come later: their numbers wait for them.
+#[test]
+fn contents_of_a_long_document_have_the_pages_it_leaves() {
+    let mut b = bench("Uno");
+    let h = vw(&mut b).editor_mut().unwrap().styles().into_iter().find(|s| s.1 == "Título 1").unwrap().0;
+    b.app.edit_word(|e, s| {
+        let mut s = e.paragraphs_with(s, &document::edit::ParaFormat::Style(h.clone()))?;
+        for i in 0..70 {
+            s = e.page_break(s)?;
+            s = e.write(s, &format!("Capítulo {i}"), &[])?;
+            s = e.paragraphs_with(s, &document::edit::ParaFormat::Style(h.clone()))?;
+        }
+        Ok(s)
+    });
+    b.paint();
+    vw(&mut b).finish_layout();
+    assert!(vw(&mut b).pages.len() > 60);
+    key(&mut b, Key::Home);
+    b.app.key(Key::Home, Mods { ctrl: true, ..Default::default() }, None);
+    let o = document::edit::TocOptions { levels: 1, ..Default::default() };
+    b.app.edit_with_pages(|e, s, page| Ok((e.put_toc(s, &o, page)?, ())));
+    vw(&mut b).finish_layout();
+    let pages = vw(&mut b).pages.len();
+    let t = texts(&mut b);
+    let last = t.iter().find(|t| t.starts_with("Capítulo 69\t")).unwrap();
+    assert_eq!(last, &format!("Capítulo 69\t{pages}"));
+    assert!(!t.iter().any(|t| t.ends_with("\t?")));
+}

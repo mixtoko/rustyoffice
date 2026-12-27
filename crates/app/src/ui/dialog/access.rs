@@ -26,6 +26,10 @@ impl Dialog {
     pub(in crate::ui) fn access_title(&self) -> String {
         self.what.title()
     }
+    /// What a list without a text of its own next to it is called.
+    pub(in crate::ui) fn access_list(&self, id: u8) -> &'static str {
+        self.what.list_name(id)
+    }
     /// The controls that take focus, as last painted, and which has it.
     pub(in crate::ui) fn access_controls(&self) -> (Vec<Info>, u8) {
         let mut keys = vec![];

@@ -229,14 +229,49 @@ impl Content for Design {
         if j != self.sheet {
             return Err("La tabla no puede pasar a otra hoja".into());
         }
-        let total = self.column.as_ref().filter(|c| c.2 != self.total).map(|(c, _, k)| (*c, if *k == 0 { Total::None } else { Total::Function(FUNCTIONS[*k - 1].0) }));
+        let total = self.column.as_ref().filter(|c| c.2 != self.total).map(|(c, _, k)| (*c, total_at(*k)));
         let range = (r != self.range).then_some(r);
         let (i, k) = (self.sheet, self.table);
         app.dialog_edit(|e, v| e.change_table(&mut v.workbook, i, k, &s, total, range))
     }
 }
 
+/// The table whose totals row has that cell, and its column in it.
+pub(super) fn total_in(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Option<(usize, usize)> {
+    let k = h.tables.iter().position(|t| t.totals && t.range.f1 == f && (t.range.c0..=t.range.c1).contains(&c))?;
+    Some((k, (c - h.tables[k].range.c0) as usize))
+}
+fn total_at(k: usize) -> Total {
+    k.checked_sub(1).and_then(|k| FUNCTIONS.get(k)).map_or(Total::None, |x| Total::Function(x.0))
+}
+
 impl App {
+    /// The functions that a total of a table may have, under its cell.
+    pub(super) fn open_total_list(&mut self) {
+        let Some(v) = self.sheet_view() else { return };
+        let (Some(h), Some((_, (f, c)))) = (v.sheet(), v.selection()) else { return };
+        let Some((k, j)) = total_in(&h, f, c) else { return };
+        let now = match &h.tables[k].totals_row[j] {
+            Total::Label(_) | Total::Custom(_) => usize::MAX,
+            x => total_place(x),
+        };
+        let b = v.bbox(h.merged_at(f, c).unwrap_or(Range::single(f, c)));
+        let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { bar::NO_MARK }, crate::lang::tr(s));
+        let mut o: Vec<bar::Choice> = TOTAL_NAMES.iter().enumerate().map(|(k, n)| op(mark(k == now, n), "", Action::Dialog(Act::Value(k as u16)))).collect();
+        o.push(op(mark(false, "Más funciones") + "…", "", Action::Dialog(Act::Open(dialog::Open::FunctionWizard))));
+        self.open_menu(b[0], b[1] + b[3] + 1., o);
+    }
+    /// Gives the total of the active cell the function `k` of that list.
+    pub(super) fn choose_total(&mut self, k: usize) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some((i, _, (f, c))) = self.active() else { return };
+        let Some((t, j)) = self.sheet_view().and_then(|v| total_in(&*v.sheet()?, f, c)) else { return };
+        if self.edit(|e, v| e.set_total(&mut v.workbook, i, t, j, total_at(k))).is_some() {
+            self.grow_columns(&[Range::single(f, c)]);
+        }
+    }
     /// Insert > Table, on the selection or the data around the cursor.
     pub(super) fn open_new_table(&mut self) {
         if !self.can_edit() || !self.confirm_cell(0, 0) {
@@ -251,8 +286,7 @@ impl App {
         let r = if (r.f0, r.c0) == (r.f1, r.c1) { sheet::whole_block(&h, f, c) } else { r };
         // Of a whole sheet, or of whole columns, what has something.
         let r = if r.f1 + 1 == ::spreadsheet::MAX_ROWS || r.c1 + 1 == ::spreadsheet::MAX_COLS { h.in_use(r) } else { r };
-        let text = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| !matches!(x.kind, ::spreadsheet::Kind::Num | ::spreadsheet::Kind::Blank));
-        let header = r.f1 > r.f0 && (r.c0..=r.c1).all(|c| text(r.f0, c));
+        let header = v.workbook.has_titles(&h, r);
         let style = style_place(Some(table_styles::DEFAULT));
         self.open_dialog(Box::new(NewTable { header, style }), vec![(RANGE, ::spreadsheet::r1c1::cells(r))], RANGE);
     }

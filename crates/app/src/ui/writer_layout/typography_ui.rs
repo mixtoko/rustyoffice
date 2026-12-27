@@ -18,7 +18,21 @@ pub(in crate::ui) const MORE_FIELDS: [(&str, FieldKind); 5] =
     [("Hora", FieldKind::Time), ("Autor", FieldKind::Author), ("Título", FieldKind::Title), ("Asunto", FieldKind::Subject), ("Nombre del archivo", FieldKind::FileName)];
 /// Synonyms shown at most.
 const MAX_SYNONYMS: usize = 40;
+/// And in the menu of the right button.
+const MENU_SYNONYMS: usize = 5;
 
+/// The synonyms of a word, with its capital letter.
+fn synonyms_of(word: &str, lang: &str, most: usize) -> Vec<String> {
+    let list = ::spellcheck::thesaurus::synonyms(lang, word, most);
+    if !word.chars().next().is_some_and(char::is_uppercase) {
+        return list;
+    }
+    let capital = |w: String| {
+        let mut c = w.chars();
+        c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+    };
+    list.into_iter().map(capital).collect()
+}
 fn text(s: String) -> Value {
     Value::Text(TextField::new(&s))
 }
@@ -85,6 +99,7 @@ impl App {
             }
             Am::LineNumbering => self.line_numbering_dialog(),
             Am::Thesaurus => self.thesaurus_dialog(),
+            Am::Synonym(i) => self.put_synonym(i),
             Am::PictureWatermark => self.picture_watermark_dialog(),
             _ => {}
         }
@@ -185,40 +200,64 @@ impl App {
         if let Err(e) = self.prepare_word() {
             return self.notify(e);
         }
-        let Some(View::Word(v)) = self.view() else { return };
-        let Some(s) = v.current_selection() else { return };
-        let found = v.with_editor(|e| {
-            let lang = e.paragraph(s.1.p).and_then(|p| p.chunks.iter().find(|t| t.prop.lang != 0)).map(|t| t.prop.lang).and_then(document::lang::name);
-            e.word_at(s.1).map(|w| (w, lang.map(|l| l.to_string())))
-        });
-        let Some(Some(((sel, word), lang))) = found else {
+        let Some((sel, word, lang)) = self.word_with_language() else {
             return self.notify("Pon el cursor en una palabra");
         };
         self.offer_synonyms(word, lang, |list| Target::Thesaurus(sel, list));
     }
+    /// The word at the cursor of the text, and its language if it says one.
+    fn word_with_language(&self) -> Option<(document::edit::Selection, String, Option<String>)> {
+        let Some(View::Word(v)) = self.view() else { return None };
+        let s = v.current_selection()?;
+        v.with_editor(|e| {
+            let lang = e.paragraph(s.1.p).and_then(|p| p.chunks.iter().find(|t| t.prop.lang != 0)).map(|t| t.prop.lang).and_then(document::lang::name);
+            e.word_at(s.1).map(|(at, w)| (at, w, lang.map(|l| l.to_string())))
+        })?
+    }
+    /// In the menu of the right button, the first synonyms of the word at the cursor and the way to
+    /// the others. The thesaurus is read the first time that one is asked for.
+    pub(in crate::ui) fn synonym_entries(&mut self) -> Vec<bar::Choice> {
+        let more = |s| bar::op(s, "Ctrl+F7", Action::WriterLayout(Am::Thesaurus));
+        self.writer_layout.synonyms = None;
+        let chosen = match self.view() {
+            Some(View::Word(v)) => v.current_selection(),
+            _ => None,
+        };
+        // With more than a word chosen, which one it would be is not seen.
+        let word = self.word_with_language().filter(|(at, ..)| chosen.is_some_and(|(a, b)| a == b || (a, b) == *at || (b, a) == *at));
+        let Some((at, word, lang)) = word else { return vec![more("Sinónimos…")] };
+        let list = synonyms_of(&word, lang.as_deref().unwrap_or(&::spellcheck::hyphen::default_language()), MENU_SYNONYMS);
+        if list.is_empty() {
+            return vec![more("Sinónimos…")];
+        }
+        let mut v = vec![rule()];
+        v.extend(list.iter().enumerate().map(|(i, s)| bar::op(s.clone(), "", Action::WriterLayout(Am::Synonym(i as u8)))));
+        v.push(more("Más sinónimos…"));
+        self.writer_layout.synonyms = Some((at, list));
+        v
+    }
+    fn put_synonym(&mut self, i: u8) {
+        let Some((at, list)) = self.writer_layout.synonyms.take() else { return };
+        if let Some(w) = list.get(i as usize) {
+            self.edit_word(|e, _| e.write(at, w, &[]));
+        }
+    }
     /// The dialog with the synonyms of a word, or why there are none.
     pub(in crate::ui) fn offer_synonyms(&mut self, word: String, lang: Option<String>, target: impl FnOnce(Vec<String>) -> Target) {
         let lang = lang.unwrap_or_else(|| ::spellcheck::hyphen::default_language().to_string());
-        let mut list = ::spellcheck::thesaurus::synonyms(&lang, &word, MAX_SYNONYMS);
+        let list = synonyms_of(&word, &lang, MAX_SYNONYMS);
         if list.is_empty() {
-            list = ::spellcheck::thesaurus::synonyms(&lang, &word.to_lowercase(), MAX_SYNONYMS);
+            if ::spellcheck::thesaurus::for_language(&lang).is_some() {
+                return self.notify(trf!("No hay sinónimos de «{}»", word));
+            }
+            self.prompt = Some(crate::ui::file::Prompt {
+                de: self.layout_tab().into(),
+                text: trf!("No hay diccionario de sinónimos para {}", crate::ui::spelling::lang_name(&lang)),
+                detail: "Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.".into(),
+                buttons: vec![("Idiomas y diccionarios…", Action::Spell(crate::ui::spelling::Oo::Dictionaries)), ("Cerrar", Action::Cancelled)],
+            });
+            return;
         }
-        if list.is_empty() {
-            let msg = if ::spellcheck::thesaurus::for_language(&lang).is_none() { trf!("No hay diccionario de sinónimos para {}", crate::ui::spelling::lang_name(&lang)) } else { trf!("No hay sinónimos de «{}»", word) };
-            return self.notify(msg);
-        }
-        // The synonym is written with the word's capital letter.
-        let capital = word.chars().next().is_some_and(char::is_uppercase);
-        let list: Vec<String> = list
-            .into_iter()
-            .map(|w| {
-                if !capital {
-                    return w;
-                }
-                let mut c = w.chars();
-                c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
-            })
-            .collect();
         let fields = vec![("Palabra", text(word)), ("Sinónimos", Value::Choose(0, list.clone()))];
         let tab = self.layout_tab();
         let mut d = Dialog::new("Sinónimos", target(list), fields, tab);

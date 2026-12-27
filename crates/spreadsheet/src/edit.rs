@@ -910,6 +910,7 @@ impl Editor {
         let mut photos: Vec<Snapshot> = vec![];
         let (mut changed, mut formulas): (Vec<Pos>, Vec<Pos>) = (vec![], vec![]);
         let mut redo: Vec<Pos> = vec![];
+        let mut called = functions::Called::default();
         for (i, v) in all {
             let h = Arc::make_mut(&mut l.sheets[i]);
             let arrays = !h.arrays.is_empty() || v.iter().any(|x| x.2.as_ref().is_some_and(|x| x.array != Fills::One));
@@ -947,14 +948,23 @@ impl Editor {
                         q |= CONTENT;
                         changed.push(p);
                         h.no_value.remove(&(f, c));
-                        if x.formula.is_some() {
+                        let mut unknown = false;
+                        if let Some(t) = &x.formula {
                             formulas.push(p);
-                            h.no_value.insert((f, c));
+                            let named = match x.array {
+                                Fills::Same => snapshot.cell.is_some_and(|k| k.misnamed()),
+                                _ => x.value == Value::Error(crate::eval::NAME),
+                            };
+                            unknown = named && called.unknown(t, &|n| l.names.called(n).next().is_some());
+                            if !unknown {
+                                h.no_value.insert((f, c));
+                            }
                         }
                         if x.formula.is_some() || snapshot.formula.is_some() {
                             self.compute = true;
                         }
                         let (kind, datum) = match (&x.formula, x.shared, x.value) {
+                            (Some(_), ..) if unknown => (Kind::Error, crate::eval::NAME as u64),
                             (Some(t), ..) => (Kind::Inline, h.save_text(&format!("={}", l.books.local(t)))),
                             (_, Some(d), Value::Error(_)) => (Kind::Error, d),
                             (_, Some(d), _) => (Kind::SharedStr, d),
@@ -1122,7 +1132,7 @@ impl Editor {
         }
         if t.starts_with('=') && t.len() > 1 {
             let near = l.typed(t, &mut |_| Err("No existe ese libro".into()))?;
-            let x = functions::from_local_with(near.as_deref().unwrap_or(t), &|n| l.defined(n))?;
+            let x = functions::from_typed(near.as_deref().unwrap_or(t), &|n| l.defined(n))?;
             let x = crate::tables_edit::qualify(l, i, (f, c), x);
             if crate::tables_edit::no_table(l, &x) {
                 return Err("La fórmula lee una tabla que no existe".into());
@@ -1130,7 +1140,13 @@ impl Editor {
             let plain = crate::inherit::without_tables(l, i, (f, c), &x);
             let y = plain.as_deref().unwrap_or(&x);
             let suits = (fmt.is_general() && !crate::inherit::is_days(l, i, y)).then(|| functions::returns_date(&x).map(Into::into).or_else(|| crate::inherit::code(l, i, y).map(Into::into))).flatten();
-            return Ok((Self::typed_formula(l, i, f, c, x), suits));
+            let unknown: Vec<String> = functions::unknown_functions(&x, &|n| l.defined(n)).collect();
+            let mut x = Self::typed_formula(l, i, f, c, x);
+            if !unknown.is_empty() {
+                l.misspelt.add(l, unknown);
+                x.value = Value::Error(crate::eval::NAME);
+            }
+            return Ok((x, suits));
         }
         let s = t.trim();
         let cv = ooxml::regional::current();
@@ -1236,7 +1252,7 @@ impl Editor {
                 continue;
             }
             let (x, fmt) = self.read(l, i, f, c, &t)?;
-            let mut e = fmt.map(|k| self.derive(l, style, &Restyle::Format(k.into()))).transpose()?;
+            let mut e = self.typed_look(l, i, (f, c), x.formula.as_deref().unwrap_or(""), fmt)?;
             if self.csv.is_some() {
                 e = Some(0);
             }
@@ -1315,7 +1331,7 @@ impl Editor {
         Content {
             array,
             covered: false,
-            value: if x.formula { Value::Empty } else { crate::eval::cell_value(l, h, f, c) },
+            value: if !x.formula || x.misnamed() { crate::eval::cell_value(l, h, f, c) } else { Value::Empty },
             shared: x.kept(),
             formula: if x.formula { h.formula(f, c) } else { None },
         }
@@ -1391,7 +1407,7 @@ impl Editor {
     }
     /// Pastes what was copied with formulas and formats. Returns the cells written.
     pub fn paste(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, values: bool) -> R<Range> {
-        let o = what.range;
+        let (o, id) = (what.range, self.id);
         let whole = (o.f1 - o.f0 == MAX_ROWS - 1, o.c1 - o.c0 == MAX_COLS - 1);
         let h = &l.sheets[what.sheet.min(l.sheets.len() - 1)];
         let (mut al, mut an) = (
@@ -1489,7 +1505,7 @@ impl Editor {
                     s.put_rules(l, i, rules)
                 })?;
             }
-            self.heights(l, i, (dest.f0..=dest.f1).collect());
+            self.heights_since(l, i, dest.f0..=dest.f1, id);
             return Ok(dest);
         }
         // Move: the formulas that used those cells follow them to their new place.
@@ -1534,8 +1550,7 @@ impl Editor {
         for x in &mut v {
             if let Some(t) = x.2.as_ref().and_then(|x| x.formula.clone()) {
                 let n = crate::structure::fix(&t, true, &name, &mine).unwrap_or(t);
-                let array = x.2.as_ref().map_or(Fills::One, |x| x.array);
-                x.2 = Some(Content { formula: Some(n), array, ..Content::empty() });
+                x.2 = x.2.take().map(|x| Content { formula: Some(n), shared: None, covered: false, ..x });
             }
         }
         let origin: Vec<_> = l.sheets[what.sheet].in_range(o).filter(|(f, c)| !(what.sheet == i && dest.contains(*f, c.col as u32))).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), Some(0))).collect();
@@ -1554,7 +1569,7 @@ impl Editor {
             let photos = self.change_unrecorded(l, all)?;
             self.note_move(l, what.sheet, &op);
             self.record_cells(photos, (i, dest));
-            self.heights(l, i, (dest.f0..=dest.f1.min(dest.f0.saturating_add(5000))).collect());
+            self.heights_since(l, i, dest.f0..=dest.f1.min(dest.f0.saturating_add(5000)), id);
             return Ok(dest);
         }
         self.whole(l, (i, dest), |s, l| {
@@ -1579,7 +1594,7 @@ impl Editor {
             })?;
             if used { s.carry(l, what.sheet, &op, dest) } else { Ok(()) }
         })?;
-        self.heights(l, i, (dest.f0..=dest.f1.min(dest.f0.saturating_add(5000))).collect());
+        self.heights_since(l, i, dest.f0..=dest.f1.min(dest.f0.saturating_add(5000)), id);
         Ok(dest)
     }
     /// Merged cells that arrive with what is pasted: they replace the ones there were.
@@ -1795,8 +1810,9 @@ impl Editor {
             }
             drop(h);
             self.styles_written(l);
+            let id = self.id;
             self.change(l, i, v, r)?;
-            self.heights(l, i, (r.f0..=r.f1.min(r.f0 + 5000)).collect());
+            self.heights_since(l, i, r.f0..=r.f1.min(r.f0 + 5000), id);
             return Ok(());
         }
         self.whole(l, (i, r), |s, l| {
@@ -1954,6 +1970,13 @@ impl Editor {
             self.follows(What::Heights(i, was), weight);
         }
     }
+    /// The same after what was done since version `before`. If nothing changed no row grows: it would be
+    /// undone with an older step, or never.
+    pub(crate) fn heights_since(&mut self, l: &mut Workbook, i: usize, rows: impl Iterator<Item = u32>, before: u64) {
+        if self.id != before {
+            self.heights(l, i, rows.collect());
+        }
+    }
     /// The same inside a step that keeps everything. Returns the heights there were.
     pub(crate) fn grow_rows(&mut self, l: &mut Workbook, i: usize, mut rows: Vec<u32>) -> Vec<(u32, f32)> {
         let mut was = vec![];
@@ -2059,7 +2082,7 @@ impl Editor {
     }
     /// Changes how the sheet comes out on paper.
     pub fn page(&mut self, l: &mut Workbook, i: usize, what: ooxml::paper::Page) -> R<()> {
-        use ooxml::paper::{Page, MARGINS, PAPERS};
+        use ooxml::paper::{Page, PAPERS};
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             let p = &mut Arc::make_mut(&mut l.sheets[i]).print;
             let rotated = |p: &crate::Print| p.paper.0 > p.paper.1;
@@ -2072,7 +2095,7 @@ impl Editor {
                     p.paper = if rotated(p) { (b, a) } else { (a, b) };
                 }
                 Page::Margins(n) => {
-                    let k = MARGINS[n as usize % MARGINS.len()];
+                    let k = ooxml::paper::margin_presets(true)[n as usize % 4];
                     let (v, h) = (k.1 as f32 / 20., k.2 as f32 / 20.);
                     p.margin[..4].copy_from_slice(&[h, h, v, v]);
                 }

@@ -32,3 +32,12 @@ fn what_an_odp_goes_without_is_told() {
     let w = told(&centred, &text("algn=\"just\"", &format!(" u=\"sng\"><a:uFill>{red}</a:uFill>")));
     assert!(w.is_empty(), "{w:?}");
 }
+#[test]
+fn a_zoom_is_told() {
+    let mut e = Editor::new(Editor::blank().bytes().unwrap()).unwrap();
+    e.new_slide(Some(0), 0).unwrap();
+    assert!(from_pptx(&e.bytes().unwrap()).unwrap().warnings.is_empty());
+    e.insert_zooms(0, &[(1, b"\x89PNG\r\n\x1a\n".to_vec())], true).unwrap();
+    let w = from_pptx(&e.bytes().unwrap()).unwrap().warnings;
+    assert!(w.len() == 1 && w[0].contains("zooms"), "{w:?}");
+}

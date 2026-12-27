@@ -855,7 +855,7 @@ Una cara	Una cara
 Imágenes	Imatges
 Márgenes anchos (5 cm a los lados)	Marges amples (5 cm als costats)
 Márgenes estrechos (1,27 cm)	Marges estrets (1,27 cm)
-Márgenes normales (2,5 cm)	Marges normals (2,5 cm)
+Márgenes normales	Marges normals
 Abierto en el visor de PDF: imprime desde ahí{}	S'ha obert al visualitzador de PDF: imprimiu des d'allà{}
 Espera a que termine el PDF anterior	Espereu que acabi el PDF anterior
 Exportado a {}{}	S'ha exportat a {}{}
@@ -5823,7 +5823,15 @@ Borrar las reglas de la hoja	Esborra les regles del full
 Administrar reglas…	Gestiona les regles…
 Ahí no hay reglas de formato condicional	Aquí no hi ha regles de format condicional
 Formato automático…	Format automàtic…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dels vídeos de les diapositives en surt la primera imatge, quieta i sense so.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	Els vídeos de les diapositives es mouen, mig minut com a màxim.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	Els vídeos i sons de les diapositives hi van inclosos. Els que esperen un clic comencen al final de la seva.
+el sistema no sabe descomprimirlo	el sistema no el sap descomprimir
+falta GStreamer, que es lo que lee los vídeos	falta GStreamer, que és el que llegeix els vídeos
+hay demasiados a la vez	n’hi ha massa alhora
+su archivo no se puede leer	el seu fitxer no es pot llegir
+su descodificador no responde	el seu descodificador no respon
+«{}», de la diapositiva {}, no se mueve: {}	«{}», de la diapositiva {}, no es mou: {}
+«{}», de la diapositiva {}, no se oye: {}	«{}», de la diapositiva {}, no se sent: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	El fitxer no cap sencer en un full: aquí només se'n veu una part
 Seguir en otras hojas	Continuar en altres fulls
 Quedarse con lo que cabe	Quedar-se amb el que hi cap
@@ -6320,3 +6328,64 @@ Ajustar los espacios al cortar, pegar o arrastrar palabras	Ajustar els espais en
 No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	No hi ha títols, llegendes, notes, paràgrafs numerats ni marcadors als quals apuntar
 Recortar en %…	Retallar en %…
 Falta la dirección del enlace	Falta l'adreça de l'enllaç
+Cuentagotas para el relleno	Comptagotes per a l'emplenament
+Cuentagotas para la letra	Comptagotes per al text
+Cuentagotas para el contorno	Comptagotes per al contorn
+Extraer páginas…	Extreu pàgines…
+Extraer páginas	Extreu pàgines
+Dividir en varios PDF…	Divideix en diversos PDF…
+Dividir en varios PDF	Divideix en diversos PDF
+Dividir en PDF	Divideix en PDF
+Girar la página a la derecha	Gira la pàgina a la dreta
+Girar la página a la izquierda	Gira la pàgina a l'esquerra
+Esto se hace en las páginas de un dibujo	Això es fa a les pàgines d'un dibuix
+Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Pàgina girada. Les taules i els gràfics no es poden girar: s'han quedat drets
+Escribe números de página, como 1-3, 5	Escriviu números de pàgina, com ara 1-3, 5
+Escribe cuántas páginas lleva cada archivo	Escriviu quantes pàgines té cada fitxer
+Salen demasiados archivos: como mucho, {}	Surten massa fitxers: com a màxim, {}
+Los PDF quedarán sin contraseña	Els PDF quedaran sense contrasenya
+Este dibujo se queda con todas.	Aquest dibuix les conserva totes.
+Elegir la carpeta…	Trieu la carpeta…
+Cada cierto número de páginas	Per cada nombre de pàgines
+Por cada grupo de páginas	Per cada grup de pàgines
+Páginas en cada uno	Pàgines a cadascun
+Sale 1 archivo	En surt 1 fitxer
+Salen {} archivos	En surten {} fitxers
+Grupos	Grups
+de {}	de {}
+Van a	Destinació
+Un PDF nuevo	Un PDF nou
+Otro dibujo	Un altre dibuix
+Ampliar la selección a toda la lista	Amplia la selecció a tota la llista
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Hi ha zones marcades per censurar: exporteu abans un PDF censurat i traieu les pàgines d'aquest
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Alguna pàgina no es pot passar a PDF: no s'ha fet res
+PDF: {}. Guardados: {} de {}, en {}	PDF: {}. Desats: {} de {}, a {}
+Zoom de diapositiva…	Zoom de diapositiva…
+Zoom de diapositiva	Zoom de diapositiva
+Actualizar las imágenes de los zooms	Actualitza les imatges dels zooms
+Hace falta otra diapositiva a la que ir	Cal una altra diapositiva on anar
+No hay ningún zoom que actualizar	No hi ha cap zoom per actualitzar
+Zooms actualizados: {}	Zooms actualitzats: {}
+Volver aquí después de cada una	Torna aquí després de cadascuna
+Elige otra: el zoom va en esta diapositiva	Trieu-ne una altra: el zoom va en aquesta diapositiva
+Son demasiadas: como mucho, {}	En són massa: com a màxim, {}
+Barra de formato al elegir texto con el ratón	Barra de format en triar text amb el ratolí
+No hay ninguna sección: haz una con Diapositiva > Sección, o pon un zoom de resumen, que las hace	No hi ha cap secció: feu-ne una amb Diapositiva > Secció, o poseu un zoom de resum, que les fa
+Se hace una diapositiva con ellas. Cada una empieza una sección	Es fa una diapositiva amb elles. Cadascuna comença una secció
+Sección de resumen	Secció de resum
+Sección {}	Secció {}
+Zoom de resumen	Zoom de resum
+Zoom de sección	Zoom de secció
+Zoom de resumen…	Zoom de resum…
+Zoom de sección…	Zoom de secció…
+Copiar las celdas	Copia les cel·les
+Rellenar como serie	Emplena com a sèrie
+Rellenar solo el formato	Emplena només el format
+Rellenar sin el formato	Emplena sense el format
+Opciones de relleno	Opcions d’emplenament
+No existe la función {}: mira cómo está escrita	No existeix la funció {}: mira com està escrita
+Lo elegido no se puede calcular: elige una parte entera de la fórmula	No es pot calcular el que has triat: tria una part sencera de la fórmula
+Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella. Si es a propósito, marca «Repetir las referencias circulares» en las opciones de cálculo.	Canvia la fórmula perquè no llegeixi la seva pròpia cel·la, ni cap altra que en depengui. Si és a propòsit, marca «Repeteix les referències circulars» a les opcions de càlcul.
+Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Els diccionaris de LibreOffice que s’instal·len a «Llengües i diccionaris» porten també els sinònims de la seva llengua.
+Más sinónimos…	Més sinònims…
+No existe la carpeta {}	No existeix la carpeta {}

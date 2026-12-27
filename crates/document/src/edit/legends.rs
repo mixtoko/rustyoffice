@@ -83,6 +83,33 @@ pub(super) fn sequence_of(x: &Elem) -> Option<(String, String)> {
     })
 }
 
+/// The paragraphs with a sequence in some pieces of the document, in order.
+pub(super) fn captions_in(v: &[Child]) -> Vec<u32> {
+    // Nearly always there is none, and that is seen without going into each paragraph.
+    fn any(x: &Elem) -> bool {
+        let seq = |s: &str| s.as_bytes().windows(3).any(|w| w.eq_ignore_ascii_case(b"SEQ"));
+        match x.local() {
+            "t" | "rPr" | "pPr" => false,
+            "instrText" => seq(&x.text()),
+            "fldSimple" if x.attr("instr").is_some_and(|i| seq(&i)) => true,
+            _ => x.elems().any(any),
+        }
+    }
+    let mut all = vec![];
+    for x in v {
+        let Child::E(x) = x else { continue };
+        if !any(x) {
+            continue;
+        }
+        x.walk(&mut |x| {
+            if x.is("p") && fields(x).iter().any(|c| parse_sequence(&super::references::instruction(x, c)).is_some()) {
+                all.push(x.id);
+            }
+        });
+    }
+    all
+}
+
 impl Editor {
     /// Adds a caption paragraph («Ilustración 3: texto») below the paragraph at the cursor,
     /// or below the table it is in, and renumbers the captions after it.
@@ -253,6 +280,12 @@ impl Editor {
         }
         let after = self.captions(None);
         if after.is_empty() || after == before { Ok(()) } else { self.renumber_captions(&after, &mut 0) }
+    }
+    /// A caption has come, gone or moved: the others are numbered again, and what refers to them says it.
+    pub(super) fn follow_captions(&mut self) -> R<()> {
+        let all = self.captions(None);
+        self.renumber_captions(&all, &mut 0)?;
+        self.follow_references(&all.into_iter().collect())
     }
     /// Puts the numbers of these paragraphs with sequences, in order, up to date.
     pub(super) fn renumber_captions(&mut self, sequences: &[u32], changed: &mut usize) -> R<()> {

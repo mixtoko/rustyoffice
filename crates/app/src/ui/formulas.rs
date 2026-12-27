@@ -4,6 +4,7 @@
 //! Names and separators follow the engine's locale; arguments and help, the interface language.
 use super::sheet::{word, CellEdit};
 use super::*;
+use ::ooxml::light_sort::LightSort as _;
 use ::spreadsheet::catalog::{self, Function};
 
 /// What the help remembers while a cell is being typed.
@@ -19,6 +20,26 @@ pub(super) struct Help {
 }
 
 const MAX: usize = 8;
+
+/// What completes a word: a function, or a name of the workbook or of one of its tables.
+enum Offer {
+    Function(&'static Function),
+    Name(String),
+}
+impl Offer {
+    fn name(&self) -> &str {
+        match self {
+            Offer::Function(f) => f.name(),
+            Offer::Name(n) => n,
+        }
+    }
+}
+/// The end of a formula that may be the beginning of a name: these also have digits and underscores.
+fn name_word(t: &str) -> &str {
+    let i = t.char_indices().rev().take_while(|(_, c)| c.is_alphanumeric() || matches!(c, '.' | '_')).last().map_or(t.len(), |x| x.0);
+    let whole = !t[..i].ends_with(['$', '!', '\'', '"', '[', ']', '@', '#', '\\']) && t[i..].starts_with(|c: char| c.is_alphabetic() || c == '_');
+    if whole { &t[i..] } else { "" }
+}
 const ROW_H: f32 = 22.;
 
 impl App {
@@ -28,8 +49,8 @@ impl App {
     fn cell_edit_mut(&mut self) -> Option<&mut CellEdit> {
         self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut())
     }
-    /// Word that can be completed, the functions that start with it and the chosen one.
-    fn candidates(&self) -> Option<(Vec<&'static Function>, usize)> {
+    /// Word that can be completed, the functions and names that start with it and the chosen one.
+    fn candidates(&self) -> Option<(Vec<Offer>, usize)> {
         let c = self.editing()?;
         let t = &c.field.text;
         if !t.starts_with('=') || c.field.cur != c.field.anchor || c.arrowhead.is_some() || c.help.closed.as_deref() == Some(t) {
@@ -38,26 +59,57 @@ impl App {
         if t[..c.field.cur].matches('"').count() % 2 == 1 {
             return None;
         }
-        let p = word(&t[..c.field.cur]);
+        let p = name_word(&t[..c.field.cur]);
         if p.chars().count() < 2 || t[c.field.cur..].starts_with(|c: char| c.is_alphanumeric() || c == '(') {
             return None;
         }
-        let v = catalog::suggestions(p, MAX);
+        let mut v = self.names_with(p);
+        let f = word(&t[..c.field.cur]);
+        if f.chars().count() >= 2 {
+            v.extend(catalog::suggestions(f, MAX - v.len()).into_iter().map(Offer::Function));
+        }
         if v.is_empty() {
             return None;
         }
-        let i = if c.help.word == p { c.help.selected.min(v.len() - 1) } else { 0 };
+        // A name that is already whole is not another thing that begins the same, unless this is chosen.
+        let i = if c.help.word == p { c.help.selected.min(v.len() - 1) } else if self.is_name(p) { v.len() } else { 0 };
         Some((v, i))
     }
-    /// Functions that start with what is being typed.
+    /// A name of the workbook or of one of its tables, written whole.
+    fn is_name(&self, p: &str) -> bool {
+        let Some(View::Sheet(v)) = self.view() else { return false };
+        let p = p.to_lowercase();
+        v.workbook.names.iter().any(|n| n.sheet.is_none_or(|s| s == v.idx) && n.name.to_lowercase() == p) || v.workbook.sheets.iter().flat_map(|h| &h.tables).any(|t| t.name.to_lowercase() == p)
+    }
+    /// The names of the workbook and of its tables that start so; not the one that is written whole.
+    fn names_with(&self, p: &str) -> Vec<Offer> {
+        // Before the functions there is only room for some.
+        const NAMES: usize = 4;
+        let Some(View::Sheet(v)) = self.view() else { return vec![] };
+        let p = p.to_lowercase();
+        let names = v.workbook.names.iter().filter(|n| !n.name.starts_with('_') && n.sheet.is_none_or(|s| s == v.idx)).map(|n| &n.name);
+        let tables = v.workbook.sheets.iter().flat_map(|h| &h.tables).map(|t| &t.name);
+        let mut o: Vec<&String> = names.chain(tables).take(20_000).filter(|n| n.len() > p.len() && n.to_lowercase().starts_with(&p)).collect();
+        o.light_sort();
+        o.dedup();
+        o.into_iter().take(NAMES).cloned().map(Offer::Name).collect()
+    }
+    /// Functions and names that start with what is being typed, and which is chosen: none, past the last one.
+    #[cfg(test)]
     pub(super) fn suggested(&self) -> Vec<String> {
         self.candidates().map_or(vec![], |(v, _)| v.iter().map(|f| f.name().to_string()).collect())
     }
-    pub(super) fn complete(&mut self, f: &str) {
+    pub(super) fn complete(&mut self, i: usize) {
+        let Some((v, _)) = self.candidates() else { return };
+        let Some(f) = v.get(i) else { return };
         let Some(c) = self.cell_edit_mut() else { return };
-        let n = word(&c.field.text[..c.field.cur]).len();
+        let t = &c.field.text[..c.field.cur];
+        let (n, s) = match f {
+            Offer::Function(f) => (word(t).len(), format!("{}(", f.name())),
+            Offer::Name(s) => (name_word(t).len(), s.clone()),
+        };
         c.field.anchor = c.field.cur - n;
-        c.field.insert(&format!("{f}("));
+        c.field.insert(&s);
         self.mark();
     }
     /// A click on the cell or on the formula bar while typing.
@@ -74,11 +126,12 @@ impl App {
         let Some((v, i)) = self.candidates() else { return false };
         let n = v.len();
         match k {
-            Key::Tab | Key::Enter => self.complete(v[i].name()),
+            Key::Tab | Key::Enter if i >= n => return false,
+            Key::Tab | Key::Enter => self.complete(i),
             Key::Up | Key::Down => {
                 let Some(c) = self.cell_edit_mut() else { return false };
-                c.help.word = word(&c.field.text[..c.field.cur]).to_string();
-                c.help.selected = if k == Key::Down { (i + 1) % n } else { (i + n - 1) % n };
+                c.help.word = name_word(&c.field.text[..c.field.cur]).to_string();
+                c.help.selected = if k == Key::Down { if i >= n { 0 } else { (i + 1) % n } } else { (i + n - 1) % n };
             }
             Key::Esc => {
                 let Some(c) = self.cell_edit_mut() else { return false };
@@ -102,7 +155,7 @@ impl App {
         let anchor = if bar || cell.is_none() {
             // Below the bar, near the cursor; the bar leaves FORMULA_X px on the left.
             let fx = super::calc_tools::FORMULA_X;
-            let before = &text[..cur - word(&text[..cur]).len()];
+            let before = &text[..cur - name_word(&text[..cur]).len()];
             let width = (z[2] - fx - 10.).max(10.);
             let dx = (self.width(&text[..cur], SIZE, false) - width + 4.).max(0.);
             let x = (fx + self.width(before, SIZE, false) - dx).clamp(fx, (z[0] + z[2] - 120.).max(fx));
@@ -117,7 +170,7 @@ impl App {
         }
     }
 
-    fn paint_list(&mut self, o: &mut Vec<Command>, t: &Theme, v: &[&'static Function], selected: usize, b: Rect, z: Rect) {
+    fn paint_list(&mut self, o: &mut Vec<Command>, t: &Theme, v: &[Offer], selected: usize, b: Rect, z: Rect) {
         let w = v.iter().map(|f| self.raw_width(f.name(), SIZE, false)).fold(0f32, f32::max) + 70.;
         let height = v.len() as f32 * ROW_H + 4.;
         let x = b[0].min(z[0] + z[2] - w - 2.).max(z[0]);
@@ -137,7 +190,7 @@ impl App {
             self.areas.push((c, Action::Complete(i as u8)));
         }
         // Beside it, what the chosen one does.
-        let f = v[selected];
+        let Some(Offer::Function(f)) = v.get(selected) else { return };
         let width = 300f32.min(z[0] + z[2] - x - w - 12.);
         let (cx, width) = if width >= 160. { (x + w + 4., width) } else { (x, w.max(220.).min(z[2] - 4.)) };
         let cy = if width >= 160. && cx > x { y } else if bottom { y + height + 3. } else { y - 3. };

@@ -1,6 +1,6 @@
 //! Format of a part of the text of a cell while it is edited, in the cell and in the input line.
 //! A cell with a single format has nothing of this until a part of it is given another.
-use super::sheet::{other_size, CellEdit};
+use super::sheet::CellEdit;
 use super::*;
 use crate::clip::{self, Source};
 use ::spreadsheet::clip_table::read_fragment;
@@ -231,7 +231,7 @@ impl App {
             Action::Italic => Restyle::Italic(!f.italic),
             Action::Underline => Restyle::Underline(!f.underline),
             Action::Strike => Restyle::Strike(!f.strike),
-            Action::Size(d) => Restyle::Size(other_size(f.size, d)),
+            Action::Size(d) => Restyle::Grow(d),
             Action::SetSize(i) => Restyle::Size(i as f32 / 10.),
             Action::Font(n) => Restyle::Font(n.into()),
             Action::Color(false, c) => Restyle::Color(c),

@@ -837,7 +837,7 @@ Una cara	Enkelzijdig
 Imágenes	Afbeeldingen
 Márgenes anchos (5 cm a los lados)	Brede marges (5 cm aan de zijkanten)
 Márgenes estrechos (1,27 cm)	Smalle marges (1,27 cm)
-Márgenes normales (2,5 cm)	Normale marges (2,5 cm)
+Márgenes normales	Normale marges
 Abierto en el visor de PDF: imprime desde ahí{}	Geopend in de PDF-viewer: druk van daaruit af{}
 Espera a que termine el PDF anterior	Wacht tot de vorige PDF klaar is
 Exportado a {}{}	Geëxporteerd naar {}{}
@@ -5759,7 +5759,15 @@ Borrar las reglas de la hoja	Regels van het blad wissen
 Administrar reglas…	Regels beheren…
 Ahí no hay reglas de formato condicional	Daar zijn geen regels voor voorwaardelijke opmaak
 Formato automático…	Automatisch opmaken…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Van de video’s in de dia’s verschijnt het eerste beeld, stilstaand en zonder geluid.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	De video’s in de dia’s bewegen, hooguit een halve minuut.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	De video’s en geluiden van de dia’s zitten erin. Wat op een klik wacht, begint aan het einde van zijn dia.
+el sistema no sabe descomprimirlo	het systeem kan het niet uitpakken
+falta GStreamer, que es lo que lee los vídeos	GStreamer, dat de video’s leest, ontbreekt
+hay demasiados a la vez	er zijn er te veel tegelijk
+su archivo no se puede leer	het bestand kan niet worden gelezen
+su descodificador no responde	de decoder antwoordt niet
+«{}», de la diapositiva {}, no se mueve: {}	‘{}’, op dia {}, beweegt niet: {}
+«{}», de la diapositiva {}, no se oye: {}	‘{}’, op dia {}, is niet te horen: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	Het bestand past niet helemaal in één blad: hier is maar een deel te zien
 Seguir en otras hojas	Doorgaan in andere bladen
 Quedarse con lo que cabe	Houden wat past
@@ -6256,3 +6264,64 @@ Ajustar los espacios al cortar, pegar o arrastrar palabras	Spaties aanpassen bij
 No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Er zijn geen koppen, bijschriften, noten, genummerde alinea’s of bladwijzers om naar te verwijzen
 Recortar en %…	Bijsnijden in %…
 Falta la dirección del enlace	Het adres van de koppeling ontbreekt
+Cuentagotas para el relleno	Pipet voor de opvulling
+Cuentagotas para la letra	Pipet voor de tekst
+Cuentagotas para el contorno	Pipet voor de omtrek
+Extraer páginas…	Pagina's extraheren…
+Extraer páginas	Pagina's extraheren
+Dividir en varios PDF…	Splitsen in meerdere pdf's…
+Dividir en varios PDF	Splitsen in meerdere pdf's
+Dividir en PDF	Splitsen in pdf's
+Girar la página a la derecha	Pagina rechtsom draaien
+Girar la página a la izquierda	Pagina linksom draaien
+Esto se hace en las páginas de un dibujo	Dit kan op de pagina's van een tekening
+Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Pagina gedraaid. Tabellen en grafieken kunnen niet worden gedraaid: ze blijven rechtop
+Escribe números de página, como 1-3, 5	Typ paginanummers, zoals 1-3, 5
+Escribe cuántas páginas lleva cada archivo	Typ hoeveel pagina's elk bestand krijgt
+Salen demasiados archivos: como mucho, {}	Te veel bestanden: hoogstens {}
+Los PDF quedarán sin contraseña	De pdf's krijgen geen wachtwoord
+Este dibujo se queda con todas.	Deze tekening houdt ze allemaal.
+Elegir la carpeta…	Map kiezen…
+Cada cierto número de páginas	Per aantal pagina's
+Por cada grupo de páginas	Per groep pagina's
+Páginas en cada uno	Pagina's in elk
+Sale 1 archivo	Dit levert 1 bestand op
+Salen {} archivos	Dit levert {} bestanden op
+Grupos	Groepen
+de {}	van {}
+Van a	Naar
+Un PDF nuevo	Een nieuwe pdf
+Otro dibujo	Een andere tekening
+Ampliar la selección a toda la lista	Selectie uitbreiden tot de hele lijst
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Er zijn gebieden gemarkeerd om te censureren: exporteer eerst een gecensureerde pdf en neem de pagina's daaruit
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Een pagina kan niet naar pdf worden omgezet: er is niets gedaan
+PDF: {}. Guardados: {} de {}, en {}	Pdf: {}. Opgeslagen: {} van {}, in {}
+Zoom de diapositiva…	Diazoom…
+Zoom de diapositiva	Diazoom
+Actualizar las imágenes de los zooms	Afbeeldingen van zooms bijwerken
+Hace falta otra diapositiva a la que ir	Er is een andere dia nodig om naartoe te gaan
+No hay ningún zoom que actualizar	Er zijn geen zooms om bij te werken
+Zooms actualizados: {}	Bijgewerkte zooms: {}
+Volver aquí después de cada una	Na elke dia hier terugkeren
+Elige otra: el zoom va en esta diapositiva	Kies een andere: de zoom komt op deze dia
+Son demasiadas: como mucho, {}	Te veel: hoogstens {}
+Barra de formato al elegir texto con el ratón	Opmaakbalk bij het selecteren van tekst met de muis
+No hay ninguna sección: haz una con Diapositiva > Sección, o pon un zoom de resumen, que las hace	Er zijn geen secties: maak er een met Dia > Sectie, of voeg een overzichtszoom in, die ze maakt
+Se hace una diapositiva con ellas. Cada una empieza una sección	Er wordt een dia mee gemaakt. Elke dia begint een sectie
+Sección de resumen	Overzichtssectie
+Sección {}	Sectie {}
+Zoom de resumen	Overzichtszoom
+Zoom de sección	Sectiezoom
+Zoom de resumen…	Overzichtszoom…
+Zoom de sección…	Sectiezoom…
+Copiar las celdas	Cellen kopiëren
+Rellenar como serie	Als reeks vullen
+Rellenar solo el formato	Alleen opmaak vullen
+Rellenar sin el formato	Vullen zonder opmaak
+Opciones de relleno	Vulopties
+No existe la función {}: mira cómo está escrita	De functie {} bestaat niet: controleer hoe ze is geschreven
+Lo elegido no se puede calcular: elige una parte entera de la fórmula	De selectie kan niet worden berekend: selecteer een heel deel van de formule
+Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella. Si es a propósito, marca «Repetir las referencias circulares» en las opciones de cálculo.	Wijzig de formule zodat ze haar eigen cel niet leest, en ook geen cel die ervan afhangt. Is het de bedoeling, vink dan ‘Kringverwijzingen herhalen’ aan in de berekeningsopties.
+Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	De woordenboeken van LibreOffice die u bij ‘Talen en woordenboeken’ installeert, bevatten ook de synoniemen van hun taal.
+Más sinónimos…	Meer synoniemen…
+No existe la carpeta {}	De map {} bestaat niet

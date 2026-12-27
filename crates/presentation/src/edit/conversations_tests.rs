@@ -151,7 +151,7 @@ fn the_same_names_and_nobody() {
 fn the_classic_ones_stay_as_they_are() {
     let mut e = Editor::blank();
     e.add_comment(0, "Ana", "Classic", (1., 1.)).unwrap();
-    assert!(e.reply_comment(0, 0, "Eva", "x").is_err() && e.resolve_comment(0, 0, true).is_err());
+    assert!(e.resolve_comment(0, 0, true).is_err());
     let mut r = again(&mut e);
     assert!(r.q.exists("ppt/comments/comment1.xml") && !r.q.exists("ppt/authors.xml") && !r.comments(0)[0].newer);
 }

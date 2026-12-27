@@ -575,6 +575,7 @@ formato de número no reconocido	formato numérico non recoñecido
 no se pudieron leer todos los textos	non se puideron ler todos os textos
 hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	folla grande de máis: móstrase incompleta. Para tela enteira, divídea en varios ficheiros co programa que a fixo
 hoja dañada, se muestra lo que se pudo leer ({})	folla danada, móstrase o que se puido ler ({})
+{} fórmulas que dependen de sí mismas: muestran 0	{} fórmulas que dependen de si mesmas: mostran 0
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmulas sen resultado gardado, calculadas ao abrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sen resultado gardado: móstrase a fórmula
 Imagen dañada	Imaxe danada
@@ -1363,7 +1364,6 @@ Esa celda ya tiene un comentario	Esa cela xa ten un comentario
 Escribe algo en el comentario	Escriba algo no comentario
 Ese comentario ya tiene demasiadas respuestas	Ese comentario xa ten demasiadas respostas
 las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	as respostas aos comentarios gárdanse como comentarios soltos, un detrás doutro
-los comentarios de esta diapositiva no admiten respuestas	os comentarios desta diapositiva non admiten respostas
 ese comentario no se puede resolver	ese comentario non se pode resolver
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	ese comentario vai cun obxecto ou un texto da diapositiva: non se pode mover
 alguna imagen recortada que rellena una forma se ve entera	algunha imaxe recortada que enche unha forma vese enteira
@@ -1424,3 +1424,7 @@ esa celda no se puede dividir en más filas de las que tiene combinadas	esa cela
 esa celda es demasiado estrecha para tantas columnas	esa cela é estreita de máis para tantas columnas
 la página tiene más de lo que cabe en la hoja: falta una parte	a páxina ten máis do que cabe na folla: falta unha parte
 algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	algúns formatos dos parágrafos, das táboas e das letras non se gardan: sangrías, espazos, bordos, medidas ou efectos
+los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven	os zooms gárdanse como imaxes con ligazón: ao presentar non se achegan nin volven
+Zoom de resumen	Zoom de resumo
+Zoom de sección	Zoom de sección
+Dentro del archivo había otros que este programa no conoce, y no se han conservado.	Dentro do ficheiro había outros que este programa non coñece, e non se conservaron.

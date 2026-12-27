@@ -248,6 +248,33 @@ fn what_is_pasted_where_a_word_was_has_its_space() {
     let v: Vec<String> = e.ids.iter().map(|p| e.logical(*p)).collect();
     assert_eq!(v, ["Uno a", "b tres"]);
 }
+/// A word is found and replaced everywhere, also where a box is anchored among its letters.
+#[test]
+fn a_word_with_a_box_in_it_is_replaced() {
+    for (tracks, only) in [(false, false), (true, false), (false, true), (true, true)] {
+        let mut e = with("mundo y mundo, mundos mundo");
+        let at = TextPos { p: e.start().p, i: 11 };
+        let f = NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: Some((0.75, 0)), text: "nota".into(), width: 100., height: 50., x: Some(50.), y: 0. };
+        e.insert_shape((at, at), &f).unwrap();
+        assert_eq!(first(&e), "mundo y mun\u{1}do, mundos mundo");
+        e.doc.track_changes = tracks;
+        e.search = search::Options { word: true, ..Default::default() };
+        let start = TextPos { i: 8, ..at };
+        let end = TextPos { i: 28, ..at };
+        let (n, s) = e.replace("mundo", "mundo bello", only.then_some(start), (end, end)).unwrap();
+        let mut a = again(&mut e);
+        let s0 = a.start();
+        a.resolve_all_changes((s0, s0), true).unwrap();
+        let t = first(&a);
+        let now = if only { "mundo y mundo bello, mundos mundo" } else { "mundo bello y mundo bello, mundos mundo bello" };
+        assert_eq!((t.matches('\u{1}').count(), t.replace('\u{1}', "").as_str(), n), (1, now, if only { 1 } else { 3 }), "{tracks}");
+        if !only {
+            assert_eq!(s.1.i, e.len(s.1.p), "the cursor stays at the end");
+        }
+        e.undo(false).unwrap();
+        assert_eq!(first(&e), "mundo y mun\u{1}do, mundos mundo", "in one step");
+    }
+}
 /// Cut and pasted, a word does not take a copy of the box that stays where it was.
 #[test]
 fn a_box_is_not_copied_with_the_word_it_is_in() {
@@ -365,6 +392,16 @@ fn the_first_styles_are_known_when_it_is_read() {
     };
     let was = same(&mut e);
     assert!(was.iter().any(|(n, c)| n.starts_with("Título") && c.size > was[0].1.size));
+    // And in one with no part for its styles, before and after there is one.
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let rels = String::from_utf8(q.part("word/_rels/document.xml.rels").unwrap()).unwrap();
+    let own = rels.split_inclusive('>').filter(|r| !r.contains("/styles\"")).collect::<String>();
+    assert_ne!(rels, own);
+    q.set("word/_rels/document.xml.rels", own.into_bytes());
+    let mut e = Editor::from_package(q).unwrap();
+    let was = same(&mut e);
+    assert!(was.iter().any(|(n, c)| n.starts_with("Título") && c.size > was[0].1.size));
+    assert!(e.list_styles().iter().any(|s| s.id == "+heading 1"));
 }
 /// A merged letter has a section for each person: going through all of them is done once.
 #[test]
@@ -617,6 +654,85 @@ fn what_is_typed_after_a_comment_is_out_of_it() {
     });
     assert_eq!(said, "dos");
 }
+/// Nor with the changes tracked, wherever the word came from, one letter after another.
+#[test]
+fn what_is_typed_after_a_comment_is_out_of_it_when_tracked() {
+    let commented = |e: &Editor| {
+        let (mut on, mut said) = (false, String::new());
+        e.tree.root.walk(&mut |h| match h.local() {
+            "commentRangeStart" => on = true,
+            "commentRangeEnd" => on = false,
+            "t" if on => said += &h.text(),
+            _ => {}
+        });
+        said
+    };
+    for (own, link) in [(false, false), (true, false), (false, true), (true, true)] {
+        let mut e = with(if own { "" } else { "uno dos" });
+        e.doc.track_changes = true;
+        if own {
+            let s = e.start();
+            e.write((s, s), "uno dos", &[]).unwrap();
+        }
+        let (a, end) = (TextPos { i: 4, ..e.start() }, TextPos { i: 7, ..e.start() });
+        if link {
+            e.doc.track_changes = false;
+            e.set_link((a, end), "http://a.es", "dos").unwrap();
+            e.doc.track_changes = true;
+        }
+        let mut at = e.set_comment((a, end), "nota").unwrap();
+        at.0 = at.1;
+        for c in [".", " ", "Y", " ", "z"] {
+            at = e.write(at, c, &[]).unwrap();
+        }
+        assert_eq!((first(&e).as_str(), commented(&e).as_str()), ("uno dos. Y z", "dos"), "{own} {link}");
+        let e = again(&mut e);
+        assert_eq!((first(&e).as_str(), commented(&e).as_str()), ("uno dos. Y z", "dos"), "{own} {link}");
+        // In the middle of the word it is still in it.
+        let mut e = e;
+        let at = TextPos { i: 5, ..e.start() };
+        e.write((at, at), "x", &[]).unwrap();
+        assert_eq!(commented(&e), "dxos");
+    }
+}
+/// A word that is dragged with the changes tracked leaves one space, once they are accepted or rejected.
+#[test]
+fn a_dragged_word_leaves_one_space_when_tracked() {
+    for own in [false, true] {
+        for (t, to, now) in [
+            ("uno <dos> tres cuatro", 13, "uno tres dos cuatro"),
+            ("uno <dos> tres cuatro", 19, "uno tres cuatro dos"),
+            ("uno dos <tres> cuatro", 0, "tres uno dos cuatro"),
+            ("uno dos <tres>", 4, "uno tres dos"),
+            ("uno <dos>, tres cuatro", 14, "uno, tres dos cuatro"),
+        ] {
+            let (mut e, s) = if own {
+                let mut e = with("");
+                e.doc.track_changes = true;
+                let at = e.start();
+                e.write((at, at), &t.replace(['<', '>'], ""), &[]).unwrap();
+                let s = chosen(&e, t);
+                (e, s)
+            } else {
+                from(t)
+            };
+            e.doc.track_changes = true;
+            let was = first(&e);
+            let r = e.move_words(s, TextPos { i: to, ..s.0 }, false).unwrap();
+            let there = e.logical(r.0.p).get(r.0.i as usize..r.1.i as usize).unwrap().trim().to_string();
+            assert!(t.contains(&format!("<{there}>")), "{there} {t}");
+            let mut no = again(&mut e);
+            let at = e.start();
+            e.resolve_all_changes((at, at), true).unwrap();
+            assert_eq!(first(&e), now, "{own} {t}");
+            if !own {
+                let at = no.start();
+                no.resolve_all_changes((at, at), false).unwrap();
+                assert_eq!(first(&no), was);
+            }
+        }
+    }
+}
 /// Going back over a space that was typed is undone alone.
 #[test]
 fn a_space_taken_back_is_undone_alone() {
@@ -653,5 +769,27 @@ fn a_link_and_its_space_written_over() {
         let mut linked = String::new();
         e.place(p).unwrap().2.walk(&mut |h| if h.is("hyperlink") { h.walk(&mut |t| if t.is("t") { linked += &t.text() }) });
         assert_eq!((first(&e).as_str(), linked.trim_end()), ("Uno tienda mas fin", "tienda mas"), "{back} {t}");
+    }
+}
+/// Letters typed over a part of what somebody deleted go together and in their order.
+#[test]
+fn typing_over_a_struck_part_keeps_the_order() {
+    for (from, to) in [(5, 8), (6, 8), (4, 8), (4, 6), (5, 7), (5, 9), (4, 9)] {
+        for whole in [false, true] {
+            let mut e = with("two gone three");
+            e.doc.track_changes = true;
+            let at = |e: &Editor, i| TextPos { i, ..e.start() };
+            let s = (at(&e, 4), at(&e, 9));
+            e.delete(s).unwrap();
+            e.author = "Ana".into();
+            let mut s = (at(&e, from), at(&e, to));
+            for c in ["u", "v", "w"] {
+                s = if whole { e.write_on_words(s, c, &[]) } else { e.write(s, c, &[]) }.unwrap();
+            }
+            let t = first(&e);
+            assert!(t.contains("uvw"), "{from}-{to} {whole}: {t}");
+            let s = e.delete_forward(s.1, -1, false).unwrap();
+            assert!(first(&e).contains("uv") && !first(&e).contains("uvw"), "{from}-{to} {whole}: {} {s:?}", first(&e));
+        }
     }
 }

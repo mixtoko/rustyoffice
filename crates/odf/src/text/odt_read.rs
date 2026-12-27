@@ -506,6 +506,18 @@ impl<'a> Reader<'a> {
         for (i, n) in std::mem::take(&mut self.answered) {
             self.doc.comments[i].parent = self.comment_names.get(n).copied().filter(|p| *p != i);
         }
+        // What is written under the last columns for LibreOffice is not of the text.
+        if let Some(k) = self.doc.styles.iter().position(|s| s.name == super::named_sections::COLUMNS_END) {
+            let id = Some(self.doc.styles[k].id.clone());
+            let ours = |b: &Block| matches!(b, Block::P(p) if p.style == id);
+            let last = self.sections.last().is_some_and(|s| s.continuous && matches!(&s.blocks[..], [Block::P(p)] if p.style == id && p.ins.is_empty()));
+            if last && self.sections.len() > 1 {
+                self.sections.pop();
+            }
+            if !self.sections.iter().flat_map(|s| &s.blocks).any(ours) {
+                self.doc.styles.remove(k);
+            }
+        }
         // Word only makes the columns even if another section goes on after them.
         if self.one_by_one && self.sections.len() > 1 && self.sections.last().is_some_and(|s| s.continuous && s.blocks.is_empty()) {
             self.sections.pop();

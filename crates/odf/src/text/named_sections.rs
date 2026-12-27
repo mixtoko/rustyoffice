@@ -10,6 +10,8 @@ use std::fmt::Write;
 
 /// Name of the sections of ODF that only carry the columns of one of Word.
 pub const ONLY_COLUMNS: &str = "Columnas";
+/// Style of the empty paragraph that ODF has under the last columns when endnotes come after them.
+pub const COLUMNS_END: &str = "Columns End";
 
 // ---------- ODF ----------
 

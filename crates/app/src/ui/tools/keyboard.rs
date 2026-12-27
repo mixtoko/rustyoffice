@@ -2,7 +2,7 @@
 //! a letter opens the one with that letter (Alt+A Archivo, Alt+E Editar…: they are in
 //! `menus::table`), Left and Right go to the neighbouring menu or into and out of the one inside
 //! an entry, and a letter inside a menu goes to the next entry that starts with it (straight to
-//! it when only one does).
+//! it when only one does), or to the one that several in a row spell.
 use super::*;
 use crate::ui::bar::List;
 use crate::ui::menus::Go;
@@ -67,6 +67,15 @@ impl App {
             Key::Char(c) if !m.ctrl && !m.alt => {
                 let c = c.to_lowercase().next().unwrap_or(c);
                 let n = v.len();
+                // Several letters in a row spell one: "A1" is not the next one with an A.
+                let list = v.as_ptr() as usize;
+                let going = self.herr.spelled.going_on(list);
+                let names: Vec<&str> = v.iter().map(|x| if x.order.is_some() && !x.off { x.text.as_str() } else { "" }).collect();
+                let spelled = self.herr.spelled.find(list, &c.to_string(), &names, menu.which.unwrap_or(n.saturating_sub(1)));
+                if going && spelled.is_some() {
+                    self.menu.as_mut()?.which = spelled;
+                    return Some(None);
+                }
                 let from = menu.which.map_or(0, |i| i + 1);
                 let every: Vec<usize> = (0..n).map(|d| (from + d) % n).filter(|i| v[*i].order.is_some() && !v[*i].off && initial(&v[*i].text) == Some(c)).collect();
                 match every[..] {
@@ -107,6 +116,17 @@ mod tests {
         let t = if let Key::Char(c) = k { Some(c.to_string()) } else { None };
         b.app.key(k, Mods::default(), t.as_deref());
         b.paint();
+    }
+
+    /// Two letters in a row are the beginning of one name, in the list of a dialog too.
+    #[test]
+    fn letters_in_a_row_spell_an_entry() {
+        let mut b = Bench::new();
+        b.app.menu = Some(bar::Menu::new(10., 10., List::Options(["A0", "A1", "A4", "A5", "Letter"].map(|t| bar::op(t, "", Action::Undo)).to_vec())));
+        for (k, to) in [('a', "A0"), ('5', "A5")] {
+            press(&mut b, Key::Char(k));
+            assert_eq!(selected(&b).as_deref(), Some(to));
+        }
     }
 
     #[test]

@@ -262,3 +262,34 @@ fn ctrl_t_only_where_it_is_free() {
     crate::lang::set_global(crate::lang::Lang::Es);
     assert_eq!(made.as_deref(), Some("A1:B5"));
 }
+
+/// The cell of a total offers its functions, with its arrow and with Alt+Down.
+#[test]
+fn a_total_offers_its_functions() {
+    let mut b = Bench::table();
+    table_key(&mut b);
+    act(&mut b, Act::Accept);
+    table_key(&mut b);
+    act(&mut b, Act::Toggle(TOTALS));
+    act(&mut b, Act::Accept);
+    b.app.sheet_view().unwrap().choose(Range::read("B6").unwrap());
+    b.paint();
+    assert!(b.app.areas.iter().any(|a| a.1 == Action::Dialog(Act::List)));
+    b.app.key(Key::Down, Mods { alt: true, ..Mods::default() }, None);
+    b.paint();
+    assert!(b.app.menu.is_some());
+    b.key(Key::Esc, false);
+    b.action(Action::Dialog(Act::List));
+    assert!(b.app.menu.is_some());
+    b.action(Action::Dialog(Act::Value(2)));
+    assert_eq!(seen(&mut b, "B6"), "10,5");
+    b.action(Action::Dialog(Act::List));
+    b.action(Action::Dialog(Act::Value(0)));
+    assert_eq!(seen(&mut b, "B6"), "");
+    b.key(Key::Char('z'), true);
+    assert_eq!(seen(&mut b, "B6"), "10,5");
+    // The one of a row of data is still that of what the column has.
+    b.app.sheet_view().unwrap().choose(Range::read("B5").unwrap());
+    b.paint();
+    assert!(!b.app.areas.iter().any(|a| a.1 == Action::Dialog(Act::List)));
+}

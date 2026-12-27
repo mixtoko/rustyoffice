@@ -10,14 +10,26 @@ const DELETE: u8 = 11;
 const PREVIOUS: u8 = 12;
 const NEXT: u8 = 13;
 const LIST: u8 = 14;
+const REPLY: u8 = 15;
 const MARK: (f32, f32) = (26., 17.);
 
+/// What the menu of a mark does with its comment.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(in crate::ui) enum CommentCmd {
+    Reply,
+    Edit,
+    /// Or not any more, if it was.
+    Resolve,
+    Delete,
+}
 struct Note {
     slide: usize,
     /// Its place in the slide's list; a new one has none.
     k: Option<usize>,
     comment: Comment,
     count: usize,
+    /// Whether it can be answered: in a drawing, the file could not say it.
+    answers: bool,
 }
 struct Comments {
     /// Slide, place in it and what is shown.
@@ -124,7 +136,7 @@ impl App {
         let comment = match k {
             Some(k) => match list.get(k) {
                 // One of a conversation, with all that is said in it.
-                Some(c) if c.newer => {
+                Some(c) if c.newer || c.reply || list.get(k + 1).is_some_and(|c| c.reply) => {
                     let first = (0..=k).rev().find(|j| !list[*j].reply).unwrap_or(0);
                     return self.open_talk_on(Place::Slide(i, first), k - first);
                 }
@@ -144,11 +156,45 @@ impl App {
                 c
             }
         };
-        let text = comment.text.clone();
-        self.open_dialog(Box::new(Note { slide: i, k, comment, count: list.len() }), vec![(TEXT, text)], TEXT);
+        let (text, answers) = (comment.text.clone(), !v.is_drawing());
+        self.open_dialog(Box::new(Note { slide: i, k, comment, count: list.len(), answers }), vec![(TEXT, text)], TEXT);
         // The cursor goes after what is written, not over it.
         if let Some(c) = self.dialog.as_mut().and_then(|d| d.fields.get_mut(&TEXT)) {
             c.set(c.text.len(), false);
+        }
+    }
+    /// The menu of the mark that is there, if there is one.
+    pub(super) fn comment_menu(&mut self, x: f32, y: f32) -> bool {
+        let Some(v) = self.slides() else { return false };
+        let Some(k) = Some(v.position.canvas).filter(|c| inside(*c, x, y)).and_then(|_| v.comment_at(x, y)) else { return false };
+        let (drawing, i) = (v.is_drawing(), v.current);
+        let Some(c) = v.comments_of(i).get(k).cloned() else { return false };
+        let of = |a: CommentCmd| obj(OpO::Comment(a, k as u16));
+        let mut o = vec![];
+        // As in its dialog: the file of a drawing could not say it.
+        if !drawing {
+            o.push(op("Responder…", "", of(CommentCmd::Reply)));
+        }
+        o.push(op("Editar…", "", of(CommentCmd::Edit)));
+        if c.newer {
+            o.push(op(if c.done { "Reabrir" } else { "Resolver" }, "", of(CommentCmd::Resolve)));
+        }
+        o.extend([rule(), op("Eliminar", "", of(CommentCmd::Delete))]);
+        self.menu_pos = (x, y);
+        self.open_menu(x, y, o);
+        true
+    }
+    pub(super) fn comment_order(&mut self, a: CommentCmd, k: usize) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let Some(i) = self.slides().map(|v| v.current) else { return };
+        match a {
+            CommentCmd::Reply => self.open_reply(Place::Slide(i, k)),
+            CommentCmd::Edit => self.open_comment(Some(k)),
+            CommentCmd::Resolve => self.resolve_talk(Place::Slide(i, k)),
+            // With its answers, if it has some.
+            CommentCmd::Delete => _ = self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.delete_comment(i, k)),
         }
     }
     pub(super) fn open_comments(&mut self) {
@@ -210,6 +256,9 @@ impl Content for Note {
         }
         v.push(vec![Control::Lines { id: TEXT, width: 400., rows: 6 }]);
         let mut b = vec![];
+        if self.k.is_some() && self.answers {
+            b.push(Control::Button { id: REPLY, text: "Responder…".into() });
+        }
         if self.k.is_some() {
             b.push(Control::Button { id: DELETE, text: "Eliminar".into() });
         }
@@ -229,6 +278,12 @@ impl Content for Note {
                 app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.delete_comment(i, k));
                 d.close = true;
             }
+            Act::Button(REPLY) => {
+                self.save(app, d);
+                self.comment.text = d.text(TEXT).trim().to_string();
+                app.open_reply(Place::Slide(self.slide, k));
+                d.next = app.dialog.take().map(Box::new);
+            }
             Act::Button(b @ (PREVIOUS | NEXT)) => {
                 self.save(app, d);
                 let k = (k + if b == NEXT { 1 } else { self.count - 1 }) % self.count.max(1);
@@ -239,6 +294,10 @@ impl Content for Note {
             }
             _ => {}
         }
+    }
+    /// It was answered: now it is a conversation, that its mark opens.
+    fn receive(&mut self, _: &mut App, d: &mut Dialog, _: Box<dyn std::any::Any>) {
+        d.close = true;
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         self.save(app, d);
@@ -358,6 +417,71 @@ mod tests {
         assert_eq!(b.app.dialog.as_ref().unwrap().text(TEXT), "Otro");
     }
     #[test]
+    fn one_written_here_is_answered() {
+        use crate::ui::shared::threads::TEXT as SAID;
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        b.paint();
+        b.app.make(obj(OpO::NewComment));
+        b.app.dialog.as_mut().unwrap().set(TEXT, "One");
+        b.app.dialog_action(Act::Accept);
+        b.app.open_comment(Some(0));
+        b.app.dialog_action(Act::Button(REPLY));
+        b.app.dialog.as_mut().unwrap().set(SAID, "Two");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none());
+        let c = b.app.slides().unwrap().comments_of(0);
+        assert_eq!(c.iter().map(|c| (c.text.as_str(), c.reply)).collect::<Vec<_>>(), [("One", false), ("Two", true)]);
+        // Now it is all in one mark, that opens the conversation.
+        assert_eq!(b.app.slides().unwrap().comment_marks().len(), 1);
+        b.app.open_comment(Some(0));
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(SAID), "One");
+    }
+    /// The mark has its own menu, and not that of the slide or of the shape under it.
+    #[test]
+    fn the_right_button_on_a_mark() {
+        use crate::ui::shared::threads::TEXT as SAID;
+        for drawing in [false, true] {
+            let mut b = Bench::new();
+            if drawing { b.app.new_drawing() } else { b.app.new_presentation() }
+            b.app.prepare_slides().unwrap();
+            b.paint();
+            b.app.make(obj(OpO::NewComment));
+            b.app.dialog.as_mut().unwrap().set(TEXT, "One");
+            b.app.dialog_action(Act::Accept);
+            b.paint();
+            let m = b.app.slides().unwrap().comment_marks()[0].1;
+            let menu = |b: &mut Bench| {
+                b.app.right_click(m[0] + 5., m[1] + 5.);
+                match b.app.menu.take().map(|m| m.what) {
+                    Some(bar::List::Options(v)) => v.into_iter().filter_map(|c| Some((c.text, c.order?))).collect::<Vec<_>>(),
+                    _ => panic!("a menu"),
+                }
+            };
+            let v = menu(&mut b);
+            let of = |c| obj(OpO::Comment(c, 0));
+            let want = [of(CommentCmd::Reply), of(CommentCmd::Edit), of(CommentCmd::Delete)];
+            assert_eq!(v.iter().map(|c| c.1).collect::<Vec<_>>(), want[drawing as usize..]);
+            if !drawing {
+                b.app.make(of(CommentCmd::Reply));
+                b.app.dialog.as_mut().unwrap().set(SAID, "Two");
+                b.app.dialog_action(Act::Accept);
+                assert_eq!(b.app.slides().unwrap().comments_of(0).len(), 2);
+            }
+            b.app.make(of(CommentCmd::Edit));
+            assert!(b.app.dialog.take().is_some());
+            b.app.make(of(CommentCmd::Delete));
+            assert!(b.app.slides().unwrap().comments_of(0).is_empty(), "with its answers");
+            b.app.make(Action::Undo);
+            assert_eq!(b.app.slides().unwrap().comments_of(0).len(), 2 - drawing as usize);
+            // Beside the mark, that of always.
+            b.paint();
+            b.app.right_click(m[0] + 200., m[1] + 60.);
+            assert!(b.app.menu.is_some());
+        }
+    }
+    #[test]
     fn a_conversation_of_a_slide() {
         // A presentation with the authors of the newer comments: what is written goes with them.
         let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
@@ -392,6 +516,13 @@ mod tests {
         let c = v.comments_of(0);
         assert_eq!(c.iter().map(|c| (c.text.as_str(), c.reply, c.done)).collect::<Vec<_>>(), [("One", false, true), ("Two", true, false)]);
         assert_eq!(v.comment_marks().len(), 1);
+        // Resolved, its menu opens it again.
+        b.app.right_click(m[0] + 5., m[1] + 5.);
+        let Some(bar::List::Options(o)) = b.app.menu.take().map(|m| m.what) else { panic!("a menu") };
+        assert!(o.iter().any(|c| c.text == "Reabrir" && c.order == Some(obj(OpO::Comment(CommentCmd::Resolve, 0)))));
+        b.app.make(obj(OpO::Comment(CommentCmd::Resolve, 0)));
+        assert!(!b.app.slides().unwrap().comments_of(0)[0].done);
+        b.app.make(Action::Undo);
         // From the list, the answer; and the one that starts it goes with it.
         b.app.make(obj(OpO::Comments));
         b.app.dialog_action(Act::Choose(LIST, 1));

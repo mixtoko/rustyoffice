@@ -7,6 +7,8 @@ use ooxml::format::Format;
 /// Rows looked at to find the first number of a range, below its title.
 const ROWS: u32 = 8;
 const DEPTH: usize = 32;
+/// What finding a value of a pivot table can cost, to take its format.
+const PIVOT_COST: u64 = 50_000;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Sort {
@@ -62,6 +64,8 @@ pub(crate) fn code(l: &Workbook, i: usize, formula: &str) -> Option<String> {
         // The total of whole amounts and others with cents shows the cents.
         Sort::Money => with_cents_if_whole(f),
         Sort::Time if is_total(&e) => beyond_a_day(f.code()),
+        // From 8:30 AM to 5:15 PM there are 8:45, and not 8:45 AM.
+        Sort::Time if is_span(l, i, &e, 0) => without_half(f.code()).unwrap_or_else(|| f.code().into()),
         _ => f.code().to_string(),
     })
 }
@@ -89,23 +93,53 @@ pub(crate) fn sum_code(code: &str) -> String {
 }
 fn is_total(e: &Expr) -> bool {
     match e {
-        Expr::F(n, _) => matches!(n.as_str(), "SUM" | "SUMIF" | "SUMIFS" | "SUBTOTAL"),
+        Expr::F(n, v) => match n.as_str() {
+            "SUM" | "SUMIF" | "SUMIFS" | "SUMPRODUCT" | "SUBTOTAL" => true,
+            "IFERROR" | "IFNA" | "ROUND" | "MROUND" => v.first().is_some_and(is_total),
+            "IF" => v.iter().skip(1).take(2).any(is_total),
+            _ => false,
+        },
         Expr::Bin("+" | "-", a, b) => is_total(a) || is_total(b),
         _ => false,
     }
 }
-/// Hours that add up to more than a day are all counted: `h:mm` becomes `[h]:mm`.
+/// Hours that add up to more than a day are all counted: `h:mm` becomes `[h]:mm`, and `h:mm AM/PM` too.
 fn beyond_a_day(code: &str) -> String {
-    let lower = code.to_ascii_lowercase();
-    if lower.contains(['[', '"', ';']) || lower.contains("am/pm") {
-        return code.into();
-    }
-    match lower.find('h') {
+    let Some(plain) = without_half(code) else { return code.into() };
+    match plain.to_ascii_lowercase().find('h') {
         Some(i) => {
-            let n = lower[i..].bytes().take_while(|b| *b == b'h').count();
-            format!("{}[{}]{}", &code[..i], &code[i..i + n], &code[i + n..])
+            let n = plain[i..].bytes().take_while(|b| b.eq_ignore_ascii_case(&b'h')).count();
+            format!("{}[{}]{}", &plain[..i], &plain[i..i + n], &plain[i + n..])
         }
         None => code.into(),
+    }
+}
+/// A code of hours without its AM and PM, nor the language that Excel says before it. `None` if it has something else.
+fn without_half(code: &str) -> Option<String> {
+    let bare = code.strip_prefix("[$-").and_then(|s| Some(s.split_once(']')?.1)).unwrap_or(code);
+    let bare = bare.strip_suffix(";@").unwrap_or(bare);
+    let lower = bare.to_ascii_lowercase();
+    if lower.contains(['[', '"', ';']) {
+        return None;
+    }
+    let Some((i, n)) = ["am/pm", "a/p"].iter().find_map(|x| Some((lower.find(x)?, x.len()))) else { return Some(bare.into()) };
+    let after = &bare[i + n..];
+    let before = bare[..i].trim_end_matches([' ', '\\']);
+    Some(if before.is_empty() { after.trim_start_matches([' ', '\\']).into() } else { format!("{before}{after}") })
+}
+/// Whether it is what goes from one time of the day to another, both with AM or PM: `C2-B2`, `MOD(C2-B2,1)`.
+fn is_span(l: &Workbook, i: usize, e: &Expr, depth: usize) -> bool {
+    if depth > DEPTH {
+        return false;
+    }
+    let go = |e: &Expr| is_span(l, i, e, depth + 1);
+    let moment = |e: &Expr| matches!(e, Expr::R(_)) && of(l, i, e, depth + 1).is_some_and(|f| sort(f) == Sort::Time && f.code().to_ascii_lowercase().contains("am/pm"));
+    match e {
+        Expr::Bin("-", a, b) => moment(a) && moment(b) || go(a),
+        Expr::Bin("+", a, b) => go(a) && !moment(b) || go(b) && !moment(a),
+        Expr::F(n, v) if matches!(n.as_str(), "MOD" | "ABS" | "ROUND" | "MROUND" | "CEILING" | "FLOOR" | "IFERROR" | "MAX" | "MIN") => v.first().is_some_and(go),
+        Expr::F(n, v) if n == "IF" => v.iter().skip(1).take(2).any(go),
+        _ => false,
     }
 }
 impl Workbook {
@@ -186,6 +220,11 @@ fn of<'a>(l: &'a Workbook, i: usize, e: &Expr, depth: usize) -> Option<&'a Forma
             "SUMIF" | "AVERAGEIF" => go(v.get(2).or(v.first())?),
             "IF" => go(v.get(1)?).or_else(|| go(v.get(2)?)),
             "SUMPRODUCT" => v.iter().map(go).reduce(product)?,
+            "GETPIVOTDATA" => {
+                // Only when the formula is written, and not at any price.
+                let (h, f, c) = crate::eval::Ctx::limited(l, l.sheets.get(i)?, (0, 0), PIVOT_COST).pivot_cell(v).ok()?;
+                Some(l.styles.format(h.style(f, c))).filter(|f| !f.is_general() && !f.is_text())
+            }
             "XLOOKUP" => match v.get(2)? {
                 Expr::R(r) => cells(l, i, r, None, true),
                 _ => None,
@@ -256,6 +295,24 @@ fn cells<'a>(l: &'a Workbook, i: usize, r: &CellRef, col: Option<u32>, numbers: 
 mod tests {
     use super::*;
     use crate::edit::Editor;
+
+    /// Hours of the day with AM or PM added up, or taken one from another, are no longer an hour of the day.
+    #[test]
+    fn hours_with_am_and_pm() {
+        for (code, x) in [("h:mm AM/PM", "[h]:mm"), ("[$-409]h:mm\\ AM/PM;@", "[h]:mm"), ("[$-F400]h:mm:ss AM/PM", "[h]:mm:ss"), ("AM/PM h:mm", "[h]:mm"), ("hh:mm A/P", "[hh]:mm"), ("[h]:mm", "[h]:mm"), ("[h]:mm;@", "[h]:mm;@"), ("mm:ss", "mm:ss"), ("h\" h\"", "h\" h\"")] {
+            assert_eq!(beyond_a_day(code), x);
+        }
+        let mut q = crate::blank::template("Uno");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let v = ["8:30 AM", "9:15 PM", "10:45 PM", "0:30"].iter().enumerate().map(|(f, t)| (f as u32, 0, t.to_string())).collect();
+        e.write(&mut l, 0, v).unwrap();
+        for (f, x) in [("=SUMA(A1:A3)", "52:30"), ("=A2-A1", "12:45"), ("=RESIDUO(A1-A2;1)", "11:15"), ("=A2-A1-A4", "12:15"), ("=SI(A1=\"\";\"\";A2-A1)", "12:45"), ("=A1+A4", "9:00 AM"), ("=A2-A4", "8:45 PM"), ("=MAX(A1:A3)", "10:45 PM"), ("=A2", "9:15 PM"), ("=SUMAPRODUCTO(SUMAR.SI(A1:A3;A1:A3;A1:A3))", "52:30"), ("=SI(A1=\"\";\"\";SUMA(A1:A3))", "52:30"), ("=SI.ERROR(SUMA(A1:A3);0)", "52:30")] {
+            e.write(&mut l, 0, vec![(0, 2, f.into())]).unwrap();
+            assert_eq!(l.visible(&l.sheets[0], 0, 2), x, "{f}");
+            e.undo(&mut l, false);
+        }
+    }
 
     /// The next check of a car, or nothing: it was seen as 46082.
     #[test]

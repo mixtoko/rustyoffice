@@ -224,7 +224,10 @@ impl Editor {
         let mut last = None;
         let mut room = None;
         let mut elems = vec![];
-        for b in &v {
+        // As those typed here: with no space between the items, nor between the lines of a program.
+        let items = if v.iter().any(|b| matches!(b, HtmlBlock::Paragraph { list: Some(_), .. })) { self.list_style(None, true)? } else { None };
+        let program = |b: Option<&HtmlBlock>| matches!(b, Some(HtmlBlock::Paragraph { title: None, list: None, chunks, .. }) if !chunks.is_empty() && chunks.iter().all(|c| c.code));
+        for (at, b) in v.iter().enumerate() {
             match b {
                 HtmlBlock::Paragraph { title, list, align, fill, lines: around, chunks } => {
                     let mut p = self.e("p", &[]);
@@ -260,6 +263,13 @@ impl Editor {
                             let x = self.xml(&format!("<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"{n}\"/></w:numPr>", l.level));
                             insert(&mut q, x, PPR_ORDER);
                         }
+                        if let Some(s) = &items {
+                            s.put(self, &mut q, true);
+                        }
+                    }
+                    if program(Some(b)) && program(v.get(at + 1)) {
+                        let x = self.e("spacing", &[("after", "0")]);
+                        insert(&mut q, x, PPR_ORDER);
                     }
                     p.children.push(Child::E(q));
                     let r = self.html_runs(chunks, if title.is_some() { None } else { base.as_ref() }, false, title.map_or(11., |n| [16., 13., 12.][n.min(2) as usize]))?;

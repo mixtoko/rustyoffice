@@ -42,6 +42,7 @@ mod connectors;
 mod notes;
 mod threads;
 mod shapes;
+mod effects;
 mod data_bars;
 mod sparklines;
 mod data_tables;

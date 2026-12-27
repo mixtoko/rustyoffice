@@ -83,7 +83,7 @@ fn a_picture_for_each_step() {
     e.set_effect(0, &[id], Some((Effect::Fade, false))).unwrap();
     let names = |to: As| {
         let f = Film { width: 320, ..film(to, vec![0, 2]) };
-        let n = run(e.fork().unwrap(), &f, &d.path().join(format!("p.{}", f.extension())), &Arc::new(AtomicBool::new(false)), &|_, _| {}).unwrap();
+        let n = run(e.fork().unwrap(), &f, &d.path().join(format!("p.{}", f.extension())), &Arc::new(AtomicBool::new(false)), &|_, _| {}).unwrap().files;
         let mut v: Vec<String> = std::fs::read_dir(d.path()).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).filter(|x| x.ends_with(f.extension())).collect();
         v.sort();
         assert_eq!(v.len(), n);
@@ -218,7 +218,7 @@ fn a_video_goes_as_it_was_recorded() {
     let path = d.path().join("a.mp4");
     let make = |voice: bool, timings: bool| {
         let f = Film { timings, ..film(As::Video { rate: 10, voice, webm: false }, vec![1, 0, 2]) };
-        assert_eq!(run(e.fork().unwrap(), &f, &path, &Arc::new(AtomicBool::new(false)), &|_, _| {}), Ok(0));
+        assert_eq!(run(e.fork().unwrap(), &f, &path, &Arc::new(AtomicBool::new(false)), &|_, _| {}), Ok(Made::default()));
         assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 1);
         crate::movie::tests::read(&path)
     };
@@ -248,17 +248,6 @@ fn a_video_that_cannot_be() {
     let long = Film { slides: vec![0; 5], ..film(As::Video { rate: 10, voice: false, webm: false }, vec![0]) };
     assert_eq!(run(e.fork().unwrap(), &long, &d.path().join("long.mp4"), &never, &|_, _| {}), Err(movie::TOO_LONG.to_string()));
     assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 0);
-}
-/// A narration of PowerPoint may be an MP4: its file is not the one of the video that is being written.
-#[test]
-fn a_sound_does_not_take_the_place_of_the_video() {
-    let path = Path::new("/a/show.mp4");
-    let video = beside(path, "mp4");
-    for part in ["ppt/media/media1.mp4", "ppt/media/media1.m4a", "ppt/media/x", "ppt/media/a.../b"] {
-        let sound = sound_beside(path, part);
-        assert!(sound != video && sound != path && sound.parent() == video.parent(), "{sound:?}");
-    }
-    assert_eq!(sound_beside(path, "ppt/media/media1.m4a").extension().unwrap(), "m4a");
 }
 /// However many there are in a slide, and whatever each one lasts.
 #[test]

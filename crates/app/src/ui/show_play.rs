@@ -614,9 +614,7 @@ impl Scene {
     }
     /// The same, when that much of it has been seen, whatever the clock says.
     pub fn carried_at(&self, ms: f32) -> Vec<Playing> {
-        let now = Instant::now();
-        let begun = |p: &Playing| now.checked_sub(Duration::from_secs_f32((ms - p.since).max(0.) / 1000.)).unwrap_or(now);
-        self.carried().into_iter().map(|p| Playing { begun: Some(begun(&p)), ..p }).collect()
+        self.carried().into_iter().map(|p| Playing { begun: None, since: p.since - ms, ..p }).collect()
     }
     /// Sounds whose time has come.
     pub fn due_sounds(&mut self) -> Vec<String> {
@@ -682,7 +680,7 @@ impl App {
         }
         let (x, y) = ((x - (tw - page.width * s) / 2.) / s, (y - (th - page.height * s) / 2.) / s);
         let within = |b: &[f32; 4], x: f32, y: f32| x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
-        let l = page.links.iter().rev().find(|l| within(&l.bbox, x, y))?;
+        let l = page.links.iter().rev().find(|l| l.holds(x, y))?;
         // What has not come in yet, or has gone, cannot be clicked.
         if let Some(a) = self.show.as_ref()?.anim.as_ref().filter(|a| a.k == k) {
             let (cx, cy) = (l.bbox[0] + l.bbox[2] / 2., l.bbox[1] + l.bbox[3] / 2.);
@@ -732,7 +730,11 @@ impl App {
         self.prepare_slides().ok()?;
         let n = self.show.as_ref()?.order.len();
         match self.show_view()?.editor.as_mut()?.action_at(&target)? {
-            presentation::ClickAction::Slide(k) => self.go_to_slide_shown(k),
+            presentation::ClickAction::Slide(k) => {
+                if !self.zoom_into(x, y, k) {
+                    self.go_to_slide_shown(k);
+                }
+            }
             presentation::ClickAction::Web(_) => {}
             presentation::ClickAction::File(f) => self.ask_in_show(&f),
             presentation::ClickAction::Jump(j) => match presentation::JUMPS.get(j)?.0 {

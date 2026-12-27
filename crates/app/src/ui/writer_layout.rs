@@ -184,6 +184,8 @@ pub(super) enum Am {
     LineNumbering,
     ParagraphLineNumbers,
     Thesaurus,
+    /// One of those in the menu of the right button.
+    Synonym(u8),
     PictureWatermark,
     // Alphabetical index: an entry, or the index.
     IndexEntry,
@@ -272,6 +274,8 @@ pub(super) struct WriterLayout {
     check: Option<check_ui::Panel>,
     redaction: redact_ui::State,
     pub(super) dialog: Option<dialog::Dialog>,
+    /// What the menu of the right button offers for a word, and where it is.
+    synonyms: Option<(document::edit::Selection, Vec<String>)>,
     object: Option<objects::Selected>,
     /// Whether an object can be turned: its tab, the version of the document, the object and the answer.
     turns: Option<((u64, u64, u32), bool)>,
@@ -283,6 +287,8 @@ pub(super) struct WriterLayout {
     linking: Option<linked_ui::Linking>,
     autotext: Option<autotext::Entries>,
     column: Option<tables::Column>,
+    /// Where a row or a column may be put, beside the mouse.
+    gap: Option<crate::word_view::Gap>,
     table: Option<float_table::Held>,
     /// Formatting marks are shown; `None` until a document is seen.
     marks: Option<bool>,
@@ -394,6 +400,7 @@ impl App {
         }
         self.paint_object(o, t);
         self.paint_column(o, t);
+        self.paint_table_gap(o, t);
         self.paint_table_handle(o, t);
         self.paint_ruler(o, aw, t);
         if self.writer_layout.nav.is_some() && self.content[0] >= PANEL_WIDTH {
@@ -482,7 +489,7 @@ impl App {
             Am::Direction(rtl) => self.paragraph_direction(rtl),
             Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
             Am::TableFormula | Am::UpdateFormulas | Am::TableNumbers | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
-            Am::DropCap | Am::Ruby | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),
+            Am::DropCap | Am::Ruby | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::Synonym(_) | Am::PictureWatermark => self.typography_order(a),
             _ => self.object_cmd(a),
         }
         None
@@ -615,7 +622,7 @@ impl App {
         self.focus.is_none() && !m.alt && (plain || near || edge || m.ctrl && matches!(k, Key::Char('z' | 'y' | 's' | 'b' | 'i' | 'u')))
     }
     /// A change that may touch the whole document: the visible pages at once, the rest after.
-    fn edit_in_background(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> bool {
+    pub(in crate::ui) fn edit_in_background(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> bool {
         if let Err(e) = self.prepare_word() {
             self.notify(e);
             return false;

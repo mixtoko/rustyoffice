@@ -44,6 +44,24 @@ pub struct Statistics {
     pub pages: u32,
     pub paragraphs: u32,
 }
+/// How many of these bytes are ASCII before the first one that is not and, among them, a bit for
+/// each control character, space, and letter or digit.
+#[cfg(target_arch = "x86_64")]
+fn kinds(s: &[u8; 16]) -> (u32, u32, u32, u32) {
+    use std::arch::x86_64::*;
+    // SAFETY: SSE2 is part of x86-64, and the sixteen bytes are read without having to be aligned.
+    unsafe {
+        let x = _mm_loadu_si128(s.as_ptr().cast());
+        let len = (_mm_movemask_epi8(x) as u32 | 1 << 16).trailing_zeros();
+        let mask = |v| _mm_movemask_epi8(v) as u32 & ((1 << len) - 1);
+        let is = |c: u8| _mm_cmpeq_epi8(x, _mm_set1_epi8(c as i8));
+        // Compared with sign: those of ASCII are positive, and the others are out of the mask.
+        let among = |v, a: u8, z: u8| _mm_and_si128(_mm_cmpgt_epi8(v, _mm_set1_epi8(a as i8 - 1)), _mm_cmpgt_epi8(_mm_set1_epi8(z as i8 + 1), v));
+        let lower = _mm_or_si128(x, _mm_set1_epi8(0x20));
+        let letter = _mm_or_si128(among(lower, b'a', b'z'), among(x, b'0', b'9'));
+        (len, mask(_mm_or_si128(_mm_cmpgt_epi8(_mm_set1_epi8(0x20), x), is(0x7f))), mask(is(b' ')), mask(letter))
+    }
+}
 /// Words and characters of a text. The whole document goes through it when editing starts: in one
 /// pass, and nearly always byte by byte.
 pub fn tally(t: &str) -> Count {
@@ -62,6 +80,20 @@ pub fn tally(t: &str) -> Count {
     let mut n = Count::default();
     let (b, mut i, mut word) = (t.as_bytes(), 0, false);
     while let Some(&x) = b.get(i) {
+        #[cfg(target_arch = "x86_64")]
+        if let Some(s) = b[i..].first_chunk::<16>() {
+            let (len, controls, spaces, letters) = kinds(s);
+            if len > 0 {
+                // A word goes on until a space or a control character, as what is carried when adding.
+                let goes_on = ((1 << len) - 1) & !(controls | spaces);
+                let sum = goes_on + letters + word as u32;
+                n.letters += len - controls.count_ones();
+                n.words += (letters & !(sum ^ goes_on ^ letters)).count_ones();
+                word = sum >> len != 0;
+                i += len as usize;
+                continue;
+            }
+        }
         let (space, control, letter) = if let Some(k) = ASCII.get(x as usize) {
             i += 1;
             (k & SPACE != 0, k & CONTROL != 0, k & LETTER != 0)
@@ -271,6 +303,17 @@ impl WordView {
     pub fn go_to_pos(&mut self, s: Selection) {
         self.cursor_moved();
         self.set_sel(s);
+        self.out_of_story(s.1.p);
+    }
+    /// The cursor has gone from a header to the text by itself: it is no longer being edited.
+    fn out_of_story(&mut self, p: u32) {
+        self.in_story &= !self.editing.as_ref().is_some_and(|e| e.ed.in_body(p));
+    }
+    /// The same after finding something.
+    pub(super) fn found_out_of_story(&mut self) {
+        if let Ok(s) = self.selection() {
+            self.out_of_story(s.1.p);
+        }
     }
 
     /// The drawing in the line of the text that is all there is in the selection.
@@ -581,6 +624,14 @@ mod tests {
             let t: String = (0..len % 12).map(|_| {
                 k = k * 48271 % 2147483647;
                 some[k % some.len()]
+            }).collect();
+            assert_eq!(tally(&t), plain(&t), "{t:?}");
+        }
+        // Long ones, nearly all of ASCII.
+        for len in 0..3000 {
+            let t: String = (0..len % 90).map(|_| {
+                k = k * 48271 % 2147483647;
+                if k % 13 == 0 { some[k / 13 % some.len()] } else { (k / 13 % 128) as u8 as char }
             }).collect();
             assert_eq!(tally(&t), plain(&t), "{t:?}");
         }

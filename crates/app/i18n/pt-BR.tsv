@@ -2077,7 +2077,15 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Cortar depois das letras:
 Pon algún corte entre las letras	Ponha algum corte entre as letras
 Cortes sobre las primeras líneas	Cortes sobre as primeiras linhas
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dos vídeos dos slides fica a primeira imagem, parada e sem som.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	Os vídeos dos slides se movem, por meio minuto no máximo.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	Os vídeos e sons dos slides vão incluídos. Os que esperam um clique começam no fim do seu slide.
+el sistema no sabe descomprimirlo	o sistema não sabe descomprimi-lo
+falta GStreamer, que es lo que lee los vídeos	falta o GStreamer, que é o que lê os vídeos
+hay demasiados a la vez	há muitos ao mesmo tempo
+su archivo no se puede leer	não é possível ler o seu arquivo
+su descodificador no responde	o seu decodificador não responde
+«{}», de la diapositiva {}, no se mueve: {}	“{}”, do slide {}, não se move: {}
+«{}», de la diapositiva {}, no se oye: {}	“{}”, do slide {}, não se ouve: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	O arquivo não cabe inteiro em uma planilha: aqui só se vê uma parte
 Seguir en otras hojas	Continuar em outras planilhas
 Quedarse con lo que cabe	Ficar com o que cabe
@@ -2414,3 +2422,32 @@ Ajustar los espacios al cortar, pegar o arrastrar palabras	Ajustar os espaços a
 No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Não há títulos, legendas, notas, parágrafos numerados nem marcadores a referenciar
 Recortar en %…	Cortar em %…
 Falta la dirección del enlace	Falta o endereço do link
+Salen demasiados archivos: como mucho, {}	São arquivos demais: no máximo, {}
+Escribe cuántas páginas lleva cada archivo	Digite quantas páginas vai ter cada arquivo
+Escribe números de página, como 1-3, 5	Digite números de página, como 1-3, 5
+Girar la página a la derecha	Girar a página para a direita
+Girar la página a la izquierda	Girar a página para a esquerda
+Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Página girada. As tabelas e os gráficos não podem ser girados: ficaram na posição normal
+Los PDF quedarán sin contraseña	Os PDFs ficarão sem senha
+Sale 1 archivo	Sai 1 arquivo
+Salen {} archivos	Saem {} arquivos
+Espera a que termine la exportación anterior	Aguarde o término da exportação anterior
+Esto se hace en las páginas de un dibujo	Isto é feito nas páginas de um desenho
+Ampliar la selección a toda la lista	Expandir a seleção para toda a lista
+PDF: {}. Guardados: {} de {}, en {}	PDF: {}. Salvos: {} de {}, em {}
+Zoom de diapositiva…	Zoom de slide…
+Zoom de diapositiva	Zoom de slide
+Hace falta otra diapositiva a la que ir	É preciso outro slide para onde ir
+Volver aquí después de cada una	Voltar aqui depois de cada um
+Elige otra: el zoom va en esta diapositiva	Escolha outro: o zoom vai neste slide
+Son demasiadas: como mucho, {}	São muitos: no máximo, {}
+Barra de formato al elegir texto con el ratón	Barra de formatação ao selecionar texto com o mouse
+No hay ninguna sección: haz una con Diapositiva > Sección, o pon un zoom de resumen, que las hace	Não há nenhuma seção: crie uma com Slide > Seção, ou insira um zoom de resumo, que as cria
+Se hace una diapositiva con ellas. Cada una empieza una sección	É criado um slide com eles. Cada um começa uma seção
+Sección de resumen	Seção de resumo
+Sección {}	Seção {}
+Zoom de sección	Zoom de seção
+Zoom de sección…	Zoom de seção…
+Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Os dicionários do LibreOffice que são instalados em “Idiomas e dicionários” também trazem os sinônimos do seu idioma.
+Más sinónimos…	Mais sinônimos…
+No existe la carpeta {}	A pasta {} não existe

@@ -751,3 +751,59 @@ fn a_picture_turned_here() {
         }
     }
 }
+
+/// What ODF has goes as ODF says it, for LibreOffice; the rest goes along, and all of it comes back.
+#[test]
+fn effects_both_ways() {
+    let book = |effects: &str, picture: bool| {
+        let pr = format!("<xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1270000\" cy=\"635000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{effects}</xdr:spPr>");
+        let one = if picture { format!("<xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"2\" name=\"s\"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"i\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>{pr}</xdr:pic>") } else { format!("<xdr:sp><xdr:nvSpPr><xdr:cNvPr id=\"2\" name=\"s\"/><xdr:cNvSpPr/></xdr:nvSpPr>{pr}</xdr:sp>") };
+        let sp = format!("<xdr:wsDr xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"{REL}\" xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\"><xdr:oneCellAnchor><xdr:from><xdr:col>2</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>5</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx=\"1270000\" cy=\"635000\"/>{one}<xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>");
+        let rels = |k: &str, to: &str, id: &str| format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"{id}\" Type=\"{REL}/{k}\" Target=\"{to}\"/></Relationships>").into_bytes();
+        let mut q = Package::from_bytes(xlsx("", &format!("<sheetData/><drawing xmlns:r=\"{REL}\" r:id=\"rId1\"/>"), "")).unwrap();
+        q.set("xl/worksheets/_rels/sheet1.xml.rels", rels("drawing", "../drawings/drawing1.xml", "rId1"));
+        q.set("xl/drawings/drawing1.xml", sp.into_bytes());
+        q.set("xl/drawings/_rels/drawing1.xml.rels", rels("image", "../media/image1.png", "i"));
+        q.set("xl/media/image1.png", render::image_write::png(&[90; 4 * 2 * 3], 4, 2, image::ExtendedColorType::Rgb8).unwrap());
+        q.write().unwrap()
+    };
+    let all = "<a:effectLst><a:glow rad=\"63500\"><a:srgbClr val=\"00FF00\"><a:alpha val=\"40000\"/></a:srgbClr></a:glow><a:innerShdw blurRad=\"63500\" dist=\"50800\" dir=\"2700000\"><a:prstClr val=\"black\"><a:alpha val=\"50000\"/></a:prstClr></a:innerShdw><a:outerShdw blurRad=\"50800\" dist=\"38100\" dir=\"2700000\" algn=\"ctr\" rotWithShape=\"0\"><a:srgbClr val=\"FF0000\"><a:alpha val=\"40000\"/></a:srgbClr></a:outerShdw><a:reflection blurRad=\"6350\" stA=\"52000\" endA=\"300\" endPos=\"35000\" dir=\"5400000\" sy=\"-100000\" algn=\"bl\" rotWithShape=\"0\"/><a:softEdge rad=\"12700\"/></a:effectLst><a:sp3d><a:bevelT w=\"114300\" prst=\"artDeco\"/></a:sp3d>";
+    let mirror = "<a:effectLst><a:reflection stA=\"52000\" endPos=\"35000\" dir=\"5400000\" sy=\"-100000\"/></a:effectLst>";
+    let shadow = "<a:effectLst><a:outerShdw blurRad=\"50800\" dist=\"38100\" dir=\"2700000\" algn=\"ctr\" rotWithShape=\"0\"><a:srgbClr val=\"FF0000\"><a:alpha val=\"40000\"/></a:srgbClr></a:outerShdw></a:effectLst>";
+    for (effects, there, said) in [(all, &["draw:shadow=\"visible\"", "loext:shadow-blur=", "loext:glow-radius=", "loext:softedge-radius=", "ro:excel=\"&lt;a:spPr"][..], true), (mirror, &["ro:reflection="], true), (shadow, &["draw:shadow=\"visible\"", "draw:shadow-color=\"#ff0000\""], false), ("", &[], false)] {
+        for picture in [false, true] {
+            let made = from_xlsx(&book(effects, picture)).unwrap();
+            let (ods, warnings) = (made.bytes, made.warnings);
+            let c = part(&ods, "content.xml");
+            assert!(there.iter().all(|t| c.contains(t)), "{}", &c[c.find("draw:z-index").unwrap_or(0).saturating_sub(1500)..]);
+            assert_eq!(c.contains("draw:shadow=") || c.contains("ro:reflection"), !effects.is_empty());
+            assert_eq!(warnings.iter().any(|w| w == super::effects::SAID), said, "{warnings:?}");
+            let back = to_xlsx(&ods).unwrap();
+            let d = part(&back.bytes, "xl/drawings/drawing1.xml");
+            let has: Vec<&str> = ["<a:glow ", "<a:innerShdw ", "<a:outerShdw ", "<a:reflection ", "<a:softEdge ", "<a:bevelT "].into_iter().filter(|t| effects.contains(t)).collect();
+            assert!(has.iter().all(|t| d.matches(t).count() == 1), "{d}");
+            assert_eq!(d.matches("<a:effectLst>").count(), !effects.is_empty() as usize, "{d}");
+            if effects == all {
+                assert!(d.contains(all), "{d}");
+            }
+            // And again the same.
+            assert_eq!(part(&from_xlsx(&back.bytes).unwrap().bytes, "content.xml").matches("ro:reflection").count(), c.matches("ro:reflection").count());
+        }
+    }
+}
+/// The usual cells are read whole, and tag by tag if something in them is not as usual: what is written is the same.
+#[test]
+fn plain_cells_are_written_the_same_both_ways() {
+    let row = |n: usize| {
+        format!(
+            "<row r=\"{n}\"><c r=\"A{n}\" s=\"1\"><v>{n}.25</v></c><c r=\"B{n}\" t=\"str\"><f>A{n}&amp;\"x &lt;\"</f><v>{n}_x0041_</v></c><c r=\"C{n}\" s=\"1\"/><c r=\"D{n}\"/>\
+             <c r=\"E{n}\"><f>A{n}*2</f><v>1e3</v></c><c r=\"F{n}\" t=\"b\"><v>1</v></c><c r=\"G{n}\" t=\"e\"><v>#DIV/0!</v></c><c r=\"H{n}\"><f></f><v></v></c><c r=\"I{n}\"><f>A1/0</f></c>\
+             <c r=\"J{n}\" t=\"str\"><v>\u{f1} </v></c><c r=\"L{n}\" s=\"\" t=\"\"><v>nada</v></c><c r=\"$m{n}\"><v>5</v></c><c r=\"\"><v>6</v></c><c r=\"P{n}\" t=\"d\"><v>2024-02-03</v></c></row>"
+        )
+    };
+    let x = format!("<sheetData>{}</sheetData>", (1..300).map(row).collect::<String>());
+    let of = |x: &str| part(&crate::sheets::from_xlsx(&xlsx("", x, "")).unwrap().bytes, "content.xml");
+    let o = of(&x);
+    assert!(o.matches("<table:table-cell").count() > 299 * 10);
+    assert_eq!(o, of(&x.replace("<c r=", "<c  r=")));
+}

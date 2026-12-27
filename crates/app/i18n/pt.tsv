@@ -855,7 +855,7 @@ Una cara	Uma face
 Imágenes	Imagens
 Márgenes anchos (5 cm a los lados)	Margens largas (5 cm nos lados)
 Márgenes estrechos (1,27 cm)	Margens estreitas (1,27 cm)
-Márgenes normales (2,5 cm)	Margens normais (2,5 cm)
+Márgenes normales	Margens normais
 Abierto en el visor de PDF: imprime desde ahí{}	Aberto no visualizador de PDF: imprima a partir daí{}
 Espera a que termine el PDF anterior	Aguarde que o PDF anterior termine
 Exportado a {}{}	Exportado para {}{}
@@ -5823,7 +5823,15 @@ Borrar las reglas de la hoja	Limpar as regras da folha
 Administrar reglas…	Gerir regras…
 Ahí no hay reglas de formato condicional	Não há aí regras de formatação condicional
 Formato automático…	Formatação automática…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dos vídeos dos diapositivos fica a primeira imagem, parada e sem som.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	Os vídeos dos diapositivos movem-se, meio minuto no máximo.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	Os vídeos e sons dos diapositivos vão incluídos. Os que esperam um clique começam no fim do seu diapositivo.
+el sistema no sabe descomprimirlo	o sistema não o sabe descomprimir
+falta GStreamer, que es lo que lee los vídeos	falta o GStreamer, que é o que lê os vídeos
+hay demasiados a la vez	há demasiados ao mesmo tempo
+su archivo no se puede leer	não é possível ler o seu ficheiro
+su descodificador no responde	o seu descodificador não responde
+«{}», de la diapositiva {}, no se mueve: {}	«{}», do diapositivo {}, não se move: {}
+«{}», de la diapositiva {}, no se oye: {}	«{}», do diapositivo {}, não se ouve: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	O ficheiro não cabe inteiro numa folha: aqui só se vê uma parte
 Seguir en otras hojas	Continuar noutras folhas
 Quedarse con lo que cabe	Ficar com o que cabe
@@ -6320,3 +6328,64 @@ Ajustar los espacios al cortar, pegar o arrastrar palabras	Ajustar os espaços a
 No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Não há títulos, legendas, notas, parágrafos numerados nem marcadores a referir
 Recortar en %…	Recortar em %…
 Falta la dirección del enlace	Falta o endereço da ligação
+Cuentagotas para el relleno	Conta-gotas para o preenchimento
+Cuentagotas para la letra	Conta-gotas para o texto
+Cuentagotas para el contorno	Conta-gotas para o contorno
+Extraer páginas…	Extrair páginas…
+Extraer páginas	Extrair páginas
+Dividir en varios PDF…	Dividir em vários PDF…
+Dividir en varios PDF	Dividir em vários PDF
+Dividir en PDF	Dividir em PDF
+Girar la página a la derecha	Rodar a página para a direita
+Girar la página a la izquierda	Rodar a página para a esquerda
+Esto se hace en las páginas de un dibujo	Isto faz-se nas páginas de um desenho
+Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Página rodada. As tabelas e os gráficos não podem ser rodados: ficaram direitos
+Escribe números de página, como 1-3, 5	Escreva números de página, como 1-3, 5
+Escribe cuántas páginas lleva cada archivo	Escreva quantas páginas leva cada ficheiro
+Salen demasiados archivos: como mucho, {}	São demasiados ficheiros: no máximo, {}
+Los PDF quedarán sin contraseña	Os PDF ficarão sem palavra-passe
+Este dibujo se queda con todas.	Este desenho fica com todas.
+Elegir la carpeta…	Escolher a pasta…
+Cada cierto número de páginas	Por cada número de páginas
+Por cada grupo de páginas	Por cada grupo de páginas
+Páginas en cada uno	Páginas em cada um
+Sale 1 archivo	Sai 1 ficheiro
+Salen {} archivos	Saem {} ficheiros
+Grupos	Grupos
+de {}	de {}
+Van a	Destino
+Un PDF nuevo	Um novo PDF
+Otro dibujo	Outro desenho
+Ampliar la selección a toda la lista	Expandir a seleção a toda a lista
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Há zonas marcadas para censurar: exporte primeiro um PDF censurado e tire as páginas desse
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Alguma página não pode passar a PDF: não se fez nada
+PDF: {}. Guardados: {} de {}, en {}	PDF: {}. Guardados: {} de {}, em {}
+Zoom de diapositiva…	Zoom de diapositivo…
+Zoom de diapositiva	Zoom de diapositivo
+Actualizar las imágenes de los zooms	Atualizar as imagens dos zooms
+Hace falta otra diapositiva a la que ir	É preciso outro diapositivo aonde ir
+No hay ningún zoom que actualizar	Não há nenhum zoom para atualizar
+Zooms actualizados: {}	Zooms atualizados: {}
+Volver aquí después de cada una	Voltar aqui depois de cada um
+Elige otra: el zoom va en esta diapositiva	Escolha outro: o zoom vai neste diapositivo
+Son demasiadas: como mucho, {}	São demasiados: no máximo, {}
+Barra de formato al elegir texto con el ratón	Barra de formatação ao escolher texto com o rato
+No hay ninguna sección: haz una con Diapositiva > Sección, o pon un zoom de resumen, que las hace	Não há nenhuma secção: crie uma com Diapositivo > Secção, ou insira um zoom de resumo, que as cria
+Se hace una diapositiva con ellas. Cada una empieza una sección	É criado um diapositivo com eles. Cada um começa uma secção
+Sección de resumen	Secção de resumo
+Sección {}	Secção {}
+Zoom de resumen	Zoom de resumo
+Zoom de sección	Zoom de secção
+Zoom de resumen…	Zoom de resumo…
+Zoom de sección…	Zoom de secção…
+Copiar las celdas	Copiar as células
+Rellenar como serie	Preencher como série
+Rellenar solo el formato	Preencher só o formato
+Rellenar sin el formato	Preencher sem o formato
+Opciones de relleno	Opções de preenchimento
+No existe la función {}: mira cómo está escrita	A função {} não existe: veja como está escrita
+Lo elegido no se puede calcular: elige una parte entera de la fórmula	O que está selecionado não pode ser calculado: selecione uma parte inteira da fórmula
+Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella. Si es a propósito, marca «Repetir las referencias circulares» en las opciones de cálculo.	Mude a fórmula para que não leia a própria célula, nem outra que dependa dela. Se for de propósito, marque «Iterar as referências circulares» nas opções de cálculo.
+Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Os dicionários do LibreOffice que se instalam em «Idiomas e dicionários» trazem também os sinónimos da sua língua.
+Más sinónimos…	Mais sinónimos…
+No existe la carpeta {}	A pasta {} não existe

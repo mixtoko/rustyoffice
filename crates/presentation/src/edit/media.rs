@@ -173,6 +173,10 @@ pub(super) fn set_play(a: &mut Tree, spid: &str, video: bool, p: &MediaPlay, len
 fn played(length: u32, c: &MediaCut) -> u32 {
     length.saturating_sub(c.start).saturating_sub(c.end).max(1)
 }
+/// Whether a picture is that of a video.
+pub(super) fn is_video(f: &Elem) -> bool {
+    f.child("nvPicPr").and_then(|n| n.child("nvPr")).is_some_and(|n| n.child("videoFile").or_else(|| n.child("quickTimeFile")).is_some())
+}
 /// Whether a picture has the link to its clip that PowerPoint 2010 brought.
 fn has_media(f: &Elem) -> bool {
     f.child("nvPicPr").and_then(|n| n.child("nvPr")).and_then(|n| n.child("extLst")).is_some_and(|l| l.elems().any(|e| e.child("media").is_some()))
@@ -653,6 +657,17 @@ mod tests {
             assert!(c.len() == 1 && c[0].shape == film, "{step}");
             assert!(c[0].bbox.iter().zip(seen).all(|(a, b)| (a - b).abs() < 0.1) && (c[0].turn - turn).abs() < 0.1, "{step}: {:?} {seen:?} {turn}", c[0]);
         }
+    }
+    #[test]
+    fn another_poster_leaves_a_video_with_its_shape() {
+        let mut e = Editor::blank();
+        let film = e.insert_media(0, b"\0\0\0\x18ftypmp42".to_vec(), "mp4", "video/mp4", "a.mp4", b"\x89PNG\r\n\x1a\n".to_vec(), (90., 160.)).unwrap();
+        let was = e.media(0)[0].bbox;
+        e.change_image(0, film, b"\x89PNG\r\n\x1a\n2".to_vec(), "png", (400, 100)).unwrap();
+        assert_eq!(e.media(0)[0].bbox, was);
+        assert_eq!(e.image_data(0, film).unwrap().0, b"\x89PNG\r\n\x1a\n2");
+        e.undo(false);
+        assert_eq!(e.image_data(0, film).unwrap().0, b"\x89PNG\r\n\x1a\n");
     }
 }
 #[cfg(test)]

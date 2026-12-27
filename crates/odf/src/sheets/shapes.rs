@@ -1,7 +1,10 @@
 //! Shapes over the cells: from `xdr:sp` and `xdr:cxnSp` to `draw:custom-shape` and `draw:line`,
 //! and back.
 use super::{color_hex, escaped, points, shape_letters, short};
-use crate::slides::model::TextWarp;
+use crate::slides::cell_fill;
+use crate::slides::model::{dash_called, DashStyle, Rect, TextWarp, DASHES};
+use crate::slides::read_odp::dash_of as dash_said;
+use crate::slides::write_odp::{dash_def, dash_name};
 use crate::slides::{equations as eq, fontwork, outlines};
 use crate::slides::model::Align;
 use equations::Equation;
@@ -51,12 +54,17 @@ pub fn outline(x: &Node, theme: &Theme) -> Option<f64> {
     let some = if ln.is_some_and(|l| l.child("noFill").is_some()) { false } else { ln.is_some() || r.is_some_and(|r| r.attr("idx") != Some("0")) };
     some.then(|| ln.and_then(|l| l.num::<f64>("w")).map(|w| w / EMU).or_else(|| theme.line_width(r).map(f64::from)).filter(|w| w.is_finite()).unwrap_or(1.).clamp(0., 200.))
 }
+/// The dashes of an `a:ln`, if it has any.
+fn dash_of(ln: &Node) -> Option<DashStyle> {
+    Some(ooxml::dash::own(ln).map_or_else(|| ooxml::dash::of(ln).map_or(DashStyle::Solid, dash_called), |(a, b)| DashStyle::Own(a, b))).filter(|d| *d != DashStyle::Solid)
+}
 /// The shape in ODF, and the automatic styles it needs, whose names start with `sh` and its index.
-/// `gradients`: those of the letters, by name, for the common styles.
-pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeMap<String, String>) -> (String, String) {
+/// `named`: the gradients and the dashes that it uses, by name, for the common styles.
+pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, named: &mut BTreeMap<String, String>) -> (String, String) {
     let sp = x.child("spPr");
     let ln = sp.and_then(|s| s.child("ln"));
-    let solid = |n: Option<&Node>| n.and_then(|s| s.child("solidFill")).and_then(|f| theme.color_dml(f));
+    let clear = |n: Option<&Node>| n.and_then(|s| s.child("solidFill")).and_then(|f| theme.color_alpha(f, None));
+    let solid = |n: Option<&Node>| clear(n).map(|c| c.0);
     let none = |n: Option<&Node>| n.is_some_and(|s| s.child("noFill").is_some());
     let of_style = |k: &str| x.path(&["style", k]).filter(|r| r.attr("idx") != Some("0")).and_then(|f| theme.color_dml(f));
     let gradient = sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"])).and_then(|f| theme.color_dml(f));
@@ -81,9 +89,22 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
     if let Some(s) = bent.as_ref().and_then(|w| w.shadow) {
         let _ = write!(g, " draw:shadow=\"visible\" draw:shadow-offset-x=\"{}\" draw:shadow-offset-y=\"{}\" draw:shadow-color=\"{}\" draw:shadow-opacity=\"{}%\"", cm(s.offset.0 as f64 * 0.75), cm(s.offset.1 as f64 * 0.75), hex(s.color), (s.alpha * 100.).round());
     }
+    let (effects, kept) = super::effects::odf(x, theme);
+    if bent.is_none() {
+        g += &effects;
+    }
+    let seen = |c: Option<(Color, f64)>| c.map(|c| c.1).filter(|a| *a < 0.999 && bent.is_none()).map(|a| (a * 100.).round());
     match border {
         Some(c) => {
-            let _ = write!(g, " draw:stroke=\"solid\" svg:stroke-width=\"{}\" svg:stroke-color=\"{}\"", cm(width), hex(c));
+            let dash = ln.filter(|_| bent.is_none()).and_then(dash_of);
+            let kind = dash.map_or_else(|| "solid".into(), |d| format!("dash\" draw:stroke-dash=\"{}", dash_name(d)));
+            if let Some(d) = dash {
+                named.insert(dash_name(d).into_owned(), dash_def(d));
+            }
+            if let Some(a) = seen(clear(ln)) {
+                let _ = write!(g, " svg:stroke-opacity=\"{a}%\"");
+            }
+            let _ = write!(g, " draw:stroke=\"{kind}\" svg:stroke-width=\"{}\" svg:stroke-color=\"{}\"", cm(width), hex(c));
         }
         None => g += " draw:stroke=\"none\"",
     }
@@ -92,15 +113,27 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
             let _ = write!(g, " draw:marker-{k}=\"Arrow\" draw:marker-{k}-width=\"{}\"", cm((width * 4.).max(6.)));
         }
     }
+    let own = sp.filter(|_| bent.is_none() && !line);
+    let rich = own.and_then(|s| {
+        let e = |v: f64| (v * EMU).round() as i64;
+        let f = s.child("xfrm");
+        let on = |k: &str| f.is_some_and(|f| matches!(f.attr(k), Some("1" | "true")));
+        let rot = f.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).unwrap_or(0.) / 60_000.;
+        cell_fill::to_odf(s, theme, &Rect { x: 0, y: 0, w: e(p.size.0), h: e(p.size.1), rot, fh: on("flipH"), fv: on("flipV") }, named)
+    });
     match (fill, bent.as_ref().and_then(|w| w.fill).filter(|f| f.0 != f.1)) {
+        _ if rich.is_some() => g += rich.as_deref().unwrap_or_default(),
         (_, Some((a, b))) => {
             let name = format!("Letras_{:06x}_{:06x}", a & 0xFFFFFF, b & 0xFFFFFF);
             let _ = write!(g, " draw:fill=\"gradient\" draw:fill-color=\"{}\" draw:fill-gradient-name=\"{name}\"", hex(a));
             let xml = format!("<draw:gradient draw:name=\"{name}\" draw:style=\"linear\" draw:start-color=\"{}\" draw:end-color=\"{}\" draw:start-intensity=\"100%\" draw:end-intensity=\"100%\" draw:angle=\"0deg\" draw:border=\"0%\"/>", hex(a), hex(b));
-            gradients.insert(name, xml);
+            named.insert(name, xml);
         }
         (Some(c), _) => {
             let _ = write!(g, " draw:fill=\"solid\" draw:fill-color=\"{}\"", hex(c));
+            if let Some(a) = seen(clear(sp)) {
+                let _ = write!(g, " draw:opacity=\"{a}%\"");
+            }
         }
         (None, _) => g += " draw:fill=\"none\"",
     }
@@ -233,7 +266,7 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
     let (fh, fv) = (yes(xfrm, "flipH"), yes(xfrm, "flipV"));
     let ((x0, y0), (w, h)) = (p.at, p.size);
     let (named, points) = p.glued.named(Some(x));
-    let who = format!("draw:z-index=\"{id}\" draw:style-name=\"sh{id}\" draw:name=\"{}\"{named}{}", escaped(name), p.end);
+    let who = format!("draw:z-index=\"{id}\" draw:style-name=\"sh{id}\" draw:name=\"{}\"{named}{}{kept}", escaped(name), p.end);
     let rot = xfrm.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).map_or(0., |r| r / 60_000. % 360.);
     if let Some(c) = p.glued.connector(x, &who, p.at, p.size, rot) {
         return (c, styles);
@@ -366,6 +399,8 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         _ => None,
     };
     let solid = |c: &str| format!("<a:solidFill><a:srgbClr val=\"{c}\"/></a:solidFill>");
+    let seen = |k: &str| g(k).and_then(|v| v.trim().strip_suffix('%')?.trim().parse::<f64>().ok()).filter(|a| (0. ..99.9).contains(a) && bent.is_none());
+    let clear = |c: &str, k: &str| seen(k).map_or_else(|| solid(c), |a| format!("<a:solidFill><a:srgbClr val=\"{c}\"><a:alpha val=\"{}\"/></a:srgbClr></a:solidFill>", (a * 1000.).round() as i64));
     let stroke = match g("stroke").as_deref() {
         Some("none") => None,
         None if boxed => None,
@@ -373,8 +408,16 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
     };
     let width = g("stroke-width").and_then(|w| points(&w)).filter(|w| *w > 0.).unwrap_or(0.75).clamp(0., 200.);
     let tip = |k: &str, tag: &str| if stroke.is_some() && g(k).is_some_and(|v| !v.is_empty()) { format!("<a:{tag} type=\"triangle\"/>") } else { String::new() };
+    let dash = g("stroke").filter(|s| s == "dash" && bent.is_none()).and_then(|_| g("stroke-dash")).filter(|n| find("stroke-dash", n, "", "name").is_some()).map(|n| {
+        let said = ["dots1", "dots1-length", "dots2", "dots2-length", "distance"].map(|k| find("stroke-dash", &n, "", k));
+        let of = |k: &str| said[["draw:dots1", "draw:dots1-length", "draw:dots2", "draw:dots2-length", "draw:distance"].iter().position(|x| *x == k)?].as_deref();
+        match dash_said(&of, (width * EMU) as i64) {
+            DashStyle::Own(a, b) => ooxml::dash::own_xml("a", (a, b)),
+            d => DASHES.iter().find(|x| x.0 == d).map_or(String::new(), |x| format!("<a:prstDash val=\"{}\"/>", x.1)),
+        }
+    });
     let ln = match &stroke {
-        Some(c) => format!("<a:ln w=\"{}\">{}{}{}</a:ln>", (width * EMU) as i64, solid(c), tip("marker-start", "headEnd"), tip("marker-end", "tailEnd")),
+        Some(c) => format!("<a:ln w=\"{}\">{}{}{}{}</a:ln>", (width * EMU) as i64, clear(c, "stroke-opacity"), dash.unwrap_or_default(), tip("marker-start", "headEnd"), tip("marker-end", "tailEnd")),
         None => "<a:ln><a:noFill/></a:ln>".into(),
     };
     // The paint of a fontwork goes to its letters.
@@ -404,14 +447,15 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
     let rot = if turn == 0. { String::new() } else { format!(" rot=\"{}\"", (turn * 60_000.).round() as i64) };
     let e = |v: f64| (v.clamp(-1e7, 1e7) * EMU).round() as i64;
     let sp = format!(
-        "<xdr:spPr xmlns:a=\"{DML}\"><a:xfrm{rot}{}{}><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm>{geometry}{}{ln}</xdr:spPr>",
+        "<xdr:spPr xmlns:a=\"{DML}\"><a:xfrm{rot}{}{}><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm>{geometry}{}{ln}{effects}</xdr:spPr>",
         flag(flip.0, "flipH"),
         flag(flip.1, "flipV"),
         e(at.0),
         e(at.1),
         e(size.0),
         e(size.1),
-        if is_line { String::new() } else { fill.map_or("<a:noFill/>".into(), |c| solid(&c)) }
+        if is_line { String::new() } else { fill.map_or("<a:noFill/>".into(), |c| cell_fill::from_odf(&g, &|kind, name| find(kind, name, "", ""), &Rect { x: 0, y: 0, w: e(size.0), h: e(size.1), rot: turn, fh: flip.0, fv: flip.1 }).unwrap_or_else(|| clear(&c, "opacity"))) },
+        effects = super::effects::xlsx(m, &g, bent.is_none()),
     );
     if is_line {
         return Some(Read { at, size, turn, line: None, links: vec![], maths: vec![], xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });

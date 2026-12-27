@@ -748,6 +748,26 @@ fn one_chain() {
     println!("{:?}", c.fails().map(|x| x.0));
 }
 
+/// A count of cells that were removed says so. Without a result it showed its own formula, which in a
+/// cell of several lines made the row nine times as tall once opened again, and the chart ended elsewhere.
+#[test]
+fn a_count_of_what_was_removed_under_a_chart() {
+    let b = crate::blank::template("Uno").write().unwrap();
+    let (mut l, mut e) = open(&b);
+    e.add_sheet(&mut l, 0).unwrap();
+    let other = l.sheets[1].name.clone();
+    let formula = format!("=CONTAR.SI({other}!C2:C9;\">1\")&\" de \"&CONTARA({other}!C2:C9;{other}!D2:D9;{other}!E2:E9)");
+    e.write(&mut l, 0, vec![(0, 0, "a".into()), (1, 0, "b".into()), (0, 1, "1".into()), (1, 1, "2".into()), (4, 0, formula)]).unwrap();
+    e.insert_chart(&mut l, 0, r("A1:B2"), 0).unwrap();
+    let (mut l, mut e) = open(&e.bytes(&l).unwrap());
+    e.style(&mut l, 0, r("A5:A5"), &|_, _| vec![Restyle::Fit(true)]).unwrap();
+    e.insert(&mut l, 1, Axis2::Columns, 2, -1).unwrap();
+    assert_eq!(l.visible(&l.sheets[0], 4, 0), "#¡REF!");
+    let back = open(&e.bytes(&l).unwrap()).0;
+    crate::in_place::check(&l, &back, true);
+    assert!(l.sheets[0].used.0 > 5);
+    assert_eq!(l.sheets[0].used, back.sheets[0].used);
+}
 /// What SUMIF adds beyond the cells that it is told is also read.
 #[test]
 fn a_sum_with_fewer_cells_than_its_criteria_follows_them() {

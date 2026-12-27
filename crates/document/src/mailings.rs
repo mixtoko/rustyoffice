@@ -8,7 +8,7 @@ use ooxml::Package;
 /// Twips in a millimetre.
 const K: f64 = 1440. / 25.4;
 /// Height of the paragraph a table must have after it.
-const TAIL: i64 = 20;
+pub(crate) const TAIL: i64 = 20;
 const MAX_CELLS: usize = 1000;
 const MAX_TEXT: usize = 5000;
 /// What a `NEXT` field shows: like merge fields, its name.
@@ -78,7 +78,7 @@ fn paragraphs(v: &[Line], left: i64, right: i64, next: bool) -> String {
     o
 }
 /// The paragraph after the table, one point high, with what it carries in its properties.
-fn tail(sect: &str) -> String {
+pub(crate) fn tail(sect: &str) -> String {
     format!("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{TAIL}\" w:lineRule=\"exact\"/><w:rPr><w:sz w:val=\"2\"/><w:szCs w:val=\"2\"/></w:rPr>{sect}</w:pPr></w:p>")
 }
 fn blank_cell(w: i64, span: usize) -> String {
@@ -131,7 +131,7 @@ impl Envelope {
         ((width / 2., height / 2.), (10., 10.))
     }
     /// Table with both addresses, and the section that goes with it.
-    fn parts(&self, more: &str) -> Result<(String, String), String> {
+    pub(crate) fn parts(&self, more: &str) -> Result<(String, String), String> {
         let ok = |v: f64, a: f64, b: f64| v.is_finite() && (a..=b).contains(&v);
         if !ok(self.width, 50., 1000.) || !ok(self.height, 50., 1000.) {
             return Err("el sobre tiene que medir entre 50 y 1000 mm de lado".into());

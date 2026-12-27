@@ -6,6 +6,9 @@ use super::*;
 
 const CT_COMMENTS: &str = "application/vnd.openxmlformats-officedocument.presentationml.comments+xml";
 const CT_AUTHORS: &str = "application/vnd.openxmlformats-officedocument.presentationml.commentAuthors+xml";
+/// The extension of a comment that says which one it answers.
+const URI_THREADS: &str = "{C676402C-5697-4E1C-873F-D02D1690AC5C}";
+const NS_THREADS: &str = "http://schemas.microsoft.com/office/powerpoint/2012/main";
 /// Position units of a comment in a point (576 per inch).
 const UNITS: f32 = 8.;
 pub const MAX_COMMENTS: usize = 1000;
@@ -22,7 +25,7 @@ pub struct Comment {
     pub text: String,
     /// Place on the slide, in points.
     pub at: (f32, f32),
-    /// Of a conversation of newer programs: only these have answers and are resolved.
+    /// Of a conversation of newer programs: only these are resolved.
     pub newer: bool,
     /// It answers the last one before it that does not.
     pub reply: bool,
@@ -66,10 +69,15 @@ pub(crate) fn read(q: &mut Package, rels: &Relationships, pres_rels: &Relationsh
             Comment { author: a.map_or(String::new(), |a| cut(&a.1, MAX_AUTHOR)), initials: a.map_or(String::new(), |a| cut(&a.2, 20)), date: cut(c.attr(date).unwrap_or_default(), 40), ..Default::default() }
         };
         if !newer {
+            let roots = roots(&l);
+            let mut one = vec![];
             for (k, c) in l.all_items("cm").take(MAX_COMMENTS).enumerate() {
                 let pos = |k: &str| c.child("pos").and_then(|p| p.num::<f32>(k)).filter(|v| v.is_finite()).unwrap_or(0.) / UNITS;
-                v.push(Comment { text: c.child("text").map_or(String::new(), |t| cut(&t.text, MAX_COMMENT_TEXT)), at: (pos("x"), pos("y")), from: Some(k), ..of(c, "dt") });
+                one.push(Comment { reply: roots[k] != k, text: c.child("text").map_or(String::new(), |t| cut(&t.text, MAX_COMMENT_TEXT)), at: (pos("x"), pos("y")), from: Some(k), ..of(c, "dt") });
             }
+            // Each answer goes after the one it answers.
+            one.light_sort_by_key(|c| c.from.map(|k| (roots[k], c.reply, k)));
+            v.extend(one);
             continue;
         }
         for c in l.all_items("cm") {
@@ -87,6 +95,25 @@ pub(crate) fn read(q: &mut Package, rels: &Relationships, pres_rels: &Relationsh
         }
     }
     v
+}
+/// The comment that each one of a classic list answers, as PowerPoint 2013 says it, or itself.
+fn roots(l: &ooxml::xml::Node) -> Vec<usize> {
+    let name = |n: &ooxml::xml::Node| Some((n.attr("authorId")?.to_string(), n.attr("idx")?.to_string()));
+    let all: Vec<_> = l.all_items("cm").take(MAX_COMMENTS).collect();
+    let mut places = std::collections::HashMap::new();
+    for (k, c) in all.iter().enumerate() {
+        if let Some(n) = name(c) {
+            places.entry(n).or_insert(k);
+        }
+    }
+    let parent = |c: &ooxml::xml::Node| {
+        let info = c.child("extLst")?.all_items("ext").find_map(|e| e.child("threadingInfo"))?;
+        places.get(&name(info.child("parentCm")?)?).copied()
+    };
+    let up: Vec<usize> = all.iter().enumerate().map(|(k, c)| parent(c).unwrap_or(k)).collect();
+    // One that starts it answers nobody; what goes round in circles answers nobody either.
+    let top = |k: usize| std::iter::successors(Some(k), |k| Some(up[*k])).take(8).find(|k| up[*k] == *k).unwrap_or(k);
+    (0..up.len()).map(top).collect()
 }
 fn newer_text(c: &ooxml::xml::Node) -> String {
     let mut text = String::new();
@@ -239,6 +266,8 @@ impl Editor {
         let pp = a.root.namespace(P).unwrap_or_else(|| a.root.prefix().to_string());
         let name = |l: &str| if pp.is_empty() { l.to_string() } else { format!("{pp}:{l}") };
         let mut out = vec![];
+        // The one that the answers after it are for.
+        let mut first = (String::new(), String::new());
         for c in list {
             let mut e = match c.from.and_then(|k| old.get(k)) {
                 Some(e) => e.clone(),
@@ -267,9 +296,17 @@ impl Editor {
                             e.set_attr(k, &v);
                         }
                     }
+                    if c.reply && !first.0.is_empty() {
+                        let of = format!("<p15:threadingInfo xmlns:p15=\"{NS_THREADS}\"><p15:parentCm authorId=\"{}\" idx=\"{}\"/></p15:threadingInfo>", ooxml::tree::escape(&first.0), ooxml::tree::escape(&first.1));
+                        let list = a.from_text(&format!("<{0}><{1} uri=\"{URI_THREADS}\">{of}</{1}></{0}>", name("extLst"), name("ext")));
+                        e.children.push(Child::E(list));
+                    }
                     e
                 }
             };
+            if !c.reply {
+                first = (e.attr("authorId").unwrap_or_default(), e.attr("idx").unwrap_or_default());
+            }
             if let Some(p) = e.child_mut("pos") {
                 p.set_attr("x", &((c.at.0 * UNITS).round() as i64).to_string());
                 p.set_attr("y", &((c.at.1 * UNITS).round() as i64).to_string());
@@ -297,6 +334,38 @@ impl Editor {
 mod tests {
     use super::*;
 
+    /// Classic comments are answered as PowerPoint 2013 does it.
+    #[test]
+    fn answers_of_classic_comments() {
+        let mut e = Editor::blank();
+        e.add_comment(0, "Ana", "One", (72., 36.)).unwrap();
+        e.add_comment(0, "Ana", "Two", (0., 0.)).unwrap();
+        assert_eq!(e.reply_comment(0, 0, "Luis", "To one").unwrap(), 1);
+        assert_eq!(e.reply_comment(0, 1, "Ana", "To one again").unwrap(), 2);
+        assert!(e.resolve_comment(0, 0, true).is_err());
+        e.duplicate(0).unwrap();
+        let all = [("One", false), ("To one", true), ("To one again", true), ("Two", false)];
+        let of = |e: &mut Editor, i: usize| e.comments(i).iter().map(|c| (c.text.clone(), c.reply)).collect::<Vec<_>>();
+        let same = |v: Vec<(String, bool)>, to: &[(&str, bool)]| assert_eq!(v.iter().map(|c| (c.0.as_str(), c.1)).collect::<Vec<_>>(), to);
+        let mut r = Editor::new(e.bytes().unwrap()).unwrap();
+        for i in [0, 1] {
+            same(of(&mut e, i), &all);
+            same(of(&mut r, i), &all);
+        }
+        let x = String::from_utf8(r.q.part("ppt/comments/comment1.xml").unwrap()).unwrap();
+        assert_eq!(x.matches("<p15:parentCm authorId=\"0\" idx=\"1\"/>").count(), 2, "{x}");
+        // One more after opening it, and one less.
+        r.reply_comment(0, 3, "Luis", "To two").unwrap();
+        r.delete_comment(0, 0).unwrap();
+        let mut r = Editor::new(r.bytes().unwrap()).unwrap();
+        same(of(&mut r, 0), &[("Two", false), ("To two", true)]);
+        // Written in another order, answering an answer, themselves, each other or nobody.
+        let cm = |idx: u8, parent: u8| format!("<p:cm authorId=\"0\" idx=\"{idx}\"><p:pos x=\"0\" y=\"0\"/><p:text>{idx}</p:text><p:extLst><p:ext uri=\"u\"><p15:threadingInfo xmlns:p15=\"{NS_THREADS}\"><p15:parentCm authorId=\"0\" idx=\"{parent}\"/></p15:threadingInfo></p:ext></p:extLst></p:cm>");
+        let list = [(3, 2), (1, 9), (2, 1), (4, 4), (5, 6), (6, 5)].map(|(a, b)| cm(a, b)).concat();
+        r.q.set("ppt/comments/comment1.xml", format!("<p:cmLst xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">{list}</p:cmLst>").into_bytes());
+        r.comments_read.clear();
+        same(of(&mut r, 0), &[("1", false), ("3", true), ("2", true), ("4", false), ("5", false), ("6", false)]);
+    }
     #[test]
     fn add_change_and_save() {
         let mut e = Editor::blank();

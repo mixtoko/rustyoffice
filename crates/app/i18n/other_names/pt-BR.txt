@@ -253,6 +253,9 @@ Herr(SpecialChars)	emoji; emojis
 Impress(Drawing(Flip(true)))	espelhar; espelho
 Impress(Rotate(90))	girar 90 graus
 Impress(Extra(Obj(Protect)))	bloquear; travar a posição
+Impress(Extra(Obj(Deck(Zoom))))	zoom; miniatura do slide
+Impress(Extra(Obj(Deck(SummaryZoom))))	índice com miniaturas
+Impress(Extra(Obj(Deck(SectionZoom))))	miniatura da seção
 =draw
 Shared(ToDiagram)	converter em smartart
 Impress(Master(BackgroundMenu))	formatar plano de fundo; estilos de plano de fundo; cor de fundo; imagem de fundo; mudar o fundo; alterar plano de fundo
@@ -286,7 +289,7 @@ Impress(Extra(Obj(Curve(Combine(0)))))	unir formas; mesclar formas
 Impress(Extra(Obj(Curve(Combine(1)))))	subtrair formas; subtrair
 Impress(Drawing(Tool(MeasureTool)))	medir; medida
 Impress(Drawing(ShapesMenu))	cantos arredondados; arredondar cantos; estrela; coração; balão
-Impress(DeleteSlide)	excluir página; apagar página
+Impress(DeleteSlide)	excluir página; apagar página; excluir slide
 Impress(Extra(Obj(NewComment)))	nota; adicionar uma nota
 Impress(Drawing(Tool(AreaDialog)))	opacidade
 Impress(Drawing(DashMenu))	linha tracejada; linha pontilhada

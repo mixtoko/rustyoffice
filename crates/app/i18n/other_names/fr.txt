@@ -253,6 +253,10 @@ Herr(SpecialChars)	emoji; émojis
 Impress(Drawing(Flip(true)))	miroir; effet miroir
 Impress(Rotate(90))	pivoter de 90 degrés
 Impress(Extra(Obj(Protect)))	verrouiller; bloquer la position
+Impress(Extra(Obj(Object(Dropper(Fill)))))	prélever une couleur; copier la couleur; sélecteur de couleur
+Impress(Extra(Obj(Deck(Zoom))))	zoom; miniature de diapositive
+Impress(Extra(Obj(Deck(SummaryZoom))))	sommaire avec miniatures; zoom sommaire
+Impress(Extra(Obj(Deck(SectionZoom))))	miniature de section
 =draw
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	mise en forme de l'arrière-plan; styles d'arrière-plan; couleur de fond; image de fond; changer l'arrière-plan; changer le fond
@@ -286,7 +290,7 @@ Impress(Extra(Obj(Curve(Combine(0)))))	fusionner les formes; réunir des formes
 Impress(Extra(Obj(Curve(Combine(1)))))	soustraire des formes; soustraire
 Impress(Drawing(Tool(MeasureTool)))	mesurer; mesure; cote
 Impress(Drawing(ShapesMenu))	coins arrondis; arrondir les coins; étoile; cœur; bulle
-Impress(DeleteSlide)	supprimer la page; effacer la page
+Impress(DeleteSlide)	supprimer la page; effacer la page; supprimer la diapositive
 Impress(Extra(Obj(NewComment)))	note; ajouter une note
 Impress(Drawing(Tool(AreaDialog)))	opacité
 Impress(Drawing(DashMenu))	ligne en pointillés; tirets
@@ -316,3 +320,7 @@ Herr(SpecialChars)	emoji; émojis
 Impress(Drawing(Flip(true)))	miroir; effet miroir
 Impress(Rotate(90))	pivoter de 90 degrés
 Impress(Extra(Obj(Protect)))	verrouiller; bloquer la position
+Impress(Extra(Obj(Object(Dropper(Fill)))))	prélever une couleur; copier la couleur; sélecteur de couleur
+Impress(Extra(Obj(Deck(Extract))))	séparer des pages; récupérer des pages
+Impress(Extra(Obj(Deck(Split))))	diviser le document; séparer un pdf; fractionner un pdf
+Impress(Extra(Obj(Deck(TurnPage(true)))))	rotation des pages; tourner la page; faire pivoter les pages

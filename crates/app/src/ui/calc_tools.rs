@@ -28,6 +28,8 @@ pub(super) enum CalcAct {
     Cells(super::calc_cells::CellsOp),
     /// Many cells at once, and what the view shows: see `calc_more`.
     More(super::calc_more::More),
+    /// The button beside what was filled, and what it offers: see `fill_options`.
+    Filled(Option<::spreadsheet::fill::Filled>),
     /// Tracked changes: see `calc_changes`.
     Changes(super::calc_changes::Op),
 }
@@ -41,6 +43,10 @@ pub(super) struct CalcState {
     index: Option<((u64, usize, u32, u32, u64), ColumnIndex)>,
     /// Ctrl was held when the mouse was pressed: the fill handle copies instead of a series.
     pub press_ctrl: bool,
+    /// What the fill handle has just filled.
+    pub filled: Option<super::fill_options::Last>,
+    /// The document that a circular formula was explained in: the next ones only say so.
+    pub circular: Option<u64>,
     /// The press was with Ctrl on something already selected: if it is just a click, it no longer is.
     pub drop_place: bool,
     /// The mouse chooses objects, not cells.
@@ -91,6 +97,8 @@ impl App {
             CalcAct::Cells(a) => self.cells_op(a),
             CalcAct::More(a) => self.more_cells(a),
             CalcAct::Changes(o) => self.changes_op(o),
+            CalcAct::Filled(None) => self.filled_menu(),
+            CalcAct::Filled(Some(a)) => self.fill_again(a),
             CalcAct::ApplyStyle(_) | CalcAct::UpdateStyle | CalcAct::DeleteStyle => self.cell_style_act(a),
         }
     }
@@ -145,11 +153,13 @@ impl App {
     pub(super) fn fill_copy(&mut self, from: Range, to: Range) {
         let Some((sheet, ..)) = self.active() else { return };
         if from != to {
+            let was = self.about_to_fill(from, to, true);
             self.edit_apart(super::apart::size(&to), move |e, l| e.fill_copy(l, sheet, from, to), move |app, _| {
                 app.grow_columns(&[to]);
                 if let Some(v) = app.sheet_view() {
                     v.choose(to);
                 }
+                app.has_filled(was);
             });
         }
     }
@@ -268,6 +278,7 @@ impl App {
             Key::F9 if m.shift && !m.ctrl && !m.alt => self.trace(true),
             Key::F5 if m.shift && !m.ctrl && !m.alt => self.trace(false),
             Key::F9 if m.ctrl && m.shift => self.compute_all(),
+            Key::F9 if !m.shift && !m.ctrl && !m.alt && self.value_of_part() => {}
             Key::F9 => self.cells_op(super::calc_cells::CellsOp::Recalculate),
             _ if self.cell_list_key(k, m) || self.format_key(k, m) => {}
             _ => return false,

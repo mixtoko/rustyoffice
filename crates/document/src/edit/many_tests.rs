@@ -370,3 +370,120 @@ fn a_long_document_is_brought_up_to_date_at_once() {
     let n = [">1500<", ">9<", ">x<", ">0<", ">6<"].map(|t| xml.matches(t).count());
     assert_eq!(n, [1, 1, 0, 0, 2]);
 }
+const FLOAT: &str = "<w:r><w:drawing><wp:anchor behindDoc=\"0\"><wp:extent cx=\"9\" cy=\"9\"/><wp:docPr id=\"7\" name=\"n\"/><a:graphic><a:graphicData uri=\"u\"/></a:graphic></wp:anchor></w:drawing></w:r>";
+fn t(s: &str) -> String {
+    format!("<w:r><w:t xml:space=\"preserve\">{s}</w:t></w:r>")
+}
+/// The text of the first paragraph as it is when its changes are accepted.
+fn accepted(e: &mut Editor) -> String {
+    let at = TextPos { p: e.ids[0], i: 0 };
+    let mut e = editor_with(xml(e).split_once("<w:body>").unwrap().1.split_once("<w:sectPr").unwrap().0);
+    let at = TextPos { p: e.ids[0], ..at };
+    e.resolve_all_changes((at, at), true).unwrap();
+    e.logical(e.ids[0])
+}
+/// Words with something floating among their letters are replaced all at once in each paragraph.
+#[test]
+fn words_with_something_floating_are_replaced_at_once() {
+    for (tracks, new, apart) in [(false, "hogar", false), (true, "hogar", false), (false, "", false), (true, "", false), (false, "hogar", true), (false, "", true), (true, "hogar", true)] {
+        let make = |n: usize| {
+            let one = if apart { format!("{}{FLOAT}{}{}", t("ca"), t("sa"), t(" ")) } else { format!("{}{FLOAT}{}", t("ca"), t("sa ")) };
+            let mut e = of(&format!("<w:p>{}</w:p>", one.repeat(n)));
+            e.doc.track_changes = tracks;
+            let s = whole(&e);
+            let w = walks(|| assert_eq!(e.replace("casa", new, None, s).unwrap().0, n));
+            assert_eq!(accepted(&mut e), format!("{new}\u{1} ").repeat(n), "{tracks} {new} {apart}");
+            e.undo(false).unwrap();
+            assert_eq!(e.logical(e.ids[0]), "ca\u{1}sa ".repeat(n), "in one step");
+            w
+        };
+        let (a, b) = (make(40), make(160));
+        assert!(b < 6 * a, "{tracks} {new:?} {apart}: {a} {b}");
+    }
+}
+/// What is new is not looked at again, not even together with what floats next to it.
+#[test]
+fn what_replaces_is_not_replaced_again() {
+    for tracks in [false, true] {
+        // Two floating in a word, a word of a single piece, and one struck out.
+        for (body, from, to, n, now) in [
+            (format!("{}{FLOAT}{}", t("xa"), t("b a")), "a", "ab", 2, "xab\u{1}b ab"),
+            (format!("{}{FLOAT}{}", t("a"), t("b")), "b", "ab", 1, "a\u{1}ab"),
+            (format!("{}{FLOAT}{}", t("ab"), t("b")), "ab", "a", 1, "a\u{1}b"),
+            // Of two words, the first one is only one with what is new.
+            (format!("{}{FLOAT}{}{FLOAT}{}", t("ab"), t("b a"), t("b")), "ab", "a", 2, "a\u{1}b a\u{1}"),
+            (format!("{}{FLOAT}{}", t("ca"), t("sa casa")), "casa", "casas", 2, "casas\u{1} casas"),
+            (format!("{}{FLOAT}{}{FLOAT}{FLOAT}{}", t("mi c"), t("as"), t("a y")), "casa", "hogar", 1, "mi hogar\u{1}\u{1}\u{1} y"),
+            (format!("{}{FLOAT}{}", t("mi"), t(" casa")), "mi casa", "tu", 0, "mi\u{1} casa"),
+        ] {
+            let mut e = of(&format!("<w:p>{body}</w:p>"));
+            e.doc.track_changes = tracks;
+            let s = whole(&e);
+            let (k, s) = e.replace(from, to, None, s).unwrap();
+            assert_eq!((k, accepted(&mut e).as_str()), (n, now), "{tracks} {body}");
+            assert_eq!(s.1.i, e.len(s.1.p), "{tracks} {body}");
+        }
+        // A part that is left without anything is not a paragraph without anything.
+        let mut e = of(&format!("<w:p><w:pPr><w:keepNext/></w:pPr>{}{}{}</w:p>", "<w:r><w:rPr><w:b/></w:rPr><w:t>a</w:t></w:r>".repeat(70), t(" "), t("b").repeat(90)));
+        e.doc.track_changes = tracks;
+        let s = whole(&e);
+        e.search.regex = true;
+        assert_eq!(e.replace("[ab]+", "", None, s).unwrap().0, 2);
+        assert!(tracks || !xml(&e).contains("<w:b/>"), "{}", xml(&e));
+        // Past a drop cap, too.
+        let mut e = of(&format!("<w:p><w:pPr><w:keepNext/><w:framePr w:dropCap=\"drop\" w:lines=\"3\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/></w:pPr>{}</w:p><w:p>{}{FLOAT}{}</w:p>", t("E"), t("l ca"), t("sa y casa")));
+        e.doc.track_changes = tracks;
+        let s = whole(&e);
+        assert_eq!(e.replace("casa", "hogar", None, s).unwrap().0, 2, "{tracks}");
+        if !tracks {
+            assert_eq!(e.logical(e.ids[1]), "l hogar\u{1} y hogar");
+        }
+    }
+}
+/// The same file as doing each one on its own, also with the changes tracked and those of somebody else.
+#[test]
+fn words_with_something_floating_are_left_as_one_by_one() {
+    let mut d = Dice(23);
+    let mut some = 0;
+    for k in 0..300 {
+        let mut body = String::new();
+        for _ in 0..60 {
+            body += &match d.n(7) {
+                0 => FLOAT.to_string(),
+                1 => format!("<w:ins w:id=\"{}\" w:author=\"Z\">{}</w:ins>", d.n(900), t("ab")),
+                2 => t("b "),
+                3 => t("a"),
+                4 => t("aba b"),
+                5 => t(" "),
+                _ => t("ab"),
+            };
+        }
+        let (from, to) = [("ab", "xy"), ("ab", ""), ("aba", "a"), ("ba", " b ")][k % 4];
+        let make = |alone: bool| {
+            many::ALONE.set(alone);
+            let mut e = of(&format!("<w:p>{body}</w:p>"));
+            e.doc.track_changes = k % 3 > 0;
+            let s = whole(&e);
+            let r = e.replace(from, to, None, s).map(|x| x.0);
+            many::ALONE.set(false);
+            (r, undated(&e))
+        };
+        let (a, b) = (make(false), make(true));
+        some += a.0.clone().unwrap();
+        assert_eq!(a, b, "{from:?} {to:?} {} {body}", k % 3 > 0);
+    }
+    assert!(some > 1000, "{some}");
+}
+#[test]
+#[ignore = "only to measure"]
+fn how_long_it_takes() {
+    for tracks in [false, true] {
+        for n in std::env::var("MANY").unwrap_or("250 1000 4000".into()).split(' ').map(|n| n.parse::<usize>().unwrap()) {
+            let mut e = of(&format!("<w:p>{}</w:p>", format!("{}{FLOAT}{}", t("ca"), t("sa ")).repeat(n)));
+            e.doc.track_changes = tracks;
+            let (s, at) = (whole(&e), std::time::Instant::now());
+            let k = e.replace("casa", "hogar", None, s).unwrap().0;
+            println!("tracks {tracks}, {n}: {k} in {:?}", at.elapsed());
+        }
+    }
+}

@@ -482,6 +482,8 @@ impl App {
             I(Icon, bool, Action),
             T(&'static str, bool, Action),
             L(String, f32, Action),
+            /// The last colour, and an arrow for another: the filling or that of the letters.
+            C(bool),
             Separator,
         }
         use B::*;
@@ -502,8 +504,8 @@ impl App {
             T("N", e.bold, Action::Bold),
             T("K", e.italic, Action::Italic),
             T("S", e.underline, Action::Underline),
-            I(Icon::Char(e.color), false, Action::MenuColor(false)),
-            I(Icon::Fill(None), false, Action::MenuColor(true)),
+            C(false),
+            C(true),
             T("x²", e.position != 0, Action::Letters(letters::Op::Menu)),
             L("Contorno".into(), 86., p(Op::OutlineMenu)),
             Separator,
@@ -539,6 +541,7 @@ impl App {
             .iter()
             .map(|b| match b {
                 I(..) => 29.,
+                C(_) => picker::COLOR_BUTTON,
                 T(s, _, a) => (self.width(super::super::bar::format_letter(s, *a), SIZE, false) + 14.).max(26.) + 1.,
                 L(_, w, _) => w + 2.,
                 Separator => 7.,
@@ -549,6 +552,7 @@ impl App {
             .map(|b| match b {
                 I(_, on, a) | T(_, on, a) => Some((*a, *on)),
                 L(_, _, a) => Some((*a, false)),
+                C(fill) => Some((Action::MenuColor(*fill), false)),
                 Separator => None,
             })
             .collect();
@@ -560,6 +564,11 @@ impl App {
                 Separator => {
                     o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: height - 16., color: t.line });
                     x += 7.;
+                    continue;
+                }
+                C(fill) => {
+                    self.color_button(o, x, fill, t);
+                    x += picker::COLOR_BUTTON;
                     continue;
                 }
                 I(i, active, a) => {

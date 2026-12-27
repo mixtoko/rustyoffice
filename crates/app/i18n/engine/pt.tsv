@@ -586,6 +586,7 @@ formato de número no reconocido	formato de número desconhecido
 no se pudieron leer todos los textos	não foi possível ler todos os textos
 hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	folha demasiado grande: mostrada incompleta. Para a ter inteira, divida-a em vários ficheiros com o programa que a criou
 hoja dañada, se muestra lo que se pudo leer ({})	folha danificada, mostra-se o que foi possível ler ({})
+{} fórmulas que dependen de sí mismas: muestran 0	{} fórmulas que dependem de si mesmas: mostram 0
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmulas sem resultado guardado, calculadas ao abrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sem resultado guardado: mostra-se a fórmula
 Imagen dañada	Imagem danificada
@@ -1383,7 +1384,6 @@ Esa celda ya tiene un comentario	Essa célula já tem um comentário
 Escribe algo en el comentario	Escreva algo no comentário
 Ese comentario ya tiene demasiadas respuestas	Esse comentário já tem demasiadas respostas
 las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	as respostas aos comentários são guardadas como comentários separados, um a seguir ao outro
-los comentarios de esta diapositiva no admiten respuestas	os comentários deste diapositivo não admitem respostas
 ese comentario no se puede resolver	esse comentário não pode ser resolvido
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	esse comentário pertence a um objeto ou texto do diapositivo: não pode ser movido
 alguna imagen recortada que rellena una forma se ve entera	alguma imagem recortada que preenche uma forma vê-se inteira
@@ -1444,3 +1444,7 @@ esa celda no se puede dividir en más filas de las que tiene combinadas	essa cé
 esa celda es demasiado estrecha para tantas columnas	essa célula é demasiado estreita para tantas colunas
 la página tiene más de lo que cabe en la hoja: falta una parte	a página tem mais do que cabe na folha: falta uma parte
 algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	algumas formatações dos parágrafos, das tabelas e das letras não são guardadas: avanços, espaços, limites, medidas ou efeitos
+los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven	os zooms são guardados como imagens com ligação: na apresentação não se aproximam nem voltam
+Zoom de resumen	Zoom de resumo
+Zoom de sección	Zoom de secção
+Dentro del archivo había otros que este programa no conoce, y no se han conservado.	Dentro do ficheiro havia outros que este programa não conhece e que não foram conservados.

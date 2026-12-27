@@ -124,6 +124,8 @@ impl Editor {
             // But not into the result of a field that ends there: it is lost when it is worked out again.
             // Nor into a link: what follows it is not of it.
             let left = left.filter(|_| !matches!(border(p, f, i), Some((_, Cut::After))) && !leaves_link(p, f, i));
+            // Nor into a comment that ends there.
+            let left = left.filter(|(a, x)| i < a + x.len || comment_after(p, x.id).is_none());
             if let Some((a, x)) = left {
                 if rev_of(p, x.id).is_some_and(|r| r.is("ins") && self.is_own(r)) && alternate(p, x.id).is_none() {
                     if let Some(t) = p.find_mut(x.id) {
@@ -207,7 +209,15 @@ impl Editor {
         let leaves = !inside && edge.is_none() && leaves_link(p, f, i);
         // Its first letter is there, and not a field struck out that takes no room any more.
         let left = if inside { runs(f).find(|(a, x)| x.id != 0 && i > *a && i == a + x.len).and_then(|(_, x)| path(p, x.id)) } else { None };
-        let Some((mut c, mut m)) = left.map(|c| (c, Cut::After)).or(edge).or_else(|| point(p, f, i)) else {
+        // After a comment that ends there, and not in it.
+        let past = |(c, m): (Vec<usize>, Cut)| match m {
+            Cut::After if !inside => match after_comment(p, &c[..c.len().saturating_sub(1)]) {
+                Some(c) => (c, m),
+                None => (c, m),
+            },
+            _ => (c, m),
+        };
+        let Some((mut c, mut m)) = left.map(|c| (c, Cut::After)).or(edge).or_else(|| point(p, f, i)).map(past) else {
             let k = if i == 0 && !f.is_empty() { after_ppr(p) } else { p.children.len() };
             p.children.insert(k, Child::E(fresh));
             return i;

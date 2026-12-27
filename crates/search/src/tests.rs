@@ -240,3 +240,21 @@ fn whether_it_goes_over_the_end_of_a_paragraph() {
     assert!(p("^$", true).blank() && p("^\\s*$", true).blank() && !p("^a$", true).blank());
     assert!(p("^\\s*$", true).fits("  ") && p("^\\s*$", true).fits("") && !p("^\\s*$", true).fits(" a"));
 }
+
+#[test]
+fn what_replaces_keeps_the_capitals_of_what_was_found() {
+    let done = |what: &str, by: &str, t: &str, caps: bool| Pattern::new(what, Options { caps, ..Default::default() }).unwrap().replace(t, by).0;
+    assert_eq!(done("casa", "piso", "casa Casa CASA cASA", false), "piso Piso PISO piso");
+    assert_eq!(done("casa", "ático", "Casa CASA", false), "Ático ÁTICO");
+    assert_eq!(done("casa", "piso", "casa Casa", true), "piso Casa");
+    // As it was typed, it is replaced as it was typed.
+    assert_eq!(done("IBM", "Microsoft", "IBM", false), "Microsoft");
+    assert_eq!(done("Casa", "piso", "Casa", false), "piso");
+    // Only its capitals are being changed.
+    assert_eq!(done("javascript", "JavaScript", "JAVASCRIPT Javascript", false), "JavaScript JavaScript");
+    assert_eq!(done("a", "un", "A la A", false), "Un lun Un");
+    assert_eq!(done("casa", "", "CASA", false), "");
+    let p = Pattern::new("casa", Options::default()).unwrap();
+    assert_eq!(p.substitute("la Casa", (3, 7), "piso"), "Piso");
+    assert_eq!(p.as_written().replace("la Casa", "piso").0, "la piso");
+}

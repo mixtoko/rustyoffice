@@ -837,7 +837,7 @@ Una cara	Alde bakarra
 Imágenes	Irudiak
 Márgenes anchos (5 cm a los lados)	Marjina zabalak (5 cm alboetan)
 Márgenes estrechos (1,27 cm)	Marjina estuak (1,27 cm)
-Márgenes normales (2,5 cm)	Marjina normalak (2,5 cm)
+Márgenes normales	Marjina normalak
 Abierto en el visor de PDF: imprime desde ahí{}	PDF ikustailean ireki da: inprimatu handik{}
 Espera a que termine el PDF anterior	Itxaron aurreko PDFa amaitu arte
 Exportado a {}{}	Hona esportatu da: {}{}
@@ -5759,7 +5759,15 @@ Borrar las reglas de la hoja	Garbitu orriaren arauak
 Administrar reglas…	Kudeatu arauak…
 Ahí no hay reglas de formato condicional	Hor ez dago baldintzapeko formatuaren araurik
 Formato automático…	Formatu automatikoa…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Diapositibetako bideoen lehen irudia ateratzen da, geldirik eta soinurik gabe.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	Diapositibetako bideoak mugitzen dira, minutu erdiz gehienez.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	Diapositibetako bideoak eta soinuak barruan doaz. Klik baten zain daudenak beren diapositibaren amaieran hasten dira.
+el sistema no sabe descomprimirlo	sistemak ez daki deskonprimatzen
+falta GStreamer, que es lo que lee los vídeos	GStreamer falta da, bideoak irakurtzen dituena
+hay demasiados a la vez	gehiegi daude aldi berean
+su archivo no se puede leer	ezin da haren fitxategia irakurri
+su descodificador no responde	haren deskodetzaileak ez du erantzuten
+«{}», de la diapositiva {}, no se mueve: {}	«{}», {}. diapositibakoa, ez da mugitzen: {}
+«{}», de la diapositiva {}, no se oye: {}	«{}», {}. diapositibakoa, ez da entzuten: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	Fitxategia ez da osorik sartzen orri batean: hemen zati bat bakarrik ikusten da
 Seguir en otras hojas	Jarraitu beste orri batzuetan
 Quedarse con lo que cabe	Sartzen dena bakarrik gorde
@@ -6256,3 +6264,64 @@ Ajustar los espacios al cortar, pegar o arrastrar palabras	Doitu zuriuneak hitza
 No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Ez dago titulurik, epigraferik, oharrik, zenbakitutako paragraforik edo laster-markarik erreferentzia egiteko
 Recortar en %…	Moztu %-tan…
 Falta la dirección del enlace	Estekaren helbidea falta da
+Cuentagotas para el relleno	Tanta-kontagailua betegarrirako
+Cuentagotas para la letra	Tanta-kontagailua testurako
+Cuentagotas para el contorno	Tanta-kontagailua ingeradarako
+Extraer páginas…	Atera orriak…
+Extraer páginas	Atera orriak
+Dividir en varios PDF…	Zatitu hainbat PDFtan…
+Dividir en varios PDF	Zatitu hainbat PDFtan
+Dividir en PDF	Zatitu PDFtan
+Girar la página a la derecha	Biratu orria eskuinera
+Girar la página a la izquierda	Biratu orria ezkerrera
+Esto se hace en las páginas de un dibujo	Hau marrazki baten orrietan egiten da
+Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Orria biratu da. Taulak eta diagramak ezin dira biratu: zutik geratu dira
+Escribe números de página, como 1-3, 5	Idatzi orri-zenbakiak, adibidez 1-3, 5
+Escribe cuántas páginas lleva cada archivo	Idatzi zenbat orri dituen fitxategi bakoitzak
+Salen demasiados archivos: como mucho, {}	Fitxategi gehiegi: gehienez {}
+Los PDF quedarán sin contraseña	PDFak pasahitzik gabe geratuko dira
+Este dibujo se queda con todas.	Marrazki honek denak gordetzen ditu.
+Elegir la carpeta…	Aukeratu karpeta…
+Cada cierto número de páginas	Orri kopuru bakoitzeko
+Por cada grupo de páginas	Orri-talde bakoitzeko
+Páginas en cada uno	Orriak bakoitzean
+Sale 1 archivo	Fitxategi 1 aterako da
+Salen {} archivos	{} fitxategi aterako dira
+Grupos	Taldeak
+de {}	{} guztira
+Van a	Nora
+Un PDF nuevo	PDF berri bat
+Otro dibujo	Beste marrazki bat
+Ampliar la selección a toda la lista	Hedatu hautapena zerrenda osora
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Zentsuratzeko markatutako guneak daude: esportatu aurretik PDF zentsuratu bat, eta atera orriak hortik
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Orriren bat ezin da PDFra pasa: ez da ezer egin
+PDF: {}. Guardados: {} de {}, en {}	PDF: {}. Gordeta: {} / {}, hemen: {}
+Zoom de diapositiva…	Diapositiba-zooma…
+Zoom de diapositiva	Diapositiba-zooma
+Actualizar las imágenes de los zooms	Eguneratu zoomen irudiak
+Hace falta otra diapositiva a la que ir	Beste diapositiba bat behar da hara joateko
+No hay ningún zoom que actualizar	Ez dago eguneratzeko zoomik
+Zooms actualizados: {}	Eguneratutako zoomak: {}
+Volver aquí después de cada una	Itzuli hona bakoitzaren ondoren
+Elige otra: el zoom va en esta diapositiva	Aukeratu beste bat: zooma diapositiba honetan doa
+Son demasiadas: como mucho, {}	Gehiegi dira: gehienez {}
+Barra de formato al elegir texto con el ratón	Formatu-barra testua saguarekin hautatzean
+No hay ninguna sección: haz una con Diapositiva > Sección, o pon un zoom de resumen, que las hace	Ez dago atalik: egin bat Diapositiba > Atala erabiliz, edo jarri laburpen-zoom bat, atalak egiten dituena
+Se hace una diapositiva con ellas. Cada una empieza una sección	Diapositiba bat egiten da haiekin. Bakoitzak atal bat hasten du
+Sección de resumen	Laburpen-atala
+Sección {}	{}. atala
+Zoom de resumen	Laburpen-zooma
+Zoom de sección	Atal-zooma
+Zoom de resumen…	Laburpen-zooma…
+Zoom de sección…	Atal-zooma…
+Copiar las celdas	Kopiatu gelaxkak
+Rellenar como serie	Bete serie gisa
+Rellenar solo el formato	Bete formatua soilik
+Rellenar sin el formato	Bete formaturik gabe
+Opciones de relleno	Betetzeko aukerak
+No existe la función {}: mira cómo está escrita	Ez dago {} funtziorik: begiratu nola idatzita dagoen
+Lo elegido no se puede calcular: elige una parte entera de la fórmula	Hautatutakoa ezin da kalkulatu: hautatu formularen zati oso bat
+Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella. Si es a propósito, marca «Repetir las referencias circulares» en las opciones de cálculo.	Aldatu formula, bere gelaxka edo haren mende dagoen beste bat irakur ez dezan. Nahita bada, markatu «Iteratu erreferentzia zirkularrak» kalkulu-aukeretan.
+Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	«Hizkuntzak eta hiztegiak» atalean instalatzen diren LibreOffice-ren hiztegiek beren hizkuntzako sinonimoak ere badakartzate.
+Más sinónimos…	Sinonimo gehiago…
+No existe la carpeta {}	{} karpeta ez da existitzen

@@ -68,6 +68,18 @@ pub fn word_at(t: &str, i: usize) -> (usize, usize) {
     };
     if back { (begin(t, i), i) } else { (if last == next && next != Some(Class::Object) { begin(t, i) } else { i }, end(t, i)) }
 }
+/// The word that a place is in the middle of, and not at one of its ends: what a format asked for with
+/// nothing selected is for. In the scripts that do not separate words there is no telling which.
+pub fn inside_word(t: &str, i: usize) -> Option<(usize, usize)> {
+    let i = crate::text_edit::whole(t, i);
+    let (a, b) = word_at(t, i);
+    let letter = at(t, a).is_some_and(|c| class(t, a, c) == Class::Letter);
+    (letter && a < i && i < b && !t[a..b].contains(unseparated)).then_some((a, b))
+}
+/// Whether `c` is of a script written without spaces between its words.
+pub fn unseparated(c: char) -> bool {
+    matches!(c as u32, 0xE00..=0xEFF | 0x1000..=0x109F | 0x1780..=0x17FF | 0x3040..=0x30FF | 0x3400..=0x9FFF | 0x20000..=0x3FFFF)
+}
 /// Where the next word begins, or this one, going back. Some signs together are as a word.
 pub fn next_word(t: &str, i: usize, d: i32) -> usize {
     let mut i = crate::text_edit::whole(t, i);

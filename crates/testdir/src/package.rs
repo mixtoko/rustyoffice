@@ -477,6 +477,8 @@ fn ooxml(v: &[(String, Vec<u8>)], bad: &mut Vec<String>) {
     for (n, _) in v.iter().filter(|p| p.0 != "[Content_Types].xml" && !p.0.ends_with('/')) {
         match type_of(n) {
             None => bad.push(format!("{n}: no content type")),
+            // An entry with the part and without what it holds.
+            Some(t) if t.trim().is_empty() => bad.push(format!("{n}: its content type is empty")),
             // The general type says nothing: the part is there and nobody knows what it is.
             Some(t) if t == "application/xml" && !n.starts_with("customXml/") => bad.push(format!("{n}: its content type is just XML")),
             _ => {}
@@ -697,6 +699,9 @@ mod tests {
         let rels = "<Relationships><Relationships><Relationship Id=\"r1\" Type=\"t\" Target=\"a.xml\"/></Relationships></Relationships>";
         let v = problems(&zipped(&[("[Content_Types].xml", types), ("_rels/.rels", rels), ("a.xml", "<a/>")]));
         assert!(v.len() == 1 && v[0].contains("inside another"), "{v:?}");
+        let untyped = types.replace("ContentType=\"t\"", "ContencType=\"t\"");
+        let v = problems(&zipped(&[("[Content_Types].xml", &untyped), ("_rels/.rels", "<R><Relationship Id=\"r1\" Type=\"t\" Target=\"a.xml\"/></R>"), ("a.xml", "<a/>")]));
+        assert!(v.len() == 1 && v[0].contains("is empty"), "{v:?}");
         // The data of a SmartArt: its own relationships, and that of its drawing in who shows it.
         let art = |data: &str| problems(&zipped(&[("[Content_Types].xml", types), ("_rels/.rels", "<R><Relationship Id=\"r1\" Type=\"t\" Target=\"a.xml\"/></R>"), ("a.xml", "<a/>"), ("d/_rels/data2.xml.rels", "<R/>"), ("d/data2.xml", data), ("_rels/a.xml.rels", "<R><Relationship Id=\"r5\" Type=\"t/diagramData\" Target=\"d/data2.xml\"/></R>")])).into_iter().filter(|p| p.contains("relationship")).collect::<Vec<_>>();
         assert_eq!(art("<d><dataModelExt relId=\"r5\"/></d>"), Vec::<String>::new());

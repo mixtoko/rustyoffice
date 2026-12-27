@@ -243,3 +243,10 @@ fn only_its_first_frame() {
     assert_eq!(said(&still, &[], 100), [Said::Frame { w: 4, h: 2, at: 0 }]);
     assert_eq!(said(&Options { file: "nothing".into(), ..still }, &[], 100), [Said::Unknown]);
 }
+/// Pixels that are not square: the picture is as wide, or as high, as it is seen.
+#[test]
+fn a_size_with_square_pixels() {
+    for (own, pixel, seen) in [((360, 288), (64, 45), (512, 288)), ((720, 480), (8, 9), (720, 540)), ((640, 360), (1, 1), (640, 360)), ((4, 2), (0, 0), (4, 2)), ((4000, 2), (u32::MAX, 1), (1 << 15, 2))] {
+        assert_eq!(square(own, pixel), seen);
+    }
+}

@@ -171,6 +171,43 @@ pub fn evaluate(l: &Workbook, sheet: usize, cell: (u32, u32), formula: &str) -> 
     Ok(value_text(&v))
 }
 
+/// The most values that a part of a formula is changed for.
+const MAX_VALUES: usize = 1000;
+/// The value of a part of a formula, as it is written in one: a text with its quotation marks and
+/// several values between braces. `cell` is where the formula is.
+pub fn literal(l: &Workbook, sheet: usize, cell: (u32, u32), part: &str) -> Result<String, String> {
+    let t = part.trim().trim_start_matches('=');
+    let h = l.sheets.get(sheet).ok_or_else(String::new)?;
+    let near = l.typed(t, &mut |_| Err(String::new()))?;
+    let file = functions::from_local_with(near.as_deref().unwrap_or(t), &|n| l.defined(n))?;
+    if Range::read(&file).is_some_and(|r| (r.f1 - r.f0 + 1) as usize * (r.c1 - r.c0 + 1) as usize > MAX_VALUES) {
+        return Err("Son demasiadas celdas de una vez".into());
+    }
+    let e = crate::parse::compile_cell(&file).ok_or_else(String::new)?;
+    let ctx = Ctx::new(l, h, cell, cell);
+    // All the cells of a range, and not the one in this row.
+    ctx.is_array.set(true);
+    let (rows, columns, v) = ctx.compute_spill(&e).ok_or_else(String::new)?;
+    if v.len() > MAX_VALUES || rows * columns != v.len() {
+        return Err("Son demasiadas celdas de una vez".into());
+    }
+    let one = |v: &Value| match v {
+        Value::Num(n) => {
+            let n: f64 = format!("{n:.14e}").parse().unwrap_or(*n);
+            if n == 0. || (1e-5..1e15).contains(&n.abs()) { format!("{n}") } else { format!("{n:E}") }
+        }
+        Value::Txt(t) => format!("\"{}\"", t.replace('"', "\"\"")),
+        Value::Log(b) => if *b { "TRUE" } else { "FALSE" }.to_string(),
+        Value::Error(e) => crate::error_name(*e as usize).unwrap_or("#N/A").to_string(),
+        Value::Empty => "0".into(),
+    };
+    let r = if let [x] = &v[..] { one(x) } else { format!("{{{}}}", v.chunks(columns).map(|f| f.iter().map(one).collect::<Vec<_>>().join(",")).collect::<Vec<_>>().join(";")) };
+    if r.len() > MAX_FORMULA {
+        return Err("Son demasiadas celdas de una vez".into());
+    }
+    Ok(functions::to_local(&r))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -243,6 +280,18 @@ mod tests {
         });
     }
 
+    #[test]
+    fn a_part_of_a_formula_as_its_value() {
+        with_regional(Regional::EsEs, || {
+            let l = book();
+            let v = |t: &str| literal(&l, 0, (5, 5), t).unwrap_or_else(|e| panic!("{t}: {e}"));
+            assert_eq!([v("A1+A2"), v("SUMA(A1:A3)/4"), v("B1&\"x\""), v("A1=1"), v("1/0"), v("C9"), v("0,1+0,2"), v("-A3")], ["3", "1,5", "\"holax\"", "VERDADERO", "#¡DIV/0!", "0", "0,3", "-3"]);
+            // Of a whole column, as far as there is something.
+            assert_eq!(v("A:A"), "{1;2;3}");
+            assert_eq!([v("A1:A3"), v("A1:B1"), v("A1:A2*1,5")], ["{1;2;3}", "{1\\\"hola\"}", "{1,5;3}"]);
+            assert!(literal(&l, 0, (5, 5), "SUMA(").is_err() && literal(&l, 0, (5, 5), "NADA(1)").is_err());
+        });
+    }
     #[test]
     fn evaluates_without_writing() {
         with_regional(Regional::EsEs, || {

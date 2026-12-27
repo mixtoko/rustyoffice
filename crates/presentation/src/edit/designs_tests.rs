@@ -421,3 +421,40 @@ fn copies_that_do_not_fit() {
         assert_eq!(names(&mut e), before);
     }
 }
+/// "Here" is the design of the slide before, though another one has just come; and a title with
+/// text is not taken for the heading of a section, that has the same places.
+#[test]
+fn the_design_here_is_that_of_the_slide_before() {
+    let mut e = Editor::blank();
+    e.import_slides(&mut other(), &[2], 1, true).unwrap();
+    e.import_slides(&mut other(), &[2], 1, false).unwrap();
+    let v: Vec<usize> = (0..3).map(|i| e.layout_of(i).unwrap()).collect();
+    let master = |i: usize| e.layouts[v[i]].master.clone();
+    assert_eq!(master(1), master(0));
+    assert_ne!(master(2), master(0));
+    let mut l = e.layouts[1].clone();
+    assert_eq!((l.kind.as_str(), e.layouts[2].kind.as_str()), ("obj", "secHead"));
+    l.name = "Inhalt".into();
+    l.bookmarks[1].0 = "body".into();
+    for kind in ["obj", "tx", "", "cust"] {
+        l.kind = kind.into();
+        assert_eq!(e.similar_layout(Some(&l), &|_| true), Some(1), "{kind}");
+    }
+    l.kind = "secHead".into();
+    assert_eq!(e.similar_layout(Some(&l), &|_| true), Some(2));
+}
+/// The columns of a table change with it on a page of another size.
+#[test]
+fn a_table_fits_the_page_it_goes_to() {
+    let mut o = Editor::blank();
+    let (w, h) = o.sizes();
+    o.poner_tamano(w / 2., h / 2.).unwrap();
+    let id = o.insert_table(0, 2, 3).unwrap();
+    let widths = |e: &mut Editor, i: usize| -> Vec<f32> { e.draw(i, &mut Fonts::default()).unwrap().1.iter().flat_map(|f| f.cells.iter().map(|c| c.bbox[2])).collect() };
+    let before = widths(&mut o, 0);
+    assert!(before.len() == 6 && id > 0);
+    let mut e = Editor::blank();
+    e.import_slides(&mut o, &[0], 1, false).unwrap();
+    let after = widths(&mut e, 1);
+    assert!(before.iter().zip(&after).all(|(a, b)| (a * 2. - b).abs() < 0.5), "{before:?} {after:?}");
+}

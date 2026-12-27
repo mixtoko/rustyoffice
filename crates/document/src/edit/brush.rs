@@ -119,7 +119,7 @@ impl Editor {
         };
         let all = (TextPos { i: 0, ..a }, TextPos { i: self.len(b.p), ..b });
         self.step(sel, false, |e| {
-            e.each_format(all, &mut |e, k| {
+            e.each_format(all, &mut |e, k, _| {
                 // The language belongs to the text, and a mark of the paragraph is not format.
                 k.children.retain(|h| matches!(h, Child::E(x) if matches!(x.local(), "lang" | "rtl" | "cs" | "ins" | "del" | "moveFrom" | "moveTo" | "rPrChange")));
                 for x in rpr.iter().flat_map(|r| r.elems()) {

@@ -319,7 +319,10 @@ fn cells_are_aligned_from_the_ribbon() {
     let mut b = doc("");
     b.app.edit_word(|e, s| e.insert_table(s, 2, 2));
     b.paint();
+    let on = |b: &mut Bench| [0, 1, 2].map(|k| b.app.menus_state(Action::WriterLayout(Am::Cells(1, k)), &mut None).0 == Some(true));
+    assert_eq!(on(&mut b), [true, false, false]);
     b.app.make(Action::WriterLayout(Am::Cells(1, 1)));
+    assert_eq!(on(&mut b), [false, true, false], "the button is seen pressed");
     let x = b.app.tabs[0].bytes().unwrap();
     let mut q = ooxml::Package::from_bytes(x).unwrap();
     let n = q.xml("word/document.xml").unwrap();

@@ -450,8 +450,11 @@ impl App {
         });
     }
     pub fn new_drawing(&mut self) {
+        self.new_drawing_with(Editor::blank_drawing());
+    }
+    pub(super) fn new_drawing_with(&mut self, e: Editor) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Dibujo {}", n))).unwrap_or(1);
-        let mut v = SlidesView::fresh(Editor::blank_drawing());
+        let mut v = SlidesView::fresh(e);
         v.set_drawing(Some(Box::default()));
         self.add_tab(trf!("Dibujo {}", n), View::Slides(Box::new(v)));
     }
@@ -783,7 +786,7 @@ impl App {
             if let Some(i) = v.thumb_at(x, y) {
                 let _ = v.go_to(i);
                 v.panel_focus = true;
-                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide)), op("Insertar páginas de un archivo…", "", deck::deck(deck::DeckCmd::Pages)), rule(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu)))]);
+                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide)), op("Insertar páginas de un archivo…", "", deck::deck(deck::DeckCmd::Pages)), op("Extraer páginas…", "", deck::deck(deck::DeckCmd::Extract)), op("Girar la página a la derecha", "", deck::deck(deck::DeckCmd::TurnPage(true))), op("Girar la página a la izquierda", "", deck::deck(deck::DeckCmd::TurnPage(false))), rule(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu)))]);
                 o.splice(3..3, App::move_entries());
             } else {
                 v.panel_focus = true;
@@ -854,6 +857,8 @@ impl App {
             H(Herr),
             D(&'static str, bool, Action),
             L(String, f32, Action),
+            /// The last colour, and an arrow for another: the filling or that of the letters.
+            C(bool),
             Separator,
         }
         use B::*;
@@ -871,7 +876,7 @@ impl App {
             D("curva", drawing_curve, curve_edit::curve(curve_edit::CurveCmd::Menu)),
             D("img", false, Action::Image),
             Separator,
-            I(Icon::Fill(None), Action::MenuColor(true)),
+            C(true),
             D("v", false, od(OpD::Tool(draw_cmds::DrawCmd::FillMenu))),
             D("color", false, Action::Impress(Op::OutlineMenu)),
             L("Grosor".into(), 70., od(OpD::WidthMenu)),
@@ -886,7 +891,7 @@ impl App {
             D("N", e.bold, Action::Bold),
             D("K", e.italic, Action::Italic),
             D("S", e.underline, Action::Underline),
-            I(Icon::Char(e.color), Action::MenuColor(false)),
+            C(false),
             L(e.font.clone(), 96., Action::FontsMenu),
             L(if e.size > 0. { crate::regional::decimal(format!("{}", (e.size * 10.).round() / 10.)) } else { String::new() }, 44., Action::MenuSize),
             L("Puntas".into(), 68., od(OpD::ArrowheadsMenu)),
@@ -908,6 +913,7 @@ impl App {
             .map(|b| match b {
                 Separator => 7.,
                 I(..) | A(..) | H(_) => 29.,
+                C(_) => picker::COLOR_BUTTON,
                 D("N" | "K" | "S", ..) => 27.,
                 D("v", ..) => 13.,
                 D(..) => 29.,
@@ -919,6 +925,7 @@ impl App {
             .map(|b| match b {
                 I(_, a) | L(_, _, a) => Some((*a, false)),
                 A(_, on, a) | D(_, on, a) => Some((*a, *on)),
+                C(fill) => Some((Action::MenuColor(*fill), false)),
                 H(h) => Some((od(OpD::Herr(TOOLS.iter().position(|x| x == h).unwrap_or(0) as u8)), herr == *h)),
                 Separator => None,
             })
@@ -931,6 +938,11 @@ impl App {
                 Separator => {
                     o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: height - 16., color: t.line });
                     x += 7.;
+                    continue;
+                }
+                C(fill) => {
+                    self.color_button(o, x, fill, t);
+                    x += picker::COLOR_BUTTON;
                     continue;
                 }
                 I(i, a) => {

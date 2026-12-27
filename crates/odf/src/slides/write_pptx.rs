@@ -731,6 +731,30 @@ fn blip_fill(rid: &str, tile: Option<&Tile>, alpha: f32, area: Option<[Emu; 2]>)
     format!("<a:blipFill rotWithShape=\"0\"><a:blip r:embed=\"{rid}\">{see}</a:blip>{}</a:blipFill>", super::pictures::to_pptx(tile, area))
 }
 
+pub(crate) fn gradient(x: &mut Xml, g: &Gradient) {
+    let _ = write!(x.0, "<a:gradFill rotWithShape=\"{}\"><a:gsLst>", !g.stays as u8);
+    for (p, c) in &g.stops {
+        let _ = write!(x.0, "<a:gs pos=\"{}\">", (p.clamp(0., 1.) * 100_000.).round() as i64);
+        srgb(x, c);
+        x.raw("</a:gs>");
+    }
+    x.raw("</a:gsLst>");
+    if g.radial {
+        let (l, t) = ((g.center.0.clamp(0., 1.) * 100_000.).round() as i64, (g.center.1.clamp(0., 1.) * 100_000.).round() as i64);
+        let _ = write!(x.0, "<a:path path=\"{}\"><a:fillToRect l=\"{l}\" t=\"{t}\" r=\"{}\" b=\"{}\"/></a:path>", if g.square { "rect" } else { "circle" }, 100_000 - l, 100_000 - t);
+    } else {
+        let _ = write!(x.0, "<a:lin ang=\"{}\" scaled=\"0\"/>", ((g.angle as f64 % 360. + 360.) % 360. * 60_000.).round() as i64);
+    }
+    x.raw("</a:gradFill>");
+}
+/// A hatch as the pattern it is known to be, or as the nearest one.
+pub(crate) fn pattern(x: &mut Xml, h: &Hatch, prst: Option<&str>) {
+    let _ = write!(x.0, "<a:pattFill prst=\"{}\"><a:fgClr>", prst.unwrap_or(super::hatch::preset(h)));
+    srgb(x, &h.color);
+    x.raw("</a:fgClr><a:bgClr>");
+    srgb(x, &h.background.unwrap_or(Color { rgb: 0xFFFFFF, alpha: 0., auto: false }));
+    x.raw("</a:bgClr></a:pattFill>");
+}
 fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
     match f {
         Fill::Nothing => x.raw("<a:noFill/>"),
@@ -739,29 +763,8 @@ fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
             srgb(x, c);
             x.raw("</a:solidFill>");
         }
-        Fill::Gradient(g) => {
-            let _ = write!(x.0, "<a:gradFill rotWithShape=\"{}\"><a:gsLst>", !g.stays as u8);
-            for (p, c) in &g.stops {
-                let _ = write!(x.0, "<a:gs pos=\"{}\">", (p.clamp(0., 1.) * 100_000.).round() as i64);
-                srgb(x, c);
-                x.raw("</a:gs>");
-            }
-            x.raw("</a:gsLst>");
-            if g.radial {
-                let (l, t) = ((g.center.0.clamp(0., 1.) * 100_000.).round() as i64, (g.center.1.clamp(0., 1.) * 100_000.).round() as i64);
-                let _ = write!(x.0, "<a:path path=\"{}\"><a:fillToRect l=\"{l}\" t=\"{t}\" r=\"{}\" b=\"{}\"/></a:path>", if g.square { "rect" } else { "circle" }, 100_000 - l, 100_000 - t);
-            } else {
-                let _ = write!(x.0, "<a:lin ang=\"{}\" scaled=\"0\"/>", ((g.angle as f64 % 360. + 360.) % 360. * 60_000.).round() as i64);
-            }
-            x.raw("</a:gradFill>");
-        }
-        Fill::Trama(h) => {
-            let _ = write!(x.0, "<a:pattFill prst=\"{}\"><a:fgClr>", super::hatch::preset(h));
-            srgb(x, &h.color);
-            x.raw("</a:fgClr><a:bgClr>");
-            srgb(x, &h.background.unwrap_or(Color { rgb: 0xFFFFFF, alpha: 0., auto: false }));
-            x.raw("</a:bgClr></a:pattFill>");
-        }
+        Fill::Gradient(g) => gradient(x, g),
+        Fill::Trama(h) => pattern(x, h, None),
         Fill::Image { middle, alpha, .. } if ctx.media.get(*middle).is_some_and(|m| m.starts_with('\0')) => {
             let Some((prst, front, behind)) = Medium::pattern(&ctx.media[*middle]) else { return };
             let c = |rgb, alpha| Color { rgb, alpha, auto: false };

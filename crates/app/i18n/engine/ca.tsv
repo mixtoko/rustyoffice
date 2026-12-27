@@ -586,6 +586,7 @@ formato de número no reconocido	format de número no reconegut
 no se pudieron leer todos los textos	no s'han pogut llegir tots els textos
 hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	full massa gran: es mostra incomplet. Per tenir-lo sencer, divideix-lo en diversos fitxers amb el programa que el va fer
 hoja dañada, se muestra lo que se pudo leer ({})	full malmès, es mostra el que s'ha pogut llegir ({})
+{} fórmulas que dependen de sí mismas: muestran 0	{} fórmules que depenen de si mateixes: mostren 0
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmules sense resultat guardat, calculades en obrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmules sense resultat guardat: es mostra la fórmula
 Imagen dañada	Imatge malmesa
@@ -1383,7 +1384,6 @@ Esa celda ya tiene un comentario	Aquesta cel·la ja té un comentari
 Escribe algo en el comentario	Escriviu alguna cosa al comentari
 Ese comentario ya tiene demasiadas respuestas	Aquest comentari ja té massa respostes
 las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	les respostes als comentaris es guarden com a comentaris separats, l'un darrere l'altre
-los comentarios de esta diapositiva no admiten respuestas	els comentaris d'aquesta diapositiva no admeten respostes
 ese comentario no se puede resolver	aquest comentari no es pot resoldre
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	aquest comentari va amb un objecte o un text de la diapositiva: no es pot moure
 alguna imagen recortada que rellena una forma se ve entera	alguna imatge retallada que emplena una forma es veu sencera
@@ -1444,3 +1444,7 @@ esa celda no se puede dividir en más filas de las que tiene combinadas	aquesta 
 esa celda es demasiado estrecha para tantas columnas	aquesta cel·la és massa estreta per a tantes columnes
 la página tiene más de lo que cabe en la hoja: falta una parte	la pàgina té més del que cap al full: en falta una part
 algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	alguns formats dels paràgrafs, les taules i les lletres no es desen: sagnats, espais, vores, mides o efectes
+los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven	els zooms es desen com a imatges amb enllaç: en presentar no s'acosten ni tornen
+Zoom de resumen	Zoom de resum
+Zoom de sección	Zoom de secció
+Dentro del archivo había otros que este programa no conoce, y no se han conservado.	Dins del fitxer n'hi havia d'altres que aquest programa no coneix, i no s'han conservat.

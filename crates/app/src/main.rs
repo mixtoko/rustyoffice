@@ -179,7 +179,8 @@ programa.
             pasa un documento a PDF sin abrir la ventana
   --convert ARCHIVO SALIDA
             guarda un documento en el formato de la extensión de SALIDA (.odt,
-            .xlsx, .csv, .pdf…) sin abrir la ventana
+            .xlsx, .csv, .pdf…; .mp4, .webm o .gif de una presentación) sin
+            abrir la ventana
   --version muestra la versión
   --help    muestra esto
 
@@ -214,7 +215,8 @@ to its app: RustyWriter (text), RustyCalc (spreadsheets), RustyImpress
             convert a document to PDF without opening a window
   --convert FILE OUTPUT
             save a document in the format of OUTPUT's extension (.odt, .xlsx,
-            .csv, .pdf…) without opening a window
+            .csv, .pdf…; .mp4, .webm or .gif of a presentation) without opening
+            a window
   --version show the version
   --help    show this
 
@@ -281,7 +283,7 @@ fn help() -> &'static str {
     if lang::english() { HELP } else { HELP_ES }
 }
 
-/// Input steps for screenshots: `c:x,y` click, `d:` double click, `r:` right click, `m:` move,
+/// Input steps for screenshots: `c:x,y` click, `d:` double click, `T:` triple click, `r:` right click, `m:` move,
 /// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click, `+:x,y` a Ctrl click
 /// and `a:x,y,x2,y2` drags (`A:` with Shift, `C:` with Ctrl, `L:` with Alt, `M:` with Shift and Alt); `l:x,y` is an Alt click. `o:templates`, `o:preferences` or
 /// `o:save-template` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
@@ -328,9 +330,13 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
         lat.extend(t.map(|t| t.elapsed()));
         t = Some(std::time::Instant::now());
         let o = match (k.trim(), xy) {
-            ("c" | "d", Some((x, y))) => {
+            ("c" | "d" | "T", Some((x, y))) => {
                 app.move_to(x, y);
-                let o = app.press(x, y, n, if k.trim() == "d" { 2 } else { 1 });
+                let o = app.press(x, y, n, match k.trim() {
+                    "T" => 3,
+                    "d" => 2,
+                    _ => 1,
+                });
                 o.or(app.release(x, y))
             }
             ("r", Some((x, y))) => {
@@ -459,12 +465,12 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                     }
                 }
             }
-            ("c" | "d" | "r" | "s" | "+" | "l" | "m", None) => {
+            ("c" | "d" | "T" | "r" | "s" | "+" | "l" | "m", None) => {
                 miss("it takes two numbers: x,y".into());
                 None
             }
             _ => {
-                miss("there is no such step: they are c d r s + l m a A C L M z w t k o n N f h P V".into());
+                miss("there is no such step: they are c d T r s + l m a A C L M z w t k o n N f h P V".into());
                 None
             }
         };
@@ -564,6 +570,10 @@ pub fn pdf_as_on_screen(file: &std::path::Path, output: &std::path::Path) -> Res
 fn converted(file: &std::path::Path, output: &std::path::Path, pdf: bool, on_screen: bool) -> Result<Vec<String>, String> {
     settings::keep_in_memory();
     let output = std::path::absolute(output).map_err(|e| e.to_string())?;
+    // Before a presentation is drawn whole to be a video, and in words that say what happens.
+    if let Some(d) = output.parent().filter(|d| !d.is_dir()) {
+        return Err(trf!("No existe la carpeta {}", d.display()));
+    }
     let pdf = pdf || output.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
     let (tx, rx) = std::sync::mpsc::channel();
     let tx = std::sync::Mutex::new(tx);
@@ -947,6 +957,18 @@ mod tests {
         assert_eq!(settings::current().value("a-test").map(str::to_owned), before);
     }
 
+    #[test]
+    fn nothing_is_made_for_a_folder_that_is_not_there() {
+        let d = testdir::TempDir::new("cli-no-folder");
+        let from = d.join("a.csv");
+        std::fs::write(&from, "1").unwrap();
+        let none = d.join("none");
+        for (name, pdf) in [("a.xlsx", false), ("a.pdf", true), ("a.mp4", false)] {
+            let e = convert(&from, &none.join(name), pdf).unwrap_err();
+            assert!(e.contains(&*none.to_string_lossy()) && e.starts_with("No existe la carpeta"), "{e}");
+        }
+        assert!(!none.exists());
+    }
     #[test]
     fn a_document_is_not_lost_under_its_picture() {
         let d = testdir::TempDir::new("cli-order");

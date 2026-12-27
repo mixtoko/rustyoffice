@@ -837,7 +837,7 @@ Una cara	Jednostronnie
 Imágenes	Obrazy
 Márgenes anchos (5 cm a los lados)	Szerokie marginesy (5 cm po bokach)
 Márgenes estrechos (1,27 cm)	Wąskie marginesy (1,27 cm)
-Márgenes normales (2,5 cm)	Normalne marginesy (2,5 cm)
+Márgenes normales	Normalne marginesy
 Abierto en el visor de PDF: imprime desde ahí{}	Otwarto w przeglądarce PDF: wydrukuj stamtąd{}
 Espera a que termine el PDF anterior	Poczekaj na zakończenie poprzedniego pliku PDF
 Exportado a {}{}	Wyeksportowano do {}{}
@@ -5759,7 +5759,15 @@ Borrar las reglas de la hoja	Wyczyść reguły z arkusza
 Administrar reglas…	Zarządzaj regułami…
 Ahí no hay reglas de formato condicional	Nie ma tam reguł formatowania warunkowego
 Formato automático…	Autoformatowanie…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Z filmów na slajdach widać pierwszy obraz, nieruchomy i bez dźwięku.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	Filmy na slajdach poruszają się, najwyżej przez pół minuty.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	Filmy i dźwięki ze slajdów są w środku. Te, które czekają na kliknięcie, zaczynają się pod koniec swojego slajdu.
+el sistema no sabe descomprimirlo	system nie potrafi go zdekompresować
+falta GStreamer, que es lo que lee los vídeos	brakuje GStreamera, który odczytuje filmy
+hay demasiados a la vez	jest ich zbyt wiele naraz
+su archivo no se puede leer	nie można odczytać jego pliku
+su descodificador no responde	jego dekoder nie odpowiada
+«{}», de la diapositiva {}, no se mueve: {}	„{}” na slajdzie {} nie porusza się: {}
+«{}», de la diapositiva {}, no se oye: {}	„{}” na slajdzie {} nie jest słyszalny: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	Plik nie mieści się w całości w arkuszu: tutaj widać tylko część
 Seguir en otras hojas	Kontynuuj w innych arkuszach
 Quedarse con lo que cabe	Zachowaj to, co się mieści
@@ -6256,3 +6264,64 @@ Ajustar los espacios al cortar, pegar o arrastrar palabras	Dopasowuj odstępy pr
 No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Nie ma nagłówków, podpisów, przypisów, numerowanych akapitów ani zakładek, do których można się odwołać
 Recortar en %…	Przytnij w %…
 Falta la dirección del enlace	Brakuje adresu łącza
+Cuentagotas para el relleno	Kroplomierz dla wypełnienia
+Cuentagotas para la letra	Kroplomierz dla tekstu
+Cuentagotas para el contorno	Kroplomierz dla konturu
+Extraer páginas…	Wyodrębnij strony…
+Extraer páginas	Wyodrębnij strony
+Dividir en varios PDF…	Podziel na kilka plików PDF…
+Dividir en varios PDF	Podziel na kilka plików PDF
+Dividir en PDF	Podziel na PDF
+Girar la página a la derecha	Obróć stronę w prawo
+Girar la página a la izquierda	Obróć stronę w lewo
+Esto se hace en las páginas de un dibujo	Robi się to na stronach rysunku
+Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Strona obrócona. Tabel i wykresów nie można obrócić: pozostały w pionie
+Escribe números de página, como 1-3, 5	Wpisz numery stron, na przykład 1-3, 5
+Escribe cuántas páginas lleva cada archivo	Wpisz, ile stron ma mieć każdy plik
+Salen demasiados archivos: como mucho, {}	Za dużo plików: najwyżej {}
+Los PDF quedarán sin contraseña	Pliki PDF nie będą miały hasła
+Este dibujo se queda con todas.	Ten rysunek zachowuje wszystkie.
+Elegir la carpeta…	Wybierz folder…
+Cada cierto número de páginas	Na określoną liczbę stron
+Por cada grupo de páginas	Na każdą grupę stron
+Páginas en cada uno	Stron w każdym
+Sale 1 archivo	Powstanie 1 plik
+Salen {} archivos	Liczba plików: {}
+Grupos	Grupy
+de {}	z {}
+Van a	Dokąd
+Un PDF nuevo	Nowy plik PDF
+Otro dibujo	Inny rysunek
+Ampliar la selección a toda la lista	Rozszerz zaznaczenie na całą listę
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Są obszary oznaczone do ocenzurowania: najpierw wyeksportuj ocenzurowany PDF i weź strony z niego
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Jakiejś strony nie można zamienić na PDF: nic nie zrobiono
+PDF: {}. Guardados: {} de {}, en {}	PDF: {}. Zapisane: {} z {}, w {}
+Zoom de diapositiva…	Powiększenie slajdu…
+Zoom de diapositiva	Powiększenie slajdu
+Actualizar las imágenes de los zooms	Zaktualizuj obrazy powiększeń
+Hace falta otra diapositiva a la que ir	Potrzebny jest inny slajd, do którego można przejść
+No hay ningún zoom que actualizar	Nie ma powiększeń do zaktualizowania
+Zooms actualizados: {}	Zaktualizowane powiększenia: {}
+Volver aquí después de cada una	Wróć tutaj po każdym
+Elige otra: el zoom va en esta diapositiva	Wybierz inny: powiększenie jest na tym slajdzie
+Son demasiadas: como mucho, {}	Za dużo: najwyżej {}
+Barra de formato al elegir texto con el ratón	Pasek formatowania po zaznaczeniu tekstu myszą
+No hay ninguna sección: haz una con Diapositiva > Sección, o pon un zoom de resumen, que las hace	Nie ma żadnych sekcji: utwórz sekcję poleceniem Slajd > Sekcja albo wstaw powiększenie podsumowania, które je tworzy
+Se hace una diapositiva con ellas. Cada una empieza una sección	Powstaje slajd z nimi. Każdy zaczyna sekcję
+Sección de resumen	Sekcja podsumowania
+Sección {}	Sekcja {}
+Zoom de resumen	Powiększenie podsumowania
+Zoom de sección	Powiększenie sekcji
+Zoom de resumen…	Powiększenie podsumowania…
+Zoom de sección…	Powiększenie sekcji…
+Copiar las celdas	Kopiuj komórki
+Rellenar como serie	Wypełnij serią
+Rellenar solo el formato	Wypełnij tylko formatami
+Rellenar sin el formato	Wypełnij bez formatowania
+Opciones de relleno	Opcje wypełniania
+No existe la función {}: mira cómo está escrita	Funkcja {} nie istnieje: sprawdź pisownię
+Lo elegido no se puede calcular: elige una parte entera de la fórmula	Zaznaczenia nie można obliczyć: zaznacz całą część formuły
+Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella. Si es a propósito, marca «Repetir las referencias circulares» en las opciones de cálculo.	Zmień formułę tak, aby nie odczytywała własnej komórki ani innej, która od niej zależy. Jeśli to celowe, zaznacz „Iteruj odwołania cykliczne” w opcjach obliczania.
+Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Słowniki LibreOffice instalowane w „Języki i słowniki” zawierają też synonimy swojego języka.
+Más sinónimos…	Więcej synonimów…
+No existe la carpeta {}	Folder {} nie istnieje

@@ -143,7 +143,7 @@ impl<'a> Ctx<'a> {
                     Some(f) => (Ok(f), a),
                     None => {
                         // Neither a function of ours nor of the workbook.
-                        self.doubt();
+                        self.unknown_call(n);
                         (Err(NAME), a)
                     }
                 },
@@ -203,6 +203,7 @@ impl<'a> Ctx<'a> {
         (c.pending_items, c.without_result, c.cache, c.lacking) = (self.pending_items, self.without_result, self.cache, self.lacking);
         c.functions.replace(self.functions.take());
         c.count.cells.set(self.count.cells.get());
+        c.count.most.set(self.count.most.get());
         let r = run(&c);
         self.functions.replace(c.functions.take());
         self.count.cells.set(c.count.cells.get());

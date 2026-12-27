@@ -466,3 +466,17 @@ fn whose_lines_they_are() {
     e.set_guides(vec![]).unwrap();
     assert!(marked(&to_pptx(&from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes));
 }
+/// LibreOffice fills with blue the cells of a table without a style that say nothing.
+#[test]
+fn a_table_without_a_style_has_no_fill_in_odp() {
+    let mut e = Editor::blank();
+    e.insert_table(0, 2, 2).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let s = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    let (a, b) = (s.find("<a:tableStyleId>").unwrap(), s.find("</a:tableStyleId>").unwrap());
+    q.set("ppt/slides/slide1.xml", format!("{}{}", &s[..a], &s[b + 17..]).into_bytes());
+    let o = from_pptx(&q.write().unwrap()).unwrap();
+    let x = String::from_utf8(ooxml::Package::from_bytes(o.bytes).unwrap().part("content.xml").unwrap()).unwrap();
+    let cells: Vec<&str> = x.split("<style:style ").filter(|s| s.contains("style:family=\"table-cell\"")).collect();
+    assert!(!cells.is_empty() && cells.iter().all(|c| c.contains("draw:fill=\"none\"")), "{cells:?}");
+}

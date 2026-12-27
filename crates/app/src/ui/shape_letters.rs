@@ -71,6 +71,7 @@ impl App {
             Some("just" | "dist") => 3,
             _ => s.across as u8,
         };
+        a.v_align = Some(s.down as u8);
         a.list = s.written.as_ref().and_then(|w| lists(&w.body).next()).map_or(0, |x| x.1);
     }
     /// Whether the orders of the paragraphs are for the text of a shape.
@@ -127,7 +128,10 @@ impl App {
             _ if self.shape_paragraph_cmd(a) => {}
             Action::VAlign(x) => self.dress_chosen(&[], &[], Some([Place::Start, Place::Middle, Place::End][x as usize % 3])),
             _ => {
-                let Some(f) = super::sheet_text::format_asked(a, &now) else { return false };
+                let Some(mut f) = super::sheet_text::format_asked(a, &now) else { return false };
+                if let Action::Size(d) = a {
+                    f = vec![TextFormat::Grow(d, now.size)];
+                }
                 self.dress_chosen(&f, &[], None);
             }
         }

@@ -37,7 +37,7 @@ fn pt(v: f32) -> String {
     let s = format!("{v:.2}");
     format!("{}pt", s.trim_end_matches('0').trim_end_matches('.'))
 }
-pub(super) fn hex(c: u32) -> String {
+pub(crate) fn hex(c: u32) -> String {
     format!("#{:06x}", c & 0xFFFFFF)
 }
 
@@ -776,7 +776,7 @@ pub(super) fn head_name(p: ArrowHead, long: bool) -> &'static str {
         ArrowHead::Stealth => "Arrow_20_concave",
     }
 }
-fn dash_def(g: DashStyle) -> String {
+pub(crate) fn dash_def(g: DashStyle) -> String {
     if let DashStyle::Own(a, b) = g {
         return format!("<draw:stroke-dash draw:name=\"{}\" draw:style=\"rect\" draw:dots1=\"1\" draw:dots1-length=\"{a}%\" draw:distance=\"{b}%\"/>", dash_name(g));
     }
@@ -784,7 +784,7 @@ fn dash_def(g: DashStyle) -> String {
     let dots = if d.2 > 0 { format!(" draw:dots2=\"{}\" draw:dots2-length=\"100%\"", d.2) } else { String::new() };
     format!("<draw:stroke-dash draw:name=\"{}\" draw:style=\"rect\" draw:dots1=\"1\" draw:dots1-length=\"{}%\"{dots} draw:distance=\"{}%\"/>", dash_name(g), d.3 * 100., d.4 * 100.)
 }
-fn dash_name(g: DashStyle) -> std::borrow::Cow<'static, str> {
+pub(crate) fn dash_name(g: DashStyle) -> std::borrow::Cow<'static, str> {
     let name = match g {
         DashStyle::Own(a, b) => return format!("Propia_{a}_{b}").into(),
         DashStyle::Point => "Punto",
@@ -832,9 +832,21 @@ fn along(b: &Rect, level: bool) -> bool {
     ((turn + 180.).rem_euclid(360.) - 180.).abs() < 0.5
 }
 fn gradient_attrs(g: &Gradient, runs: Option<&str>, ctx: &mut Ctx) -> String {
+    let Some((d, veil)) = gradient_parts(g, runs) else { return " draw:fill=\"none\"".into() };
+    let i = ctx.com.gradients.place(d);
+    let see = match veil {
+        Some(Ok(d)) => format!(" draw:opacity=\"100%\" draw:opacity-name=\"Transparencia{}\"", ctx.com.veils.place(d) + 1),
+        Some(Err(a)) => format!(" draw:opacity=\"{a}%\""),
+        None => String::new(),
+    };
+    format!(" draw:fill=\"gradient\" draw:fill-gradient-name=\"Degradado{}\"{see}", i + 1)
+}
+/// What goes in the `draw:gradient` of a gradient after its name, and what is seen through it: that of its
+/// `draw:opacity`, or the same everywhere, in per cent.
+pub(crate) fn gradient_parts(g: &Gradient, runs: Option<&str>) -> Option<(String, Option<Result<String, f32>>)> {
     let mut stops = g.stops.clone();
     if stops.is_empty() {
-        return " draw:fill=\"none\"".into();
+        return None;
     }
     // In ODF the radial gradient starts from the outside.
     if g.radial {
@@ -857,19 +869,17 @@ fn gradient_attrs(g: &Gradient, runs: Option<&str>, ctx: &mut Ctx) -> String {
     for (p, c) in &stops {
         let _ = write!(d, "<loext:gradient-stop svg:offset=\"{}\" loext:color-type=\"rgb\" loext:color-value=\"{}\"/>", p.clamp(0., 1.), hex(c.rgb));
     }
-    let i = ctx.com.gradients.place(d);
-    let mut s = format!(" draw:fill=\"gradient\" draw:fill-gradient-name=\"Degradado{}\"", i + 1);
-    if stops.iter().any(|x| (x.1.alpha - begin.alpha).abs() > 0.004) {
+    let whole = d;
+    let veil = if stops.iter().any(|x| (x.1.alpha - begin.alpha).abs() > 0.004) {
         let mut d = format!("draw:style=\"{style}\" draw:start=\"{}%\" draw:end=\"{}%\" draw:angle=\"{}deg\" draw:border=\"{border}%\">", (begin.alpha * 100.).round(), (end.alpha * 100.).round(), (angle * 10.).round() / 10.);
         for (p, c) in &stops {
             let _ = write!(d, "<loext:opacity-stop svg:offset=\"{}\" svg:stop-opacity=\"{}\"/>", p.clamp(0., 1.), (c.alpha * 1000.).round() / 1000.);
         }
-        let i = ctx.com.veils.place(d);
-        let _ = write!(s, " draw:opacity=\"100%\" draw:opacity-name=\"Transparencia{}\"", i + 1);
-    } else if begin.alpha < 1. {
-        let _ = write!(s, " draw:opacity=\"{}%\"", (begin.alpha * 100.).round());
-    }
-    s
+        Some(Ok(d))
+    } else {
+        (begin.alpha < 1.).then(|| Err((begin.alpha * 100.).round()))
+    };
+    Some((whole, veil))
 }
 fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
     match f {
@@ -2010,6 +2020,9 @@ fn table(o: &mut String, t: &Table, extras: &[(String, String)], ctx: &mut Ctx) 
             let mut g = String::new();
             if let Some(r) = &ce.fill {
                 g += &fill_attrs(r, ctx);
+            } else if style.is_empty() {
+                // LibreOffice would fill it with the colour of its default shape.
+                g += " draw:fill=\"none\"";
             }
             if let Some(a) = ce.body.anchor {
                 g += match a {

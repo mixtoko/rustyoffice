@@ -30,6 +30,7 @@ pub(in crate::ui) const STRIKE: Icon = "t 5 7.5 13 a t 11 7.5 13 b a 1 8.8 15 8.
 pub(in crate::ui) const SUB: Icon = "t 5.5 7 13 x u 12.7 12 8.5 2";
 pub(in crate::ui) const SUPER: Icon = "t 5.5 9 13 x u 12.7 4 8.5 2";
 pub(in crate::ui) const LETTER: Icon = "t 8 6 13 A k 1 12.7 14 2.8";
+pub(in crate::ui) const DROPPER: Icon = "l 2 14 3 10.8 8.6 5.2 10.8 7.4 5.2 13 2 14 l 7.6 3.6 12.4 8.4 p 9.8 4.4 12 1.8 14.2 4 11.6 6.2";
 pub(in crate::ui) const BUCKET: Icon = "p 2.5 6.7 8 1.3 13.5 6.7 8 11.4 p 14 7 15.8 10.7 12.8 10.7 k 1 12.7 14 2.8";
 pub(in crate::ui) const PENCIL: Icon = "p 3.5 8 10.5 1 13 3.5 6 10.5 2.7 11.3 k 1 12.7 14 2.8";
 pub(in crate::ui) const BULLETS: Icon = "g 1 2 2.6 2.6 g 1 6.7 2.6 2.6 g 1 11.4 2.6 2.6 m 6 3.3 15 3.3 m 6 8 15 8 m 6 12.7 15 12.7";
@@ -410,7 +411,9 @@ impl App {
                     };
                     points.windows(2).for_each(|v| line(o, v[0], v[1], g, c));
                 }
-                ("p" | "q", _) => o.push(Command::Polygon { points, color }),
+                // The line of a marker is of the colour that it puts.
+                ("q", _) => o.push(Command::Polygon { points, color: p.given.unwrap_or(color) }),
+                ("p", _) => o.push(Command::Polygon { points, color }),
                 ("r" | "z" | "y" | "f" | "g" | "k", &[a, b, w0, h0]) => {
                     let (x, y, w0, h0) = (x0 + a * k, y0 + b * k, w0 * k, h0 * k);
                     if matches!(w, "f" | "g" | "k") {

@@ -6,7 +6,7 @@ use ribbon::icons as ic;
 use ribbon::{Entry, Item, Mini, Op as Rib};
 
 /// Names that changed, with the one they have now; empty if there is no such order any more.
-const RENAMED: &[(&str, &str)] = &[];
+const RENAMED: &[(&str, &str)] = &[("WriterLayout(PageXOfY)", "Ribbon(Part(PageOf))")];
 
 pub struct Known {
     pub order: Action,

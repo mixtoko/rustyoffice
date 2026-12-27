@@ -186,14 +186,14 @@ fn paste_and_replace() {
     assert_eq!(texts(&e), ["Casa1", "2", "3 casa", "otra CASA"]);
     assert_eq!(s.1, pos_at(&e, 2, 1));
     let (n, _) = e.replace("casa", "piso", None, s).unwrap();
-    assert_eq!((n, texts(&e).join("|")), (3, "piso1|2|3 piso|otra piso".into()));
+    assert_eq!((n, texts(&e).join("|")), (3, "Piso1|2|3 piso|otra PISO".into()));
     let r = e.copy((pos_at(&e, 0, 4), pos_at(&e, 2, 1))).unwrap();
     let s = e.paste((pos_at(&e, 3, 5), pos_at(&e, 3, 5)), &r).unwrap();
-    assert_eq!(texts(&e).join("|"), "piso1|2|3 piso|otra 1|2|3piso");
+    assert_eq!(texts(&e).join("|"), "Piso1|2|3 piso|otra 1|2|3PISO");
     assert_eq!(s.1, pos_at(&e, 5, 1));
     let r = e.copy((pos_at(&e, 0, 0), pos_at(&e, 0, 2))).unwrap();
     let s = e.paste((pos_at(&e, 4, 1), pos_at(&e, 4, 1)), &r).unwrap();
-    assert_eq!((texts(&e)[4].as_str(), s.1.i), ("2pi", 3));
+    assert_eq!((texts(&e)[4].as_str(), s.1.i), ("2Pi", 3));
     xml(&mut e);
 }
 

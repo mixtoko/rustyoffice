@@ -63,6 +63,26 @@ fn doc_chart(b: &mut Bench) -> Option<(Chart, Option<Vec<u8>>)> {
     }
 }
 
+/// Done again, both ranges are still chosen.
+#[test]
+fn a_chart_of_two_ranges_done_again() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\tb\nene\t1\t5\nfeb\t2\t6\n");
+    let r = [Range::read("A1:A3").unwrap(), Range::read("C1:C3").unwrap()];
+    let v = b.app.sheet_view().unwrap();
+    v.choose_many(&r);
+    let before = v.place_now();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    b.app.make(Action::Undo);
+    assert_eq!(b.app.sheet_view().unwrap().place_now(), before);
+    b.app.make(Action::Redo);
+    assert_eq!(drawings(&mut b).len(), 1);
+    assert_eq!(b.app.sheet_view().unwrap().selections(), r);
+}
+
 /// What is typed goes to what the dialog was opened for.
 #[test]
 fn a_title_is_written_at_once() {

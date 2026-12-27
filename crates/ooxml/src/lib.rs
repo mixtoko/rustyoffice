@@ -52,6 +52,7 @@ pub use ::xml;
 pub use xml::Error;
 pub mod text_changes;
 pub mod letter_fx;
+pub mod letter_sizes;
 pub mod text_edit;
 mod text_language;
 pub mod remarks;
@@ -79,7 +80,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::fs::File;
 use std::io::{BufReader, Cursor, Read, Seek, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use xml::{Node, Reader, TOO_LARGE_MARK};
 
@@ -776,36 +777,8 @@ pub fn new_number() -> u64 {
     RandomState::new().hash_one((std::process::id(), when)) | 1 << 63
 }
 
-/// Replaces the file in one go: either the new one is there whole, or the old one stays.
-pub fn save_atomic(target: &Path, b: &[u8]) -> Result<(), Error> {
-    let io = |e: std::io::Error| Error::Write(why_not_written(&e));
-    // A symbolic link is followed, not replaced.
-    let target: PathBuf = target.canonicalize().unwrap_or_else(|_| target.to_path_buf());
-    let previous = std::fs::metadata(&target).ok();
-    if previous.as_ref().is_some_and(|m| m.permissions().readonly()) {
-        return Err(Error::Write("el archivo es de solo lectura".into()));
-    }
-    let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    // Program and call number: two threads saving the same file must not share the temporary one.
-    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let tmp = target.with_file_name(format!(".{}.oficina-{}-{n}", name.chars().take(50).collect::<String>(), own_number()));
-    let r = (|| {
-        let mut f = File::create(&tmp)?;
-        f.write_all(b)?;
-        if let Some(m) = &previous {
-            // It may not be allowed on network drives.
-            let _ = f.set_permissions(m.permissions());
-        }
-        f.sync_all()?;
-        drop(f);
-        std::fs::rename(&tmp, &target)
-    })();
-    if r.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
-    r.map_err(io)
-}
+mod save;
+pub use save::{fits, save_atomic};
 
 fn normal(n: &str) -> String {
     n.trim_start_matches('/').replace('\\', "/").to_ascii_lowercase()

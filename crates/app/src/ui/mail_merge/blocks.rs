@@ -54,6 +54,15 @@ fn put(e: &mut Editor, mut s: Selection, names: &[String]) -> Result<Selection, 
 }
 
 impl App {
+    /// The address with the fields of the data chosen for this document, as a label or an envelope
+    /// has it written; empty without data, or if its columns do not say which is which.
+    pub(in crate::ui) fn merge_address(&self) -> String {
+        let lines = address(&self.merge_names());
+        if lines.len() < 2 {
+            return String::new();
+        }
+        lines.iter().map(|l| l.iter().map(|n| format!("«{n}»")).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n")
+    }
     /// Puts the address, or with `greeting` how a letter starts, at the cursor.
     pub(super) fn merge_block(&mut self, greeting: bool) {
         let Some(fields) = self.merge.as_ref().and_then(|p| p.data.as_ref()).map(|d| d.fields.clone()) else { return };

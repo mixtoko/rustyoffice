@@ -21,6 +21,9 @@ pub(in crate::ui) enum Mode {
     NotesPage,
 }
 
+/// Slide, which of its texts and where in it.
+type TextPlace = (usize, usize, BodyPos);
+
 /// State of the features in this module, kept together so the view stays small.
 #[derive(Default)]
 pub(in crate::ui) struct Extra {
@@ -41,6 +44,8 @@ pub(in crate::ui) struct Extra {
     pub mode: Mode,
     pub matches: Vec<Match>,
     pub which: usize,
+    /// While what to look for is typed: the place from where, and the one that shows what was found.
+    pub sought: Option<(TextPlace, TextPlace)>,
     /// Cell a table menu acts on when not writing in one.
     pub menu_cell: Option<(usize, usize)>,
     /// Effects of the slide in view, by its version.
@@ -105,6 +110,8 @@ pub(in crate::ui) struct Extra {
     pub export: Option<super::stroke::draw_image::Job>,
     /// The same, of the show.
     pub film: Option<super::film_dialog::Chosen>,
+    /// Pages that go to files of their own.
+    pub pages_out: Option<super::page_files::PagesOut>,
     /// Another presentation that is being compared with this one.
     pub comparing: Option<super::versus::Comparing>,
     /// Shapes the next picture chosen will fill.
@@ -228,6 +235,38 @@ impl SlidesView {
             Some(t) if t.body == body || f.cells.is_empty() => Some(t),
             _ => f.cells.iter().find(|c| c.text.body == body).map(|c| &c.text).or(f.text.as_ref()),
         }
+    }
+    /// Where the cursor is, as the results of a search are ordered.
+    fn text_place(&mut self) -> TextPlace {
+        let slide = self.current;
+        if let Some(c) = &self.notes_field {
+            let before = &c.text[..c.cur.min(c.anchor)];
+            return (slide, usize::MAX, BodyPos { p: before.matches('\n').count(), i: before.len() - before.rfind('\n').map_or(0, |i| i + 1) });
+        }
+        let bodies = self.editor.as_mut().map(|e| e.bodies_in_order(slide)).unwrap_or_default();
+        match (&self.text, self.sel.first()) {
+            (Some(t), _) => (slide, bodies.iter().position(|b| b.1 == t.body).unwrap_or(0), t.range().0),
+            (None, Some(id)) => (slide, bodies.iter().position(|b| b.0 == *id).unwrap_or(0), BodyPos::default()),
+            _ => (slide, 0, BodyPos::default()),
+        }
+    }
+    fn first_match_from(&mut self, from: TextPlace) -> usize {
+        let bodies = self.editor.as_mut().map(|e| e.bodies_in_order(from.0)).unwrap_or_default();
+        let after = |h: &Match| {
+            let rank = match h.body {
+                Match::NOTES => usize::MAX,
+                // Those of the diagrams come after the others.
+                _ if h.art => bodies.len(),
+                b => bodies.iter().position(|x| x.1 == b).unwrap_or(0),
+            };
+            h.slide > from.0 || h.slide == from.0 && (rank, h.from) >= (from.1, from.2)
+        };
+        self.extra.matches.iter().position(after).unwrap_or(0)
+    }
+    /// The result in turn was already what is selected when it was looked for.
+    pub(in crate::ui) fn was_on_match(&mut self) -> bool {
+        let (Some((from, now)), Some(h)) = (self.extra.sought, self.extra.matches.get(self.extra.which)) else { return false };
+        from == now && self.text.as_ref().is_some_and(|t| t.body == h.body && t.range() == (h.from, h.until))
     }
     /// Text view of what is being written in.
     pub(in crate::ui) fn current_text_view(&self) -> Option<&TextView> {
@@ -549,10 +588,14 @@ impl App {
         let found = self.match_slides(master);
         let Some(v) = self.slides() else { return };
         v.extra.matches = found;
-        // The first one from the slide in view on.
-        let i = v.current;
-        v.extra.which = v.extra.matches.iter().position(|h| h.slide >= i).unwrap_or(0);
+        // The first one from the cursor on: a longer text, from where the first letter was.
+        let now = v.text_place();
+        let from = v.extra.sought.filter(|s| s.1 == now).map_or(now, |s| s.0);
+        v.extra.which = v.first_match_from(from);
         self.show_match();
+        if let Some(v) = self.slides() {
+            v.extra.sought = Some((from, v.text_place()));
+        }
     }
     fn match_slides(&mut self, master: Option<search::Pattern>) -> Vec<Match> {
         let Some(p) = master else { return vec![] };
@@ -577,6 +620,7 @@ impl App {
         let s = self.query.as_ref().map(|b| b.text.clone()).unwrap_or_default();
         self.find_again_slides(&s);
         let Some(v) = self.slides() else { return };
+        v.extra.sought = None;
         let n = v.extra.matches.len();
         if n == 0 {
             return;

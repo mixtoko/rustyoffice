@@ -253,6 +253,10 @@ Herr(SpecialChars)	emoji; emoji's
 Impress(Drawing(Flip(true)))	spiegelen; spiegelbeeld
 Impress(Rotate(90))	90 graden draaien
 Impress(Extra(Obj(Protect)))	vergrendelen; positie vastzetten
+Impress(Extra(Obj(Object(Dropper(Fill)))))	kleur kiezen; kleur overnemen; kleurkiezer
+Impress(Extra(Obj(Deck(Zoom))))	zoom; miniatuur van dia
+Impress(Extra(Obj(Deck(SummaryZoom))))	inhoudsopgave met miniaturen; samenvattingszoom
+Impress(Extra(Obj(Deck(SectionZoom))))	miniatuur van sectie
 =draw
 Shared(ToDiagram)	converteren naar smartart
 Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding; achtergrond wijzigen
@@ -286,7 +290,7 @@ Impress(Extra(Obj(Curve(Combine(0)))))	vormen samenvoegen; vormen verenigen
 Impress(Extra(Obj(Curve(Combine(1)))))	vormen aftrekken; aftrekken
 Impress(Drawing(Tool(MeasureTool)))	meten; maatlijn; afstand meten
 Impress(Drawing(ShapesMenu))	afgeronde hoeken; hoeken afronden; ster; hart; tekstballon
-Impress(DeleteSlide)	pagina verwijderen; pagina wissen
+Impress(DeleteSlide)	pagina verwijderen; pagina wissen; dia verwijderen
 Impress(Extra(Obj(NewComment)))	notitie; notitie toevoegen
 Impress(Drawing(Tool(AreaDialog)))	dekking
 Impress(Drawing(DashMenu))	stippellijn; streepjeslijn
@@ -316,3 +320,7 @@ Herr(SpecialChars)	emoji; emoji's
 Impress(Drawing(Flip(true)))	spiegelen; spiegelbeeld
 Impress(Rotate(90))	90 graden draaien
 Impress(Extra(Obj(Protect)))	vergrendelen; positie vastzetten
+Impress(Extra(Obj(Object(Dropper(Fill)))))	kleur kiezen; kleur overnemen; kleurkiezer
+Impress(Extra(Obj(Deck(Extract))))	pagina's scheiden; losse pagina's opslaan
+Impress(Extra(Obj(Deck(Split))))	pdf splitsen; document splitsen
+Impress(Extra(Obj(Deck(TurnPage(true)))))	pagina draaien; pagina's roteren

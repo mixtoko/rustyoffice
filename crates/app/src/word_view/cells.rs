@@ -6,10 +6,85 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
 
-type Chosen = Option<Rc<HashSet<u32>>>;
+pub type Chosen = Option<Rc<HashSet<u32>>>;
 /// The last answer: it only changes with the selection or the document.
 #[derive(Default)]
 pub(super) struct Cells(RefCell<Option<((Pos, Pos), u64, Chosen)>>, Cell<Option<((Pos, Pos), u64, Option<(Pos, Pos)>)>>);
+
+/// The cells of a page that are chosen whole, with their text. They are asked for with each frame:
+/// a grid over the page says which cells may be at a point, without looking at them all.
+struct Whole {
+    cells: Vec<[f32; 4]>,
+    on: Vec<bool>,
+    /// The first of each square, and for each cell in a square, the next one there.
+    first: Vec<u32>,
+    more: Vec<(u32, u32)>,
+    square: (f32, f32),
+}
+impl Whole {
+    const SIDE: usize = 64;
+    fn new(chosen: &HashSet<u32>, g: &Page) -> Whole {
+        const SIDE: usize = Whole::SIDE;
+        let cells: Vec<[f32; 4]> = g.tables.iter().flat_map(|t| t.cells.iter().map(|c| c.bbox)).collect();
+        let square = ((g.width / SIDE as f32).max(1.), (g.height / SIDE as f32).max(1.));
+        let mut w = Whole { on: vec![false; cells.len()], cells, first: vec![0; SIDE * SIDE], more: vec![(0, 0)], square };
+        for (i, b) in w.cells.iter().enumerate() {
+            let ((x0, y0), (x1, y1)) = (w.place(b[0] - 1., b[1] - 1.), w.place(b[0] + b[2] + 1., b[1] + b[3] + 1.));
+            for k in (y0..=y1).flat_map(|y| (x0..=x1).map(move |x| y * SIDE + x)) {
+                w.more.push((i as u32, w.first[k]));
+                w.first[k] = w.more.len() as u32 - 1;
+            }
+        }
+        // One with something that is not chosen is not whole, nor is one with nothing.
+        let mut not = vec![false; w.cells.len()];
+        for t in g.texts.iter().filter(|t| t.source.p != 0) {
+            let own = chosen.contains(&t.source.p);
+            let (x, y) = (t.x, t.y + t.h / 2.);
+            let mut k = w.first[w.square_of(x, y)];
+            while k != 0 {
+                let (i, next) = w.more[k as usize];
+                if holds(w.cells[i as usize], x, y) {
+                    let v = if own { &mut w.on } else { &mut not };
+                    v[i as usize] = true;
+                }
+                k = next;
+            }
+        }
+        w.on.iter_mut().zip(not).for_each(|(on, not)| *on &= !not);
+        w
+    }
+    fn place(&self, x: f32, y: f32) -> (usize, usize) {
+        ((x / self.square.0).clamp(0., Whole::SIDE as f32 - 1.) as usize, (y / self.square.1).clamp(0., Whole::SIDE as f32 - 1.) as usize)
+    }
+    fn square_of(&self, x: f32, y: f32) -> usize {
+        let (x, y) = self.place(x, y);
+        y * Whole::SIDE + x
+    }
+    /// Those that are whole and may be at a point.
+    fn near(&self, x: f32, y: f32) -> impl Iterator<Item = usize> + '_ {
+        let mut k = self.first[self.square_of(x, y)];
+        std::iter::from_fn(move || {
+            (k != 0).then(|| {
+                let (i, next) = self.more[k as usize];
+                k = next;
+                i as usize
+            })
+        })
+        .filter(|i| self.on[*i])
+    }
+    fn has(&self, t: &PageText) -> bool {
+        let (x, y) = (t.x, t.y + t.h / 2.);
+        self.near(x, y).any(|i| holds(self.cells[i], x, y))
+    }
+    /// Without those of a table that is inside of one of them.
+    fn outer(&self) -> impl Iterator<Item = [f32; 4]> + '_ {
+        let inside = |b: [f32; 4], d: [f32; 4]| b[0] >= d[0] - 1. && b[1] >= d[1] - 1. && b[0] + b[2] <= d[0] + d[2] + 1. && b[1] + b[3] <= d[1] + d[3] + 1.;
+        self.cells.iter().enumerate().filter(|(i, _)| self.on[*i]).filter(move |(i, b)| !self.near(b[0] + b[2] / 2., b[1] + b[3] / 2.).any(|j| j != *i && inside(**b, self.cells[j]) && (j < *i || !inside(self.cells[j], **b)))).map(|x| *x.1)
+    }
+}
+fn holds(b: [f32; 4], x: f32, y: f32) -> bool {
+    x >= b[0] - 1. && x <= b[0] + b[2] + 1. && y >= b[1] && y <= b[1] + b[3]
+}
 
 impl WordView {
     /// The paragraphs of the chosen cells, if the selection is of whole cells.
@@ -62,11 +137,23 @@ impl WordView {
     }
     /// The chosen cells of a page, over it.
     pub(super) fn paint_cells(&self, c: &HashSet<u32>, g: &Page, color: u32, o: &mut Vec<Command>) {
-        for t in g.texts.iter().filter(|t| c.contains(&t.source.p)) {
+        let whole = Whole::new(c, g);
+        o.extend(whole.outer().map(|b| layout::turned_box(b, 0., color, 0.3)));
+        for t in g.texts.iter().filter(|t| c.contains(&t.source.p) && !whole.has(t)) {
             let (a, b) = (edit::x_of(t, 0), edit::x_of(t, usize::MAX));
             // An empty one shows too.
             o.push(layout::turned_box(t.part(a.min(b), a.max(b).max(a.min(b) + 4.)), t.angle.degrees(), color, 0.3));
         }
+    }
+    #[cfg(test)]
+    pub fn chosen_for_tests(&self) -> Chosen {
+        self.chosen_cells()
+    }
+    #[cfg(test)]
+    pub fn painted_for_tests(&self, c: &HashSet<u32>) -> usize {
+        let mut o = vec![];
+        self.paint_cells(c, &self.pages[0], 0, &mut o);
+        o.len()
     }
     pub(super) fn copied_cells(&self) -> Option<String> {
         self.chosen_cells()?;

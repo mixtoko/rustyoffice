@@ -120,6 +120,12 @@ impl Editor {
         let back = |i: usize, past: bool| gone.iter().fold(i as u32, |i, (a, b)| if *a < i || past && *a == i { i + b - a } else { i });
         (TextPos { i: back(a, true), ..s }, TextPos { i: back(b, false), ..s })
     }
+    /// The word that a position is inside of, and not at one of its ends. Where words are not
+    /// apart from each other there is no telling which.
+    pub fn word_around(&self, s: TextPos) -> Option<Selection> {
+        let w = self.selection_or_word((s, s));
+        (w.0.i < s.i && s.i < w.1.i && !self.logical(s.p).get(w.0.i as usize..w.1.i as usize)?.contains(ooxml::word_ends::unseparated)).then_some(w)
+    }
     /// Changes the case of the selection, or of the word at the cursor. Without one, the
     /// next one in the round. Returns the text that changed, still selected.
     pub fn letter_case(&mut self, sel: Selection, case: Option<LetterCase>) -> R<Selection> {

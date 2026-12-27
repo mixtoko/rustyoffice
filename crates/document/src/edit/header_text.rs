@@ -217,7 +217,7 @@ impl Editor {
             } else {
                 let k = used.iter().position(|u| *u).unwrap_or(0);
                 // The tab key goes to the middle and to the right, as in Word and LibreOffice.
-                if k == 0 && style.is_empty() && stops.is_empty() {
+                if k == 0 && style.is_empty() && (stops.is_empty() || !had) {
                     prop += &format!("<w:tabs><w:tab w:val=\"center\" w:pos=\"{}\"/><w:tab w:val=\"right\" w:pos=\"{}\"/></w:tabs>", twips(width / 2.), twips(width));
                 }
                 prop += &format!("{spacing}<w:jc w:val=\"{}\"/>", ["left", "center", "right"][k]);
@@ -322,6 +322,14 @@ impl Editor {
         let mut id = 0;
         crate::paragraphs(b, &mut |p| if id == 0 { id = p.id });
         (id != 0).then_some(TextPos { p: id, i: 0 })
+    }
+    /// All the paragraphs of the header or footer that a section shows.
+    pub fn story_paragraphs(&self, k: usize, footer: bool, pages: Pages) -> Vec<u32> {
+        let mut v = vec![];
+        if let Some(b) = self.doc.sections.get(k).and_then(|s| (if footer { &s.footers } else { &s.headers })[pages as usize].as_ref()) {
+            crate::paragraphs(b, &mut |p| v.push(p.id));
+        }
+        v
     }
     /// Whether all the sections, of which there are several, show the same header or footer.
     pub fn same_header_everywhere(&self, footer: bool, pages: Pages) -> Option<bool> {
@@ -536,6 +544,31 @@ mod tests {
         e.undo(false);
         assert_eq!(e.doc.sections.len(), 2);
         assert_eq!(e.header_text(e.start().p, false).zones[0], "a");
+    }
+    /// The number that a section began at goes with its break, unless what follows was cut from it.
+    #[test]
+    fn a_section_break_takes_its_first_number_away() {
+        for other in [false, true] {
+            let mut e = editor();
+            let s = e.start();
+            let s = e.write((s, s), "uno", &[]).unwrap();
+            let end = s.1;
+            let set = |e: &mut Editor, s: Selection, change: &dyn Fn(&mut crate::edit::page_setup::PageSetup)| {
+                let mut d = crate::edit::page_setup::PageSetup::from_section(&e.doc.sections[usize::from(s.1.p != e.start().p)]);
+                change(&mut d);
+                e.page_format(s, &d).unwrap();
+            };
+            set(&mut e, s, &|d| d.page_num_start = Some(5));
+            let s = e.section_break(s).unwrap();
+            let s = e.write(s, "dos", &[]).unwrap();
+            if other {
+                set(&mut e, s, &|d| d.page_num_format = "lowerRoman".into());
+            }
+            let start = TextPos { i: 0, ..s.1 };
+            assert_eq!(e.doc.sections.len(), 2);
+            e.delete((end, start)).unwrap();
+            assert_eq!((e.doc.sections.len(), written(&e).contains("w:start=\"5\"")), (1, !other));
+        }
     }
     fn written(e: &Editor) -> String {
         let mut o = String::new();

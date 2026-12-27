@@ -13,6 +13,9 @@ pub struct CellBlock {
     to: usize,
 }
 impl CellBlock {
+    pub(super) fn columns(&self) -> (usize, usize) {
+        (self.from, self.to)
+    }
     pub fn paragraphs(&self) -> impl Iterator<Item = u32> + '_ {
         self.rows.iter().flatten().flatten().copied()
     }
@@ -368,7 +371,10 @@ impl Editor {
     /// `needed` is what each column of the grid would like, `widths` what they have now.
     pub fn fit_columns(&mut self, sel: Selection, widths: &[f32], needed: &[f32]) -> R<Selection> {
         let k = self.cell_block(sel.0.p, sel.1.p);
-        let (from, to) = k.map_or((0, widths.len()), |k| (k.from, k.to));
+        self.fit_some(sel, k.map_or((0, widths.len()), |k| (k.from, k.to)), widths, needed)
+    }
+    /// The same for the columns from one to another, whatever is chosen.
+    pub fn fit_some(&mut self, sel: Selection, (from, to): (usize, usize), widths: &[f32], needed: &[f32]) -> R<Selection> {
         let total: f32 = widths.iter().sum();
         let mut w: Vec<f32> = widths.to_vec();
         for (i, x) in w.iter_mut().enumerate() {

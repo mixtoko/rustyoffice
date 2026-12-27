@@ -55,6 +55,18 @@ impl<'a> Ctx<'a> {
     }
 
     pub(super) fn pivot_data(&self, a: &[Expr]) -> R {
+        let (h, f, c) = self.pivot_cell(a)?;
+        match cell_value(self.workbook, h, f, c) {
+            Empty => Err(REF),
+            Error(e) => Err(e),
+            v => Ok(v),
+        }
+    }
+    /// The cell of the table where what is asked for is.
+    pub(crate) fn pivot_cell(&self, a: &[Expr]) -> Result<(&'a Sheet, u32, u32), u8> {
+        if a.len() < 2 {
+            return Err(VALUE);
+        }
         let wanted = match self.eval(&a[0]) {
             Error(e) => return Err(e),
             v => v.txt(),
@@ -79,12 +91,8 @@ impl<'a> Ctx<'a> {
             }
             let (rows, cols) = l.find(&wanted, &pairs, &same).ok_or(REF)?;
             // The heading of a group has nothing when its subtotal is below.
-            let cells = rows.iter().take(8).flat_map(|f| cols.iter().take(8).map(move |c| (*f, *c)));
-            return match cells.map(|(f, c)| cell_value(self.workbook, h, f, c)).find(|v| !matches!(v, Empty)) {
-                None => Err(REF),
-                Some(Error(e)) => Err(e),
-                Some(v) => Ok(v),
-            };
+            let mut cells = rows.iter().take(8).flat_map(|f| cols.iter().take(8).map(move |c| (*f, *c)));
+            return cells.find(|(f, c)| !matches!(cell_value(self.workbook, h, *f, *c), Empty)).map(|(f, c)| (h, f, c)).ok_or(REF);
         }
         let t = match self.shown(h, r) {
             Some(t) if size <= MAX_CELLS && self.spend((r.f1 - r.f0 + r.c1 - r.c0) as u64) => t,
@@ -113,11 +121,7 @@ impl<'a> Ctx<'a> {
         // The value a column is of: in the last header, or in the heading of its total.
         let of_value = |c: u32| !t.several || (r.f0..t.data.0).any(|f| same_value(&heading(c, f), &wanted));
         let col = self.line(&cols, t.col_fields.len(), (t.data.1, r.c1), &|c, i| cell_value(self.workbook, h, r.f0 + 1 + i as u32, c), &of_value);
-        match cell_value(self.workbook, h, row.ok_or(REF)?, col.ok_or(REF)?) {
-            Empty => Err(REF),
-            Error(e) => Err(e),
-            v => Ok(v),
-        }
+        Ok((h, row.ok_or(REF)?, col.ok_or(REF)?))
     }
     /// The row (or column) of these items: one per level from the outermost; with fewer than
     /// `levels`, their total.
@@ -156,6 +160,23 @@ mod tests {
     use super::*;
     use crate::pivot::{tests::{workbook, SALES}, Data, Definition, Function};
 
+    /// The format it takes from the table is not looked for at any price.
+    #[test]
+    fn its_format_does_not_cost_too_much() {
+        let (mut l, mut e) = workbook(SALES);
+        let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
+        d.rows = vec![0];
+        let mut v = Data::new(2, Function::Sum);
+        v.format = Some(2);
+        d.values = vec![v];
+        e.create_pivot(&mut l, &d, crate::pivot_edit::Target::Cell(0, 10, 0)).unwrap();
+        e.write(&mut l, 0, (0..300).flat_map(|f| (0..200).map(move |c| (100 + f, 20 + c, "1".to_string()))).collect()).unwrap();
+        let code = |f: &str| crate::inherit::code(&l, 0, &format!("GETPIVOTDATA({f},A11)"));
+        assert_eq!(code("\"Ventas\"").as_deref(), Some("0.00"));
+        assert_eq!(code("IF(SUM(U101:U400)>0,\"Ventas\")").as_deref(), Some("0.00"));
+        assert_eq!(code("IF(SUM(U101:HL400)>0,\"Ventas\")"), None);
+    }
+
     #[test]
     fn columns_fit_their_totals() {
         let (mut l, mut e) = workbook(&["Zona;Mes;Importe", "Sur;a;1234567891", "Sur;b;2", "Norte;b;3"]);
@@ -186,6 +207,19 @@ mod tests {
         assert_eq!(q(&l, "GETPIVOTDATA(\"Ventas\",A11,\"Producto\",\"uvas\",\"Región\",\"Este\")"), Some(Num(7.)));
         for bad in ["\"Unidades\",A11", "\"Ventas\",A11,\"Región\",\"Oeste\"", "\"Ventas\",H1"] {
             assert_eq!(q(&l, &format!("GETPIVOTDATA({bad})")), Some(Error(REF)), "{bad}");
+        }
+    }
+    /// What is taken from a table is seen as the table shows it.
+    #[test]
+    fn with_the_format_of_the_table() {
+        let (mut l, mut e) = workbook(&["Zona;Importe", "Sur;1.200,50 €", "Norte;30,00 €"]);
+        let mut d = Definition::fresh(0, Range::read("A1:B3").unwrap());
+        (d.rows, d.values) = (vec![0], vec![Data::new(1, Function::Sum)]);
+        e.create_pivot(&mut l, &d, crate::pivot_edit::Target::Cell(0, 10, 0)).unwrap();
+        for (f, x) in [("=IMPORTARDATOSDINAMICOS(\"Importe\";A11)", "1.230,50 €"), ("=IMPORTARDATOSDINAMICOS(\"Importe\";A11;\"Zona\";\"Sur\")*2", "2.401,00 €"), ("=SI.ERROR(IMPORTARDATOSDINAMICOS(\"Importe\";A11;\"Zona\";\"Este\");0)", "0")] {
+            e.write(&mut l, 0, vec![(0, 5, f.into())]).unwrap();
+            assert_eq!(l.visible(&l.sheets[0], 0, 5), x, "{f}");
+            e.undo(&mut l, false);
         }
     }
     #[test]

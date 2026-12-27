@@ -837,7 +837,7 @@ Una cara	Unha cara
 Imágenes	Imaxes
 Márgenes anchos (5 cm a los lados)	Marxes anchas (5 cm aos lados)
 Márgenes estrechos (1,27 cm)	Marxes estreitas (1,27 cm)
-Márgenes normales (2,5 cm)	Marxes normais (2,5 cm)
+Márgenes normales	Marxes normais
 Abierto en el visor de PDF: imprime desde ahí{}	Aberto no visor de PDF: imprima desde aí{}
 Espera a que termine el PDF anterior	Agarde a que remate o PDF anterior
 Exportado a {}{}	Exportado a {}{}
@@ -5759,7 +5759,15 @@ Borrar las reglas de la hoja	Borrar as regras da folla
 Administrar reglas…	Administrar regras…
 Ahí no hay reglas de formato condicional	Aí non hai regras de formato condicional
 Formato automático…	Formato automático…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dos vídeos das diapositivas sae a súa primeira imaxe, quieta e sen son.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	Os vídeos das diapositivas móvense, medio minuto como moito.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	Os vídeos e sons das diapositivas van dentro. Os que agardan un clic comezan ao final da súa.
+el sistema no sabe descomprimirlo	o sistema non o sabe descomprimir
+falta GStreamer, que es lo que lee los vídeos	falta GStreamer, que é o que le os vídeos
+hay demasiados a la vez	hai demasiados á vez
+su archivo no se puede leer	non se pode ler o seu ficheiro
+su descodificador no responde	o seu descodificador non responde
+«{}», de la diapositiva {}, no se mueve: {}	«{}», da diapositiva {}, non se move: {}
+«{}», de la diapositiva {}, no se oye: {}	«{}», da diapositiva {}, non se oe: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	O ficheiro non cabe enteiro nunha folla: aquí só se ve unha parte
 Seguir en otras hojas	Seguir noutras follas
 Quedarse con lo que cabe	Quedar co que cabe
@@ -6256,3 +6264,64 @@ Ajustar los espacios al cortar, pegar o arrastrar palabras	Axustar os espazos ao
 No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Non hai títulos, lendas, notas, parágrafos numerados nin marcadores aos que apuntar
 Recortar en %…	Recortar en %…
 Falta la dirección del enlace	Falta o enderezo da ligazón
+Cuentagotas para el relleno	Contagotas para o recheo
+Cuentagotas para la letra	Contagotas para o texto
+Cuentagotas para el contorno	Contagotas para o contorno
+Extraer páginas…	Extraer páxinas…
+Extraer páginas	Extraer páxinas
+Dividir en varios PDF…	Dividir en varios PDF…
+Dividir en varios PDF	Dividir en varios PDF
+Dividir en PDF	Dividir en PDF
+Girar la página a la derecha	Xirar a páxina á dereita
+Girar la página a la izquierda	Xirar a páxina á esquerda
+Esto se hace en las páginas de un dibujo	Isto faise nas páxinas dun debuxo
+Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Páxina xirada. As táboas e as gráficas non se poden xirar: quedaron dereitas
+Escribe números de página, como 1-3, 5	Escribe números de páxina, como 1-3, 5
+Escribe cuántas páginas lleva cada archivo	Escribe cantas páxinas leva cada ficheiro
+Salen demasiados archivos: como mucho, {}	Saen demasiados ficheiros: como moito, {}
+Los PDF quedarán sin contraseña	Os PDF quedarán sen contrasinal
+Este dibujo se queda con todas.	Este debuxo queda con todas.
+Elegir la carpeta…	Escoller o cartafol…
+Cada cierto número de páginas	Por cada número de páxinas
+Por cada grupo de páginas	Por cada grupo de páxinas
+Páginas en cada uno	Páxinas en cada un
+Sale 1 archivo	Sae 1 ficheiro
+Salen {} archivos	Saen {} ficheiros
+Grupos	Grupos
+de {}	de {}
+Van a	Van a
+Un PDF nuevo	Un PDF novo
+Otro dibujo	Outro debuxo
+Ampliar la selección a toda la lista	Ampliar a selección a toda a lista
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Hai zonas marcadas para censurar: exporta antes un PDF censurado, e saca as páxinas dese
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Algunha páxina non se pode pasar a PDF: non se fixo nada
+PDF: {}. Guardados: {} de {}, en {}	PDF: {}. Gardados: {} de {}, en {}
+Zoom de diapositiva…	Zoom de diapositiva…
+Zoom de diapositiva	Zoom de diapositiva
+Actualizar las imágenes de los zooms	Actualizar as imaxes dos zooms
+Hace falta otra diapositiva a la que ir	Fai falta outra diapositiva á que ir
+No hay ningún zoom que actualizar	Non hai ningún zoom que actualizar
+Zooms actualizados: {}	Zooms actualizados: {}
+Volver aquí después de cada una	Volver aquí despois de cada unha
+Elige otra: el zoom va en esta diapositiva	Escolle outra: o zoom vai nesta diapositiva
+Son demasiadas: como mucho, {}	Son demasiadas: como moito, {}
+Barra de formato al elegir texto con el ratón	Barra de formato ao escoller texto co rato
+No hay ninguna sección: haz una con Diapositiva > Sección, o pon un zoom de resumen, que las hace	Non hai ningunha sección: fai unha con Diapositiva > Sección, ou pon un zoom de resumo, que as fai
+Se hace una diapositiva con ellas. Cada una empieza una sección	Faise unha diapositiva con elas. Cada unha comeza unha sección
+Sección de resumen	Sección de resumo
+Sección {}	Sección {}
+Zoom de resumen	Zoom de resumo
+Zoom de sección	Zoom de sección
+Zoom de resumen…	Zoom de resumo…
+Zoom de sección…	Zoom de sección…
+Copiar las celdas	Copiar as celas
+Rellenar como serie	Encher como serie
+Rellenar solo el formato	Encher só o formato
+Rellenar sin el formato	Encher sen o formato
+Opciones de relleno	Opcións de recheo
+No existe la función {}: mira cómo está escrita	Non existe a función {}: mira como está escrita
+Lo elegido no se puede calcular: elige una parte entera de la fórmula	O escollido non se pode calcular: escolle unha parte enteira da fórmula
+Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella. Si es a propósito, marca «Repetir las referencias circulares» en las opciones de cálculo.	Cambia a fórmula para que non lea a súa propia cela, nin outra que dependa dela. Se é a propósito, marca «Repetir as referencias circulares» nas opcións de cálculo.
+Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Os dicionarios de LibreOffice que se instalan en «Idiomas e dicionarios» traen tamén os sinónimos da súa lingua.
+Más sinónimos…	Máis sinónimos…
+No existe la carpeta {}	Non existe o cartafol {}

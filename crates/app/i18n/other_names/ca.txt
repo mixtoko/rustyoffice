@@ -253,6 +253,10 @@ Herr(SpecialChars)	emoji; emojis
 Impress(Drawing(Flip(true)))	mirall; efecte mirall
 Impress(Rotate(90))	girar 90 graus
 Impress(Extra(Obj(Protect)))	bloquejar; blocar la posició
+Impress(Extra(Obj(Object(Dropper(Fill)))))	agafar color; copiar el color; selector de color
+Impress(Extra(Obj(Deck(Zoom))))	zoom; miniatura de diapositiva
+Impress(Extra(Obj(Deck(SummaryZoom))))	índex amb miniatures; resum amb seccions
+Impress(Extra(Obj(Deck(SectionZoom))))	secció amb miniatura
 =draw
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	format del fons; estils de fons; color de fons; imatge de fons; canviar el fons
@@ -286,7 +290,7 @@ Impress(Extra(Obj(Curve(Combine(0)))))	unir formes; fusionar formes
 Impress(Extra(Obj(Curve(Combine(1)))))	restar formes; sostreure
 Impress(Drawing(Tool(MeasureTool)))	mesurar; mesura
 Impress(Drawing(ShapesMenu))	arrodonir les cantonades; estrella; cor; globus
-Impress(DeleteSlide)	esborrar la pàgina; suprimir la pàgina
+Impress(DeleteSlide)	esborrar la pàgina; suprimir la pàgina; suprimeix la diapositiva
 Impress(Extra(Obj(NewComment)))	nota; afegir una nota
 Impress(Drawing(Tool(AreaDialog)))	opacitat
 Impress(Drawing(DashMenu))	línia discontínua; línia de punts
@@ -316,3 +320,7 @@ Herr(SpecialChars)	emoji; emojis
 Impress(Drawing(Flip(true)))	mirall; efecte mirall
 Impress(Rotate(90))	girar 90 graus
 Impress(Extra(Obj(Protect)))	bloquejar; blocar la posició
+Impress(Extra(Obj(Object(Dropper(Fill)))))	agafar color; copiar el color; selector de color
+Impress(Extra(Obj(Deck(Extract))))	separar pàgines; treure pàgines
+Impress(Extra(Obj(Deck(Split))))	dividir document; separar pdf
+Impress(Extra(Obj(Deck(TurnPage(true)))))	rotar pàgina; girar pàgina

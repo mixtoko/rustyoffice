@@ -281,6 +281,10 @@ Herr(SpecialChars)	emoji; emojis
 Impress(Drawing(Flip(true)))	mirror; mirror image
 Impress(Rotate(90))	rotate 90 degrees
 Impress(Extra(Obj(Protect)))	lock; lock position
+Impress(Extra(Obj(Object(Dropper(Fill)))))	color picker; pick color; pick up color; match color; sample color
+Impress(Extra(Obj(Deck(Zoom))))	zoom; slide thumbnail; link to slide with picture
+Impress(Extra(Obj(Deck(SummaryZoom))))	thumbnail index; contents slide; agenda with thumbnails
+Impress(Extra(Obj(Deck(SectionZoom))))	section thumbnail; link to section
 =draw
 Shared(ToDiagram)	convert to smartart
 Impress(Master(BackgroundMenu))	format background; background styles; background color; background picture; change background; slide background
@@ -296,7 +300,7 @@ Ribbon(Part(Slides(Anchors)))	align text; text anchor; middle of the box
 Impress(Extra(Obj(Crop)))	crop to shape; aspect ratio
 LineSpacingMenu	line spacing; space between paragraphs
 >Insertar/Conector	connectors; line between shapes; flowchart
-Impress(Drawing(Tool(PageDialog)))	page size; paper size; orientation; margins; poster; a3; rotate page; scale; a4; landscape; drawing scale
+Impress(Drawing(Tool(PageDialog)))	page size; paper size; orientation; margins; poster; a3; scale; a4; landscape; drawing scale
 WriterLayout(Redact(Drag))	black out; hide data; redact; auto-redact
 Ribbon(Part(Slides(Pen(1))))	highlighter; highlight pdf; annotate; felt pen
 Ribbon(Part(Slides(Pen(0))))	pen; ink; scribble; draw; annotate
@@ -348,3 +352,7 @@ Herr(SpecialChars)	emoji; emojis
 Impress(Drawing(Flip(true)))	mirror; mirror image
 Impress(Rotate(90))	rotate 90 degrees
 Impress(Extra(Obj(Protect)))	lock; lock position
+Impress(Extra(Obj(Object(Dropper(Fill)))))	color picker; pick color; pick up color; match color; sample color
+Impress(Extra(Obj(Deck(Extract))))	separate pages; pull out pages; save selected pages
+Impress(Extra(Obj(Deck(Split))))	split pdf; split document; divide pdf
+Impress(Extra(Obj(Deck(TurnPage(true)))))	rotate page; rotate pages; turn page; rotate clockwise; rotate view

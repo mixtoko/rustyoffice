@@ -207,6 +207,10 @@ fn restart_and_continue_lists() {
     e.paragraphs_with((s(ps[3]).0, s(ps[4]).1), &ParaFormat::List(Some(true))).unwrap();
     let marks = |e: &Editor| all_items(e).iter().map(|p| e.paragraph(*p).and_then(|x| x.mark.as_ref().map(|m| m.text.clone())).unwrap_or_default()).collect::<Vec<_>>();
     assert_eq!(marks(&e), ["1.", "2.", "", "1.", "2."]);
+    // From any of its paragraphs.
+    e.restart_list(s(ps[4]), None).unwrap();
+    assert_eq!(marks(&e), ["1.", "2.", "", "3.", "4."]);
+    e.undo(false);
     e.restart_list(s(ps[3]), None).unwrap();
     assert_eq!(marks(&e), ["1.", "2.", "", "3.", "4."]);
     e.restart_list(s(ps[4]), Some(7)).unwrap();

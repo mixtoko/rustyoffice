@@ -1679,9 +1679,9 @@ impl Editor {
         }
         self.structure_unlocked(l)?;
         self.is_valid_name(l, Some(i), n)?;
-        // Those that already looked for a sheet with that name find it.
+        // Those that already looked for a sheet with that name find it; and a name that INDIRECT makes up may be this one or the old one.
         let small = n.to_lowercase();
-        let waiting: Vec<Pos> = l.sheets.iter().enumerate().flat_map(|(j, h)| h.formulas.iter().filter(|x| h.formula(x.0, x.1 as u32).is_some_and(|t| t.contains('!') && t.to_lowercase().contains(&small))).map(move |x| (j, x.0, x.1 as u32))).collect();
+        let waiting: Vec<Pos> = l.sheets.iter().enumerate().flat_map(|(j, h)| h.formulas.iter().filter(|x| h.formula(x.0, x.1 as u32).is_some_and(|t| t.contains("INDIRECT(") || t.contains('!') && t.to_lowercase().contains(&small))).map(move |x| (j, x.0, x.1 as u32))).collect();
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.operate(l, i, &Op::Rename(n.into()))?;
             s.sheet_xml(|v, _| {

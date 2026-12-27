@@ -86,6 +86,25 @@ fn invalid_data_is_selected() {
     // The cursor goes to the first one, which is said the last.
     assert_eq!(v, ["A4", "A2"]);
 }
+/// A message typed for a cell is shown, without looking for a box to tick; without a text there is none.
+#[test]
+fn a_typed_input_message_is_shown() {
+    let mut b = book(&[("A1", "5")]);
+    dialog(&mut b, Act::Open(Open::Validation));
+    dialog(&mut b, Act::Choose(0, 1));
+    b.app.dialog.as_mut().unwrap().set(5, "Con IVA");
+    dialog(&mut b, Act::Accept);
+    let input = |b: &mut Bench| b.app.sheet_view().unwrap().sheet().unwrap().validation(0, 0).map(|x| x.input.clone());
+    assert_eq!(input(&mut b), Some(Some((String::new(), "Con IVA".into()))));
+    dialog(&mut b, Act::Open(Open::Validation));
+    b.app.dialog.as_mut().unwrap().set(5, "");
+    dialog(&mut b, Act::Choose(10, 4));
+    b.app.dialog.as_mut().unwrap().set(1, "1/1/2026");
+    b.app.dialog.as_mut().unwrap().set(2, "2/1/2026");
+    dialog(&mut b, Act::Toggle(14));
+    dialog(&mut b, Act::Accept);
+    assert_eq!(input(&mut b), Some(None));
+}
 #[test]
 fn a_name_in_the_formula() {
     let mut b = book(&[("A1", "Ventas"), ("A2", "10"), ("A3", "20")]);

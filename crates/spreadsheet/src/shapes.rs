@@ -36,8 +36,12 @@ pub struct Shape {
     pub text: String,
     pub fill: Option<Color>,
     pub border: Option<Color>,
+    /// How much of the fill and of the border is there, from 0 (nothing is seen) to 1.
+    pub opacity: (f32, f32),
     /// Width of the border, in pixels.
     pub width: f32,
+    /// How Excel calls its dashes, if it has any.
+    pub dash: Option<&'static str>,
     pub join: LineJoin,
     /// Colour, size in points and weight of the letters.
     pub color: Color,
@@ -66,6 +70,9 @@ pub struct Shape {
     pub written: Option<Arc<Written>>,
     /// Where all of it leads.
     pub link: Option<Arc<crate::ObjectLink>>,
+    /// Its `spPr`, if it says more of how it looks than a colour and a line: a gradient, a pattern, dashes,
+    /// a shadow, or that something is seen through it.
+    pub look: Option<Arc<Node>>,
 }
 /// Most links of the text of a shape.
 const MOST_LINKS: usize = 2000;
@@ -110,6 +117,10 @@ impl Content {
     }
 }
 impl Shape {
+    /// The colour of its fill as it is seen on white paper.
+    pub fn background(&self) -> Option<Color> {
+        self.fill.map(|c| if self.opacity.0 < 1. { ooxml::theme::mix(0xFFFFFF, plain(c), self.opacity.0 as f64) } else { c })
+    }
     /// Whether it can be turned: a line is slanted by its ends.
     pub fn can_turn(&self) -> bool {
         !self.line
@@ -121,7 +132,9 @@ impl Shape {
             text: String::new(),
             fill: (!line).then_some(0xDDE8F7),
             border: Some(0x3A6EA5),
+            opacity: (1., 1.),
             width: 4. / 3.,
+            dash: None,
             join: LineJoin::SHARP,
             color: 0,
             size: 11.,
@@ -140,6 +153,7 @@ impl Shape {
             joins: [None; 2],
             written: None,
             link: None,
+            look: None,
         }
     }
     /// The background and the border of a picture, as a rectangle.
@@ -150,7 +164,7 @@ impl Shape {
         }
         let s = Shape::read(x, theme);
         let none = |k: &str| sp.child(k).is_none();
-        let (fill, border) = (s.fill.filter(|_| !none("solidFill")), s.border.filter(|_| !none("ln")));
+        let (fill, border) = (s.background().filter(|_| !none("solidFill")), s.border.filter(|_| !none("ln")));
         (fill.is_some() || border.is_some()).then(|| Shape { fill, border, width: s.width, join: s.join, ..Shape::new("rect") }.into())
     }
     /// Writes that of a picture in its `spPr`, where it is another one than before.
@@ -173,8 +187,8 @@ impl Shape {
     /// Reads `xdr:sp` or `xdr:cxnSp`.
     pub fn read(x: &Node, theme: &Theme) -> Shape {
         let sp = x.child("spPr");
-        let solid = |n: Option<&Node>| n.and_then(|s| s.child("solidFill")).and_then(|f| theme.color_dml(f));
-        let of_style = |k: &str| x.path(&["style", k]).filter(|r| r.attr("idx") != Some("0")).and_then(|f| theme.color_dml(f));
+        let solid = |n: Option<&Node>| n.and_then(|s| s.child("solidFill")).and_then(|f| theme.color_alpha(f, None)).map(|(c, a)| (c, a as f32));
+        let of_style = |k: &str| x.path(&["style", k]).filter(|r| r.attr("idx") != Some("0")).and_then(|f| theme.color_dml(f)).map(|c| (c, 1.));
         let none = |n: Option<&Node>| n.is_some_and(|s| s.child("noFill").is_some());
         let ln = sp.and_then(|s| s.child("ln"));
         let geo = sp.and_then(|s| s.children.iter().find(|h| h.is("prstGeom") || h.is("custGeom")));
@@ -205,14 +219,22 @@ impl Shape {
         let turned = |k: &str| f.and_then(|f| f.attr(k)).is_some_and(|v| v == "1" || v == "true");
         let head = |k: &str| ln.and_then(|l| l.child(k)).and_then(|h| h.attr("type")).is_some_and(|t| t != "none");
         // A gradient or a picture is shown with its first colour.
-        let other = sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"]).or(s.path(&["pattFill", "fgClr"]))).and_then(|f| theme.color_dml(f));
+        let other = sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"]).or(s.path(&["pattFill", "fgClr"]))).and_then(|f| theme.color_alpha(f, None)).map(|(c, a)| (c, a as f32));
+        let fill = if none(sp) || line { None } else { solid(sp).or(other).or_else(|| of_style("fillRef")) };
+        let border = if none(ln) { None } else { solid(ln).or_else(|| of_style("lnRef")).or((ln.is_some() || line).then_some((0, 1.))) };
+        let opacity = (fill.map_or(1., |f| f.1), border.map_or(1., |b| b.1));
+        let dash = ln.and_then(ooxml::dash::of).and_then(|d| ooxml::dash::DASHES.iter().find(|x| x.0 == d)).map(|x| x.0);
+        let shines = sp.and_then(|s| s.child("effectLst")).is_some_and(|l| !l.children.is_empty());
+        let more = shines || opacity != (1., 1.) || border.is_some() && dash.is_some() || fill.is_some() && sp.is_some_and(|s| s.child("gradFill").or(s.child("pattFill")).is_some());
         let color = first.and_then(|r| r.child("solidFill")).and_then(|f| theme.color_dml(f)).or_else(|| x.path(&["style", "fontRef"]).and_then(|f| theme.color_dml(f))).unwrap_or(0);
         let warp = box_.and_then(|b| Warp::read(b, first, color, theme));
         Shape {
             outline,
             text: body.map(ooxml::chart::dml_text).unwrap_or_default(),
-            fill: if none(sp) || line { None } else { solid(sp).or(other).or_else(|| of_style("fillRef")) },
-            border: if none(ln) { None } else { solid(ln).or_else(|| of_style("lnRef")).or((ln.is_some() || line).then_some(0)) },
+            fill: fill.map(|f| f.0),
+            border: border.map(|b| b.0),
+            opacity,
+            dash,
             width: ln.and_then(|l| l.num::<f32>("w")).map(|w| w / EMU as f32).or_else(|| Some(theme.line_width(x.path(&["style", "lnRef"]))? * 4. / 3.)).unwrap_or(4. / 3.).clamp(0.25, 100.),
             join: LineJoin::of_shape(ln, x.path(&["style", "lnRef"]).is_some_and(|r| r.attr("idx") != Some("0"))),
             color: warp.as_ref().and_then(|w| w.fill).map_or(color, |f| f.0),
@@ -235,6 +257,7 @@ impl Shape {
                 Written { body: b.clone(), links: vec![], color: of_font.and_then(|f| theme.color_dml(f)), major: of_font.is_some_and(|f| f.attr("idx") == Some("major")) }.into()
             }),
             link: None,
+            look: sp.filter(|_| more).map(|s| Arc::new(s.clone())),
         }
     }
     /// With where it and the links of its text lead, as the drawing it is in says. `x`: what it was read from.
@@ -289,17 +312,18 @@ impl Shape {
     }
     fn inside(&self) -> String {
         match self.fill {
-            Some(c) => format!("<a:solidFill xmlns:a=\"{DML}/main\">{}</a:solidFill>", dml("a:", c, "")),
+            Some(c) => format!("<a:solidFill xmlns:a=\"{DML}/main\">{}</a:solidFill>", dml("a:", c, &alpha(self.opacity.0))),
             None => format!("<a:noFill xmlns:a=\"{DML}/main\"/>"),
         }
     }
     fn stroke(&self) -> String {
         let color = match self.border {
-            Some(c) => format!("<a:solidFill>{}</a:solidFill>", dml("a:", c, "")),
+            Some(c) => format!("<a:solidFill>{}</a:solidFill>", dml("a:", c, &alpha(self.opacity.1))),
             None => "<a:noFill/>".into(),
         };
+        let dash = self.dash.map_or(String::new(), |d| format!("<a:prstDash val=\"{d}\"/>"));
         let head = |k: &str, on: bool| if on { format!("<a:{k} type=\"triangle\"/>") } else { String::new() };
-        format!("<a:ln xmlns:a=\"{DML}/main\" w=\"{}\">{color}{}{}</a:ln>", (self.width as f64 * EMU) as i64, head("headEnd", self.heads.0), head("tailEnd", self.heads.1))
+        format!("<a:ln xmlns:a=\"{DML}/main\" w=\"{}\">{color}{dash}{}{}</a:ln>", (self.width as f64 * EMU) as i64, head("headEnd", self.heads.0), head("tailEnd", self.heads.1))
     }
     pub(crate) fn body(&self) -> String {
         let (h, v) = (["l", "ctr", "r"][self.across as usize], ["t", "ctr", "b"][self.down as usize]);
@@ -348,6 +372,62 @@ impl Shape {
             return format!("<xdr:cxnSp xmlns:xdr=\"{name}/spreadsheetDrawing\" xmlns:a=\"{name}/main\" macro=\"\"><xdr:nvCxnSpPr>{who}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr><xdr:spPr>{frame}{geometry}{}</xdr:spPr></xdr:cxnSp>", self.stroke());
         }
         format!("<xdr:sp xmlns:xdr=\"{name}/spreadsheetDrawing\" xmlns:a=\"{name}/main\" macro=\"\" textlink=\"\"><xdr:nvSpPr>{who}<xdr:cNvSpPr{}/></xdr:nvSpPr><xdr:spPr>{frame}{geometry}{}{}</xdr:spPr>{}</xdr:sp>", if self.text_box { " txBox=\"1\"" } else { "" }, self.inside(), self.stroke(), self.body())
+    }
+}
+
+/// What a colour says of how much of it is there.
+fn alpha(seen: f32) -> String {
+    if seen >= 1. { String::new() } else { format!("<a:alpha val=\"{}\"/>", (seen.max(0.) * 100_000.).round() as i64) }
+}
+/// Another opacity for the colours of a fill, a gradient or a pattern, that stay as they were said. Whether there was any.
+fn see_through(a: &mut Tree, of: Option<&mut Elem>, seen: f32) -> bool {
+    let first = |e: &mut Elem| e.children.iter_mut().position(|c| matches!(c, Child::E(_)));
+    let mut set = |f: &mut Elem| {
+        let Some(k) = first(f) else { return false };
+        let Child::E(c) = &mut f.children[k] else { return false };
+        c.children.retain(|c| !matches!(c, Child::E(e) if matches!(e.local(), "alpha" | "alphaMod" | "alphaOff")));
+        if seen < 1. {
+            let e = a.from_text(&alpha(seen).replace("<a:alpha", &format!("<a:alpha xmlns:a=\"{DML}/main\"")));
+            c.children.push(Child::E(e));
+        }
+        true
+    };
+    let Some(of) = of else { return false };
+    for x in &mut of.children {
+        let Child::E(x) = x else { continue };
+        match x.local() {
+            "solidFill" => return set(x),
+            "gradFill" => return x.child_mut("gsLst").is_some_and(|l| l.children.iter_mut().fold(false, |done, g| if let Child::E(g) = g { set(g) || done } else { done })),
+            "pattFill" => return ["fgClr", "bgClr"].iter().fold(false, |done, k| x.child_mut(k).is_some_and(&mut set) || done),
+            _ => {}
+        }
+    }
+    false
+}
+/// Changes in an `a:ln` what is another in the shape: the rest of what it says stays.
+fn put_line(a: &mut Tree, ln: &mut Elem, old: &Shape, new: &Shape) {
+    const FILLS: [&str; 4] = ["noFill", "solidFill", "gradFill", "pattFill"];
+    const ORDER: &[&str] = &["noFill", "solidFill", "gradFill", "pattFill", "prstDash", "custDash", "round", "bevel", "miter", "headEnd", "tailEnd", "extLst"];
+    let now = a.from_text(&new.stroke());
+    let mut put = |names: &[&str]| {
+        ln.children.retain(|c| !matches!(c, Child::E(e) if names.contains(&e.local())));
+        for e in now.elems().filter(|e| names.contains(&e.local())) {
+            insert(ln, e.clone(), ORDER);
+        }
+    };
+    if (old.border, old.opacity.1) != (new.border, new.opacity.1) {
+        put(&FILLS);
+    }
+    if old.dash != new.dash {
+        put(&["prstDash", "custDash"]);
+    }
+    for (k, changed) in [("headEnd", old.heads.0 != new.heads.0), ("tailEnd", old.heads.1 != new.heads.1)] {
+        if changed {
+            put(&[k]);
+        }
+    }
+    if old.width != new.width {
+        ln.set_attr("w", &((new.width as f64 * EMU) as i64).to_string());
     }
 }
 
@@ -407,6 +487,9 @@ impl Editor {
                     next.put_letters(a, x);
                     painted = Some(Shape::read(&x.to_node(), &theme));
                 }
+                if painted.is_none() && (shape.opacity != (1., 1.) || shape.dash.is_some()) {
+                    painted = crate::equations::held(&e, |e| e.is("sp") || e.is("cxnSp")).map(|x| Shape::read(&x.to_node(), &theme));
+                }
                 a.root.children.push(Child::E(e));
                 Ok(a.root.elems().count() - 1)
             })
@@ -451,25 +534,28 @@ impl Editor {
             let e = anchor(a, n)?;
             let mut x = crate::equations::held(e, |e| e.is("sp") || e.is("cxnSp"))?.clone();
             let sp = x.child_mut("spPr")?;
-            let mut put = |sp: &mut Elem, names: &[&str], xml: String| {
+            let put = |a: &mut Tree, sp: &mut Elem, names: &[&str], xml: String| {
                 sp.children.retain(|c| !matches!(c, Child::E(e) if names.contains(&e.local())));
                 let e = a.from_text(&xml);
                 insert(sp, e, ORDER);
             };
             if let (Outline::Preset(p, _), Outline::Preset(q, _)) = (&old.outline, &new.outline) {
                 if p != q {
-                    put(sp, &["prstGeom"], new.geometry());
+                    put(a, sp, &["prstGeom"], new.geometry());
                 }
             }
-            if old.fill != new.fill {
-                put(sp, &["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"], new.inside());
+            if old.fill != new.fill || old.opacity.0 != new.opacity.0 && new.fill.is_some() && !see_through(a, Some(sp), new.opacity.0) {
+                put(a, sp, &["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"], new.inside());
             }
-            if (old.border, old.width, old.heads) != (new.border, new.width, new.heads) {
-                let was = sp.child("ln").and_then(|l| l.child("solidFill")).filter(|_| old.border == new.border).cloned();
-                put(sp, &["ln"], new.stroke());
+            let line = |s: &Shape| (s.border, s.opacity.1, s.width, s.heads, s.dash);
+            if line(&old) != line(new) {
                 // The same colour stays as it was said.
-                if let (Some(was), Some(now)) = (was, sp.child_mut("ln").and_then(|l| l.child_mut("solidFill"))) {
-                    *now = was;
+                let same = old.border == new.border && new.border.is_some();
+                let done = !same || old.opacity.1 == new.opacity.1 || see_through(a, sp.child_mut("ln"), new.opacity.1);
+                let was = Shape { opacity: if done && same { new.opacity } else { old.opacity }, ..Shape::clone(&old) };
+                match sp.child_mut("ln").filter(|l| l.child("noFill").is_none() || new.border.is_none()) {
+                    Some(ln) => put_line(a, ln, &was, new),
+                    None => put(a, sp, &["ln"], new.stroke()),
                 }
             }
             let letters = |s: &Shape| (s.text.clone(), s.color, s.size, s.bold, s.italic, s.across, s.down, s.warp.clone());
@@ -556,6 +642,9 @@ fn stand(t: &mut ooxml::tree::Tree, h: &mut crate::Sheet, (k, degrees, flip, to)
     Some(())
 }
 
+#[cfg(test)]
+#[path = "shape_looks_tests.rs"]
+mod looks_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

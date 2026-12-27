@@ -586,6 +586,7 @@ formato de número no reconocido	unbekanntes Zahlenformat
 no se pudieron leer todos los textos	nicht alle Texte konnten gelesen werden
 hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	Blatt zu groß: Es wird unvollständig angezeigt. Um es ganz zu haben, teilen Sie es mit dem Programm, das es erstellt hat, in mehrere Dateien auf
 hoja dañada, se muestra lo que se pudo leer ({})	beschädigtes Tabellenblatt, angezeigt wird, was gelesen werden konnte ({})
+{} fórmulas que dependen de sí mismas: muestran 0	{} Formeln, die von sich selbst abhängen: Sie zeigen 0
 {} fórmulas sin resultado guardado, calculadas al abrir	{} Formeln ohne gespeichertes Ergebnis, beim Öffnen berechnet
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} Formeln ohne gespeichertes Ergebnis: Die Formel wird angezeigt
 Imagen dañada	Beschädigtes Bild
@@ -1383,7 +1384,6 @@ Esa celda ya tiene un comentario	Diese Zelle hat bereits einen Kommentar
 Escribe algo en el comentario	Schreiben Sie etwas in den Kommentar
 Ese comentario ya tiene demasiadas respuestas	Dieser Kommentar hat bereits zu viele Antworten
 las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	Antworten auf Kommentare werden als einzelne Kommentare nacheinander gespeichert
-los comentarios de esta diapositiva no admiten respuestas	die Kommentare dieser Folie lassen keine Antworten zu
 ese comentario no se puede resolver	dieser Kommentar kann nicht als erledigt markiert werden
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	dieser Kommentar gehört zu einem Objekt oder Text der Folie: er kann nicht verschoben werden
 alguna imagen recortada que rellena una forma se ve entera	ein zugeschnittenes Bild, das eine Form füllt, ist ganz zu sehen
@@ -1444,3 +1444,7 @@ esa celda no se puede dividir en más filas de las que tiene combinadas	diese Ze
 esa celda es demasiado estrecha para tantas columnas	diese Zelle ist zu schmal für so viele Spalten
 la página tiene más de lo que cabe en la hoja: falta una parte	die Seite enthält mehr, als in das Tabellenblatt passt: ein Teil fehlt
 algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	einige Formatierungen der Absätze, Tabellen und Zeichen werden nicht gespeichert: Einzüge, Abstände, Rahmen, Maße oder Effekte
+los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven	Zooms werden als Bilder mit Link gespeichert: In der Präsentation gibt es kein Heranzoomen und kein Zurückkehren
+Zoom de resumen	Zusammenfassungszoom
+Zoom de sección	Abschnittszoom
+Dentro del archivo había otros que este programa no conoce, y no se han conservado.	In der Datei waren andere enthalten, die dieses Programm nicht kennt; sie wurden nicht beibehalten.

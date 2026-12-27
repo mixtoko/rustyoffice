@@ -253,6 +253,10 @@ Herr(SpecialChars)	emoji; emojis
 Impress(Drawing(Flip(true)))	spiegeln; spiegelbild
 Impress(Rotate(90))	um 90 grad drehen
 Impress(Extra(Obj(Protect)))	sperren; position sperren
+Impress(Extra(Obj(Object(Dropper(Fill)))))	farbpipette; farbe aufnehmen; farbauswahl; farbe übernehmen
+Impress(Extra(Obj(Deck(Zoom))))	zoom; folienminiatur
+Impress(Extra(Obj(Deck(SummaryZoom))))	übersicht mit miniaturen; inhaltsfolie
+Impress(Extra(Obj(Deck(SectionZoom))))	abschnittsminiatur
 =draw
 Shared(ToDiagram)	in smartart konvertieren
 Impress(Master(BackgroundMenu))	hintergrund formatieren; hintergrundformate; hintergrundfarbe; hintergrundbild; hintergrund ändern
@@ -286,7 +290,7 @@ Impress(Extra(Obj(Curve(Combine(0)))))	formen vereinigen; formen verschmelzen
 Impress(Extra(Obj(Curve(Combine(1)))))	formen subtrahieren; subtrahieren
 Impress(Drawing(Tool(MeasureTool)))	messen; bemaßung; abstand messen
 Impress(Drawing(ShapesMenu))	abgerundete ecken; ecken abrunden; stern; herz; sprechblase
-Impress(DeleteSlide)	seite löschen; seite entfernen
+Impress(DeleteSlide)	seite löschen; seite entfernen; folie löschen
 Impress(Extra(Obj(NewComment)))	notiz; notiz hinzufügen
 Impress(Drawing(Tool(AreaDialog)))	deckkraft
 Impress(Drawing(DashMenu))	gestrichelte linie; gepunktete linie
@@ -316,3 +320,7 @@ Herr(SpecialChars)	emoji; emojis
 Impress(Drawing(Flip(true)))	spiegeln; spiegelbild
 Impress(Rotate(90))	um 90 grad drehen
 Impress(Extra(Obj(Protect)))	sperren; position sperren
+Impress(Extra(Obj(Object(Dropper(Fill)))))	farbpipette; farbe aufnehmen; farbauswahl; farbe übernehmen
+Impress(Extra(Obj(Deck(Extract))))	seiten trennen; seiten herauslösen; einzelne seiten speichern
+Impress(Extra(Obj(Deck(Split))))	pdf teilen; pdf trennen; dokument teilen
+Impress(Extra(Obj(Deck(TurnPage(true)))))	seite drehen; seiten drehen; ansicht drehen

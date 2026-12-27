@@ -507,7 +507,7 @@ impl<'a> Ctx<'a> {
                 }
             }
             "FORMULATEXT" => {
-                let (h, r) = self.range(&a[0]).ok_or(VALUE)??;
+                let (h, r) = self.ranged(&a[0])?;
                 match h.formula(r.f0, r.c0) {
                     Some(t) if h.cell(r.f0, r.c0).is_some_and(|c| c.formula) => self.text(format!("={}", self.workbook.books.local(&t))),
                     _ => return Err(ND),
@@ -516,7 +516,7 @@ impl<'a> Ctx<'a> {
             "AREAS" if matches!(&a[0], Expr::F(n, _) if n == ",") => {
                 let Expr::F(_, l) = &a[0] else { return Err(VALUE) };
                 for e in l {
-                    self.range(e).ok_or(VALUE)??;
+                    self.ranged(e)?;
                 }
                 Num(l.len() as f64)
             }
@@ -700,8 +700,8 @@ impl<'a> Ctx<'a> {
 
     /// BDSUMA and company: rows of the database that match some row of criteria.
     fn database(&self, n: &str, a: &[Expr]) -> R {
-        let (h, db) = self.range(&a[0]).ok_or(VALUE)??;
-        let (hc, cr) = self.range(&a[2]).ok_or(VALUE)??;
+        let (h, db) = self.ranged(&a[0])?;
+        let (hc, cr) = self.ranged(&a[2])?;
         let name = |h: &Sheet, f: u32, c: u32| cell_value(self.workbook, h, f, c).txt().trim().to_lowercase();
         let header: Vec<String> = (db.c0..=db.c1.min(db.c0 + 1000)).map(|c| name(h, db.f0, c)).collect();
         let field = match self.eval(&a[1]) {
@@ -1160,7 +1160,7 @@ impl<'a> Ctx<'a> {
             _ => {
                 let r = self.stats_scalar(n, v).or_else(|| self.engineering_scalar(n, v)).or_else(|| self.finance_scalar(n, v)).or_else(|| self.words_scalar(n, v));
                 r.unwrap_or_else(|| {
-                    self.doubt();
+                    self.unknown_call(n);
                     Err(NAME)
                 })
             }
@@ -1344,7 +1344,7 @@ impl<'a> Ctx<'a> {
                 Ok(if by_col { r.transposed() } else { r })
             }
             "VSTACK" | "HSTACK" => {
-                let ms = a.iter().map(|e| self.matrix(e)).collect::<Result<Vec<_>, _>>()?;
+                let ms = a.iter().map(|e| self.tables(e)).collect::<Result<Vec<_>, _>>()?.concat();
                 let v = n == "VSTACK";
                 let ms: Vec<Mat> = if v { ms } else { ms.iter().map(Mat::transposed).collect() };
                 let c = ms.iter().map(|m| m.c).max().unwrap_or(1);
@@ -1362,14 +1362,13 @@ impl<'a> Ctx<'a> {
                 Ok(if v { r } else { r.transposed() })
             }
             "TOCOL" | "TOROW" => {
-                let m = self.matrix(&a[0])?;
+                let ms = self.tables(&a[0])?;
                 let removes = num(1, 0.)?.trunc();
                 if !(0. ..=3.).contains(&removes) {
                     return Err(VALUE);
                 }
                 let by_col = a.get(2).is_some_and(|e| self.eval(e).as_bool());
-                let m = if by_col { m.transposed() } else { m };
-                let v: Vec<Value> = m.v.into_iter().filter(|x| !(removes as u8 & 1 == 1 && *x == Empty || removes as u8 & 2 == 2 && x.is_error())).collect();
+                let v: Vec<Value> = ms.into_iter().flat_map(|m| if by_col { m.transposed().v } else { m.v }).filter(|x| !(removes as u8 & 1 == 1 && *x == Empty || removes as u8 & 2 == 2 && x.is_error())).collect();
                 if v.is_empty() {
                     return Err(CALC);
                 }

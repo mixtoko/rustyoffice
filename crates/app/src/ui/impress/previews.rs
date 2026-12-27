@@ -30,6 +30,8 @@ struct Shared {
     state: Mutex<State>,
     wake: Condvar,
     from: Mutex<Editor>,
+    /// The slide of each picture, if they are not all of them.
+    slides: Option<Vec<usize>>,
 }
 fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -46,7 +48,7 @@ impl Drop for Previews {
     }
 }
 /// The slide in the middle of a picture of that size.
-fn picture(e: &mut Editor, i: usize, (w, h): (u32, u32), f: &mut Fonts, painter: &mut Painter) -> Option<Vec<u8>> {
+pub(super) fn picture(e: &mut Editor, i: usize, (w, h): (u32, u32), f: &mut Fonts, painter: &mut Painter) -> Option<Vec<u8>> {
     let page = e.draw(i, f).ok()?.0;
     let mut px = vec![0xFFFFFF; w as usize * h as usize];
     let k = (w as f32 / page.width.max(1.)).min(h as f32 / page.height.max(1.));
@@ -77,7 +79,7 @@ fn work(s: &Shared, em: &EventSender) {
                 st = s.wake.wait(st).unwrap_or_else(PoisonError::into_inner);
             }
         };
-        let made = catch_unwind(AssertUnwindSafe(|| picture(&mut held(&s.from), i, px, &mut fonts, &mut painter))).ok().flatten();
+        let made = catch_unwind(AssertUnwindSafe(|| picture(&mut held(&s.from), s.slides.as_ref().map_or(i, |v| v.get(i).copied().unwrap_or(usize::MAX)), px, &mut fonts, &mut painter))).ok().flatten();
         let mut st = held(&s.state);
         // Another size is asked for since.
         if st.px == px {
@@ -91,8 +93,12 @@ fn work(s: &Shared, em: &EventSender) {
 
 impl Previews {
     pub fn new(from: Editor, em: EventSender) -> Previews {
+        Self::of(from, None, em)
+    }
+    /// Those of some slides.
+    pub fn of(from: Editor, slides: Option<Vec<usize>>, em: EventSender) -> Previews {
         let (w, h) = from.sizes();
-        let shared = Arc::new(Shared { state: Mutex::default(), wake: Condvar::new(), from: Mutex::new(from) });
+        let shared = Arc::new(Shared { state: Mutex::default(), wake: Condvar::new(), from: Mutex::new(from), slides });
         let s = shared.clone();
         // Without it there are only the names.
         let _ = std::thread::Builder::new().name("miniaturas".into()).stack_size(16 << 20).spawn(move || {

@@ -208,7 +208,7 @@ impl Editor {
             return Ok(());
         }
         let x = order(l, i, r, keys, header, &o)?;
-        let r = x.r;
+        let (r, id) = (x.r, self.version());
         let put = |s: &mut Editor, l: &mut Workbook| if o.columns { s.put_columns(l, i, x) } else { s.put_back(l, i, r, &x.places, &x.lines) };
         if o.still_formats {
             let looks = Looks::of(l, i, r);
@@ -219,7 +219,7 @@ impl Editor {
         } else {
             put(self, l)?;
         }
-        self.heights(l, i, (r.f0..=r.f1.min(r.f0 + 5000)).collect());
+        self.heights_since(l, i, r.f0..=r.f1.min(r.f0 + 5000), id);
         Ok(())
     }
     /// Leaves the data as they are and a sorted copy, that starts at that cell of that sheet.
@@ -234,6 +234,7 @@ impl Editor {
         }
         let dest = Range { f0, c0, f1: f0 + rows.max(1) - 1, c1: c0 + r.c1 - r.c0 };
         crate::filter_more::landing(l, (i, r), (j, dest))?;
+        let id = self.version();
         let copied = Self::copy(l, i, r, String::new(), false);
         self.joined(l, |s, l| {
             s.paste(l, j, dest, &copied, false)?;
@@ -246,7 +247,7 @@ impl Editor {
             if o.columns { s.put_columns(l, j, Order { r: dest, places, lines })? } else { s.put_back(l, j, dest, &places, &lines)? }
             looks.map_or(Ok(()), |v| v.back(s, l, j, dest))
         })?;
-        self.heights(l, j, (dest.f0..=dest.f1.min(dest.f0 + 5000)).collect());
+        self.heights_since(l, j, dest.f0..=dest.f1.min(dest.f0 + 5000), id);
         Ok(dest)
     }
     fn put_columns(&mut self, l: &mut Workbook, i: usize, x: Order) -> R<()> {
@@ -320,6 +321,49 @@ mod tests {
         e.undo(&mut l, false).unwrap();
         e.sort_keys(&mut l, 0, r, &key, true, Default::default()).unwrap();
         assert_eq!((text(&l, 1), bold(&l, 0, 0)), ("tabc".into(), vec![false, false, false, true]));
+    }
+
+    /// A row that is lower than its text stays so if nothing was sorted or pasted: it would grow
+    /// without a step to undo it, or as part of the one before, that has nothing to do with it.
+    #[test]
+    fn what_changes_nothing_grows_no_row() {
+        use crate::paste::{Paste, Special};
+        use crate::stylize::Restyle;
+        let r = |a: &str| Range::read(a).unwrap();
+        let (mut l, mut e) = crate::pivot::tests::workbook(&["t;n", "a long text that takes several lines;1", "b;2"]);
+        e.style(&mut l, 0, r("A2:A2"), &|_, _| vec![Restyle::Fit(true)]).unwrap();
+        // Another column, and then the text needs more lines than its row has.
+        e.width(&mut l, 0, 0, 0, 40.).unwrap();
+        let heights = |l: &Workbook| (0..6).map(|f| l.sheets[0].height.size(f)).collect::<Vec<_>>();
+        let (was, steps) = (heights(&l), e.done.len());
+        type Act = fn(&mut Editor, &mut Workbook, Range) -> R<()>;
+        let acts: [(&str, Act); 5] = [
+            ("sort", |e, l, r| e.sort(l, 0, r, 1, false)),
+            ("sort columns", |e, l, r| e.sort_with(l, 0, r, &[(1, true)], true, SortOptions { columns: true, ..Default::default() })),
+            ("still formats", |e, l, r| e.sort_with(l, 0, r, &[(1, false)], false, SortOptions { still_formats: true, ..Default::default() })),
+            ("paste no blanks", |e, l, r| {
+                let c = Editor::copy(l, 0, Range { f0: 10, c0: 3, f1: 11, c1: 4 }, String::new(), false);
+                e.paste_special(l, 0, r, &c, Special { what: Paste::Formulas, skip_blanks: true, ..Default::default() }).map(drop)
+            }),
+            ("paste nothing", |e, l, _| {
+                let c = Editor::copy(l, 0, Range { f0: 10, c0: 3, f1: 11, c1: 4 }, String::new(), false);
+                e.paste(l, 0, Range { f0: 1, c0: 4, f1: 1, c1: 4 }, &c, false).map(drop)
+            }),
+        ];
+        for (what, act) in acts {
+            act(&mut e, &mut l, r("A2:B3")).unwrap();
+            if e.done.len() == steps {
+                assert_eq!(heights(&l), was, "{what}");
+            } else {
+                assert_eq!(what, "paste nothing");
+                e.undo(&mut l, false).unwrap();
+            }
+        }
+        // What does change something makes it as tall as its text, and is undone whole.
+        e.sort(&mut l, 0, r("A2:B3"), 1, true).unwrap();
+        assert!(heights(&l)[2] > was[2] * 2., "{:?}", heights(&l));
+        e.undo(&mut l, false).unwrap();
+        assert_eq!((heights(&l), e.done.len()), (was, steps));
     }
 
     #[test]

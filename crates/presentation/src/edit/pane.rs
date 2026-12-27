@@ -131,7 +131,7 @@ fn paragraph_to(was: &ParaInfo, now: &ParaInfo) -> Vec<ParaFormat> {
 fn first_way(f: &Elem) -> &Elem {
     if f.is("AlternateContent") { f.elems().find_map(|c| c.elems().next()).unwrap_or(f) } else { f }
 }
-fn properties(f: &Elem) -> Option<&Elem> {
+pub(super) fn properties(f: &Elem) -> Option<&Elem> {
     first_way(f).elems().find(|e| e.local().starts_with("nv"))?.child("cNvPr")
 }
 /// What names it, in every way it is written in.

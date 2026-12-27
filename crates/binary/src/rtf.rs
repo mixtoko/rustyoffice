@@ -522,6 +522,8 @@ struct Reader<'a> {
     no_grid_in_tables: bool,
     /// Some section follows its grid.
     gridded: bool,
+    /// The endnotes come right after the text: only what is written here says so.
+    endnotes_follow: bool,
     /// Footnotes and endnotes, with their relationships.
     notes: [(String, Rels); 2],
     note_count: [usize; 2],
@@ -623,6 +625,7 @@ impl<'a> Reader<'a> {
             html_spacing: false,
             no_grid_in_tables: false,
             gridded: false,
+            endnotes_follow: false,
             notes: Default::default(),
             note_count: [0; 2],
             areas: vec![],
@@ -2093,6 +2096,7 @@ impl<'a> Reader<'a> {
             "object" => self.warn("los objetos incrustados se ven como imagen"),
             // ---- What is not for reading ----
             "filetbl" | "nonshppict" | "listtext" | "pntext" | "nonesttables" | "tc" | "tcn" | "rxe" | "txe" | "ftnsep" | "ftnsepc" | "ftncn" | "aftnsep" | "aftnsepc" | "aftncn" | "private" | "template" | "falt" | "panose" | "fname" | "fontemb" => self.state.dest = Dest::Skip,
+            "rustyendnotes" => self.endnotes_follow = n == Some(0),
             "upr" => {
                 self.before_upr = self.state.dest;
                 self.state.dest = Dest::Skip;

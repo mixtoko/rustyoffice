@@ -361,7 +361,7 @@ impl App {
         if self.crop_press(x, y) {
             return true;
         }
-        if self.table_click(x, y) || self.column_click(x, y) {
+        if self.table_click(x, y) || self.table_gap_click(x, y, m) || times == 2 && self.fit_column_at(x, y) || self.column_click(x, y) || self.table_side_click(x, y, m) {
             return true;
         }
         if let Some((ov, c)) = self.selected_box() {

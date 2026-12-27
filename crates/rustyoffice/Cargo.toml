@@ -8,4 +8,5 @@ repository.workspace=true
 [dependencies]
 app={path="../app"}
 [dev-dependencies]
+presentation.workspace=true
 testdir.workspace=true

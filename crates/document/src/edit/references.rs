@@ -507,6 +507,36 @@ impl Editor {
         let r = self.valid(r);
         Ok((r, done))
     }
+    /// The references to the text of these paragraphs, up to date: those that say a page or a
+    /// number of a list wait to be asked for.
+    pub(super) fn follow_references(&mut self, to: &HashSet<u32>) -> R<()> {
+        if to.is_empty() {
+            return Ok(());
+        }
+        let text = |i: &str| parse_reference(i).filter(|(k, _, sw)| k == "REF" && !sw.iter().any(|s| matches!(s.as_str(), "\\p" | "\\w" | "\\r" | "\\n"))).map(|r| r.1.to_lowercase());
+        let (mut references, mut wanted) = (vec![], HashSet::new());
+        for root in std::iter::once(&self.tree.root).chain(self.others.iter().map(|o| &o.tree.root)) {
+            root.walk(&mut |x| {
+                if x.is("p") && self.order.contains_key(&x.id) {
+                    let v: Vec<String> = fields(x).iter().filter_map(|c| text(&instruction(x, c))).collect();
+                    if !v.is_empty() {
+                        references.push(x.id);
+                        wanted.extend(v);
+                    }
+                }
+            });
+        }
+        let mut known = self.pointed(&wanted);
+        known.retain(|_, z| to.contains(&z.p));
+        if known.is_empty() {
+            return Ok(());
+        }
+        let above = OnceCell::new();
+        for p in references {
+            self.refresh_fields(p, &mut 0, &mut |e, i| if text(i).is_some() { e.reference_value(p, i, &known, &above, &|_| None).flatten() } else { None })?;
+        }
+        Ok(())
+    }
     /// Puts new results in the fields of a paragraph, only if something changes.
     pub(super) fn refresh_fields(&mut self, p: u32, changed: &mut usize, value: &mut dyn FnMut(&Editor, &str) -> Option<String>) -> R<()> {
         let (pp, k, mut x) = self.place(p)?;
@@ -514,7 +544,11 @@ impl Editor {
         let mut values: Vec<(String, Option<String>)> = vec![];
         for c in fields(&x) {
             let i = instruction(&x, &c);
+            // Asked also for one that is locked, which stays as it is: it counts for those after it.
             let v = value(self, &i).filter(|v| {
+                if c.begin.and_then(|b| x.find(b)).and_then(|b| b.attr("fldLock")).is_some_and(|l| !matches!(&*l, "0" | "false" | "off")) {
+                    return false;
+                }
                 let mut old = String::new();
                 field_text(&x, &c, &mut old);
                 old != *v

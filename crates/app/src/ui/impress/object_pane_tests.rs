@@ -87,33 +87,6 @@ fn a_picture_of_them_in_their_place() {
     assert_eq!(seen(&mut b), ids);
 }
 #[test]
-fn the_colour_of_another_one() {
-    let (mut b, ids) = squares(2);
-    choose(&mut b, &ids[..1]);
-    b.app.make(Action::Color(true, Some(0x12AB34)));
-    b.paint();
-    choose(&mut b, &ids[1..]);
-    run(&mut b, ObjectCmd::Dropper(true));
-    b.key(Key::Esc, false);
-    assert!(b.app.slides().unwrap().extra.objects.dropper.is_none());
-    choose(&mut b, &ids[1..]);
-    run(&mut b, ObjectCmd::Dropper(true));
-    let v = b.app.slides().unwrap();
-    let (x, y) = v.to_screen(None, (90., 80.));
-    b.click(x, y);
-    b.paint();
-    let v = b.app.slides().unwrap();
-    assert!(v.extra.objects.dropper.is_none());
-    assert_eq!(v.sel, ids[1..]);
-    // The other one has it now too.
-    v.extra.objects.dropper = Some(true);
-    b.app.drop_color((190., 80.));
-    let xml = b.app.slides().unwrap().editor.as_mut().unwrap().bytes().unwrap();
-    let mut q = ooxml::Package::from_bytes(xml).unwrap();
-    let s = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap().to_vec()).unwrap();
-    assert_eq!(s.matches("12AB34").count(), 2, "{s}");
-}
-#[test]
 fn texts_in_one_and_another_shape() {
     let (mut b, ids) = squares(2);
     choose(&mut b, &ids);

@@ -79,7 +79,11 @@ impl SlidesView {
         }
         let (px, py) = ((x - s.ox) / s.k, (y - s.oy) / s.k);
         let v = self.misspellings.from_page(self.current, &page_idx)?;
-        v.iter().find(|e| misspelling_spans(&page_idx, e).iter().any(|&(q, x0, x1)| crate::inside([x0, page_idx.texts[q].y, x1 - x0, page_idx.texts[q].h], px, py))).cloned()
+        v.iter().find(|e| misspelling_spans(&page_idx, e).iter().any(|&(q, x0, x1)| {
+            let t = &page_idx.texts[q];
+            let (px, py) = t.flat(px, py);
+            crate::inside([x0, t.y, x1 - x0, t.h], px, py)
+        })).cloned()
     }
     /// Red wavy lines under the unknown words of the slide, in page units: how many orders of the
     /// page are painted before each, so that what covers the text covers them.

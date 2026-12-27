@@ -1134,6 +1134,8 @@ pub struct Document {
     /// Automatic hyphenation (`w:autoHyphenation`).
     pub hyphenation: bool,
     pub hyphen_options: typography::HyphenOptions,
+    /// The language that the text that says none seems to be in, once it has been needed.
+    pub supposed: std::sync::OnceLock<Option<Arc<str>>>,
     /// Title, author… and file name, for the fields that show them.
     pub field_data: fields::FieldData,
     /// Some field shows a heading of its page.

@@ -96,6 +96,11 @@ impl Editor {
     pub fn stops_sound(&mut self, i: usize) -> bool {
         self.xml(i).is_ok_and(|x| transition::stops_sound(&x.0.root.to_node()))
     }
+    /// The parts of the file that slide `i` may be heard with: sounds, and videos.
+    pub fn sound_parts(&mut self, i: usize) -> Vec<String> {
+        let kinds = ["audio", "video", "media"];
+        self.rels(i).map_or(vec![], |r| r.into_values().filter(|r| !r.external && kinds.contains(&r.kind.as_str())).map(|r| r.target).collect())
+    }
     /// The sound slide `i` comes in with: relationship id and name.
     pub fn transition_sound(&mut self, i: usize) -> Option<(String, String)> {
         self.xml(i).ok().and_then(|x| transition::sound(&x.0.root.to_node()))

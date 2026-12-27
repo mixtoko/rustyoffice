@@ -1,7 +1,7 @@
 //! Splits a Word document into pages. Measurements in points.
 mod cells;
 mod art;
-pub use art::shade;
+pub use art::{alone, shade};
 mod contour;
 mod depth;
 mod bidi_line;

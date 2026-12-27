@@ -632,6 +632,8 @@ fn places(t: &Track) -> String {
         // Nor does it say that it is an error.
         Value::Error(_) => "error".into(),
         Value::Txt(t) if t.starts_with('#') => "error".into(),
+        // What a formula said goes there as words, and it is computed again when it comes back.
+        Value::Txt(t) if w.formula.is_some() => format!("{:?}", t.split_whitespace().collect::<Vec<_>>()),
         x => format!("{x:?}"),
     };
     let spot = |s: &Spot| format!("{}.{}.{}^{}", if s.under == 0 { line(s.sheet) } else { String::new() }, line(s.row), line(s.col), order.get(&s.under).copied().unwrap_or(0));
@@ -677,6 +679,32 @@ fn as_the_standard_says_them() {
         same(&x, &y, &said);
     }
     println!("{equal} equal");
+}
+/// The spaces and the lines of what a formula said are not in that history: rejected, the formula is
+/// back and says them again. What was typed keeps them there.
+#[test]
+fn what_a_formula_said_with_its_spaces() {
+    let b = crate::blank::template("Uno").write().unwrap();
+    let (mut l, mut e) = open(&b);
+    let formula = "=\"  a  b\"&CARACTER(10)&CARACTER(9)&\"c \"";
+    e.write(&mut l, 0, vec![(0, 0, formula.into()), (1, 0, "  a  b\n\tc ".into())]).unwrap();
+    let said = "  a  b\n\tc ";
+    let shown = |l: &Workbook| [0, 1].map(|f| l.visible(&l.sheets[0], f, 0));
+    assert_eq!(shown(&l), [said; 2]);
+    e.record_changes(&mut l, true).unwrap();
+    e.write(&mut l, 0, vec![(0, 0, "1".into()), (1, 0, "2".into())]).unwrap();
+    for own in [true, false] {
+        let (mut l, mut e) = open(&through_ods(&e.bytes(&l).unwrap(), own));
+        let was = |k: usize| match &l.changes.as_ref().unwrap().list[k].what {
+            What::Cell { was, .. } => was.value.clone(),
+            x => panic!("{x:?}"),
+        };
+        let words = if own { said } else { "a b c" };
+        assert_eq!([was(0), was(1)], [words, said].map(|t| Value::Txt(t.into())), "{own}");
+        e.decide_all(&mut l, false).unwrap();
+        assert_eq!(shown(&l), [said; 2], "{own}");
+        assert!(l.sheets[0].formula(0, 0).is_some());
+    }
 }
 /// The values that nobody computes, which is what the history of another program brings back whole.
 fn typed(l: &Workbook) -> String {

@@ -1338,6 +1338,11 @@ fn odf(b: &[u8]) -> bool {
             assert!(v.is_empty(), "OOXML of an ODF to ODF: other programs may not open it\n  {}", v.join("\n  "));
         }
         versions(b, &c.bytes);
+        if let Ok(Some(m)) = odf::unknown::carry(std::io::Cursor::new(b), &c.bytes) {
+            if testdir::package::problems(b).is_empty() {
+                whole("ODF with the files that others put in it", Some(&c.bytes), &m);
+            }
+        }
         // The macros of the file go on in the new one, byte by byte: as good as they came.
         if let Ok(m) = odf::macros::carry(std::io::Cursor::new(b), &c.bytes) {
             if testdir::package::problems(b).is_empty() {

@@ -1,5 +1,6 @@
 //! State of the application and its interface, independent of the window.
 mod file;
+mod proposed_name;
 mod apart;
 mod numbered;
 mod help;
@@ -60,6 +61,8 @@ mod ring;
 mod link_dialog;
 mod writer;
 mod formulas;
+mod formula_value;
+mod fill_options;
 mod area;
 mod arrays;
 #[cfg(test)]
@@ -190,6 +193,8 @@ pub enum Event {
     Converted(u64, Result<PathBuf, String>),
     /// PDF made here, whether it was cut short, and whether it is for printing.
     Pdf(u64, Result<(PathBuf, bool), String>, bool),
+    /// The PDF files a drawing was split into.
+    Parts(u64, impress::page_files::Parts),
     /// Answer from the save dialog.
     Save(u64, Option<PathBuf>),
     /// Answer from the save dialog of a request with its own purpose.
@@ -522,6 +527,8 @@ enum Action {
     FontsMenu,
     MenuSize,
     MenuColor(bool),
+    /// The colour picked last, once more: of the letters, or behind them with `true`.
+    LastColor(bool),
     BordersMenu,
     ChartMenu,
     Chart(u8),
@@ -841,6 +848,8 @@ pub struct App {
     outgoing: Option<Arc<dyn crate::clip::Render>>,
     /// Where the last menu was opened.
     menu_pos: (f32, f32),
+    /// The last thing done was with the keyboard, and not with a click.
+    by_key: bool,
     values_only: bool,
     pasting: paste_look::Pasting,
     /// The last letters copied in a slide, with their format.
@@ -857,6 +866,7 @@ pub struct App {
     show: Option<slides::SlideShow>,
     /// An effect being seen in its slide.
     glance: Option<slides::glance::Glance>,
+    dropper: Option<Box<impress::dropper::Dropper>>,
     imp: print::State,
     show_notes: bool,
     /// The open save dialog is for a PDF.
@@ -1153,6 +1163,7 @@ impl App {
             paste_lacks: false,
             outgoing: None,
             menu_pos: (0., 0.),
+            by_key: false,
             menu_levels: vec![],
             values_only: false,
             pasting: Default::default(),
@@ -1165,6 +1176,7 @@ impl App {
             dropping: false,
             show: None,
             glance: None,
+            dropper: None,
             imp: Default::default(),
             show_notes: false,
             wants_pdf: false,
@@ -1516,6 +1528,7 @@ impl App {
                 };
             }
             Event::Pdf(id, r, prints) => return self.pdf_done(id, r, prints),
+            Event::Parts(id, r) => self.parts_written(id, r),
             Event::Save(id, r) => {
                 if self.asks_over(id, SavePurpose::Plain, r.as_deref()) {
                     return None;
@@ -1590,6 +1603,7 @@ impl App {
         let t = self.theme();
         let (aw, ah) = (w as f32 / e, h as f32 / e);
         self.areas.clear();
+        self.mini_bar_new_frame();
         self.pointer.frame = None;
         access::begin(aw, ah, e);
         let mut l = Canvas::new(px, w, h);
@@ -1736,12 +1750,14 @@ impl App {
             self.label(&mut o, self.drop_hint(), aw / 2., y + (ah - y) / 2., 20., t.text, true);
         }
         self.paint_pasted(&mut o, t);
+        self.paint_filled(&mut o, t);
         self.paint_pinned_comments(&mut o, t);
         self.paint_in_place(&mut o, t);
         self.paint_validation(&mut o, aw, ah, t);
         self.paint_text_number(&mut o, t);
         self.paint_comment(&mut o, aw, ah, t);
         self.paint_note_over(&mut o, t);
+        self.paint_mini_bar(&mut o, aw, t);
         self.paint_fly(&mut o, aw, ah, t);
         self.help_of_signs(ah);
         self.paint_help(&mut o, aw, t);
@@ -1765,6 +1781,7 @@ impl App {
         self.paint_help(&mut o, aw, t);
         self.paint_menu(&mut o, aw, ah, t);
         self.paint_picker(&mut o, aw, ah, t);
+        self.paint_dropper(&mut o, aw, ah, t);
         self.paint_ring(&mut o, t);
         self.paint_prompt(&mut o, aw, ah, t);
         self.paint_access(&mut o, t);
@@ -2343,11 +2360,13 @@ impl App {
         moved
     }
     fn find_again(&mut self) {
+        self.habits.offered = false;
         self.stop_searching();
         if self.selection_moved() {
             return;
         }
         let Some(s) = self.query.as_ref().map(|b| b.text.clone()) else { return };
+        self.habits.first_hit = true;
         // What is being written is looked at as it is now.
         if !self.leave_shape_text() {
             return;
@@ -2423,17 +2442,19 @@ impl App {
         self.shared.new_format = Default::default();
         self.herr.list = None;
         self.find_again();
+        self.habits.first_hit = false;
         for p in &mut self.tabs {
             match &mut p.view {
                 View::Sheet(v) => {
                     v.forget_hits();
+                    v.end_seeking();
                     v.only = None;
                 }
                 View::Word(v) => {
                     v.matches.clear();
                     v.search_selection(false);
                 }
-                View::Slides(v) => v.extra.matches.clear(),
+                View::Slides(v) => (v.extra.matches, v.extra.sought) = (vec![], None),
                 _ => {}
             }
         }
@@ -2499,6 +2520,7 @@ impl App {
     }
 
     fn make(&mut self, a: Action) -> Option<WindowCommand> {
+        let a = self.with_last_color(a);
         if matches!(a, Action::Undo | Action::Redo) && self.undo_in_place(a == Action::Redo) {
             self.menu = None;
             return None;
@@ -2571,6 +2593,7 @@ impl App {
                 if matches!(self.view(), Some(View::Sheet(_) | View::Word(_) | View::Slides(_))) && self.confirm_cell(0, 0) {
                     if self.query.is_none() {
                         self.search_what_is_selected();
+                        self.offer_search();
                     }
                     self.query.get_or_insert_default().all();
                     self.focus = Some(FieldId::Search);
@@ -2601,8 +2624,11 @@ impl App {
             Action::Zoom(d) => self.zoom(d),
             Action::Fit => return self.shared_cmd(shared::Cmd::Zoom(shared::zoom::Op::Set(shared::zoom::Choice::Width))),
             Action::Warnings => self.show_warnings = !self.show_warnings,
-            Action::Next(d) => self.next(d),
-            Action::CloseSearch => self.close_search(),
+            Action::Next(d) => self.go_to_hit(d),
+            Action::CloseSearch => {
+                self.close_search();
+                self.write_where_found();
+            }
             Action::Bar(_) | Action::TextField(_) => {}
             Action::Spell(o) => return self.spell_cmd(o),
             Action::Common(o) => return self.common_op(o),
@@ -2613,9 +2639,7 @@ impl App {
             Action::WriterLayout(m) => return self.writer_layout_cmd(m),
             Action::Help(a) => return self.help_cmd(a),
             Action::Complete(i) => {
-                if let Some(f) = self.suggested().get(i as usize).cloned() {
-                    self.complete(&f);
-                }
+                self.complete(i as usize);
             }
             Action::New => self.new_workbook(),
             Action::NewDocument => self.new_document(),
@@ -2671,9 +2695,13 @@ impl App {
                     self.find_again();
                 }
             }
-            Action::Replace(all) => self.replace(all),
+            Action::Replace(all) => {
+                self.habits.first_hit = false;
+                self.replace(all);
+            }
             Action::Paste | Action::PasteValues => {
                 self.values_only = a == Action::PasteValues;
+                self.habits.values_now = false;
                 self.shared.special = None;
                 return Some(WindowCommand::Paste);
             }
@@ -2764,14 +2792,19 @@ impl App {
             // What is held can be let go in the other pane.
             self.enter_pane(x, y);
         }
-        match self.over_pane((x, y), |a| a.move_in_pane(x, y)) {
+        let changed = self.mini_bar_move(x, y) | self.table_gap_move(x, y);
+        let (again, cursor) = match self.over_pane((x, y), |a| a.move_in_pane(x, y)) {
             Some(r) => r,
             None => self.move_in_pane(x, y),
-        }
+        };
+        (again || changed, cursor)
     }
     fn move_in_pane(&mut self, x: f32, y: f32) -> (bool, Cursor) {
         let before = self.area(self.mouse.0, self.mouse.1);
         let was = std::mem::replace(&mut self.mouse, (x, y));
+        if self.is_dropping() {
+            return (true, Cursor::Crosshair);
+        }
         if self.menu_hover(was) {
             return (true, Cursor::Arrow);
         }
@@ -2904,7 +2937,9 @@ impl App {
                 }
                 Some(View::Word(v)) if v.is_reading() => if v.link_at(x, y).is_some() { Cursor::Hand } else if v.over_text(x, y) { Cursor::Text } else { Cursor::Arrow },
                 Some(View::Word(_)) if self.draws_shape() || self.links_box() => Cursor::Crosshair,
+                Some(View::Word(_)) if self.over_table_gap() => Cursor::Hand,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
+                Some(View::Word(v)) if object.is_none_or(|c| c == Cursor::Arrow) && v.table_side(x, y).is_some() => Cursor::Arrow,
                 Some(View::Word(v)) if object.is_none_or(|c| c == Cursor::Arrow) && v.link_at(x, y).is_some() => Cursor::Hand,
                 Some(View::Word(_)) if object.is_some() => object.unwrap_or(Cursor::Arrow),
                 Some(View::Word(v)) if v.over_text(x, y) => Cursor::Text,
@@ -2969,16 +3004,21 @@ impl App {
         self.ring = None;
         self.alt_forgotten();
         if self.show.is_some() {
-            return self.show_window_click(x, y);
+            return self.show_window_click(x, y, m.ctrl);
         }
         if self.glance_ends() {
             return None;
+        }
+        if self.is_dropping() {
+            return self.dropper_press(x, y);
         }
         self.layout_before(false);
         self.enter_pane(x, y);
         let m = self.extended_click(x, y, m);
         self.mouse = (x, y);
+        self.mini_bar_press((x, y), m);
         self.still = Some((x, y));
+        self.by_key = false;
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
         self.mods = m;
@@ -3220,7 +3260,14 @@ impl App {
         None
     }
     pub fn release(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
-        if self.film_release() || self.ink_release() {
+        // Not a table taken by its handle, nor a picture.
+        let selecting = !matches!(self.view(), Some(View::Word(_))) || self.dnd == Drag::Selection;
+        let r = self.released_at(x, y);
+        self.mini_bar_release((x, y), selecting);
+        r
+    }
+    fn released_at(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
+        if self.film_release() || self.ink_release() || self.release_held() {
             return None;
         }
         self.chart_part_release(x, y);
@@ -3298,7 +3345,7 @@ impl App {
         }
         let d = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) if self.ctrl_pressed => {
-                let d = v.link_at(x, y)?;
+                let d = v.link_pressed_at(x, y)?;
                 if d.starts_with('#') {
                     v.go_to_reference(&d);
                     return None;
@@ -3308,6 +3355,11 @@ impl App {
             Some(View::Word(v)) if !v.has_selection() || v.editor().is_some() => match v.link_at(x, y) {
                 Some(d) => d,
                 None => {
+                    // In Word a click with Ctrl takes the sentence.
+                    if self.writer.ctrl && v.choose_sentence() {
+                        self.writer.ctrl = false;
+                        return None;
+                    }
                     if !self.is_reading() {
                         self.form_click(x, y);
                     }
@@ -3332,6 +3384,7 @@ impl App {
             self.show_window_right_click(x, y);
             return;
         }
+        self.hide_mini_bar();
         if self.glance_ends() {
             return;
         }
@@ -3398,6 +3451,7 @@ impl App {
             self.show_window_wheel(dy);
             return;
         }
+        self.hide_mini_bar();
         if self.glance.is_some() {
             return;
         }
@@ -3522,8 +3576,13 @@ impl App {
         if self.glance_ends() {
             return None;
         }
+        if self.is_dropping() {
+            return self.dropper_key(k);
+        }
         self.ribbon_alt_used();
+        self.mini_bar_key();
         self.still = Some(self.mouse);
+        self.by_key = true;
         self.layout_before(self.is_typing(k, m));
         let (k, m, text) = match self.own_key(k, m) {
             keys::Own::Not => (k, m, text),
@@ -3727,16 +3786,17 @@ impl App {
             match k {
                 Key::Esc => {
                     // What was found while it was typed is in sight: the cursor stays there.
-                    if self.focus == Some(FieldId::Search) {
+                    if self.focus == Some(FieldId::Search) && !self.habits.offered {
                         if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                             v.select_match();
                         }
                     }
                     self.close_search();
+                    self.write_where_found();
                     return None;
                 }
                 Key::F3 => {
-                    self.next(if m.shift { -1 } else { 1 });
+                    self.go_to_hit(if m.shift { -1 } else { 1 });
                     return None;
                 }
                 _ => {}
@@ -3744,8 +3804,11 @@ impl App {
         }
         if let Some(f) = self.focus.filter(|f| self.query.is_some() && !matches!(f, FieldId::Side(..))) {
             match k {
-                Key::Enter if f == FieldId::ReplaceField => self.replace(false),
-                Key::Enter => self.next(if m.shift { -1 } else { 1 }),
+                Key::Enter if f == FieldId::ReplaceField => {
+                    self.habits.first_hit = false;
+                    self.replace(false);
+                }
+                Key::Enter => self.go_to_hit(if m.shift { -1 } else { 1 }),
                 Key::Tab if self.replacement.is_some() => self.focus = Some(if f == FieldId::Search { FieldId::ReplaceField } else { FieldId::Search }),
                 Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
                 Key::Char('c' | 'x') if m.ctrl => {
@@ -3945,6 +4008,8 @@ mod closing_tests;
 #[cfg(test)]
 mod cut_paste_tests;
 #[cfg(test)]
+mod other_suites_tests;
+#[cfg(test)]
 mod file_tests;
 #[cfg(test)]
 mod word_tests;
@@ -3954,6 +4019,10 @@ mod same_edits_tests;
 mod equation_tests;
 #[cfg(test)]
 mod find_lines_tests;
+#[cfg(test)]
+mod letter_steps_tests;
+#[cfg(test)]
+mod find_from_cursor_tests;
 #[cfg(test)]
 mod hands_tests;
 #[cfg(test)]

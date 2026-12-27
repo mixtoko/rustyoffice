@@ -1,4 +1,4 @@
-//! How long a video or a sound lasts, by its headers: what comes after it in the slide's effects
+//! How long a video or a sound lasts, and the shape of a video, by its headers: what comes after it in the slide's effects
 //! waits for it. Only WAV, MP4 (and its kin) and MP3 say it in a simple way; the bytes come from
 //! outside, so nothing in them is trusted.
 
@@ -44,25 +44,41 @@ fn wav(b: &[u8]) -> Option<u32> {
     }
     None
 }
-/// The contents of the first box of that kind among these.
-fn child<'a>(b: &'a [u8], kind: &[u8; 4]) -> Option<&'a [u8]> {
+/// The boxes among these, one after the other: their kind and what is in them.
+fn boxes(b: &[u8]) -> impl Iterator<Item = (&[u8], &[u8])> {
     let mut i = 0usize;
-    for _ in 0..MAX_BOXES {
+    std::iter::from_fn(move || {
         let (n, head) = match be32(b, i)? {
             0 => ((b.len() - i) as u64, 8),
             1 => (be32(b, i + 8)? << 32 | be32(b, i + 12)?, 16),
             n => (n, 8),
         };
-        let end = i.checked_add(usize::try_from(n).ok()?)?;
+        let (from, end) = (i, i.checked_add(usize::try_from(n).ok()?)?);
         if n < head {
             return None;
         }
-        if b.get(i + 4..i + 8)? == kind {
-            return b.get(i + head as usize..end.min(b.len()));
-        }
         i = end;
-    }
-    None
+        Some((b.get(from + 4..from + 8)?, b.get(from + head as usize..end.min(b.len()))?))
+    })
+    .take(MAX_BOXES)
+}
+/// The contents of the first box of that kind among these.
+fn child<'a>(b: &'a [u8], kind: &[u8; 4]) -> Option<&'a [u8]> {
+    boxes(b).find(|x| x.0 == kind).map(|x| x.1)
+}
+/// The width and height that an MP4, or one of its kin, says that its video is seen with: with the shape of its
+/// pixels, and turned as the camera was. For a video that the system cannot show.
+pub fn shape(b: &[u8]) -> Option<(f32, f32)> {
+    let film = |t: &&[u8]| child(t, b"mdia").and_then(|m| child(m, b"hdlr")).and_then(|h| h.get(8..12)) == Some(b"vide");
+    let h = boxes(child(b, b"moov")?).filter(|x| x.0 == b"trak").map(|x| x.1).find(film).and_then(|t| child(t, b"tkhd"))?;
+    let m = if *h.first()? == 0 { 40 } else { 52 };
+    let n = |i: usize| be32(h, m + i * 4).map(|v| v as i32 as f32 / 65536.);
+    let (across, down) = ((n(0)?, n(1)?), (n(3)?, n(4)?));
+    let (w, h) = (be32(h, m + 36)? as f32 / 65536., be32(h, m + 40)? as f32 / 65536.);
+    // On its side, or not: one turned some other way has no upright shape.
+    let on_its_side = across.0.abs().max(down.1.abs()) < across.1.abs().min(down.0.abs());
+    let (w, h) = if on_its_side { (h, w) } else { (w, h) };
+    (w >= 1. && h >= 1. && (1. / 32. ..=32.).contains(&(w / h))).then_some((w, h))
 }
 fn mp4(b: &[u8]) -> Option<u32> {
     let h = child(child(b, b"moov")?, b"mvhd")?;
@@ -155,5 +171,39 @@ mod tests {
         // Cut anywhere, it is read without a fault.
         let film = [atom(b"ftyp", b"mp42"), atom(b"moov", &atom(b"mvhd", &[1; 40]))].concat();
         (0..film.len()).for_each(|n| _ = of(&film[..n]));
+    }
+    /// A track with its size and the first four numbers of its matrix.
+    fn track(kind: &[u8; 4], v: u8, (w, h): (u32, u32), m: [i32; 4]) -> Vec<u8> {
+        let mut t = vec![v];
+        t.resize(if v == 0 { 40 } else { 52 }, 0);
+        for n in [m[0], m[1], 0, m[2], m[3], 0, 0, 0, 0x4000] {
+            t.extend((n << 16).to_be_bytes());
+        }
+        t.extend([(w << 16).to_be_bytes(), (h << 16).to_be_bytes()].concat());
+        let mdia = atom(b"mdia", &atom(b"hdlr", &[&[0; 8], &kind[..], &[0; 12]].concat()));
+        atom(b"trak", &[atom(b"tkhd", &t), mdia].concat())
+    }
+    #[test]
+    fn the_shape_of_a_video_by_its_track() {
+        let film = |tracks: &[Vec<u8>]| [atom(b"ftyp", b"mp42"), atom(b"mdat", &[7; 50]), atom(b"moov", &tracks.concat())].concat();
+        let (sound, straight) = (track(b"soun", 0, (0, 0), [1, 0, 0, 1]), [1, 0, 0, 1]);
+        for (v, m, seen) in [(0, straight, (512., 288.)), (1, straight, (512., 288.)), (0, [0, 1, -1, 0], (288., 512.)), (1, [0, -1, 1, 0], (288., 512.)), (0, [-1, 0, 0, -1], (512., 288.)), (0, [0; 4], (512., 288.))] {
+            assert_eq!(shape(&film(&[sound.clone(), track(b"vide", v, (512, 288), m)])), Some(seen), "{v} {m:?}");
+        }
+        // Without a video, without a size or of a shape that is none.
+        assert_eq!(shape(&film(&[sound])), None);
+        for size in [(0, 0), (9, 0), (1, 6000), (6000, 1)] {
+            assert_eq!(shape(&film(&[track(b"vide", 0, size, straight)])), None);
+        }
+        let whole = film(&[track(b"vide", 0, (512, 288), straight)]);
+        (0..whole.len()).for_each(|n| _ = shape(&whole[..n]));
+        // Any of its bytes wrong.
+        for i in 0..whole.len() {
+            for x in [0, 1, 0x7F, 0xFF] {
+                let mut b = whole.clone();
+                b[i] = x;
+                assert!(shape(&b).is_none_or(|(w, h)| (1. ..=65536.).contains(&w) && (1. ..=65536.).contains(&h)));
+            }
+        }
     }
 }

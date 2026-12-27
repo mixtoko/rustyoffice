@@ -228,6 +228,10 @@ fn workbook_sheets_as_bookmarks_and_selection() {
         v.choose(::spreadsheet::Range { f0: 0, c0: 0, f1: 3, c1: 0 });
     }
     b.app.make(Action::Print);
+    // The selection is there to be asked for, and the whole sheet is what is printed.
+    assert_eq!(dialog(&b).what, 0);
+    let row = dialog(&b).rows.iter().position(|x| *x == Row::What).unwrap() as u8;
+    press(&mut b, Action::PrintDialog(Press::Choice(row, 1)));
     assert_eq!(dialog(&b).what, 1);
     until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.font.is_some()));
     assert!(sheet > 1 && dialog(&b).font.as_ref().unwrap().len() == 1);
@@ -335,6 +339,43 @@ fn the_timings_of_a_file_just_opened_are_exported() {
     b.app.handle_event(Event::Save(id, Some(out.clone())));
     until(&mut b, |a| a.tabs[0].conversion.is_none());
     assert!(String::from_utf8_lossy(&std::fs::read(&out).unwrap()).contains("/Dur 3/"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+/// What leads to another slide leads to its page, also in a file just opened, and to none that is left out.
+#[test]
+fn links_between_slides_go_to_the_pdf() {
+    use presentation::ClickAction as Leads;
+    let d = dir("pdf-slide-links");
+    let mut e = presentation::edit::Editor::blank();
+    for _ in 0..3 {
+        e.duplicate(0).unwrap();
+    }
+    let next = presentation::JUMPS.iter().position(|j| j.0 == "nextslide").unwrap();
+    for (i, to) in [(0, Leads::Slide(3)), (0, Leads::Slide(1)), (2, Leads::Jump(next)), (3, Leads::Jump(next))] {
+        let id = e.insert_shape(i, 0, [100., 100., 50., 50.]).unwrap();
+        e.set_click_action(i, &[id], Some(&to)).unwrap();
+    }
+    e.hide(1, true).unwrap();
+    let r = d.join("a.pptx");
+    std::fs::write(&r, e.bytes().unwrap()).unwrap();
+    let mut b = Bench::new();
+    open(&mut b, &r);
+    let leads = |out: &Path| String::from_utf8_lossy(&std::fs::read(out).unwrap()).matches("/Dest[").count();
+    let out = d.join("a.pdf");
+    b.app.export(out.clone());
+    until(&mut b, |a| a.tabs[0].conversion.is_none());
+    assert_eq!((pdf_pages(&std::fs::read(&out).unwrap()), leads(&out)), (3, 2));
+    // From the dialog, with the hidden one and without bookmarks.
+    b.app.make(Action::ExportPdf);
+    go_to(&mut b, Row::Hidden);
+    let row = dialog(&b).rows.iter().position(|x| *x == Row::Hidden).unwrap() as u8;
+    press(&mut b, Action::PrintDialog(Press::Toggle(row)));
+    b.app.imp.dialog.as_mut().unwrap().bookmarks = false;
+    let Some(WindowCommand::SaveAs { id, .. }) = key(&mut b, Key::Enter, false, None) else { panic!() };
+    b.app.handle_event(Event::Save(id, Some(out.clone())));
+    until(&mut b, |a| a.tabs[0].conversion.is_none());
+    assert_eq!((pdf_pages(&std::fs::read(&out).unwrap()), leads(&out)), (4, 3));
     let _ = std::fs::remove_dir_all(d);
 }
 

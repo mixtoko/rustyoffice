@@ -125,6 +125,20 @@ fn a_box_keeps_its_letter() {
         assert!(xml(&mut e).contains("otro"));
     }
 }
+/// After the space that is left behind a field, what is typed goes on in it; after other text, no.
+#[test]
+fn typing_at_the_end_of_the_line_of_a_field() {
+    let body = format!("<w:p><w:r><w:t xml:space=\"preserve\">N: </w:t></w:r>{}<w:r><w:t xml:space=\"preserve\"> </w:t></w:r></w:p>", sdt("<w:id w:val=\"5\"/><w:text/>", "Ana"));
+    let mut e = editor(&body, Some("forms"));
+    let end = at(&e, text(&e).len() as u32);
+    let s = e.write((end, end), "s", &[]).unwrap();
+    assert_eq!(text(&e), "N: Anas ");
+    e.write(s, "!", &[]).unwrap();
+    assert_eq!(text(&e), "N: Anas! ");
+    let mut e = editor(&body.replace("</w:sdt><w:r><w:t xml:space=\"preserve\"> ", "</w:sdt><w:r><w:t xml:space=\"preserve\"> x "), Some("forms"));
+    let end = at(&e, text(&e).len() as u32);
+    assert!(e.write((end, end), "s", &[]).is_err());
+}
 #[test]
 fn old_fields() {
     let body = format!(

@@ -143,9 +143,7 @@ impl Editor {
     /// Answers the comment at `k`, or the one that this one answers. Returns its position.
     pub fn reply_comment(&mut self, i: usize, k: usize, author: &str, text: &str) -> R<usize> {
         let list = self.comments(i);
-        if !list.get(k).ok_or("ese comentario ya no está")?.newer {
-            return Err("los comentarios de esta diapositiva no admiten respuestas".into());
-        }
+        list.get(k).ok_or("ese comentario ya no está")?;
         let first = (0..=k).rev().find(|j| !list[*j].reply).unwrap_or(0);
         let end = end_of(&list, first);
         if list.len() >= MAX_COMMENTS || end - first > MAX_REPLIES {
@@ -154,7 +152,11 @@ impl Editor {
         let author = cut(author.trim(), 200);
         let author = if author.is_empty() { "?".into() } else { author };
         let mut c = Comment { initials: initials(&author), author, text: cut(text.trim_end(), MAX_COMMENT_TEXT), reply: true, ..Default::default() };
-        renew(&mut c);
+        if list[first].newer {
+            renew(&mut c);
+        } else {
+            (c.at, c.date) = (list[first].at, now());
+        }
         self.change_comments(i, |v| {
             v.insert(end, c);
             Ok(())

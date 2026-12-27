@@ -42,7 +42,7 @@ pub use show::{KIOSK_RESTART, MAX_PAUSE, MAX_RESTART, CustomShow, Pointer, ShowR
 mod outline;
 mod media;
 mod narration;
-mod media_length;
+pub mod media_length;
 mod charts;
 mod diagram;
 mod embedded;
@@ -54,6 +54,8 @@ pub mod quick_looks;
 mod versions;
 pub use versions::{Changes, Comparison, Difference};
 pub(crate) mod sections;
+mod zooms;
+pub use zooms::Zoom;
 pub use narration::{Recorded, Voice};
 pub use media::{MediaClip, MediaCut, MediaPlay, MediaSound, MediaStart, ALL_SLIDES};
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
@@ -262,7 +264,11 @@ pub struct Layout {
     pub name: String,
     /// Name of its master, or its place among them.
     master: String,
+    /// What it is for, if it says it: `title`, `obj`, `secHead`…
+    kind: String,
     bookmarks: Vec<(String, Option<String>)>,
+    /// From where to where its title goes down the slide, in points.
+    title: Option<[f32; 2]>,
 }
 /// Copied shapes, with the relationships they use.
 #[derive(Clone)]
@@ -650,11 +656,19 @@ impl Editor {
         Ok(e)
     }
     fn read_layouts(&mut self) -> Vec<Layout> {
+        let title = |x: &ooxml::xml::Node| {
+            let of = |s: &&ooxml::xml::Node| s.path(&["nvSpPr", "nvPr", "ph"]).is_some_and(|p| matches!(p.attr("type"), Some("title" | "ctrTitle")));
+            let f = x.path(&["cSld", "spTree"])?.children.iter().find(of)?.path(&["spPr", "xfrm"])?;
+            let n = |k: &str, a: &str| f.child(k)?.attr(a)?.parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v / 12700.);
+            let (y, h) = (n("off", "y")?, n("ext", "cy")?);
+            Some([y, y + h])
+        };
         let mut v = vec![];
         for (n, p) in self.entries().into_iter().map(|d| d.part).enumerate() {
             let Ok(x) = self.q.xml(&p) else { continue };
             let master = x.child("cSld").and_then(|c| c.attr("name")).filter(|n| !n.is_empty()).map_or_else(|| (n + 1).to_string(), String::from);
             let rp = self.q.relationships(&p);
+            let above = title(&x);
             for l in x.child("sldLayoutIdLst").into_iter().flat_map(|l| l.all_items("sldLayoutId")).filter_map(|l| rp.get(l.rel("id")?)).take(100) {
                 let Ok(d) = self.q.xml(&l.target) else { continue };
                 let name = d.child("cSld").and_then(|c| c.attr("name")).unwrap_or("Diseño").to_string();
@@ -666,7 +680,8 @@ impl Editor {
                     .map(|p| (p.attr("type").unwrap_or("obj").to_string(), p.attr("idx").map(String::from)))
                     .filter(|m| !matches!(m.0.as_str(), "dt" | "ftr" | "sldNum" | "hdr"))
                     .collect();
-                v.push(Layout { part: l.target.clone(), name, master: master.clone(), bookmarks });
+                let kind = d.attr("type").unwrap_or_default().to_string();
+                v.push(Layout { part: l.target.clone(), name, master: master.clone(), kind, bookmarks, title: title(&d).or(above) });
             }
         }
         v
@@ -1259,20 +1274,24 @@ impl Editor {
         t.elems().find(|e| e.is("Override") && e.attr("PartName").is_some_and(|n| key(&n) == k)).or_else(|| t.elems().find(|e| e.is("Default") && e.attr("Extension").is_some_and(|x| x.eq_ignore_ascii_case(ext)))).and_then(|e| e.attr("ContentType"))
     }
     /// Relationships of a copy: what cannot be shared between slides is copied.
-    fn rels_for_copy(&mut self, rels: &Tree, dir: &str, c: &mut designs::Copied) -> R<Tree> {
+    /// `dir` is the folder of the original, and `to` that of the copy: other programs do not put them in the same one.
+    fn rels_for_copy(&mut self, rels: &Tree, dir: &str, to: &str, c: &mut designs::Copied) -> R<Tree> {
         let mut r = rels.clone();
         let remove: Vec<u32> = r.root.elems().filter(|e| e.attr("Type").is_some_and(|t| t.ends_with("/notesSlide") || comments::is_classic(&t))).map(|e| e.id).collect();
         r.root.children.retain(|h| !matches!(h, Child::E(e) if remove.contains(&e.id)));
         let shared = ["slideLayout", "image", "hyperlink", "media", "video", "audio", "track", "slide", "tags", "vmlDrawing"];
         let mut changes = std::collections::HashMap::new();
         for (id, x) in list_rels(&r, dir) {
+            if !x.external && !x.target.is_empty() && !dir.eq_ignore_ascii_case(to) {
+                changes.insert(id.clone(), x.target.clone());
+            }
             if !x.external && !shared.contains(&x.kind.as_str()) && self.q.exists(&x.target) {
                 changes.insert(id, self.copy_once(&x.target, c)?);
             }
         }
         for e in r.root.elems_mut() {
             if let Some(n) = e.attr("Id").and_then(|i| changes.get(&*i)) {
-                e.set_attr("Target", &relative(dir, n));
+                e.set_attr("Target", &relative(to, n));
             }
         }
         Ok(r)
@@ -1302,7 +1321,7 @@ impl Editor {
             fresh.equations = d.equations.clone();
             fresh.section = d.section.clone();
             fresh.comments = comments;
-            let r = e.rels_for_copy(&rels, dir_of(&d.part), c)?;
+            let r = e.rels_for_copy(&rels, dir_of(&d.part), dir_of(&fresh.part), c)?;
             if let Some(x) = fresh.x.as_deref_mut() {
                 x.1 = r;
             }
@@ -1405,6 +1424,7 @@ impl Editor {
             let pa = prefix(&mut x.0.root, A, "a");
             for ((id, c), rows) in bboxes.iter().zip(&rows) {
                 let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
+                zooms::fit_summary(&mut f, *c);
                 for s in sites_mut(&mut f) {
                     set_xfrm(&mut x.0, s, *c, &pa);
                     frame::scale_table(s, *c, rows);
@@ -1883,6 +1903,22 @@ impl Editor {
             Ok(c)
         })
     }
+    /// Its own formats for each piece of a text, in order.
+    pub fn format_pieces(&mut self, i: usize, shape: u32, body: u32, v: &[(BodyPos, BodyPos, Vec<TextFormat>)]) -> R<u32> {
+        let own = |e: &mut Self| e.text(i, shape, body, false, |a, t, p| text_edit::format_pieces(a, t, v, p)).map(|r| r.0);
+        if i < MASTER {
+            return own(self);
+        }
+        self.at_once(|e| {
+            let c = own(e)?;
+            // The level is as the first letters of its paragraph.
+            let mut last = None;
+            for (a, _, f) in v.iter().filter(|x| last.replace(x.0.p) != Some(x.0.p)) {
+                e.inherited_letters(i, shape, c, a.p, a.p, f)?;
+            }
+            Ok(c)
+        })
+    }
     /// Changes the case of some letters. Returns the body and where they end now.
     pub fn letter_case(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, case: document::edit::LetterCase) -> R<(u32, BodyPos)> {
         self.text(i, shape, body, false, |_, t, _| text_edit::letter_case(t, from, until, &|t, a, b| case.apply(t, a, b)))
@@ -2112,6 +2148,7 @@ impl Editor {
         // The list of slides, in order.
         let mut list = pres.new(&format!("{pp}:sldIdLst"));
         let document = self.sizes();
+        let (places, named) = self.zoom_places();
         for (i, d) in self.state.slides.clone().into_iter().enumerate() {
             // `set_attr` would confuse `id` with `r:id`.
             let s = pres.from_text(&format!("<{pp}:sldId id=\"{}\" {rp}:id=\"{}\">{}</{pp}:sldId>", d.sid, d.rid, self.size_ext(&d, &pp, document)));
@@ -2119,6 +2156,9 @@ impl Editor {
             let Some((xml, rels)) = d.x.as_deref() else { continue };
             let mut rels = rels.clone();
             let mut xml = std::borrow::Cow::Borrowed(xml);
+            if let Some(x) = zooms::settle(&xml, &mut rels, dir_of(&d.part), &places, &named) {
+                xml = std::borrow::Cow::Owned(x);
+            }
             let gone = list_rels(&rels, dir_of(&d.part)).values().any(|r| r.kind == "slide" && !r.external && !current.contains(&key(&r.target))) && links::drop_dead_links(xml.to_mut(), &mut rels, dir_of(&d.part), &current);
             if let Some(c) = &d.comments {
                 self.write_comments(&d.part, c, &mut rels, &mut authors, &mut pres_rels, &mut new_ct, &mut written, &mut deleted)?;

@@ -15,6 +15,7 @@ mod image_map;
 pub mod repack;
 pub mod text;
 mod theme_color;
+pub mod unknown;
 pub mod vector;
 pub mod versions;
 

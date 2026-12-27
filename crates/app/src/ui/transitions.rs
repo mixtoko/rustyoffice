@@ -107,6 +107,27 @@ pub(in crate::ui) fn frame(l: &mut Canvas, m0: &Map, m1: &Map, t: &Transition, k
     }
 }
 
+/// The new slide grows from a place of the old one; or the old one goes `back` into it.
+pub(super) fn from_spot(l: &mut Canvas, m0: &Map, m1: &Map, spot: super::zoom::Spot, back: bool, k: f32) {
+    let k = k.clamp(0., 1.);
+    // Slower at both ends.
+    let k = k * k * (3. - 2. * k);
+    let (behind, front, k) = if back { (m1, m0, 1. - k) } else { (m0, m1, k) };
+    l.dump(0, 0, behind.w, behind.h, &behind.px);
+    // Only the slide, and not the black around it.
+    let whole = |b: [f32; 4]| {
+        let part = |v: f32, n: usize| if v.is_finite() { (v.clamp(0., 1.) * n as f32).round() as usize } else { 0 };
+        let (x, y) = (part(b[0], front.w), part(b[1], front.h));
+        [x, y, part(b[2], front.w).min(front.w - x), part(b[3], front.h).min(front.h - y)]
+    };
+    let (from, to) = (whole(spot.at), whole(spot.slide));
+    let [x, y, w, h] = std::array::from_fn(|i| (from[i] as f32 + (to[i] as f32 - from[i] as f32) * k).round() as usize);
+    if w == 0 || h == 0 || to[2] == 0 || to[3] == 0 {
+        return;
+    }
+    let px = front.px.chunks_exact(front.w).skip(to[1]).take(to[3]).flat_map(|r| &r[to[0]..to[0] + to[2]]).copied().collect();
+    l.dump(x as i32, y as i32, w, h, &scale_cmd(&Map { w: to[2], h: to[3], px }, w, h));
+}
 /// The image at another size, by its nearest pixels.
 fn scale_cmd(m: &Map, w: usize, h: usize) -> Vec<u32> {
     let mut out = Vec::with_capacity(w * h);

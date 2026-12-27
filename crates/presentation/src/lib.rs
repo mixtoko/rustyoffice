@@ -19,6 +19,7 @@ mod layers;
 pub mod redact;
 mod measure;
 mod link;
+mod zoom;
 pub mod loose;
 pub mod morph;
 use ooxml::light_sort::LightSort as _;
@@ -452,17 +453,20 @@ impl Batch {
                 Command::Clip { .. } | Command::EndClip | Command::ScreenOnly(_) => {}
             }
         }
-        // Search marks the place, though not the slant.
+        // The boxes stay as they are, turned over their own centre.
         for t in &mut self.texts {
             let p = f((t.x + t.w / 2., t.y + t.h / 2.));
             if t.turn == layout::DRAWN {
                 (t.w, t.h) = ((t.w * c).abs() + (t.h * s).abs(), (t.w * s).abs() + (t.h * c).abs());
+            } else {
+                t.angle = layout::Angle::new(t.angle.degrees() + degrees);
             }
             (t.x, t.y) = (p.0 - t.w / 2., p.1 - t.h / 2.);
         }
         for e in &mut self.links {
             let p = f((e.bbox[0] + e.bbox[2] / 2., e.bbox[1] + e.bbox[3] / 2.));
             (e.bbox[0], e.bbox[1]) = (p.0 - e.bbox[2] / 2., p.1 - e.bbox[3] / 2.);
+            e.turn = (e.turn + degrees).rem_euclid(360.);
         }
     }
 }
@@ -1044,8 +1048,21 @@ impl Slide<'_, '_> {
                     };
                     // One with an equation that can be read, and not its picture.
                     let known = |c: &&Node| modern(c) || c.attr("Requires") == Some("a14") && ooxml::math_run::inside_node(c);
+                    let zoom = s.child("Choice").and_then(zoom::frame);
+                    let links = o.links.len();
                     if let Some(c) = s.child("Choice").filter(known).or(s.child("Fallback").filter(valid)).or(s.child("Choice")) {
                         self.tree(c, rels, step, bookmarks, depth + 1, o);
+                    }
+                    let now = zoom.map(zoom::sections).unwrap_or_default();
+                    if !now.is_empty() && o.links.len() - links == now.len() {
+                        o.links[links..].iter_mut().zip(now).for_each(|(l, to)| l.target = to.into());
+                    }
+                    // The picture of another slide leads to it, also if only what is for PowerPoint says it.
+                    if let Some(f) = zoom.filter(|_| o.links.len() == links) {
+                        if let (Some(target), Some(g)) = (zoom::target(f), f.child("xfrm").and_then(position)) {
+                            let g = step.carries(g);
+                            o.links.push(PageLink { turn: 0., bbox: [g.x, g.y, g.w, g.h], target: target.into() });
+                        }
                     }
                 }
                 "contentPart" => {
@@ -1480,6 +1497,9 @@ impl Slide<'_, '_> {
             if let (Some(x), Some(place)) = (p.children.iter_mut().find(|c| c.is("spPr")).and_then(|c| c.children.iter_mut().find(|c| c.is("xfrm"))), place) {
                 x.children = place.children;
             }
+            return self.shape(&p, rels, step, o);
+        }
+        if let Some(p) = zoom::picture(s) {
             return self.shape(&p, rels, step, o);
         }
         if d.find("oleObj").is_none() {

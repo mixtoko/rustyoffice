@@ -303,6 +303,14 @@ fn groups(refs: &[Vec<Read>], places: &Places) -> Option<Vec<Vec<u32>>> {
     Some(out)
 }
 
+/// Those of `order` that are in a circle: they read themselves, straight or through others. Who only reads
+/// one is not. Empty if there are too many to look at.
+pub(crate) fn in_circles(order: &[Pos], nodes: &[Option<Node>]) -> HashSet<Pos> {
+    let refs: Vec<Vec<Read>> = nodes.iter().map(|n| n.as_ref().map(|n| n.refs.clone()).unwrap_or_default()).collect();
+    let places = Places::with_arrays(order, nodes);
+    let circular = |g: &&Vec<u32>| g.len() > 1 || places.spans(&refs[g[0] as usize]).into_iter().flatten().any(|x| x.1 == g[0]);
+    groups(&refs, &places).unwrap_or_default().iter().filter(circular).flatten().map(|i| order[*i as usize]).collect()
+}
 /// Computes some formulas of which there may be circular ones, repeating those. `usual` computes
 /// the ones that are not. `None` if there is none: nothing has been done.
 pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, usual: &dyn Fn(&mut Workbook, &[Pos], Option<&Graph>) -> (Vec<Snapshot>, Vec<Pos>)) -> Option<(Vec<Snapshot>, Vec<Pos>)> {
@@ -345,7 +353,7 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
     let (mut work, mut text) = (0u64, 0usize);
     let mut bad = Maps::default();
     for (i, h) in l.sheets.iter().enumerate() {
-        for (f, c) in h.no_value.iter().filter(|p| order.binary_search(&(i, p.0, p.1)).map_or(true, |k| kind[k] == Part::Before)) {
+        for (f, c) in h.no_value.iter().filter(|p| order.binary_search(&(i, p.0, p.1)).map_or(true, |k| kind[k] == Part::Before) && !h.is_in_circle(p.0, p.1)) {
             bad.put_all(i, h, *f, *c);
         }
     }
@@ -407,7 +415,7 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
         }
         if !good {
             for (p, _) in &v {
-                no_result(l, *p);
+                no_result(l, *p, false);
                 bad.put(*p);
             }
         }
@@ -543,7 +551,7 @@ mod tests {
             for iterate in [false, true] {
                 let (mut l, mut e) = book();
                 e.define_name(&mut l, None, "Lejos", None, "=DESREF(Hoja1!$A$1;1;1)").unwrap();
-                let circle = vec![(0, 0, "1".to_string()), (1, 1, "=Hoja1!B4".into()), (3, 1, "=B2".into())];
+                let none = vec![(0, 0, "1".to_string()), (1, 1, "=SERVICIOWEB(\"m\")".into()), (3, 1, "=B2".into())];
                 let mut v: Vec<(u32, u32, String)> = vec![];
                 for (k, r) in ONE.iter().chain(&MANY).chain(&FILLED).enumerate() {
                     v.extend(OF.iter().enumerate().map(|(i, f)| (20 + k as u32, i as u32, format!("={}", f.replace("{}", r)))));
@@ -551,17 +559,15 @@ mod tests {
                 // They are asked for again, and the array has none since before.
                 let array = |l: &mut Workbook, e: &mut Editor| e.write_array(l, 0, Range::read("A8:C8").unwrap(), "=B2*{1;2;3}").unwrap();
                 if together {
-                    e.write(&mut l, 0, v.iter().cloned().chain(circle).collect()).unwrap();
+                    e.write(&mut l, 0, v.iter().cloned().chain(none).collect()).unwrap();
                     array(&mut l, &mut e);
                 } else {
-                    e.write(&mut l, 0, circle).unwrap();
+                    e.write(&mut l, 0, none).unwrap();
                     array(&mut l, &mut e);
                     e.write(&mut l, 0, v.clone()).unwrap();
                 }
                 if iterate {
-                    // The circle has a result then: it is what they read, and with none again they have none.
                     e.set_calculation(&mut l, Calculation { iterate: true, ..Default::default() }).unwrap();
-                    assert!(l.sheets[0].no_value.is_empty(), "{:?}", l.sheets[0].no_value);
                     e.set_calculation(&mut l, Calculation::default()).unwrap();
                 }
                 for (f, c, t) in &v {

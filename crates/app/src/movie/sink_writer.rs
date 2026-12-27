@@ -1,6 +1,7 @@
 //! Writes a video with Media Foundation: a sink writer that takes frames and samples and has them encoded.
 //! It also builds (unlinked) on other systems with `--cfg clip_check`.
 #![cfg_attr(not(windows), allow(dead_code))]
+use super::reel::{upright, Pictures, Shot, Why};
 use super::*;
 #[cfg(not(windows))]
 use crate::player::media_foundation as base;
@@ -188,7 +189,6 @@ impl Encoder for Movie {
 pub fn samples(file: &Path) -> Result<(u32, Vec<i16>), String> {
     // SAFETY: as in `open`.
     unsafe {
-        const ALL: u32 = 0xFFFF_FFFE;
         const SOUND: u32 = 0xFFFF_FFFD;
         const ERROR_OR_END: u32 = 1 | 2;
         let calls = start()?;
@@ -199,7 +199,7 @@ pub fn samples(file: &Path) -> Result<(u32, Vec<i16>), String> {
         call!(reader.0, 4, ALL => u32, 0 => i32; i32);
         good(call!(reader.0, 4, SOUND => u32, 1 => i32; i32), "no sound")?;
         let pcm = calls.new_kind(&[(&MAJOR, Kind(&AUDIO)), (&SUBTYPE, Kind(&PCM)), (&BITS, Number(16))])?;
-        good(call!(reader.0, 7, SOUND => u32, null_mut() => *mut u32, pcm.0 => Object; i32), "no decoder")?;
+        good(call!(reader.0, 7, SOUND => u32, null_mut() => *mut u32, pcm.0 => Object; i32), UNKNOWN_SOUND)?;
         let mut p = null_mut();
         let form = Own::new(call!(reader.0, 6, SOUND => u32, &mut p => *mut Object; i32), p).ok_or("no type")?;
         let number = |k: &Guid| {
@@ -212,10 +212,11 @@ pub fn samples(file: &Path) -> Result<(u32, Vec<i16>), String> {
         }
         let mut all = vec![];
         while all.len() < LONGEST * channels {
-            let (mut flags, mut p) = (0, null_mut());
-            let r = call!(reader.0, 9, SOUND => u32, 0 => u32, null_mut() => *mut u32, &mut flags => *mut u32, null_mut() => *mut i64, &mut p => *mut Object; i32);
+            let (mut flags, mut at, mut p) = (0, 0i64, null_mut());
+            let r = call!(reader.0, 9, SOUND => u32, 0 => u32, null_mut() => *mut u32, &mut flags => *mut u32, &mut at => *mut i64, &mut p => *mut Object; i32);
             let sample = Own::new(r, p);
             if let Some(s) = &sample {
+                quiet_until(&mut all, at.max(0) as f64 / SECOND as f64, hz, channels);
                 let mut p = null_mut();
                 let b = Own::new(call!(s.0, 41, &mut p => *mut Object; i32), p).ok_or("no samples")?;
                 let (mut data, mut n): (*mut u8, u32) = (null_mut(), 0);
@@ -228,5 +229,174 @@ pub fn samples(file: &Path) -> Result<(u32, Vec<i16>), String> {
             }
         }
         if all.is_empty() { Err("nothing to hear".into()) } else { Ok((hz, mixed(all.into_iter(), channels))) }
+    }
+}
+
+/// `PROPVARIANT`, with a number of 64 bits or nothing that has to be let go.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct Variant {
+    kind: u16,
+    reserved: [u16; 3],
+    value: i64,
+    rest: usize,
+}
+const VT_I8: u16 = 20;
+const VT_UI8: u16 = 21;
+/// `MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING`: colours and size are converted by the reader.
+const PROCESSING: Guid = Guid(0x0f81da2c, 0xb537, 0x4672, [0xa8, 0xb2, 0xa6, 0x81, 0xb1, 0x73, 0x07, 0xa3]);
+/// `MF_PD_DURATION` and `MF_MT_VIDEO_ROTATION`.
+const DURATION: Guid = Guid(0x6c990d33, 0xbb8e, 0x477a, [0x85, 0x98, 0x0d, 0x5d, 0x96, 0xfc, 0xd8, 0x8a]);
+const ROTATION: Guid = Guid(0xc380465d, 0x2271, 0x428c, [0x9b, 0x83, 0xec, 0xea, 0x3b, 0x4a, 0x85, 0xc1]);
+/// Streams of a reader: all of them, the first one with pictures, and what is of the whole file.
+const ALL: u32 = 0xFFFF_FFFE;
+const FILM: u32 = 0xFFFF_FFFC;
+const WHOLE: u32 = 0xFFFF_FFFF;
+
+/// The size that covers another one without going beyond that of the film, with its proportions: in any others the
+/// reader leaves black bands.
+fn in_proportion(own: (u32, u32), size: (u32, u32)) -> (u32, u32) {
+    let k = (size.0 as f64 / own.0.max(1) as f64).max(size.1 as f64 / own.1.max(1) as f64).min(1.);
+    let side = |n: u32| ((n as f64 * k).round() as u32).max(1);
+    (side(own.0), side(own.1))
+}
+#[test]
+fn a_size_keeps_the_proportions() {
+    assert_eq!(in_proportion((1920, 1080), (960, 540)), (960, 540));
+    assert_eq!(in_proportion((1080, 1920), (540, 540)), (540, 960));
+    assert_eq!(in_proportion((128, 72), (1280, 720)), (128, 72));
+    assert_eq!(in_proportion((1, 1 << 15), (1920, 1080)), (1, 1 << 15));
+    assert_eq!(in_proportion((0, 0), (0, 9)), (1, 1));
+}
+
+/// The frames of a film.
+pub struct Reel {
+    calls: Calls,
+    reader: Own,
+    /// As it is seen.
+    own: (u32, u32),
+    flip: bool,
+}
+impl Reel {
+    unsafe fn start(file: &Path, size: (u32, u32)) -> Result<Reel, Why> {
+        let calls = start().map_err(|_| Why::NoLibrary)?;
+        let attributes = function("mfplat.dll", c"MFCreateAttributes").ok_or(Why::NoLibrary)?;
+        let attributes: unsafe extern "system" fn(*mut Object, u32) -> i32 = std::mem::transmute(attributes);
+        let create = function("mfreadwrite.dll", c"MFCreateSourceReaderFromURL").ok_or(Why::NoLibrary)?;
+        let create: unsafe extern "system" fn(*const u16, Object, *mut Object) -> i32 = std::mem::transmute(create);
+        let mut p = null_mut();
+        let how = Own::new(attributes(&mut p, 1), p).ok_or(Why::NoLibrary)?;
+        call!(how.0, 21, &PROCESSING => *const Guid, 1 => u32; i32);
+        const UNSUPPORTED: i32 = 0xC00D_36C4_u32 as i32;
+        let mut p = null_mut();
+        let made = create(wide(file.as_os_str()).as_ptr(), how.0, &mut p);
+        let reader = Own::new(made, p).ok_or(if made == UNSUPPORTED { Why::NoDecoder } else { Why::Broken })?;
+        call!(reader.0, 4, ALL => u32, 0 => i32; i32);
+        good(call!(reader.0, 4, FILM => u32, 1 => i32; i32), "").map_err(|_| Why::Broken)?;
+        let mut p = null_mut();
+        let native = Own::new(call!(reader.0, 5, FILM => u32, 0 => u32, &mut p => *mut Object; i32), p).ok_or(Why::Broken)?;
+        let pair = |k: &Guid| {
+            let mut n = 0u64;
+            (call!(native.0, 8, k => *const Guid, &mut n => *mut u64; i32) >= 0).then_some(((n >> 32) as u32, n as u32))
+        };
+        let (w, h) = pair(&FRAME_SIZE).ok_or(Why::Broken)?;
+        // A side is cut to what no film has, so that nothing overflows.
+        let (w, h) = (w.min(1 << 15), h.min(1 << 15));
+        let w = pair(&PIXEL_ASPECT).filter(|a| a.0 > 0 && a.1 > 0).map_or(w, |a| (w as u64 * a.0 as u64 / a.1 as u64).clamp(1, 1 << 15) as u32);
+        let mut degrees = 0u32;
+        call!(native.0, 7, &ROTATION => *const Guid, &mut degrees => *mut u32; i32);
+        let own = if degrees % 180 == 90 { (h, w) } else { (w, h) };
+        let mut r = Reel { calls, reader, own, flip: false };
+        // Of its own size if the other one is not taken.
+        if !r.shape(size) && !r.shape(own) {
+            return Err(Why::NoDecoder);
+        }
+        Ok(r)
+    }
+    /// The size of what comes, which the reader has already turned as it is seen. Whether it is taken.
+    unsafe fn shape(&mut self, size: (u32, u32)) -> bool {
+        let (w, h) = in_proportion(self.own, size);
+        let v = [(&MAJOR, Kind(&VIDEO)), (&SUBTYPE, Kind(&RGB32)), (&FRAME_SIZE, Pair(w, h)), (&PIXEL_ASPECT, Pair(1, 1)), (&STRIDE, Number(w * 4))];
+        let Ok(t) = self.calls.new_kind(&v) else { return false };
+        if call!(self.reader.0, 7, FILM => u32, null_mut() => *mut u32, t.0 => Object; i32) < 0 {
+            return false;
+        }
+        self.flip = self.now().is_some_and(|n| n.2 < 0);
+        true
+    }
+    /// The size of what comes now, and its line: negative if they begin with the last one.
+    unsafe fn now(&self) -> Option<(usize, usize, i32)> {
+        let mut p = null_mut();
+        let t = Own::new(call!(self.reader.0, 6, FILM => u32, &mut p => *mut Object; i32), p)?;
+        let mut n = 0u64;
+        if call!(t.0, 8, &FRAME_SIZE => *const Guid, &mut n => *mut u64; i32) < 0 {
+            return None;
+        }
+        let mut line = 0u32;
+        call!(t.0, 7, &STRIDE => *const Guid, &mut line => *mut u32; i32);
+        Some(((n >> 32) as usize, n as u32 as usize, line as i32))
+    }
+    unsafe fn picture(&self, s: &Own, out: &mut Vec<u8>) -> Option<(u32, u32)> {
+        let (w, h, _) = self.now()?;
+        let mut p = null_mut();
+        let b = Own::new(call!(s.0, 41, &mut p => *mut Object; i32), p)?;
+        let (mut data, mut n): (*mut u8, u32) = (null_mut(), 0);
+        if call!(b.0, 3, &mut data => *mut *mut u8, null_mut() => *mut u32, &mut n => *mut u32; i32) < 0 {
+            return None;
+        }
+        // Its lines go one after the other, with whatever each one has to spare.
+        let n = n as usize;
+        let size = if data.is_null() || h == 0 { None } else { upright(std::slice::from_raw_parts(data, n), (w, h, n / h), self.flip, 0, out) };
+        call!(b.0, 4; i32);
+        size
+    }
+}
+impl Pictures for Reel {
+    fn open(file: &Path, size: (u32, u32)) -> Result<Reel, Why> {
+        // SAFETY: as in `open` of the writer.
+        unsafe { Reel::start(file, size) }
+    }
+    fn length(&mut self) -> u64 {
+        let mut v = Variant::default();
+        // SAFETY: as above; a number has nothing to let go.
+        let r = unsafe { call!(self.reader.0, 12, WHOLE => u32, &DURATION => *const Guid, &mut v => *mut Variant; i32) };
+        if r >= 0 && v.kind == VT_UI8 { v.value.max(0) as u64 / 10_000 } else { 0 }
+    }
+    fn own(&mut self) -> (u32, u32) {
+        self.own
+    }
+    fn size(&mut self, w: u32, h: u32) {
+        // SAFETY: as above. If it is not taken, the frames go on as they were.
+        unsafe { self.shape((w, h)) };
+    }
+    fn seek(&mut self, us: u64) -> Result<(), Why> {
+        // To the last frame that is whole before that one: those in between are read and not seen.
+        let to = Variant { kind: VT_I8, value: us.saturating_mul(10).min(i64::MAX as u64) as i64, ..Default::default() };
+        // SAFETY: as above.
+        let r = unsafe { call!(self.reader.0, 8, &Guid(0, 0, 0, [0; 8]) => *const Guid, &to => *const Variant; i32) };
+        // Beyond its end there is nothing: the next frame says so.
+        if r < 0 && us < self.length().saturating_mul(1000) { Err(Why::Broken) } else { Ok(()) }
+    }
+    fn next(&mut self, out: &mut Vec<u8>) -> Result<Option<Shot>, Why> {
+        // SAFETY: as above.
+        unsafe {
+            loop {
+                let (mut flags, mut at, mut p) = (0u32, 0i64, null_mut());
+                let r = call!(self.reader.0, 9, FILM => u32, 0 => u32, null_mut() => *mut u32, &mut flags => *mut u32, &mut at => *mut i64, &mut p => *mut Object; i32);
+                let sample = Own::new(r, p);
+                if r < 0 || flags & 1 != 0 {
+                    return Err(Why::Broken);
+                }
+                if let Some(s) = sample {
+                    let mut long = 0i64;
+                    call!(s.0, 37, &mut long => *mut i64; i32);
+                    let (w, h) = self.picture(&s, out).ok_or(Why::Broken)?;
+                    return Ok(Some(Shot { at: at.max(0) as u64 / 10, long: long.max(0) as u64 / 10, w, h }));
+                }
+                if flags & 2 != 0 {
+                    return Ok(None);
+                }
+            }
+        }
     }
 }

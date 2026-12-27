@@ -181,6 +181,7 @@ pub mod cameras;
 pub mod cells;
 pub mod allowed_ranges;
 mod text_numbers;
+mod titles;
 pub mod cell_pictures;
 mod cell_pictures_put;
 mod checkboxes;
@@ -261,6 +262,22 @@ pub fn cell_ref(s: &str) -> Option<(u32, u32)> {
 }
 /// The same, as it comes in a file.
 pub(crate) fn cell_ref_of(s: &[u8]) -> Option<(u32, u32)> {
+    // As they are written in a file: up to three capital letters and seven figures, which fit in any case.
+    let (mut n, mut c) = (0, 0);
+    while let Some(b) = s.get(n).filter(|b| b.is_ascii_uppercase() && n < 3) {
+        c = c * 26 + (b - b'A') as u32 + 1;
+        n += 1;
+    }
+    if n > 0 && (n + 1..=n + 7).contains(&s.len()) {
+        let (mut f, mut i) = (0, n);
+        while let Some(x) = s.get(i).map(|b| b.wrapping_sub(b'0')).filter(|x| *x < 10) {
+            f = f * 10 + x as u32;
+            i += 1;
+        }
+        if i == s.len() {
+            return (f > 0 && c <= MAX_COLS && f <= MAX_ROWS).then(|| (f - 1, c - 1));
+        }
+    }
     // Past this they are out of the sheet however they go on.
     const TOO_FAR: u64 = 1 << 40;
     let (mut c, mut f) = (0u64, 0u64);
@@ -1061,6 +1078,7 @@ pub struct Workbook {
     pub changes: Option<Arc<changes::Track>>,
     /// The pictures that are the content of cells.
     pub pictures: Arc<cell_pictures::Pictures>,
+    pub(crate) misspelt: functions::Misspelt,
 }
 
 /// The warning of a workbook that an earlier version left with something that others do not read.
@@ -1292,6 +1310,10 @@ impl Workbook {
             self.sheets.iter().position(|h| if h.name.is_ascii() { h.name.eq_ignore_ascii_case(&n) } else { h.name.to_lowercase() == n })
         })
     }
+    /// The function that the formula of a cell calls and that does not exist.
+    pub fn unknown_function(&self, i: usize, f: u32, c: u32) -> Option<String> {
+        functions::unknown_function(&self.sheets.get(i)?.formula(f, c)?, &|n| self.defined(n))
+    }
     /// Whether some sheet has that name defined.
     pub(crate) fn defined(&self, n: &str) -> bool {
         self.names.called(n).next().is_some()
@@ -1329,8 +1351,7 @@ impl Workbook {
         match c.kind {
             Kind::SharedStr => self.texts.get(c.datum as usize),
             Kind::Inline => {
-                let (a, n) = ((c.datum >> 24) as usize, (c.datum & 0xFF_FFFF) as usize);
-                h.texts.get(a..a + n).unwrap_or("")
+                h.own_text(c.datum)
             }
             Kind::Error => functions::error_local(c.fault()),
             _ => "",

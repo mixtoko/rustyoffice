@@ -46,6 +46,8 @@ pub(in crate::ui) enum OpO {
     NewComment,
     /// The list of all the comments.
     Comments,
+    /// Something for a comment of the slide in view, by its place among them.
+    Comment(super::comments::CommentCmd, u16),
     /// The chosen shapes in front of, or behind, the one clicked next.
     Beside(bool),
     /// Grid, guides and snapping (`draw_snap`).
@@ -105,6 +107,7 @@ impl App {
             OpO::ClickAction => self.open_click_action(),
             OpO::NewComment => self.open_comment(None),
             OpO::Comments => self.open_comments(),
+            OpO::Comment(a, k) => self.comment_order(a, k as usize),
             OpO::Curve(c) => self.curve_cmd(c),
             OpO::Deck(c) => return self.deck_cmd(c),
             OpO::Beside(front) => self.pick_beside(front),
@@ -254,10 +257,6 @@ impl App {
             Key::F3 if some && !text && m.shift && !m.ctrl && !m.alt => OpO::DuplicateDialog,
             Key::F3 if !text && !m.shift && !m.ctrl && !m.alt && v.chosen_group().is_some() => OpO::EnterGroup,
             Key::F3 if m.ctrl && !m.shift && !m.alt && v.in_group() => OpO::LeaveGroup,
-            Key::Esc if v.extra.objects.dropper.is_some() => {
-                v.extra.objects.dropper = None;
-                return Some(None);
-            }
             Key::Esc if v.extra.beside.is_some() => {
                 v.extra.beside = None;
                 return Some(None);

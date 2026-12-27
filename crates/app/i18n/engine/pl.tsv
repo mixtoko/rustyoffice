@@ -575,6 +575,7 @@ formato de número no reconocido	nierozpoznany format liczb
 no se pudieron leer todos los textos	nie udało się odczytać wszystkich tekstów
 hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	arkusz jest za duży: wyświetlany jest niekompletny. Aby mieć całość, podziel go na kilka plików w programie, w którym powstał
 hoja dañada, se muestra lo que se pudo leer ({})	arkusz uszkodzony, wyświetlana jest odczytana część ({})
+{} fórmulas que dependen de sí mismas: muestran 0	{} formuły zależne od samych siebie: pokazują 0
 {} fórmulas sin resultado guardado, calculadas al abrir	formuły bez zapisanego wyniku, obliczone przy otwieraniu: {}
 {} fórmulas sin resultado guardado: se muestra la fórmula	formuły bez zapisanego wyniku, wyświetlane jako formuły: {}
 Imagen dañada	Uszkodzony obraz
@@ -1363,7 +1364,6 @@ Esa celda ya tiene un comentario	Ta komórka ma już komentarz
 Escribe algo en el comentario	Napisz coś w komentarzu
 Ese comentario ya tiene demasiadas respuestas	Ten komentarz ma już za dużo odpowiedzi
 las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	odpowiedzi na komentarze są zapisywane jako osobne komentarze, jeden po drugim
-los comentarios de esta diapositiva no admiten respuestas	komentarze tego slajdu nie przyjmują odpowiedzi
 ese comentario no se puede resolver	tego komentarza nie można rozwiązać
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	ten komentarz należy do obiektu lub tekstu slajdu: nie można go przenieść
 alguna imagen recortada que rellena una forma se ve entera	przycięty obraz wypełniający kształt jest widoczny w całości
@@ -1424,3 +1424,7 @@ esa celda no se puede dividir en más filas de las que tiene combinadas	tej kom�
 esa celda es demasiado estrecha para tantas columnas	ta komórka jest za wąska na tyle kolumn
 la página tiene más de lo que cabe en la hoja: falta una parte	strona zawiera więcej, niż mieści arkusz: brakuje części
 algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	część formatowania akapitów, tabel i liter nie jest zapisywana: wcięcia, odstępy, obramowania, wymiary lub efekty
+los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven	powiększenia są zapisywane jako obrazy z łączem: w pokazie nie przybliżają się ani nie wracają
+Zoom de resumen	Powiększenie podsumowania
+Zoom de sección	Powiększenie sekcji
+Dentro del archivo había otros que este programa no conoce, y no se han conservado.	W pliku były inne pliki, których ten program nie zna, i nie zostały zachowane.

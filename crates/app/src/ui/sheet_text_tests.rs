@@ -376,6 +376,9 @@ fn finds_in_the_shapes_and_in_the_cells() {
     let version = b.app.tabs[0].editor.as_ref().unwrap().version();
     looks_for(&mut b, "cat");
     assert_eq!(b.app.match_count().0, 4);
+    // It is already at the first one.
+    b.key(Key::Enter, false);
+    b.paint();
     // Round all of them, and what is written goes on being looked for.
     let mut seen = vec![];
     for _ in 0..4 {

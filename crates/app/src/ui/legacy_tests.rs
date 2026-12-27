@@ -385,7 +385,7 @@ fn a_page_that_loses_nothing_is_just_saved() {
     }
     // What is lost is still said.
     let (mut b, _) = open(&d, "nota.html", page("").as_bytes());
-    b.app.edit_word(|e, s| e.paragraph_format(s, &document::edit::ParaChange { background: Some(Some(0x00FF00)), ..Default::default() }, None).map(|_| s));
+    b.app.edit_word(|e, s| e.paragraph_format(s, &document::edit::ParaChange { left: Some(40.), ..Default::default() }, None).map(|_| s));
     b.action(Action::Save);
     assert!(b.app.prompt.is_some());
     std::fs::remove_dir_all(&d).unwrap();

@@ -49,19 +49,10 @@ pub(super) fn data_range(h: &Sheet, r: Range, a: (u32, u32)) -> Range {
     let (fm, cm) = (h.used.0.max(1) - 1, h.used.1.max(1) - 1);
     Range { f1: r.f1.min(fm).max(r.f0), c1: r.c1.min(cm).max(r.c0), ..r }
 }
-/// A first row of texts over a row that is not all text looks like a header. A title may be
-/// missing, but not over most of the columns: that is the title of the whole list.
-fn has_header(h: &Sheet, r: Range) -> bool {
-    let kind = |f: u32, c: u32| h.cell(f, c).map_or(CellKind::Blank, |x| x.kind);
-    let text = |f: u32, c: u32| matches!(kind(f, c), CellKind::SharedStr | CellKind::Inline);
-    let titles = (r.c0..=r.c1).filter(|c| text(r.f0, *c)).count() as u32;
-    let only = (r.c0..=r.c1).all(|c| text(r.f0, c) || kind(r.f0, c) == CellKind::Blank);
-    r.f1 > r.f0 && only && titles * 2 > r.c1 - r.c0 + 1 && (r.c0..=r.c1).any(|c| text(r.f0, c) && !text(r.f0 + 1, c))
-}
 /// The data a command works on, and whether its first row has titles.
-pub(in super::super) fn block_of(h: &Sheet, r: Range, a: (u32, u32)) -> (Range, bool) {
+pub(in super::super) fn block_of(l: &Workbook, h: &Sheet, r: Range, a: (u32, u32)) -> (Range, bool) {
     let r = data_range(h, r, a);
-    (r, has_header(h, r))
+    (r, l.has_titles(h, r))
 }
 fn column_names(l: &::spreadsheet::Workbook, h: &Sheet, r: Range, header: bool) -> Vec<String> {
     (r.c0..=r.c1)
@@ -189,7 +180,7 @@ impl App {
             }
             Open::Sort => {
                 let r = data_range(&h, r, cell);
-                let header = has_header(&h, r);
+                let header = l.has_titles(&h, r);
                 let col = (cell.1.clamp(r.c0, r.c1) - r.c0) as usize;
                 let rows = [sort_dialog::row_names(l, &h, r, false), sort_dialog::row_names(l, &h, r, true)];
                 let mut d = sort_dialog::Sort::new(sheet, r, header, [column_names(l, &h, r, false), column_names(l, &h, r, true)], rows, col);
@@ -207,9 +198,14 @@ impl App {
             }
             Open::Duplicates => {
                 let r = data_range(&h, r, cell);
-                let header = has_header(&h, r);
-                let n = ((r.c1 - r.c0 + 1) as usize).min(MAX_COLUMNS);
-                let d = Duplicates { sheet, range: r, header, names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], marked: vec![true; n] };
+                let of = |r: Range, chosen: Range| {
+                    let marked = (r.c0..=r.c1).take(MAX_COLUMNS).map(|c| (chosen.c0..=chosen.c1).contains(&c)).collect();
+                    Extent { range: r, header: l.has_titles(&h, r), names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], marked }
+                };
+                // Only some columns of a list: taking cells away from them alone would break its rows apart.
+                let t = region(&h, r.f0, r.c0);
+                let more = (r.f0 <= t.f1 && r.f1 >= t.f0 && (r.c0 > t.c0 || r.c1 < t.c1) && t.c0 <= r.c0 && t.c1 >= r.c1).then(|| of(t, r)).filter(|x| x.marked.contains(&true));
+                let d = Duplicates { sheet, wide: more.is_some(), extent: more, chosen: of(r, r) };
                 (Box::new(d), vec![], 20)
             }
             Open::Columns => {
@@ -393,35 +389,58 @@ impl Content for FillSeries {
 
 struct Duplicates {
     sheet: usize,
+    chosen: Extent,
+    /// The whole list, if only some of its columns were chosen, and whether it is for it.
+    extent: Option<Extent>,
+    wide: bool,
+}
+struct Extent {
     range: Range,
     header: bool,
     names: [Vec<String>; 2],
     marked: Vec<bool>,
 }
+impl Duplicates {
+    fn now(&self) -> &Extent {
+        self.extent.as_ref().filter(|_| self.wide).unwrap_or(&self.chosen)
+    }
+    fn now_mut(&mut self) -> &mut Extent {
+        self.extent.as_mut().filter(|_| self.wide).unwrap_or(&mut self.chosen)
+    }
+}
 impl Content for Duplicates {
     fn title(&self) -> String {
-        trf!("Quitar duplicados de {}", ::spreadsheet::r1c1::cells(self.range))
+        trf!("Quitar duplicados de {}", ::spreadsheet::r1c1::cells(self.now().range))
     }
     fn width(&self) -> f32 {
         520.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let mut f = vec![
-            vec![Control::Checkbox { id: 9, text: "La primera fila es el encabezado".into(), on: self.header }],
+        let x = self.now();
+        let mut f = vec![];
+        if self.extent.is_some() {
+            f.push(vec![Control::Checkbox { id: 8, text: "Ampliar la selección a toda la lista".into(), on: self.wide }]);
+        }
+        f.extend([
+            vec![Control::Checkbox { id: 9, text: "La primera fila es el encabezado".into(), on: x.header }],
             vec![Control::Muted("Una fila se repite si coincide en estas columnas:".into())],
-        ];
-        let n = &self.names[self.header as usize];
-        let mut boxes = self.marked.iter().enumerate().map(|(k, on)| vec![Control::Checkbox { id: 20 + k as u8, text: n.get(k).map(|s| crate::lang::own(s)).unwrap_or_default(), on: *on }]);
+        ]);
+        let n = &x.names[x.header as usize];
+        let mut boxes = x.marked.iter().enumerate().map(|(k, on)| vec![Control::Checkbox { id: 20 + k as u8, text: n.get(k).map(|s| crate::lang::own(s)).unwrap_or_default(), on: *on }]);
         // In two columns, down the first one and then the other.
-        let left = boxes.by_ref().take(self.marked.len().div_ceil(2)).collect();
+        let left = boxes.by_ref().take(x.marked.len().div_ceil(2)).collect();
         f.push(vec![Control::Column(240., left), Control::Column(240., boxes.collect())]);
         f
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
-            Act::Toggle(9) => self.header = !self.header,
+            Act::Toggle(8) => self.wide = !self.wide && self.extent.is_some(),
+            Act::Toggle(9) => {
+                let x = self.now_mut();
+                x.header = !x.header;
+            }
             Act::Toggle(k @ 20..=60) => {
-                if let Some(x) = self.marked.get_mut((k - 20) as usize) {
+                if let Some(x) = self.now_mut().marked.get_mut((k - 20) as usize) {
                     *x = !*x;
                 }
             }
@@ -429,9 +448,10 @@ impl Content for Duplicates {
         }
     }
     fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
-        let r = self.range;
-        let cols: Vec<u32> = self.marked.iter().enumerate().filter(|x| *x.1).map(|(k, _)| r.c0 + k as u32).collect();
-        let (sheet, enc) = (self.sheet, self.header);
+        let x = self.now();
+        let r = x.range;
+        let cols: Vec<u32> = x.marked.iter().enumerate().filter(|x| *x.1).map(|(k, _)| r.c0 + k as u32).collect();
+        let (sheet, enc) = (self.sheet, x.header);
         let cells = app.cells_in(&[r]);
         app.dialog_apart(cells, move |e, l| e.remove_duplicates(l, sheet, r, &cols, enc), |app, n| {
             app.notify(match n {
@@ -782,15 +802,15 @@ mod tests {
         let h = l.sheets[0].clone();
         let r = region(&h, 2, 2);
         assert_eq!(r, Range::read("B2:C4").unwrap());
-        assert!(has_header(&h, r));
+        assert!(l.has_titles(&h, r));
         assert_eq!(column_names(&l, &h, r, true), ["Nombre", "Edad"]);
         // A title that is missing, and one line over the whole list, which is not its header.
         e.write(&mut l, 0, [(10, 1, "Nombre"), (10, 3, "Edad"), (11, 1, "Ana"), (11, 2, "7"), (11, 3, "3"), (15, 1, "Socios"), (16, 1, "Ana"), (16, 2, "3")].iter().map(|x| (x.0, x.1, x.2.to_string())).collect()).unwrap();
         let g = l.sheets[0].clone();
         let r = Range::read("B11:D12").unwrap();
-        assert!(has_header(&g, r));
+        assert!(l.has_titles(&g, r));
         assert_eq!(column_names(&l, &g, r, true)[2], "Edad");
-        assert!(!has_header(&g, Range::read("B16:C17").unwrap()));
+        assert!(!l.has_titles(&g, Range::read("B16:C17").unwrap()));
         assert_eq!(data_range(&h, Range { f0: 0, c0: 1, f1: MAX_ROWS - 1, c1: 1 }, (0, 1)), Range::read("B1:B7").unwrap());
     }
 

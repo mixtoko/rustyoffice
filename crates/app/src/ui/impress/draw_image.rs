@@ -105,6 +105,9 @@ impl App {
     }
     /// The file chooser of an export chosen in the dialog, once.
     pub(in crate::ui) fn ask_image(&mut self) -> Option<WindowCommand> {
+        if let Some(c) = self.ask_page_files() {
+            return Some(c);
+        }
         let v = self.slides()?;
         let i = v.current;
         let j = v.extra.export.as_mut().filter(|j| j.ask)?;

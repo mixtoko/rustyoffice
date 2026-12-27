@@ -28,9 +28,9 @@ impl Time {
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct Size {
-    w: f64,
-    h: f64,
+pub(crate) struct Size {
+    pub w: f64,
+    pub h: f64,
 }
 
 macro_rules! library {
@@ -67,7 +67,7 @@ library! {
     CFRunLoopRunInMode: fn(Id, f64, u8) -> c_int;
 }
 /// `AVAssetReferenceRestrictionForbidAll`.
-const FORBID_ALL: usize = 0xFFFF;
+pub(crate) const FORBID_ALL: usize = 0xFFFF;
 const READ_ONLY: u64 = 1;
 pub(crate) const BGRA: u32 = u32::from_be_bytes(*b"BGRA");
 

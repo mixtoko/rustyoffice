@@ -482,7 +482,9 @@ impl App {
     /// What the menu of an order has, without opening it.
     pub(super) fn entries_of(&mut self, a: Action) -> Vec<Choice> {
         let (pos, menu, note) = (self.menu_pos, self.menu.take(), self.tabs.get(self.current).and_then(|p| p.note.clone()));
+        let before = std::mem::replace(&mut self.ribbon.looking, true);
         self.open_without_button(a);
+        self.ribbon.looking = before;
         let v = match self.menu.take() {
             Some(Open { what: List::Options(v), .. }) => v,
             _ => vec![],
@@ -509,7 +511,7 @@ impl App {
     }
     /// Check mark of what is on or off, and whether it can be done, for what is always there.
     pub(super) fn menus_state(&mut self, a: Action, now: &mut Option<bar::Appearance>) -> (Option<bool>, bool) {
-        let about_text = matches!(a, Action::Undo | Action::Redo | Action::Bold | Action::Italic | Action::Underline | Action::HAlign(_) | Action::ListText(_) | Action::WrapText);
+        let about_text = matches!(a, Action::Undo | Action::Redo | Action::Bold | Action::Italic | Action::Underline | Action::HAlign(_) | Action::VAlign(_) | Action::ListText(_) | Action::WrapText);
         if about_text && now.is_none() {
             *now = self.appearance();
         }
@@ -521,6 +523,14 @@ impl App {
             Action::Italic => (Some(e.is_some_and(|e| e.italic)), true),
             Action::Underline => (Some(e.is_some_and(|e| e.underline)), true),
             Action::HAlign(k) => (Some(e.is_some_and(|e| e.align == k)), true),
+            Action::VAlign(k) => (Some(e.is_some_and(|e| e.v_align == Some(k))), true),
+            Action::WriterLayout(writer_layout::Am::Cells(1, k)) => {
+                let now = match self.view() {
+                    Some(View::Word(v)) => v.with_editor(|e| v.cursor_pos().and_then(|s| e.cell_vertical(s.p))).flatten(),
+                    _ => None,
+                };
+                (Some(now.is_some_and(|v| v as u8 == k)), true)
+            }
             Action::ListText(numbers) => (Some(e.is_some_and(|e| e.list == 1 + numbers as u8)), true),
             Action::WrapText => (Some(e.is_some_and(|e| e.wrap_text)), true),
             Action::Theme => (Some(self.dark), true),
@@ -666,6 +676,8 @@ impl App {
     pub(super) fn first_entry(&mut self) {
         if let Some(Open { what: List::Options(v), which, .. }) = &mut self.menu {
             *which = v.iter().position(|o| o.order.is_some() && !o.off);
+        } else if let Some(Open { what: List::Grid, which: which @ None, .. }) = &mut self.menu {
+            *which = Some(0);
         }
     }
     /// Runs an entry of `from`, the menu it was chosen in. If it opens another, `from` stays

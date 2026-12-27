@@ -253,6 +253,10 @@ Herr(SpecialChars)	emoji; emotikony
 Impress(Drawing(Flip(true)))	odbicie lustrzane; lustro
 Impress(Rotate(90))	obróć o 90 stopni
 Impress(Extra(Obj(Protect)))	zablokuj; zablokuj położenie
+Impress(Extra(Obj(Object(Dropper(Fill)))))	pobierz kolor; próbnik kolorów; kopiuj kolor
+Impress(Extra(Obj(Deck(Zoom))))	powiększenie; zoom; miniatura slajdu
+Impress(Extra(Obj(Deck(SummaryZoom))))	spis z miniaturami
+Impress(Extra(Obj(Deck(SectionZoom))))	miniatura sekcji
 =draw
 Shared(ToDiagram)	konwertuj na smartart
 Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła; zmień tło
@@ -286,7 +290,7 @@ Impress(Extra(Obj(Curve(Combine(0)))))	scal kształty; połącz kształty
 Impress(Extra(Obj(Curve(Combine(1)))))	odejmij kształty; odejmowanie
 Impress(Drawing(Tool(MeasureTool)))	zmierz; pomiar; wymiar
 Impress(Drawing(ShapesMenu))	zaokrąglone rogi; zaokrąglij rogi; gwiazda; serce; dymek
-Impress(DeleteSlide)	usuń stronę; skasuj stronę
+Impress(DeleteSlide)	usuń stronę; skasuj stronę; usuń slajd
 Impress(Extra(Obj(NewComment)))	notatka; dodaj notatkę
 Impress(Drawing(Tool(AreaDialog)))	krycie
 Impress(Drawing(DashMenu))	linia przerywana; linia kropkowana
@@ -316,3 +320,7 @@ Herr(SpecialChars)	emoji; emotikony
 Impress(Drawing(Flip(true)))	odbicie lustrzane; lustro
 Impress(Rotate(90))	obróć o 90 stopni
 Impress(Extra(Obj(Protect)))	zablokuj; zablokuj położenie
+Impress(Extra(Obj(Object(Dropper(Fill)))))	pobierz kolor; próbnik kolorów; kopiuj kolor
+Impress(Extra(Obj(Deck(Extract))))	oddziel strony; zapisz wybrane strony
+Impress(Extra(Obj(Deck(Split))))	podziel pdf; podziel dokument
+Impress(Extra(Obj(Deck(TurnPage(true)))))	obróć stronę; obracanie stron

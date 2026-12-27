@@ -291,10 +291,11 @@ fn drawing_too(c: Component, with_ribbon: bool) -> App {
     }
     a
 }
-/// The orders of the format bar as it is painted, whatever its window.
+/// The orders of the format bar as it is painted, whatever its window. The button of a colour is its
+/// list: its other half is not apart.
 fn format_bar(a: &mut App) -> Vec<Action> {
     look(a, 3000);
-    a.areas.iter().filter(|z| z.0[1] >= TAB_HEIGHT + BAR_HEIGHT && z.0[1] < TAB_HEIGHT + BAR_HEIGHT + bar::FORMAT_BAR_HEIGHT - 5.).map(|z| z.1).collect()
+    a.areas.iter().filter(|z| z.0[1] >= TAB_HEIGHT + BAR_HEIGHT && z.0[1] < TAB_HEIGHT + BAR_HEIGHT + bar::FORMAT_BAR_HEIGHT - 5. && !matches!(z.1, Action::LastColor(_))).map(|z| z.1).collect()
 }
 /// The dialog knows the buttons that there are, in their order.
 #[test]

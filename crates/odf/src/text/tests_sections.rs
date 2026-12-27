@@ -260,3 +260,36 @@ fn links_and_conditions_are_kept() {
         assert_eq!(x.matches(k).count(), 2, "{x}");
     }
 }
+
+/// LibreOffice shows the header of a first page where the page style changes, and nowhere else: the
+/// letters of a mail merge, each a section like the one before, take two styles in turns.
+#[test]
+fn every_section_has_its_first_page() {
+    let page = r#"<w:sectPr><w:headerReference w:type="first" r:id="rId7" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1701" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/><w:titlePg/></w:sectPr>"#;
+    let docx = to_docx(&odt("", "", "<text:p>x</text:p>", "")).unwrap().bytes;
+    let mut p = ooxml::Package::from_bytes(docx).unwrap();
+    let x = String::from_utf8(p.part("word/document.xml").unwrap().to_vec()).unwrap();
+    let (a, b) = (x.find("<w:body>").unwrap() + 8, x.find("</w:body>").unwrap());
+    let end = |t: &str| format!("<w:p><w:pPr>{page}</w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>");
+    p.set("word/document.xml", format!("{}{}{}{}<w:p/>{page}{}", &x[..a], end("a"), end("b"), end("c"), &x[b..]).into_bytes());
+    ooxml::parts::add_part(&mut p, "word/document.xml", "word/header7.xml", br#"<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>Letterhead</w:t></w:r></w:p></w:hdr>"#.to_vec(), "header", "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml").unwrap();
+    let rels = String::from_utf8(p.part("word/_rels/document.xml.rels").unwrap().to_vec()).unwrap();
+    let id = rels.split("header7.xml").next().unwrap().rsplit("Id=\"").next().unwrap().split('"').next().unwrap().to_string();
+    let doc = String::from_utf8(p.part("word/document.xml").unwrap().to_vec()).unwrap().replace("rId7", &id);
+    p.set("word/document.xml", doc.into_bytes());
+    let b = from_docx(&p.write().unwrap()).unwrap().bytes;
+    well_formed(&b);
+    let pages: Vec<String> = content(&b).split("style:master-page-name=\"").skip(1).map(|x| x.split('"').next().unwrap().to_string()).collect();
+    assert_eq!(pages.len(), 2, "{pages:?}");
+    let texts = content(&b);
+    let of = |t: &str| {
+        let i = texts.find(&format!(">{t}</text:p>")).unwrap();
+        let style = texts[..i].rsplit("text:style-name=\"").next().unwrap().split('"').next().unwrap();
+        texts.split(&format!("style:name=\"{style}\"")).nth(1).unwrap().split("style:master-page-name=\"").nth(1).unwrap().split('"').next().unwrap().to_string()
+    };
+    assert_ne!(of("a"), of("b"));
+    assert_eq!(of("a"), of("c"));
+    // And it stays so after going through a DOCX again.
+    let again = from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes;
+    assert_eq!(part(&again, "styles.xml").matches("<style:master-page ").count(), part(&b, "styles.xml").matches("<style:master-page ").count());
+}

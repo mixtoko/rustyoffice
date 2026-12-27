@@ -18,6 +18,16 @@ impl WordView {
         let to = TextPos { i: to as u32, ..s.1 };
         Some(if back { (to, s.1) } else { (s.1, to) })
     }
+    /// The sentence that was clicked is chosen, besides what already was. Not if something is, there.
+    pub fn choose_sentence(&mut self) -> bool {
+        let Some((from, at)) = self.current_selection().filter(|_| self.editor().is_some()) else { return false };
+        let Some(t) = self.with_editor(|e| e.logical(at.p)).filter(|t| from == at && !t.trim().is_empty()) else { return false };
+        let (a, b) = sentence_around(&t, at.i as usize);
+        let more = self.more().to_vec();
+        self.go_to_pos((TextPos { i: a as u32, ..at }, TextPos { i: b as u32, ..at }));
+        self.set_ranges(more, None);
+        true
+    }
 }
 /// The full stop, the exclamation and the question mark of Chinese and Japanese, and the Arabic question mark.
 const WIDE: [u32; 3] = [0x3002, 0xFF01, 0xFF1F];
@@ -25,19 +35,39 @@ const ARABIC: u32 = 0x61F;
 /// What an object is in the text of its paragraph.
 const OBJECT: u32 = 0xFFFC;
 
+/// Shortened words that do not end a sentence when a name or a number follows.
+const SHORT: [&str; 33] = [
+    "sr", "sra", "srta", "sres", "sras", "dr", "dra", "dres", "d", "dª", "dña", "prof", "ing", "lic", "arq", "ud", "uds", "vd", "vds", "excmo", "excma", "ilmo", "ilma", "mr", "mrs", "ms", "st", "núm", "pág", "art", "cap", "fig", "avda",
+];
+/// The full stop at the end of `before` is that of a shortened word, and the sentence goes on.
+fn shortened(before: &str, next: char) -> bool {
+    let word = before.trim_end_matches('.').rsplit(|c: char| c.is_whitespace() || matches!(c, '(' | '«' | '"' | '“' | '¿' | '¡')).next().unwrap_or_default();
+    let mut letters = word.chars();
+    // An initial: «A. Pérez».
+    let initial = matches!((letters.next(), letters.next()), (Some(c), None) if c.is_uppercase());
+    (next.is_uppercase() || next.is_numeric()) && (initial || SHORT.contains(&word.to_lowercase().as_str()))
+}
+
 /// Where the sentences of a text end, each with its closing marks and the space after it.
 fn ends(t: &str) -> impl Iterator<Item = usize> + '_ {
     let mut c = t.char_indices().peekable();
     std::iter::from_fn(move || {
-        while let Some((_, x)) = c.next() {
+        while let Some((at, x)) = c.next() {
             let wide = x == '\n' || WIDE.contains(&(x as u32));
             if !wide && x as u32 != ARABIC && !matches!(x, '.' | '!' | '?' | '…') {
                 continue;
             }
             while c.next_if(|n| matches!(n.1, '.' | '!' | '?' | '…' | '"' | '\'' | '»' | '”' | '’' | ')' | ']')).is_some() {}
+            let mark = c.peek().map_or(t.len(), |n| n.0);
             let mut spaces = 0;
             while c.next_if(|n| n.1 == ' ' || n.1 == '\u{A0}').is_some() {
                 spaces += 1;
+            }
+            // «p. m.», «¿Qué?, dijo»: what goes on in small letters is still the same one.
+            if let Some((_, n)) = c.peek().filter(|_| !wide && spaces > 0) {
+                if n.is_lowercase() || x == '.' && mark == at + 1 && shortened(&t[..mark], *n) {
+                    continue;
+                }
             }
             // Not in the middle of a number or an address.
             if wide || spaces > 0 || c.peek().is_none() {
@@ -52,6 +82,12 @@ pub fn sentence_end(t: &str, at: usize) -> usize {
 }
 pub fn sentence_start(t: &str, at: usize) -> usize {
     ends(t).take_while(|e| *e < at).last().unwrap_or(0)
+}
+/// The sentence that has the letter there.
+fn sentence_around(t: &str, at: usize) -> (usize, usize) {
+    let end = sentence_end(t, at);
+    let start = if at >= t.len() { sentence_start(t, at) } else { ends(t).take_while(|e| *e <= at).last().unwrap_or(0) };
+    (start, end)
 }
 /// The code that is written before the cursor becomes its character, and a character its code: how
 /// many bytes go, and what comes instead.
@@ -80,11 +116,22 @@ mod tests {
     fn sentences() {
         let t = "Uno dos. ¿Tres? Vale 3.5 euros (o no). Fin";
         assert_eq!(&t[sentence_start(t, 5)..sentence_end(t, 5)], "Uno dos. ");
+        for (at, sentence) in [(0, "Uno dos. "), (5, "Uno dos. "), ("Uno dos. ".len(), "¿Tres? ")] {
+            let (a, b) = sentence_around(t, at);
+            assert_eq!(&t[a..b], sentence);
+        }
         let at = t.find("3.5").unwrap() + 2;
         assert_eq!(&t[sentence_start(t, at)..sentence_end(t, at)], "Vale 3.5 euros (o no). ");
         assert_eq!((sentence_end(t, t.len()), sentence_start("", 0), sentence_end("", 0)), (t.len(), 0, 0));
         // At the start of one, back takes the one before.
         assert_eq!(sentence_start(t, "Uno dos. ".len()), 0);
+    }
+    #[test]
+    fn a_shortened_word_does_not_end_a_sentence() {
+        let t = "Vino el Sr. López a las 5 p. m. con A. Pérez. Sí. Fue a las 5 p. m. Nada más… o no.\nfin";
+        let mut a = 0;
+        let v: Vec<&str> = ends(t).map(|b| &t[std::mem::replace(&mut a, b)..b]).collect();
+        assert_eq!(v, ["Vino el Sr. López a las 5 p. m. con A. Pérez. ", "Sí. ", "Fue a las 5 p. m. ", "Nada más… o no.\n"]);
     }
     #[test]
     fn codes() {

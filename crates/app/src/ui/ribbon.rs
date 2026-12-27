@@ -14,6 +14,7 @@ pub(super) mod icons;
 mod chart_looks;
 pub(super) use chart_looks::Dress;
 mod kept;
+pub(super) mod mini_bar;
 pub(super) mod table_looks;
 pub(super) mod quick_looks;
 mod tips;
@@ -284,6 +285,10 @@ pub(super) type Can = (Option<bool>, bool);
 pub(super) struct State {
     /// The tab of each app, by its kind.
     tab: [u8; 4],
+    /// The one by a text chosen with the mouse.
+    mini: mini_bar::Mini,
+    /// What a menu has is being looked at, to know which buttons can be pressed: nothing is touched.
+    pub(in crate::ui) looking: bool,
     /// The window is too low for the groups.
     low: bool,
     fly: Option<Fly>,
@@ -542,6 +547,13 @@ impl App {
             Op::ListMenu(t, g, i, s) => {
                 let v = self.ribbon_list(t, g, i, s);
                 let (x, y) = self.areas.iter().find(|z| z.1 == ribbon(o)).map_or(self.menu_pos, |z| (z.0[0], z.0[1] + z.0[3] + 1.));
+                // A list with only another list in it: that one.
+                if let [one] = &v[..] {
+                    if let Some(a) = one.order.filter(|a| !one.off && drops(*a)) {
+                        self.menu_pos = (x, y);
+                        return self.make(a);
+                    }
+                }
                 self.open_menu(x, y, v);
             }
             Op::Group(g) => self.ribbon.fly = if self.ribbon.fly == Some(Fly::Group(g)) { self.is_folded().then_some(Fly::Tab) } else { Some(Fly::Group(g)) },
@@ -576,9 +588,12 @@ impl App {
     /// What a button opens is under it. A double click on a tab folds the ribbon.
     pub(super) fn ribbon_press(&mut self, a: Option<Action>, times: u32) -> bool {
         let (x, y) = self.mouse;
-        if a.is_some() && self.has_ribbon() && self.menu.is_none() && (y < TAB_HEIGHT + BAR_HEIGHT + self.format_height() || self.ribbon.fly.is_some()) {
+        let in_ribbon = self.has_ribbon() && (y < TAB_HEIGHT + BAR_HEIGHT + self.format_height() || self.ribbon.fly.is_some());
+        if a.is_some() && self.menu.is_none() && (in_ribbon || self.is_mini_bar_at(x, y)) {
             if let Some(z) = self.areas.iter().rev().find(|z| Some(z.1) == a && inside(z.0, x, y)) {
-                self.menu_pos = (z.0[0], z.0[1] + z.0[3] + 1.);
+                // Under the whole button, and not under its arrow.
+                let whole = a.and_then(last_of).and_then(|a| self.areas.iter().find(|b| b.1 == a && b.0[1] == z.0[1] && (b.0[0] + b.0[2] - z.0[0]).abs() < 1.));
+                self.menu_pos = (whole.unwrap_or(z).0[0], z.0[1] + z.0[3] + 1.);
             }
         }
         self.quick_pressed(a);
@@ -930,6 +945,8 @@ impl App {
                 b.text[0] = Some((s.into(), x + w / 2.));
                 w
             }
+            // Its other half is the arrow.
+            _ if last_of(b.a).is_some() => 24.,
             _ if drops(b.a) => {
                 b.arrow = Some((x + 30., y + H / 2.));
                 37.
@@ -938,6 +955,13 @@ impl App {
         };
         b.c = [x, y, w, H];
         let name = b.name;
+        // The last colour at once, and the arrow for another.
+        if let (Some(last), Look::Icon) = (last_of(b.a), b.look) {
+            let (row, list) = (b.row, b.a);
+            v.push(Button { a: last, ..b });
+            v.push(Button { c: [x + w, y, 13., H], look: Look::Arrow, arrow: Some((x + w + 6., y + H / 2.)), row, ..plain(list, name) });
+            return x + w + 14.;
+        }
         v.push(b);
         if let Mini::Both(..) = m {
             v.push(Button { c: [x + w, y, 13., H], look: Look::Arrow, arrow: Some((x + w + 6., y + H / 2.)), ..plain(list, name) });
@@ -1333,7 +1357,11 @@ impl App {
         access::pressed(c, on == Some(true));
         let off = bar::half(t.line, t.muted);
         let color = if can { t.text } else { off };
-        let given = given_color(b.a, e, color);
+        let given = match b.a {
+            Action::LastColor(fill) => self.last_color(fill).or((!fill).then_some(color)),
+            LAST_MARK => impress::at_hand::mark_color(self.picker.mark),
+            _ => given_color(b.a, e, color),
+        };
         let paint = Paint { main: color, accent: if can { t.accent } else { off }, pale: t.muted, paper: t.field, given };
         let middle = c[1] + c[3] / 2.;
         match b.look {
@@ -1557,7 +1585,11 @@ impl App {
         if y < top {
             return Some(None);
         }
-        let find = |l: &Laid, ox: f32, oy: f32| l.buttons.iter().find(|b| inside([b.c[0] + ox, b.c[1] + oy, b.c[2], b.c[3]], x, y)).map(|b| b.a);
+        let find = |l: &Laid, ox: f32, oy: f32| l.buttons.iter().find(|b| inside([b.c[0] + ox, b.c[1] + oy, b.c[2], b.c[3]], x, y)).map(|b| match b.a {
+            Action::LastColor(fill) => Action::MenuColor(fill),
+            LAST_MARK => MARKS,
+            a => a,
+        });
         // A group that flies is over what there is under it.
         if let (Some(Fly::Group(_)), Some((l, w))) = (self.ribbon.fly, &self.ribbon.group) {
             if let Some(c) = self.areas.iter().rev().find(|z| z.1 == Action::MenuOff && z.0[3] == HEIGHT && z.0[2] == *w).map(|z| z.0).filter(|c| inside(*c, x, y)) {
@@ -1646,6 +1678,16 @@ fn effect_icon(a: Action) -> Option<(Icon, bool)> {
         impress::Op::Transition(k) => Some((icons::TRANSITIONS.get(k as usize)?, false)),
         impress::Op::Effect(k, leaves) => Some((icons::SHAPE_EFFECTS.get(k as usize)?, leaves)),
         impress::Op::Master(impress::OpP::Emphasis(k)) => Some((icons::EMPHASIS.get(k as usize)?, false)),
+        _ => None,
+    }
+}
+const MARKS: Action = impress::at_hand::at_hand(impress::at_hand::AtHand::Marks);
+const LAST_MARK: Action = impress::at_hand::at_hand(impress::at_hand::AtHand::LastMark);
+/// What the button of a list of colours does without its arrow: it puts the last one.
+fn last_of(a: Action) -> Option<Action> {
+    match a {
+        Action::MenuColor(fill) => Some(Action::LastColor(fill)),
+        MARKS => Some(LAST_MARK),
         _ => None,
     }
 }

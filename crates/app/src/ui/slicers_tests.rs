@@ -234,6 +234,8 @@ fn a_new_style_from_a_colour() {
 #[test]
 fn a_circular_formula_says_so() {
     let mut b = Bench::table();
+    // The first one is explained in a dialog.
+    b.app.calc.circular = Some(b.app.tabs[0].id);
     b.app.sheet_view().unwrap().go_to_cell(20, 4);
     for c in "=E21+1".chars() {
         b.key(Key::Char(c), false);

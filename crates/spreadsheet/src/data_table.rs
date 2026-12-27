@@ -5,6 +5,7 @@ use crate::edit::{Content, Editor, R};
 use crate::eval::{cell_value, Value};
 use crate::recalc::{Pos, Snapshot};
 use crate::{letters, Kind, Range, Workbook};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -172,12 +173,30 @@ impl Editor {
             return Err("Ahí ya hay una fórmula matricial u otras operaciones múltiples".into());
         }
         self.not_recording(l)?;
-        self.whole(l, (i, r), |s, l| {
-            let h = Arc::make_mut(&mut l.sheets[i]);
-            h.data_tables.push(t);
-            let p = (t.range.f0, t.range.c0);
-            h.arrays.set(p, Some(Array { range: t.range, fill: Fill::Table, ..Array::single(p.0, p.1) }));
-            s.compute_table(l, i, &t).map(|_| ())
+        // The results are seen as their formula is: a payment, in euros.
+        let of = |f: u32, c: u32| match (row, col) {
+            (Some(_), Some(_)) => (r.f0, r.c0),
+            (Some(_), None) => (f, r.c0),
+            _ => (r.f0, c),
+        };
+        let code = |p: (u32, u32)| Some(l.styles.format(h.style(p.0, p.1))).filter(|f| !f.is_general() && !f.is_text()).map(|f| f.code().to_string());
+        let mut codes: HashMap<(u32, u32), String> = HashMap::new();
+        for (f, c) in (t.range.f0..=t.range.f1).flat_map(|f| (t.range.c0..=t.range.c1).map(move |c| (f, c))).filter(|p| l.styles.format(h.style(p.0, p.1)).is_general()) {
+            if let Some(x) = code(of(f, c)) {
+                codes.insert((f, c), x);
+            }
+        }
+        self.joined(l, |s, l| {
+            if !codes.is_empty() {
+                s.style_many(l, i, &[t.range], &|_, f, c| codes.get(&(f, c)).map(|x| crate::Restyle::Format(x.clone())).into_iter().collect())?;
+            }
+            s.whole(l, (i, r), |s, l| {
+                let h = Arc::make_mut(&mut l.sheets[i]);
+                h.data_tables.push(t);
+                let p = (t.range.f0, t.range.c0);
+                h.arrays.set(p, Some(Array { range: t.range, fill: Fill::Table, ..Array::single(p.0, p.1) }));
+                s.compute_table(l, i, &t).map(|_| ())
+            })
         })
     }
     /// Turns the multiple operations that touch `r` into plain values.
@@ -215,6 +234,19 @@ mod tests {
     fn n(l: &Workbook, a: &str) -> Option<f64> {
         let p = crate::cell_ref(a).unwrap();
         l.number_at(0, p.0, p.1)
+    }
+
+    /// Its results have the format of the formula, in the same step.
+    #[test]
+    fn results_look_like_their_formula() {
+        let (mut l, mut e) = workbook(&["2,00 €;;;1;2", "5;;1;;", ";;2;;"]);
+        e.write(&mut l, 0, vec![(0, 2, "=A1*A2".into())]).unwrap();
+        assert_eq!(l.visible(&l.sheets[0], 0, 2), "10,00 €");
+        e.insert_data_table(&mut l, 0, Range::read("C1:E3").unwrap(), Some((0, 0)), Some((1, 0))).unwrap();
+        assert_eq!([l.visible(&l.sheets[0], 1, 3), l.visible(&l.sheets[0], 2, 4)], ["1,00 €", "4,00 €"]);
+        e.undo(&mut l, false);
+        assert_eq!((l.visible(&l.sheets[0], 1, 3).as_str(), l.sheets[0].data_tables.len()), ("", 0));
+        assert!(l.styles.format(l.sheets[0].style(1, 3)).is_general());
     }
 
     #[test]

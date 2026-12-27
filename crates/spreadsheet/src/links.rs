@@ -34,9 +34,30 @@ pub fn is_valid_target(d: &str) -> Result<String, String> {
     }
 }
 
+impl Workbook {
+    /// The target for a place of this workbook typed without its `#`: `Enero`, `Enero!B2`, `'Mi hoja'!A1:C3`.
+    pub fn place_named(&self, t: &str) -> Option<String> {
+        let t = t.trim();
+        let (sheet, cells) = match t.rsplit_once('!') {
+            Some((h, c)) => (h, crate::Range::read(&c.replace('$', "")).map(|r| r.a1())?),
+            None => (t, "A1".to_string()),
+        };
+        let name = sheet.strip_prefix('\'').and_then(|h| h.strip_suffix('\'')).map_or_else(|| sheet.to_string(), |h| h.replace("''", "'"));
+        let h = &self.sheets.get(self.sheet_index(&name)?)?.name;
+        Some(format!("#{}!{cells}", crate::functions::quote_sheet(h)))
+    }
+}
+
 /// Whether it names a file: with an extension or in some folder, so that a word alone is not one.
 pub fn is_file(d: &str) -> bool {
     !ooxml::is_safe_link(d) && ooxml::is_file_link(d) && d.contains(['.', '/', '\\'])
+}
+
+/// The letters of a link, underlined.
+const LINK_COLOR: u32 = 0x0563C1;
+/// Whether a formula of the file is a link and nothing else.
+fn is_link_call(t: &str) -> bool {
+    t.trim_start_matches('=').get(..10).is_some_and(|s| s.eq_ignore_ascii_case("HYPERLINK(")) && matches!(crate::parse::parse(t.trim_start_matches('=')), Some(crate::parse::Expr::F(..)))
 }
 
 /// Cells that links are taken out of, to look among them at once.
@@ -75,6 +96,22 @@ impl Holes {
 const TOO_MANY: &str = "Son demasiados enlaces de una vez: pega solo las fórmulas o los valores";
 
 impl Editor {
+    /// The look of what was typed: the format that suits it and, in a formula that has become a link,
+    /// that of the links, as in Excel. A cell with a look of its own keeps it.
+    pub(crate) fn typed_look(&mut self, l: &mut Workbook, i: usize, (f, c): (u32, u32), x: &str, format: Option<std::borrow::Cow<'static, str>>) -> R<Option<u16>> {
+        let was = l.sheets[i].style(f, c);
+        let mut style = format.map(|k| self.derive(l, was, &Restyle::Format(k.into()))).transpose()?;
+        if is_link_call(x) && !self.is_csv() && !l.sheets[i].forbids(crate::protection::Permission::FormatCells) {
+            let (s, usual) = (l.styles.style(was), l.styles.font(l.styles.style(0)));
+            let letters = l.styles.font(s);
+            let plain = letters.color == usual.color && !letters.underline && s.fill.is_none() && s.fancy.is_none();
+            if plain && !l.sheets[i].formula(f, c).is_some_and(|t| is_link_call(&t)) {
+                let blue = self.derive(l, style.unwrap_or(was), &Restyle::Color(Some(LINK_COLOR)))?;
+                style = Some(self.derive(l, blue, &Restyle::Underline(true))?);
+            }
+        }
+        Ok(style)
+    }
     /// Takes the links out of `cells` and puts others, each with the text it shows if it says one.
     /// The links that cover more than those cells keep the rest.
     pub(crate) fn put_links(&mut self, l: &mut Workbook, i: usize, cells: &[Range], new: Vec<(Link, String)>) -> R<()> {
@@ -241,7 +278,7 @@ impl Editor {
             }
             // With the look of a link, as Excel and Calc leave it.
             if target.is_some() && !existing && !l.sheets[i].forbids(crate::protection::Permission::FormatCells) {
-                s.unrecorded(|s| s.style(l, i, cell, &|_, _| vec![Restyle::Color(Some(0x0563C1)), Restyle::Underline(true)]))?;
+                s.unrecorded(|s| s.style(l, i, cell, &|_, _| vec![Restyle::Color(Some(LINK_COLOR)), Restyle::Underline(true)]))?;
             }
             Ok(())
         })
@@ -342,6 +379,57 @@ mod tests {
         Workbook::from_package(&mut q, &mut |_| {}).unwrap()
     }
 
+    /// A sheet is where a link leads also without its `#`; what is not a sheet of the workbook is not made up.
+    #[test]
+    fn places_typed_without_their_mark() {
+        let l = {
+            let mut l = Workbook::from_package(&mut ooxml::Package::from_bytes(crate::blank::template("Enero").write().unwrap()).unwrap(), &mut |_| {}).unwrap();
+            let mut x = (*l.sheets[0]).clone();
+            x.name = "Mi hoja".into();
+            l.sheets.push(x.into());
+            l
+        };
+        let p = |t: &str| l.place_named(t);
+        assert_eq!([p("enero"), p("Enero!$B$2"), p("Mi hoja!a1:c3")], ["#Enero!A1", "#Enero!B2", "#'Mi hoja'!A1:C3"].map(|x| Some(x.to_string())));
+        assert_eq!([p("'Mi hoja'!A1"), p("Marzo!A1"), p("Enero!x"), p("A1")], [Some("#'Mi hoja'!A1".to_string()), None, None, None]);
+    }
+
+    /// A cell with `HYPERLINK` leads where its formula says, and nowhere else than a written link could.
+    #[test]
+    fn links_of_formulas() {
+        let mut q = crate::blank::template("Enero");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let v = ["Enero", "=HIPERVINCULO(\"#\"&A1&\"!B3\";\"Ir\")", "=HIPERVINCULO(\"https://a.example\")", "=HIPERVINCULO(\"javascript:x\")", "=1+1"];
+        e.write(&mut l, 0, v.iter().enumerate().map(|(k, t)| (k as u32, 0, t.to_string())).collect()).unwrap();
+        let to = |f: u32| crate::eval::formula_link(&l, &l.sheets[0], f, 0, crate::eval::LINK_OVER).map(|k| k.target);
+        assert_eq!([to(0), to(1), to(2), to(3), to(4)], [None, Some("#Enero!B3".into()), Some("https://a.example".into()), None, None]);
+    }
+
+    /// Knowing where one leads does not go through what a file says, however it says it.
+    #[test]
+    fn a_link_that_costs_too_much_is_none() {
+        use crate::eval::{formula_link, LINK_FOLLOWED, LINK_OVER};
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..30_000).map(|f| (f, 0, "1".to_string())).collect()).unwrap();
+        e.define_name(&mut l, None, "todo", None, "=H!$A$1:$A$30000").unwrap();
+        let mut to = |t: String, most: u64| {
+            e.write(&mut l, 0, vec![(0, 3, format!("=HIPERVINCULO({t})"))]).unwrap();
+            formula_link(&l, &l.sheets[0], 0, 3, most).map(|k| k.target)
+        };
+        for x in ["SUMAPRODUCTO(A1:A30000*1)", "SUMA(A:A)", "SUMA(todo)", "CONTAR.SI(A1:A30000;1)", "CONTAR.BLANCO(A1:A30000)", "COINCIDIR(2;A1:A30000)", "SUMA(INDIRECTO(\"A1:A30000\"))", "SUMA(DESREF(A1;0;0;30000;1))", "FILAS(SECUENCIA(30000))"] {
+            let t = format!("\"#A\"&{x}*0+1");
+            assert_eq!(to(t.clone(), LINK_OVER), None, "{x}");
+            assert_eq!(to(t, LINK_FOLLOWED).as_deref(), Some("#A1"), "{x}");
+        }
+        // Many times a little is a lot too.
+        let many = vec!["SUMA(A1:A3000)"; 9].join("+");
+        assert_eq!(to(format!("\"#A\"&({many})*0+1"), LINK_OVER), None);
+        assert_eq!(to("\"#A\"&SUMA(A1:A3000)*0+1".into(), LINK_OVER).as_deref(), Some("#A1"));
+    }
+
     /// Emptying a cell takes its link too: another text written there is not that link.
     #[test]
     fn an_empty_cell_keeps_no_link() {
@@ -412,5 +500,36 @@ mod tests {
         }
         assert_eq!(l.visible(&l.sheets[0], 0, 0), "");
         assert!(l.sheets[0].links.is_empty());
+    }
+    /// `=HYPERLINK(…)` looks like a link when it is typed, and one step takes it all back.
+    #[test]
+    fn a_formula_that_is_a_link() {
+        let mut q = crate::blank::template("Uno");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let look = |l: &Workbook, f: u32| {
+            let s = l.styles.font(l.styles.style(l.sheets[0].style(f, 0)));
+            (s.color == Some(LINK_COLOR), s.underline)
+        };
+        let put = |e: &mut Editor, l: &mut Workbook, f: u32, t: &str| e.write_typed(l, 0, (f, 0), t.into()).unwrap();
+        put(&mut e, &mut l, 0, "=HIPERVINCULO(\"https://ejemplo.com\";\"Web\")");
+        assert_eq!((look(&l, 0), l.visible(&l.sheets[0], 0, 0)), ((true, true), "Web".into()));
+        e.undo(&mut l, false).unwrap();
+        assert_eq!((look(&l, 0), l.sheets[0].cell(0, 0).is_none()), ((false, false), true));
+        e.undo(&mut l, true).unwrap();
+        assert_eq!(look(&l, 0), (true, true));
+        // Made plain by hand, correcting the formula leaves it plain.
+        e.style(&mut l, 0, Range::single(0, 0), &|_, _| vec![Restyle::Color(None), Restyle::Underline(false)]).unwrap();
+        put(&mut e, &mut l, 0, "=HIPERVINCULO(\"https://ejemplo.com\";\"Otra\")");
+        assert_eq!(look(&l, 0), (false, false));
+        // One with its own look keeps it, and what only has a link inside is not one.
+        e.style(&mut l, 0, Range::single(1, 0), &|_, _| vec![Restyle::Color(Some(0xFF0000))]).unwrap();
+        e.style(&mut l, 0, Range::single(2, 0), &|_, _| vec![Restyle::Fill(Some(0xFFFF00))]).unwrap();
+        for f in [1, 2] {
+            put(&mut e, &mut l, f, "=HIPERVINCULO(\"#A1\")");
+        }
+        put(&mut e, &mut l, 3, "=HIPERVINCULO(\"#A1\")&\"x\"");
+        assert_eq!([1, 2, 3].map(|f| look(&l, f)), [(false, false); 3]);
+        assert_eq!(l.styles.font(l.styles.style(l.sheets[0].style(1, 0))).color, Some(0xFF0000));
     }
 }

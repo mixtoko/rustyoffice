@@ -29,7 +29,8 @@ const TAB_H: f32 = 32.;
 const ROW_H: f32 = 36.;
 /// The labels and the check boxes, for the width.
 const TAGS: [&str; 16] = ["Tu nombre", "Copia de recuperación", "Tema", "Interfaz", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Formato de los nuevos", "Idioma de la interfaz", "Configuración regional", "Listas para rellenar", "Intro en una hoja", "Carpeta de documentos", "Tamaño de la interfaz", "Hojas de un libro nuevo", "Atajos de teclado"];
-const CHECKS: [&str; 9] = ["Nombres de función en inglés", R1C1, "Quitar los datos personales al guardar", "Copia de seguridad (.bak) al guardar", "Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", CAPITALS, NUMBERS, "Autocorrección al escribir"];
+const MINI: &str = "Barra de formato al elegir texto con el ratón";
+const CHECKS: [&str; 10] = [MINI, "Nombres de función en inglés", R1C1, "Quitar los datos personales al guardar", "Copia de seguridad (.bak) al guardar", "Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", CAPITALS, NUMBERS, "Autocorrección al escribir"];
 /// What the box of the personal data promises, and what it does not.
 const NOT_ALL: &str = "Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos";
 
@@ -79,6 +80,8 @@ pub(super) struct Pref {
     check: bool,
     extra: ::spellcheck::Extra,
     autocorrect: bool,
+    /// The bar by a text chosen with the mouse.
+    mini: bool,
     /// `None`: what the interface language and the system give.
     regional: Option<Regional>,
     /// `None`: the system's.
@@ -193,6 +196,7 @@ impl App {
             check,
             extra: self.spelling_extra(),
             autocorrect,
+            mini: a.value(ribbon::mini_bar::KEY) != Some("no"),
             regional: crate::regional::saved(&a),
             ui_lang: crate::lang::from_settings(&a),
             ui_lang_before: crate::lang::from_settings(&a),
@@ -285,6 +289,7 @@ impl App {
             Op::PrefsCapitals => p.extra.capitals = !p.extra.capitals,
             Op::PrefsNumbers => p.extra.numbers = !p.extra.numbers,
             Op::PrefsAutocorrect => p.autocorrect = !p.autocorrect,
+            Op::PrefsMini => p.mini = !p.mini,
             Op::PrefsTheme(t) => p.theme = t.min(2),
             Op::PrefsContrast => p.contrast = !p.contrast,
             Op::PrefsRibbon(on) => p.ribbon = on,
@@ -345,7 +350,7 @@ impl App {
             a.set("recuperacion_minutos", p.minutes.to_string());
             a.set("guardar_automaticamente", if p.auto { "si" } else { "no" });
             // As from the factory is not written down.
-            for (key, on, value) in [("copia_al_guardar", p.backup, "si"), (settings::PRIVATE, p.private, "si"), (settings::ENGLISH, p.english, "si"), (settings::REFERENCES, p.r1c1, "r1c1")] {
+            for (key, on, value) in [("copia_al_guardar", p.backup, "si"), (settings::PRIVATE, p.private, "si"), (settings::ENGLISH, p.english, "si"), (settings::REFERENCES, p.r1c1, "r1c1"), (ribbon::mini_bar::KEY, !p.mini, "no")] {
                 if on {
                     a.set(key, value);
                 } else {
@@ -445,6 +450,9 @@ impl App {
             }
         }
         self.set_spelling(p.check, p.extra, p.autocorrect);
+        if !cfg!(test) {
+            ribbon::mini_bar::set(p.mini);
+        }
         if old_lang != p.lang && !cfg!(test) {
             // Texts without a language of their own are checked again with the new one.
             ooxml::set_text_language(&crate::word_view::spelling::refresh_default_lang());
@@ -465,7 +473,7 @@ impl App {
             (p.name.clone(), p.minutes, p.auto, p.theme, p.lang.clone(), p.units, p.font.clone(), p.size, p.check, p.autocorrect, p.regional);
         let (contrast, ribbon, backup, private, odf) = (p.contrast, p.ribbon, p.backup, p.private, p.odf);
         let (ui_scale, documents, new_sheets) = (p.scale, documents_text(p.documents.as_deref()), p.new_sheets);
-        let (english, r1c1) = (p.english, p.r1c1);
+        let (english, r1c1, mini) = (p.english, p.r1c1, p.mini);
         let (ui_lang, enter, extra, tab) = (p.ui_lang, p.enter, p.extra, p.tab);
         let whose = p.keys.name(p.keys_lang());
         // The same size for all the tabs: the label column fits the longest one (German ones run long).
@@ -578,7 +586,7 @@ impl App {
             2 => {
                 let y = row(1., Some("Idioma del corrector"), self, o);
                 self.dropdown(o, &spelling::lang_name(&lang), xc, y, 220., Action::Common(Op::LangMenu), t);
-                for (s, on, a) in [("Revisar la ortografía al escribir", check, Op::PrefsCheck), (CAPITALS, extra.capitals, Op::PrefsCapitals), (NUMBERS, extra.numbers, Op::PrefsNumbers), ("Autocorrección al escribir", autoc, Op::PrefsAutocorrect)] {
+                for (s, on, a) in [("Revisar la ortografía al escribir", check, Op::PrefsCheck), (CAPITALS, extra.capitals, Op::PrefsCapitals), (NUMBERS, extra.numbers, Op::PrefsNumbers), ("Autocorrección al escribir", autoc, Op::PrefsAutocorrect), (MINI, mini, Op::PrefsMini)] {
                     let y = row(0.8, None, self, o);
                     self.dialog_check(o, s, xc, y, on, Action::Common(a), t);
                 }
@@ -698,9 +706,9 @@ mod tests {
     /// All that the dialog shows. A new option does not compile until it is here.
     fn shown(b: &Bench) -> Vec<(&'static str, String)> {
         let Some(Dialog::Preferences(p)) = &b.app.common.dialog else { panic!() };
-        let Pref { name, minutes, auto, backup, private, odf, scale, documents, new_sheets, english, r1c1, theme, contrast, ribbon, keys, lang, langs: _, units, enter, font, size, check, extra, autocorrect, regional, ui_lang, ui_lang_before: _, tab: _, scroll: _ } = &**p;
+        let Pref { name, minutes, auto, backup, private, odf, scale, documents, new_sheets, english, r1c1, theme, contrast, ribbon, keys, lang, langs: _, units, enter, font, size, check, extra, autocorrect, mini, regional, ui_lang, ui_lang_before: _, tab: _, scroll: _ } = &**p;
         macro_rules! all { ($($k:ident)*) => { vec![("name", name.text.clone()), $((stringify!($k), format!("{:?}", $k))),*] } }
-        all!(minutes auto backup private odf scale documents new_sheets english r1c1 theme contrast ribbon keys lang units enter font size check extra autocorrect regional ui_lang)
+        all!(minutes auto backup private odf scale documents new_sheets english r1c1 theme contrast ribbon keys lang units enter font size check extra autocorrect mini regional ui_lang)
     }
     /// Another start of the program, with what there is in the disk, and the dialog open.
     fn started() -> Bench {
@@ -747,6 +755,7 @@ mod tests {
             ("extra", Box::new(|a| a.change_preference(Op::PrefsCapitals))),
             ("extra", Box::new(|a| a.change_preference(Op::PrefsNumbers))),
             ("autocorrect", Box::new(|a| a.change_preference(Op::PrefsAutocorrect))),
+            ("mini", Box::new(|a| a.change_preference(Op::PrefsMini))),
             ("regional", Box::new(|a| a.change_preference(Op::Regional(3)))),
             ("ui_lang", Box::new(|a| a.change_preference(Op::UiLang(2)))),
         ];
@@ -804,7 +813,7 @@ mod tests {
         let all = vec![
             Op::MenuMinutes, Op::PrefAuto, Op::PrefsBackup, Op::PrefsPrivate, Op::MenuDocuments, Op::MenuUiLang, Op::MenuRegional, Op::MenuUnits, Op::MenuKeys,
             Op::PrefsTheme(0), Op::PrefsTheme(1), Op::PrefsTheme(2), Op::PrefsContrast, Op::PrefsRibbon(false), Op::PrefsRibbon(true), Op::MenuScale,
-            Op::LangMenu, Op::PrefsCheck, Op::PrefsCapitals, Op::PrefsNumbers, Op::PrefsAutocorrect,
+            Op::LangMenu, Op::PrefsCheck, Op::PrefsCapitals, Op::PrefsNumbers, Op::PrefsAutocorrect, Op::PrefsMini,
             Op::FontMenu, Op::MenuSize, Op::MenuFormat(0), Op::MenuFormat(1), Op::MenuFormat(2), Op::MenuNewSheets,
             Op::MenuEnter, Op::PrefsLists, Op::PrefEnglish, Op::PrefR1c1,
         ];

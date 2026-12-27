@@ -285,6 +285,10 @@ Herr(SpecialChars)	emoji; emojis; insertar emoji
 Impress(Drawing(Flip(true)))	espejo; efecto espejo; simetría
 Impress(Rotate(90))	girar 90 grados; rotar 90 grados
 Impress(Extra(Obj(Protect)))	bloquear; bloquear objeto; fijar posición
+Impress(Extra(Obj(Object(Dropper(Fill)))))	tomar color; capturar color; selector de color; copiar color; tomar un color de la diapositiva
+Impress(Extra(Obj(Deck(Zoom))))	zoom; miniatura de diapositiva; enlace a diapositiva con imagen
+Impress(Extra(Obj(Deck(SummaryZoom))))	índice con miniaturas; diapositiva de contenido; resumen con secciones
+Impress(Extra(Obj(Deck(SectionZoom))))	miniatura de sección; enlace a sección
 =draw
 Shared(ToDiagram)	convertir a smartart; convertir en smartart
 Impress(Master(BackgroundMenu))	formato del fondo; estilos de fondo; color de fondo; imagen de fondo; cambiar fondo; cambiar el fondo; poner fondo
@@ -300,7 +304,7 @@ Ribbon(Part(Slides(Anchors)))	alinear texto; texto arriba, en medio o abajo; anc
 Impress(Extra(Obj(Crop)))	recortar a la forma; relación de aspecto; proporción de la imagen
 LineSpacingMenu	espaciado entre líneas; espacio entre párrafos; interlineado
 >Insertar/Conector	conectores; línea que une formas; flecha de conexión; diagrama de flujo
-Impress(Drawing(Tool(PageDialog)))	tamaño de página; tamaño del papel; orientación; márgenes; cartel; póster; a3; girar página; rotar página; escala; tamaño a3; tamaño a4; a4; apaisado; hoja apaisada; página horizontal
+Impress(Drawing(Tool(PageDialog)))	tamaño de página; tamaño del papel; orientación; márgenes; cartel; póster; a3; escala; tamaño a3; tamaño a4; a4; apaisado; hoja apaisada; página horizontal
 WriterLayout(Redact(Drag))	tachar datos; ocultar datos; tapar texto; censura automática
 Ribbon(Part(Slides(Pen(1))))	resaltador; rotulador; subrayador; fluorescente; subrayar un pdf; anotar
 Ribbon(Part(Slides(Pen(0))))	bolígrafo; pluma; entrada de lápiz; garabato; anotar
@@ -358,3 +362,7 @@ Herr(SpecialChars)	emoji; emojis; insertar emoji
 Impress(Drawing(Flip(true)))	espejo; efecto espejo; simetría
 Impress(Rotate(90))	girar 90 grados; rotar 90 grados
 Impress(Extra(Obj(Protect)))	bloquear; bloquear objeto; fijar posición
+Impress(Extra(Obj(Object(Dropper(Fill)))))	tomar color; capturar color; selector de color; copiar color; tomar un color de la diapositiva
+Impress(Extra(Obj(Deck(Extract))))	sacar páginas; separar páginas; guardar páginas sueltas; páginas a pdf
+Impress(Extra(Obj(Deck(Split))))	dividir pdf; dividir documento; separar pdf; partir pdf
+Impress(Extra(Obj(Deck(TurnPage(true)))))	girar página; rotar página; rotar páginas; girar vista

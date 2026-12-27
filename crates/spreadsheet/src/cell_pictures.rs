@@ -18,6 +18,10 @@ impl Cell {
     pub(crate) fn fault(&self) -> usize {
         (self.datum & 255) as usize
     }
+    /// Its formula gives #NAME?. Wherever it goes, it says so while it calls what does not exist.
+    pub(crate) fn misnamed(&self) -> bool {
+        self.formula && self.kind == Kind::Error && self.fault() == crate::eval::NAME as usize
+    }
     /// What a copy of the cell needs besides its value: its shared string, or its picture.
     pub(crate) fn kept(&self) -> Option<u64> {
         (!self.formula && (self.kind == Kind::SharedStr || self.vm().is_some())).then_some(self.datum)

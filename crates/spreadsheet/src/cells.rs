@@ -173,7 +173,7 @@ impl Editor {
     }
     /// Cells that are written because they, or what they name, moved; and what hangs from them.
     pub(crate) fn moved_cells(&mut self, l: &mut Workbook, i: usize, op: &Op, all: Vec<(usize, Vec<Change>)>, focus: Range, touched: Range) -> R<()> {
-        let used = self.is_used(l, i, op)?;
+        let (used, id) = (self.is_used(l, i, op)?, self.version());
         if matches!(op, Op::Cells { .. }) {
             self.not_recording(l)?;
             self.note_moved(i, op);
@@ -199,7 +199,7 @@ impl Editor {
         r?;
         // Taller letters may have come to them.
         let rows = touched.f0..touched.f1.saturating_add(1).min(l.sheets[i].used.0).min(touched.f0.saturating_add(5000));
-        self.heights(l, i, rows.collect());
+        self.heights_since(l, i, rows, id);
         Ok(())
     }
     /// Whatever would be cut in two is refused with its reason.
@@ -371,12 +371,13 @@ impl Editor {
                 }
                 drop(h);
                 let Some(focus) = bounds(v) else { return Ok(()) };
-                let rows = o.keys().map(|p| p.0).collect::<std::collections::BTreeSet<u32>>().into_iter().take(5000).collect();
+                let rows = o.keys().map(|p| p.0).collect::<std::collections::BTreeSet<u32>>().into_iter().take(5000).collect::<Vec<_>>();
                 self.restyle_runs(l, i, v, what);
+                let id = self.version();
                 let done = self.change(l, i, o.into_iter().map(|(p, e)| (p.0, p.1, None, Some(e))).collect(), focus);
                 self.restyled.clear();
                 done?;
-                self.heights(l, i, rows);
+                self.heights_since(l, i, rows.into_iter(), id);
                 Ok(())
             }
         }
@@ -600,7 +601,6 @@ impl Editor {
     }
     /// Widths that follow from the last change: undone with it, without a step of their own.
     pub fn grow_widths(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> R<()> {
-        crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatColumns)?;
         let v: Vec<(u32, u32, f32)> = v.iter().map(|(a, b, w)| (*a, *b, w.clamp(0., 1790.))).collect();
         self.widths_after(l, i, &v);
         Ok(())

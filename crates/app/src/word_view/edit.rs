@@ -84,6 +84,8 @@ pub(super) mod merge;
 
 mod equation;
 mod float_table;
+mod table_side;
+pub use table_side::Gap;
 mod inside;
 mod linked;
 
@@ -785,12 +787,22 @@ impl WordView {
         if s.0 != s.1 {
             return self.edit(f, |e, s| e.format_value(s, v));
         }
-        let hollow = self.hollow().is_some();
+        let (hollow, size) = (self.hollow().is_some(), self.appearance().size);
         let Some(e) = &mut self.editing else { return Ok(()) };
+        // In the middle of a word it is for the whole of it.
+        if let Some(w) = e.ed.word_around(s.1).filter(|_| !hollow) {
+            // Without taking the view there, as it does not go with the letters to come.
+            let y = self.y;
+            let r = self.edit(f, |e, s| e.format_value(w, v).map(|_| s));
+            self.scroll_to(true, y);
+            return r;
+        }
         if e.ed.len(s.0.p) == 0 && !hollow {
             return self.edit(f, |e, s| e.format_value(s, v));
         }
-        for v in v {
+        // Those to come start from what is seen now.
+        let v: Vec<CharFormat> = v.iter().map(|f| if let CharFormat::Grow(d) = f { CharFormat::Size(ooxml::letter_sizes::step(size, *d)) } else { f.clone() }).collect();
+        for v in &v {
             e.pending.retain(|x| std::mem::discriminant(x) != std::mem::discriminant(v));
             e.pending.push(v.clone());
         }
@@ -956,6 +968,7 @@ impl WordView {
                 CharFormat::Border(l) => c.fx.border = *l,
                 CharFormat::Emphasis(k) => c.fx.emphasis = *k,
                 CharFormat::Size(t) => c.size = *t,
+                CharFormat::Grow(d) => c.size = ooxml::letter_sizes::step(c.size, *d),
                 CharFormat::Font(s) => c.name_font(s),
                 CharFormat::Features(g, f) => c.ask(*g, f),
                 CharFormat::Opacity(v, _) => c.fx.opacity = *v,
@@ -969,7 +982,7 @@ impl WordView {
         Some(c)
     }
     pub(crate) fn appearance(&self) -> Appearance {
-        if let Some(a) = self.waiting_look() {
+        if let Some(a) = self.waiting_look().or_else(|| self.preview_look()) {
             return a;
         }
         let c = self.letters().unwrap_or_default();

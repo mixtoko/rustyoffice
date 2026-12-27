@@ -524,6 +524,9 @@ impl App {
                 (to, from) = e;
             }
         }
+        if to.is_empty() && document {
+            to = self.merge_address();
+        }
         let size = a.value("sobre").and_then(|n| ENVELOPES.iter().position(|e| e.0 == n)).unwrap_or(0);
         let e = ENVELOPES[size];
         let mut fields = vec![(TO, to), (FROM, from)];
@@ -564,6 +567,13 @@ impl App {
         if cards {
             let v = a.lines("tarjeta").unwrap_or_else(|| a.name());
             fields.extend(v.split('\n').take(CARD_LINES.len()).enumerate().map(|(i, s)| (CARD + i as u8, s.to_string())));
+        } else if w.data.is_some() {
+            // With the people already chosen, a label for each of them.
+            let address = self.merge_address();
+            if !address.is_empty() {
+                w.fill = 2;
+                fields.push((TEXT, address));
+            }
         }
         self.open_free_dialog(Box::new(w), fields, if cards { CARD } else { TEXT });
     }

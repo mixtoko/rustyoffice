@@ -105,3 +105,22 @@ fn when_all_the_slides_go_on_is_kept() {
     let mut f = Editor::new(to_pptx(&from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes).unwrap();
     assert_eq!([0, 1, 2].map(|i| (f.advance(i), f.by_click(i))), [(Some(3000), false); 3]);
 }
+/// Each master of an ODP has all the layouts, also that of its first slide, whose title is in the middle.
+#[test]
+fn a_summary_of_an_odp_does_not_cover_its_title() {
+    let mut e = presentation::edit::Editor::blank();
+    let text = e.content_layout();
+    for _ in 0..2 {
+        e.new_slide(Some(0), text).unwrap();
+    }
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap();
+    let mut e = presentation::edit::Editor::new(to_pptx(&odp.bytes).unwrap().bytes).unwrap();
+    assert_eq!(e.layouts().len(), 8, "two masters: {:?}", e.layouts());
+    let to = [0, 2].map(|i| (i, b"\x89PNG\r\n\x1a\n".to_vec(), format!("S{i}")));
+    let at = e.insert_summary_zoom(&to, ["Summary", "Summary", "Before"]).unwrap();
+    let shapes = e.draw(at, &mut render::Fonts::default()).unwrap().1;
+    let zoom = e.zooms(at)[0].shape;
+    let (title, zooms) = (shapes.iter().find(|s| s.id != zoom).unwrap().bbox, shapes.iter().find(|s| s.id == zoom).unwrap().bbox);
+    assert!(title[1] + title[3] <= zooms[1], "{title:?} {zooms:?}");
+    assert!(title[1] + title[3] < 200., "the title is at the top: {title:?}");
+}

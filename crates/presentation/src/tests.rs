@@ -304,3 +304,12 @@ fn text_centred_in_its_box_whatever_its_alignment() {
         assert!((centre(algn) - 200.).abs() < 0.5, "{algn}: {}", centre(algn));
     }
 }
+#[test]
+fn a_bullet_before_a_link_has_the_colour_of_the_text() {
+    let run = |more: &str| shape("", &xf(""), &format!("<a:p><a:pPr marL='342900' indent='-342900'><a:buChar char='•'/></a:pPr><a:r><a:rPr lang='es'><a:solidFill><a:srgbClr val='AA3311'/></a:solidFill>{more}</a:rPr><a:t>Web</a:t></a:r></a:p>"));
+    let colors = |x: &str| -> Vec<u32> { make(x, "").pages[0].commands.iter().filter_map(|c| if let Command::Text { color, .. } = c { Some(*color) } else { None }).collect() };
+    let plain = colors(&run(""));
+    let linked = colors(&run("<a:hlinkClick xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships' r:id='' action='ppaction://hlinkshowjump?jump=nextslide'/>"));
+    assert_eq!(plain, [0xAA3311, 0xAA3311]);
+    assert!(linked[0] == 0xAA3311 && linked[1] != 0xAA3311, "{linked:06X?}");
+}

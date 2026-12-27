@@ -575,6 +575,7 @@ formato de número no reconocido	zenbaki-formatu ezezaguna
 no se pudieron leer todos los textos	ezin izan dira testu guztiak irakurri
 hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	orria handiegia da: osatu gabe erakusten da. Osorik izateko, zatitu hainbat fitxategitan egin zuen programarekin
 hoja dañada, se muestra lo que se pudo leer ({})	orri hondatua, irakurri ahal izan dena erakusten da ({})
+{} fórmulas que dependen de sí mismas: muestran 0	Beren buruaren mende dauden {} formula: 0 erakusten dute
 {} fórmulas sin resultado guardado, calculadas al abrir	gordetako emaitzarik gabeko {} formula, irekitzean kalkulatuak
 {} fórmulas sin resultado guardado: se muestra la fórmula	gordetako emaitzarik gabeko {} formula: formula erakusten da
 Imagen dañada	Irudi hondatua
@@ -1363,7 +1364,6 @@ Esa celda ya tiene un comentario	Gelaxka horrek badu iruzkin bat
 Escribe algo en el comentario	Idatzi zerbait iruzkinean
 Ese comentario ya tiene demasiadas respuestas	Iruzkin horrek erantzun gehiegi ditu dagoeneko
 las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	iruzkinen erantzunak iruzkin solte gisa gordetzen dira, bata bestearen atzetik
-los comentarios de esta diapositiva no admiten respuestas	diapositiba honetako iruzkinek ez dute erantzunik onartzen
 ese comentario no se puede resolver	iruzkin hori ezin da ebatzi
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	iruzkin hori diapositibako objektu edo testu batekin doa: ezin da mugitu
 alguna imagen recortada que rellena una forma se ve entera	forma bat betetzen duen irudi moztu bat osorik ikusten da
@@ -1424,3 +1424,7 @@ esa celda no se puede dividir en más filas de las que tiene combinadas	gelaxka 
 esa celda es demasiado estrecha para tantas columnas	gelaxka hori estuegia da hainbeste zutabetarako
 la página tiene más de lo que cabe en la hoja: falta una parte	orriak kalkulu-orrian sartzen dena baino gehiago du: zati bat falta da
 algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	paragrafoen, taulen eta letren formatu batzuk ez dira gordetzen: koskak, tarteak, ertzak, neurriak edo efektuak
+los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven	zoomak estekadun irudi gisa gordetzen dira: aurkeztean ez dira hurbiltzen ez itzultzen
+Zoom de resumen	Laburpen-zooma
+Zoom de sección	Atal-zooma
+Dentro del archivo había otros que este programa no conoce, y no se han conservado.	Fitxategiaren barruan programa honek ezagutzen ez dituen beste batzuk zeuden, eta ez dira gorde.

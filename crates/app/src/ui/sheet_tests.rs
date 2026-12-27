@@ -955,3 +955,48 @@ fn pointing_at_several_sheets() {
     tab(&mut b, 0, false);
     assert_eq!(b.value("A2"), "20");
 }
+
+/// The titles went among the data when one of them was missing, or when they were chosen with the rest.
+#[test]
+fn sorting_leaves_the_titles_where_they_are() {
+    let range = |a: &str| ::spreadsheet::Range::read(a).unwrap();
+    let sheet = |t: &str| {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        b.app.paste(t);
+        b.paint();
+        b
+    };
+    let column = |b: &Bench, n: u32| (1..=n).map(|f| b.value(&format!("A{f}"))).collect::<Vec<_>>().join(" ");
+    let mut b = sheet("Name\tUnits\t\nTea\t3\tnew\nCoffee\t5\t\nMilk\t4\t\n");
+    b.go_to("A3");
+    b.app.make(Action::Sort(false));
+    assert_eq!(column(&b, 4), "Name Coffee Milk Tea");
+    b.app.make(Action::Undo);
+    assert_eq!(column(&b, 4), "Name Tea Coffee Milk");
+    b.app.sheet_view().unwrap().choose(range("A1:C4"));
+    b.app.make(Action::Sort(true));
+    assert_eq!(column(&b, 4), "Name Tea Milk Coffee");
+    b.app.sheet_view().unwrap().choose(range("A2:C4"));
+    b.app.make(Action::Sort(false));
+    assert_eq!(column(&b, 4), "Name Coffee Milk Tea");
+    let q = b.app.tabs[0].bytes().unwrap();
+    let l = ::spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(q).unwrap(), &mut |_| {}).unwrap();
+    assert_eq!((l.visible(&l.sheets[0], 0, 0), l.visible(&l.sheets[0], 1, 0)), ("Name".into(), "Coffee".into()));
+    // Without titles, the first row goes to its place.
+    let mut b = sheet("Tea\t3\t\nCoffee\t5\tnew\nMilk\t4\t\n");
+    b.go_to("A2");
+    b.app.make(Action::Sort(false));
+    assert_eq!(column(&b, 3), "Coffee Milk Tea");
+    // In a table, neither its titles nor its totals move, whatever is beside it.
+    let mut b = sheet("Name\tKind\nTea\tb\nCoffee\ta\nMilk\tc\n");
+    b.app.edit(|e, v| {
+        e.create_table(&mut v.workbook, 0, range("A1:B4"), true, None)?;
+        let x = ::spreadsheet::TableSettings { totals: true, ..::spreadsheet::TableSettings::of(&v.workbook.sheets[0].tables[0]) };
+        e.set_table(&mut v.workbook, 0, 0, &x)
+    });
+    let last = b.value("A5");
+    b.go_to("A3");
+    b.app.make(Action::Sort(true));
+    assert_eq!(column(&b, 5), format!("Name Tea Milk Coffee {last}"));
+}

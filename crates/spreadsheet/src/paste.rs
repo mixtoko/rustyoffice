@@ -427,6 +427,7 @@ impl Editor {
             let below = Self::below_one(&l.sheets[i], dest, (al, an));
             done.iter_mut().filter(|x| below.contains(&(x.0, x.1))).for_each(|x| x.2 = Some(Content::empty()));
         }
+        let id = self.version();
         if over.is_empty() {
             self.change(l, i, done, dest)?;
         } else {
@@ -436,7 +437,7 @@ impl Editor {
                 Ok(())
             })?;
         }
-        self.heights(l, i, (dest.f0..=dest.f1).collect());
+        self.heights_since(l, i, dest.f0..=dest.f1, id);
         Ok(dest)
     }
 }

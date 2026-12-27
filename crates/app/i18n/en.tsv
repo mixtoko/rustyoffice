@@ -857,7 +857,7 @@ Una cara	One side
 Imágenes	Images
 Márgenes anchos (5 cm a los lados)	Wide margins (5 cm at the sides)
 Márgenes estrechos (1,27 cm)	Narrow margins (1.27 cm)
-Márgenes normales (2,5 cm)	Normal margins (2.5 cm)
+Márgenes normales	Normal margins
 Abierto en el visor de PDF: imprime desde ahí{}	Opened in the PDF viewer: print from there{}
 Espera a que termine el PDF anterior	Wait for the previous PDF to finish
 Exportado a {}{}	Exported to {}{}
@@ -5825,7 +5825,15 @@ Borrar las reglas de la hoja	Clear Rules from Sheet
 Administrar reglas…	Manage Rules…
 Ahí no hay reglas de formato condicional	There are no conditional formatting rules there
 Formato automático…	AutoFormat…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	The videos in the slides come out as their first picture, still and without sound.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	The videos in the slides move, for half a minute at most.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	The videos and sounds in the slides are in it. Those that wait for a click start at the end of their slide.
+el sistema no sabe descomprimirlo	the system does not know how to decompress it
+falta GStreamer, que es lo que lee los vídeos	GStreamer, which reads the videos, is missing
+hay demasiados a la vez	there are too many at the same time
+su archivo no se puede leer	its file cannot be read
+su descodificador no responde	its decoder does not answer
+«{}», de la diapositiva {}, no se mueve: {}	“{}”, on slide {}, does not move: {}
+«{}», de la diapositiva {}, no se oye: {}	“{}”, on slide {}, is not heard: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	The whole file does not fit in a sheet: only a part of it is seen here
 Seguir en otras hojas	Go On in Other Sheets
 Quedarse con lo que cabe	Keep What Fits
@@ -6322,3 +6330,64 @@ Ajustar los espacios al cortar, pegar o arrastrar palabras	Adjust spaces when wo
 No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	There are no headings, captions, notes, numbered paragraphs or bookmarks to refer to
 Recortar en %…	Crop by %…
 Falta la dirección del enlace	The address of the link is missing
+Cuentagotas para el relleno	Eyedropper for Fill
+Cuentagotas para la letra	Eyedropper for Text
+Cuentagotas para el contorno	Eyedropper for Outline
+Extraer páginas…	Extract Pages…
+Extraer páginas	Extract Pages
+Dividir en varios PDF…	Split into Several PDFs…
+Dividir en varios PDF	Split into Several PDFs
+Dividir en PDF	Split into PDFs
+Girar la página a la derecha	Rotate Page Right
+Girar la página a la izquierda	Rotate Page Left
+Esto se hace en las páginas de un dibujo	This is done on the pages of a drawing
+Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Page rotated. Tables and charts cannot be rotated: they stay upright
+Escribe números de página, como 1-3, 5	Type page numbers, such as 1-3, 5
+Escribe cuántas páginas lleva cada archivo	Type how many pages go in each file
+Salen demasiados archivos: como mucho, {}	Too many files: {} at most
+Los PDF quedarán sin contraseña	The PDFs will have no password
+Este dibujo se queda con todas.	This drawing keeps all of them.
+Elegir la carpeta…	Choose Folder…
+Cada cierto número de páginas	For every so many pages
+Por cada grupo de páginas	For each group of pages
+Páginas en cada uno	Pages in each one
+Sale 1 archivo	This makes 1 file
+Salen {} archivos	This makes {} files
+Grupos	Groups
+de {}	of {}
+Van a	Send to
+Un PDF nuevo	A new PDF
+Otro dibujo	Another drawing
+Ampliar la selección a toda la lista	Expand the selection to the whole list
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Some areas are marked for redaction: export a redacted PDF first, and take the pages from that one
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Some page cannot be turned into PDF: nothing has been done
+PDF: {}. Guardados: {} de {}, en {}	PDF: {}. Saved: {} of {}, in {}
+Zoom de diapositiva…	Slide Zoom…
+Zoom de diapositiva	Slide Zoom
+Actualizar las imágenes de los zooms	Update Zoom Pictures
+Hace falta otra diapositiva a la que ir	Another slide to go to is needed
+No hay ningún zoom que actualizar	There are no zooms to update
+Zooms actualizados: {}	Zooms updated: {}
+Volver aquí después de cada una	Come back here after each one
+Elige otra: el zoom va en esta diapositiva	Choose another one: the zoom goes on this slide
+Son demasiadas: como mucho, {}	Too many: {} at most
+Barra de formato al elegir texto con el ratón	Formatting bar when choosing text with the mouse
+No hay ninguna sección: haz una con Diapositiva > Sección, o pon un zoom de resumen, que las hace	There are no sections: make one with Slide > Section, or put a summary zoom, which makes them
+Se hace una diapositiva con ellas. Cada una empieza una sección	A slide is made with them. Each one begins a section
+Sección de resumen	Summary Section
+Sección {}	Section {}
+Zoom de resumen	Summary Zoom
+Zoom de sección	Section Zoom
+Zoom de resumen…	Summary Zoom…
+Zoom de sección…	Section Zoom…
+Copiar las celdas	Copy Cells
+Rellenar como serie	Fill as Series
+Rellenar solo el formato	Fill Formats Only
+Rellenar sin el formato	Fill Without Formats
+Opciones de relleno	Fill Options
+No existe la función {}: mira cómo está escrita	There is no function called {}: check how it is written
+Lo elegido no se puede calcular: elige una parte entera de la fórmula	What is selected cannot be calculated: select a whole part of the formula
+Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella. Si es a propósito, marca «Repetir las referencias circulares» en las opciones de cálculo.	Change the formula so that it does not read its own cell, or another one that depends on it. If it is on purpose, tick “Iterate circular references” in the calculation options.
+Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	The LibreOffice dictionaries that are installed in “Languages and Dictionaries” also bring the synonyms of their language.
+Más sinónimos…	More synonyms…
+No existe la carpeta {}	The folder {} does not exist

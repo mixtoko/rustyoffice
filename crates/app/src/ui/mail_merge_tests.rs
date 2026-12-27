@@ -48,6 +48,8 @@ fn panel_preview_and_generate() {
     b.action(c(Oc::Record(1)));
     assert!(seen(&b).contains("Hola Luis/Pi"));
     assert_eq!(vw(&b).preview_row(), Some(1));
+    // The ribbon says what it did, although there is no cursor.
+    assert!(!vw(&b).appearance().font.is_empty() && vw(&b).appearance().size > 0.);
     // Filter by city: only Jaca.
     b.action(c(Oc::FilterMenu));
     b.action(c(Oc::FilterField(1)));
@@ -150,6 +152,13 @@ fn csv_records_keep_their_text() {
     }
     b.action(c(Oc::Preview));
     assert!(seen(&b).contains("Ana1.045,50 €03/02/202608001"), "{}", seen(&b));
+    // The buttons of the ribbon look at what their menus have.
+    ribbon::in_test(true);
+    b.paint();
+    b.paint();
+    let still = seen(&b);
+    ribbon::in_test(false);
+    assert!(still.contains("Ana1.045,50 €03/02/202608001"), "{still}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -199,6 +208,12 @@ fn address_greeting_and_print() {
     let id = b.app.tabs[0].id;
     b.app.handle_event(Event::Merge(Message::Selected(id, What::Data, data)));
     b.wait();
+    // Labels and envelopes are offered with the same address.
+    b.app.make(Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Labels)));
+    b.paint();
+    let shown = b.app.dialog.as_ref().unwrap().fields.values().any(|f| f.text == "«Nombre» «Apellidos»\n«Calle»\n«CP» «Ciudad»");
+    assert!(shown);
+    b.key(Key::Esc, false);
     b.app.make(c(Oc::Address));
     b.key(Key::Enter, false);
     b.app.make(c(Oc::Greeting));

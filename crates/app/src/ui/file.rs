@@ -91,7 +91,7 @@ pub(super) fn write_over(path: &Path, b: &[u8], keep: Keep) -> Result<(), String
 fn keep_previous(path: &Path, once: bool) -> std::io::Result<()> {
     // Beside the file itself, not beside a link to it.
     let Ok(path) = path.canonicalize() else { return Ok(()) };
-    let beside = |end: String| path.with_file_name(format!("{}{end}", path.file_name().unwrap_or_default().to_string_lossy()));
+    let beside = |end: String| path.with_file_name(ooxml::fits(&path.file_name().unwrap_or_default().to_string_lossy(), &end));
     let copy = beside(".bak".into());
     if !path.is_file() || once && copy.symlink_metadata().is_ok() {
         return Ok(());
@@ -474,8 +474,12 @@ impl App {
         if !matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_)) || p.is_loading {
             return None;
         }
+        let text = self.proposed_name();
         let p = &self.tabs[self.current];
-        let (name, folder) = suggestion(p);
+        let (mut name, folder) = suggestion(p);
+        if let (Some(t), Some((_, ext))) = (text, name.rsplit_once('.')) {
+            name = format!("{t}.{ext}");
+        }
         Some(WindowCommand::SaveAs { id: p.id, name, folder, pdf: false, purpose: SavePurpose::Plain })
     }
     /// Answer from the save dialog.
@@ -550,6 +554,9 @@ impl App {
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let (custom, valid) = own_formats(p);
         let image = as_image(p, &ext);
+        if !image && matches!(&p.view, View::Slides(v) if !v.is_drawing()) && ["mp4", "webm", "gif"].contains(&ext.as_str()) {
+            return self.film_to(path, &ext);
+        }
         if !image && !valid.contains(&ext.as_str()) && (ext != custom || crate::formats::legacy(path)) {
             let v: Vec<String> = valid.iter().map(|e| format!(".{e}")).collect();
             return Err(trf!("Este documento no se puede guardar como .{}. Formatos: {}", ext, if v.is_empty() { format!(".{custom}") } else { v.join(", ") }));

@@ -30,6 +30,8 @@ struct Said {
 struct Talked {
     said: Vec<Said>,
     done: bool,
+    /// Whether it can be resolved.
+    ends: bool,
 }
 /// `2026-12-21T10:30:00` as a day and an hour.
 pub(in super::super) fn when(d: &str) -> String {
@@ -58,13 +60,13 @@ impl Place {
             Place::Cell(sheet, cell) => {
                 let t = app.sheet_view()?.workbook.sheets.get(sheet)?.threads.get(&cell)?.clone();
                 let said = t.said.iter().map(|r| Said { who: r.author.clone(), when: when(&ooxml::when::to_local(&r.date)), text: r.text.clone() }).collect();
-                Some(Talked { said, done: t.done })
+                Some(Talked { said, done: t.done, ends: true })
             }
             Place::Slide(i, k) => {
                 let list = app.slides()?.comments_of(i);
                 let first = list.get(k)?;
-                let of = |c: &presentation::edit::Comment| Said { who: c.author.clone(), when: when(&ooxml::when::to_local(&c.date)), text: c.text.clone() };
-                Some(Talked { said: std::iter::once(of(first)).chain(list[k + 1..].iter().take_while(|c| c.reply).map(of)).collect(), done: first.done })
+                let of = |c: &presentation::edit::Comment| Said { who: c.author.clone(), when: if c.newer { when(&ooxml::when::to_local(&c.date)) } else { when(&c.date) }, text: c.text.clone() };
+                Some(Talked { ends: first.newer, said: std::iter::once(of(first)).chain(list[k + 1..].iter().take_while(|c| c.reply).map(of)).collect(), done: first.done })
             }
         }
     }
@@ -211,7 +213,7 @@ impl Content for Conversation {
         v.extend([
             vec![Control::List { id: LIST, width: 480., rows: self.talk.said.len().clamp(2, 7), options, selected: self.k }],
             vec![Control::Lines { id: TEXT, width: 480., rows: 5 }],
-            vec![button(REPLY, "Responder…"), button(DONE, if self.talk.done { "Reabrir" } else { "Resolver" }), button(DELETE, "Eliminar")],
+            std::iter::once(button(REPLY, "Responder…")).chain(self.talk.ends.then(|| button(DONE, if self.talk.done { "Reabrir" } else { "Resolver" }))).chain([button(DELETE, "Eliminar")]).collect(),
             vec![Control::Muted("Intro empieza otra línea y Ctrl+Intro acepta.".into())],
         ]);
         v

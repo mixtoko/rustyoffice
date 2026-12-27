@@ -18,6 +18,8 @@ pub enum Restyle {
     Underlined { double: bool, accounting: bool },
     Strike(bool),
     Size(f32),
+    /// The next size or, with a negative one, the one before: each letter from its own.
+    Grow(i32),
     Font(String),
     /// Without a color, the automatic one.
     Color(Option<u32>),
@@ -376,8 +378,9 @@ impl Sheets {
         match what {
             Clear => return Ok(0),
             NamedStyle(k) => return self.named_xf(base, *k).map(|i| i as u16),
-            Bold(_) | Italic(_) | Underline(_) | Underlined { .. } | Strike(_) | Size(_) | Font(_) | Color(_) | Position(_) => {
+            Bold(_) | Italic(_) | Underline(_) | Underlined { .. } | Strike(_) | Size(_) | Grow(_) | Font(_) | Color(_) | Position(_) => {
                 let mut f = self.elem("fonts", num(&x, "fontId")).or_else(|| self.elem("fonts", 0)).ok_or("estilos dañados")?;
+                let now = f.child("sz").and_then(|s| s.attr("val")?.parse::<f32>().ok()).unwrap_or(11.);
                 let mut mark = |n: &str, on: bool, v: Vec<(&str, String)>| {
                     f.remove(n);
                     if on {
@@ -395,6 +398,7 @@ impl Sheets {
                     Underlined { double, accounting } => mark("u", true, underline_name(*double, *accounting).map(|n| ("val", n.into())).into_iter().collect()),
                     Strike(b) => mark("strike", *b, vec![]),
                     Size(t) => mark("sz", true, vec![("val", t.clamp(1., 409.).to_string())]),
+                    Grow(d) => mark("sz", true, vec![("val", ooxml::letter_sizes::step(now, *d).clamp(1., 409.).to_string())]),
                     Font(n) => {
                         mark("name", true, vec![("val", n.clone())]);
                         mark("scheme", false, vec![]);

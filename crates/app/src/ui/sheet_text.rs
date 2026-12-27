@@ -359,6 +359,7 @@ impl App {
         if let Some(View::Sheet(v)) = self.view() {
             a.can = v.writing.as_ref().map_or(a.can, |w| w.can_go_back());
             (a.align, a.list) = v.writing.as_ref().and_then(|w| w.paragraph()).map_or((0, 0), |p| (p.align, p.bullet));
+            a.v_align = v.writing.as_ref().map(|w| w.stands());
         }
         true
     }
@@ -384,7 +385,8 @@ impl App {
             Action::VAlign(x) => self.on_writing(|w| w.stand(x as usize)),
             _ => {
                 let Some(f) = format_asked(a, &now) else { return false };
-                self.on_writing(|w| w.format(&f));
+                let d = if let Action::Size(d) = a { Some(d) } else { None };
+                self.on_writing(|w| if !d.is_some_and(|d| w.grow(d)) { w.format(&f) });
             }
         }
         true

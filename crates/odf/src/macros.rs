@@ -18,8 +18,8 @@ const MAX_ENTRIES: usize = 2_000;
 /// Of all of them, without compression.
 const MAX_BYTES: u64 = 64 << 20;
 /// Of the parts that are read whole.
-const MAX_XML: u64 = 512 << 20;
-const MAX_MANIFEST: u64 = 16 << 20;
+pub(crate) const MAX_XML: u64 = 512 << 20;
+pub(crate) const MAX_MANIFEST: u64 = 16 << 20;
 /// Of what ties the macros to the document, as it is written: each one with the namespaces it uses.
 const MAX_LISTENERS: usize = 16 << 20;
 /// Namespaces that a document declares, and the longest: LibreOffice, some forty.
@@ -47,7 +47,7 @@ pub fn is_sealed(b: &[u8]) -> bool {
 }
 
 /// A name that stays inside the folder of the document wherever it is written.
-fn is_safe(n: &str) -> bool {
+pub(crate) fn is_safe(n: &str) -> bool {
     let path = n.strip_suffix('/').unwrap_or(n);
     n.len() <= 1_000 && !n.contains(|c: char| c.is_control() || matches!(c, '\\' | ':')) && path.split('/').all(|p| !matches!(p, "" | "." | ".."))
 }
@@ -77,7 +77,7 @@ fn add(from: impl Read + Seek + Send, to: &[u8]) -> Option<Vec<u8>> {
     let old = String::from_utf8(part(&mut a, "META-INF/manifest.xml", MAX_MANIFEST)?).ok()?;
     let manifest = String::from_utf8(part(&mut z, "META-INF/manifest.xml", MAX_MANIFEST)?).ok()?;
     let end = manifest.rfind("</manifest:manifest>")?;
-    let manifest = format!("{}{}{}", &manifest[..end], entries(&old, &names), &manifest[end..]);
+    let manifest = format!("{}{}{}", &manifest[..end], entries(&old, &names, &FOLDERS), &manifest[end..]);
     let content = part(&mut a, "content.xml", MAX_XML)
         .zip(part(&mut z, "content.xml", MAX_XML))
         .map(|(old, new)| tie(std::str::from_utf8(&old).ok()?, std::str::from_utf8(&new).ok()?));
@@ -107,24 +107,30 @@ fn add(from: impl Read + Seek + Send, to: &[u8]) -> Option<Vec<u8>> {
     }
     Some(w.finish().ok()?.into_inner())
 }
-fn part(z: &mut ooxml::Archive, n: &str, max: u64) -> Option<Vec<u8>> {
+pub(crate) fn part(z: &mut ooxml::Archive, n: &str, max: u64) -> Option<Vec<u8>> {
     let mut v = vec![];
     z.by_name(n).ok()?.take(max + 1).read_to_end(&mut v).ok()?;
     (v.len() as u64 <= max).then_some(v)
 }
 
-/// The lines of the manifest for these parts, with the type the old one gave them.
-fn entries(old: &str, names: &HashSet<String>) -> String {
-    let mut types: Vec<(String, String)> = vec![];
-    let mut seen = HashSet::new();
-    for t in Tags::new(old).filter(|t| t.opens && t.name.ends_with("file-entry")) {
+/// What a manifest says there is: the path of each thing and its type.
+pub(crate) fn listed(manifest: &str) -> impl Iterator<Item = (String, String)> + '_ {
+    Tags::new(manifest).filter(|t| t.opens && t.name.ends_with("file-entry")).map(|t| {
         let prefix = t.name.strip_suffix("file-entry").unwrap_or("");
         let get = |k: &str| t.attr(&format!("{prefix}{k}")).unwrap_or_default().into_owned();
-        let path = get("full-path");
+        (get("full-path"), get("media-type"))
+    })
+}
+/// The lines of the manifest for these parts, with the type the old one gave them, and for what is in
+/// those `folders`.
+pub(crate) fn entries(old: &str, names: &HashSet<String>, folders: &[&str]) -> String {
+    let mut types: Vec<(String, String)> = vec![];
+    let mut seen = HashSet::new();
+    for (path, kind) in listed(old) {
         // The folders have a line too, without being a part.
-        let ours = names.contains(&path) || path.ends_with('/') && FOLDERS.iter().any(|f| path.starts_with(f)) && is_safe(&path);
+        let ours = names.contains(&path) || path.ends_with('/') && folders.iter().any(|f| path.starts_with(f)) && is_safe(&path);
         if ours && seen.len() < 2 * MAX_ENTRIES && seen.insert(path.clone()) {
-            types.push((path, get("media-type")));
+            types.push((path, kind));
         }
     }
     let mut rest: Vec<&String> = names.iter().filter(|n| !n.ends_with('/') && !seen.contains(*n)).collect();

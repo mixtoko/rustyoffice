@@ -56,6 +56,8 @@ pub(super) const FORMATS: [(&str, &str); 12] = [
     ("Científico  1,23E+03", "0.00E+00"),
     ("Fracción  1/2", "# ?/?"),
 ];
+/// The percentage of the list, that says it has two decimals. The button puts those it needs.
+pub(super) const TWO_DECIMALS: u8 = 5 + FORMATS.len() as u8;
 /// Code of the quick format `i`: currency and dates as the locale writes them.
 pub(super) fn quick_format(i: usize) -> &'static str {
     super::locale_ui::quick_format(i)
@@ -71,6 +73,24 @@ impl App {
         if let Some(v) = self.sheet_view() {
             v.saved_as(true);
         }
+    }
+    /// A percentage with the decimals that the chosen numbers need, up to two: none is seen as
+    /// another one. With no numbers, as when one is typed with its sign.
+    fn percent_needed(&mut self) -> &'static str {
+        const KINDS: [&str; 3] = ["0%", "0.0%", "0.00%"];
+        let ranges = self.ranges();
+        let Some(v) = self.sheet_view() else { return KINDS[0] };
+        let Some(h) = v.sheet() else { return KINDS[0] };
+        let mut most = None;
+        for x in ranges.iter().flat_map(|r| h.in_range(*r)).filter_map(|(_, c)| v.workbook.number(c)) {
+            let whole = |x: f64| (x - x.round()).abs() <= 1e-9 * x.abs().max(1.);
+            let n = if whole(x * 100.) { 0 } else if whole(x * 1000.) { 1 } else { 2 };
+            most = most.max(Some(n));
+            if n == 2 {
+                break;
+            }
+        }
+        KINDS[most.unwrap_or(0)]
     }
     pub(super) fn sheet_view(&mut self) -> Option<&mut SheetView> {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -276,7 +296,10 @@ impl App {
             if !same {
                 self.grow_columns(&[Range::single(f, col)]);
                 if text.starts_with('=') && self.sheet_view().is_some_and(|v| v.workbook.is_circular(c.sheet, f, col)) {
-                    self.notify("La fórmula depende de su propia celda (referencia circular) y no se puede calcular");
+                    self.tell_circular();
+                }
+                if text.starts_with('=') {
+                    self.say_unknown_function(c.sheet, (f, col));
                 }
                 if letters.is_none() {
                     self.link_typed(c.sheet, (f, col), &text);
@@ -435,7 +458,8 @@ impl App {
                     let (anchor, de) = c.arrowhead.map_or((c.pos, c.pos), |p| (p.1, p.2));
                     let n = ((de.0 as i64 + df).clamp(0, MAX_ROWS as i64 - 1) as u32, (de.1 as i64 + dc).clamp(0, MAX_COLS as i64 - 1) as u32);
                     self.señalar(if m.shift { anchor } else { n }, n);
-                } else if !c.field.text.starts_with('=') {
+                // A formula that is being gone over with the cursor stays.
+                } else if !c.field.text.starts_with('=') || c.field.cur == c.field.text.len() {
                     self.confirm_cell(df, dc);
                 } else {
                     c.field.plain_key(k, m, text);
@@ -516,11 +540,13 @@ impl App {
     }
     pub(super) fn fill_in(&mut self, de: Range, until: Range) {
         if de != until {
+            let was = self.about_to_fill(de, until, false);
             self.edit_group_apart(super::apart::size(&until), move |e, l, i| e.fill_in(l, i, de, until), move |app, _| {
                 app.grow_columns(&[until]);
                 if let Some(v) = app.sheet_view() {
                     v.choose(until);
                 }
+                app.has_filled(was);
             });
         }
     }
@@ -607,8 +633,9 @@ impl App {
         let own = self.internal.take().filter(|c| c.0 == id && clean(&c.1.text) == clean(s));
         // Ctrl+Shift+V with something copied here: paste special.
         if let Some((c, sheet)) = own.as_ref().filter(|_| values).map(|c| (c.1.clone(), c.2)) {
+            let now = std::mem::take(&mut self.habits.values_now) && !c.cut;
             self.internal = own;
-            return self.open_paste_special(c, sheet);
+            return if now { self.paste_only(0) } else { self.open_paste_special(c, sheet) };
         }
         // What was copied can be pasted again, once it is; not what was cut.
         let copied = own.map(|(id, c, sheet)| (id, Arc::new(c), sheet));
@@ -645,7 +672,8 @@ impl App {
         v.after_edit(&before);
         v.split_undone(sheet, &splits);
         // What is of the whole sheet says its first cell: also when done again, where the order was given.
-        let place = if !redo { Some(e.version()) } else { Some(was).filter(|w| r == Range::single(0, 0) && v.sheet_of_place(*w) == Some(sheet)) };
+        // And what is of several ranges, one of them or all that is between them.
+        let place = if !redo { Some(e.version()) } else { Some(was).filter(|w| r == Range::single(0, 0) && v.sheet_of_place(*w) == Some(sheet) || v.one_of_several(*w, sheet, r)) };
         if !place.is_some_and(|k| v.go_back_to(k)) {
             if v.workbook.sheets.get(sheet).is_some_and(|h| !h.hidden) && v.idx != sheet {
                 v.go_to_sheet(sheet);
@@ -725,7 +753,7 @@ impl App {
             Action::Italic => Some(Restyle::Italic(!fu.italic)),
             Action::Underline => Some(Restyle::Underline(!fu.underline)),
             Action::Strike => Some(Restyle::Strike(!fu.strike)),
-            Action::Size(d) => Some(Restyle::Size(other_size(fu.size, d))),
+            Action::Size(d) => Some(Restyle::Grow(d)),
             Action::SetSize(i) => Some(Restyle::Size(i as f32 / 10.)),
             Action::Font(f) => Some(Restyle::Font(f.into())),
             Action::Color(false, x) => Some(Restyle::Color(x)),
@@ -736,6 +764,7 @@ impl App {
             }
             Action::VAlign(x) => Some(Restyle::VAlign([VAlign::Top, VAlign::Center, VAlign::Bottom][x as usize % 3])),
             Action::WrapText => Some(Restyle::Fit(!est.wrap_text)),
+            Action::Format(5) => Some(Restyle::Format(self.percent_needed().into())),
             Action::Format(i) => Some(Restyle::Format(quick_format(i as usize).into())),
             Action::Decimals(d) => Some(Restyle::Decimals(d)),
             Action::ClearFormat => Some(Restyle::Clear),
@@ -817,8 +846,9 @@ impl App {
             Action::Sort(desc) => {
                 // With a single cell, the block of data around it.
                 let one = (r.f0, r.c0) == (r.f1, r.c1);
-                let t = block(&h, f, c);
-                let z = if one { t } else { r };
+                let v = self.sheet_view()?;
+                let t = block(&v.workbook, &h, f, c);
+                let z = if one { t } else { under_titles(&v.workbook, &h, r) };
                 // Sorting only some columns would break apart the rows of a table.
                 let inside = r.f0 <= t.f1 && r.f1 >= t.f0;
                 if !one && inside && (r.c0 > t.c0 || r.c1 < t.c1) {
@@ -852,7 +882,8 @@ impl App {
                 self.remove_picks();
             }
             Action::SortNow(desc, table) => {
-                let z = if table { block(&h, f, c) } else { r };
+                let v = self.sheet_view()?;
+                let z = if table { block(&v.workbook, &h, f, c) } else { under_titles(&v.workbook, &h, r) };
                 let cells = self.cells_in(&[z]);
                 self.edit_apart(cells, move |e, l| e.sort(l, sheet, z, c, desc), |_, _| ());
             }
@@ -1052,6 +1083,11 @@ impl App {
                 HAlign::Right => 2,
                 _ => 9,
             },
+            v_align: Some(match e.v {
+                VAlign::Top => 0,
+                VAlign::Center => 1,
+                VAlign::Bottom => 2,
+            }),
             wrap_text: e.wrap_text,
             merged_at: h.merged_at(f, c).is_some(),
             format: format.into(),
@@ -1083,6 +1119,7 @@ impl App {
             }
             v.extend(self.writer_context());
             v.extend(self.text_entries());
+            v.extend(self.synonym_entries());
             return self.open_menu(x, y, v);
         }
         if self.control_menu(x, y) {
@@ -1307,11 +1344,8 @@ fn totals(h: &::spreadsheet::Sheet, r: Range) -> Vec<(u32, u32, Vec<Range>)> {
     with.into_iter().map(|c| (at, c, vec![Range { f0: r.f0, c0: c, f1: end, c1: c }])).collect()
 }
 
-pub(super) const SIZES: [f32; 18] = [6., 8., 9., 10., 11., 12., 14., 16., 18., 20., 22., 24., 28., 32., 36., 48., 60., 72.];
+pub(super) use ooxml::letter_sizes::{step as other_size, SIZES};
 pub(super) const FONTS: [&str; 12] = ["Calibri", "Cambria", "Arial", "Times New Roman", "Courier New", "Georgia", "Verdana", "Tahoma", "Trebuchet MS", "Garamond", "Consolas", "Comic Sans MS"];
-pub(super) fn other_size(t: f32, d: i32) -> f32 {
-    if d > 0 { SIZES.iter().copied().find(|x| *x > t + 0.01).unwrap_or(t + 8.) } else { SIZES.iter().rev().copied().find(|x| *x < t - 0.01).unwrap_or(t) }
-}
 /// Name being typed right at the end of the text.
 pub(super) fn word(t: &str) -> &str {
     let i = t.char_indices().rev().take_while(|(_, c)| c.is_alphabetic() || *c == '.').last().map_or(t.len(), |x| x.0);
@@ -1380,7 +1414,7 @@ fn set_global(t: &str, sel: (usize, usize)) -> Option<(String, usize, usize)> {
     let end = a + n.len();
     Some((format!("{}{n}{}", &t[..a], &t[b..]), a, end))
 }
-/// Block of cells with data around one, without its header if it seems to have one.
+/// Block of cells with data around one.
 pub(super) fn whole_block(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
     let mut r = Range::single(f, c);
     let any = |r: Range| h.in_range(r).any(|x| x.1.kind != Kind::Blank);
@@ -1405,13 +1439,17 @@ pub(super) fn whole_block(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
     }
     r
 }
-/// The same without the title row.
-fn block(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
-    let r = whole_block(h, f, c);
-    let kind = |f: u32, c: u32| h.cell(f, c).map_or(Kind::Blank, |x| x.kind);
-    let text = |t: Kind| matches!(t, Kind::SharedStr | Kind::Inline);
-    let header = r.f1 > r.f0 && (r.c0..=r.c1).all(|c| text(kind(r.f0, c))) && (r.c0..=r.c1).any(|c| !text(kind(r.f0 + 1, c)));
-    Range { f0: r.f0 + header as u32, ..r }
+/// The same without the row of titles, and in a table, only its data.
+fn block(l: &::spreadsheet::Workbook, h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
+    if let Some(t) = h.tables.iter().find(|t| t.range.contains(f, c)) {
+        let r = Range { f0: t.range.f0 + t.header as u32, f1: t.range.f1 - (t.totals && t.range.f1 > t.range.f0) as u32, ..t.range };
+        return Range { f1: r.f1.max(r.f0), ..r };
+    }
+    under_titles(l, h, whole_block(h, f, c))
+}
+/// A range without its row of titles, if it has one.
+fn under_titles(l: &::spreadsheet::Workbook, h: &::spreadsheet::Sheet, r: Range) -> Range {
+    Range { f0: r.f0 + l.has_titles(h, r) as u32, ..r }
 }
 /// Replaces case-insensitively, the way the box searches.
 #[cfg(test)]

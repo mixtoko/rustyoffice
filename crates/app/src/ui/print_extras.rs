@@ -131,12 +131,44 @@ pub(in crate::ui) fn with_comments(v: &mut crate::ui::impress::SlidesView, pages
     }
     pages.iter().any(|p| !p.balloons.is_empty())
 }
+/// The name in a PDF of a page that others lead to, by its position.
+pub(in crate::ui) fn page_target(i: usize) -> String {
+    format!("#page:{i}")
+}
+/// Whether some of those pages lead to others.
+pub(in crate::ui) fn leads_to_slides(p: &Page) -> bool {
+    p.links.iter().any(|l| l.target.starts_with('#'))
+}
+/// What leads to another slide says in which of those pages it is. Nothing leads to those left out.
+pub(in crate::ui) fn link_slides(v: &mut crate::ui::impress::SlidesView, pages: &mut [Page], shown: &[usize]) {
+    let Some(e) = v.editor.as_mut() else { return };
+    let last = pages.len().saturating_sub(1);
+    for (at, p) in pages.iter_mut().enumerate() {
+        for l in p.links.iter_mut().filter(|l| l.target.starts_with('#')) {
+            let to = match e.action_at(&l.target) {
+                Some(presentation::ClickAction::Slide(k)) => shown.iter().position(|i| *i == k),
+                Some(presentation::ClickAction::Jump(j)) => match presentation::JUMPS.get(j).map(|j| j.0) {
+                    Some("nextslide") => (at < last).then_some(at + 1),
+                    Some("previousslide") => at.checked_sub(1),
+                    Some("firstslide") => Some(0),
+                    Some("lastslide") => Some(last),
+                    _ => None,
+                },
+                _ => None,
+            };
+            if let Some(k) = to {
+                l.target = page_target(k).into();
+            }
+        }
+    }
+}
 /// The slides that are printed, with the hidden ones or without them, and with their caption.
 pub(super) fn slides(v: &mut crate::ui::impress::SlidesView, hidden: bool, caption: bool, paper: bool, f: &mut Fonts) -> Slides {
     let shown = if hidden { (0..v.num()).collect() } else { v.shown() };
     let notes = shown.iter().map(|&i| v.rich_notes_of(i)).collect();
     let mut notes_page = v.notes_page();
     let mut pages = v.pages_of(&shown, paper, f);
+    link_slides(v, &mut pages, &shown);
     with_comments(v, &mut pages, &shown);
     let topics = if v.is_drawing() { vec![] } else { v.topics(&pages, &shown) };
     if caption {

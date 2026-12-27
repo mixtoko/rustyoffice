@@ -208,6 +208,8 @@ struct Para {
     inside: u8,
     item: Option<Item>,
     align: Align,
+    /// The colour behind it.
+    fill: Option<u32>,
     runs: Vec<Run>,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -474,6 +476,9 @@ impl Docx {
                 e[l as usize] = (i.ordered, i.number.max(1));
             }
             let _ = write!(x, "<w:numPr><w:ilvl w:val=\"{l}\"/><w:numId w:val=\"{}\"/></w:numPr>", i.list);
+        }
+        if let Some(c) = p.fill {
+            let _ = write!(x, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{c:06X}\"/>");
         }
         // The depth of quotes and lists is told by the indents, on the right and on the left.
         let (quote, inside) = (p.quote.min(MAX_LEVEL) as u32 * 360, p.inside.min(MAX_LEVEL + 1) as u32 * 720);
@@ -906,7 +911,8 @@ impl Reader<'_> {
         let quote = steps(p.prop.right, 18.);
         // What a quote is seen with is that of its style, that lists, headings and cells do not have.
         let runs = self.runs(p, &kind, quote > 0 && inside == 0 && item.is_none() && self.cells == 0);
-        Para { kind, quote, inside, item, align: p.prop.align, runs }
+        let fill = p.prop.background.map(|c| c & 0xFF_FFFF).filter(|_| self.f == Format::Html && !matches!(kind, Kind::Code(_) | Kind::Raw | Kind::Rule(_)));
+        Para { kind, quote, inside, item, align: p.prop.align, fill, runs }
     }
     fn blocks(&mut self, b: &[Block], o: &mut Vec<Node>) {
         for b in b.iter().filter(|b| !b.is_deleted()) {
@@ -972,6 +978,8 @@ impl Reader<'_> {
                         Node::Para(p) => {
                             if k == 0 {
                                 (x.align, quote) = (p.align, p.quote);
+                                // There are no paragraphs in a cell of a page: it is behind all of it.
+                                x.fill = x.fill.or(p.fill);
                             }
                             p.runs.into_iter().for_each(|r| push(&mut x.runs, r));
                         }

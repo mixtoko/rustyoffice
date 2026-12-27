@@ -1,5 +1,6 @@
 //! Linux and the BSDs: XDG folders, glibc, the freedesktop portal, Wayland and X11.
 use crate::ui::{EventSender, Key, Mods};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use winit::event_loop::ActiveEventLoop;
@@ -146,7 +147,13 @@ pub fn soffice() -> Option<PathBuf> {
 
 /// Socket of the component's single window.
 pub fn instance_path(id: &str) -> Option<PathBuf> {
-    std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()).map(|d| Path::new(&d).join(format!("{id}.sock")))
+    let set = |v| std::env::var_os(v).filter(|d| !d.is_empty());
+    Some(instance_dir(set("XDG_RUNTIME_DIR")?.into(), set("FLATPAK_ID").as_deref()).join(format!("{id}.sock")))
+}
+/// In a Flatpak each start of the program has a folder of its own, and inside it one that all of them share.
+fn instance_dir(own: PathBuf, flatpak: Option<&OsStr>) -> PathBuf {
+    let shared = flatpak.map(|id| own.join("app").join(id)).filter(|d| d.is_dir());
+    shared.unwrap_or(own)
 }
 
 pub fn prepare_event_loop<T: 'static>(b: &mut winit::event_loop::EventLoopBuilder<T>) -> &mut winit::event_loop::EventLoopBuilder<T> {
@@ -331,5 +338,21 @@ impl crate::clip::Source for Clipboard {
             return self.1.read(mime);
         }
         self.0.as_mut()?.read(mime)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_flatpak_has_a_single_window_too() {
+        let d = testdir::TempDir::new("instance");
+        let (own, id) = (d.to_path_buf(), OsStr::new("org.example.App"));
+        assert_eq!(instance_dir(own.clone(), None), own);
+        // An old one, without that folder.
+        assert_eq!(instance_dir(own.clone(), Some(id)), own);
+        std::fs::create_dir_all(own.join("app/org.example.App")).unwrap();
+        assert_eq!(instance_dir(own.clone(), Some(id)), own.join("app/org.example.App"));
     }
 }

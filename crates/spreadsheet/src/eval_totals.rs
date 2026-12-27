@@ -767,7 +767,7 @@ impl<'a> Ctx<'a> {
         }
         let q = key(&criteria.val)?;
         let r = (|| {
-            let (h, g) = self.range(range).ok_or(VALUE)??;
+            let (h, g) = self.ranged(range)?;
             // The cells one by one, and what they add up to.
             let walked = |sum: Option<(&Sheet, Range)>| {
                 let mut t = Total::default();
@@ -792,7 +792,7 @@ impl<'a> Ctx<'a> {
                     None => walked(None).map(|t| Num(t.filled as f64)),
                 };
             }
-            let (h2, s) = self.range(what.unwrap_or(range)).ok_or(VALUE)??;
+            let (h2, s) = self.ranged(what.unwrap_or(range))?;
             let k = ((self.index_of(h), g.f0, g.c0, g.c1), (self.index_of(h2), s.f0, s.c0));
             let Some(before) = c.totals.ask(k) else {
                 let t = walked(Some((h2, s)))?;

@@ -200,7 +200,13 @@ pub(crate) fn fraction(t: &str) -> Option<(f64, &'static str)> {
 pub(crate) const CODES: [&str; 4] = ["EUR", "USD", "GBP", "CHF"];
 /// What an amount with the code of its currency leaves without it, and whether the code goes first.
 /// `any_case` is for what a person types.
+#[inline]
 pub(crate) fn currency_code(t: &str, any_case: bool) -> Option<(&str, &'static str, bool)> {
+    // Nearly every figure of a file: with a digit at each end there is no code.
+    let letter = |b: Option<&u8>| b.is_some_and(u8::is_ascii_alphabetic);
+    if letter(t.as_bytes().last()) || letter(t.as_bytes().first()) { with_code(t, any_case) } else { None }
+}
+fn with_code(t: &str, any_case: bool) -> Option<(&str, &'static str, bool)> {
     let is = |x: &str| CODES.into_iter().find(|c| if any_case { c.eq_ignore_ascii_case(x) } else { *c == x });
     let figure = |x: &str| x.bytes().any(|b| b.is_ascii_digit()) && !x.bytes().any(|b| b.is_ascii_alphabetic());
     let n = t.len().checked_sub(3)?;

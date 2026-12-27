@@ -74,6 +74,8 @@ pub(super) enum Do {
     /// In the user's own: the key does what this one of `COMMON` does, or nothing at all.
     Same(u16),
     Nothing,
+    /// Of the cells that were copied, their values.
+    Values,
 }
 /// Where a shortcut works.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -413,6 +415,8 @@ const MICROSOFT: &[Entry] = &[
     Entry(Letters, "Ctrl+Mayús+C", COPY_LOOK, "Copiar formato"),
     Entry(Letters, "Ctrl+Mayús+V", PASTE_LOOK, "Pegar formato"),
     Entry(Letters, "Mayús+F7", Action::WriterLayout(Am::Thesaurus), "Sinónimos"),
+    Entry(Sheet, "Ctrl+Mayús+V", Action::Keys(Do::Values), "Solo valores"),
+    Entry(Writer, "Ctrl+Mayús+8", Action::WriterLayout(Am::Marks), "Marcas de formato"),
     // What LibreOffice does with these would change something, and there they do nothing.
     Entry(Sheet, "Ctrl+Mayús+C", Action::Keys(Do::Nothing), ""),
     Entry(Sheet, "Ctrl+M", Action::Keys(Do::Nothing), ""),
@@ -479,6 +483,8 @@ const SPANISH_MICROSOFT: &[Entry] = &[
     Entry(All, "Ctrl+N", Action::Bold, "Negrita"),
     Entry(All, "Ctrl+K", Action::Italic, "Cursiva"),
     Entry(All, "Ctrl+S", Action::Underline, "Subrayado"),
+    Entry(Writer, "Ctrl+Alt+O", Action::Writer(Extra::Note(false)), "Nota al pie"),
+    Entry(Writer, "Ctrl+Alt+L", Action::Writer(Extra::Note(true)), "Nota al final"),
     Entry(Writer, "Ctrl+Q", LEFT, "Alinear a la izquierda"),
     Entry(Slides, "Ctrl+Q", LEFT, "Alinear a la izquierda"),
     Entry(Writer, "Ctrl+T", CENTER, "Centrar"),
@@ -730,7 +736,11 @@ impl App {
     pub(super) fn keys_of(&self, a: Action) -> &'static str {
         let same: Vec<(At, &str)> = SAME.iter().filter(|x| x.2 == a).map(|x| (x.0, x.1)).collect();
         let of = |at: At, keys: &str| same.contains(&(at, keys));
-        self.shortcuts().find(|e| gives(e, a, &of) && self.shortcuts().find(|x| x.1 == e.1).is_some_and(|x| gives(&x, a, &of))).map_or("", |e| e.1)
+        let all = || self.shortcuts().filter(|e| gives(e, a, &of) && self.shortcuts().find(|x| x.1 == e.1).is_some_and(|x| gives(&x, a, &of))).map(|e| e.1);
+        let first = all().next().unwrap_or("");
+        // These are of when Office had no others: nobody looks for them.
+        const OLD: [&str; 4] = ["Mayús+F12", "Ctrl+F12", "Ctrl+Mayús+F12", "Ctrl+F2"];
+        if OLD.contains(&first) { all().find(|k| !OLD.contains(k)).unwrap_or(first) } else { first }
     }
     /// The one a menu entry shows: the real one, whatever it was written with.
     pub(super) fn shown_keys(&self, a: Option<Action>, written: &'static str) -> &'static str {
@@ -748,6 +758,12 @@ impl App {
     }
     pub(super) fn keys_op(&mut self, a: Do) -> Option<WindowCommand> {
         match a {
+            Do::Values => {
+                self.values_only = true;
+                self.habits.values_now = true;
+                self.shared.special = None;
+                return Some(WindowCommand::Paste);
+            }
             Do::Replace => {
                 self.make(Action::Find);
                 if self.query.is_some() && self.replacement.is_none() {
@@ -980,7 +996,7 @@ mod tests {
         assert_eq!(look(&mut b).align, 0);
         assert!(matches!(b.app.key(Key::F12, Mods::default(), None), Some(WindowCommand::SaveAs { .. })));
         assert_eq!(b.app.key(Key::F12, CTRL, None), Some(WindowCommand::Dialog));
-        assert_eq!((b.app.keys_of(Action::Save), b.app.keys_of(REPLACE)), ("Mayús+F12", "Ctrl+L"));
+        assert_eq!((b.app.keys_of(Action::Save), b.app.keys_of(REPLACE)), ("Ctrl+G", "Ctrl+L"));
         b.app.key(Key::F2, CTRL, None);
         assert!(b.app.imp.dialog.is_some());
         b.app.imp.dialog = None;

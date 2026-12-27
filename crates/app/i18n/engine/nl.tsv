@@ -575,6 +575,7 @@ formato de número no reconocido	onbekende getalopmaak
 no se pudieron leer todos los textos	niet alle teksten konden worden gelezen
 hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	werkblad te groot: onvolledig weergegeven. Splits het met het programma dat het heeft gemaakt in meerdere bestanden om alles te hebben
 hoja dañada, se muestra lo que se pudo leer ({})	beschadigd werkblad, wat kon worden gelezen wordt weergegeven ({})
+{} fórmulas que dependen de sí mismas: muestran 0	{} formules die van zichzelf afhankelijk zijn: ze tonen 0
 {} fórmulas sin resultado guardado, calculadas al abrir	{} formules zonder opgeslagen resultaat, berekend bij het openen
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} formules zonder opgeslagen resultaat: de formule wordt weergegeven
 Imagen dañada	Beschadigde afbeelding
@@ -1363,7 +1364,6 @@ Esa celda ya tiene un comentario	Die cel heeft al een opmerking
 Escribe algo en el comentario	Schrijf iets in de opmerking
 Ese comentario ya tiene demasiadas respuestas	Die opmerking heeft al te veel antwoorden
 las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	antwoorden op opmerkingen worden als losse opmerkingen opgeslagen, na elkaar
-los comentarios de esta diapositiva no admiten respuestas	op de opmerkingen van deze dia kan niet worden geantwoord
 ese comentario no se puede resolver	die opmerking kan niet worden opgelost
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	die opmerking hoort bij een object of tekst van de dia: ze kan niet worden verplaatst
 alguna imagen recortada que rellena una forma se ve entera	een bijgesneden afbeelding die een vorm vult, is in haar geheel te zien
@@ -1424,3 +1424,7 @@ esa celda no se puede dividir en más filas de las que tiene combinadas	die cel 
 esa celda es demasiado estrecha para tantas columnas	die cel is te smal voor zoveel kolommen
 la página tiene más de lo que cabe en la hoja: falta una parte	de pagina bevat meer dan er op het blad past: een deel ontbreekt
 algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	sommige opmaak van alinea's, tabellen en letters wordt niet opgeslagen: inspringingen, afstanden, randen, maten of effecten
+los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven	zooms worden opgeslagen als afbeeldingen met een koppeling: in de voorstelling zoomen ze niet in en keren ze niet terug
+Zoom de resumen	Overzichtszoom
+Zoom de sección	Sectiezoom
+Dentro del archivo había otros que este programa no conoce, y no se han conservado.	In het bestand zaten andere bestanden die dit programma niet kent; ze zijn niet bewaard.

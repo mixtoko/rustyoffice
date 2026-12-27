@@ -284,6 +284,33 @@ pub(crate) fn along(first: f64, step: f64, n: f64, days: bool) -> f64 {
     // The digits that are seen of a number: with fewer, 11:00 would be 10:59.
     format!("{x:.14e}").parse().unwrap_or(x)
 }
+/// How what the fill handle fills may be.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Filled {
+    Copy,
+    Series,
+    /// Only how the cells look.
+    Formats,
+    /// Without how they look.
+    Contents,
+}
+/// The cells of each column, or of each row, that a fill starts from, with their styles.
+fn lines(l: &Workbook, i: usize, from: Range, vertical: bool) -> Vec<(u32, Vec<(Content, u16)>)> {
+    let cell = |f: u32, c: u32| (Editor::copied(l, i, Range::single(f, c), f, c), l.sheets[i].style(f, c));
+    let across = if vertical { from.c0..=from.c1 } else { from.f0..=from.f1 };
+    across.map(|x| (x, if vertical { (from.f0..=from.f1).map(|f| cell(f, x)).collect() } else { (from.c0..=from.c1).map(|c| cell(x, c)).collect() })).collect()
+}
+/// Whether the fill handle goes on with a series there by itself, and whether there may be one.
+pub fn can_go_on(l: &Workbook, i: usize, from: Range, to: Range) -> Option<(bool, bool)> {
+    l.sheets.get(i)?;
+    if (from.f1 - from.f0 + 1) as u64 * (from.c1 - from.c0 + 1) as u64 > MAX_CELLS {
+        return None;
+    }
+    let v = lines(l, i, from, to.c0 == from.c0 && to.c1 == from.c1);
+    let goes_on = v.iter().any(|o| Line::of(l, &o.1).at(o.1.len() as i64).is_some());
+    let number = v.iter().any(|o| matches!(&o.1[..], [(c, _)] if c.formula.is_none() && matches!(c.value, Value::Num(_))));
+    Some((goes_on, goes_on || number))
+}
 /// How the cells of a column, or of a row, go on.
 pub(crate) enum Line {
     Months(Months),
@@ -442,6 +469,45 @@ fn days_in(m: i64) -> u32 {
 }
 
 impl Editor {
+    /// Fills from `from` to `to` in one of the ways that are offered once it is done. `series`: how the
+    /// contents go when only they do.
+    pub fn fill_as(&mut self, l: &mut Workbook, i: usize, from: Range, to: Range, what: Filled, series: bool) -> Result<(), String> {
+        let vertical = to.c0 == from.c0 && to.c1 == from.c1;
+        if (to.f1 - to.f0 + 1) as u64 * (to.c1 - to.c0 + 1) as u64 > MAX_CELLS {
+            return Err("Son demasiadas celdas de una vez".into());
+        }
+        let series = what == Filled::Series || what == Filled::Contents && series;
+        let mut v = vec![];
+        for origin in lines(l, i, from, vertical) {
+            let line = if series { Line::of(l, &origin.1) } else { Line::Again };
+            let (x, origin) = origin;
+            let (a0, a1, b0, b1) = if vertical { (from.f0, from.f1, to.f0, to.f1) } else { (from.c0, from.c1, to.c0, to.c1) };
+            let n = origin.len() as i64;
+            for k in (b0..a0).chain(a1 + 1..=b1) {
+                let d = k as i64 - a0 as i64;
+                let o = &origin[d.rem_euclid(n) as usize];
+                let m = d - d.rem_euclid(n);
+                let content = || {
+                    if let Some(x) = line.at(d) {
+                        return crate::edit::Content::from_value(x);
+                    }
+                    let mut c = o.0.clone();
+                    if let Some(t) = &c.formula {
+                        c.formula = Some(if vertical { functions::shift(t, m, 0) } else { functions::shift(t, 0, m) });
+                    } else if let (Value::Num(x), 1, true) = (&c.value, n, series) {
+                        c = crate::edit::Content::from_value(Value::Num(x + d as f64));
+                    }
+                    c
+                };
+                let (f, c) = if vertical { (k, x) } else { (x, k) };
+                if !l.sheets[i].filtered(f) {
+                    v.push((f, c, (what != Filled::Formats).then(content), (what != Filled::Contents).then_some(o.1)));
+                }
+            }
+        }
+        let rules = if what == Filled::Contents || l.sheets[i].has_filtered(to.f0, to.f1) { Default::default() } else { self.filled_rules(l, i, &[crate::carried_rules::Spread { from, to, transpose: false }]) };
+        self.change_with_rules(l, i, v, to, rules)
+    }
     /// The fill handle dragged with Ctrl, as in Excel: what would be a series is copied (formulas
     /// with their relative references moved), and a single number counts up by one instead.
     pub fn fill_copy(&mut self, l: &mut Workbook, i: usize, from: Range, to: Range) -> Result<(), String> {

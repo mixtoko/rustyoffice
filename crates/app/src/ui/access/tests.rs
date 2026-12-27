@@ -383,3 +383,65 @@ fn a_backdrop_is_not_a_control() {
     let long: Vec<String> = all.iter().filter(|n| matches!(n.role(), Role::RadioButton | Role::CheckBox | Role::Button)).map(label).filter(|l| l.contains("Escritura") && l.contains("Aceptar")).collect();
     assert!(long.is_empty(), "{long:?}");
 }
+
+/// Every control of the cell format has the name that is seen next to it, and not that of a list
+/// at its side.
+#[test]
+fn controls_of_the_cell_format_have_their_names() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.app.make(Action::Dialog(dialog::Act::Open(dialog::Open::Format)));
+    let names = |b: &mut Bench| {
+        let t = tree(b);
+        let mut v = vec![];
+        let s = t.state();
+        every(find(s.root(), &|n| n.role() == Role::Dialog).expect("dialog"), &mut v);
+        v.iter().filter(|n| matches!(n.role(), Role::TextInput | Role::ComboBox | Role::ListBox | Role::CheckBox)).map(|n| format!("{:?} {}", n.role(), label(n))).collect::<Vec<_>>()
+    };
+    for category in 0..11u16 {
+        b.app.make(Action::Dialog(dialog::Act::Choose(10, category)));
+        let v = names(&mut b);
+        assert_eq!(v[0], "ListBox Categoría", "{category}");
+        let first = ["", "TextInput Decimales", "TextInput Decimales", "TextInput Decimales", "ListBox Tipo", "ListBox Tipo", "TextInput Decimales", "ListBox Tipo", "TextInput Decimales", "", "TextInput Código"][category as usize];
+        assert_eq!(v.get(1).map_or("", String::as_str), first, "{category}");
+        assert!(category != 10 || v[2] == "ListBox Los que usa el libro y los más usados", "{v:?}");
+    }
+    for (tab, some) in [(1u16, "TextInput Girar (grados, de -90 a 90)"), (2, "TextInput Tamaño"), (3, "ComboBox Línea: Fino"), (4, "ComboBox Relleno: Un solo color"), (5, "CheckBox Ocultar la fórmula")] {
+        b.app.make(Action::Dialog(dialog::Act::Choose(0, tab)));
+        let v = names(&mut b);
+        assert!(v.iter().any(|x| x == some) && v.iter().all(|x| x.contains(' ') && !x.ends_with(' ')), "{v:?}");
+    }
+}
+/// Every field of a dialog has a name of its own: never an option of the list beside it, nor what another
+/// control has now.
+#[test]
+fn fields_are_not_named_as_an_option() {
+    use dialog::Open::*;
+    let mut b = Bench::new();
+    b.action(Action::New);
+    let fields = |b: &mut Bench| {
+        let t = tree(b);
+        let mut v = vec![];
+        every(t.state().root(), &mut v);
+        v.iter().filter(|n| matches!(n.role(), Role::TextInput | Role::ComboBox | Role::PasswordInput)).map(label).collect::<Vec<_>>()
+    };
+    b.app.make(Action::Dialog(dialog::Act::Open(Format)));
+    b.app.make(Action::Dialog(dialog::Act::Choose(10, 10)));
+    let v = fields(&mut b);
+    assert!(v.iter().any(|n| n == "Código") && !v.iter().any(|n| n == "Fecha"), "{v:?}");
+    b.app.key(Key::Esc, Mods::default(), None);
+    b.app.make(Action::Dialog(dialog::Act::Open(NewConditional)));
+    let v = fields(&mut b);
+    assert!(v.iter().filter(|n| n.starts_with("Valor")).count() == 2, "{v:?}");
+    b.app.key(Key::Esc, Mods::default(), None);
+    for o in [Borders, NewConditional, Validation, NewChart, Link, Series, Sort, Protect(Some(0)), Protect(None), Names, Standard(0), SheetPrint, SheetPaper, NewCellStyle] {
+        b.app.make(Action::Dialog(dialog::Act::Open(o)));
+        let v = fields(&mut b);
+        assert!(!v.iter().any(|n| n.is_empty() || n == "Campo de texto"), "{v:?}");
+        b.app.key(Key::Esc, Mods::default(), None);
+    }
+    // Those of a panel, also the ones without the keyboard.
+    b.app.make(Action::Data(data::DataAction::GoalSeek));
+    let v = fields(&mut b);
+    assert!(["Celda con la fórmula", "Valor buscado", "Celda variable"].iter().all(|x| v.iter().any(|n| n == x)), "{v:?}");
+}

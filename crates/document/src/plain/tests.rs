@@ -281,7 +281,7 @@ fn a_new_page_tells_what_it_does_not_say() {
         ("<w:ind w:left=\"800\"/>", "", 1, 1),
         ("<w:spacing w:before=\"400\"/>", "", 1, 1),
         ("<w:pBdr><w:top w:val=\"single\" w:sz=\"8\" w:color=\"FF0000\"/></w:pBdr>", "", 1, 1),
-        ("<w:shd w:val=\"clear\" w:fill=\"FFFF00\"/>", "", 1, 0),
+        ("<w:shd w:val=\"clear\" w:fill=\"FFFF00\"/>", "", 0, 0),
         ("", "<w:caps/>", 1, 0),
         ("", "<w:u w:val=\"wave\"/>", 1, 1),
         ("", "<w:spacing w:val=\"60\"/>", 1, 1),
@@ -379,6 +379,10 @@ fn a_page_that_loses_nothing_says_nothing() {
         "<ul>\n<li>a\n<ul>\n<li>b</li>\n</ul>\n</li>\n</ul>\n",
         "<table>\n<tr><th>a</th><th>b</th></tr>\n</table>\n",
         "<p style=\"text-align:center\"><a href=\"https://example.com/\">link</a></p>\n",
+        "<p style=\"background-color:#ffeecc\">with <mark>a mark</mark></p>\n",
+        "<h2 style=\"background-color:#ddeeff\">Two</h2>\n",
+        "<ul>\n<li><p style=\"background-color:#ddeeff\">c</p></li>\n</ul>\n",
+        "<table>\n<tr><td style=\"background-color:#ddeeff\">a</td><td>b</td></tr>\n</table>\n",
     ];
     for x in parts.iter().map(|x| x.to_string()).chain([parts.concat()]) {
         let h = format!("<html><head></head>\n<body>\n<p>before</p>\n{x}<p>after</p>\n</body></html>\n");
@@ -405,7 +409,7 @@ fn a_page_that_loses_nothing_says_nothing() {
     let kept = "<p style=\"text-align:center\">a <span style=\"color:#ff0000;background-color:#ffff00;font-family:'Lato';font-size:14pt\">b</span></p>\n<table border=\"1\" style=\"border-collapse:collapse\">\n<tr><th>x</th><th style=\"background-color:#00ff00\">y</th></tr>\n</table>\n";
     let page = |x: &str| format!("<html><head></head>\n<body>\n{x}<p>end</p>\n</body></html>\n");
     assert_eq!((told(&page(kept)), String::from_utf8(trip(page(kept).as_bytes(), Format::Html).0).unwrap()), (vec![], page(kept)));
-    for x in ["<p style=\"margin:3pt\">a</p>", "<p style=\"background-color:#ff0000\">a</p>", "<table style=\"width:50%\"><tr><td>a</td></tr></table>", "<p class=\"x\">a</p>", "<p><span style=\"color:#f00;letter-spacing:2pt\">a</span></p>"] {
+    for x in ["<p style=\"margin:3pt\">a</p>", "<p style=\"background-color:red\">a</p>", "<table style=\"width:50%\"><tr><td>a</td></tr></table>", "<p class=\"x\">a</p>", "<p><span style=\"color:#f00;letter-spacing:2pt\">a</span></p>"] {
         assert_eq!(told(&page(x)).len(), 1, "{x}");
     }
     // What is really lost is still said.
@@ -645,4 +649,29 @@ fn the_bold_of_a_rule_is_taken_off() {
     let o = String::from_utf8(from_document(&d, Format::Html, Some(h.as_bytes()), "t").0).unwrap();
     assert!(o.contains("<span style=\"font-weight:normal;font-style:normal\">uno</span>"), "{o}");
     assert_eq!(html(&o), o);
+}
+
+/// What is behind a paragraph, and what is marked, is read and goes back as it was.
+#[test]
+fn the_colour_behind_a_paragraph_and_a_mark() {
+    let kept = "<p style=\"background-color:#ffee00\">uno <mark>dos</mark> tres</p>\n<h2 style=\"text-align:center;background-color:#00ffcc\">t</h2>\n<ul>\n<li><p style=\"background-color:#eeeeee\">a</p></li>\n<li>b</li>\n</ul>\n<p>fin</p>\n";
+    let page = |x: &str, css: &str| format!("<html><head><style>{css}</style></head><body>\n{x}</body></html>");
+    let trip = |s: &str| {
+        let (docx, w) = to_docx(s.as_bytes(), Format::Html).unwrap();
+        let d = document(&docx);
+        let mut v = vec![];
+        crate::all_paragraphs(&d, &mut |p| v.push((p.prop.background, p.chunks.iter().find(|c| c.prop.background.is_some()).map(|c| c.prop.background.unwrap()))));
+        (String::from_utf8(from_document(&d, Format::Html, Some(s.as_bytes()), "").0).unwrap(), v, w)
+    };
+    let (out, seen, w) = trip(&page(kept, ""));
+    assert_eq!(out, page(kept, ""));
+    assert!(w.is_empty(), "{w:?}");
+    assert_eq!(seen, [(Some(0xFF_EE00), Some(0xFF_FF00)), (Some(0x00_FFCC), None), (Some(0xEE_EEEE), None), (None, None), (None, None)]);
+    // Those of the rules and of what is around are seen too, and what a rule says is not said again.
+    let (out, seen, _) = trip(&page("<p>a <mark>m</mark></p>\n<div style=\"background:#abcdef\"><h1>b</h1></div>\n", "p{background:#112233} mark{background:#ffc0cb}"));
+    assert_eq!(seen, [(Some(0x11_2233), Some(0xFF_C0CB)), (Some(0xAB_CDEF), None)]);
+    assert!(out.contains("<p>a <mark>m</mark></p>\n<h1 style=\"background-color:#abcdef\">b</h1>"), "{out}");
+    // A paragraph of a cell gives it to the cell.
+    let (out, ..) = trip(&page("<table border=\"1\"><tr><td><p style=\"background-color:#abcdef\">a</p></td></tr></table>", ""));
+    assert!(out.contains("<td style=\"background-color:#abcdef\">a</td>"), "{out}");
 }

@@ -140,7 +140,7 @@ pub trait Screen {
     fn move_separate(&mut self, _x: f32, _y: f32) -> bool {
         false
     }
-    fn click_separate(&mut self, _x: f32, _y: f32, _right: bool) -> Option<WindowCommand> {
+    fn click_separate(&mut self, _x: f32, _y: f32, _right: bool, _ctrl: bool) -> Option<WindowCommand> {
         None
     }
     fn wheel_separate(&mut self, _dy: f64) {}
@@ -369,8 +369,8 @@ impl Screen for App {
     fn move_separate(&mut self, x: f32, y: f32) -> bool {
         App::move_separate(self, x, y)
     }
-    fn click_separate(&mut self, x: f32, y: f32, right_click: bool) -> Option<WindowCommand> {
-        App::click_separate(self, x, y, right_click)
+    fn click_separate(&mut self, x: f32, y: f32, right_click: bool, ctrl: bool) -> Option<WindowCommand> {
+        App::click_separate(self, x, y, right_click, ctrl)
     }
     fn release_separate(&mut self) {
         App::release_separate(self)
@@ -693,6 +693,7 @@ impl<P: Screen> Frame<P> {
                         crate::ui::FilesFor::Object => d.set_title(crate::lang::tr("Elegir un archivo")).add_filter(crate::lang::tr("Todos los documentos"), &crate::component::open_extensions()).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Link => d.set_title(crate::lang::tr("Elegir un archivo")).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Documents => crate::settings::documents().map_or(d.clone(), |f| d.set_directory(f)).set_title(crate::lang::tr("Carpeta de documentos")).pick_folder().map(|f| vec![f]),
+                        crate::ui::FilesFor::Parts => d.set_title(crate::lang::tr("Carpeta para los PDF")).pick_folder().map(|f| vec![f]),
                         crate::ui::FilesFor::Gallery => d.set_title(crate::lang::tr("Elegir una carpeta para la galería")).pick_folder().map(|f| vec![f]),
                         crate::ui::FilesFor::Album => d.set_title(crate::lang::tr("Álbum de fotos")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_files(),
                     };
@@ -803,8 +804,8 @@ impl<P: Screen> Frame<P> {
             WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
                 let (x, y) = self.presenter_mouse;
                 let o = match button {
-                    MouseButton::Left => self.app.click_separate(x, y, false),
-                    MouseButton::Right => self.app.click_separate(x, y, true),
+                    MouseButton::Left => self.app.click_separate(x, y, false, self.mods.ctrl),
+                    MouseButton::Right => self.app.click_separate(x, y, true, false),
                     _ => None,
                 };
                 self.run_request(e, o);

@@ -9,6 +9,8 @@ enum Last {
     /// For what goes on and off, how it was left.
     Order(Action, Option<bool>),
     Text(String),
+    /// What was deleted from the keyboard: backwards or onwards, and whether a word.
+    Erase(i32, bool),
     /// What was typed in a cell.
     Cell(String),
 }
@@ -27,6 +29,7 @@ fn repeatable(a: Action) -> bool {
         Action::Keys(o) => matches!(o, keys::Do::Heading(_) | keys::Do::RemoveList),
         Action::Bold | Action::Italic | Action::Underline | Action::Strike | Action::Size(_) | Action::SetSize(_) | Action::Font(_) | Action::Color(..) | Action::HAlign(_) | Action::VAlign(_) => true,
         Action::ClearFormat | Action::WrapText | Action::Format(_) | Action::Decimals(_) | Action::Borders(_) | Action::Merge | Action::Rows(_) | Action::Columns(_) | Action::Hide(..) | Action::Sum => true,
+        Action::Cut | Action::Paste | Action::PasteValues => true,
         Action::Style(_) | Action::ListText(_) | Action::Indent(_) | Action::LineRule(_) | Action::Table(..) | Action::TableCells(..) | Action::PageBreak => true,
         _ => false,
     }
@@ -75,6 +78,24 @@ impl App {
     pub(in crate::ui) fn note_typed(&mut self) {
         self.shared.repeat.end = self.typing_at();
     }
+    /// Something is about to be deleted from the keyboard in a document. A letter of what has just been typed is only
+    /// a correction of it.
+    pub(in crate::ui) fn note_erasing(&mut self, d: i32, word: bool) {
+        let one = matches!(self.view(), Some(View::Word(v)) if !v.has_selection());
+        let on = one && d < 0 && !word && self.shared.repeat.end.is_some() && self.shared.repeat.end == self.typing_at();
+        match &mut self.shared.repeat.last {
+            Some(Last::Text(t)) if on && t.chars().count() > 1 => {
+                t.pop();
+            }
+            _ => self.shared.repeat = State { last: Some(Last::Erase(d, word)), end: None },
+        }
+    }
+    /// It has been deleted: what is typed next goes on with what was before, if it was a correction.
+    pub(in crate::ui) fn note_erased(&mut self) {
+        if self.shared.repeat.end.is_some() {
+            self.note_typed();
+        }
+    }
     pub(in crate::ui) fn note_cell(&mut self, s: &str) {
         // The references of a formula mean something else in another cell.
         if !s.is_empty() && !s.starts_with('=') && s.len() <= MAX_TEXT {
@@ -111,6 +132,13 @@ impl App {
                     });
                 }
                 self.shared.repeat = State { last: Some(Last::Text(s)), end: None };
+                None
+            }
+            Some(Last::Erase(d, word)) => {
+                if matches!(self.view(), Some(View::Word(v)) if v.with_cursor()) {
+                    self.erase(d, word);
+                }
+                self.shared.repeat = State { last: Some(Last::Erase(d, word)), end: None };
                 None
             }
             Some(Last::Cell(s)) => {
@@ -179,6 +207,35 @@ mod tests {
         assert_eq!(b.app.appearance().unwrap().align, 0);
         again(&mut b);
         assert_eq!(b.app.appearance().unwrap().align, 1);
+    }
+    /// After deleting, it deletes; and a letter that was wrong is not in what is typed again.
+    #[test]
+    fn repeats_what_was_deleted() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        let text = |b: &mut Bench| match b.app.view() {
+            Some(View::Word(v)) => v.editor().unwrap().logical(v.cursor_pos().unwrap().p),
+            _ => panic!(),
+        };
+        write(&mut b, "uno dos tres cuatro ");
+        b.key(Key::Home, false);
+        b.key(Key::Delete, true);
+        assert_eq!(text(&mut b), "dos tres cuatro ");
+        again(&mut b);
+        assert_eq!(text(&mut b), "tres cuatro ");
+        b.key(Key::End, false);
+        write(&mut b, "ab");
+        b.key(Key::Backspace, false);
+        write(&mut b, "c");
+        again(&mut b);
+        assert_eq!(text(&mut b), "tres cuatro acac");
+        // Two words that were chosen go, and then one letter.
+        b.key(Key::Home, false);
+        b.app.key(Key::Right, Mods { ctrl: true, shift: true, alt: false }, None);
+        b.key(Key::Delete, false);
+        assert_eq!(text(&mut b), "cuatro acac");
+        again(&mut b);
+        assert_eq!(text(&mut b), "uatro acac");
     }
     #[test]
     fn repeats_in_a_sheet() {

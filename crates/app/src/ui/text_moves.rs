@@ -1,7 +1,7 @@
 //! Going around in the text of a shape with the keys and the mouse: the same in a slide and over
 //! the cells of a sheet. Everything is in points of the shape before turning it.
 use super::{Key, Mods};
-use ooxml::text_edit::{whole, BodyPos};
+use ooxml::text_edit::{whole, BodyPos, TextFormat};
 use presentation::{Checkpoint, GlyphInfo, TextView};
 
 /// Neighbouring letter in a text, or the start or end of the word. Always between two letters,
@@ -50,6 +50,28 @@ pub(crate) fn letter_at(tv: &TextView, cur: BodyPos, anchor: BodyPos) -> Option<
     let i = if cur == anchor { d.i.saturating_sub(1) } else { d.i };
     let here = tv.checkpoints.iter().filter(|h| h.para == d.p).find(|h| h.begin <= i && i < h.end.max(h.begin + 1));
     here.map(|h| h.letter.clone()).or_else(|| tv.paragraphs.get(d.p).map(|p| p.letter.clone()))
+}
+/// What makes the letters between two places larger or smaller, each one a step from its own size.
+pub(crate) fn steps(tv: &TextView, a: BodyPos, b: BodyPos, d: i32) -> Vec<(BodyPos, BodyPos, Vec<TextFormat>)> {
+    let mut v: Vec<_> = tv.checkpoints.iter().filter(|h| h.para >= a.p && h.para <= b.p && h.begin < h.end).map(|h| (h.para, h.begin, h.letter.size)).collect();
+    v.sort_by_key(|h| (h.0, h.1));
+    let mut o = vec![];
+    for (p, para) in tv.paragraphs.iter().enumerate().take(b.p + 1).skip(a.p) {
+        let here = &v[v.partition_point(|h| h.0 < p)..v.partition_point(|h| h.0 <= p)];
+        let (first, last) = (if p == a.p { a.i } else { 0 }, if p == b.p { b.i } else { usize::MAX });
+        // Each size goes as far as the next one begins.
+        let mut parts: Vec<(usize, f32)> = vec![(first, here.iter().rev().find(|h| h.1 <= first).or(here.first()).map_or(para.letter.size, |h| h.2))];
+        for h in here.iter().filter(|h| h.1 > first && h.1 < last) {
+            if parts.last().is_some_and(|x| x.1 != h.2) {
+                parts.push((h.1, h.2));
+            }
+        }
+        for (k, (i, size)) in parts.iter().enumerate() {
+            let end = parts.get(k + 1).map_or(last, |x| x.0);
+            o.push((BodyPos { p, i: *i }, BodyPos { p, i: end }, vec![TextFormat::Size(ooxml::letter_sizes::step(*size, d))]));
+        }
+    }
+    o
 }
 /// The boxes of what is chosen.
 pub(crate) fn marks(tv: &TextView, a: BodyPos, b: BodyPos) -> Vec<[f32; 4]> {

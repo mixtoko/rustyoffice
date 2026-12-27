@@ -43,20 +43,35 @@ impl SheetView {
     pub fn current_hit(&self) -> Option<Hit> {
         self.hit(self.which)
     }
-    /// The first one from the cell of the cursor on.
-    fn from_here(&self) -> usize {
+    fn here(&self) -> (usize, u32, u32) {
         let cur = self.est.get(self.idx).map_or((0, 0), |s| s.cur);
-        let k = self.matches.partition_point(|x| *x < (self.idx, cur.0, cur.1)) + self.in_shapes.partition_point(|x| x.sheet < self.idx);
+        (self.idx, cur.0, cur.1)
+    }
+    /// The first one from a cell on.
+    fn first_from(&self, cell: (usize, u32, u32)) -> usize {
+        let k = self.matches.partition_point(|x| *x < cell) + self.in_shapes.partition_point(|x| x.sheet < cell.0);
         if k < self.hit_count() { k } else { 0 }
     }
     /// The results of a search, in the cells and in the shapes.
     pub fn set_hits(&mut self, cells: Vec<(usize, u32, u32)>, shapes: Vec<InShape>) {
         (self.matches, self.in_shapes) = (cells, shapes);
-        self.which = self.from_here();
+        // A longer text is looked for from where the first letter was.
+        let now = self.here();
+        let from = self.sought.filter(|s| s.1 == now).map_or(now, |s| s.0);
+        self.which = self.first_from(from);
         // Another sheet waits until it is asked for.
         if self.is_here() {
             self.show();
         }
+        self.sought = Some((from, self.here()));
+    }
+    /// The results are looked for from the cell of the cursor again.
+    pub fn end_seeking(&mut self) {
+        self.sought = None;
+    }
+    /// The cursor was on the result before it was looked for.
+    pub fn was_on_hit(&self) -> bool {
+        matches!((self.current_hit(), self.sought), (Some(Hit::Cell(i, f, c)), Some((from, _))) if (i, f, c) == from)
     }
     pub fn forget_hits(&mut self) {
         self.matches.clear();
@@ -67,6 +82,7 @@ impl SheetView {
         self.current_hit().is_some_and(|x| x.sheet() == self.idx)
     }
     pub fn next(&mut self, d: i32) {
+        self.sought = None;
         let n = self.hit_count() as i64;
         if d > 0 && n > 0 && !self.is_here() {
             // The one that was waiting.

@@ -160,6 +160,22 @@ const LETTERS_BELOW: &[Mini] = &[
     button(ic::LETTER, Action::MenuColor(false)),
     Mini::Named(ic::MARKER, "Color de resaltado del texto", Action::MenuColor(true)),
 ];
+const MINI_TOP: &[Mini] = &[Mini::Combo(120., Action::FontsMenu), Mini::Combo(46., Action::MenuSize), Mini::Gap, button(ic::BIGGER, Action::Size(1)), button(ic::SMALLER, Action::Size(-1)), Mini::Gap, button(ic::BRUSH, letter(Le::Brush))];
+const MINI_LISTS: Mini = button(ic::BULLETS, Action::ListText(false));
+const MINI_LETTERS: [Mini; 3] = [Mini::Letter(Action::Bold), Mini::Letter(Action::Italic), Mini::Letter(Action::Underline)];
+const MINI_INK: Mini = button(ic::LETTER, Action::MenuColor(false));
+const MINI_WRITER: &[Mini] = &[MINI_LETTERS[0], MINI_LETTERS[1], MINI_LETTERS[2], Mini::Gap, MINI_INK, Mini::Named(ic::MARKER, "Color de resaltado del texto", Action::MenuColor(true)), Mini::Gap, MINI_LISTS, button(ic::NUMBERS, Action::ListText(true))];
+const MINI_SLIDES: &[Mini] = &[MINI_LETTERS[0], MINI_LETTERS[1], MINI_LETTERS[2], Mini::Gap, MINI_INK, Mini::Named(ic::MARKER, "Color de resaltado del texto", at_hand(Hand::Marks)), Mini::Gap, MINI_LISTS, button(ic::NUMBERS, Action::ListText(true))];
+/// What is chosen is part of a cell.
+const MINI_CELL: [&[Mini]; 2] = [&[Mini::Combo(120., Action::FontsMenu), Mini::Combo(46., Action::MenuSize)], &[MINI_LETTERS[0], MINI_LETTERS[1], MINI_LETTERS[2], button(ic::STRIKE, Action::Strike), Mini::Gap, MINI_INK]];
+/// The two rows of the bar by a text chosen with the mouse.
+pub(in crate::ui) fn mini_bar(k: Kind) -> [&'static [Mini]; 2] {
+    match k {
+        Kind::Writer => [MINI_TOP, MINI_WRITER],
+        Kind::Calc => MINI_CELL,
+        _ => [MINI_TOP, MINI_SLIDES],
+    }
+}
 const EDITING: Set = Set {
     name: "cinta::Edición",
     icon: ic::FIND,
@@ -357,7 +373,7 @@ const LETTERS_SLIDES: Set = Set {
             button(ic::SUB, letter(Le::Position(-1))),
             button(ic::SUPER, letter(Le::Position(1))),
             Mini::Gap,
-            Mini::Named(ic::HIGHLIGHT, "Color de resaltado del texto", at_hand(Hand::Marks)),
+            Mini::Named(ic::MARKER, "Color de resaltado del texto", at_hand(Hand::Marks)),
             button(ic::LETTER, Action::MenuColor(false)),
         ],
     )],
@@ -518,7 +534,7 @@ const INSERT_IN_WRITER: &[Set] = &[
     ),
     set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), Big(ic::OMEGA, "Caracteres especiales", wr(Wr::SpecialChars)), BigList(ic::FORM, "Formulario", &[on(Action::Shared(Cmd::Form(Fo::Menu))), Entry::Rest("Insertar")])]),
 ];
-const PAGE_NUMBERS: &[Entry] = &[Named("Principio de página", part(Part::PageNumber(false))), Named("Final de página", part(Part::PageNumber(true))), Named("Posición actual", wr(Wr::TextField(0))), Bar, Named("Página X de Y", wl(Am::PageXOfY)), Bar, Named("Formato de los números de página…", wl(Am::PageNumbers))];
+const PAGE_NUMBERS: &[Entry] = &[Named("Principio de página", part(Part::PageNumber(false))), Named("Final de página", part(Part::PageNumber(true))), Named("Posición actual", wr(Wr::TextField(0))), Bar, Named("Página X de Y", part(Part::PageOf)), Bar, Named("Formato de los números de página…", wl(Am::PageNumbers))];
 /// While the header or the footer is written.
 const EDGE_WRITER: &[Set] = &[
     set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "", Action::OpenHeaderFooter(false)), Small(ic::FOOTER, "", Action::OpenHeaderFooter(true)), SmallBoth(ic::PAGE_NUMBER, "Número de página", part(Part::PageNumberHere), PAGE_NUMBERS)]),
@@ -850,6 +866,7 @@ const DIAGRAM_CALC: &[Set] = &[EDIT_DIAGRAM, SAID_CALC, PLACED_CALC, EVERYTHING]
 
 // ---------- Impress ----------
 
+const LINKS_IMPRESS: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), BigList(ic::ZOOM, "Zoom", &[on(deck(DeckCmd::SummaryZoom)), on(deck(DeckCmd::SectionZoom)), on(deck(DeckCmd::Zoom)), Bar, on(deck(DeckCmd::RenewZooms))])]);
 const LINKS_SLIDES: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction))]);
 const COMMENTS_SLIDES: Set = set("Comentarios", ic::COMMENT, 4, &[Big(ic::COMMENT, "Nuevo comentario", obj(OpO::NewComment)), Big(ic::COMMENTS, "Comentarios", obj(OpO::Comments))]);
 const TEXT_SLIDES_REST: [Item; 4] = [Small(ic::HEADER, "Encabezado y pie", master(OpP::Footer)), ART, OBJECT_LIST, Small(ic::FIELD, "", deck(DeckCmd::FieldMenu))];
@@ -864,7 +881,7 @@ const INSERT_IN_IMPRESS: &[Set] = &[
     set("Tablas", ic::TABLE, 9, &[Big(ic::TABLE, "", Action::TableMenu)]),
     set("Imágenes", ic::PICTURE, 8, &[PICTURE_OR_GALLERY, Big(ic::ALBUM, "", deck(DeckCmd::Album))]),
     set("Ilustraciones", ic::SHAPES, 7, &[BigList(ic::SHAPES, "Formas", &[Inside("Insertar/Forma")]), BigList(ic::CRAYON, "Dibujar a mano", &[Inside("Insertar/Dibujar a mano")]), Small(ic::CHART, "", opens(Open::NewChart)), SMALL_DIAGRAM, SMALL_QR]),
-    LINKS_SLIDES,
+    LINKS_IMPRESS,
     COMMENTS_SLIDES,
     set("Texto", ic::TEXT_BOX, 6, &[Big(ic::TEXT_BOX, "", show(OpX::Place(crate::ui::impress::TEXT_BOX))), TEXT_SLIDES_REST[0], TEXT_SLIDES_REST[1], TEXT_SLIDES_REST[2], TEXT_SLIDES_REST[3]]),
     SYMBOLS,
@@ -981,7 +998,7 @@ const SHAPE_SLIDES: &[Set] = &[
         ic::AREA,
         6,
         dr(DrawCmd::AreaDialog),
-        &[Quick(false), Big(ic::AREA, "Relleno", Action::MenuColor(true)), Big(ic::PENCIL, "Contorno", im(Im::OutlineMenu)), Small(ic::EFFECTS, "Sombra y efectos", obj(OpO::Format(3))), Small(ic::BACKGROUND, "Área…", dr(DrawCmd::AreaDialog)), Small(ic::DASHES, "Línea…", dr(DrawCmd::LineDialog)), Small(ic::STYLES, "Estilo de objeto…", thing(ObjectCmd::Style)), Small(ic::BRUSH, "Guardar como estilo…", thing(ObjectCmd::NewStyle)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Small(ic::AREA, "Forma predeterminada", usual::ORDER)],
+        &[Quick(false), Big(ic::AREA, "Relleno", Action::MenuColor(true)), Big(ic::PENCIL, "Contorno", im(Im::OutlineMenu)), SmallList(ic::DROPPER, "Cuentagotas", &[Inside("Formato/Cuentagotas")]), Small(ic::EFFECTS, "Sombra y efectos", obj(OpO::Format(3))), Small(ic::BACKGROUND, "Área…", dr(DrawCmd::AreaDialog)), Small(ic::DASHES, "Línea…", dr(DrawCmd::LineDialog)), Small(ic::STYLES, "Estilo de objeto…", thing(ObjectCmd::Style)), Small(ic::BRUSH, "Guardar como estilo…", thing(ObjectCmd::NewStyle)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Small(ic::AREA, "Forma predeterminada", usual::ORDER)],
     ),
     PLACED_SLIDES,
     EVERYTHING,
@@ -1000,7 +1017,7 @@ const INSERT_IN_DRAW: &[Set] = &[
             Big(ic::NEW_SLIDE, "", od(OpD::NewPage)),
             Small(ic::COPY, "", im(Im::Duplicate)),
             Small(ic::IMPORT, "De un archivo…", deck(DeckCmd::Pages)),
-            SmallList(ic::MOVE_SLIDE, "Página", &[on(deck(DeckCmd::MoveTo(true))), on(deck(DeckCmd::MoveTo(false))), Bar, on(im(Im::DeleteSlide))]),
+            SmallList(ic::MOVE_SLIDE, "Página", &[on(deck(DeckCmd::MoveTo(true))), on(deck(DeckCmd::MoveTo(false))), Bar, on(deck(DeckCmd::Extract)), on(deck(DeckCmd::Split)), Bar, on(im(Im::DeleteSlide))]),
         ],
     ),
     set("Tablas", ic::TABLE, 7, &[Big(ic::TABLE, "", Action::TableMenu)]),
@@ -1012,7 +1029,7 @@ const INSERT_IN_DRAW: &[Set] = &[
     set("Multimedia", ic::MEDIA, 2, &[Big(ic::MEDIA, "", show(OpX::InsertMedia))]),
 ];
 const DESIGN_DRAW: &[Set] = &[
-    set("Página", ic::PAGE_SETUP, 6, &[Big(ic::PAGE_SETUP, "", dr(DrawCmd::PageDialog)), Big(ic::LAYOUT, "Diseño de esta página", im(Im::LayoutMenu)), Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Big(ic::COLORS, "", master(OpP::Colors))]),
+    set("Página", ic::PAGE_SETUP, 6, &[Big(ic::PAGE_SETUP, "", dr(DrawCmd::PageDialog)), Big(ic::LAYOUT, "Diseño de esta página", im(Im::LayoutMenu)), Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Big(ic::COLORS, "", master(OpP::Colors)), SmallList(ic::TURN, "cinta::Girar", &[on(deck(DeckCmd::TurnPage(true))), on(deck(DeckCmd::TurnPage(false)))]), Small(ic::IMPORT, "Extraer páginas", deck(DeckCmd::Extract)), Small(ic::SPLIT, "Dividir en PDF", deck(DeckCmd::Split))]),
     set("Capas", ic::LAYERS, 5, &[Big(ic::LAYERS, "", dr(DrawCmd::LayersDialog)), Big(ic::MASTER, "", im(Im::Mode(2)))]),
     set("Herramientas", ic::MEASURE, 3, &[Both(ic::MEASURE, "", dr(DrawCmd::MeasureTool), &[on(dr(DrawCmd::MeasureTool)), Named("Opciones de la línea de cota…", dr(DrawCmd::MeasureDialog))]), Big(ic::PICTURE, "Rellenar con una imagen", dr(DrawCmd::PictureFill))]),
 ];

@@ -587,6 +587,7 @@ formato de número no reconocido	unknown number format
 no se pudieron leer todos los textos	not all texts could be read
 hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	sheet too large: shown incomplete. To have all of it, split it into several files with the program that made it
 hoja dañada, se muestra lo que se pudo leer ({})	damaged sheet, showing what could be read ({})
+{} fórmulas que dependen de sí mismas: muestran 0	{} formulas that depend on themselves: they show 0
 {} fórmulas sin resultado guardado, calculadas al abrir	{} formulas without a saved result, calculated on opening
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} formulas without a saved result: the formula is shown
 Imagen dañada	Damaged picture
@@ -1384,7 +1385,6 @@ Esa celda ya tiene un comentario	That cell already has a comment
 Escribe algo en el comentario	Write something in the comment
 Ese comentario ya tiene demasiadas respuestas	That comment already has too many replies
 las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	replies to comments are saved as separate comments, one after another
-los comentarios de esta diapositiva no admiten respuestas	the comments on this slide do not take replies
 ese comentario no se puede resolver	that comment cannot be resolved
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	that comment goes with an object or a text of the slide: it cannot be moved
 alguna imagen recortada que rellena una forma se ve entera	a cropped picture that fills a shape is seen whole
@@ -1445,3 +1445,7 @@ esa celda no se puede dividir en más filas de las que tiene combinadas	that cel
 esa celda es demasiado estrecha para tantas columnas	that cell is too narrow for so many columns
 la página tiene más de lo que cabe en la hoja: falta una parte	the page has more than fits in the sheet: a part is missing
 algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	some formatting of the paragraphs, tables and letters is not saved: indents, spacing, borders, sizes or effects
+los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven	zooms are saved as pictures with a link: in the show they do not come near or go back
+Zoom de resumen	Summary Zoom
+Zoom de sección	Section Zoom
+Dentro del archivo había otros que este programa no conoce, y no se han conservado.	Inside the file there were others that this program does not know, and they have not been kept.

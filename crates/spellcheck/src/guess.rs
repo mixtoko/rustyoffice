@@ -1,7 +1,4 @@
 //! What language a text without one is in, by the little words that no text can do without.
-use crate::FastBuildHasher;
-use std::collections::HashMap;
-use std::sync::OnceLock;
 
 /// The language, the tag it goes by when there is nothing better to choose by, and its words.
 const WORDS: [(&str, &str); 11] = [
@@ -20,33 +17,123 @@ const WORDS: [(&str, &str); 11] = [
 /// Words that are read: those of a few pages.
 const MOST: usize = 4000;
 
-fn index() -> &'static HashMap<&'static str, u16, FastBuildHasher> {
-    static INDEX: OnceLock<HashMap<&'static str, u16, FastBuildHasher>> = OnceLock::new();
-    INDEX.get_or_init(|| {
-        let mut m: HashMap<&str, u16, FastBuildHasher> = HashMap::default();
-        for (i, (_, words)) in WORDS.iter().enumerate() {
-            words.split(' ').for_each(|w| *m.entry(w).or_default() |= 1 << i);
-        }
-        m
-    })
+/// A place of the table: where the word begins in the list of the first language that has it, its length, and
+/// the languages that have it, a bit for each.
+#[derive(Clone, Copy)]
+struct Entry {
+    of: u16,
+    first: u8,
+    at: u16,
+    len: u8,
 }
+const EMPTY: Entry = Entry { of: 0, first: 0, at: 0, len: 0 };
+/// More than twice the words there are, and a power of two.
+const PLACES: usize = 2048;
+const fn place(w: &[u8], from: usize, len: usize) -> usize {
+    let (mut h, mut i) = (0u32, 0);
+    while i < len {
+        h = (h ^ w[from + i] as u32).wrapping_mul(0x0100_0193);
+        i += 1;
+    }
+    (h ^ h >> 15) as usize % PLACES
+}
+const fn same(a: &[u8], from: usize, b: &[u8], begin: usize, len: usize) -> bool {
+    let mut i = 0;
+    while i < len {
+        if a[from + i] != b[begin + i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+/// Where the word of `len` letters of `w` that begins at `from` is, or the empty place where it would go.
+const fn find(t: &[Entry; PLACES], w: &[u8], from: usize, len: usize) -> usize {
+    let mut k = place(w, from, len);
+    while t[k].len != 0 && (t[k].len as usize != len || !same(WORDS[t[k].first as usize].1.as_bytes(), t[k].at as usize, w, from, len)) {
+        k = (k + 1) % PLACES;
+    }
+    k
+}
+/// Made when it is compiled: making it when it is needed took longer than looking for the words of a short document.
+static INDEX: [Entry; PLACES] = {
+    let (mut t, mut i) = ([EMPTY; PLACES], 0);
+    while i < WORDS.len() {
+        let w = WORDS[i].1.as_bytes();
+        let mut from = 0;
+        while from < w.len() {
+            let mut end = from;
+            while end < w.len() && w[end] != b' ' {
+                end += 1;
+            }
+            let k = find(&t, w, from, end - from);
+            if t[k].len == 0 {
+                t[k] = Entry { of: 0, first: i as u8, at: from as u16, len: (end - from) as u8 };
+            }
+            t[k].of |= 1 << i;
+            from = end + 1;
+        }
+        i += 1;
+    }
+    t
+};
+/// The longest word looked for, in bytes; and that word in lower case, at most.
+const LONGEST: usize = 12;
 
 /// The language that most of a text is in, as `fr-FR`. Nothing if there is little text, if it may
 /// be another one that is like it, or if it is none of those known here.
 pub fn guess<'a>(texts: impl Iterator<Item = &'a str>) -> Option<&'static str> {
-    let index = index();
     let (mut found, mut words, mut different) = ([0usize; WORDS.len()], 0, [0usize; WORDS.len()]);
-    let mut seen: std::collections::HashSet<&str, FastBuildHasher> = Default::default();
-    let split = |s: &'a str| s.split(|c: char| !c.is_alphabetic()).filter(|w| !w.is_empty());
-    for w in texts.flat_map(split).take(MOST) {
-        words += 1;
-        // Those of the list are short: there is no need to put the rest in lower case.
-        let lower = if w.len() > 12 { continue } else { w.to_lowercase() };
-        let Some((w, of)) = index.get_key_value(&*lower) else { continue };
-        let new = seen.insert(w);
-        for i in (0..WORDS.len()).filter(|i| of >> i & 1 == 1) {
-            found[i] += 1;
-            different[i] += usize::from(new);
+    let mut seen = [0u64; PLACES / 64];
+    let mut lower = [0u8; LONGEST * 12];
+    'all: for s in texts {
+        let (b, mut i) = (s.as_bytes(), 0);
+        while i < b.len() {
+            // A word, in lower case while it is no longer than those of the list: of twelve bytes, each
+            // letter gives three at most, of four bytes each.
+            let (mut n, begin) = (0, i);
+            while let Some(&x) = b.get(i) {
+                let known = i - begin < LONGEST;
+                if x.is_ascii_alphabetic() {
+                    if known {
+                        lower[n] = x | 0x20;
+                        n += 1;
+                    }
+                    i += 1;
+                } else if let Some(c) = (x >= 0x80).then(|| s[i..].chars().next()).flatten().filter(|c| c.is_alphabetic()) {
+                    if known {
+                        c.to_lowercase().for_each(|c| n += c.encode_utf8(&mut lower[n..]).len());
+                    }
+                    i += c.len_utf8();
+                } else {
+                    break;
+                }
+            }
+            let len = i - begin;
+            if len == 0 {
+                i += 1;
+                while !s.is_char_boundary(i) {
+                    i += 1;
+                }
+                continue;
+            }
+            words += 1;
+            // Those of the list are short.
+            if len <= LONGEST {
+                let k = find(&INDEX, &lower, 0, n);
+                let mut of = INDEX[k].of;
+                let new = usize::from(of != 0 && seen[k / 64] >> (k % 64) & 1 == 0);
+                seen[k / 64] |= 1 << (k % 64);
+                while of != 0 {
+                    let i = of.trailing_zeros() as usize;
+                    found[i] += 1;
+                    different[i] += new;
+                    of &= of - 1;
+                }
+            }
+            if words == MOST {
+                break 'all;
+            }
         }
     }
     let best = (0..WORDS.len()).max_by_key(|i| found[*i])?;
@@ -94,6 +181,17 @@ mod tests {
             // As it comes in a table: each phrase in its cell.
             assert_eq!(guess(s.split(',')), Some(tag));
         }
+    }
+    /// Each word is where it is looked for, with all the languages that have it.
+    #[test]
+    fn the_table_has_every_word() {
+        let mut all = std::collections::BTreeMap::<&str, u16>::new();
+        WORDS.iter().enumerate().for_each(|(i, x)| x.1.split(' ').for_each(|w| *all.entry(w).or_default() |= 1 << i));
+        for (w, of) in &all {
+            assert_eq!(INDEX[find(&INDEX, w.as_bytes(), 0, w.len())].of, *of, "{w}");
+        }
+        assert_eq!(INDEX.iter().filter(|x| x.of != 0).count(), all.len());
+        assert!(all.len() * 2 < PLACES && all.keys().all(|w| w.len() <= LONGEST));
     }
     #[test]
     fn only_when_it_is_sure() {

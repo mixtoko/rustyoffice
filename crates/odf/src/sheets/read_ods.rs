@@ -55,6 +55,8 @@ const UPRIGHT: &str = " ro:upright=\"1\"";
 /// Height of a row of LibreOffice, in points, where the file says nothing.
 const DEFAULT_HEIGHT: f64 = 12.8;
 const DEFAULT_WIDTH: f64 = 2.258 * 72. / 2.54;
+/// Columns of a sheet of LibreOffice, up to 7.4.
+const OLD_MAX_COLS: u32 = 1024;
 /// That of a sheet of Excel, or of ours, saved as ODS.
 const EXCEL_WIDTH: f64 = 48.;
 
@@ -648,6 +650,8 @@ struct Floating {
     description: String,
     /// Of a picture: its brightness and colours, and its `fo:clip`.
     seen: ooxml::picture::Look,
+    /// Its shadow and other effects, as the XLSX says them.
+    effects: String,
     clip: Option<String>,
     content: Placed,
     /// What is on top of what.
@@ -1977,6 +1981,11 @@ impl Ods {
         if h.outline.1.folded && end < MAX_COLS {
             h.cols.push(Col { begin: end, end: end + 1, folded: true, ..Default::default() });
         }
+        // LibreOffice says every column down to the last one: what the last ones have is the usual width of the
+        // sheet, which for one of Excel depends on its letters, and nobody gave it to the others by hand.
+        if let Some(usual) = h.cols.last().filter(|c| !self.own && (c.end == MAX_COLS || c.end == OLD_MAX_COLS)).and_then(|c| c.width) {
+            h.cols.iter_mut().filter(|c| c.width.is_some_and(|w| (w - usual).abs() < 0.05)).for_each(|c| c.fits = true);
+        }
         self.flush_pending(&mut h, &mut st, true);
         // Ours did not write the rows below until 0.5.0. Without rows there is nothing to give it to.
         if !st.whole || !st.measured && !self.own {
@@ -2809,7 +2818,7 @@ impl Ods {
                 let name = m.attr("name").unwrap_or("").chars().take(250).collect();
                 let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
                 let description = text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect();
-                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], start: hidden_start(m), end, turn: None, name, description, seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Group(v), z, joint: None, link: None });
+                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], start: hidden_start(m), end, turn: None, name, description, seen: Default::default(), effects: String::new(), flip: Default::default(), clip: None, content: Placed::Group(v), z, joint: None, link: None });
             }
             return;
         }
@@ -2878,6 +2887,7 @@ impl Ods {
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
         let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
         let picture = matches!(content, Placed::Image(_));
+        let effects = if picture { super::effects::xlsx(m, &|k| prop(k).map(String::from), true) } else { String::new() };
         // A formula may be turned, and it is not known yet whether it is one.
         let turns = picture || matches!(content, Placed::Chart(_));
         let over = |k: &str| prop("style:mirror").is_some_and(|v| v.split_whitespace().any(|w| w == k));
@@ -2897,6 +2907,7 @@ impl Ods {
             name: m.attr("name").unwrap_or("").chars().take(250).collect(),
             description: text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect(),
             seen,
+            effects,
             clip,
             content,
             z: m.num("z-index").unwrap_or(0),
@@ -2913,7 +2924,7 @@ impl Ods {
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
-        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), start: hidden_start(m), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0), joint: None, link: None }
+        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), start: hidden_start(m), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), effects: String::new(), flip: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0), joint: None, link: None }
     }
     /// The controls with their corners, as the XLSX has them, and their size in points. Among them
     /// are the objects, which are said by their place in `Ods::charts`.
@@ -2946,8 +2957,9 @@ impl Ods {
         // It is asked for each thing of each paragraph. No style has as many parts as this.
         const PARTS: usize = 64;
         let find = |family: &str, name: &str, element: &str, k: &str| {
-            if family == "gradient" {
-                return self.common.get(&format!("/{name}")).filter(|n| n.is("gradient"))?.attr(k).map(String::from);
+            if matches!(family, "gradient" | "opacity" | "hatch" | "stroke-dash") {
+                let x = self.common.get(&format!("/{name}")).filter(|n| n.is(family))?;
+                return if k.is_empty() { Some(crate::slides::cell_fill::written(x)) } else { x.attr(k).map(String::from) };
             }
             if family == "font" {
                 return self.fonts.get(name).cloned();
@@ -3002,6 +3014,7 @@ impl Ods {
             name: m.attr("name").unwrap_or("").chars().take(250).collect(),
             description: text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect(),
             seen: Default::default(),
+            effects: String::new(),
             flip: Default::default(),
             clip: None,
             joint: super::connectors::read(m, Some(&r.xml), r.line),
@@ -3180,7 +3193,7 @@ impl Ods {
                 turn += &if on { format!(" {k}=\"1\"") } else { String::new() };
             }
             let cut = if v == [0; 4] { String::new() } else { format!("<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", v[0], v[1], v[2], v[3]) };
-            format!("<xdr:pic><xdr:nvPicPr>{who}<xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"{rel}\">{}</a:blip>{cut}<a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm{turn}><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>", m.seen.xml(), e(m.x), e(m.y), e(m.w), e(m.h))
+            format!("<xdr:pic><xdr:nvPicPr>{who}<xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"{rel}\">{}</a:blip>{cut}<a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm{turn}><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{}</xdr:spPr></xdr:pic>", m.seen.xml(), e(m.x), e(m.y), e(m.w), e(m.h), m.effects)
         }
     }
 

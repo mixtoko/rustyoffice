@@ -337,3 +337,9 @@ fn slides_to_choose_are_seen() {
     assert!(b.app.dialog.is_none());
     assert_eq!(count(&mut b).0, 2);
 }
+#[test]
+fn an_album_goes_in_the_order_of_its_numbers() {
+    let mut v = ["Beach 10.jpg", "beach 2.jpg", "beach 007.jpg", "alps.jpg", "beach.jpg", "beach 99999999999999999999999.jpg"];
+    v.sort_by_cached_key(|n| in_order(n));
+    assert_eq!(v, ["alps.jpg", "beach 2.jpg", "beach 007.jpg", "Beach 10.jpg", "beach 99999999999999999999999.jpg", "beach.jpg"]);
+}

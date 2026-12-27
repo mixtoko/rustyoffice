@@ -49,6 +49,12 @@ fn named(part: &str) -> (&str, &str, &str) {
     let (base, ext) = name.rsplit_once('.').unwrap_or((name, "xml"));
     (dir, base.trim_end_matches(|c: char| c.is_ascii_digit()), ext)
 }
+/// A measure, that many times and that much more.
+fn by(e: &mut Elem, a: &str, k: f64, more: f64) {
+    if let Some(v) = e.attr(a).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite()) {
+        e.set_attr(a, &((v * k + more).round().clamp(-2e12, 2e12) as i64).to_string());
+    }
+}
 fn fit_tree(t: &mut Tree, Fit(k, dx, dy): Fit) {
     let Some(tree) = tree_mut(&mut t.root) else { return };
     for f in tree.elems_mut().filter(|f| !f.is("nvGrpSpPr") && !f.is("grpSpPr")) {
@@ -58,19 +64,26 @@ fn fit_tree(t: &mut Tree, Fit(k, dx, dy): Fit) {
                 "grpSp" => s.child_mut("grpSpPr"),
                 _ => s.child_mut("spPr"),
             };
-            let Some(xf) = holder.and_then(|h| h.child_mut("xfrm")) else { continue };
+            let Some(holder) = holder else { continue };
+            // The columns and the rows say the size of a table, and not its frame.
+            if let Some(t) = holder.child_mut("graphic").and_then(|g| g.child_mut("graphicData")).and_then(|g| g.child_mut("tbl")) {
+                let cols = t.elems_mut().filter(|e| e.is("tblGrid")).flat_map(|g| g.elems_mut());
+                cols.for_each(|c| by(c, "w", k, 0.));
+                t.elems_mut().filter(|e| e.is("tr")).for_each(|r| by(r, "h", k, 0.));
+            }
+            let Some(xf) = holder.child_mut("xfrm") else { continue };
             for (n, a, b, sx, sy) in [("off", "x", "y", dx, dy), ("ext", "cx", "cy", 0., 0.)] {
                 let Some(e) = xf.child_mut(n) else { continue };
                 for (at, s) in [(a, sx), (b, sy)] {
-                    if let Some(v) = e.attr(at).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite()) {
-                        e.set_attr(at, &((v * k + s).round().clamp(-2e12, 2e12) as i64).to_string());
-                    }
+                    by(e, at, k, s);
                 }
             }
         }
     }
 }
 
+/// The purposes of a layout that a design usually has.
+const KINDS: [&str; 10] = ["title", "obj", "secHead", "twoObj", "twoTxTwoObj", "titleOnly", "blank", "objTx", "picTx", "fourObj"];
 impl Editor {
     /// The masters of the presentation, in order.
     pub(super) fn entries(&self) -> Vec<Entry> {
@@ -235,23 +248,42 @@ impl Editor {
         Some((q.part(&theme).ok()?, s))
     }
     /// The layout here that takes the place of one of another presentation.
-    fn similar_layout(&self, name: &str, marks: &[(String, Option<String>)], valid: &dyn Fn(&Layout) -> bool) -> Option<usize> {
-        let kinds = |m: &[(String, Option<String>)]| {
-            let mut v: Vec<&str> = m.iter().map(|x| x.0.as_str()).collect();
+    pub(super) fn similar_layout(&self, of: Option<&Layout>, valid: &dyn Fn(&Layout) -> bool) -> Option<usize> {
+        let kinds = |l: &Layout| {
+            let mut v: Vec<&str> = l.bookmarks.iter().map(|x| x.0.as_str()).collect();
             v.light_sort();
             v.iter().map(|s| s.to_string()).collect::<Vec<_>>()
         };
-        let k = kinds(marks);
-        let same = |l: &&Layout| valid(l) && kinds(&l.bookmarks) == k;
-        let place = |l: &Layout| self.layouts.iter().position(|x| x.part == l.part);
-        if let Some(l) = self.layouts.iter().filter(same).find(|l| l.name == name).or_else(|| self.layouts.iter().find(same)) {
-            return place(l);
+        // A title with text has the same places as the heading of a section, and is not that.
+        let purpose = |l: &Layout| match l.kind.as_str() {
+            "tx" => "obj",
+            "" | "cust" if kinds(l) == ["body", "title"] => "obj",
+            "cust" => "",
+            k => KINDS.iter().find(|x| **x == k).copied().unwrap_or(""),
+        };
+        let (name, k, what) = of.map_or((String::new(), vec![], ""), |l| (l.name.clone(), kinds(l), purpose(l)));
+        let like = |i: &usize| {
+            let l = &self.layouts[*i];
+            let same = kinds(l) == k;
+            let to = purpose(l);
+            if !valid(l) {
+                0
+            } else if same && l.name == name {
+                4
+            } else if !what.is_empty() && what == to {
+                if same { 3 } else { 2 }
+            } else {
+                usize::from(same && (what.is_empty() || to.is_empty()))
+            }
+        };
+        if let Some(i) = (0..self.layouts.len()).filter(|i| like(i) > 0).max_by_key(|i| (like(i), std::cmp::Reverse(*i))) {
+            return Some(i);
         }
         // The one with most placeholders in common and fewest of its own.
         (0..self.layouts.len()).filter(|i| valid(&self.layouts[*i])).max_by_key(|i| {
             let mut left = k.clone();
             let mut score = 0i32;
-            for m in kinds(&self.layouts[*i].bookmarks) {
+            for m in kinds(&self.layouts[*i]) {
                 match left.iter().position(|x| *x == m) {
                     Some(j) => {
                         left.swap_remove(j);
@@ -350,8 +382,7 @@ impl Editor {
             e.designs_changed();
             let new: HashSet<String> = c.map.values().map(|p| key(p)).collect();
             for (i, l) in picked.iter().zip(own) {
-                let (name, marks) = l.map_or((String::new(), vec![]), |l| (l.name, l.bookmarks));
-                let k = e.similar_layout(&name, &marks, &|l| new.contains(&key(&l.part))).ok_or("la presentación no tiene diseños")?;
+                let k = e.similar_layout(l.as_ref(), &|l| new.contains(&key(&l.part))).ok_or("la presentación no tiene diseños")?;
                 e.put_layout(*i, k, false)?;
             }
             // From the last one: the others keep their places. All of them if all the slides changed.
@@ -374,10 +405,13 @@ impl Editor {
         // Layouts of the slides: brought, or their equal here.
         let mut masters = vec![];
         let mut layouts = vec![];
+        // The design here is that of the slide they go after: there may be others.
+        let before = self.layout_of(at.saturating_sub(1)).and_then(|k| self.layouts.get(k)).map(|l| l.part.clone());
+        let master = before.and_then(|l| Self::master_of_layout(&mut self.q, &l));
+        let own: HashSet<String> = master.map_or_else(HashSet::new, |m| self.q.relationships(&m).into_values().filter(|r| r.kind == "slideLayout").map(|r| key(&r.target)).collect());
         for i in picked {
             let layout = from.layout_of(*i).and_then(|k| from.layouts.get(k)).cloned();
-            let (name, marks) = layout.as_ref().map_or((String::new(), vec![]), |l| (l.name.clone(), l.bookmarks.clone()));
-            let here = || self.similar_layout(&name, &marks, &|_| true).and_then(|k| self.layouts.get(k)).map(|l| l.part.clone()).ok_or("la presentación no tiene diseños");
+            let here = || self.similar_layout(layout.as_ref(), &|l| own.contains(&key(&l.part))).or_else(|| self.similar_layout(layout.as_ref(), &|_| true)).and_then(|k| self.layouts.get(k)).map(|l| l.part.clone()).ok_or("la presentación no tiene diseños");
             let Some(l) = layout.as_ref().filter(|_| design) else {
                 layouts.push(here()?);
                 continue;

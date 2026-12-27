@@ -187,6 +187,8 @@ mod tests {
         assert_eq!(b.app.primary_text().as_deref(), Some("hola mundo"));
         // A field with the focus wins over the document behind it.
         b.app.key(Key::Char('f'), Mods { ctrl: true, ..Default::default() }, None);
+        assert_eq!(b.app.primary_text().as_deref(), Some("hola mundo"), "the search opens with it");
+        b.app.key(Key::Backspace, Mods::default(), None);
         assert!(!b.app.has_text_selection(), "the empty find field has no selection");
     }
 

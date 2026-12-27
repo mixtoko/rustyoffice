@@ -213,7 +213,8 @@ pub(super) fn path_near(p: &Elem, id: u32, last: &mut usize) -> Option<Vec<usize
 
 /// Where a paragraph can be divided to make many changes in it, in order, without going over all of
 /// it for each: the child, the piece and the place in the text where each part starts. Only between
-/// two runs, outside the fields and, if they `join` what is next to them, away from the changes.
+/// two runs, outside the fields and, if they `join` what is before them, not where one ends: where one
+/// starts, what is before it is a run that nobody touches.
 fn windows(p: &Elem, f: &[Font], changes: &[(u32, u32)], join: bool) -> Vec<(usize, usize, u32)> {
     const SIZE: usize = 32;
     if changes.len() < 2 || f.len() < SIZE * 2 || changes.windows(2).any(|w| w[0].1 > w[1].0) || changes.iter().any(|c| c.0 > c.1) {
@@ -258,7 +259,7 @@ fn windows(p: &Elem, f: &[Font], changes: &[(u32, u32)], join: bool) -> Vec<(usi
         while changes.get(c).is_some_and(|x| x.1 <= at) {
             c += 1;
         }
-        let touched = join && c > 0 && changes[c - 1].1 == at || changes.get(c).is_some_and(|x| x.0 < at + join as u32);
+        let touched = join && c > 0 && changes[c - 1].1 == at || changes.get(c).is_some_and(|x| x.0 < at);
         // What is between both, as the end of a field, stays with the first.
         if !touched && a < b && open[b - 1] == 0 && (a..=b).all(plain) {
             v.push((b, k, at));

@@ -86,6 +86,12 @@ pub(super) struct State {
     pub overtype: bool,
     /// What was looked for when the box was closed.
     pub last_query: String,
+    /// The values are pasted at once, without asking what to paste.
+    pub values_now: bool,
+    /// It is in the box again, and nobody has asked to go to it yet.
+    pub offered: bool,
+    /// The result in turn is the first one from the cursor, and nobody has gone to it yet.
+    pub first_hit: bool,
     sums: Option<u8>,
     /// The status bar of a sheet: its top, where the tabs end and where the right side starts.
     pub footer: (f32, f32, f32),
@@ -197,8 +203,9 @@ impl App {
                     // The keys go on in the document.
                     self.focus = None;
                     self.find_again();
+                    self.habits.first_hit &= !self.was_on_hit();
                 }
-                self.next(1);
+                self.go_to_hit(1);
             }
             Habit::Overtype => self.habits.overtype ^= true,
             Habit::LastChange => {

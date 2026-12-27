@@ -194,7 +194,11 @@ impl Editor {
     }
     /// Removes the columns of the cursor's cell; with the last one goes the table.
     pub fn remove_column(&mut self, cur: TextPos) -> R<Selection> {
-        let c = self.chosen((cur, cur))?;
+        self.remove_columns((cur, cur))
+    }
+    /// All those that are chosen, at once.
+    pub fn remove_columns(&mut self, sel: Selection) -> R<Selection> {
+        let (c, cur) = (self.chosen(sel)?, self.normalized(sel).0);
         let (a, b) = (c.from, c.to);
         self.step((cur, cur), false, |e| {
             let InTable { parent, i, mut table, .. } = c.t;
@@ -354,7 +358,7 @@ impl Editor {
             })
         })
     }
-    pub(super) fn same_cell(&self, p: u32, q: u32) -> bool {
+    pub fn same_cell(&self, p: u32, q: u32) -> bool {
         matches!((self.in_table_of(p), self.in_table_of(q)), (Ok(a), Ok(b)) if a.table.id == b.table.id && (a.row, a.cell) == (b.row, b.cell))
     }
     /// Height of the chosen rows (or of all of them) in points: at least that, or exactly.

@@ -65,6 +65,10 @@ impl App {
         if paper && self.in_slides() && self.tabs.get(self.current).is_some_and(|p| odf(&p.path)) {
             let _ = self.load_slides();
         }
+        // Where the slides are that others lead to, too.
+        if self.slides().is_some_and(|v| v.editor.is_none() && v.read_cells.iter().any(|p| crate::ui::print::extras::leads_to_slides(p))) {
+            let _ = self.load_slides();
+        }
     }
 }
 

@@ -422,3 +422,56 @@ fn a_table_of_contents_lists_what_is_marked_for_it() {
         }
     }
 }
+
+/// A figure that comes, goes or moves takes its number with it, and what refers to it says so.
+#[test]
+fn references_follow_the_figures() {
+    let mut e = editor_with(&["uno", "dos", "ver "].map(p).concat());
+    let find = |e: &Editor, t: &str| (0..).map(|n| nth(e, n)).find(|p| e.logical(*p).contains(t)).unwrap();
+    let a = find(&e, "uno");
+    e.insert_caption(at(a, 0), "Figura", "Mapa").unwrap();
+    let (q, t) = (find(&e, "ver"), e.reference_targets());
+    e.insert_cross_reference(at(q, 4), &t[0], RefShow::Label, true, &|_| None).unwrap();
+    assert_eq!(e.logical(q), "ver Figura 1");
+    // One before, by itself.
+    e.split(at(a, 0)).unwrap();
+    let first = nth(&e, 0);
+    e.insert_caption(at(first, 0), "Figura", "Plano").unwrap();
+    let mapa = find(&e, "Mapa");
+    assert_eq!((e.logical(mapa).as_str(), e.logical(q).as_str()), ("Figura 2: Mapa", "ver Figura 2"));
+    // All in one step.
+    e.undo(false);
+    assert_eq!((e.logical(mapa).as_str(), e.logical(q).as_str()), ("Figura 1: Mapa", "ver Figura 1"));
+    e.undo(true);
+    // The first one deleted with the text above it.
+    let plano = find(&e, "Plano");
+    e.write((TextPos { p: first, i: 0 }, TextPos { p: nth(&e, 2), i: 0 }), "", &[]).unwrap();
+    assert!(!e.exists(at(plano, 0).0) || !e.logical(plano).contains("Plano"));
+    assert_eq!((e.logical(mapa).as_str(), e.logical(q).as_str()), ("Figura 1: Mapa", "ver Figura 1"));
+    e.undo(false);
+    assert_eq!(e.logical(q), "ver Figura 2");
+    // Only its letters, which leaves the paragraph empty.
+    let plano = find(&e, "Plano");
+    e.write((TextPos { p: plano, i: 0 }, TextPos { p: plano, i: e.len(plano) }), "", &[]).unwrap();
+    assert_eq!((e.logical(plano).as_str(), e.logical(mapa).as_str(), e.logical(q).as_str()), ("", "Figura 1: Mapa", "ver Figura 1"));
+    e.undo(false);
+    assert_eq!(e.logical(mapa), "Figura 2: Mapa");
+    // And moved below the other one.
+    let plano = find(&e, "Plano");
+    while e.logical(nth(&e, 3)) != e.logical(plano) {
+        e.move_paragraphs(at(plano, 0), false).unwrap();
+    }
+    assert_eq!((e.logical(plano).as_str(), e.logical(mapa).as_str(), e.logical(q).as_str()), ("Figura 2: Plano", "Figura 1: Mapa", "ver Figura 1"));
+    // Typing in one of them does not ask for anything.
+    e.write(at(mapa, e.len(mapa)), "s", &[]).unwrap();
+    assert_eq!(e.logical(mapa), "Figura 1: Mapas");
+}
+/// One whose field is locked keeps what it says, and counts for the others.
+#[test]
+fn a_locked_caption_stays() {
+    let locked = caption(1, "b").replace("<w:fldSimple ", "<w:fldSimple w:fldLock=\"1\" ");
+    let mut e = editor_with(&[p("uno"), caption(1, "a"), locked, caption(3, "c")].concat());
+    let first = nth(&e, 0);
+    e.insert_caption(at(first, 0), "Figura", "new").unwrap();
+    assert_eq!(texts(&e), ["uno", "Figura 1: new", "Figura 2: a", "Figura 1: b", "Figura 4: c"]);
+}

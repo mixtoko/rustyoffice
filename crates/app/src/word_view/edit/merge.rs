@@ -8,6 +8,8 @@ use std::collections::HashMap;
 pub(crate) struct Preview {
     originals: Vec<Page>,
     sel: Option<(Pos, Pos)>,
+    /// What the ribbon said where the cursor was left.
+    look: Box<Appearance>,
     doc: Document,
     checkpoints: layout::Checkpoints,
     fields: HashMap<u32, Vec<FieldView>>,
@@ -71,6 +73,7 @@ impl WordView {
             (self.x, self.y) = (x, y);
             return Ok(());
         }
+        let look = Box::new(self.appearance());
         let e = self.editing.as_mut().ok_or("Pon el cursor en el documento para poder combinarlo")?;
         let mut fields: HashMap<u32, Vec<FieldView>> = HashMap::new();
         for c in e.ed.merge_fields_now() {
@@ -106,7 +109,7 @@ impl WordView {
         let sel = self.sel.take();
         self.set_pages(page_list);
         (self.x, self.y) = (x, y);
-        self.preview = Some(Box::new(Preview { originals, sel, doc, checkpoints, fields, blocks, gone, rows }));
+        self.preview = Some(Box::new(Preview { originals, sel, look, doc, checkpoints, fields, blocks, gone, rows }));
         Ok(())
     }
     /// Back to the document as is, with the cursor where it was.
@@ -116,6 +119,9 @@ impl WordView {
             self.set_pages(p.originals);
             (self.x, self.y, self.sel) = (x, y, p.sel);
         }
+    }
+    pub(super) fn preview_look(&self) -> Option<Appearance> {
+        self.preview.as_ref().map(|p| Appearance::clone(&p.look))
     }
     /// Record shown, if previewing.
     pub fn preview_row(&self) -> Option<usize> {

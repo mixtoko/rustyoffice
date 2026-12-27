@@ -22,6 +22,8 @@ pub(super) mod previews;
 pub(super) mod object_pane;
 pub(super) mod side_panel;
 mod object_styles;
+pub(super) mod page_files;
+mod zoom_dialog;
 pub(super) mod pdf_form;
 mod shape_search;
 pub(super) mod redact;
@@ -84,6 +86,7 @@ mod shape_tools;
 mod art_drawings;
 mod art_gallery;
 mod drag_cache;
+pub(super) mod dropper;
 mod group_edit;
 pub(super) mod units;
 mod beside;
@@ -923,7 +926,13 @@ impl App {
             return;
         }
         let empty = self.slides().is_some_and(|v| v.text.as_ref().is_some_and(|t| t.cur == t.anchor) && v.chosen_cells().is_none());
-        if empty {
+        // In the middle of a word it is for the whole of it.
+        let word = self.slides().filter(|_| empty).and_then(|v| {
+            let (t, i) = (v.text.as_ref()?, v.current);
+            let (a, b) = ::ooxml::word_ends::inside_word(&v.editor.as_mut()?.logical(i, t.body, t.cur.p), t.cur.i)?;
+            Some((BodyPos { i: a, ..t.cur }, BodyPos { i: b, ..t.cur }))
+        });
+        if empty && word.is_none() {
             if let Some(t) = self.slides().and_then(|v| v.text.as_mut()) {
                 for x in &xs {
                     t.pending.retain(|p| std::mem::discriminant(p) != std::mem::discriminant(x));
@@ -966,7 +975,7 @@ impl App {
                         _ => continue,
                     };
                     let (a, b) = match &t {
-                        Some(t) => t.range(),
+                        Some(t) => word.unwrap_or(t.range()),
                         None => (BodyPos::default(), e.text_end(i, body)),
                     };
                     let c = e.format_values(i, *id, body, a, b, &xs)?;
@@ -1362,6 +1371,7 @@ impl App {
             }
             Action::Backspace => return self.impress_op(Op::DeleteShapes),
             Action::HAlign(_) | Action::Indent(_) | Action::ListText(_) | Action::LineRule(_) => self.paragraph_formats(|now| paragraph::paragraph_asked(a, now).into_iter().collect()),
+            Action::Size(d) if self.grow_slide_letters(d) => {}
             _ => {
                 let x = self.slides().map(|v| v.appearance())?;
                 let f = match a {
@@ -1557,6 +1567,9 @@ impl App {
             return;
         }
         if self.curve_menu(x, y) {
+            return;
+        }
+        if self.comment_menu(x, y) {
             return;
         }
         if self.is_current_drawing() {

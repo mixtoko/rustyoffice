@@ -35,12 +35,16 @@ pub(super) mod ink;
 mod window;
 #[path = "show_export.rs"]
 pub(super) mod export;
+#[path = "show_reels.rs"]
+mod reels;
 #[path = "show_ask.rs"]
 mod ask;
 #[path = "transitions.rs"]
 mod transitions;
 #[path = "show_morph.rs"]
 mod morph;
+#[path = "show_zoom.rs"]
+mod zoom;
 #[cfg(test)]
 pub(super) use transitions::frame;
 #[cfg(test)]
@@ -57,7 +61,7 @@ pub(super) const MENU_ROW_H: f32 = 30.;
 const MENU_WIDTH: f32 = 270.;
 /// Slides listed at once by "Go to slide".
 const MAX_LIST: usize = 24;
-const LASER: u32 = 0xFF2020;
+pub(super) const LASER: u32 = 0xFF2020;
 
 /// What the show can be asked to do, from its menu, keys or the presenter console.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -117,6 +121,8 @@ pub(super) struct SlideShow {
     mouse: (f32, f32),
     pub(super) moved_at: Instant,
     pub(super) laser: bool,
+    /// The laser pointer while Ctrl and the button are held.
+    held: bool,
     /// The slide as last shown: (slide, clicks, version, width, height).
     frame: Option<((usize, usize, u64, usize, usize), Seen)>,
     pub(super) console: Console,
@@ -180,10 +186,15 @@ impl Anim {
     /// What moves on slide `k`, or what may be hidden there; `None` if nothing does. `clips` are its
     /// sounds and videos, and `films` those that play.
     fn of(e: &mut Editor, k: usize, clips: &[u32], fired: &[(u32, usize)], films: Option<&film::Films>, f: &mut Fonts) -> Option<Anim> {
+        let filmed = films.is_some_and(|f| !f.on(k).is_empty());
+        Anim::made(e, k, clips, fired, films, filmed, f)
+    }
+    /// The same, `always` if it is wanted with nothing that moves.
+    fn made(e: &mut Editor, k: usize, clips: &[u32], fired: &[(u32, usize)], films: Option<&film::Films>, always: bool, f: &mut Fonts) -> Option<Anim> {
         let mut steps = e.effects(k);
         let triggers = e.triggers(k);
         let hideable = media::hidden(e, clips, k, &triggers);
-        if steps.is_empty() && triggers.is_empty() && hideable.is_empty() && films.is_none_or(|f| f.on(k).is_empty()) {
+        if steps.is_empty() && triggers.is_empty() && hideable.is_empty() && !always {
             return None;
         }
         let (page, shapes) = e.draw_every(k, f).ok()?;
@@ -214,8 +225,9 @@ struct Step {
 }
 enum Run {
     /// From (slide, clicks shown; `None` is black) to the step's slide. Both images and the start
-    /// time are made on the first paint. With `morph`, that is what is drawn, and they are empty.
-    Transition { de: Option<(usize, usize)>, t: Transition, maps: Option<(Map, Map, Instant)>, morph: Option<Box<presentation::morph::Morph>> },
+    /// time are made on the first paint. With `morph`, that is what is drawn, and they are empty; with
+    /// `spot`, the new one grows from there (or the old one goes into it).
+    Transition { de: Option<(usize, usize)>, t: Transition, maps: Option<(Map, Map, Instant)>, morph: Option<Box<presentation::morph::Morph>>, spot: Option<zoom::Spot> },
     /// The effects of a click, and its scene, made on the first paint.
     Effects { plays: Vec<play::Playing>, scene: Option<Box<play::Scene>> },
 }
@@ -237,6 +249,9 @@ impl SlideShow {
         }
     }
     /// The show waits for an answer: its menu or a question is open.
+    pub(super) fn pointing(&self) -> bool {
+        self.laser || self.held
+    }
     pub(super) fn asks(&self) -> bool {
         self.menu.is_some() || self.extra.question.is_some()
     }
@@ -315,6 +330,7 @@ impl App {
             mouse: (-1., -1.),
             moved_at: Instant::now(),
             laser: false,
+            held: false,
             frame: None,
             console: Console::fresh(),
             separate: false,
@@ -416,7 +432,7 @@ impl App {
                 return None;
             }
         }
-        if d < 0 && i == 0 {
+        if d < 0 && i == 0 || d > 0 && self.zoom_back() {
             return None;
         }
         let p = self.show.as_ref()?;
@@ -456,7 +472,7 @@ impl App {
         p.step = match p.order.get(a) {
             Some(&k) => t.filter(|t| t.kind != Kind::Nothing && t.ms > 0).map(|t| {
                 let seed = p.moved_at.elapsed().subsec_micros() as usize + a;
-                Step { a: (k, 0), run: Run::Transition { de, t: transitions::chosen(t, seed), maps: None, morph: None } }
+                Step { a: (k, 0), run: Run::Transition { de, t: transitions::chosen(t, seed), maps: None, morph: None, spot: None } }
             }),
             None => None,
         };
@@ -574,6 +590,12 @@ impl App {
                 Key::Char('p') => self.pen_cmd(PenCmd::Tool(Tool::Pen)),
                 Key::Char('i') => self.pen_cmd(PenCmd::Tool(Tool::Marker)),
                 Key::Char('z') => self.pen_cmd(PenCmd::Undo),
+                // As in PowerPoint: the laser pointer, and the arrow again.
+                Key::Char('l') => return self.show_cmd(ShowCmd::Laser),
+                Key::Char('a') => {
+                    p.laser = false;
+                    p.extra.ink.tool = None;
+                }
                 _ => {}
             }
             return None;
@@ -674,7 +696,7 @@ impl App {
         p.mouse = (x, y);
         p.moved_at = Instant::now();
         p.extra.used = Some(p.moved_at);
-        drawn || p.laser || p.menu.is_some() || p.extra.question.is_some() || still
+        drawn || p.pointing() || p.menu.is_some() || p.extra.question.is_some() || still
     }
     pub(super) fn show_wheel(&mut self, dy: f64) {
         if dy == 0. || self.show.as_ref().is_some_and(|p| p.extra.kiosk.is_some()) {
@@ -691,7 +713,7 @@ impl App {
     }
     /// The pointer should be hidden over the show.
     pub(super) fn show_cursor_hidden(&self) -> bool {
-        self.show.as_ref().is_some_and(|p| p.menu.is_none() && p.extra.question.is_none() && p.extra.ink.tool.is_none() && (p.laser || p.extra.hides_pointer(p.moved_at.elapsed() >= CURSOR_IDLE)) && (p.separate || !p.console.visible))
+        self.show.as_ref().is_some_and(|p| p.menu.is_none() && p.extra.question.is_none() && p.extra.ink.tool.is_none() && (p.pointing() || p.extra.hides_pointer(p.moved_at.elapsed() >= CURSOR_IDLE)) && (p.separate || !p.console.visible))
     }
     /// When something has to change by itself: the console clock or hiding the pointer.
     pub(super) fn show_next_tick(&self) -> Option<Instant> {
@@ -937,12 +959,15 @@ impl App {
     fn show_frame(&mut self, l: &mut Canvas) -> bool {
         let Some((films, Step { a, run })) = self.show.as_mut().and_then(|p| Some((&p.films, p.step.as_mut()?))) else { return true };
         match run {
-            Run::Transition { t, maps: Some((m0, m1, t0)), morph, .. } => {
+            Run::Transition { t, maps: Some((m0, m1, t0)), morph, spot, .. } => {
                 let k = t0.elapsed().as_secs_f32() * 1000. / t.ms.max(1) as f32;
                 match morph {
                     _ if k >= 1. => {}
                     Some(m) => m.draw(l, k, &mut self.painter),
-                    None => transitions::frame(l, m0, m1, t, k),
+                    None => match spot {
+                        Some(s) => transitions::from_spot(l, m0, m1, *s, t.dir == Direction::Right, k),
+                        None => transitions::frame(l, m0, m1, t, k),
+                    },
                 }
                 k >= 1.
             }
@@ -968,7 +993,7 @@ impl App {
         let (tw, th) = p.size;
         let number = p.number.clone();
         let menu = p.menu.as_ref().map(|m| (m.x, m.y, m.sub));
-        let (laser, mouse) = (p.laser, p.mouse);
+        let (laser, mouse) = (p.pointing(), p.mouse);
         let mut o = vec![];
         self.ink_overlay(&mut o);
         if !number.is_empty() {
@@ -1117,7 +1142,7 @@ impl App {
             self.mouse = (x, y);
             let c = if self.area(x, y).is_some() { Cursor::Hand } else { self.pen_cursor(x, y) };
             // The laser pointer of the show follows the pointer over the slide.
-            let laser = self.show.as_ref().is_some_and(|p| p.laser);
+            let laser = self.show.as_ref().is_some_and(|p| p.pointing());
             let at = if laser { self.console_to_show(x, y) } else { None };
             if let (true, Some(p)) = (laser, self.show.as_mut()) {
                 p.mouse = at.unwrap_or((-1., -1.));
@@ -1132,8 +1157,34 @@ impl App {
         }
         (redraw, if self.film_hand() || self.on_record_bar(x, y) || self.show_link(x, y).is_some() || self.show_spot(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow })
     }
-    pub(super) fn show_window_click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
-        if self.show.as_ref().is_some_and(|p| p.with_console()) {
+    /// With Ctrl, the button held is the laser pointer, as in PowerPoint; `at` is where in the show. With
+    /// a pen taken it draws. Whether it is that.
+    fn point_held(&mut self, from: (f32, f32), at: Option<(f32, f32)>) -> bool {
+        let Some((p, at)) = self.show.as_mut().filter(|p| !p.asks() && p.extra.ink.tool.is_none()).zip(at) else { return false };
+        (p.held, p.mouse, p.moved_at) = (true, at, Instant::now());
+        if p.with_console() {
+            self.mouse = from;
+        }
+        true
+    }
+    /// The button was released. Whether it was the laser pointer.
+    pub(super) fn release_held(&mut self) -> bool {
+        let Some(p) = self.show.as_mut().filter(|p| p.held) else { return false };
+        p.held = false;
+        if p.with_console() && !p.laser {
+            p.mouse = (-1., -1.);
+        }
+        true
+    }
+    pub(super) fn show_window_click(&mut self, x: f32, y: f32, ctrl: bool) -> Option<WindowCommand> {
+        let console = self.show.as_ref().is_some_and(|p| p.with_console());
+        if ctrl {
+            let at = if console { self.console_to_show(x, y) } else { Some((x, y)) };
+            if self.point_held((x, y), at) {
+                return None;
+            }
+        }
+        if console {
             return self.console_click(x, y);
         }
         self.show_click(x, y)
@@ -1175,7 +1226,10 @@ impl App {
     pub fn move_separate(&mut self, x: f32, y: f32) -> bool {
         self.show_mouse_move(x, y)
     }
-    pub fn click_separate(&mut self, x: f32, y: f32, right_click: bool) -> Option<WindowCommand> {
+    pub fn click_separate(&mut self, x: f32, y: f32, right_click: bool, ctrl: bool) -> Option<WindowCommand> {
+        if !right_click && ctrl && self.point_held((x, y), Some((x, y))) {
+            return None;
+        }
         if right_click {
             self.show_right_click(x, y);
             return None;
@@ -1185,6 +1239,7 @@ impl App {
     pub fn release_separate(&mut self) {
         self.film_release();
         self.ink_release();
+        self.release_held();
     }
     pub fn wheel_separate(&mut self, dy: f64) {
         self.show_wheel(dy);

@@ -212,3 +212,16 @@ fn faded_letters_without_a_colour_say_which_one_it_is() {
     let x = String::from_utf8(ooxml::Package::from_bytes(b).unwrap().part("word/document.xml").unwrap()).unwrap();
     assert!(x.matches("<w:color w:val=\"000000\" w:themeColor=\"text1\"/>").count() == 1 && x.contains("<w:color w:val=\"FF0000\"/>"), "{x}");
 }
+
+/// The endnotes go right after the text when it is so: only in an RTF of another program is it not known.
+#[test]
+fn endnotes_stay_after_the_text() {
+    let note = r#"<w:p><w:r><w:t>one</w:t></w:r><w:r><w:endnoteReference w:id="2"/></w:r></w:p>"#;
+    let end = r#"<w:endnote w:id="2"><w:p><w:r><w:endnoteRef/></w:r><w:r><w:t>said</w:t></w:r></w:p></w:endnote>"#;
+    let apart = r#"<w:compat><w:compatSetting w:name="endnotesApart" w:uri="urn:rustyoffice" w:val="1"/></w:compat>"#;
+    for (settings, page) in [("", false), (apart, true)] {
+        let mut b = back(&docx(note, &[("endnotes", end), ("settings", settings)]));
+        assert_eq!(b.part("settings").contains("endnotesApart"), page, "{}", b.rtf);
+        assert!(b.part("endnotes").contains("said"));
+    }
+}

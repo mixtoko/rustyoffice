@@ -177,6 +177,12 @@ fn the_cursor_goes_after_the_whole_field() {
 }
 
 #[test]
+fn without_synonyms_a_dictionary_is_offered() {
+    let mut b = bench("Mi casa");
+    b.app.offer_synonyms("casa".into(), Some("xx-QQ".into()), |_| panic!("there are some"));
+    assert!(b.app.prompt.as_ref().unwrap().buttons.iter().any(|x| x.1 == Action::Spell(crate::ui::spelling::Oo::Dictionaries)));
+}
+#[test]
 fn thesaurus_replaces_the_word() {
     let dir = testdir::TempDir::new("thesaurus");
     std::fs::create_dir_all(&dir).unwrap();
@@ -195,6 +201,34 @@ fn thesaurus_replaces_the_word() {
     accept(&mut b);
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(texts(&mut b), ["Mi Vivienda"]);
+}
+
+/// The right button on a word has its first synonyms, and one of them replaces it.
+#[test]
+fn synonyms_in_the_menu_of_the_right_button() {
+    let dir = testdir::TempDir::new("thesaurus-menu");
+    std::fs::create_dir_all(&dir).unwrap();
+    let many = ["alfa", "beta", "gamma", "delta", "épsilon", "dseta"];
+    let (idx, dat) = ::spellcheck::thesaurus::write_files(&dir, "th_xx", &[("farol", &[("(sust.)", &many)])]).unwrap();
+    // The other tests of this process put theirs for the usual languages.
+    let install = || ::spellcheck::thesaurus::install("eu-ES", ::spellcheck::thesaurus::Thesaurus::open(&idx, &dat).unwrap());
+    install();
+    let mut b = bench("Farol nada");
+    b.app.key(Key::Char('a'), Mods { ctrl: true, ..Default::default() }, None);
+    b.app.edit_word(|e, s| e.format_value(s, &[document::edit::CharFormat::Language("eu-ES".into())]));
+    let entries = |b: &mut Bench, home: bool| {
+        b.app.key(if home { Key::Home } else { Key::End }, Mods::default(), None);
+        b.app.synonym_entries().into_iter().filter(|x| x.order.is_some()).map(|x| x.text).collect::<Vec<_>>()
+    };
+    assert_eq!(entries(&mut b, false), ["Sinónimos…"]);
+    assert_eq!(entries(&mut b, true), ["Alfa", "Beta", "Gamma", "Delta", "Épsilon", "Más sinónimos…"]);
+    b.app.make(Action::WriterLayout(Am::Synonym(1)));
+    assert_eq!(texts(&mut b), ["Beta nada"]);
+    b.app.make(Action::Undo);
+    assert_eq!(texts(&mut b), ["Farol nada"]);
+    // Of several words chosen, none.
+    b.app.key(Key::Char('a'), Mods { ctrl: true, ..Default::default() }, None);
+    assert_eq!(b.app.synonym_entries().len(), 1);
 }
 
 #[test]

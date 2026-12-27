@@ -42,6 +42,8 @@ pub struct Writing {
     pub anchor: BodyPos,
     /// Format for whatever is typed next.
     pub pending: Vec<TextFormat>,
+    /// Where a link that was chosen and is being written over ends: what comes next goes on being in it.
+    over_link: Option<BodyPos>,
     column: Option<f32>,
     before: Vec<(Elem, BodyPos)>,
     after: Vec<(Elem, BodyPos)>,
@@ -73,7 +75,7 @@ impl Writing {
     pub fn new(at: (usize, usize, usize), shape: &Shape, tree: Tree) -> Writing {
         let first = said(&tree.root);
         let shape = Shape { text: String::new(), ..shape.clone() };
-        let mut w = Writing { sheet: at.0, object: at.1, member: at.2, elsewhere: false, links: shape.written.as_ref().map_or(vec![], |w| w.links.clone()), outline: shape.outline_node(), shape, tree, first, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], column: None, before: vec![], after: vec![], typing: false, laid: None, wrong: None };
+        let mut w = Writing { sheet: at.0, object: at.1, member: at.2, elsewhere: false, links: shape.written.as_ref().map_or(vec![], |w| w.links.clone()), outline: shape.outline_node(), shape, tree, first, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], over_link: None, column: None, before: vec![], after: vec![], typing: false, laid: None, wrong: None };
         w.cur = w.end();
         w.anchor = w.cur;
         w
@@ -158,13 +160,15 @@ impl Writing {
             }
             self.after.clear();
         }
-        (self.cur, self.anchor, self.column, self.laid, self.wrong) = (to, to, None, None, None);
+        (self.cur, self.anchor, self.column, self.laid, self.wrong, self.over_link) = (to, to, None, None, None, None);
     }
     pub fn write(&mut self, s: &str) {
         let (a, b) = self.range();
         let format = std::mem::take(&mut self.pending);
         let letter = s.chars().count() == 1;
-        self.act(a == b && letter, |t, x, p| if a == b { text::write(t, x, a, s, &format, p) } else { text::replace(t, x, a, b, s, &format, p) });
+        let over = a == b && letter && format.is_empty() && self.over_link == Some(a);
+        self.act(a == b && letter, |t, x, p| if over { text::write_in_link(t, x, a, s, p) } else if a == b { text::write(t, x, a, s, &format, p) } else { text::replace(t, x, a, b, s, &format, p) });
+        self.over_link = Some(self.cur).filter(|at| (over || letter && a != b) && text::ends_link(&self.tree.root, *at));
         // The one that takes the place of what was chosen is undone with those after it.
         self.typing |= letter && a != b;
     }
@@ -175,11 +179,13 @@ impl Writing {
     /// Writes over a part of the paragraph of the cursor, which stays at the same letter.
     pub fn correct(&mut self, from: usize, until: usize, s: &str, format: &[TextFormat]) {
         let cur = self.cur;
+        let over = self.over_link == Some(cur);
         let at = |i: usize| BodyPos { p: cur.p, i };
         self.act(false, |t, x, p| {
             text::replace(t, x, at(from), at(until), s, format, p);
             at((cur.i + s.len()).saturating_sub(until - from))
         });
+        self.over_link = over.then_some(self.cur);
     }
     /// `links`: where those of what is pasted lead.
     pub fn paste(&mut self, mut v: Vec<Elem>, links: &[(String, std::sync::Arc<str>)]) {
@@ -219,7 +225,9 @@ impl Writing {
         let mut says = |p: usize| root.elems().filter(|e| e.is("p")).nth(p).map(text::logical).unwrap_or_default();
         let Some((a, b)) = (Around { tv: &laid.view, long: &long, says: &mut says }).erased(back, word, self.cur, self.anchor) else { return };
         self.pending.clear();
+        let over = back && !word && self.over_link == Some(b);
         self.act(false, |t, x, p| text::delete(t, x, a, b, p));
+        self.over_link = Some(self.cur).filter(|at| over && text::ends_link(&self.tree.root, *at));
     }
     /// For what is chosen or, with nothing, for what is typed next.
     pub fn format(&mut self, v: &[TextFormat]) {
@@ -240,6 +248,17 @@ impl Writing {
             });
             self.anchor = anchor;
         }
+    }
+    /// Makes what is chosen larger or smaller, each letter from its own size. False if nothing is.
+    pub fn grow(&mut self, d: i32) -> bool {
+        let ((a, b), cur, anchor) = (self.range(), self.cur, self.anchor);
+        let Some(v) = self.laid.as_ref().filter(|_| a != b).map(|l| text_moves::steps(&l.1.view, a, b, d)) else { return false };
+        self.act(false, |t, x, p| {
+            text::format_pieces(t, x, &v, p);
+            cur
+        });
+        self.anchor = anchor;
+        true
     }
     /// The level and the list of the paragraphs that are chosen.
     pub fn lists(&self) -> Vec<(usize, u8)> {
@@ -268,12 +287,20 @@ impl Writing {
         });
         self.anchor = anchor;
     }
+    /// The one it has now.
+    pub fn stands(&self) -> u8 {
+        match self.tree.root.child("bodyPr").and_then(|b| b.attr("anchor")).as_deref() {
+            Some("ctr") => 1,
+            Some("b") => 2,
+            _ => 0,
+        }
+    }
     pub fn undo(&mut self, again: bool) {
         let (from, to) = if again { (&mut self.after, &mut self.before) } else { (&mut self.before, &mut self.after) };
         let Some((e, at)) = from.pop() else { return };
         to.push((std::mem::replace(&mut self.tree.root, e), self.cur));
         (self.cur, self.anchor, self.column, self.laid, self.typing) = (at, at, None, None, false);
-        self.wrong = None;
+        (self.wrong, self.over_link) = (None, None);
         self.pending.clear();
     }
 
@@ -317,7 +344,7 @@ impl Writing {
         if !extend {
             self.anchor = to;
         }
-        (self.column, self.typing) = (None, false);
+        (self.column, self.typing, self.over_link) = (None, false, None);
         self.pending.clear();
     }
     pub fn all(&mut self) {

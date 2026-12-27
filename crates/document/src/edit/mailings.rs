@@ -42,12 +42,22 @@ fn without_next(e: &mut Elem) {
 
 impl Editor {
     /// Puts an envelope before the document, or in place of the one it had. The rest stays at page 1.
+    /// One for the people of some data, in a document with nothing else, is the whole document:
+    /// a blank page would go with each of them.
     pub fn insert_envelope(&mut self, sel: Selection, v: &Envelope) -> R<Selection> {
-        let (t, p) = v.first_section()?;
+        let body = self.tree.root.child("body").ok_or("el documento no tiene cuerpo")?;
+        let alone = v.to.contains('«') && Self::nothing_after(body, Self::envelope_in(body));
+        let (t, p, whole) = if alone {
+            let (t, s) = v.parts("")?;
+            (t, crate::mailings::tail(""), Some(s))
+        } else {
+            let (t, p) = v.first_section()?;
+            (t, p, None)
+        };
         self.step(sel, false, |e| {
             let body = e.tree.root.child("body").ok_or("el documento no tiene cuerpo")?;
             let id = body.id;
-            let old = Self::envelope_in(body);
+            let old = if whole.is_some() { body.children.len() } else { Self::envelope_in(body) };
             // The document's own first section may be continuous: it starts on its own page now.
             let first = body.children.iter().enumerate().skip(old).find_map(|(i, h)| match h {
                 Child::E(x) if x.is("sectPr") => Some((i, x.clone())),
@@ -70,7 +80,11 @@ impl Editor {
                     }
                 });
             }
-            e.subst(id, 0, old, vec![Child::E(t), Child::E(p)]);
+            let mut new = vec![Child::E(t), Child::E(p)];
+            if let Some(s) = &whole {
+                new.push(Child::E(e.xml(s)));
+            }
+            e.subst(id, 0, old, new);
             let s = TextPos { p: to, i: 0 };
             Ok((s, s))
         })
@@ -81,7 +95,22 @@ impl Editor {
         let rows: Vec<&Elem> = t.elems().filter(|x| x.is("tr")).collect();
         let zero = p.child("pPr").and_then(|q| q.child("sectPr")).and_then(|s| s.child("pgNumType")).and_then(|n| n.attr("start"));
         let table = t.is("tbl") && rows.len() == 2 && rows.iter().all(|r| exact_row(r).is_some() && r.elems().filter(|c| c.is("tc")).count() == 1);
-        if table && p.is("p") && zero.as_deref() == Some("0") { 2 } else { 0 }
+        // One of its own document has nothing after it but its paper. A table like this one that somebody
+        // made has not the paragraph of an envelope after it, one point high.
+        let line = p.child("pPr").and_then(|q| q.child("spacing")).filter(|s| s.attr("lineRule").as_deref() == Some("exact")).and_then(|s| s.attr("line"));
+        let own = || line == Some(crate::mailings::TAIL.to_string()) && p.text().is_empty() && body.children.len() == 3 && child(body, 2).is_some_and(|x| x.is("sectPr"));
+        if table && p.is("p") && (zero.as_deref() == Some("0") || own()) { 2 } else { 0 }
+    }
+    /// After the first `from` there is at most an empty paragraph, and no headers.
+    fn nothing_after(body: &Elem, from: usize) -> bool {
+        let v: Vec<&Child> = body.children.iter().skip(from).collect();
+        let last = |c: &Child| matches!(c, Child::E(x) if x.is("sectPr") && x.child("headerReference").is_none() && x.child("footerReference").is_none());
+        let empty = |c: &Child| matches!(c, Child::E(x) if x.is("p") && x.elems().all(|h| h.is("pPr") && h.child("sectPr").is_none()));
+        match v[..] {
+            [s] => last(s),
+            [p, s] => empty(p) && last(s),
+            _ => false,
+        }
     }
     /// Text of the addressee and the sender of the document's envelope.
     pub fn envelope(&self) -> Option<(String, String)> {

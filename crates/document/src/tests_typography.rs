@@ -325,3 +325,24 @@ fn picture_bullets() {
     assert_eq!(read(&vml("").replace("\"p\"", "\"x\""), PNG), None);
     assert_eq!(read(&vml(""), b"nothing"), None);
 }
+
+/// A name as long as a book is not that of a font: said in each run, a file of a few KB took gigabytes when
+/// it was saved as a web page. What the file has stays there.
+#[test]
+fn a_font_with_an_endless_name() {
+    let long = "&amp;".repeat(100_000);
+    for (name, seen) in [("Lato", true), (long.as_str(), false)] {
+        let mut q = crate::blank::template();
+        let w = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+        let of = |id: &str, f: &str| format!("<w:style w:type=\"character\" w:styleId=\"{id}\"><w:name w:val=\"{id}\"/><w:rPr><w:rFonts w:ascii=\"{f}\" w:cs=\"{f}\"/></w:rPr></w:style>");
+        q.set("word/styles.xml", format!("<w:styles {w}>{}{}</w:styles>", of("A", name), of("B", "Arial")).into_bytes());
+        let line = "<w:p><w:r><w:rPr><w:rStyle w:val=\"B\"/></w:rPr><w:t>one </w:t></w:r><w:r><w:rPr><w:rStyle w:val=\"A\"/></w:rPr><w:t>b</w:t></w:r></w:p>";
+        q.set("word/document.xml", format!("<w:document {w}><w:body>{}</w:body></w:document>", line.repeat(200)).into_bytes());
+        let mut e = Editor::new(q.write().unwrap()).unwrap();
+        let page = String::from_utf8(crate::plain::from_document(&e.doc, crate::plain::Format::Html, None, "x").0).unwrap();
+        assert!(page.len() < 40_000, "{}", page.len());
+        assert_eq!(page.contains("'Lato'"), seen);
+        let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+        assert!(String::from_utf8(q.part("word/styles.xml").unwrap().to_vec()).unwrap().contains(name));
+    }
+}

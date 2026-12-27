@@ -1,4 +1,4 @@
-//! `day KIND [--seed S] [--steps N] [--every N] [--menus] [--only STEP,…] [--where] [--profile]`: a whole day
+//! `day KIND [--seed S] [--steps N] [--every N] [--menus] [--reopen] [--only STEP,…] [--where] [--profile]`: a whole day
 //! with the program open (`rustyoffice::typing::Plan`), without a window, and what it uses all
 //! along: heap, memory of the process, threads, open files, and instructions of each kind of step.
 //!
@@ -262,12 +262,12 @@ mod linux {
         let a: Vec<String> = std::env::args().skip(1).collect();
         let at = |k: &str| a.iter().position(|x| x == k);
         let number = |k: &str, d: usize| at(k).and_then(|i| a.get(i + 1)?.parse().ok()).unwrap_or(d);
-        let Some(ext) = a.first().filter(|k| ["docx", "odt", "xlsx", "ods", "pptx", "odp", "odg"].contains(&k.as_str())) else {
-            eprintln!("usage: day docx|odt|xlsx|ods|pptx|odp|odg [--seed S] [--steps N] [--every N] [--menus] [--only STEP,...] [--where] [--profile]");
+        let Some(ext) = a.first().filter(|k| ["docx", "odt", "rtf", "xlsx", "ods", "csv", "tsv", "pptx", "odp", "odg"].contains(&k.as_str())) else {
+            eprintln!("usage: day docx|odt|rtf|xlsx|ods|csv|tsv|pptx|odp|odg [--seed S] [--steps N] [--every N] [--menus] [--reopen] [--only STEP,...] [--where] [--profile]");
             std::process::exit(2);
         };
         let steps = number("--steps", 5000);
-        let p = Plan { ext: ext.clone(), seed: number("--seed", 1) as u64, steps, every: number("--every", (steps / 20).max(1)), menus: at("--menus").is_some(), only: at("--only").and_then(|i| a.get(i + 1).cloned()) };
+        let p = Plan { ext: ext.clone(), seed: number("--seed", 1) as u64, steps, every: number("--every", (steps / 20).max(1)), menus: at("--menus").is_some(), reopen: at("--reopen").is_some(), only: at("--only").and_then(|i| a.get(i + 1).cloned()) };
         let home = Home::new();
         let dir = home.0.join("documents");
         std::fs::create_dir_all(&dir).expect("a folder for the documents");

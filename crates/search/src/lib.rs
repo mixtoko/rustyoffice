@@ -414,6 +414,10 @@ pub struct Pattern {
     o: Options,
     /// Without regular expressions: the characters to find, without case if so.
     literal: Vec<char>,
+    /// As it was typed.
+    typed: String,
+    /// What replaces it goes as it is written, whatever the capitals of what is found.
+    exact: bool,
     /// Its words, to find those almost like them, and how many letters may be different.
     words: Vec<(Vec<char>, usize)>,
     prog: Vec<Ins>,
@@ -437,8 +441,9 @@ impl Pattern {
     fn read(what: &str, mut o: Options, lines: bool) -> Result<Pattern, RegexError> {
         o.similar &= !o.regex && what.chars().any(is_word_char);
         o.accents |= o.similar;
-        let mut p = Pattern { o, literal: vec![], words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default(), whole: false, across: false, blank: false };
+        let mut p = Pattern { o, literal: vec![], typed: String::new(), exact: false, words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default(), whole: false, across: false, blank: false };
         if !o.regex {
+            p.typed = what.to_string();
             p.literal = Text::new(what, o).c;
             if o.similar {
                 p.words = words(&p.literal).into_iter().map(|(a, b)| (p.literal[a..b].to_vec(), slack(&p.literal[a..b]))).collect();
@@ -466,13 +471,18 @@ impl Pattern {
     }
     /// Finds nothing.
     pub fn nothing() -> Pattern {
-        Pattern { o: Options::default(), literal: vec![], words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default(), whole: false, across: false, blank: false }
+        Pattern { o: Options::default(), literal: vec![], typed: String::new(), exact: false, words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default(), whole: false, across: false, blank: false }
     }
     pub fn options(&self) -> Options {
         self.o
     }
     pub fn with_format(mut self, f: Format) -> Pattern {
         self.format = f;
+        self
+    }
+    /// What replaces what is found does not take its capitals, as in Excel.
+    pub fn as_written(mut self) -> Pattern {
+        self.exact = true;
         self
     }
     /// Only texts that are what is looked for from one end to the other (a whole cell).
@@ -614,7 +624,7 @@ impl Pattern {
     /// What replaces the match at bytes `a..b` of `t` (the place must be one `find_matches` gave).
     pub fn substitute(&self, t: &str, (a, b): (usize, usize), by: &str) -> String {
         if !self.o.regex {
-            return by.to_string();
+            return self.as_found(t.get(a..b).unwrap_or(""), by);
         }
         let x = Text::new(t, self.o);
         let Some(i) = x.b.iter().position(|p| *p == a) else { return by.to_string() };
@@ -627,10 +637,23 @@ impl Pattern {
             _ => self.expand(t, &[Some(a), Some(b)], by),
         }
     }
+    /// When capitals do not matter, what replaces a word in capitals or with the first one has
+    /// them too, as in Word. Not if it was found as it was typed, nor if only its capitals change:
+    /// then what is asked for is just that.
+    fn as_found(&self, found: &str, by: &str) -> String {
+        if self.exact || self.o.caps || found == self.typed || found.to_lowercase() == by.to_lowercase() || !found.starts_with(char::is_uppercase) {
+            return by.to_string();
+        }
+        if found.chars().filter(|c| c.is_alphabetic()).count() > 1 && !found.contains(char::is_lowercase) {
+            return by.to_uppercase();
+        }
+        let mut c = by.chars();
+        c.next().map_or(String::new(), |x| x.to_uppercase().chain(c).collect())
+    }
     /// `&` and `$0` the whole match, `$1`…`$9` a group, `\n` and `\t`, `\\`, `\&`, `\$`.
     fn expand(&self, t: &str, g: &[Option<usize>], by: &str) -> String {
         if !self.o.regex {
-            return by.to_string();
+            return self.as_found(g[0].zip(g[1]).and_then(|(a, b)| t.get(a..b)).unwrap_or(""), by);
         }
         let group = |k: usize| match (g.get(2 * k).copied().flatten(), g.get(2 * k + 1).copied().flatten()) {
             (Some(a), Some(b)) if a <= b && b <= t.len() => t.get(a..b).unwrap_or(""),

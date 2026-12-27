@@ -253,6 +253,10 @@ Herr(SpecialChars)	emoji; emojiak
 Impress(Drawing(Flip(true)))	ispilua; ispilu efektua
 Impress(Rotate(90))	biratu 90 gradu
 Impress(Extra(Obj(Protect)))	blokeatu; finkatu kokalekua
+Impress(Extra(Obj(Object(Dropper(Fill)))))	kolorea hartu; kolorea kopiatu; kolore-hautatzailea
+Impress(Extra(Obj(Deck(Zoom))))	zooma; diapositibaren miniatura
+Impress(Extra(Obj(Deck(SummaryZoom))))	miniaturen aurkibidea
+Impress(Extra(Obj(Deck(SectionZoom))))	atalaren miniatura
 =draw
 Shared(ToDiagram)	bihurtu smartart
 Impress(Master(BackgroundMenu))	atzeko planoaren formatua; atzeko planoaren kolorea; atzeko planoko irudia; aldatu atzeko planoa
@@ -286,7 +290,7 @@ Impress(Extra(Obj(Curve(Combine(0)))))	elkartu formak; batu formak
 Impress(Extra(Obj(Curve(Combine(1)))))	kendu formak
 Impress(Drawing(Tool(MeasureTool)))	neurtu; neurria
 Impress(Drawing(ShapesMenu))	izkina biribilduak; izarra; bihotza; bunbuiloa
-Impress(DeleteSlide)	ezabatu orrialdea; kendu orrialdea
+Impress(DeleteSlide)	ezabatu orrialdea; kendu orrialdea; ezabatu diapositiba
 Impress(Extra(Obj(NewComment)))	oharra; gehitu oharra
 Impress(Drawing(Tool(AreaDialog)))	opakutasuna
 Impress(Drawing(DashMenu))	marra etena; puntu marra
@@ -316,3 +320,7 @@ Herr(SpecialChars)	emoji; emojiak
 Impress(Drawing(Flip(true)))	ispilua; ispilu efektua
 Impress(Rotate(90))	biratu 90 gradu
 Impress(Extra(Obj(Protect)))	blokeatu; finkatu kokalekua
+Impress(Extra(Obj(Object(Dropper(Fill)))))	kolorea hartu; kolorea kopiatu; kolore-hautatzailea
+Impress(Extra(Obj(Deck(Extract))))	orriak banandu; orriak bereizi
+Impress(Extra(Obj(Deck(Split))))	pdfa zatitu; dokumentua zatitu
+Impress(Extra(Obj(Deck(TurnPage(true)))))	orria biratu; orriak biratu
