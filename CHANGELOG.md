@@ -92,7 +92,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a word with a text box anchored in it is cut and pasted without a second box.
 - RustyWriter: Ctrl+Backspace after a footnote takes the word before it and not the note.
 - RustyWriter: a web page only warns of what it loses if it loses something: not for a horizontal line, a quote, code, a comment or a form, nor each time that the same file is saved.
-- RustyWriter: a web page that is saved again keeps the lines of its tables.
+- RustyWriter: a web page that is saved again keeps the lines of its tables. Each one has its own, also after adding or deleting a table or a column, and one left with no lines has none when it is opened again.
+- RustyWriter: the title of a table of a web page (its caption) is no longer lost: it is a paragraph above the table, or below it, and the title again when the page is saved.
+- RustyWriter: a horizontal line of a web page keeps its thickness, its width and its colour when it is saved.
 - RustyWriter: a document with page breaks, columns or notes saved as a web page says the first time that they are not kept, and not the second; and a date in it is not left out from the second time on.
 - RustyWriter: in an ODT whose cover has its own page style, a new header or footer in the other pages is not on the cover, as in a DOCX. Nor does a new section leave the header and the footer of its first page empty.
 - RustyWriter: Find a Command knows "insert date", "double column", "read mode", "remove link", "duplicate" and other names.

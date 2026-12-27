@@ -641,6 +641,8 @@ pub struct Table {
     pub space: [f32; 2],
     /// It has its own place, and the text goes round it.
     pub float: Option<Box<typography::TableFloat>>,
+    /// What the page it was opened from says of its lines and of its columns: see `plain::Told`.
+    pub web: Option<std::sync::Arc<str>>,
 }
 impl Table {
     /// Width of each column of the grid where there is `disp` for the text.

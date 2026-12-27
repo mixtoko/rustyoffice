@@ -26,8 +26,8 @@ const PARTS: usize = 6;
 const WORK: usize = 256 << 20;
 
 /// What is understood of an element. Those not here are not kept.
-const KNOWN: [&str; 15] =
-    [NUMBER_FORMAT, "color", "background-color", "font-weight", "font-style", "font-size", "font-family", "text-align", "text-decoration", "vertical-align", "width", "border-top", "border-right", "border-bottom", "border-left"];
+const KNOWN: [&str; 16] =
+    [NUMBER_FORMAT, "color", "background-color", "font-weight", "font-style", "font-size", "font-family", "text-align", "text-decoration", "vertical-align", "caption-side", "width", "border-top", "border-right", "border-bottom", "border-left"];
 /// The number format of a cell of Excel: `mso-number-format:"\@"`.
 const NUMBER_FORMAT: &str = "mso-number-format";
 /// The sides, in the order of CSS.

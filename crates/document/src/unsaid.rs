@@ -87,7 +87,7 @@ impl Look {
             return false;
         }
         // How our own styles look is not something that is lost: a page that is opened has them.
-        let ours = self.page && ["SourceCode", "SourceMarkup", "HorizontalRule", "Quote", "ListParagraph"].iter().any(|s| q.style.starts_with(s));
+        let ours = self.page && ["SourceCode", "SourceMarkup", "HorizontalRule", "TableCaption", "Quote", "ListParagraph"].iter().any(|s| q.style.starts_with(s));
         let item = q.num.is_some();
         let was_listed = self.listed;
         self.listed = item || was_listed && q.left > 0.5;
@@ -119,14 +119,15 @@ impl Look {
         let same = |a: (f32, u32), b: (f32, u32)| (a.0 - b.0).abs() < 0.1 && a.1 == b.1 || self.page && is_thin(a);
         let other = match (lines, known) {
             (None, _) => true,
-            (Some(None), k) => k.is_some(),
+            // A table without them is told in its tag.
+            (Some(None), k) => k.is_some() && !self.page,
             (Some(Some(a)), Some(b)) => !same(a, b),
             (Some(Some(_)), None) => true,
         };
         let v = t.column_widths(400.);
         let uneven = v.iter().any(|w| (w - v[0]).abs() > 3.);
         // The exported one always has the same lines.
-        (if self.export || self.again { lines.is_none_or(|l| l.is_none()) } else { other }) || uneven || t.align != Align::Left && t.float.is_none()
+        (if self.export { lines.is_none_or(|l| l.is_none()) } else if self.again { lines.is_none() } else { other }) || uneven || t.align != Align::Left && t.float.is_none()
     }
     fn cell(&mut self, c: &Cell) -> bool {
         c.turn != 0 || c.vertical != Vertical::Top || c.blocks.iter().any(|b| self.block(b, true))
@@ -139,9 +140,10 @@ fn is_thin(a: (f32, u32)) -> bool {
 pub(crate) fn has_lines(t: &Table) -> bool {
     lines(t) != Some(None)
 }
-/// The lines of a table of a page are not those that it was opened with.
+/// The lines of a table of a page are not those that it was opened with, nor any that its tag can say.
 pub(crate) fn has_other_lines(t: &Table) -> bool {
-    lines(t) != Some(Some(OURS))
+    let bare = t.web.as_deref().is_some_and(|w| !crate::plain::Told::of(w).drawn);
+    !matches!(lines(t), Some(None | Some(OURS))) && !(bare && matches!(lines(t), Some(Some(l)) if is_thin(l)))
 }
 fn same_lines(a: LineRule, b: LineRule) -> bool {
     match (a, b) {

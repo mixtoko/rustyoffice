@@ -285,7 +285,7 @@ impl Reader {
                 continue;
             }
             if rule(l) {
-                self.para(quote, Kind::Rule, vec![]);
+                self.para(quote, Kind::Rule(String::new()), vec![]);
                 i += 1;
                 continue;
             }
@@ -970,7 +970,7 @@ pub(super) fn write(v: &[Node], lost: &mut Lost) -> String {
                 before = None;
                 continue;
             }
-            Kind::Rule => {
+            Kind::Rule(_) => {
                 separate(&mut o, p.quote, p.inside);
                 // At the start of the file `---` would be the front matter.
                 let mark = if o.is_empty() { "***" } else { "---" };

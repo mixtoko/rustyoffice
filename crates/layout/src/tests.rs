@@ -30,7 +30,7 @@ pub(crate) fn cell(b: Vec<Block>) -> Cell {
     Cell { columns: 1, union: UnionV::No, blocks: b, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, turn: 0, width: None }
 }
 pub(crate) fn table(rows: Vec<Row>) -> Table {
-    Table { grid: vec![], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None }
+    Table { grid: vec![], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None, web: None }
 }
 
 #[test]
