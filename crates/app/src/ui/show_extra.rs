@@ -40,6 +40,8 @@ pub(in crate::ui) struct ShowExtra {
     pub used: Option<Instant>,
     /// The slide a jump left.
     pub last: Option<usize>,
+    /// The zooms it is in, to go back from them.
+    pub returns: Vec<super::zoom::Return>,
     /// What is drawn over the slides.
     pub ink: ink::Ink,
     /// A file that a link leads to: whether to open it.
@@ -146,7 +148,7 @@ impl App {
         }
         let clicks = self.show_steps(k - 1);
         if let Some(p) = self.show.as_mut() {
-            p.step = Some(Step { a: (k, 0), run: Run::Transition { de: Some((k - 1, clicks)), t: transitions::chosen(t, k), maps: None, morph: None } });
+            p.step = Some(Step { a: (k, 0), run: Run::Transition { de: Some((k - 1, clicks)), t: transitions::chosen(t, k), maps: None, morph: None, spot: None } });
         }
     }
     /// Presents a custom show (or all slides with `None`), from a dialog.

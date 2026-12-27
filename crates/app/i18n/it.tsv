@@ -6343,10 +6343,21 @@ Por cada grupo de páginas	Per ogni gruppo di pagine
 Páginas en cada uno	Pagine in ciascuno
 Sale 1 archivo	Ne esce 1 file
 Salen {} archivos	Ne escono {} file
-Hay zonas marcadas para censurar: exporta antes un PDF censurado, y divide ese	Ci sono zone segnate da censurare: esporta prima un PDF censurato e dividi quello
 Grupos	Gruppi
 de {}	di {}
 Van a	Destinazione
 Un PDF nuevo	Un nuovo PDF
 Otro dibujo	Un altro disegno
 Ampliar la selección a toda la lista	Estendi la selezione a tutto l'elenco
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Ci sono zone segnate da censurare: esporta prima un PDF censurato e prendi le pagine da quello
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Una pagina non si può convertire in PDF: non è stato fatto nulla
+PDF: {}. Guardados: {} de {}, en {}	PDF: {}. Salvati: {} di {}, in {}
+Zoom de diapositiva…	Zoom diapositiva…
+Zoom de diapositiva	Zoom diapositiva
+Actualizar las imágenes de los zooms	Aggiorna le immagini degli zoom
+Hace falta otra diapositiva a la que ir	Serve un'altra diapositiva a cui andare
+No hay ningún zoom que actualizar	Non c'è nessuno zoom da aggiornare
+Zooms actualizados: {}	Zoom aggiornati: {}
+Volver aquí después de cada una	Torna qui dopo ciascuna
+Elige otra: el zoom va en esta diapositiva	Scegline un'altra: lo zoom va in questa diapositiva
+Son demasiadas: como mucho, {}	Sono troppe: al massimo {}

@@ -23,6 +23,7 @@ pub(super) mod object_pane;
 pub(super) mod side_panel;
 mod object_styles;
 pub(super) mod page_files;
+mod zoom_dialog;
 pub(super) mod pdf_form;
 mod shape_search;
 pub(super) mod redact;

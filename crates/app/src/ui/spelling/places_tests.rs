@@ -127,3 +127,37 @@ fn a_word_in_a_group_is_changed_there() {
     change(&mut b, "camion", "camión");
     assert_eq!(said(&mut b), "uno casa dos camión mundo casaa hola");
 }
+/// In a turned shape the red line goes along the word, and the word is found where it is seen.
+#[test]
+fn a_word_of_a_turned_shape_is_where_it_is_seen() {
+    let mut b = bench();
+    let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+    let id = e.insert_shape(0, 0, [100., 200., 400., 100.]).unwrap();
+    e.rotate_shapes(0, &[(id, [100., 200., 400., 100.], 90.)]).unwrap();
+    b.paint();
+    let body = b.app.slides().unwrap().shape(id).unwrap().text.as_ref().unwrap().body;
+    put(&mut b, id, body, "hola casaa");
+    b.paint();
+    let (v, fonts) = b.app.slides_and_fonts().unwrap();
+    let page = v.edited_page(fonts).unwrap();
+    let v = b.app.slides().unwrap();
+    let e = v.misspellings.from_page(0, &page).unwrap()[0].clone();
+    let (q, x0, x1) = misspelling_spans(&page, &e)[0];
+    let t = &page.texts[q];
+    // The middle of the box of the shape is at 300, 250, and the word goes down from it.
+    let [x, y, w, h] = t.part(x0 - t.x, x1 - t.x);
+    let (cx, cy) = (x + w / 2., y + h / 2.);
+    assert!((cx - 300.).abs() < 40. && cy > 250., "{cx} {cy}");
+    let (sx, sy) = v.to_screen(None, (cx, cy));
+    let (v, fonts) = b.app.slides_and_fonts().unwrap();
+    assert_eq!(v.misspelling_at(sx, sy, fonts).map(|e| e.word), Some("casaa".to_string()));
+    let lines = v.underline(&page, 1.);
+    for c in lines.iter().flat_map(|l| &l.1) {
+        if let Command::Polygon { points: p, .. } = c {
+            let of = |f: fn(&(f32, f32)) -> f32| p.iter().map(|p| f(p)).fold((f32::MAX, f32::MIN), |r, v| (r.0.min(v), r.1.max(v)));
+            let (x, y) = (of(|p| p.0), of(|p| p.1));
+            assert!(y.1 - y.0 > (x.1 - x.0) * 3., "it goes across: {x:?} {y:?}");
+        }
+    }
+    assert!(!lines.is_empty());
+}

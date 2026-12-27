@@ -75,6 +75,9 @@ pub(in crate::ui) enum DeckCmd {
     /// Some pages in a file of their own, and all of them in several.
     Extract,
     Split,
+    /// Pictures of other slides that lead to them, and those there are made again.
+    Zoom,
+    RenewZooms,
 }
 pub(in crate::ui) fn deck(c: DeckCmd) -> Action {
     obj(OpO::Deck(c))
@@ -271,6 +274,8 @@ impl App {
             }
             DeckCmd::GoTo => self.open_go_to_slide(),
             DeckCmd::Section(c) => self.section_cmd(c),
+            DeckCmd::Zoom => self.open_zoom_dialog(),
+            DeckCmd::RenewZooms => self.renew_zooms(),
             DeckCmd::TurnPage(right) => self.turn_pages(right),
             DeckCmd::Extract | DeckCmd::Split => self.open_page_files(c == DeckCmd::Split),
             DeckCmd::MoveTo(back) | DeckCmd::MoveOne(back) => {

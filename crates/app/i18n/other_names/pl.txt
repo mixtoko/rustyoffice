@@ -254,6 +254,7 @@ Impress(Drawing(Flip(true)))	odbicie lustrzane; lustro
 Impress(Rotate(90))	obróć o 90 stopni
 Impress(Extra(Obj(Protect)))	zablokuj; zablokuj położenie
 Impress(Extra(Obj(Object(Dropper(Fill)))))	pobierz kolor; próbnik kolorów; kopiuj kolor
+Impress(Extra(Obj(Deck(Zoom))))	powiększenie; zoom; miniatura slajdu
 =draw
 Shared(ToDiagram)	konwertuj na smartart
 Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła; zmień tło

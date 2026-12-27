@@ -254,6 +254,7 @@ Impress(Drawing(Flip(true)))	specchio; rifletti; effetto specchio
 Impress(Rotate(90))	ruotare di 90 gradi
 Impress(Extra(Obj(Protect)))	bloccare; blocca posizione
 Impress(Extra(Obj(Object(Dropper(Fill)))))	preleva colore; copia colore; selettore colore
+Impress(Extra(Obj(Deck(Zoom))))	zoom; zoom riepilogo; miniatura della diapositiva
 =draw
 Shared(ToDiagram)	converti in smartart
 Impress(Master(BackgroundMenu))	formato sfondo; stili sfondo; colore di sfondo; immagine di sfondo; cambiare lo sfondo

@@ -817,6 +817,10 @@ impl<'z, 'b> Reader<'z, 'b> {
                     o.push(f);
                 }
                 "AlternateContent" => {
+                    // The picture that stands for a zoom has the link of the slide, at most.
+                    if s.child("Choice").and_then(|c| c.child("graphicFrame")?.path(&["graphic", "graphicData"])?.attr("uri")).is_some_and(|u| u.starts_with("http://schemas.microsoft.com/office/powerpoint/2016/") && u.ends_with("zoom")) {
+                        self.p.warnings.insert("los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven".into());
+                    }
                     // In place of a chart of Office 2016 there is only a picture, or a text.
                     let mut modern = |c: &Node| {
                         let g = c.child("graphicFrame").and_then(|f| f.path(&["graphic", "graphicData", "chart"]));

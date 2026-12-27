@@ -6279,10 +6279,21 @@ Por cada grupo de páginas	Per groep pagina's
 Páginas en cada uno	Pagina's in elk
 Sale 1 archivo	Dit levert 1 bestand op
 Salen {} archivos	Dit levert {} bestanden op
-Hay zonas marcadas para censurar: exporta antes un PDF censurado, y divide ese	Er zijn gebieden gemarkeerd om te censureren: exporteer eerst een gecensureerde pdf en splits die
 Grupos	Groepen
 de {}	van {}
 Van a	Naar
 Un PDF nuevo	Een nieuwe pdf
 Otro dibujo	Een andere tekening
 Ampliar la selección a toda la lista	Selectie uitbreiden tot de hele lijst
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Er zijn gebieden gemarkeerd om te censureren: exporteer eerst een gecensureerde pdf en neem de pagina's daaruit
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Een pagina kan niet naar pdf worden omgezet: er is niets gedaan
+PDF: {}. Guardados: {} de {}, en {}	Pdf: {}. Opgeslagen: {} van {}, in {}
+Zoom de diapositiva…	Diazoom…
+Zoom de diapositiva	Diazoom
+Actualizar las imágenes de los zooms	Afbeeldingen van zooms bijwerken
+Hace falta otra diapositiva a la que ir	Er is een andere dia nodig om naartoe te gaan
+No hay ningún zoom que actualizar	Er zijn geen zooms om bij te werken
+Zooms actualizados: {}	Bijgewerkte zooms: {}
+Volver aquí después de cada una	Na elke dia hier terugkeren
+Elige otra: el zoom va en esta diapositiva	Kies een andere: de zoom komt op deze dia
+Son demasiadas: como mucho, {}	Te veel: hoogstens {}

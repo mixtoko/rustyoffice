@@ -6279,10 +6279,21 @@ Por cada grupo de páginas	Orri-talde bakoitzeko
 Páginas en cada uno	Orriak bakoitzean
 Sale 1 archivo	Fitxategi 1 aterako da
 Salen {} archivos	{} fitxategi aterako dira
-Hay zonas marcadas para censurar: exporta antes un PDF censurado, y divide ese	Zentsuratzeko markatutako guneak daude: esportatu aurretik PDF zentsuratu bat, eta zatitu hori
 Grupos	Taldeak
 de {}	{} guztira
 Van a	Nora
 Un PDF nuevo	PDF berri bat
 Otro dibujo	Beste marrazki bat
 Ampliar la selección a toda la lista	Hedatu hautapena zerrenda osora
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Zentsuratzeko markatutako guneak daude: esportatu aurretik PDF zentsuratu bat, eta atera orriak hortik
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Orriren bat ezin da PDFra pasa: ez da ezer egin
+PDF: {}. Guardados: {} de {}, en {}	PDF: {}. Gordeta: {} / {}, hemen: {}
+Zoom de diapositiva…	Diapositiba-zooma…
+Zoom de diapositiva	Diapositiba-zooma
+Actualizar las imágenes de los zooms	Eguneratu zoomen irudiak
+Hace falta otra diapositiva a la que ir	Beste diapositiba bat behar da hara joateko
+No hay ningún zoom que actualizar	Ez dago eguneratzeko zoomik
+Zooms actualizados: {}	Eguneratutako zoomak: {}
+Volver aquí después de cada una	Itzuli hona bakoitzaren ondoren
+Elige otra: el zoom va en esta diapositiva	Aukeratu beste bat: zooma diapositiba honetan doa
+Son demasiadas: como mucho, {}	Gehiegi dira: gehienez {}

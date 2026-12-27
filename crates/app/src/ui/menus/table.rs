@@ -440,7 +440,7 @@ const INSERT_IMPRESS: &[Row] = &[
         PENS[0], PENS[1], PENS[2], Line,
         Rest, MORE_SHAPES,
     ], &[Menu(im(Im::InsertMenu))]), BY_HAND, Line,
-    Do("Comentario nuevo…", obj(OpO::NewComment)), Do("Comentarios…", obj(OpO::Comments)), Always("Hipervínculo…", "Ctrl+K", Action::Herr(Hr::Link)), CHARACTERS, Line,
+    Do("Comentario nuevo…", obj(OpO::NewComment)), Do("Comentarios…", obj(OpO::Comments)), Always("Hipervínculo…", "Ctrl+K", Action::Herr(Hr::Link)), Always("Zoom de diapositiva…", "", deck(DeckCmd::Zoom)), Always("Actualizar las imágenes de los zooms", "", deck(DeckCmd::RenewZooms)), CHARACTERS, Line,
     Do("Campo…", deck(DeckCmd::FieldMenu)), Do("Encabezado y pie de página…", master(OpP::Footer)),
 ];
 const INSERT_DRAW: &[Row] = &[

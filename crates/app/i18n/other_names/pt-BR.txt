@@ -253,6 +253,7 @@ Herr(SpecialChars)	emoji; emojis
 Impress(Drawing(Flip(true)))	espelhar; espelho
 Impress(Rotate(90))	girar 90 graus
 Impress(Extra(Obj(Protect)))	bloquear; travar a posição
+Impress(Extra(Obj(Deck(Zoom))))	zoom; zoom de resumo; miniatura do slide
 =draw
 Shared(ToDiagram)	converter em smartart
 Impress(Master(BackgroundMenu))	formatar plano de fundo; estilos de plano de fundo; cor de fundo; imagem de fundo; mudar o fundo; alterar plano de fundo

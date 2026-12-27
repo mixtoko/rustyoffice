@@ -21,8 +21,15 @@ pub(in crate::ui) enum PagesOut {
     /// The folder has been asked for.
     Asked(Vec<Vec<usize>>),
 }
-/// How many files were written and where.
-pub(in crate::ui) type Parts = Result<(usize, PathBuf), String>;
+/// The files a drawing was split into.
+pub(crate) struct Parts {
+    done: usize,
+    total: usize,
+    dir: PathBuf,
+    /// Why it stopped before the last one.
+    failed: Option<String>,
+}
+const MARKED: &str = "Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese";
 
 struct Extract {
     n: usize,
@@ -137,18 +144,36 @@ fn said(v: &[usize], n: usize) -> String {
     let (a, b) = (v.iter().min().copied().unwrap_or(0) + 1, v.iter().max().copied().unwrap_or(0) + 1);
     if a == b { format!("{a:0digits$}") } else { format!("{a:0digits$}-{b:0digits$}") }
 }
-/// A name in that folder nobody has.
-fn free(dir: &Path, base: &str, used: &mut Vec<PathBuf>) -> PathBuf {
-    let base = crate::platform::rules::file_name(base, cfg!(windows));
-    let mut k = 1;
-    loop {
-        let f = dir.join(if k == 1 { format!("{base}.pdf") } else { format!("{base} ({k}).pdf") });
-        if f.symlink_metadata().is_err() && !used.contains(&f) {
-            used.push(f.clone());
-            return f;
+/// Creates a file nobody has, whose name ends so if that one is taken: what appears meanwhile is not touched.
+fn create_free(name: impl Fn(usize) -> PathBuf) -> Result<PathBuf, String> {
+    for k in 1.. {
+        let f = name(k);
+        match std::fs::File::options().write(true).create_new(true).open(&f) {
+            Ok(_) => return Ok(f),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && k < 100_000 => {}
+            Err(e) => return Err(trf!("no se ha guardado: {}", e)),
         }
-        k += 1;
     }
+    Err("no se ha podido hacer".into())
+}
+/// One of the files: it is made whole apart, and takes its name when it is there.
+fn write_part(mut t: Job, title: &str, dir: &Path, base: &str, stop: &AtomicBool) -> Result<PathBuf, String> {
+    let apart = create_free(|k| dir.join(format!(".rustyoffice-{}-{k}.pdf", std::process::id())))?;
+    t.target = Target::File(apart.clone());
+    let made = catch_unwind(AssertUnwindSafe(|| paper::compose(t, title, stop))).unwrap_or_else(|_| Err("hay algo en el archivo que no se puede pasar a PDF".into()));
+    let r = made.and_then(|_| {
+        let base = crate::platform::rules::file_name(base, cfg!(windows));
+        let to = create_free(|k| dir.join(if k == 1 { format!("{base}.pdf") } else { format!("{base} ({k}).pdf") }))?;
+        std::fs::rename(&apart, &to).map(|_| to.clone()).map_err(|e| {
+            // The empty one just made.
+            let _ = std::fs::remove_file(&to);
+            trf!("no se ha guardado: {}", e)
+        })
+    });
+    if r.is_err() {
+        let _ = std::fs::remove_file(&apart);
+    }
+    r
 }
 
 impl App {
@@ -211,8 +236,12 @@ impl App {
                 self.signing.plain_export();
                 self.pdf_saves = None;
                 self.forget_export();
-                let mut t = self.basic_job(Target::File(PathBuf::new()))?;
-                t.choice = self.listed_pages(&v);
+                if self.has_redaction_marks() {
+                    self.notify(MARKED);
+                    return None;
+                }
+                let mut t = self.job_of_all()?;
+                t.choice = Choice::List(v.clone());
                 let mut r = self.choose_pdf();
                 if let Some(WindowCommand::SaveAs { name, .. }) = &mut r {
                     *name = format!("{} {}.pdf", name.strip_suffix(".pdf").unwrap_or(name), said(&v, n));
@@ -222,16 +251,33 @@ impl App {
             }
         }
     }
-    /// The job has only the pages that are not hidden: which of those these are.
-    fn listed_pages(&mut self, v: &[usize]) -> Choice {
-        let shown = self.slides().map(|v| v.shown()).unwrap_or_default();
-        Choice::List(v.iter().filter_map(|i| shown.iter().position(|s| s == i)).collect())
+    /// A job with every page, also the hidden ones: the ones chosen come out, whatever they are.
+    fn job_of_all(&mut self) -> Option<Job> {
+        let mut t = self.basic_job(Target::File(PathBuf::new()))?;
+        let noted = self.tabs.get(self.current).is_some_and(|p| crate::formats::pdf(&p.path));
+        let (v, f) = self.slides_view()?;
+        let all: Vec<usize> = (0..v.num()).collect();
+        if v.shown().len() < all.len() {
+            let mut pages = v.pages_of(&all, false, f);
+            if noted && crate::ui::print::extras::with_comments(v, &mut pages, &all) {
+                t.comments = crate::ui::imposition::Comments::Notes;
+            }
+            t.op.show = crate::ui::print::extras::shows(v, &all);
+            t.notes = Arc::new(all.iter().map(|i| v.rich_notes_of(*i)).collect());
+            t.origin = Origin::Pages(Arc::new(pages), vec![]);
+        }
+        // A page that cannot be drawn would leave the rest with the place of another.
+        if matches!(&t.origin, Origin::Pages(p, _) if p.len() != all.len()) {
+            self.notify("Alguna página no se puede pasar a PDF: no se ha hecho nada");
+            return None;
+        }
+        Some(t)
     }
     /// The folder is chosen: a PDF for each group, made in another thread. None is written over.
     pub(super) fn write_parts(&mut self, id: u64, dir: PathBuf) {
         let Some(PagesOut::Asked(groups)) = self.slides().and_then(|v| v.extra.pages_out.take()) else { return };
         if self.has_redaction_marks() {
-            return self.notify("Hay zonas marcadas para censurar: exporta antes un PDF censurado, y divide ese");
+            return self.notify(MARKED);
         }
         let Some(p) = self.tabs.get(self.current).filter(|p| p.id == id) else { return };
         if p.is_loading || p.conversion.is_some() {
@@ -240,14 +286,13 @@ impl App {
         let title = p.title.clone();
         let base = title.rsplit_once('.').map_or(title.as_str(), |x| x.0).to_string();
         let n = self.slides().map_or(0, |v| v.num());
-        let Some(first) = self.basic_job(Target::File(PathBuf::new())) else { return };
+        let Some(first) = self.job_of_all() else { return };
         let Origin::Pages(pages, _) = &first.origin else { return };
-        let mut used = vec![];
-        let jobs: Vec<Job> = groups
+        let jobs: Vec<(Job, String)> = groups
             .iter()
-            .map(|g| Job {
+            .map(|g| (Job {
                 origin: Origin::Pages(pages.clone(), vec![]),
-                choice: self.listed_pages(g),
+                choice: Choice::List(g.clone()),
                 odd: None,
                 content: first.content,
                 notes: first.notes.clone(),
@@ -259,29 +304,29 @@ impl App {
                 bookmarks: false,
                 op: first.op.clone(),
                 sheets: None,
-                target: Target::File(free(&dir, &format!("{base} {}", said(g, n)), &mut used)),
+                target: Target::File(PathBuf::new()),
                 protected: false,
                 show_it: false,
                 speech: false,
                 sign: None,
-            })
+            }, format!("{base} {}", said(g, n))))
             .collect();
         let stop = Arc::new(AtomicBool::new(false));
         let em = self.sender.clone();
         let Some(p) = self.tabs.get_mut(self.current) else { return };
         (p.conversion, p.note, p.pdf) = (Some(stop.clone()), None, true);
         let thread = move || {
-            let total = jobs.len();
-            let r = catch_unwind(AssertUnwindSafe(|| {
-                for t in jobs {
-                    if stop.load(Relaxed) {
-                        return Err("cancelado".to_string());
+            let mut parts = Parts { done: 0, total: jobs.len(), dir, failed: None };
+            for (t, base) in jobs {
+                match write_part(t, &title, &parts.dir, &base, &stop) {
+                    Ok(_) => parts.done += 1,
+                    Err(e) => {
+                        parts.failed = Some(e);
+                        break;
                     }
-                    paper::compose(t, &title, &stop)?;
                 }
-                Ok((total, dir))
-            }));
-            em(Event::Parts(id, r.unwrap_or_else(|_| Err("hay algo en el archivo que no se puede pasar a PDF".into()))));
+            }
+            em(Event::Parts(id, parts));
             crate::platform::release_memory();
         };
         if std::thread::Builder::new().stack_size(16 << 20).spawn(thread).is_err() {
@@ -291,9 +336,10 @@ impl App {
     pub(in crate::ui) fn parts_written(&mut self, id: u64, r: Parts) {
         let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return };
         p.conversion = None;
-        p.note = Some(match r {
-            Ok((n, dir)) => trf!("{} PDF guardados en {}", n, dir.file_name().map_or_else(|| dir.to_string_lossy(), |n| n.to_string_lossy())),
-            Err(e) => format!("PDF: {}", crate::lang::message(&e)),
+        let dir = r.dir.file_name().map_or_else(|| r.dir.to_string_lossy(), |n| n.to_string_lossy());
+        p.note = Some(match r.failed {
+            None => trf!("{} PDF guardados en {}", r.done, dir),
+            Some(e) => trf!("PDF: {}. Guardados: {} de {}, en {}", crate::lang::message(&e), r.done, r.total, dir),
         });
     }
 }

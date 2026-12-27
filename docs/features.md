@@ -132,6 +132,7 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - Object styles: the fill, line, effects and letters of a shape saved with a name, given to others, updated in all the shapes that have it, and removed. In ODP and ODG they are named graphic styles, shared with LibreOffice; in PPTX only RustyOffice sees them, and the shapes keep their look.
 - Quick styles for shapes and pictures, drawn in small with the colours of the theme, in the ribbon. The empty placeholders of a slide have buttons for a table, a chart, a diagram, a picture or a video.
 - A pencil and a marker (Insert > Draw by Hand): the marker highlights the letters of a text it goes over, and leaves a wide see-through stroke elsewhere. Also in RustyDraw, for the text of a PDF.
+- PowerPoint's zooms of a slide, of a section and of a summary, that come near the slide in the show and go back; Insert > Slide Zoom… puts those of slides.
 - An eyedropper (Format > Eyedropper, and in the lists of colours) takes a colour of the slide or drawing for letters, area, outline or a field of a dialog.
 - One font replaced by another in the whole presentation or drawing (Format > Replace Font…), with its masters and theme. Shapes are aligned with each other or with the slide.
 - Selection pane (Alt+F10) to choose, hide and order the objects of a slide; change a shape for another, crop a picture to a shape, join text boxes, turn objects into a picture, copy an animation to other objects, and an eyedropper for colours.
