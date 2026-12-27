@@ -642,7 +642,84 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// See `Reader::plain_cell`: where each thing is, for `Reader::at`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlainCell {
+    pub place: Range<usize>,
+    /// Empty if it does not say it, as `kind`.
+    pub style: Range<usize>,
+    pub kind: Range<usize>,
+    pub formula: Option<Range<usize>>,
+    pub value: Option<Range<usize>>,
+}
 impl Reader<'_> {
+    /// If what comes next is a whole cell of a sheet as nearly every program writes nearly all of them,
+    /// `<c r="B2" s="1" t="s"><f>A1</f><v>0</v></c>` with nothing to unescape, goes past it: reading its five
+    /// or six tags one by one takes several times longer. `None`, without moving, for anything else.
+    pub fn plain_cell(&mut self) -> Option<PlainCell> {
+        // What `next` has still to say comes before.
+        if self.pending_end {
+            return None;
+        }
+        let b = self.buf.get(self.pos..)?;
+        let quoted = |i: &mut usize| {
+            let from = *i;
+            while *b.get(*i)? != b'"' {
+                *i += 1;
+            }
+            *i += 1;
+            Some(self.pos + from..self.pos + *i - 1)
+        };
+        let skip = |i: &mut usize, x: &[u8]| {
+            let is = b.get(*i..).is_some_and(|b| b.starts_with(x));
+            *i += if is { x.len() } else { 0 };
+            is
+        };
+        let mut i = 0;
+        if !skip(&mut i, b"<c r=\"") {
+            return None;
+        }
+        let place = quoted(&mut i)?;
+        let style = if skip(&mut i, b" s=\"") { quoted(&mut i)? } else { 0..0 };
+        let kind = if skip(&mut i, b" t=\"") { quoted(&mut i)? } else { 0..0 };
+        let (mut formula, mut value) = (None, None);
+        if !skip(&mut i, b"/>") {
+            if !skip(&mut i, b">") {
+                return None;
+            }
+            if skip(&mut i, b"<f>") {
+                let from = i;
+                i += soon(b'<', b.get(i..)?)?;
+                if b[from..i].contains(&b'&') || !skip(&mut i, b"</f>") {
+                    return None;
+                }
+                formula = Some(self.pos + from..self.pos + i - 4);
+            }
+            if skip(&mut i, b"<v>") {
+                let from = i;
+                loop {
+                    match *b.get(i)? {
+                        b'<' => break,
+                        b'&' | 0x80.. => return None,
+                        _ => i += 1,
+                    }
+                }
+                value = Some(self.pos + from..self.pos + i);
+                if !skip(&mut i, b"</v>") {
+                    return None;
+                }
+            }
+            if !skip(&mut i, b"</c>") {
+                return None;
+            }
+        }
+        self.pos += i;
+        Some(PlainCell { place, style, kind, formula, value })
+    }
+    /// What there is in a range of a `PlainCell`, until something else is read.
+    pub fn at(&self, r: &Range<usize>) -> &[u8] {
+        &self.buf[r.clone()]
+    }
     /// From here on, the plain points of the charts, and the plain cells of their tables in ODF, go
     /// together in the text of what has them: a chart has thousands, and each one apart takes
     /// several nodes. Only for what asks `Node::points` or `Node::cells`.
@@ -1055,6 +1132,35 @@ mod tests {
             assert_eq!(o, format!(">{text}").as_bytes());
             assert_eq!(l.text(), text);
         }
+    }
+    /// Only what is written as usual, whole and with nothing to unescape is read in one go.
+    #[test]
+    fn plain_cells() {
+        let read = |x: &str| {
+            let mut l = Reader::of(x.as_bytes()).unwrap();
+            let r = l.plain_cell().map(|c| {
+                let of = |r: &Range<usize>| String::from_utf8(l.at(r).to_vec()).unwrap();
+                (of(&c.place), of(&c.style), of(&c.kind), c.formula.as_ref().map(of), c.value.as_ref().map(of))
+            });
+            // It is after the cell, or where it was.
+            assert_eq!(&x[l.place() as usize..], if r.is_some() { "<z/>" } else { x });
+            r
+        };
+        let some = |p: &str, s: &str, t: &str, f: Option<&str>, v: Option<&str>| Some((p.to_string(), s.to_string(), t.to_string(), f.map(String::from), v.map(String::from)));
+        assert_eq!(read("<c r=\"B2\" s=\"1\" t=\"s\"><f>A1</f><v>0</v></c><z/>"), some("B2", "1", "s", Some("A1"), Some("0")));
+        assert_eq!(read("<c r=\"B2\"><v>-1.5</v></c><z/>"), some("B2", "", "", None, Some("-1.5")));
+        assert_eq!(read("<c r=\"B2\" s=\"3\"/><z/>"), some("B2", "3", "", None, None));
+        assert_eq!(read("<c r=\"B2\" t=\"b\"><f>\u{f1}</f></c><z/>"), some("B2", "", "b", Some("\u{f1}"), None));
+        for x in [
+            "", "<c", "<z/>", "<c r=\"B2", "<c r=\"B2\"", "<c r=\"B2\"><v>1", "<c r=\"B2\"><v>1</v>", "<c r='B2'><v>1</v></c>", "<c t=\"s\" r=\"B2\"/>", "<c r=\"B2\" cm=\"1\"/>", "<x:c r=\"B2\"/>",
+            "<c r=\"B2\"><v>1&lt;2</v></c>", "<c r=\"B2\"><v>\u{f1}</v></c>", "<c r=\"B2\"><f t=\"shared\" si=\"0\"/></c>", "<c r=\"B2\"><f>A1&amp;A2</f></c>", "<c r=\"B2\"><v>1<!-- --></v></c>", "<c r=\"B2\"><is/></c>",
+        ] {
+            assert_eq!(read(x), None, "{x}");
+        }
+        // The end of the element before it is still to be said.
+        let mut l = Reader::of(b"<a/><c r=\"B2\"/>").unwrap();
+        l.next().unwrap();
+        assert!(l.plain_cell().is_none() && l.next().unwrap() == Ev::Close && l.plain_cell().is_some() && l.next().unwrap() == Ev::End);
     }
     #[test]
     fn utf16() {
