@@ -38,6 +38,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: sorting leaves the row of titles where it is** when one of them is missing, when they are chosen with the rest, when only their bold or their background says that they are titles, and in a table with totals. The titles
   went among the data. What has titles is decided in the same way when sorting, taking out duplicates, making a table and in the statistics, and a list of texts with a gap in its second row no longer loses its first one.
 - **RustyWriter: LibreOffice opens an ODT with the page in columns and endnotes.** It closed. The columns go in a section there, as LibreOffice writes them, and are read here as before.
+- **"Larger Font" and "Smaller Font" take each letter one step from its own size**, in texts, cells, shapes and slides. All that was chosen got the size of its beginning.
+- **Find starts at the cursor, and the first Enter goes to the first result from there.** It started at the top of the page, the slide or the sheet, and Enter went to the second one. Going on typing looks from the same place.
+- **RustyCalc: the transparency of a shape with a gradient or a pattern is told in its dialog, and changing it keeps the gradient.** It said 0 and left one solid colour.
+- **RustyCalc: a name written whole in a formula is that name when pressing Enter**, and not the function that begins the same (`=E12*rate`).
+- RustyWriter: the ribbon tells the font, the size and the style after finding something in a document just opened, and during the preview of a mail merge.
+- RustyWriter: "Link to Previous" leaves the cursor where it was in the header. It went to its beginning.
+- RustyWriter: Ctrl and a click no longer cut the sentence at a shortened word («Mr. Smith», «5 p.m. today»).
+- RustyWriter: the endnotes of a document saved in RTF go after the text when it is opened again, and not on another page.
+- RustyCalc: the percentage button gives empty cells no decimals, so 12 is seen as 12%.
+- RustyCalc: redoing what was done with several ranges chosen leaves them all chosen.
 - RustyImpress: the pictures of a summary zoom that is made larger or smaller are of that size in PowerPoint too.
 - **Mail merge: "Preview with data" works with the ribbon on its Home tab.** It went back to the fields at once.
 - **RustyWriter: a table of contents updated in a long document has the right pages.** Those after the first ones were the pages from before, or a question mark.

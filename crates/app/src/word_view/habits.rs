@@ -35,19 +35,39 @@ const ARABIC: u32 = 0x61F;
 /// What an object is in the text of its paragraph.
 const OBJECT: u32 = 0xFFFC;
 
+/// Shortened words that do not end a sentence when a name or a number follows.
+const SHORT: [&str; 33] = [
+    "sr", "sra", "srta", "sres", "sras", "dr", "dra", "dres", "d", "dª", "dña", "prof", "ing", "lic", "arq", "ud", "uds", "vd", "vds", "excmo", "excma", "ilmo", "ilma", "mr", "mrs", "ms", "st", "núm", "pág", "art", "cap", "fig", "avda",
+];
+/// The full stop at the end of `before` is that of a shortened word, and the sentence goes on.
+fn shortened(before: &str, next: char) -> bool {
+    let word = before.trim_end_matches('.').rsplit(|c: char| c.is_whitespace() || matches!(c, '(' | '«' | '"' | '“' | '¿' | '¡')).next().unwrap_or_default();
+    let mut letters = word.chars();
+    // An initial: «A. Pérez».
+    let initial = matches!((letters.next(), letters.next()), (Some(c), None) if c.is_uppercase());
+    (next.is_uppercase() || next.is_numeric()) && (initial || SHORT.contains(&word.to_lowercase().as_str()))
+}
+
 /// Where the sentences of a text end, each with its closing marks and the space after it.
 fn ends(t: &str) -> impl Iterator<Item = usize> + '_ {
     let mut c = t.char_indices().peekable();
     std::iter::from_fn(move || {
-        while let Some((_, x)) = c.next() {
+        while let Some((at, x)) = c.next() {
             let wide = x == '\n' || WIDE.contains(&(x as u32));
             if !wide && x as u32 != ARABIC && !matches!(x, '.' | '!' | '?' | '…') {
                 continue;
             }
             while c.next_if(|n| matches!(n.1, '.' | '!' | '?' | '…' | '"' | '\'' | '»' | '”' | '’' | ')' | ']')).is_some() {}
+            let mark = c.peek().map_or(t.len(), |n| n.0);
             let mut spaces = 0;
             while c.next_if(|n| n.1 == ' ' || n.1 == '\u{A0}').is_some() {
                 spaces += 1;
+            }
+            // «p. m.», «¿Qué?, dijo»: what goes on in small letters is still the same one.
+            if let Some((_, n)) = c.peek().filter(|_| !wide && spaces > 0) {
+                if n.is_lowercase() || x == '.' && mark == at + 1 && shortened(&t[..mark], *n) {
+                    continue;
+                }
             }
             // Not in the middle of a number or an address.
             if wide || spaces > 0 || c.peek().is_none() {
@@ -105,6 +125,13 @@ mod tests {
         assert_eq!((sentence_end(t, t.len()), sentence_start("", 0), sentence_end("", 0)), (t.len(), 0, 0));
         // At the start of one, back takes the one before.
         assert_eq!(sentence_start(t, "Uno dos. ".len()), 0);
+    }
+    #[test]
+    fn a_shortened_word_does_not_end_a_sentence() {
+        let t = "Vino el Sr. López a las 5 p. m. con A. Pérez. Sí. Fue a las 5 p. m. Nada más… o no.\nfin";
+        let mut a = 0;
+        let v: Vec<&str> = ends(t).map(|b| &t[std::mem::replace(&mut a, b)..b]).collect();
+        assert_eq!(v, ["Vino el Sr. López a las 5 p. m. con A. Pérez. ", "Sí. ", "Fue a las 5 p. m. ", "Nada más… o no.\n"]);
     }
     #[test]
     fn codes() {

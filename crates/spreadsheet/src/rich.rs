@@ -114,6 +114,7 @@ impl RunFont {
                 self.font.size = t.clamp(1., 409.);
                 self.set("sz", val(&self.font.size.to_string()));
             }
+            Restyle::Grow(d) => self.change(&Restyle::Size(ooxml::letter_sizes::step(self.font.size, *d))),
             Restyle::Font(n) => {
                 self.font.name = n.clone();
                 self.set("rFont", val(n));
@@ -753,7 +754,7 @@ impl Editor {
 
 fn is_of_letters(r: &Restyle) -> bool {
     use Restyle::*;
-    matches!(r, Bold(_) | Italic(_) | Underline(_) | Strike(_) | Size(_) | Font(_) | Color(_) | Position(_) | Clear | NamedStyle(_))
+    matches!(r, Bold(_) | Italic(_) | Underline(_) | Strike(_) | Size(_) | Grow(_) | Font(_) | Color(_) | Position(_) | Clear | NamedStyle(_))
 }
 /// The runs after a change of the whole cell; `None` if a single format is left.
 fn restyled_runs(runs: &[Run], cell: &Font, text: &str, ops: &[Restyle]) -> Option<Vec<Run>> {

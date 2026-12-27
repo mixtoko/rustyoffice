@@ -48,6 +48,8 @@ fn panel_preview_and_generate() {
     b.action(c(Oc::Record(1)));
     assert!(seen(&b).contains("Hola Luis/Pi"));
     assert_eq!(vw(&b).preview_row(), Some(1));
+    // The ribbon says what it did, although there is no cursor.
+    assert!(!vw(&b).appearance().font.is_empty() && vw(&b).appearance().size > 0.);
     // Filter by city: only Jaca.
     b.action(c(Oc::FilterMenu));
     b.action(c(Oc::FilterField(1)));

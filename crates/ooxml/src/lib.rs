@@ -52,6 +52,7 @@ pub use ::xml;
 pub use xml::Error;
 pub mod text_changes;
 pub mod letter_fx;
+pub mod letter_sizes;
 pub mod text_edit;
 mod text_language;
 pub mod remarks;

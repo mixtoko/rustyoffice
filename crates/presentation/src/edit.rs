@@ -1893,6 +1893,22 @@ impl Editor {
             Ok(c)
         })
     }
+    /// Its own formats for each piece of a text, in order.
+    pub fn format_pieces(&mut self, i: usize, shape: u32, body: u32, v: &[(BodyPos, BodyPos, Vec<TextFormat>)]) -> R<u32> {
+        let own = |e: &mut Self| e.text(i, shape, body, false, |a, t, p| text_edit::format_pieces(a, t, v, p)).map(|r| r.0);
+        if i < MASTER {
+            return own(self);
+        }
+        self.at_once(|e| {
+            let c = own(e)?;
+            // The level is as the first letters of its paragraph.
+            let mut last = None;
+            for (a, _, f) in v.iter().filter(|x| last.replace(x.0.p) != Some(x.0.p)) {
+                e.inherited_letters(i, shape, c, a.p, a.p, f)?;
+            }
+            Ok(c)
+        })
+    }
     /// Changes the case of some letters. Returns the body and where they end now.
     pub fn letter_case(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, case: document::edit::LetterCase) -> R<(u32, BodyPos)> {
         self.text(i, shape, body, false, |_, t, _| text_edit::letter_case(t, from, until, &|t, a, b| case.apply(t, a, b)))

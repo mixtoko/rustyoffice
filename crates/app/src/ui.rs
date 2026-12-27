@@ -2366,6 +2366,7 @@ impl App {
             return;
         }
         let Some(s) = self.query.as_ref().map(|b| b.text.clone()) else { return };
+        self.habits.first_hit = true;
         // What is being written is looked at as it is now.
         if !self.leave_shape_text() {
             return;
@@ -2441,17 +2442,19 @@ impl App {
         self.shared.new_format = Default::default();
         self.herr.list = None;
         self.find_again();
+        self.habits.first_hit = false;
         for p in &mut self.tabs {
             match &mut p.view {
                 View::Sheet(v) => {
                     v.forget_hits();
+                    v.end_seeking();
                     v.only = None;
                 }
                 View::Word(v) => {
                     v.matches.clear();
                     v.search_selection(false);
                 }
-                View::Slides(v) => v.extra.matches.clear(),
+                View::Slides(v) => (v.extra.matches, v.extra.sought) = (vec![], None),
                 _ => {}
             }
         }
@@ -2621,8 +2624,11 @@ impl App {
             Action::Zoom(d) => self.zoom(d),
             Action::Fit => return self.shared_cmd(shared::Cmd::Zoom(shared::zoom::Op::Set(shared::zoom::Choice::Width))),
             Action::Warnings => self.show_warnings = !self.show_warnings,
-            Action::Next(d) => self.next(d),
-            Action::CloseSearch => self.close_search(),
+            Action::Next(d) => self.go_to_hit(d),
+            Action::CloseSearch => {
+                self.close_search();
+                self.write_where_found();
+            }
             Action::Bar(_) | Action::TextField(_) => {}
             Action::Spell(o) => return self.spell_cmd(o),
             Action::Common(o) => return self.common_op(o),
@@ -2689,7 +2695,10 @@ impl App {
                     self.find_again();
                 }
             }
-            Action::Replace(all) => self.replace(all),
+            Action::Replace(all) => {
+                self.habits.first_hit = false;
+                self.replace(all);
+            }
             Action::Paste | Action::PasteValues => {
                 self.values_only = a == Action::PasteValues;
                 self.habits.values_now = false;
@@ -3783,6 +3792,7 @@ impl App {
                         }
                     }
                     self.close_search();
+                    self.write_where_found();
                     return None;
                 }
                 Key::F3 => {
@@ -3794,7 +3804,10 @@ impl App {
         }
         if let Some(f) = self.focus.filter(|f| self.query.is_some() && !matches!(f, FieldId::Side(..))) {
             match k {
-                Key::Enter if f == FieldId::ReplaceField => self.replace(false),
+                Key::Enter if f == FieldId::ReplaceField => {
+                    self.habits.first_hit = false;
+                    self.replace(false);
+                }
                 Key::Enter => self.go_to_hit(if m.shift { -1 } else { 1 }),
                 Key::Tab if self.replacement.is_some() => self.focus = Some(if f == FieldId::Search { FieldId::ReplaceField } else { FieldId::Search }),
                 Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
@@ -4006,6 +4019,10 @@ mod same_edits_tests;
 mod equation_tests;
 #[cfg(test)]
 mod find_lines_tests;
+#[cfg(test)]
+mod letter_steps_tests;
+#[cfg(test)]
+mod find_from_cursor_tests;
 #[cfg(test)]
 mod hands_tests;
 #[cfg(test)]

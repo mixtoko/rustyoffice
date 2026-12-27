@@ -1349,7 +1349,9 @@ fn notes(d: &Doc) -> String {
         NotePlace::Beneath => "\\ftntj",
         NotePlace::End => "\\enddoc",
     });
-    o + "\\aenddoc{\\*\\ftnsep\\pard\\plain\\chftnsep\\par}{\\*\\aftnsep\\pard\\plain\\chftnsep\\par}"
+    // They are read on a page of their own, as LibreOffice shows them, unless this says that they are not.
+    let after = if d.endnotes_apart { "" } else { "{\\*\\rustyendnotes0}" };
+    o + "\\aenddoc" + after + "{\\*\\ftnsep\\pard\\plain\\chftnsep\\par}{\\*\\aftnsep\\pard\\plain\\chftnsep\\par}"
 }
 
 /// The instruction of a field, not escaped.

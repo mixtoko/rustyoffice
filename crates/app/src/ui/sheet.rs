@@ -75,12 +75,12 @@ impl App {
         }
     }
     /// A percentage with the decimals that the chosen numbers need, up to two: none is seen as
-    /// another one. Two with no numbers, as nobody knows what will be typed.
+    /// another one. With no numbers, as when one is typed with its sign.
     fn percent_needed(&mut self) -> &'static str {
         const KINDS: [&str; 3] = ["0%", "0.0%", "0.00%"];
         let ranges = self.ranges();
-        let Some(v) = self.sheet_view() else { return KINDS[2] };
-        let Some(h) = v.sheet() else { return KINDS[2] };
+        let Some(v) = self.sheet_view() else { return KINDS[0] };
+        let Some(h) = v.sheet() else { return KINDS[0] };
         let mut most = None;
         for x in ranges.iter().flat_map(|r| h.in_range(*r)).filter_map(|(_, c)| v.workbook.number(c)) {
             let whole = |x: f64| (x - x.round()).abs() <= 1e-9 * x.abs().max(1.);
@@ -90,7 +90,7 @@ impl App {
                 break;
             }
         }
-        KINDS[most.unwrap_or(2)]
+        KINDS[most.unwrap_or(0)]
     }
     pub(super) fn sheet_view(&mut self) -> Option<&mut SheetView> {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -672,7 +672,8 @@ impl App {
         v.after_edit(&before);
         v.split_undone(sheet, &splits);
         // What is of the whole sheet says its first cell: also when done again, where the order was given.
-        let place = if !redo { Some(e.version()) } else { Some(was).filter(|w| r == Range::single(0, 0) && v.sheet_of_place(*w) == Some(sheet)) };
+        // And what is of several ranges, one of them or all that is between them.
+        let place = if !redo { Some(e.version()) } else { Some(was).filter(|w| r == Range::single(0, 0) && v.sheet_of_place(*w) == Some(sheet) || v.one_of_several(*w, sheet, r)) };
         if !place.is_some_and(|k| v.go_back_to(k)) {
             if v.workbook.sheets.get(sheet).is_some_and(|h| !h.hidden) && v.idx != sheet {
                 v.go_to_sheet(sheet);
@@ -752,7 +753,7 @@ impl App {
             Action::Italic => Some(Restyle::Italic(!fu.italic)),
             Action::Underline => Some(Restyle::Underline(!fu.underline)),
             Action::Strike => Some(Restyle::Strike(!fu.strike)),
-            Action::Size(d) => Some(Restyle::Size(other_size(fu.size, d))),
+            Action::Size(d) => Some(Restyle::Grow(d)),
             Action::SetSize(i) => Some(Restyle::Size(i as f32 / 10.)),
             Action::Font(f) => Some(Restyle::Font(f.into())),
             Action::Color(false, x) => Some(Restyle::Color(x)),
@@ -1342,11 +1343,8 @@ fn totals(h: &::spreadsheet::Sheet, r: Range) -> Vec<(u32, u32, Vec<Range>)> {
     with.into_iter().map(|c| (at, c, vec![Range { f0: r.f0, c0: c, f1: end, c1: c }])).collect()
 }
 
-pub(super) const SIZES: [f32; 18] = [6., 8., 9., 10., 11., 12., 14., 16., 18., 20., 22., 24., 28., 32., 36., 48., 60., 72.];
+pub(super) use ooxml::letter_sizes::{step as other_size, SIZES};
 pub(super) const FONTS: [&str; 12] = ["Calibri", "Cambria", "Arial", "Times New Roman", "Courier New", "Georgia", "Verdana", "Tahoma", "Trebuchet MS", "Garamond", "Consolas", "Comic Sans MS"];
-pub(super) fn other_size(t: f32, d: i32) -> f32 {
-    if d > 0 { SIZES.iter().copied().find(|x| *x > t + 0.01).unwrap_or(t + 8.) } else { SIZES.iter().rev().copied().find(|x| *x < t - 0.01).unwrap_or(t) }
-}
 /// Name being typed right at the end of the text.
 pub(super) fn word(t: &str) -> &str {
     let i = t.char_indices().rev().take_while(|(_, c)| c.is_alphabetic() || *c == '.').last().map_or(t.len(), |x| x.0);

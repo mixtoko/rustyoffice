@@ -660,8 +660,9 @@ impl WordView {
 
     pub fn find(&mut self, what: &str) {
         self.find_matches(what);
-        let here = self.page_at(self.y);
-        self.which = self.matches.iter().position(|h| h.0 >= here).unwrap_or(0);
+        // From the cursor on or, without one, from what is in view.
+        let here = self.sel.map(|(a, b)| a.min(b)).map_or((self.page_at(self.y), 0, 0), |a| (a.page_idx, a.txt, a.byte));
+        self.which = self.matches.iter().position(|h| h.1.first().is_some_and(|q| (h.0, q.0, q.1) >= here)).unwrap_or(0);
         self.show();
     }
     /// Searches again after a change, without moving the view.
@@ -742,13 +743,13 @@ impl WordView {
             self.select_match();
         }
     }
-    /// The result in turn is the one that is selected, if one of them is.
-    pub fn hit_selected(&mut self) {
-        let Some((a, _)) = self.ordered_sel() else { return };
+    /// The result in turn is the one that is selected, if one of them is. Whether it is so.
+    pub fn hit_selected(&mut self) -> bool {
+        let Some((a, _)) = self.ordered_sel() else { return false };
         let at = |h: &(usize, Vec<(usize, usize, usize)>)| h.0 == a.page_idx && h.1.first().is_some_and(|q| (q.0, q.1) == (a.txt, a.byte) || q.1 == 0 && q.0 == a.txt + 1);
-        if let Some(i) = self.matches.iter().position(at) {
-            self.which = i;
-        }
+        let i = self.matches.iter().position(at);
+        self.which = i.unwrap_or(self.which);
+        i.is_some()
     }
     /// The cursor goes to the result it is at, so it stays there once the search is closed.
     pub fn select_match(&mut self) {

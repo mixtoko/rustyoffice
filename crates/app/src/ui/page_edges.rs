@@ -2,6 +2,7 @@
 //! whether it is that of the section before. And the kinds of section break.
 use super::*;
 use document::edit::header_text::Pages;
+use document::edit::{Editor, TextPos};
 use document::Start;
 
 /// The section breaks that are not the usual one, with how each is called.
@@ -117,6 +118,15 @@ impl App {
         let Some(edge) = v.edge_here() else { return self.notify("Entra primero en el encabezado o en el pie, con un doble clic") };
         let Some(on) = edge.follows(v) else { return self.notify("Es la primera sección: no hay ninguna anterior") };
         let page = v.cursor_page().saturating_sub(1);
+        // The cursor stays at the same place of the text that there is now.
+        let was = v.current_selection().zip(v.editor()).and_then(|(s, e)| Some((e.story_paragraphs(edge.section, edge.footer, edge.pages).iter().position(|p| *p == s.1.p)?, s.1.i)));
+        let place = move |e: &Editor| {
+            let all = e.story_paragraphs(edge.section, edge.footer, edge.pages);
+            let (k, i) = was.unwrap_or_default();
+            let k = k.min(all.len().checked_sub(1)?);
+            let text = e.logical(all[k]);
+            Some(TextPos { p: all[k], i: text.floor_char_boundary(i as usize) as u32 })
+        };
         self.in_word(|v, f| {
             v.edit(f, |e, _| {
                 e.follow_previous(edge.section, edge.footer, edge.pages, !on)?;
@@ -124,10 +134,10 @@ impl App {
                 if e.story_start(edge.section, edge.footer, edge.pages).is_none() {
                     e.begin_edge(edge.section, edge.footer, edge.pages)?;
                 }
-                let at = e.story_start(edge.section, edge.footer, edge.pages).unwrap_or(e.start());
+                let at = place(e).unwrap_or(e.start());
                 Ok((at, at))
             })?;
-            match v.editor().and_then(|e| e.story_start(edge.section, edge.footer, edge.pages)) {
+            match v.editor().and_then(place) {
                 Some(at) => v.go_to_page_pos(page, at),
                 // The one before has none.
                 None => v.leave_story(),

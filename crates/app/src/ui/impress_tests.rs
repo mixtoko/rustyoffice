@@ -741,6 +741,8 @@ fn find_and_replace_in_all_slides() {
     assert_eq!(b.vl().extra.matches.len(), 2);
     assert!(b.vl().text.as_ref().is_some_and(|t| t.anchor != t.cur), "the result is selected");
     b.press_key(Key::F3, false, false);
+    assert_eq!((b.vl().extra.which, b.vl().current), (0, 0));
+    b.press_key(Key::F3, false, false);
     assert_eq!((b.vl().extra.which, b.vl().current), (1, 1));
     b.app.make(Action::ReplaceField);
     for c in "perro".chars() {

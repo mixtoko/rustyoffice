@@ -192,7 +192,7 @@ impl App {
             Action::Italic => Some(CharFormat::Italic(!x.italic)),
             Action::Underline => Some(CharFormat::Underline(!x.underline)),
             Action::Strike => Some(CharFormat::Strike(!x.strike)),
-            Action::Size(d) => Some(CharFormat::Size(sheet::other_size(x.size, d))),
+            Action::Size(d) => Some(CharFormat::Grow(d)),
             Action::SetSize(i) => Some(CharFormat::Size(i as f32 / 10.)),
             Action::Font(f) => Some(CharFormat::Font(f.into())),
             Action::Color(false, c) => Some(CharFormat::Color(c)),
