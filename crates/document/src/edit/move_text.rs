@@ -15,6 +15,10 @@ pub(super) struct Gap {
     first: Option<u32>,
 }
 impl Gap {
+    /// Something has been written there, and what comes next goes on with it.
+    pub(super) fn goes_on(&self) -> bool {
+        self.after && self.first.is_some()
+    }
     /// Whether it comes back before `s`, that is written there. A sign needs none, nor another space.
     pub(super) fn returns_before(&self, s: &str) -> bool {
         !self.after && s.chars().next().is_some_and(|c| !c.is_whitespace() && !closes(c))

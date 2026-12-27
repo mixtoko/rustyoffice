@@ -1404,7 +1404,8 @@ impl Editor {
         let (vf, vc) = (times(en.f0, en.f1, al, whole.0), times(en.c0, en.c1, an, whole.1));
         // It takes the place of all that the row had there.
         let used = l.sheets[i].used;
-        let plain = self.plain_source(what).filter(|_| area(&Range { f1: o.f0 + al - 1, c1: o.c0 + an - 1, ..o }).max(area(&en)) >= crate::bulk::MANY);
+        let to_merged = (al, an) == (1, 1) && l.sheets[i].merged.iter().any(|m| crate::areas::inside(*m, en));
+        let plain = self.plain_source(what).filter(|_| !to_merged && area(&Range { f1: o.f0 + al - 1, c1: o.c0 + an - 1, ..o }).max(area(&en)) >= crate::bulk::MANY);
         let cells = if plain.is_some() { Default::default() } else { what.all_cells() };
         // The empty cells with a look of their own, below what is written, go too if they fit.
         let own = match plain {
@@ -1461,8 +1462,10 @@ impl Editor {
             let notes = !values && !self.is_csv() && !what.notes.is_empty();
             let rules = if values { Default::default() } else { self.pasted_rules(l, i, what, dest, false) };
             let linked = !values && self.links_change(l, i, dest, !what.links.is_empty());
-            // One thing repeated in all of a merged cell is seen in it.
-            let mut over = if self.is_csv() { vec![] } else { Self::may_hide(&l.sheets[i], dest, (vf, vc) == (1, 1)) };
+            // One cell repeated in all of a merged one is written once in it.
+            let below = Self::below_one(&l.sheets[i], dest, (al, an));
+            v.iter_mut().filter(|x| below.contains(&(x.0, x.1))).for_each(|x| x.2 = Some(Content::empty()));
+            let mut over = if self.is_csv() { vec![] } else { Self::may_hide(&l.sheets[i], dest, (al, an) != (1, 1) || (vf, vc) == (1, 1)) };
             over.retain(|m| !brings.contains(m));
             let as_it_comes = plain.is_some() || !brings.is_empty() || notes || linked || !rules.is_empty();
             if !as_it_comes && over.is_empty() {
@@ -1623,6 +1626,11 @@ impl Editor {
     /// also those that are whole in it.
     pub(crate) fn may_hide(h: &Sheet, r: Range, inside: bool) -> Vec<Range> {
         h.merged.iter().filter(|m| crate::areas::intersect(**m, r).is_some_and(|x| (x.f1, x.c1) != (m.f0, m.c0)) && (inside || !crate::areas::inside(**m, r))).copied().collect()
+    }
+    /// Where a single cell is pasted, those that are not seen of the merged cells that are whole there.
+    pub(crate) fn below_one(h: &Sheet, r: Range, size: (u32, u32)) -> std::collections::HashSet<(u32, u32)> {
+        let all = h.merged.iter().filter(|m| size == (1, 1) && crate::areas::inside(**m, r));
+        all.flat_map(|m| (m.f0..=m.f1).flat_map(move |f| (m.c0..=m.c1).map(move |c| (f, c))).filter(move |x| *x != (m.f0, m.c0))).collect()
     }
     /// Takes apart those of them that hide something of what has been written in the range.
     pub(crate) fn unmerge_hiding(&mut self, l: &mut Workbook, i: usize, r: Range, v: &[Range]) {

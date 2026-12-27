@@ -293,11 +293,16 @@ impl App {
             s.tag = new_tag(&s, all);
         }
         self.edit_word(|e, sel| {
+            if *cite {
+                return e.paste_in_gap(sel, |e| {
+                    e.as_one(|e| {
+                        let sel = e.set_source(sel, &s)?;
+                        e.insert_citation(sel, &Citation { items: vec![(s.tag.clone(), String::new())] })
+                    })
+                });
+            }
             e.as_one(|e| {
                 let sel = e.set_source(sel, &s)?;
-                if *cite {
-                    return e.insert_citation(sel, &Citation { items: vec![(s.tag.clone(), String::new())] });
-                }
                 Ok(e.update_citations(sel)?.0)
             })
         });

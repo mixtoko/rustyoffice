@@ -558,6 +558,12 @@ impl Editor {
         self.close_step();
         Ok(s)
     }
+    /// Whether the letter after a place is in a link.
+    pub(super) fn in_link_at(&self, at: TextPos) -> bool {
+        let f = self.fonts(at.p);
+        let x = runs(&f).find(|(a, x)| at.i >= *a && at.i < a + x.len).map(|x| x.1.id);
+        x.is_some_and(|id| id != 0 && self.place(at.p).is_ok_and(|(_, _, p)| in_link(&p, id)))
+    }
     /// Whether a link is being written over, up to a place.
     pub fn is_over_link(&self, at: TextPos) -> bool {
         self.over_link.is_some_and(|l| l.0 == at)

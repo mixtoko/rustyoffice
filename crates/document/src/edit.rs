@@ -1139,6 +1139,25 @@ fn unit(p: &Elem, id: u32) -> Option<Vec<usize>> {
 fn in_link(p: &Elem, id: u32) -> bool {
     p.path(id).is_some_and(|c| (0..c.len()).any(|n| p.at_path(&c[..n]).is_some_and(|e| e.is("hyperlink"))))
 }
+/// If a comment ends right after a run of the paragraph, the place after its mark.
+fn after_comment(p: &Elem, id: u32) -> Option<usize> {
+    let from = *p.path(id)?.first()?;
+    let run = |c: &Child| matches!(c, Child::E(e) if e.is("r"));
+    if !run(p.children.get(from)?) {
+        return None;
+    }
+    let mut last = None;
+    for (k, c) in p.children.iter().enumerate().skip(from + 1) {
+        let Child::E(e) = c else { continue };
+        match e.local() {
+            "commentRangeEnd" => last = Some(k + 1),
+            "r" if last.is_some() && e.child("commentReference").is_some() => last = Some(k + 1),
+            "bookmarkEnd" | "proofErr" => {}
+            _ => break,
+        }
+    }
+    last
+}
 /// What is typed at a position goes after the link that ends there.
 fn leaves_link(p: &Elem, f: &[Font], i: u32) -> bool {
     let linked = |x: Option<(u32, Font)>| x.is_some_and(|(_, x)| x.id != 0 && in_link(p, x.id));
@@ -2819,6 +2838,13 @@ impl Editor {
         let left = runs(f).find(|(a, x)| i > *a && i <= a + x.len);
         let right = runs(f).find(|(a, x)| *a == i && x.len > 0);
         let at_edge = left.is_some_and(|(a, x)| i == a + x.len);
+        // At the end of what has a comment, typing goes after it, and not in the comment.
+        if let Some(k) = left.filter(|_| at_edge && border.is_none()).and_then(|(_, x)| after_comment(p, x.id)) {
+            let rpr = how.unwrap_or_else(|| links::format_typed(p, f, i));
+            let fresh = self.run(s, rpr.as_ref());
+            p.children.insert(k, Child::E(fresh));
+            return i;
+        }
         // At the end of a link, typing goes outside it.
         let leaves_link = at_edge && leaves_link(p, f, i);
         let special = how.is_some() || s.contains(['\t', '\n', '\u{b}', '\u{c}']);
@@ -3293,7 +3319,29 @@ impl Editor {
             self.close_step();
         }
         let mark = self.step_mark();
-        let r = self.step((s, s), !word, |e| e.delete_sel((a, b)).map(|x| (x, x)))?;
+        let over_link = d < 0 && !word && self.is_over_link(s);
+        // The typed space takes the place of the one that comes back: it is still something to undo.
+        let same = back.as_ref().filter(|_| a == b).map(|x| x.1.clone());
+        let r = self.step((s, s), !word, |e| match &same {
+            // In a link that goes on after it, it stays in it.
+            Some(_) if !over_link && e.in_link_at(other) => {
+                let f = e.fonts(s.p);
+                let (pp, i, mut x) = e.place(s.p)?;
+                e.replace_in(&mut x, &f, other.i, s.i, " ");
+                e.set_paragraph(pp, i, x);
+                Ok((other, other))
+            }
+            Some(g) => {
+                e.delete_sel((other, s))?;
+                e.reread()?;
+                e.put_gap(other, g)?;
+                Ok((other, other))
+            }
+            None => e.delete_sel((a, b)).map(|x| (x, x)),
+        })?;
+        if over_link {
+            self.goes_on_over_link(other);
+        }
         if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
             u.erased = !word;
         }
@@ -3348,6 +3396,8 @@ impl Editor {
         // The space that has come back after what is being written: a typed one takes its place.
         let back = self.gap_back(sel).filter(|_| !s.is_empty());
         let space = back.as_ref().and_then(|g| self.space_over(g, s));
+        // The one of a link: what is typed instead is in it, and so is what comes next.
+        let linked = space.is_some_and(|x| self.in_link_at(x.0));
         let over = over && gap.is_none() && back.is_none();
         if let Some((first, rest)) = self.around_floats(sel).as_deref().and_then(<[Selection]>::split_first) {
             return self.as_one(|e| {
@@ -3363,7 +3413,7 @@ impl Editor {
             self.close_step();
         }
         // A link that was chosen and is being written over goes on being it.
-        let last = Some(sel.0).filter(|at| typed && !over && gap.is_none() && !s.contains(['\n', '\t']) && self.over_link.is_some_and(|(p, fixed)| p == *at && self.done.last().is_some_and(|u| (u.opened || fixed) && u.after == sel)));
+        let last = Some(sel.0).filter(|at| typed && !over && gap.as_ref().is_none_or(|g| g.goes_on()) && !s.contains(['\n', '\t']) && self.over_link.is_some_and(|(p, fixed)| p == *at && self.done.last().is_some_and(|u| (u.opened || fixed) && u.after == sel)));
         let last = last.and_then(|at| self.logical(at.p).get(..at.i as usize)?.chars().next_back());
         let mark = self.step_mark();
         let r = self.step(sel, typed, |e| {
@@ -3383,7 +3433,7 @@ impl Editor {
                 let tracks = e.doc.track_changes;
                 let before = if tracks { anchors::empty_anchors(&x) } else { anchors::emptied_by(&x, &f, a.i, b.i) };
                 let at = match (gap.as_ref().and_then(|g| g.look_at(a.i)), last) {
-                    (Some(look), _) => e.insert_as(&mut x, &f, a.i, s, Some(look)),
+                    (Some(look), None) => e.insert_as(&mut x, &f, a.i, s, Some(look)),
                     // With its last letter, that is in it.
                     (_, Some(c)) => e.replace_in(&mut x, &f, a.i - c.len_utf8() as u32, a.i, &format!("{c}{s}")).1 + c.len_utf8() as u32,
                     _ => e.replace_in(&mut x, &f, a.i, b.i, s).1,
@@ -3434,7 +3484,7 @@ impl Editor {
                 self.first_words = u.id;
             }
         }
-        let goes_on = last.is_some() || sel.0 != sel.1 && format.is_empty() && s.chars().count() <= 2;
+        let goes_on = last.is_some() || linked || sel.0 != sel.1 && format.is_empty() && s.chars().count() <= 2;
         let ends = goes_on && self.place(r.1.p).is_ok_and(|(_, _, p)| leaves_link(&p, &self.fonts(r.1.p), r.1.i));
         self.over_link = ends.then_some((r.1, false));
         Ok(r)

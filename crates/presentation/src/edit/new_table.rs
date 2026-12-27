@@ -37,7 +37,23 @@ fn unbroken(s: &str, bold: bool, whole: bool) -> f32 {
 }
 /// How wide the columns are: as their longest texts ask, but with no word in two lines if there is room for that.
 /// If there is not, they take up to `most` of room, and it is the longest ones that are broken, as few as can be.
-fn widths(cells: &[Vec<NewCell>], cols: usize, mut room: f32, most: f32) -> Vec<f32> {
+fn widths(cells: &[Vec<NewCell>], cols: usize, room: f32, most: f32) -> Vec<f32> {
+    // In how many lines the longest text of all is.
+    let lines = |w: &[f32]| cells.iter().flat_map(|r| r.iter().zip(w)).filter(|c| c.0.span.1 <= 1).flat_map(|(c, w)| c.text.split('\n').map(move |l| line(l) / (w - MARGINS).max(1.))).fold(0., f32::max);
+    let whole = shared(cells, cols, room, most, true);
+    let tall = lines(&whole);
+    if tall <= 3. {
+        return whole;
+    }
+    // Rather than that, the figures and the dates with several words may be in two.
+    let broken = shared(cells, cols, room, most, false);
+    if lines(&broken) <= tall - 1. { broken } else { whole }
+}
+/// What a text takes in one line.
+fn line(s: &str) -> f32 {
+    s.chars().take(1000).map(ooxml::widths::exact).sum::<f32>() * LETTERS
+}
+fn shared(cells: &[Vec<NewCell>], cols: usize, mut room: f32, most: f32, whole: bool) -> Vec<f32> {
     // Those over several columns ask for nothing.
     let of = |k: usize| cells.iter().enumerate().filter_map(move |(n, r)| Some((n, r.get(k)?))).filter(|c| c.1.span.1 <= 1);
     let long: Vec<f32> = (0..cols).map(|k| of(k).flat_map(|c| c.1.text.split('\n')).map(|l| l.chars().count()).max().unwrap_or(0).clamp(5, 40) as f32 + 2.).collect();
@@ -45,12 +61,22 @@ fn widths(cells: &[Vec<NewCell>], cols: usize, mut room: f32, most: f32) -> Vec<
     let mut v: Vec<f32> = long.iter().map(|l| room * l / all).collect();
     // The first row is bold in the style of the table.
     let least = |whole: bool| -> Vec<f32> { (0..cols).map(|k| of(k).map(|(n, c)| unbroken(&c.text, c.bold || n == 0, whole)).fold(0., f32::max) + MARGINS).collect() };
-    let mut need = least(true);
+    let mut need = least(whole);
     if need.iter().sum::<f32>() > room {
         need = least(false);
         let more = need.iter().sum::<f32>().clamp(room, most.max(room));
-        v.iter_mut().for_each(|w| *w *= more / room);
-        room = more;
+        if need.iter().sum::<f32>() <= more {
+            // What some lack is taken from the room there is beside the table, before than from the others.
+            let lack: f32 = v.iter().zip(&need).map(|(w, n)| (n - w).max(0.)).sum();
+            let extra = (most - room).clamp(0., lack);
+            if lack > 0. {
+                v.iter_mut().zip(&need).for_each(|(w, n)| *w += (n - *w).max(0.) * extra / lack);
+            }
+            room += extra;
+        } else {
+            v.iter_mut().for_each(|w| *w *= more / room);
+            room = more;
+        }
     }
     if need.iter().sum::<f32>() > room {
         // The longest ones, in no more than three lines, if the others are whole with that. Those that ask for
@@ -256,6 +282,13 @@ mod tests {
         let months: Vec<_> = months.iter().map(|r| row(r)).collect();
         let w = widths(&months, 13, 768., 883.);
         assert!((w.iter().sum::<f32>() - 883.).abs() < 0.1 && w[1..].iter().all(|x| (x - w[1]).abs() < 12.), "{w:?}");
+        // An account beside many that are nearly as long as each other is in two lines, and not in six.
+        let eight = vec![row(&["Código", "Cliente", "IBAN", "Fecha", "Vence", "Importe", "IVA", "Total"]), row(&["F-2026-001", "Talleres Martínez e Hijos", "ES91 2100 0418 4502 0005 1332", "05/01/2026", "12 de marzo de 2026", "1.234,50 €", "259,25 €", "1.493,75 €"])];
+        let w = widths(&eight, 8, 768., 883.);
+        assert!(w[2] - MARGINS > unbroken("ES9121000418450", false, false) && (w.iter().sum::<f32>() - 883.).abs() < 0.1, "{w:?}");
+        // Nor in a place that is given, though the dates and the figures would be whole there.
+        let w = widths(&eight, 8, 828., 828.);
+        assert!(line(&eight[1][2].text) / (w[2] - MARGINS) < 2.9 && (w.iter().sum::<f32>() - 828.).abs() < 0.1, "{w:?}");
         // In no more room than it needs, nor out of a place that is given.
         let w = widths(&many, 8, 673., 5000.);
         assert!((0..8).all(|k| (w[k] - need(&many, k, false)).abs() < 0.1), "{w:?}");

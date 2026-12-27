@@ -125,8 +125,8 @@ struct Table {
     cell: Option<Cell>,
     quote: u8,
     float: Option<crate::html::HtmlFloat>,
-    /// Its cells have lines of their own.
-    ruled: bool,
+    /// How many of its cells have lines of their own, and how many it has.
+    ruled: (usize, usize),
     /// Its titles, and whether they go below.
     titles: Vec<(Cell, bool)>,
     /// `cell` is one of them.
@@ -547,9 +547,11 @@ impl Reader {
                         titles(false, &mut self.out);
                         let rows: Vec<Vec<Cell>> = t.rows.into_iter().filter(|r| !r.is_empty()).collect();
                         if !rows.is_empty() {
-                            let drawn = t.ruled || !says_no_lines(&t.tag);
+                            // A line under some of them is not a grid.
+                            let ruled = t.ruled.0 > 0 && t.ruled.0 * 2 >= t.ruled.1;
+                            let drawn = ruled || !says_no_lines(&t.tag);
                             // Those that a class gives to its cells, or each one its own, are not written again there.
-                            let lines = if t.ruled && says_no_lines(&t.tag) && cells_ruled(&self.css) != Some(true) { LINES.into() } else { lines_of(&t.tag) };
+                            let lines = if ruled && cells_ruled(&self.css) != Some(true) { LINES.into() } else { lines_of(&t.tag) };
                             let web = Told { drawn, columns: columns_of(&rows), lines: &lines, head: &t.head }.write();
                             self.out.push(Node::Table(rows, t.quote, t.float, Lines { drawn, other: false, web: Some(web.into()) }));
                         }
@@ -671,7 +673,7 @@ impl Reader {
                 };
                 self.item = Some(Item { list, ordered, level, number });
             }
-            "table" => self.table = Some(Table { tag: tag.into(), head: String::new(), rows: vec![], cell: None, quote: self.quote, float: crate::html::float(tag), ruled: false, titles: vec![], title: None }),
+            "table" => self.table = Some(Table { tag: tag.into(), head: String::new(), rows: vec![], cell: None, quote: self.quote, float: crate::html::float(tag), ruled: (0, 0), titles: vec![], title: None }),
             "caption" if !in_cell => {
                 let below = said.get("caption-side").map(String::from).or_else(|| self.css.said("table", "", "").get("caption-side").map(String::from)).or_else(|| attribute(tag, "align"));
                 if let Some(t) = &mut self.table {
@@ -690,7 +692,8 @@ impl Reader {
                 let align = alignment(tag, &said).unwrap_or_default();
                 let fill = said.get("background-color").and_then(css::color).or_else(|| css::color(&attribute(tag, "bgcolor")?));
                 if let Some(t) = &mut self.table {
-                    t.ruled |= said.borders().is_some_and(|b| b.iter().any(Option::is_some));
+                    t.ruled.0 += said.borders().is_some_and(|b| b.iter().any(Option::is_some)) as usize;
+                    t.ruled.1 += 1;
                     t.cell = Some(Cell { runs: vec![], header: n == "th", align, cols: span("colspan"), rows: span("rowspan"), fill });
                 }
                 self.style.run = Run::default();
@@ -727,10 +730,12 @@ impl Reader {
 /// What is said of the letters; `inside`: what is behind it is behind them.
 fn letters(s: &Said, inside: bool) -> Letters {
     let color = |k: &str| s.get(k).and_then(css::color);
-    Letters { color: color("color"), fill: if inside { color("background-color") } else { None }, font: s.get("font-family").and_then(css::family), size: s.get("font-size").and_then(css::points), light: s.bold() == Some(false) }
+    Letters { color: color("color"), fill: if inside { color("background-color") } else { None }, font: s.get("font-family").and_then(css::family), size: s.get("font-size").and_then(css::points), light: s.bold() == Some(false), ..Default::default() }
 }
 fn alignment(tag: &str, s: &Said) -> Option<Align> {
-    let v = s.get("text-align").map(String::from).or_else(|| attribute(tag, "align").map(|a| a.to_lowercase()))?;
+    // Those of Excel say `general`, that is not one of them: then what the tag says is seen.
+    let known = |v: &&str| matches!(*v, "left" | "start" | "center" | "right" | "end" | "justify");
+    let v = s.get("text-align").filter(known).map(String::from).or_else(|| attribute(tag, "align").map(|a| a.to_lowercase()))?;
     Some(match v.as_str() {
         "center" => Align::Center,
         "right" | "end" => Align::Right,
@@ -890,6 +895,11 @@ fn look(r: &Run, there: &Letters, usual: &Letters) -> String {
     }
     if l.light != there.light {
         v.push(if l.light { "font-weight:normal" } else { "font-weight:bold" }.into());
+    } else if there.bold && !r.bold {
+        v.push("font-weight:normal".into());
+    }
+    if there.italic && !r.italic {
+        v.push("font-style:normal".into());
     }
     v.join(";")
 }
@@ -1002,7 +1012,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
         // Only of what is bold by itself is it said that it is not.
         let strong = tag == "th" || tag.starts_with('h');
         let l = letters(&s, false);
-        (Letters { light: l.light && strong, ..l }, alignment("", &s).unwrap_or_default())
+        (Letters { light: l.light && strong, bold: !strong && s.bold() == Some(true), italic: s.italic() == Some(true), ..l }, alignment("", &s).unwrap_or_default())
     };
     let ruled = cells_ruled(&rules);
     // The title of a table goes in its tag if it is beside it.
@@ -1094,7 +1104,8 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
                 // The rules of the page would put them back.
                 table(&mut o, t, *float, &there, &(inside + &head), &said, match (ruled, lines.drawn) {
                     (Some(true), false) => Some("border:none"),
-                    (Some(false), true) => Some("border:.5pt solid"),
+                    // Not to a table that only had them around.
+                    (Some(false), true) if said == LINES => Some("border:.5pt solid"),
                     _ => None,
                 });
                 i += below.is_some() as usize;
