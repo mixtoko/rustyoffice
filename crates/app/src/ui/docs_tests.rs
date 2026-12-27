@@ -4,7 +4,7 @@ use super::menus::{table::ribbon as places, Kind};
 use super::ribbon::{Entry, Item, Mini};
 use super::tests::Bench;
 use super::*;
-use crate::lang::{self, set_global, Lang};
+use crate::lang::{set_global, Lang};
 
 const KINDS: [(Kind, &str, fn(&mut App)); 4] = [(Kind::Writer, "RustyWriter", App::new_document), (Kind::Calc, "RustyCalc", App::new_workbook), (Kind::Impress, "RustyImpress", App::new_presentation), (Kind::Draw, "RustyDraw", App::new_drawing)];
 
