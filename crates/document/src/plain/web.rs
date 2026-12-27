@@ -549,7 +549,7 @@ impl Reader {
                         if !rows.is_empty() {
                             let drawn = t.ruled || !says_no_lines(&t.tag);
                             // Those that a class gives to its cells, or each one its own, are not written again there.
-                            let lines = if t.ruled && says_no_lines(&t.tag) && !cells_ruled(&self.css) { LINES.into() } else { lines_of(&t.tag) };
+                            let lines = if t.ruled && says_no_lines(&t.tag) && cells_ruled(&self.css) != Some(true) { LINES.into() } else { lines_of(&t.tag) };
                             let web = Told { drawn, columns: columns_of(&rows), lines: &lines, head: &t.head }.write();
                             self.out.push(Node::Table(rows, t.quote, t.float, Lines { drawn, other: false, web: Some(web.into()) }));
                         }
@@ -977,9 +977,10 @@ fn styled(a: Align, there: Align, fill: Option<u32>, more: Option<&str>) -> Stri
     if v.is_empty() { String::new() } else { format!(" style=\"{}\"", v.join(";")) }
 }
 
-/// Whether the rules of a page say lines for its cells, whatever their class is.
-fn cells_ruled(rules: &Css) -> bool {
-    rules.said_in(["body", "table", "tr"].iter().fold(0, |a, t| rules.inside(a, t, "")), "td", "", "").borders().is_some()
+/// Whether the rules of a page say lines for its cells, whatever their class is, or that they have none, as in those
+/// of Excel.
+fn cells_ruled(rules: &Css) -> Option<bool> {
+    rules.said_in(["body", "table", "tr"].iter().fold(0, |a, t| rules.inside(a, t, "")), "td", "", "").borders().map(|b| b.iter().any(Option::is_some))
 }
 /// How many columns the first row of a table takes.
 fn columns_of(t: &[Vec<Cell>]) -> usize {
@@ -1080,7 +1081,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
                     Some(w) if w.drawn == lines.drawn => lines_of(&format!("table{}", w.lines)),
                     Some(w) if !lines.drawn => without_lines(&format!("table{}", w.lines)),
                     None if !lines.drawn => NO_LINES.into(),
-                    _ if ruled => String::new(),
+                    _ if ruled == Some(true) => String::new(),
                     _ => LINES.into(),
                 };
                 let mut head = was.map_or(String::new(), |w| if w.head.is_empty() || w.columns != columns_of(t) { String::new() } else { safe_head(w.head, known.get_or_insert_with(|| column_tags(old))).to_string() });
@@ -1091,7 +1092,11 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
                 let below = if above.is_none() { titled(i + 1, true) } else { None };
                 let inside = above.map(|p| caption(p, false)).or_else(|| below.map(|p| caption(p, true))).unwrap_or_default();
                 // The rules of the page would put them back.
-                table(&mut o, t, *float, &there, &(inside + &head), &said, (ruled && !lines.drawn).then_some("border:none"));
+                table(&mut o, t, *float, &there, &(inside + &head), &said, match (ruled, lines.drawn) {
+                    (Some(true), false) => Some("border:none"),
+                    (Some(false), true) => Some("border:.5pt solid"),
+                    _ => None,
+                });
                 i += below.is_some() as usize;
             },
             Node::Para(p) => match &p.kind {

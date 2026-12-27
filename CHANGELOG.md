@@ -90,6 +90,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - RustyWriter: a comment added right after typing, with the cursor after a space or a full stop, goes on the word before.
+- RustyWriter: what is typed after adding a comment with nothing selected no longer goes over the word that has it.
+- RustyWriter: a table of a web page of Excel, or with lines from a class, is saved with them.
 - RustyWriter: the title of a table of a web page (its caption) is no longer lost: it is a paragraph above the table, or below it, and the title again when the page is saved.
 - RustyWriter: a horizontal line of a web page keeps its thickness, its width and its colour when it is saved.
 - RustyWriter: a document with page breaks, columns or notes saved as a web page says the first time that they are not kept, and not the second; and a date in it is not left out from the second time on.

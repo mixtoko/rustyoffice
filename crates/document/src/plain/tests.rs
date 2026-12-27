@@ -593,11 +593,11 @@ fn what_is_not_bold_does_not_become_it() {
 /// The lines that a table of Excel gives to its cells with classes, that go, are said in its tag.
 #[test]
 fn lines_of_classes_are_kept() {
-    for (rule, tag) in [(".x{border:.5pt solid windowtext}", "<table border=0 cellpadding=0 cellspacing=0>"), ("", "<table border=0>")] {
+    for (rule, tag) in [(".x{border:.5pt solid windowtext}", "<table border=0 cellpadding=0 cellspacing=0>"), ("td{border:none}.x{border:.5pt solid windowtext}", "<table border=0>"), ("", "<table border=0>")] {
         let cell = if rule.is_empty() { "<td style='border:1px solid black'>" } else { "<td class=x>" };
         let h = format!("<html><head><style>{rule}</style></head>\n<body>\n{tag}<tr>{cell}a</td>{cell}b</td></tr></table>\n</body></html>\n");
         let o = html(&h);
-        assert!(o.contains("<table border=\"1\""), "{o}");
+        assert!(o.contains("<table border=\"1\"") && o.contains("<td style=\"border:.5pt solid\">a") == rule.contains("none"), "{o}");
         assert_eq!(html(&o), o);
     }
 }
