@@ -442,3 +442,16 @@ fn hostile_merged_cells() {
         let _ = e.paste_table(&mut l, 0, (0, 0), &p, true);
     }
 }
+
+/// Hundreds of thousands of rows copied in another workbook are more than 16 MB of page.
+#[test]
+fn a_long_table_arrives_whole() {
+    let n = 230_000;
+    let mut s = String::from("<table>");
+    for k in 0..n {
+        s += &format!("<tr><td sdval=\"{k}.25\" x:num=\"{k}.25\" style=\"text-align:right;\">{k},25</td></tr>");
+    }
+    assert!(s.len() > 17 << 20);
+    let p = read_html_page(&s).unwrap();
+    assert_eq!((p.rows.len(), p.cut), (n, false));
+}

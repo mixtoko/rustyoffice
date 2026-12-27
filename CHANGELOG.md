@@ -96,6 +96,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: accepting what "Fill Series…" proposes changes no cell with something in it**, be it a number, a time or a text: with two texts, the second became the first. It stops at the next one written.
 - RustyCalc: what is filled in with decimals has no tail: 9.29999999999999 is now 9.3.
 - **RustyCalc: ticking "Total row" in Table Design adds up the last column**, as its button in the ribbon does; it was left empty. Accepting the dialog no longer takes "Total" away from its row.
+- RustyCalc: hundreds of thousands of rows pasted from another workbook arrive whole. Only a part of them did, with a notice.
 - RustyCalc: the standard deviation and the sum of a column of dates are numbers in the totals row, not days of 1900.
 - RustyCalc: Find a Command knows "checkbox", "change case", "read only", "remove table" and "split first and last names", in the twelve languages.
 - **RustyDraw: the comments of a PDF stay where they are when it is saved again**, however many times. They went down a little each time; those of other programs too, and those of turned pages.

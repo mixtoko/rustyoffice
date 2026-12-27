@@ -500,7 +500,8 @@ pub struct Pasted {
     pub widths: Vec<Option<f32>>,
 }
 
-const MAX_HTML: usize = 16 << 20;
+/// As much as the clipboard gives. The cells have their own limit.
+const MAX_HTML: usize = 64 << 20;
 const MAX_SPAN: u32 = 1000;
 /// Merged cells that are kept of a page: they are looked at one by one.
 const MOST_MERGED: usize = 5_000;
@@ -782,7 +783,7 @@ pub fn read_fragment(html: &str) -> Option<(String, Vec<(usize, Piece)>)> {
     let b = html.find("<!--EndFragment-->").filter(|b| *b >= a).unwrap_or(html.len());
     let body = html.get(a..b)?;
     let lower = body.to_ascii_lowercase();
-    if body.len() > MAX_HTML / 2 || ["<table", "<td", "<th", "</td", "</t"].iter().any(|t| lower.contains(t)) {
+    if body.len() > 8 << 20 || ["<table", "<td", "<th", "</td", "</t"].iter().any(|t| lower.contains(t)) {
         return None;
     }
     let c = read_html(&format!("<table><tr><td>{EDGE}{body}{EDGE}</td></tr></table>"))?.rows.into_iter().next()?.into_iter().next()?;
