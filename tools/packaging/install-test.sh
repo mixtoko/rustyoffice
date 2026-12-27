@@ -3,7 +3,8 @@
 # test (smoke.sh) on each: first the distribution's own format (.deb, .rpm, .apk or the Arch
 # package) on a bare system, so its dependencies are proven to be enough; then the
 # portable .tar.gz with its install.sh, and the AppImage without FUSE (both need glibc, so
-# not on Alpine).
+# not on Alpine). With PREVIOUS_DIR, the package of an earlier version is installed too and
+# this one over it, with the files of a user in between.
 # Usage, on the host:  tools/packaging/install-test.sh --docker IMAGE DIST_DIR SAMPLES_DIR
 #   inside the container (as root): install-test.sh DIST_DIR SAMPLES_DIR
 #   DIST_DIR holds the packages of this machine's architecture; SAMPLES_DIR the documents
@@ -15,6 +16,7 @@ if [ "${1:-}" = --docker ]; then
   IMG=${2:?image}; DIST=$(realpath "${3:?dist dir}"); SAMPLES=$(realpath "${4:?samples dir}")
   REPO=$(cd "$HERE/../.." && pwd)
   exec docker run --rm --pull=missing -e EXPECT_VERSION="${EXPECT_VERSION:-}" \
+    ${PREVIOUS_DIR:+-e PREVIOUS_DIR=/previous -v "$(realpath "$PREVIOUS_DIR"):/previous:ro"} \
     -v "$REPO:/src:ro" -v "$DIST:/dist:ro" -v "$SAMPLES:/samples:ro" \
     "$IMG" sh -c '[ ! -e /etc/alpine-release ] || apk add -q bash; exec bash /src/tools/packaging/install-test.sh /dist /samples'
 fi
@@ -24,11 +26,12 @@ SMOKE=$HERE/smoke.sh
 step() { echo "::group::$*"; }
 end() { echo "::endgroup::"; }
 fail() { echo "INSTALL TEST FAIL: $*" >&2; exit 1; }
-# The single file matching a pattern in DIST.
+# The single file matching a pattern in DIST, or in another folder.
 one() {
+  local dir=${2:-$DIST}
   # shellcheck disable=SC2206 # the pattern is meant to glob
-  local m=("$DIST"/$1)
-  [ ${#m[@]} -eq 1 ] && [ -e "${m[0]}" ] || fail "expected one $1 in $DIST, found: ${m[*]}"
+  local m=("$dir"/$1)
+  [ ${#m[@]} -eq 1 ] && [ -e "${m[0]}" ] || fail "expected one $1 in $dir, found: ${m[*]}"
   echo "${m[0]}"
 }
 
@@ -101,17 +104,85 @@ desktop_files() {
   echo "ok 5 desktop files"
 }
 
+# The version of a package file, the one installed, and whether A is older than B for the package manager.
+file_version() {
+  case $FAMILY in
+    deb) dpkg-deb -f "$1" Version ;;
+    dnf|zypper) rpm -qp --nosignature --qf '%{VERSION}-%{RELEASE}' "$1" ;;
+    pacman) pacman -Qp "$1" | cut -d' ' -f2 ;;
+    apk) { tar -xzOf "$1" .PKGINFO 2>/dev/null || true; } | sed -n 's/^pkgver = //p' ;;
+  esac
+}
+installed_version() {
+  case $FAMILY in
+    deb) dpkg-query -W -f '${Version}' "$NAME" ;;
+    dnf|zypper) rpm -q --qf '%{VERSION}-%{RELEASE}' "$NAME" ;;
+    pacman) pacman -Q "$NAME" | cut -d' ' -f2 ;;
+    apk) apk info -v 2>/dev/null | sed -n "s/^$NAME-\([0-9]\)/\1/p" ;;
+  esac
+}
+older() {
+  case $FAMILY in
+    deb) dpkg --compare-versions "$1" lt "$2" ;;
+    dnf|zypper) [ "$(rpm --eval "%{lua:print(rpm.vercmp('$1', '$2'))}")" = -1 ] ;;
+    pacman) [ "$(vercmp "$1" "$2")" -lt 0 ] ;;
+    apk) [ "$(apk version -t "$1" "$2")" = "<" ] ;;
+  esac
+}
+# Nothing of the package is left in the system.
+nothing_left() {
+  local left
+  left=$(find /usr /etc /opt -xdev -name '*rusty*' ! -path '/usr/src/*')
+  [ -z "$left" ] || fail "removing the package left: $left"
+  echo "ok nothing left"
+}
+# The package of an earlier version, and this one over it.
+upgrade() {  # OLD_FILE NEW_FILE
+  local before now
+  before=$(file_version "$1"); now=$(file_version "$2")
+  if ! older "$before" "$now"; then
+    # A build of a release branch goes before the pre-releases that it already had.
+    case ${EXPECT_VERSION:-} in *-dev.*) echo "Not tried: $now is a development build older than $before"; return ;; esac
+    fail "for the package manager $now is not newer than $before"
+  fi
+  cp "$1" "$2" /tmp/
+  pm_install "/tmp/$(basename "$1")"
+  [ "$(installed_version)" = "$before" ] || fail "expected version $before, found $(installed_version)"
+  rustyoffice --version
+  # What a user has, which no package may touch.
+  local home=$HOME/.config/rustyoffice sums
+  mkdir -p "$home"
+  printf 'oscuro\naviso_donar=no\n' > "$home/tema"
+  printf '# RustyOffice settings\nfuente=Liberation Serif\nnombre=Ana\n' > "$home/ajustes"
+  printf 'mixtoko\n' > "$home/dictionary.txt"
+  sums=$(sha256sum "$home"/*)
+  pm_install "/tmp/$(basename "$2")"
+  [ "$(installed_version)" = "$now" ] || fail "expected version $now after the upgrade, found $(installed_version)"
+  "$SMOKE" "$SAMPLES" /tmp/smoke-upgrade rustyoffice
+  desktop_files /usr/share/applications
+  pm_remove "$NAME"
+  nothing_left
+  [ "$(sha256sum "$home"/*)" = "$sums" ] || fail "the files of the user are not as they were"
+  echo "ok from $before to $now"
+}
+
 case $FAMILY in
   deb) apt-get update -q >/dev/null ;;
   pacman) pacman -Sy --noconfirm >/dev/null ;;
 esac
 
 case $FAMILY in
-  deb) PKG=$(one "rustyoffice_*_$DEB.deb"); NAME=rustyoffice ;;
-  dnf|zypper) PKG=$(one "rustyoffice-*.$ARCH.rpm"); NAME=rustyoffice ;;
-  pacman) PKG=$(one "rustyoffice-bin-*-$ARCH.pkg.tar.zst"); NAME=rustyoffice-bin ;;
-  apk) PKG=$(one "rustyoffice-*-alpine-$ARCH.apk"); NAME=rustyoffice ;;
+  deb) FILES="rustyoffice_*_$DEB.deb"; NAME=rustyoffice ;;
+  dnf|zypper) FILES="rustyoffice-*.$ARCH.rpm"; NAME=rustyoffice ;;
+  pacman) FILES="rustyoffice-bin-*-$ARCH.pkg.tar.zst"; NAME=rustyoffice-bin ;;
+  apk) FILES="rustyoffice-*-alpine-$ARCH.apk"; NAME=rustyoffice ;;
 esac
+PKG=$(one "$FILES")
+
+step "Order of the versions"
+"$HERE/version-test.sh"
+end
+
 step "Install $(basename "$PKG")"
 cp "$PKG" /tmp/ && pm_install "/tmp/$(basename "$PKG")"
 libraries /usr/bin/rustyoffice
@@ -121,8 +192,15 @@ desktop_files /usr/share/applications
 # The component links open their component.
 "$SMOKE" "$SAMPLES" /tmp/smoke-link rustywriter >/dev/null
 pm_remove "$NAME"
-[ ! -e /usr/bin/rustyoffice ] && [ ! -e /usr/bin/rustywriter ] || fail "removing the package left the programs behind"
+nothing_left
 end
+
+if [ -n "${PREVIOUS_DIR:-}" ]; then
+  OLD=$(one "$FILES" "$PREVIOUS_DIR")
+  step "Upgrade from $(basename "$OLD")"
+  upgrade "$OLD" "$PKG"
+  end
+fi
 
 if [ "$FAMILY" = apk ]; then
   echo "INSTALL TEST OK: $PRETTY_NAME ($ARCH)"

@@ -238,11 +238,15 @@ impl App {
     pub(super) fn save_spell_settings(&self) {
         self.program.ask(windows::Ask::Settings(self.window));
         if let Some(p) = settings() {
-            let _ = p.parent().map(std::fs::create_dir_all);
             let on = |b: bool| if b { "si" } else { "no" };
             let (active, extra) = { let r = self.rev(); (r.active, r.extra) };
-            let t = format!("revisar={}\nmayusculas={}\ncon_numeros={}\nautocorreccion={}\n{}", on(active), on(extra.capitals), on(extra.numbers), on(self.spell.autocorrect), self.spell.auto.rules.write());
-            let _ = std::fs::write(p, t);
+            let mut t = format!("revisar={}\nmayusculas={}\ncon_numeros={}\nautocorreccion={}\n{}", on(active), on(extra.capitals), on(extra.numbers), on(self.spell.autocorrect), self.spell.auto.rules.write());
+            // The lines that this version does not know are of a later one, and stay for it.
+            let Ok(old) = crate::settings::kept_text(&p, 64 << 10) else { return };
+            let key = |l: &str| l.split('=').next().unwrap_or("").trim().to_string();
+            let own: Vec<String> = t.lines().map(key).collect();
+            old.lines().filter(|l| !l.trim().is_empty() && !own.contains(&key(l))).for_each(|l| t.extend([l, "\n"]));
+            let _ = crate::settings::write_atomic(&p, t.as_bytes());
         }
     }
     fn word_view(&mut self) -> Option<&mut WordView> {

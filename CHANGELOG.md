@@ -20,12 +20,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: the blank between the pages can be hidden**, with their headers and footers, to read the text straight on (View, or a double click between two pages, as in Word). It is only what is seen: the document and what is printed are the same.
 
 ### Changed
+- The packages say whether they are an alpha, a beta, a release candidate or a stable release. All of them said alpha, and the software centres of Linux took any version for a pre-release and 1.0.0-rc.1 for newer than 1.0.0.
+- Uninstalling with the Windows installer (`.exe`) leaves no empty keys of the file types in the registry.
 - **RustyWriter: a list goes on after a picture, an equation or a paragraph by typing its next number**, as in Word: `4) ` when the last item above is `3)`. Only `1)` started one.
 - RustyCalc: a conditional format that compares the value of a cell takes an empty one as a 0, as Excel and LibreOffice do: "less than 5" marks it.
 - **RustyImpress and RustyDraw: a curve goes smoothly through the points that are clicked**, as in PowerPoint. With clicks alone it was made of straight lines; dragging still gives each point its own bend.
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- **`./install.sh --uninstall` no longer deletes the recovery copies of unsaved documents nor the dictionaries installed from the program**, and says where what stays is. The packages never did.
+- **Settings, bars, automatic texts and AutoCorrect tables that cannot be read whole are not written over** with those from the factory: one wrong letter in the file of settings was enough to lose them all with the next change. A settings file that is a link stays one.
+- The AutoCorrect settings keep what a later version wrote in them, for going back and forth between two versions.
 - RustyWriter: letters that a DOCX gives the style of a paragraph no longer name in ODT a style that is not there.
 - **RustyWriter: a heading after a column or page break goes to the next column or page.** It skipped one, left empty, when what it stays with did not fit under the text before the break.
 - RustyWriter: a drawing pasted from RustyDraw or RustyImpress takes the width of its column or cell, as pictures do. It covered the columns beside it.
