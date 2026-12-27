@@ -3,7 +3,6 @@
 All notable changes to RustyOffice are listed here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change behaviour.
 
 ## [Unreleased]
-
 ### Changed
 - **RustyWriter and RustyImpress: replacing keeps the capitals of what was found**, as Word does: "house" for "home" makes "House" of "Home" and "HOUSE" of "HOME". With "Match case" or a regular expression it is written as it is.
 - **RustyCalc: the % button shows the decimals that are needed**, up to two: 0.5 is 50% and 0.125 is 12.5%, and never 13%. "12.50%" in the list still gives two.
@@ -33,9 +32,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: dotted and brick patterns are kept in an ODS, as the closest hatch in LibreOffice and exactly when opened again here.
 - RustyCalc: GETPIVOTDATA has the format of the table, and INDIRECT follows a sheet whose name changes.
 - RustyCalc: a screen reader says the name of each field of a dialog. *Code* was read as *Date*, and others as an option of the list beside them.
-- **Windows: the shortcuts with Ctrl+Alt do something.** Those of a letter that writes nothing with AltGr, which are most of them, were not heard: a comment (Ctrl+Alt+C), a footnote (Ctrl+Alt+F), a link (Ctrl+Alt+K).
 - RustyImpress and RustyDraw: in a turned shape, the red line of a word goes under it, and so does the right button on it. A link in one is clicked where it is seen, in the show and in the PDF.
-- **What is not saved is kept when the session closes.** Told to end (the session closes, the computer goes off, the terminal it was started from is closed) or left without its window server, the program ended at once and what had been written since the last recovery copy was lost. Now it leaves a copy of everything first, also of what is half written in a cell, a header or a comment, and offers it the next time.
 - **RustyCalc: Remove Duplicates with only some columns of a list selected takes whole rows away.** It took the cells of those columns alone, and what was left no longer matched the rest. The dialog says so, and it can be turned off.
 - RustyWriter: Enter at the start of a table that begins the document makes room over it; there was no way to write there.
 - **RustyCalc: shapes over the cells are drawn as they are**: what is behind a half-transparent one is seen, and so are gradients, patterns, dashes and shadows. They were of one solid colour, and an ODS lost them. Changing
@@ -47,9 +44,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress and RustyDraw: Replace Font also changes the letters of charts and notes.** They kept the old one.
 - RustyImpress: the bullet of a paragraph that begins with a link has the colour of the text, not that of the link.
 - RustyDraw: *delete slide*, as Office calls it, finds Delete Page in every language.
-- **What was not saved is offered again after a crash also in the Flatpak.** Every program in a sandbox may have the same process number, which the names of the recovery copies had: the copies of the one that ended badly were
-  not offered, and those of the next one were written over them. Two programs open at once could do the same to each other. Each start has its own names now; the copies left by earlier versions are still offered.
-- Two programs that save the same file at the same moment in different sandboxes no longer share a temporary file, nor the folder of an object that is being edited.
 - **RustyWriter: with the changes tracked, what is typed after a commented word is no longer inside the comment**, nor what is typed after a commented link.
 - **RustyWriter: a word dragged to another place with the changes tracked leaves one space**, not two, once they are accepted.
 - RustyWriter: *Replace All*, and changing a misspelled word everywhere, also reach a word with a box or a picture anchored among its letters.
@@ -78,6 +72,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress and RustyDraw: an eyedropper** (Format > Eyedropper, and in every list of colours) takes a colour of the slide for the letters, the area, the outline or a field of a dialog. The colour it would take is seen beside the mouse.
 - **RustyDraw: a page is turned with all it has** (Page > Rotate Page Right, and Left), also a page of a PDF. Tables and charts go to their new place, but stay upright.
 - **RustyDraw: Extract Pages and Split into Several PDFs** (Page menu): the pages you choose go to a PDF or to another drawing, and all of them to several PDFs, every so many pages or by groups such as 1-3, 4, 5-8. No file is written over, and hidden pages come out too if they are chosen.
+
+## [0.12.1-alpha] - 2026-12-27
+
+### Fixed
+- **What was not saved is offered again after a crash also in the Flatpak.** Every program in a sandbox may have the same process number, which the names of the recovery copies had: the copies of the one that ended badly were
+  not offered, and those of the next one were written over them. Two programs open at once could do the same to each other. Each start has its own names now; the copies left by earlier versions are still offered.
+- **What is not saved is kept when the session closes.** Told to end (the session closes, the computer goes off, the terminal it was started from is closed) or left without its window server, the program ended at once and what had been written since the last recovery copy was lost. Now it leaves a copy of everything first, also of what is half written in a cell, a header or a comment, and offers it the next time.
+- **Windows: the shortcuts with Ctrl+Alt do something.** Those of a letter that writes nothing with AltGr, which are most of them, were not heard: a comment (Ctrl+Alt+C), a footnote (Ctrl+Alt+F), a link (Ctrl+Alt+K).
+- Windows: two windows that recover the same copy at the same moment no longer have it both, and one that discards it does not delete what the other has just recovered.
+- Two programs that save the same file at the same moment in different sandboxes no longer share a temporary file, nor the folder of an object that is being edited.
 
 ## [0.12.0-alpha] - 2026-12-27
 
@@ -2887,6 +2891,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.12.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.12.1-alpha
 [0.12.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.12.0-alpha
 [0.11.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.11.0-alpha
 [0.10.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.10.0-alpha
