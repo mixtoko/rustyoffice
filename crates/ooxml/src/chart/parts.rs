@@ -5,8 +5,9 @@ use super::{data, edit, link, modern, read, write, Chart};
 use crate::parts::rels_path;
 use crate::theme::{Theme, GREYS};
 use crate::tree::{escape, Tree};
+use crate::xml::Node;
 use crate::{Error, Package, Relationship};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 /// Largest embedded workbook that is opened to change it.
@@ -27,6 +28,9 @@ pub fn book_of(q: &mut Package, part: &str) -> Option<Vec<u8>> {
 }
 /// The workbook outside the file that a chart is linked to, as its relationship says it.
 pub fn link_of(q: &mut Package, part: &str) -> Option<String> {
+    if !q.relationships(part).values().any(|r| r.external && r.kind == link::KIND) {
+        return None;
+    }
     Some(book_rel(q, part)?.1).filter(|r| r.external && r.kind == link::KIND).map(|r| r.target)
 }
 fn book_rel(q: &mut Package, part: &str) -> Option<(String, Relationship)> {
@@ -34,6 +38,36 @@ fn book_rel(q: &mut Package, part: &str) -> Option<(String, Relationship)> {
     let id = n.child("externalData").or_else(|| n.child("chartData")?.child("externalData"))?.rel("id")?.to_string();
     let r = q.relationships(part).remove(&id)?;
     Some((id, r))
+}
+
+/// A chart that is linked to a workbook. Each change goes to a new part: with the same one, it is as it was.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Linked {
+    pub part: String,
+    pub target: String,
+}
+/// Bytes of all the charts that are read together to be changed.
+pub const MOST_READ: usize = 256 << 20;
+/// What the part says, if it fits in what is `left` for all of them.
+pub fn chart_within(q: &mut Package, part: &str, theme: &Theme, left: &mut usize) -> Option<Chart> {
+    let b = q.small_part(part, *left, left)?;
+    Some(read(&Node::read(&b).ok()?, theme))
+}
+
+/// Names for many new parts, without trying again those that were taken.
+#[derive(Clone, Default)]
+pub struct Names(HashMap<String, usize>);
+impl Names {
+    pub fn free(&mut self, dir: &str, base: &str, ext: &str, taken: impl Fn(&str) -> bool) -> String {
+        let n = self.0.entry(format!("{dir}/{base}.{ext}")).or_default();
+        loop {
+            *n += 1;
+            let p = format!("{dir}/{base}{n}.{ext}");
+            if !taken(&p) {
+                return p;
+            }
+        }
+    }
 }
 
 /// Where the data of a chart is.
@@ -227,6 +261,7 @@ pub fn prune(q: &mut Package, made: &[String], live: &HashSet<String>) -> Vec<St
 /// The list of content types without those parts.
 pub fn without_types(b: &[u8], gone: &[String]) -> Result<Vec<u8>, Error> {
     let mut a = Tree::read(b)?;
-    a.root.children.retain(|h| !matches!(h, crate::tree::Child::E(e) if e.is("Override") && e.attr("PartName").is_some_and(|n| gone.iter().any(|g| g.eq_ignore_ascii_case(n.trim_start_matches('/'))))));
+    let gone: HashSet<String> = gone.iter().map(|g| g.to_ascii_lowercase()).collect();
+    a.root.children.retain(|h| !matches!(h, crate::tree::Child::E(e) if e.is("Override") && e.attr("PartName").is_some_and(|n| gone.contains(&n.trim_start_matches('/').to_ascii_lowercase()))));
     Ok(a.write())
 }

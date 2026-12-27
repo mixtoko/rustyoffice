@@ -621,7 +621,7 @@ mod tests {
         assert!(e.paste_linked_chart(0, &with("file:///a.xlsx", b"<c:chartSpace")).is_err());
         assert!(e.paste_linked_chart(0, &plain).is_err() && e.linked_charts().is_empty());
         let id = e.paste_linked_chart(0, &with("file:///a.xlsx", &xml)).unwrap()[0];
-        assert_eq!(e.linked_charts(), [(0, id, "file:///a.xlsx".to_string())]);
+        assert_eq!(e.linked_charts().into_iter().map(|l| (l.0, l.1, l.2.target)).collect::<Vec<_>>(), [(0, id, "file:///a.xlsx".to_string())]);
         let b = e.bytes().unwrap();
         testdir::package::check("linked chart", &b);
         assert!(!String::from_utf8_lossy(&b).contains("embeddings/"));

@@ -239,3 +239,33 @@ fn thousands_of_empty_shapes_are_changed_together() {
     numbers.dedup();
     assert_eq!(numbers.len(), n);
 }
+/// The slide is copied as many times for one chart as for twenty.
+#[test]
+fn many_charts() {
+    use ooxml::chart::{data, parts::Data, preset};
+    let g = preset::sample(0, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+    let book = data::book(&data::table(&g).rows).unwrap();
+    let mut f = Fonts::default();
+    let mut e = Editor::blank();
+    let ids: Vec<u32> = (0..20).map(|_| e.insert_chart(0, &g, book.clone(), &mut f).unwrap()).collect();
+    let mut new = g.clone();
+    new.title = Some("T".into());
+    let all = |n: usize| ids[..n].iter().map(|i| (0, *i, new.clone(), Data::Same)).collect::<Vec<_>>();
+    let titles = |e: &mut Editor, f: &mut Fonts| ids.iter().filter(|i| e.chart(0, **i, f).unwrap().0.title.is_some()).count();
+    let steps = e.undo_steps();
+    let mut bad = all(20);
+    bad.push((0, u32::MAX, new.clone(), Data::Same));
+    assert!(e.set_charts(bad, &mut f).is_err());
+    assert_eq!((titles(&mut e, &mut f), e.undo_steps()), (0, steps));
+    let mut cost = vec![];
+    for n in [1, 20] {
+        let c = COPIES.get();
+        e.set_charts(all(n), &mut f).unwrap();
+        cost.push(COPIES.get() - c);
+        assert_eq!((titles(&mut e, &mut f), e.undo_steps()), (n, steps + 1));
+        testdir::package::check("many charts", &e.bytes().unwrap());
+        assert!(e.undo(false));
+        assert_eq!(titles(&mut e, &mut f), 0);
+    }
+    assert_eq!(cost[0], cost[1]);
+}

@@ -1186,7 +1186,7 @@ fn linked_everywhere(b: &[u8], target: &str, xml: &[u8]) {
     let mut e = document::edit::Editor::blank();
     let s = e.start();
     if e.paste_linked_chart((s, s), xml, target, (300., 200.), None).is_ok() {
-        assert!(e.linked_charts().iter().all(|l| l.1 == target));
+        assert!(e.linked_charts().iter().all(|l| l.1.target == target));
         let b = e.bytes().expect("what was pasted is saved");
         whole("linked chart in a document", None, &b);
         if let Ok(c) = odf::text::from_docx(&b) {

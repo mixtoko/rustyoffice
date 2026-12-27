@@ -2,7 +2,7 @@
 //! the frame points to it, so undoing it is undoing the slide.
 use super::*;
 use ooxml::chart::{modern, parts, Chart};
-use ooxml::chart::parts::Data;
+use ooxml::chart::parts::{Data, Linked};
 use ooxml::theme::Theme;
 
 /// What the package had for a part, by its key.
@@ -105,9 +105,9 @@ impl Editor {
     #[allow(clippy::type_complexity)]
     fn place_chart(&mut self, old: Option<&str>, put: impl FnOnce(&mut Package, &mut dyn FnMut(&Package, &str, &str, &str) -> String) -> Result<parts::Placed, ooxml::Error>) -> R<String> {
         self.q.refresh();
-        let used = &mut self.used;
+        let (used, names) = (&mut self.used, &mut self.chart_names);
         let mut free = |_: &Package, dir: &str, base: &str, ext: &str| {
-            let n = (1..).map(|n| format!("{dir}/{base}{n}.{ext}")).find(|p| !used.contains(&key(p))).unwrap_or_default();
+            let n = names.free(dir, base, ext, |p| used.contains(&key(p)));
             used.insert(key(&n));
             n
         };
@@ -188,29 +188,100 @@ impl Editor {
         self.q.refresh();
         parts::link_of(&mut self.q, &part)
     }
-    /// All the linked charts: their slide, their shape and their workbook.
-    pub fn linked_charts(&mut self) -> Vec<(usize, u32, String)> {
-        fn frames(e: &Elem, v: &mut Vec<u32>) {
+    /// All the linked charts: their slide and their shape.
+    pub fn linked_charts(&mut self) -> Vec<(usize, u32, Linked)> {
+        fn frames(e: &Elem, v: &mut Vec<(u32, String)>) {
             for f in e.elems() {
-                if chart_elem(f).is_some() { v.push(f.id) } else { frames(f, v) }
+                match chart_elem(f) {
+                    Some(c) => v.extend(c.attr("id").map(|r| (f.id, r))),
+                    None => frames(f, v),
+                }
             }
         }
+        self.q.refresh();
         let mut all = vec![];
         for i in 0..self.state.slides.len() {
-            if !self.rels(i).is_ok_and(|r| r.values().any(|r| matches!(r.kind.as_str(), "chart" | "chartEx"))) {
+            let Ok(rels) = self.rels(i) else { continue };
+            if !rels.values().any(|r| matches!(r.kind.as_str(), "chart" | "chartEx")) {
                 continue;
             }
             let mut v = vec![];
             if let Ok(x) = self.xml(i) {
                 frames(&x.0.root, &mut v);
             }
-            all.extend(v.into_iter().filter_map(|f| Some((i, f, self.chart_link(i, f)?))).collect::<Vec<_>>());
+            for (f, id) in v {
+                let Some(r) = rels.get(&id).filter(|r| !r.external) else { continue };
+                all.extend(parts::link_of(&mut self.q, &r.target).map(|target| (i, f, Linked { part: r.target.clone(), target })));
+            }
         }
         all
     }
-    /// Several charts at once, as one step.
+    /// The charts of those parts, as `linked_charts` says them; nothing for those that do not fit in what is `left`.
+    pub fn charts_of(&mut self, v: &[(usize, u32, Linked)], left: &mut usize, f: &mut Fonts) -> Vec<Option<Chart>> {
+        self.q.refresh();
+        let mut last: Option<(usize, Theme)> = None;
+        v.iter().map(|(i, _, l)| {
+            // It is that of the slide, and they come one slide after another.
+            if last.as_ref().is_none_or(|t| t.0 != *i) {
+                last = Some((*i, self.chart_theme(*i, f).ok()?));
+            }
+            parts::chart_within(&mut self.q, &l.part, &last.as_ref()?.1, left)
+        }).collect()
+    }
+    /// Several charts at once, as one step. Each slide and its list of parts are gone over once, and not for each
+    /// chart. If one cannot be, none is.
     pub fn set_charts(&mut self, v: Vec<(usize, u32, Chart, Data)>, f: &mut Fonts) -> R<()> {
-        self.group(|e| v.into_iter().try_for_each(|(i, shape, g, data)| e.set_chart(i, shape, &g, data, f)))
+        let mut slides: Vec<(usize, Vec<(u32, Chart, Data)>)> = vec![];
+        let mut at: crate::HashMap<usize, usize> = Default::default();
+        for (i, shape, g, data) in v {
+            let k = *at.entry(i).or_insert(slides.len());
+            if k == slides.len() {
+                slides.push((i, vec![]));
+            }
+            slides[k].1.push((shape, g, data));
+        }
+        self.at_once(|e| {
+            for (i, v) in slides {
+                e.set_charts_of(i, v, f)?;
+            }
+            Ok(())
+        })
+    }
+    fn set_charts_of(&mut self, i: usize, v: Vec<(u32, Chart, Data)>, f: &mut Fonts) -> R<()> {
+        const LOST: &str = "no se encuentra el gráfico";
+        let slide = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
+        let theme = self.chart_theme(i, f)?;
+        let rels = self.rels(i)?;
+        let mut new = Vec::with_capacity(v.len());
+        for (shape, g, data) in v {
+            let old = chart_elem(self.xml(i)?.0.root.find(shape).ok_or(LOST)?).and_then(|c| rels.get(&c.attr("id")?)).filter(|r| !r.external).ok_or(LOST)?;
+            let part = self.put_chart(Some(&old.target), &g, data, &theme)?;
+            new.push((shape, g, part));
+        }
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            let mut many = ManyRels::of(&x.1, dir_of(&slide));
+            let mut gone = HashSet::new();
+            for (shape, g, part) in new {
+                let mut add = |kind: &str, target: &str| many.add(&mut x.1, dir_of(&slide), &ooxml::Relationship { kind: kind.into(), target: target.into(), external: false });
+                let rel = add(relationship(&g), &part.part);
+                let plain = part.plain.as_ref().map(|p| add("chart", p));
+                let f = x.0.root.find(shape).ok_or(LOST)?;
+                f.walk(&mut |e| gone.extend(e.attr("id").filter(|_| e.is("chart"))));
+                if g.modern.is_some() || f.is("AlternateContent") {
+                    let f = f.clone();
+                    let new = dressed(&mut x.0, &f, &g, &rel, plain.as_deref()).ok_or(LOST)?;
+                    *x.0.root.find_mut(shape).ok_or(LOST)? = new;
+                } else {
+                    let c = x.0.root.find_mut(shape).and_then(|f| f.child_mut("graphic")).and_then(|g| g.child_mut("graphicData")).and_then(|g| g.child_mut("chart"));
+                    c.ok_or(LOST)?.set_attr("r:id", &rel);
+                }
+            }
+            // A copy of a frame may still show the one before.
+            x.0.root.walk(&mut |e| if e.is("chart") { e.attr("id").map(|i| gone.remove(&i)); });
+            x.1.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Id").is_some_and(|i| gone.contains(&i))));
+            Ok(())
+        })
     }
     /// The charts a slide no longer shows stop being its own, and with that they leave the file.
     /// The same with what was inside its objects.
@@ -238,8 +309,9 @@ impl Editor {
         let mut live: HashSet<String> = slides.iter().flat_map(|p| self.q.relationships(p).into_values()).filter(|r| !r.external).map(|r| r.target.to_lowercase()).collect();
         // The rest of the file may point to them too: old drawings, to the picture of an object.
         let others: Vec<String> = self.q.names().filter_map(|n| n.replace("_rels/", "").strip_suffix(".rels").map(String::from)).collect();
+        let ours: HashSet<String> = self.charts.iter().chain(&slides).map(|c| c.trim_start_matches('/').to_ascii_lowercase()).collect();
         for p in others {
-            if !self.charts.iter().chain(&slides).any(|c| c.trim_start_matches('/').eq_ignore_ascii_case(&p)) {
+            if !ours.contains(&p.to_ascii_lowercase()) {
                 live.extend(self.q.relationships(&p).into_values().filter(|r| !r.external).map(|r| r.target.to_lowercase()));
             }
         }

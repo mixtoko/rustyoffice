@@ -2,8 +2,8 @@
 //! points to it, so undoing it is undoing the paragraph.
 use super::*;
 use ooxml::chart::{carry, link, modern, parts, Chart};
-use ooxml::chart::parts::Data;
-use std::collections::HashSet;
+use ooxml::chart::parts::{Data, Linked};
+use std::collections::{HashMap, HashSet};
 
 const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
 /// Size of a new one, in points.
@@ -142,8 +142,8 @@ impl Editor {
         let part = self.chart_parts(id)?.1;
         parts::link_of(&mut self.q, &part)
     }
-    /// All the drawings with a linked chart, and their workbooks.
-    pub fn linked_charts(&mut self) -> Vec<(u32, String)> {
+    /// All the drawings with a linked chart.
+    pub fn linked_charts(&mut self) -> Vec<(u32, Linked)> {
         self.q.refresh();
         let mut found = vec![];
         for (name, tree) in std::iter::once((&self.part, &self.tree)).chain(self.others.iter().map(|p| (&p.name, &p.tree))) {
@@ -157,13 +157,100 @@ impl Editor {
                 }
             });
         }
-        found.into_iter().filter_map(|(id, part)| Some((id, parts::link_of(&mut self.q, &part)?))).collect()
+        found.into_iter().filter_map(|(id, part)| Some((id, Linked { target: parts::link_of(&mut self.q, &part)?, part }))).collect()
     }
-    /// Several charts at once, as one step.
+    /// The charts of those parts, as `linked_charts` says them; nothing for those that do not fit in what is `left`.
+    pub fn charts_of(&mut self, v: &[(u32, Linked)], left: &mut usize) -> Vec<Option<Chart>> {
+        self.q.refresh();
+        let theme = self.theme();
+        v.iter().map(|(_, l)| parts::chart_within(&mut self.q, &l.part, &theme, left)).collect()
+    }
+    /// Several charts at once, as one step. The lists of the package and the document are gone over once, and not
+    /// for each one. If one cannot be, none is.
     pub fn set_charts(&mut self, sel: Selection, v: Vec<(u32, Chart, Data)>) -> R<Selection> {
-        self.as_one(|e| {
-            for (id, g, data) in v {
-                e.set_chart(sel, id, &g, data)?;
+        self.q.refresh();
+        let before = (self.q.changes.clone(), self.with_theme);
+        let r = self.place_charts(v).and_then(|v| self.point_charts(sel, v));
+        if r.is_err() {
+            (self.q.changes, self.with_theme) = before;
+        }
+        r
+    }
+    /// Writes them in new parts, that nobody points to yet. Returns the relationship of each one.
+    fn place_charts(&mut self, v: Vec<(u32, Chart, Data)>) -> R<Vec<(u32, Chart, String)>> {
+        let theme = self.theme();
+        let dir = self.part.rsplit_once('/').map_or("word", |d| d.0).to_string();
+        let (mut names, mut types, mut coloured) = (parts::Names::default(), vec![], false);
+        // By the part that the drawing is in: what it has, and the new ones.
+        let mut hosts: Vec<(String, ooxml::Relationships, Vec<usize>)> = vec![];
+        let mut all = Vec::with_capacity(v.len());
+        for (k, (id, g, data)) in v.into_iter().enumerate() {
+            let part = self.part_of_id(id).map_or(&self.part, |i| &self.others[i].name);
+            let h = match hosts.iter().position(|h| h.0 == *part) {
+                Some(h) => h,
+                None => {
+                    hosts.push((part.clone(), self.q.relationships(part), vec![]));
+                    hosts.len() - 1
+                }
+            };
+            let d = self.root(id).find(id).filter(|e| e.is("drawing"));
+            let old = d.and_then(chart_elem).and_then(|c| hosts[h].1.get(&c.attr("id")?)).filter(|r| !r.external).ok_or("no se encuentra el gráfico")?.target.clone();
+            // Word does not put them there.
+            if g.modern.is_some() && d.and_then(data_elem).is_some_and(|x| x.child("wgp").is_some()) {
+                return Err("ese tipo de gráfico no puede ir dentro de un grupo".into());
+            }
+            let mut free = |q: &Package, dir: &str, base: &str, ext: &str| names.free(dir, base, ext, |p| q.exists(p));
+            let new = parts::put(&mut self.q, &dir, Some(&old), &g, data, &theme, &mut free).map_err(err)?;
+            coloured = coloured || ooxml::chart::names_theme(&self.q.shared(&new.part).map_err(err)?);
+            self.charts.extend([new.part.clone(), old]);
+            types.extend(new.types);
+            hosts[h].2.push(k);
+            all.push((id, g, new.part, new.kind));
+        }
+        if coloured {
+            self.needs_theme();
+        }
+        ooxml::parts::add_types(&mut self.q, &types).map_err(err)?;
+        let mut rels = vec![String::new(); all.len()];
+        for (from, _, which) in hosts {
+            let new: Vec<(&str, &str)> = which.iter().map(|k| (&*all[*k].2, all[*k].3)).collect();
+            for (k, id) in which.iter().zip(ooxml::parts::add_relationships(&mut self.q, &from, &new).map_err(err)?) {
+                rels[*k] = id;
+            }
+        }
+        Ok(all.into_iter().zip(rels).map(|((id, g, ..), rel)| (id, g, rel)).collect())
+    }
+    fn point_charts(&mut self, sel: Selection, v: Vec<(u32, Chart, String)>) -> R<Selection> {
+        // By the closest paragraph that contains each one.
+        let mut paragraphs: Vec<(u32, Vec<(u32, Chart, String)>)> = vec![];
+        let mut at: HashMap<u32, usize> = HashMap::new();
+        for x in v {
+            let root = self.root(x.0);
+            let c = root.path(x.0).ok_or("no se encuentra el gráfico")?;
+            let p = (0..c.len()).rev().filter_map(|k| root.at_path(&c[..k])).find(|e| e.is("p")).ok_or("no se encuentra el párrafo del objeto")?.id;
+            let k = *at.entry(p).or_insert(paragraphs.len());
+            if k == paragraphs.len() {
+                paragraphs.push((p, vec![]));
+            }
+            paragraphs[k].1.push(x);
+        }
+        for (p, v) in &paragraphs {
+            // It waits for the change to be accepted.
+            let struck = self.struck_drawings(*p);
+            if v.iter().any(|x| struck.contains(&x.0)) {
+                return Err("ese objeto está eliminado".into());
+            }
+        }
+        self.step(sel, false, |e| {
+            for (p, v) in paragraphs {
+                let (pp, i, mut x) = e.place(p)?;
+                for (id, g, rel) in v {
+                    e.unrecorded |= e.doc.track_changes && super::changes::rev_of(&x, id).is_none_or(|r| !r.is("ins"));
+                    open_alternate(&mut x, id);
+                    let d = x.find_mut(id).ok_or("no se encuentra el gráfico")?;
+                    e.change_drawing(d, |e, d| point_to(&mut e.tree, d, &g, &rel).ok_or_else(|| "no se encuentra el gráfico".to_string()))?;
+                }
+                e.set_paragraph(pp, i, x);
             }
             Ok(sel)
         })
@@ -335,7 +422,7 @@ mod tests {
             const TARGET: &str = "file:///x/a%20b.xlsx";
             let s = e.paste_linked_chart(s, &xml, TARGET, (300., 200.), None).unwrap();
             let id = only(&e);
-            assert_eq!(e.linked_charts(), [(id, TARGET.to_string())]);
+            assert_eq!(e.linked_charts().into_iter().map(|l| (l.0, l.1.target)).collect::<Vec<_>>(), [(id, TARGET.to_string())]);
             let b = e.bytes().unwrap();
             testdir::package::check("linked chart", &b);
             assert!(!names(&b).iter().any(|n| n.contains("embed")), "{:?}", names(&b));
@@ -472,5 +559,36 @@ mod tests {
         e.undo(false).unwrap();
         e.undo(false).unwrap();
         assert!(names(&e.bytes().unwrap()).is_empty());
+    }
+    /// Many at once are one step, wherever they are, and if one cannot be none is and nothing of them is left.
+    #[test]
+    fn many_at_once_or_none() {
+        let (mut e, mut s) = blank();
+        let (g, book) = sample(preset::LINES);
+        for k in 0..12 {
+            s = e.insert_chart(s, &g, book.clone()).unwrap();
+            // Several in one paragraph, and others apart.
+            if k % 4 == 3 {
+                s = e.split(s).unwrap();
+            }
+        }
+        let mut ids = vec![];
+        e.tree.root.walk(&mut |x| if x.is("drawing") { ids.push(x.id) });
+        assert_eq!(ids.len(), 12);
+        let mut n = g.clone();
+        n.title = Some("Nuevo".into());
+        let titles = |e: &mut Editor| ids.iter().filter(|i| e.chart(**i).unwrap().0.title.is_some()).count();
+        let (steps, parts) = (e.done.len(), e.q.names().count());
+        let all = || ids.iter().map(|i| (*i, n.clone(), Data::Same)).collect::<Vec<_>>();
+        let mut bad = all();
+        bad.push((u32::MAX, n.clone(), Data::Same));
+        assert!(e.set_charts(s, bad).is_err());
+        assert_eq!((titles(&mut e), e.done.len(), e.q.names().count()), (0, steps, parts));
+        e.set_charts(s, all()).unwrap();
+        assert_eq!((titles(&mut e), e.done.len()), (12, steps + 1));
+        testdir::package::check("many charts", &e.bytes().unwrap());
+        assert_eq!(names(&e.bytes().unwrap()).iter().filter(|n| n.starts_with("word/charts/chart")).count(), 12);
+        e.undo(false).unwrap();
+        assert_eq!(titles(&mut e), 0);
     }
 }
