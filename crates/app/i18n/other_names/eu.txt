@@ -169,7 +169,7 @@ WriterLayout(UpdateAll)	eguneratu eremua; eguneratu eremuak
 Ribbon(Part(Paper))	orriaren tamaina; paperaren tamaina
 PageMenu	orriaren diseinua; orriaren konfigurazioa
 WriterLayout(Divide)	zatitu gelaxkak; banatu gelaxka
-Herr(SpecialChars)	aukerako marratxoa
+Herr(SpecialChars)	aukerako marratxoa; emoji; emojiak
 WriterLayout(Tool(WordCount))	hitz kopurua; zenbatu hitzak
 Lists(Menu)	maila anitzeko zerrenda
 RemoveTable	kendu taula

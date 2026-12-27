@@ -530,6 +530,7 @@ impl Editor {
             p.after = u.after;
             p.opened = false;
             p.id = u.id;
+            p.gap = u.gap;
         }
     }
 }

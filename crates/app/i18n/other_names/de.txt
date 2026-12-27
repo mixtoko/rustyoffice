@@ -169,7 +169,7 @@ WriterLayout(UpdateAll)	feld aktualisieren; felder aktualisieren; inhaltsverzeic
 Ribbon(Part(Paper))	papierformat; seitengröße; seitenformat
 PageMenu	seitenlayout; seite einrichten
 WriterLayout(Divide)	zellen teilen; zelle aufteilen
-Herr(SpecialChars)	bedingter trennstrich; geschütztes leerzeichen; weiches trennzeichen
+Herr(SpecialChars)	bedingter trennstrich; geschütztes leerzeichen; weiches trennzeichen; emoji; emojis
 WriterLayout(Tool(WordCount))	wörter zählen; wortanzahl
 Lists(Menu)	liste mit mehreren ebenen
 RemoveTable	tabelle entfernen

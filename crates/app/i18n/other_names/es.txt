@@ -131,14 +131,19 @@ ExportPdf	pasar a pdf
 Password(SaveAs)	poner contraseña; contraseña
 Habit(PasteOnly(5))	vincular celdas; pegar enlace
 =writer
-Herr(SpecialChars)	guion opcional; guion de no separación; espacio de no separación; espacio duro
+~Quitar hipervínculo	quitar enlace; eliminar enlace; quitar vínculo; eliminar hipervínculo
+Writer(TextField(2))	insertar fecha; poner la fecha
+Strike	tachar; tachar texto
+Writer(ColumnsMenu)	doble columna; dos columnas; texto en columnas
+Shared(Reading(Toggle))	modo lectura; modo de lectura
+Herr(SpecialChars)	guion opcional; guion de no separación; espacio de no separación; espacio duro; emoji; emojis; insertar emoji
 WriterLayout(HyphenOptions)	guiones; división de palabras; separación silábica
 MenuColor(true)	resaltar; resaltado; rotulador; marcador fluorescente; subrayador
 Writer(Paragraph)	sangría; sangría francesa; sangría de primera línea; espaciado; opciones de interlineado; conservar con el siguiente; control de líneas viudas
 LineSpacingMenu	doble espacio; espacio y medio; espaciado entre líneas y párrafos; espacio sencillo
 WriterLayout(Navigator)	panel de navegación; esquema del documento; mapa del documento; ir a un título; navegación
 WriterLayout(Tool(Colors))	tema; temas; conjunto de estilos; formato del documento; variantes; fuentes del tema
-WriterLayout(Contents)	índice; índice general; índice de contenidos; sumario; tabla de contenido
+WriterLayout(Contents)	índice; índice general; índice de contenidos; sumario; tabla de contenido; hacer índice
 WriterLayout(FiguresIndex)	tabla de ilustraciones; índice de figuras; índice de tablas
 WriterLayout(Reference)	referencia cruzada; insertar referencia
 WriterLayout(Citation)	bibliografía; apa; fuentes bibliográficas; insertar cita

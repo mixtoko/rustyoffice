@@ -3,6 +3,14 @@
 # `-` for what there is not. Those under `all` have to find something in the four programs, whatever it is. Checked by
 # ui/shared/palette.rs, which writes what comes out with ASKED=1.
 =es writer
+insertar fecha	Writer(TextField(2))
+tachar	Strike
+hacer índice	WriterLayout(Contents)
+doble columna	Writer(ColumnsMenu)
+modo lectura	Shared(Reading(Toggle))
+quitar hipervínculo	Writer(RemoveLink)
+quitar enlace	Writer(RemoveLink)
+duplicar	WriterLayout(Duplicate)
 pegado especial	PasteValues
 pegar especial	PasteValues
 pegar sin formato	PasteValues
@@ -139,7 +147,7 @@ cambiar idioma	Spell(LangMenu)
 hoja apaisada	Ribbon(Part(Turned))
 borrar página	-
 faltas	Spell(Check)
-emoji	-
+emoji	Herr(SpecialChars)
 raíz cuadrada	Equation
 recortar foto	WriterLayout(Crop)
 poner número a las páginas	Ribbon(Part(PageNumber(true)))
@@ -590,6 +598,11 @@ marca de agua	ExportPdf
 comprimir pdf	ExportPdf
 numerar páginas	Impress(Master(Footer))
 =en writer
+insert date	Writer(TextField(2))
+double column	Writer(ColumnsMenu)
+remove hyperlink	Writer(RemoveLink)
+emoji	Herr(SpecialChars)
+duplicate	WriterLayout(Duplicate)
 paste special	PasteValues
 clear formatting	ClearFormat
 clear direct formatting	ClearFormat

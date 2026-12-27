@@ -169,7 +169,7 @@ WriterLayout(UpdateAll)	atualizar campo; atualizar campos; atualizar índice
 Ribbon(Part(Paper))	tamanho da página; tamanho do papel
 PageMenu	layout da página; configurar página
 WriterLayout(Divide)	dividir células; quebrar célula
-Herr(SpecialChars)	hífen opcional; espaço inseparável
+Herr(SpecialChars)	hífen opcional; espaço inseparável; emoji; emojis
 WriterLayout(Tool(WordCount))	contar palavras; contagem de palavras
 Lists(Menu)	lista de vários níveis; lista multinível
 RemoveTable	remover tabela

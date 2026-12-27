@@ -169,7 +169,7 @@ WriterLayout(UpdateAll)	actualitza el camp; actualitza els camps; actualitza l'�
 Ribbon(Part(Paper))	mida de la pàgina; mida del paper
 PageMenu	disposició de pàgina; configuració de pàgina
 WriterLayout(Divide)	divideix les cel·les; parteix la cel·la
-Herr(SpecialChars)	guionet opcional; espai sense salt
+Herr(SpecialChars)	guionet opcional; espai sense salt; emoji; emojis
 WriterLayout(Tool(WordCount))	recompte de paraules; compta paraules
 Lists(Menu)	llista de diversos nivells
 RemoveTable	treu la taula

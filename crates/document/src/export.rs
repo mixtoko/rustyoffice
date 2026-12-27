@@ -372,6 +372,10 @@ fn blocks_html(v: &[Block], w: &mut Whole, o: &mut String) {
         // A numbered heading is a heading, with its number in it.
         let item = if let Block::Paragraph(p) = b { p.prop.num.zip(p.list_mark()).filter(|_| p.prop.outline.is_none()) } else { None };
         match b {
+            Block::Paragraph(p) if crate::unsaid::is_rule(p) => {
+                lists.close(0, o);
+                o.push_str("<hr>\n");
+            }
             Block::Paragraph(p) => {
                 let mut after = String::new();
                 let x = paragraph_html(p, w, &mut after);

@@ -110,6 +110,78 @@ fn a_deleted_word_leaves_one_space() {
     }
 }
 
+fn type_in(b: &mut Bench, t: &str) {
+    for c in t.chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+    b.paint();
+}
+/// What is written in the place of a word has the space that went with it, also with the clipboard and with the changes tracked.
+#[test]
+fn another_word_in_the_place_of_one() {
+    for tracked in [false, true] {
+        for how in [Action::Backspace, Action::Cut] {
+            let mut b = doc("Uno dos tres");
+            if tracked {
+                b.app.make(Action::Writer(writer::Extra::Track));
+            }
+            // Without what is struck out.
+            let seen = |b: &mut Bench| {
+                let mut t = String::new();
+                document::paragraphs(&vw(b).document().unwrap().sections[0].blocks, &mut |p| {
+                    for r in p.chunks.iter().filter(|r| r.prop.change.as_ref().is_none_or(|v| v.kind != document::RevisionKind::Deleted)) {
+                        if let document::RunContent::Text(s) = &r.content {
+                            t += s;
+                        }
+                    }
+                });
+                t
+            };
+            double_click(&mut b, "dos");
+            b.app.make(how);
+            b.paint();
+            assert_eq!(seen(&mut b), "Uno tres", "{tracked}");
+            type_in(&mut b, "X");
+            type_in(&mut b, "Y");
+            assert_eq!(seen(&mut b), "Uno XY tres", "{tracked} {how:?}");
+            b.app.make(Action::Undo);
+            assert_eq!(seen(&mut b), "Uno tres", "{tracked}");
+            b.app.make(Action::Undo);
+            assert_eq!(seen(&mut b), "Uno dos tres", "{tracked}");
+        }
+    }
+    // Pasted, too; and not after going elsewhere and coming back.
+    let mut m = Memory(Some(Offer::new("pan".into(), None)));
+    let mut b = doc("Uno dos tres");
+    double_click(&mut b, "dos");
+    b.key(Key::Delete, false);
+    b.app.paste_from(&mut m);
+    assert_eq!(text(&mut b), "Uno pan tres");
+    let mut b = doc("Uno dos tres");
+    double_click(&mut b, "dos");
+    b.key(Key::Delete, false);
+    b.key(Key::Left, false);
+    b.key(Key::Right, false);
+    type_in(&mut b, "X");
+    assert!(["UnoX tres", "Uno Xtres"].contains(&text(&mut b).as_str()), "{}", text(&mut b));
+}
+#[test]
+fn a_box_goes_once_with_its_word() {
+    let mut b = doc("hola mundo fin");
+    b.app.edit_word(|e, _| {
+        let at = TextPos { p: e.start().p, i: 7 };
+        e.insert_shape((at, at), &NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: Some((0.75, 0)), text: "caja".into(), width: 100., height: 50., x: Some(50.), y: 60. })
+    });
+    b.paint();
+    double_click(&mut b, "ndo");
+    let mut m = take(&mut b, Action::Cut);
+    b.app.paste_from(&mut m);
+    assert_eq!((text(&mut b).matches('\u{1}').count(), text(&mut b).replace('\u{1}', "")), (1, "hola mundo fin".to_string()));
+    let mut q = ooxml::Package::from_bytes(b.app.tabs[b.app.current].bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+    assert_eq!(x.matches("<wp:anchor").count(), 1, "{x}");
+}
+
 /// The words marked as wrong, with the pages as they are.
 fn wrong(b: &mut Bench) -> Vec<String> {
     let v = vw(b);

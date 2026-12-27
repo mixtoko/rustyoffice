@@ -11,6 +11,8 @@ type Kind = (Option<u8>, bool, bool, bool, bool);
 struct Look {
     /// It was opened as a page, and is saved as it was.
     page: bool,
+    /// It has been saved as a page already: its tables have the lines that it was given.
+    again: bool,
     /// By `export`, that says some more.
     export: bool,
     spaces: HashMap<Kind, (f32, f32, LineRule)>,
@@ -18,17 +20,30 @@ struct Look {
     listed: bool,
     lines: Option<Option<(f32, u32)>>,
 }
-/// Whether some format is lost when it is saved as a page; `page`: it came from one.
-pub(crate) fn by_a_page(d: &Document, page: bool) -> bool {
-    lost(d, page, false)
+/// Whether some format is lost when it is saved as a page; `again`: that already is there.
+pub(crate) fn by_a_page(d: &Document, again: bool) -> bool {
+    lost(d, d.of_page, again && !d.of_page, false)
 }
 /// The same when it is exported.
 pub(crate) fn by_an_export(d: &Document) -> bool {
-    lost(d, false, true)
+    lost(d, false, false, true)
 }
-fn lost(d: &Document, page: bool, export: bool) -> bool {
-    let mut l = Look { page, export, spaces: HashMap::new(), listed: false, lines: None };
+fn lost(d: &Document, page: bool, again: bool, export: bool) -> bool {
+    let mut l = Look { page, again, export, spaces: HashMap::new(), listed: false, lines: None };
     d.sections.iter().any(|s| s.blocks.iter().any(|b| l.block(b, false)))
+}
+/// An empty paragraph with a line under it, or over it, is the line that a page has a tag for. Thicker or with a colour,
+/// that is lost.
+pub(crate) fn is_rule(p: &Paragraph) -> bool {
+    let edge = |k: usize| p.prop.borders[k].is_some_and(|s| s.thickness > 0.);
+    p.chunks.is_empty() && p.prop.num.is_none() && p.prop.outline.is_none() && edge(0) != edge(2) && !edge(1) && !edge(3) && p.prop.background.is_none() && p.prop.frame.is_none()
+}
+fn is_usual_rule(p: &Paragraph) -> bool {
+    is_rule(p) && p.prop.borders.iter().flatten().all(|s| s.thickness < 2. && is_grey(s.color))
+}
+/// Or black.
+fn is_grey(c: u32) -> bool {
+    c.to_le_bytes()[..3].iter().all(|x| x.abs_diff(c as u8) < 8)
 }
 /// The lines of the first table, if it has them and they are the same all over: thickness and colour.
 pub(crate) fn grid(d: &Document) -> Option<(f32, u32)> {
@@ -67,6 +82,10 @@ impl Look {
     }
     fn paragraph(&mut self, p: &Paragraph, cell: bool) -> bool {
         let q = &p.prop;
+        if is_usual_rule(p) {
+            self.listed = false;
+            return false;
+        }
         // How our own styles look is not something that is lost: a page that is opened has them.
         let ours = self.page && ["SourceCode", "SourceMarkup", "HorizontalRule", "Quote", "ListParagraph"].iter().any(|s| q.style.starts_with(s));
         let item = q.num.is_some();
@@ -96,7 +115,8 @@ impl Look {
         let lines = lines(t);
         // Those of all the tables are said once.
         let known = *self.lines.get_or_insert(if self.page { Some(OURS) } else { lines.flatten() });
-        let same = |a: (f32, u32), b: (f32, u32)| (a.0 - b.0).abs() < 0.1 && a.1 == b.1;
+        // A new one has the thin lines of any table.
+        let same = |a: (f32, u32), b: (f32, u32)| (a.0 - b.0).abs() < 0.1 && a.1 == b.1 || self.page && is_thin(a);
         let other = match (lines, known) {
             (None, _) => true,
             (Some(None), k) => k.is_some(),
@@ -106,11 +126,22 @@ impl Look {
         let v = t.column_widths(400.);
         let uneven = v.iter().any(|w| (w - v[0]).abs() > 3.);
         // The exported one always has the same lines.
-        (if self.export { lines.is_none_or(|l| l.is_none()) } else { other }) || uneven || t.align != Align::Left && t.float.is_none()
+        (if self.export || self.again { lines.is_none_or(|l| l.is_none()) } else { other }) || uneven || t.align != Align::Left && t.float.is_none()
     }
     fn cell(&mut self, c: &Cell) -> bool {
         c.turn != 0 || c.vertical != Vertical::Top || c.blocks.iter().any(|b| self.block(b, true))
     }
+}
+/// As the lines that any program gives to a table.
+fn is_thin(a: (f32, u32)) -> bool {
+    a.0 <= 1. && is_grey(a.1)
+}
+pub(crate) fn has_lines(t: &Table) -> bool {
+    lines(t) != Some(None)
+}
+/// The lines of a table of a page are not those that it was opened with.
+pub(crate) fn has_other_lines(t: &Table) -> bool {
+    lines(t) != Some(Some(OURS))
 }
 fn same_lines(a: LineRule, b: LineRule) -> bool {
     match (a, b) {

@@ -280,12 +280,13 @@ impl WordView {
         self.editor().filter(|_| one)?.object_at(document::edit::TextPos { i: a.i.min(b.i), ..a })
     }
     /// The selection as blocks, to give it as HTML when another program asks for it.
-    pub fn selection_excerpt(&self) -> Option<document::edit::Excerpt> {
+    pub fn selection_excerpt(&self, cut: bool) -> Option<document::edit::Excerpt> {
         let s = self.selection().ok().filter(|s| s.0 != s.1)?;
         if self.has_ranges() {
             return Some(self.editor()?.excerpt_ranges(&[self.more_texts(), vec![s]].concat()));
         }
-        Some(self.editor()?.excerpt(s))
+        let e = self.editor()?;
+        Some(if cut { e.excerpt_to_cut(s) } else { e.excerpt(s) })
     }
     /// The document as text (`txt`) or as a web page (`html`), and what is lost; `None` for any other extension.
     pub fn export(&self, ext: &str, title: &str) -> Option<Result<(Vec<u8>, Vec<String>), String>> {

@@ -169,7 +169,7 @@ WriterLayout(UpdateAll)	mettre à jour les champs; mettre à jour le champ; mett
 Ribbon(Part(Paper))	taille de page; format du papier
 PageMenu	mise en page
 WriterLayout(Divide)	fractionner les cellules; scinder les cellules; couper la cellule
-Herr(SpecialChars)	trait d'union conditionnel; tiret conditionnel; espace insécable
+Herr(SpecialChars)	trait d'union conditionnel; tiret conditionnel; espace insécable; emoji; émojis
 WriterLayout(Tool(WordCount))	statistiques; nombre de mots; compter les mots
 Lists(Menu)	liste à plusieurs niveaux
 RemoveTable	enlever le tableau

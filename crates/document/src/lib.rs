@@ -1144,6 +1144,8 @@ pub struct Document {
     pub linked_boxes: bool,
     /// Where the cursor is when the document is opened.
     pub opening: Opening,
+    /// It was opened from a page, a Markdown or a text: it has the styles that `plain` gives them.
+    pub of_page: bool,
     /// While it is edited, the paragraph with the cursor in a turned shape, which is then seen
     /// straight; 0, none.
     pub straight: u32,

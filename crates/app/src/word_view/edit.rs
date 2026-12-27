@@ -815,12 +815,12 @@ impl WordView {
             e.styles = e.ed.style_names();
         }
     }
-    pub fn crop(&self) -> Option<Clip> {
+    pub fn crop(&self, cut: bool) -> Option<Clip> {
         let (e, s) = (self.editing.as_ref()?, self.selection().ok()?);
         if self.has_ranges() {
             return e.ed.copy_ranges(&[self.more_texts(), vec![s]].concat());
         }
-        e.ed.copy(s)
+        if cut { e.ed.copy_to_cut(s) } else { e.ed.copy(s) }
     }
     /// Replaces the current match or all of them. Returns how many.
     pub fn replace(&mut self, f: &mut Fonts, de: &str, a: &str, look: &search::Format, all: bool) -> Result<usize, String> {
@@ -1187,7 +1187,7 @@ impl WordView {
         self.sel = Some((if extend { a } else { p }, p));
         if let Some(e) = &mut self.editing {
             (e.column, e.pending) = (new_col, vec![]);
-            e.ed.close_group();
+            e.ed.cursor_left();
         }
         self.reveal_cursor();
         true
@@ -1196,7 +1196,7 @@ impl WordView {
     pub(super) fn cursor_moved(&mut self) {
         if let Some(e) = &mut self.editing {
             (e.column, e.pending, e.hollow) = (None, vec![], None);
-            e.ed.close_group();
+            e.ed.cursor_left();
         }
     }
 }

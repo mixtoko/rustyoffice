@@ -87,6 +87,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- RustyWriter: typing or pasting right after deleting or cutting a word puts back the space that went with it, so "one two three" with another word instead of "two" is no longer "onenew three". A word with its full stop has its spaces too.
+- RustyWriter: a word with a text box anchored in it is cut and pasted without a second box.
+- RustyWriter: Ctrl+Backspace after a footnote takes the word before it and not the note.
+- RustyWriter: a web page only warns of what it loses if it loses something: not for a horizontal line, a quote, code, a comment or a form, nor each time that the same file is saved.
+- RustyWriter: a web page that is saved again keeps the lines of its tables.
+- RustyWriter: in an ODT whose cover has its own page style, a new header or footer in the other pages is not on the cover, as in a DOCX.
+- RustyWriter: Find a Command knows "insert date", "double column", "read mode", "remove link", "duplicate" and other names.
 - **RustyCalc: a postcode or an account that is a text in Excel is pasted as a text**: 08001 lost its zero, and an account of 20 figures its last ones. So it is with what LibreOffice and Google Sheets say of their
   cells. A pasted number of more than 15 figures that nobody says what it is stays as a text, with all of them.
 - **RustyCalc: a column grows to show a whole number of up to 11 figures**, typed or pasted, if nobody has chosen its width: a phone number was read as 6.12E+08.

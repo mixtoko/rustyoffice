@@ -379,6 +379,32 @@ fn a_style_for_the_first_page_stays_apart() {
     assert!(masters(&doc(r##" fo:background-color="#ffeedd""##, &header("one"), &header("two"), ["5cm", "2cm"])).iter().all(|m| m.1.is_empty()));
 }
 
+/// What is written in the header of the other pages is not seen in the first one, that has a style of its own, also
+/// when both began empty or with the same.
+#[test]
+fn a_new_header_is_not_for_a_first_page_with_its_own_style() {
+    use document::edit::header_text::Pages;
+    for (first, rest) in [("", ""), ("", "<style:footer><text:p>foot</text:p></style:footer>"), ("<style:header><text:p>same</text:p></style:header>", "<style:header><text:p>same</text:p></style:header>")] {
+        let masters = format!(r#"<style:master-page style:name="First_20_Page" style:display-name="First Page" style:page-layout-name="pm1" style:next-style-name="Standard">{first}</style:master-page><style:master-page style:name="Standard" style:page-layout-name="pm1">{rest}</style:master-page>"#);
+        let autos = r#"<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Standard" style:master-page-name="First_20_Page"/>"#;
+        let b = odt("", autos, r#"<text:p text:style-name="P1">cover</text:p>"#, &masters);
+        let mut e = Editor::new(to_docx(&b).unwrap().bytes).unwrap();
+        if e.story_start(0, false, Pages::Usual).is_none() {
+            e.begin_edge(0, false, Pages::Usual).unwrap();
+        }
+        let at = e.story_start(0, false, Pages::Usual).unwrap();
+        e.write((at, at), "new", &[]).unwrap();
+        let seen = |e: &Editor| [Pages::First, Pages::Usual].map(|p| e.story_start(0, false, p).map_or(String::new(), |p| e.text_before(document::edit::TextPos { i: e.len(p.p), ..p })));
+        let was = if first.is_empty() { "" } else { "same" };
+        let want = [was.to_string(), format!("new{was}")];
+        assert_eq!(seen(&e), want);
+        let odt = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+        assert_eq!(seen(&Editor::new(to_docx(&odt).unwrap().bytes).unwrap()), want);
+        let x = part(&odt, "styles.xml");
+        assert!(x.contains("style:next-style-name=") || x.contains("header-first>"), "{x}");
+    }
+}
+
 /// Word has only a colour behind a paragraph: that of the middle, with the gradient beside it.
 #[test]
 fn the_gradient_of_a_paragraph_round_trips() {

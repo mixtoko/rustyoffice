@@ -169,7 +169,7 @@ WriterLayout(UpdateAll)	aggiorna campo; aggiorna campi; aggiorna sommario
 Ribbon(Part(Paper))	dimensioni pagina; formato carta
 PageMenu	layout di pagina; imposta pagina
 WriterLayout(Divide)	dividi celle; spezza cella
-Herr(SpecialChars)	sillabazione facoltativa; trattino facoltativo; spazio unificatore
+Herr(SpecialChars)	sillabazione facoltativa; trattino facoltativo; spazio unificatore; emoji; emoji da inserire
 WriterLayout(Tool(WordCount))	conteggio parole
 Lists(Menu)	elenco a più livelli
 RemoveTable	togli tabella

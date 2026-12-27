@@ -132,7 +132,12 @@ ExportPdf	turn into pdf
 Password(SaveAs)	set password; password
 Habit(PasteOnly(5))	paste link; link cells
 =writer
-Herr(SpecialChars)	optional hyphen; soft hyphen; nonbreaking space; non-breaking space; hard space
+~Quitar hipervínculo	remove link; delete hyperlink; unlink
+Writer(TextField(2))	insert date
+Strike	cross out; strike out
+Writer(ColumnsMenu)	double column; two columns
+Shared(Reading(Toggle))	read mode; reading mode
+Herr(SpecialChars)	optional hyphen; soft hyphen; nonbreaking space; non-breaking space; hard space; emoji; emojis
 WriterLayout(HyphenOptions)	hyphenation
 MenuColor(true)	highlight; highlighter; text highlight color
 Writer(Paragraph)	indent; hanging indent; first line indent; spacing; line spacing options; keep with next; widow control
