@@ -1207,6 +1207,24 @@ mod tests {
         assert_eq!((lang_name("sv-SE"), lang_name("ar_EG")), ("Sueco".into(), "Árabe".into()));
     }
 
+    /// What is only written to another file, without a window, is not looked at for its spelling, nor for the
+    /// gallery of styles.
+    #[test]
+    fn a_conversion_makes_nothing_for_the_window() {
+        let dir = testdir::TempDir::new("spelling-unseen");
+        let p = dir.path().join("a.txt");
+        let t = "The committee met on Tuesday to discuss the plans for the new school, and the members agreed that it would be better to wait.";
+        std::fs::write(&p, t).unwrap();
+        for unseen in [false, true] {
+            let mut b = bench();
+            b.app.unseen = unseen;
+            b.app.open(p.clone());
+            b.wait();
+            let Some(View::Word(v)) = b.app.view() else { panic!() };
+            assert_eq!((b.app.tabs[b.app.current].guess.is_none(), v.first_looks.is_empty()), (unseen, unseen));
+        }
+    }
+
     /// A text file says no language: it is checked in the one it is in, and it is not changed for that.
     #[test]
     fn the_language_of_a_text_that_does_not_say_it() {

@@ -581,6 +581,7 @@ fn converted(file: &std::path::Path, output: &std::path::Path, pdf: bool, on_scr
         let _ = tx.lock().map(|t| t.send(e));
     });
     let mut app = App::fresh(em, false);
+    app.unseen = true;
     app.open(file.into());
     // Nobody can be asked how to read a CSV that leaves doubts: it is read as it seems to be.
     app.accept_csv();

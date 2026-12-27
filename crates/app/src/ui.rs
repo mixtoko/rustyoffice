@@ -741,6 +741,8 @@ enum Drag {
 }
 
 pub struct App {
+    /// What it opens is only to write another file, without a window.
+    pub unseen: bool,
     pub tabs: Vec<Tab>,
     pub current: usize,
     fonts: Fonts,
@@ -955,7 +957,7 @@ pub fn class(p: &Path) -> Class {
 }
 
 /// `whole`: it takes the place of what is in view, and a file that is cut is not good for that.
-fn read(id: u64, path: &Path, whole: bool, sender: &EventSender, closed: &AtomicBool) -> Result<Option<Vec<String>>, String> {
+fn read(id: u64, path: &Path, (whole, unseen): (bool, bool), sender: &EventSender, closed: &AtomicBool) -> Result<Option<Vec<String>>, String> {
     let m = std::fs::metadata(path).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => "El archivo no existe.".to_string(),
         std::io::ErrorKind::PermissionDenied => "No tienes permiso para leer este archivo.".to_string(),
@@ -973,7 +975,14 @@ fn read(id: u64, path: &Path, whole: bool, sender: &EventSender, closed: &Atomic
     use crate::word_view::spelling::guessed;
     let package = || match crate::formats::package_to_show(path, (id, closed))? {
         (_, w) if whole && w.iter().any(|w| w == crate::formats::CUT) => Err("El archivo está cortado: le falta el final.".to_string()),
-        r => Ok(r),
+        (mut q, w) => {
+            q.unseen = unseen;
+            Ok((q, w))
+        }
+    };
+    // The language is for the spelling.
+    let guess = |texts: &mut dyn Iterator<Item = &str>| if !unseen {
+        sender(Event::Guess(id, guessed(texts)));
     };
     let set_fonts = |warnings: &mut Vec<String>, f: &Fonts| {
         // LibreOffice names its own symbol fonts for every bullet: another one draws them the same.
@@ -1004,7 +1013,7 @@ fn read(id: u64, path: &Path, whole: bool, sender: &EventSender, closed: &Atomic
                 f.find(&x.name, x.bold, x.italic);
             }
             set_fonts(&mut warnings, &f);
-            sender(Event::Guess(id, guessed(l.written())));
+            guess(&mut l.written());
             sender(Event::Workbook(id, l));
             Ok(Some(warnings))
         }
@@ -1012,7 +1021,7 @@ fn read(id: u64, path: &Path, whole: bool, sender: &EventSender, closed: &Atomic
             let (l, r) = ::spreadsheet::csv::open_reading(path).map_err(e)?;
             let warnings = l.warnings.clone();
             sender(Event::Reading(id, Box::new(r)));
-            sender(Event::Guess(id, guessed(l.written())));
+            guess(&mut l.written());
             sender(Event::Workbook(id, l));
             Ok(Some(warnings))
         }
@@ -1021,7 +1030,9 @@ fn read(id: u64, path: &Path, whole: bool, sender: &EventSender, closed: &Atomic
             let (mut q, conv) = package()?;
             let mut d = document::Document::from_package(&mut q).map_err(e)?;
             d.field_data.path = Some(path.to_string_lossy().into());
-            sender(Event::Guess(id, guessed(document::lang::undeclared(&d).into_iter())));
+            if !unseen {
+                guess(&mut document::lang::undeclared(&d).into_iter());
+            }
             let mut f = Fonts::default();
             let look = opening::mark(&mut d);
             let send = |mut p: Vec<Page>| {
@@ -1070,8 +1081,8 @@ fn read(id: u64, path: &Path, whole: bool, sender: &EventSender, closed: &Atomic
             let mut warnings = conv;
             warnings.append(&mut p.warnings);
             set_fonts(&mut warnings, &f);
-            let undeclared = p.pages.iter().flat_map(|g| &g.texts).filter(|t| t.source.lang == document::lang::UNSPECIFIED).map(|t| &*t.shape.text);
-            sender(Event::Guess(id, guessed(undeclared)));
+            let mut undeclared = p.pages.iter().flat_map(|g| &g.texts).filter(|t| t.source.lang == document::lang::UNSPECIFIED).map(|t| &*t.shape.text);
+            guess(&mut undeclared);
             sender(Event::Slides(id, p));
             Ok(Some(warnings))
         }
@@ -1089,6 +1100,7 @@ impl App {
     pub fn fresh(sender: EventSender, dark: bool) -> App {
         let spell = spelling::Spelling::fresh(sender.clone());
         App {
+            unseen: false,
             tabs: vec![],
             current: 0,
             fonts: Fonts::default(),
@@ -1337,10 +1349,10 @@ impl App {
     fn launch(&mut self, id: u64, path: PathBuf, closed: Arc<AtomicBool>) {
         self.signing.expect(id);
         let whole = self.tabs.iter().any(|p| p.id == id && p.reloading && !p.is_cut());
-        let em = self.sender.clone();
+        let (em, unseen) = (self.sender.clone(), self.unseen);
         let thread = move || {
             // A strange file must never bring the application down.
-            let (r, m) = crate::modify::watch(|| catch_unwind(AssertUnwindSafe(|| crate::pdf_open::stopped_by(closed.clone(), || read(id, &path, whole, &em, &closed)))));
+            let (r, m) = crate::modify::watch(|| catch_unwind(AssertUnwindSafe(|| crate::pdf_open::stopped_by(closed.clone(), || read(id, &path, (whole, unseen), &em, &closed)))));
             if matches!(r, Ok(Ok(Some(_)))) {
                 em(Event::Modify(id, m));
             }
