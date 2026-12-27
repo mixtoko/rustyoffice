@@ -854,6 +854,8 @@ impl App {
             H(Herr),
             D(&'static str, bool, Action),
             L(String, f32, Action),
+            /// The last colour, and an arrow for another: the filling or that of the letters.
+            C(bool),
             Separator,
         }
         use B::*;
@@ -871,7 +873,7 @@ impl App {
             D("curva", drawing_curve, curve_edit::curve(curve_edit::CurveCmd::Menu)),
             D("img", false, Action::Image),
             Separator,
-            I(Icon::Fill(None), Action::MenuColor(true)),
+            C(true),
             D("v", false, od(OpD::Tool(draw_cmds::DrawCmd::FillMenu))),
             D("color", false, Action::Impress(Op::OutlineMenu)),
             L("Grosor".into(), 70., od(OpD::WidthMenu)),
@@ -886,7 +888,7 @@ impl App {
             D("N", e.bold, Action::Bold),
             D("K", e.italic, Action::Italic),
             D("S", e.underline, Action::Underline),
-            I(Icon::Char(e.color), Action::MenuColor(false)),
+            C(false),
             L(e.font.clone(), 96., Action::FontsMenu),
             L(if e.size > 0. { crate::regional::decimal(format!("{}", (e.size * 10.).round() / 10.)) } else { String::new() }, 44., Action::MenuSize),
             L("Puntas".into(), 68., od(OpD::ArrowheadsMenu)),
@@ -908,6 +910,7 @@ impl App {
             .map(|b| match b {
                 Separator => 7.,
                 I(..) | A(..) | H(_) => 29.,
+                C(_) => picker::COLOR_BUTTON,
                 D("N" | "K" | "S", ..) => 27.,
                 D("v", ..) => 13.,
                 D(..) => 29.,
@@ -919,6 +922,7 @@ impl App {
             .map(|b| match b {
                 I(_, a) | L(_, _, a) => Some((*a, false)),
                 A(_, on, a) | D(_, on, a) => Some((*a, *on)),
+                C(fill) => Some((Action::MenuColor(*fill), false)),
                 H(h) => Some((od(OpD::Herr(TOOLS.iter().position(|x| x == h).unwrap_or(0) as u8)), herr == *h)),
                 Separator => None,
             })
@@ -931,6 +935,11 @@ impl App {
                 Separator => {
                     o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: height - 16., color: t.line });
                     x += 7.;
+                    continue;
+                }
+                C(fill) => {
+                    self.color_button(o, x, fill, t);
+                    x += picker::COLOR_BUTTON;
                     continue;
                 }
                 I(i, a) => {

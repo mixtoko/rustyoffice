@@ -91,9 +91,9 @@ fn row_height(x: &Choice) -> f32 {
 fn marked(x: &Choice) -> bool {
     x.text.starts_with(NO_MARK) || x.text.starts_with("✓ ")
 }
-/// Menus and boxes whose text comes from the document (style and font names): not translated.
+/// Menus and boxes whose text comes from the document (style and font names, synonyms): not translated.
 pub(super) fn is_document_cmd(a: Option<Action>) -> bool {
-    matches!(a, Some(Action::Style(_) | Action::Font(_) | Action::StylesMenu | Action::FontsMenu))
+    matches!(a, Some(Action::Style(_) | Action::Font(_) | Action::StylesMenu | Action::FontsMenu | Action::WriterLayout(super::writer_layout::Am::Synonym(_))))
 }
 /// N, K, S on the bold, italic and underline buttons: their initials in each language.
 pub(super) fn format_letter(s: &'static str, a: Action) -> &'static str {
@@ -255,6 +255,8 @@ impl App {
             L(String, f32, Action),
             /// Arrow of the button before it.
             More(Action),
+            /// The last colour, and an arrow for another: of what is behind the letters or theirs.
+            C(bool),
             Separator,
         }
         use B::*;
@@ -280,8 +282,8 @@ impl App {
             T("N", e.bold, Action::Bold),
             T("K", e.italic, Action::Italic),
             T("S", e.underline, Action::Underline),
-            I(Icon::Char(e.color), false, Action::MenuColor(false)),
-            I(Icon::Fill(e.fill), false, Action::MenuColor(true)),
+            C(false),
+            C(true),
         ]);
         if self.has_letters_menu() {
             v.push(T("x²", e.position != 0, Action::Letters(letters::Op::Menu)));
@@ -337,6 +339,7 @@ impl App {
             .iter()
             .map(|b| match b {
                 I(..) => 29.,
+                C(_) => picker::COLOR_BUTTON,
                 T(s, _, a) => (self.width(format_letter(s, *a), SIZE, false) + 14.).max(26.) + 1.,
                 L(_, w, _) => w + 2.,
                 More(_) => 14.,
@@ -348,6 +351,7 @@ impl App {
             .map(|b| match b {
                 I(_, on, a) | T(_, on, a) => Some((*a, *on)),
                 L(_, _, a) | More(a) => Some((*a, false)),
+                C(fill) => Some((Action::MenuColor(*fill), false)),
                 Separator => None,
             })
             .collect();
@@ -365,6 +369,10 @@ impl App {
                     let gray = matches!(a, Action::Undo) && !e.can.0 || matches!(a, Action::Redo) && !e.can.1;
                     self.icon(o, i, c[0] + 14., m, if gray { t.line } else { t.text }, t);
                     x += 29.;
+                }
+                C(fill) => {
+                    self.color_button(o, x, fill, t);
+                    x += picker::COLOR_BUTTON;
                 }
                 T(s, active, a) => {
                     let s = format_letter(s, a);
@@ -835,7 +843,9 @@ impl App {
         let Some(k) = self.areas.iter().position(|z| Some(z.1) == a) else { return a };
         let Some(&(c, under)) = self.areas[..k].iter().rev().find(|z| inside(z.0, x, y)) else { return a };
         // Its own button only closes it, and so does the document.
-        if (c[0], c[1] + c[3] + 1.) == opener || self.dialog.is_none() && inside(self.content, x, y) {
+        // The arrow of a button is where the whole of it ends.
+        let arrow = a == Some(picker) && matches!(under, Action::MenuColor(_)) && self.picker.is_under(c);
+        if (c[0], c[1] + c[3] + 1.) == opener || arrow || self.dialog.is_none() && inside(self.content, x, y) {
             return a;
         }
         self.menu = None;

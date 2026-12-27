@@ -165,7 +165,7 @@ const MINI_LISTS: Mini = button(ic::BULLETS, Action::ListText(false));
 const MINI_LETTERS: [Mini; 3] = [Mini::Letter(Action::Bold), Mini::Letter(Action::Italic), Mini::Letter(Action::Underline)];
 const MINI_INK: Mini = button(ic::LETTER, Action::MenuColor(false));
 const MINI_WRITER: &[Mini] = &[MINI_LETTERS[0], MINI_LETTERS[1], MINI_LETTERS[2], Mini::Gap, MINI_INK, Mini::Named(ic::MARKER, "Color de resaltado del texto", Action::MenuColor(true)), Mini::Gap, MINI_LISTS, button(ic::NUMBERS, Action::ListText(true))];
-const MINI_SLIDES: &[Mini] = &[MINI_LETTERS[0], MINI_LETTERS[1], MINI_LETTERS[2], Mini::Gap, MINI_INK, Mini::Named(ic::HIGHLIGHT, "Color de resaltado del texto", at_hand(Hand::Marks)), Mini::Gap, MINI_LISTS, button(ic::NUMBERS, Action::ListText(true))];
+const MINI_SLIDES: &[Mini] = &[MINI_LETTERS[0], MINI_LETTERS[1], MINI_LETTERS[2], Mini::Gap, MINI_INK, Mini::Named(ic::MARKER, "Color de resaltado del texto", at_hand(Hand::Marks)), Mini::Gap, MINI_LISTS, button(ic::NUMBERS, Action::ListText(true))];
 /// What is chosen is part of a cell.
 const MINI_CELL: [&[Mini]; 2] = [&[Mini::Combo(120., Action::FontsMenu), Mini::Combo(46., Action::MenuSize)], &[MINI_LETTERS[0], MINI_LETTERS[1], MINI_LETTERS[2], button(ic::STRIKE, Action::Strike), Mini::Gap, MINI_INK]];
 /// The two rows of the bar by a text chosen with the mouse.
@@ -373,7 +373,7 @@ const LETTERS_SLIDES: Set = Set {
             button(ic::SUB, letter(Le::Position(-1))),
             button(ic::SUPER, letter(Le::Position(1))),
             Mini::Gap,
-            Mini::Named(ic::HIGHLIGHT, "Color de resaltado del texto", at_hand(Hand::Marks)),
+            Mini::Named(ic::MARKER, "Color de resaltado del texto", at_hand(Hand::Marks)),
             button(ic::LETTER, Action::MenuColor(false)),
         ],
     )],
