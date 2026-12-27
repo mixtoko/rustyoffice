@@ -441,6 +441,8 @@ espejo	Impress(Drawing(Flip(true)))
 emoji	Herr(SpecialChars)
 nota al pie	-
 zoom de diapositiva	-
+marca de agua	ExportPdf
+comprimir pdf	ExportPdf
 =es draw
 insertar imagen	Image
 imagen	Image
@@ -580,6 +582,9 @@ unir celdas	Impress(Extra(Obj(Merge)))
 dividir celdas	Impress(Extra(Obj(SplitDialog)))
 color de celda	Impress(Extra(Obj(TableDialog(1))))
 bordes	Ribbon(Part(Slides(Lines)))
+marca de agua	ExportPdf
+comprimir pdf	ExportPdf
+numerar páginas	Impress(Master(Footer))
 =en writer
 paste special	PasteValues
 clear formatting	ClearFormat
@@ -812,6 +817,8 @@ delete column	Impress(Table(5))
 delete table	Impress(DeleteShapes)
 merge cells	Impress(Extra(Obj(Merge)))
 split cells	Impress(Extra(Obj(SplitDialog)))
+watermark	ExportPdf
+compress pdf	ExportPdf
 =en draw
 rectangle	Impress(Drawing(Herr(5)))
 ellipse	Impress(Drawing(Herr(6)))
@@ -872,6 +879,9 @@ delete column	Impress(Table(5))
 delete table	Impress(DeleteShapes)
 merge cells	Impress(Extra(Obj(Merge)))
 split cells	Impress(Extra(Obj(SplitDialog)))
+watermark	ExportPdf
+compress pdf	ExportPdf
+number pages	Impress(Master(Footer))
 =es all
 número de página
 ancho de columna

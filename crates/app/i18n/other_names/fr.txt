@@ -197,7 +197,7 @@ Impress(Extra(InsertMedia))	insérer une vidéo; insérer de la musique; son; fi
 Impress(Extra(Rehearse))	vérification du minutage; présentation minutée; chronomètre; chronométrer
 Impress(Master(Video))	créer une vidéo; enregistrer en vidéo; mp4
 Impress(ExportPng)	enregistrer en image; enregistrer en jpg
-Impress(Master(Footer))	numéro de diapositive; en-tête et pied de page; date et heure; numéro de page; pied de page
+Impress(Master(Footer))	numéro de diapositive; en-tête et pied de page; date et heure; numéro de page; pied de page; numéros de page; numéroter les pages
 Ribbon(Part(Slides(Anchors)))	aligner le texte; ancrage du texte
 Impress(Extra(Obj(Crop)))	rogner à la forme; rapport hauteur-largeur
 Impress(Extra(AnimationPane))	volet animation; animation personnalisée; supprimer une animation; supprimer l'animation; enlever les animations
@@ -231,7 +231,7 @@ Impress(Extra(Place(1)))	coins arrondis; arrondir les coins
 Impress(Extra(Place(2)))	!cercle; rond
 Impress(Extra(Obj(Curve(Combine(1)))))	soustraire des formes; soustraire
 Signing(ExportSigned)	signer un pdf
-ExportPdf	passer en pdf; diviser un pdf; extraire des pages
+ExportPdf	passer en pdf; diviser un pdf; extraire des pages; filigrane; compresser un pdf
 Ribbon(Part(Slides(LineSize(false))))	largeur de colonne; largeur de la colonne
 Ribbon(Part(Slides(LineSize(true))))	hauteur de ligne; hauteur de la ligne
 Impress(Extra(Obj(FitColumns)))	ajuster automatiquement les colonnes; ajustement automatique
@@ -276,7 +276,8 @@ Impress(Extra(Obj(Snap(Menu))))	grille; aligner sur la grille
 Impress(Extra(Obj(Step(true))))	avancer d'un plan
 Impress(Extra(Obj(Step(false))))	reculer d'un plan
 Impress(Extra(Obj(Deck(Pages))))	fusionner des pdf; combiner des pdf; insérer un pdf
-ExportPdf	passer en pdf; diviser un pdf; extraire des pages
+ExportPdf	passer en pdf; diviser un pdf; extraire des pages; filigrane; compresser un pdf
+Impress(Master(Footer))	numéros de page; numéroter les pages
 Signing(ExportSigned)	signer un pdf
 Impress(Extra(Obj(Curve(Combine(0)))))	fusionner les formes; réunir des formes
 Impress(Extra(Obj(Curve(Combine(1)))))	soustraire des formes; soustraire

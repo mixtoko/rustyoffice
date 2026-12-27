@@ -209,6 +209,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress: the sections of the properties panel are open as soon as a presentation is, without a click first (in files of up to 8 MB).
 - RustyImpress: undoing a change of language with the cursor in a text leaves the cursor where it was, and not the whole paragraph chosen.
 - RustyImpress: a new sheet, text or drawing put in a slide and what is first written in it are undone in one step.
+- **RustyDraw: the comments of a PDF stay where they are when it is saved again**, however many times. They went down a little each time; those of other programs too, and those of turned pages.
+- **What is typed after a link of a slide, a drawing or a shape of a spreadsheet is no longer in the link**, nor the paragraph begun with Enter at the end of it. In the middle it still is.
+- **RustyImpress: a title or a content pasted in a slide where its own is still empty fills it**, as PowerPoint does. It was put over it, and the empty one was left behind.
+- RustyImpress and RustyDraw: an object pasted where it was copied from is seen beside it the first time as well; it covered the other one exactly.
+- **RustyImpress and RustyDraw: a pasted table does not break words in two if there is room for them**, and keeps its merged cells.
+- RustyImpress and RustyDraw: a link put on a chosen object, and not on its text, begins with its address; it began with "None". One without an address, but with a text for it, is no longer closed without a word.
+- RustyImpress: the header of a new table is bold in LibreOffice too.
+- RustyImpress and RustyDraw: Find a Command finds "watermark" and "compress PDF", which are in Export to PDF, and "number pages".
 - **RustyWriter: cells copied from a spreadsheet are pasted as a table**, with their widths, borders and colours. Their texts ended up together in one line.
 - **RustyWriter: a section break leaves the header in the section where it was**, and the new one goes on with it. It went to the last section, and the first one was left without any.
   Deleting a section break no longer loses the header of the text before it.

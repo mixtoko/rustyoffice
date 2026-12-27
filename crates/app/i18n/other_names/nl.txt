@@ -197,7 +197,7 @@ Impress(Extra(InsertMedia))	video invoegen; muziek invoegen; geluid; film; muzie
 Impress(Extra(Rehearse))	tijdsinstellingen voor try-out; proefpresentatie; stopwatch; tijd meten
 Impress(Master(Video))	een video maken; opslaan als video; mp4
 Impress(ExportPng)	opslaan als afbeelding; opslaan als jpg
-Impress(Master(Footer))	dianummer; koptekst en voettekst; datum en tijd; paginanummer; voettekst
+Impress(Master(Footer))	dianummer; koptekst en voettekst; datum en tijd; paginanummer; voettekst; paginanummers; pagina's nummeren
 Ribbon(Part(Slides(Anchors)))	tekst uitlijnen; tekstverankering
 Impress(Extra(Obj(Crop)))	bijsnijden naar vorm; hoogte-breedteverhouding
 Impress(Extra(AnimationPane))	animatiedeelvenster; aangepaste animatie; animatie verwijderen; animaties verwijderen
@@ -231,7 +231,7 @@ Impress(Extra(Place(1)))	afgeronde hoeken; hoeken afronden
 Impress(Extra(Place(2)))	!cirkel
 Impress(Extra(Obj(Curve(Combine(1)))))	vormen aftrekken; aftrekken
 Signing(ExportSigned)	pdf ondertekenen
-ExportPdf	naar pdf; pdf splitsen; pagina's extraheren
+ExportPdf	naar pdf; pdf splitsen; pagina's extraheren; watermerk; pdf comprimeren
 Ribbon(Part(Slides(LineSize(false))))	kolombreedte
 Ribbon(Part(Slides(LineSize(true))))	rijhoogte
 Impress(Extra(Obj(FitColumns)))	kolommen automatisch aanpassen; autoaanpassen
@@ -276,7 +276,8 @@ Impress(Extra(Obj(Snap(Menu))))	raster; aan raster uitlijnen
 Impress(Extra(Obj(Step(true))))	naar voren halen
 Impress(Extra(Obj(Step(false))))	naar achteren sturen
 Impress(Extra(Obj(Deck(Pages))))	pdf samenvoegen; pdf combineren; pdf invoegen
-ExportPdf	naar pdf; pdf splitsen; pagina's extraheren
+ExportPdf	naar pdf; pdf splitsen; pagina's extraheren; watermerk; pdf comprimeren
+Impress(Master(Footer))	paginanummers; pagina's nummeren
 Signing(ExportSigned)	pdf ondertekenen
 Impress(Extra(Obj(Curve(Combine(0)))))	vormen samenvoegen; vormen verenigen
 Impress(Extra(Obj(Curve(Combine(1)))))	vormen aftrekken; aftrekken

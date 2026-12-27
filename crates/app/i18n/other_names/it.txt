@@ -197,7 +197,7 @@ Impress(Extra(InsertMedia))	inserire video; inserire musica; suono; filmato; agg
 Impress(Extra(Rehearse))	prova intervalli; presentazione cronometrata; cronometro; cronometrare
 Impress(Master(Video))	crea un video; salva come video; mp4
 Impress(ExportPng)	salva come immagine; salva come jpg
-Impress(Master(Footer))	numero diapositiva; intestazione e piè di pagina; data e ora; numero di pagina; piè di pagina
+Impress(Master(Footer))	numero diapositiva; intestazione e piè di pagina; data e ora; numero di pagina; piè di pagina; numeri di pagina; numerare le pagine
 Ribbon(Part(Slides(Anchors)))	allinea testo; ancoraggio del testo
 Impress(Extra(Obj(Crop)))	ritaglia in base a forma; proporzioni
 Impress(Extra(AnimationPane))	riquadro animazione; animazione personalizzata; rimuovere animazione; rimuovere le animazioni; eliminare l'animazione
@@ -231,7 +231,7 @@ Impress(Extra(Place(1)))	angoli arrotondati; arrotondare gli angoli
 Impress(Extra(Place(2)))	!cerchio
 Impress(Extra(Obj(Curve(Combine(1)))))	sottrarre forme; sottrarre
 Signing(ExportSigned)	firmare pdf
-ExportPdf	in pdf; dividere pdf; estrarre pagine
+ExportPdf	in pdf; dividere pdf; estrarre pagine; filigrana; comprimere pdf
 Ribbon(Part(Slides(LineSize(false))))	larghezza colonna; larghezza della colonna
 Ribbon(Part(Slides(LineSize(true))))	altezza riga; altezza della riga
 Impress(Extra(Obj(FitColumns)))	adatta colonne automaticamente; adattamento automatico
@@ -276,7 +276,8 @@ Impress(Extra(Obj(Snap(Menu))))	griglia; aggancia alla griglia
 Impress(Extra(Obj(Step(true))))	porta avanti
 Impress(Extra(Obj(Step(false))))	porta indietro
 Impress(Extra(Obj(Deck(Pages))))	unire pdf; combinare pdf; inserire un pdf
-ExportPdf	in pdf; dividere pdf; estrarre pagine
+ExportPdf	in pdf; dividere pdf; estrarre pagine; filigrana; comprimere pdf
+Impress(Master(Footer))	numeri di pagina; numerare le pagine
 Signing(ExportSigned)	firmare pdf
 Impress(Extra(Obj(Curve(Combine(0)))))	unire forme; fondere le forme
 Impress(Extra(Obj(Curve(Combine(1)))))	sottrarre forme; sottrarre

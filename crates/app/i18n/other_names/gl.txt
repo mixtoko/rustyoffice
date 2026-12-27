@@ -197,7 +197,7 @@ Impress(Extra(InsertMedia))	inserir vídeo; inserir música; son; película; po�
 Impress(Extra(Rehearse))	ensaiar intervalos; cronometrar; cronómetro
 Impress(Master(Video))	crear un vídeo; gardar como vídeo; mp4
 Impress(ExportPng)	gardar como imaxe; gardar como jpg
-Impress(Master(Footer))	número de diapositiva; cabeceira e pé de páxina; data e hora; número de páxina; pé de páxina
+Impress(Master(Footer))	número de diapositiva; cabeceira e pé de páxina; data e hora; número de páxina; pé de páxina; numerar páxinas
 Ribbon(Part(Slides(Anchors)))	aliñar texto; ancoraxe do texto
 Impress(Extra(Obj(Crop)))	recortar á forma; proporción da imaxe
 Impress(Extra(AnimationPane))	panel de animación; animación personalizada; quitar animación; quitar as animacións
@@ -231,7 +231,7 @@ Impress(Extra(Place(1)))	redondear as esquinas
 Impress(Extra(Place(2)))	!círculo
 Impress(Extra(Obj(Curve(Combine(1)))))	restar formas; subtraer
 Signing(ExportSigned)	asinar pdf
-ExportPdf	pasar a pdf; dividir pdf; extraer páxinas
+ExportPdf	pasar a pdf; dividir pdf; extraer páxinas; marca de auga; comprimir pdf
 Ribbon(Part(Slides(LineSize(false))))	largura da columna; largo da columna
 Ribbon(Part(Slides(LineSize(true))))	altura da fila; alto da fila
 Impress(Extra(Obj(FitColumns)))	axuste automático; axustar as columnas
@@ -276,7 +276,8 @@ Impress(Extra(Obj(Snap(Menu))))	grade; axustar á grade
 Impress(Extra(Obj(Step(true))))	traer cara a adiante
 Impress(Extra(Obj(Step(false))))	enviar cara a atrás
 Impress(Extra(Obj(Deck(Pages))))	unir pdf; combinar pdf; inserir pdf
-ExportPdf	pasar a pdf; dividir pdf; extraer páxinas
+ExportPdf	pasar a pdf; dividir pdf; extraer páxinas; marca de auga; comprimir pdf
+Impress(Master(Footer))	numerar páxinas; numeración de páxinas
 Signing(ExportSigned)	asinar pdf
 Impress(Extra(Obj(Curve(Combine(0)))))	unir formas; fusionar formas
 Impress(Extra(Obj(Curve(Combine(1)))))	restar formas; subtraer

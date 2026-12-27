@@ -197,7 +197,7 @@ Impress(Extra(InsertMedia))	wstaw wideo; wstaw muzykę; dźwięk; film; dodaj mu
 Impress(Extra(Rehearse))	próba tempa; pomiar czasu; stoper; mierzenie czasu
 Impress(Master(Video))	utwórz klip wideo; zapisz jako wideo; mp4
 Impress(ExportPng)	zapisz jako obraz; zapisz jako jpg
-Impress(Master(Footer))	numer slajdu; nagłówek i stopka; data i godzina; numer strony; stopka
+Impress(Master(Footer))	numer slajdu; nagłówek i stopka; data i godzina; numer strony; stopka; numery stron
 Ribbon(Part(Slides(Anchors)))	wyrównaj tekst; zakotwiczenie tekstu
 Impress(Extra(Obj(Crop)))	przytnij do kształtu; współczynnik proporcji
 Impress(Extra(AnimationPane))	okienko animacji; animacja niestandardowa; usuń animację; skasuj animację
@@ -231,7 +231,7 @@ Impress(Extra(Place(1)))	zaokrąglone rogi; zaokrąglij rogi
 Impress(Extra(Place(2)))	!okrąg; koło
 Impress(Extra(Obj(Curve(Combine(1)))))	odejmij kształty; odejmowanie
 Signing(ExportSigned)	podpisz pdf
-ExportPdf	do pdf; podziel pdf; wyodrębnij strony
+ExportPdf	do pdf; podziel pdf; wyodrębnij strony; znak wodny; kompresuj pdf
 Ribbon(Part(Slides(LineSize(false))))	szerokość kolumny
 Ribbon(Part(Slides(LineSize(true))))	wysokość wiersza
 Impress(Extra(Obj(FitColumns)))	autodopasowanie kolumn; autodopasowanie
@@ -276,7 +276,8 @@ Impress(Extra(Obj(Snap(Menu))))	siatka; przyciągaj do siatki
 Impress(Extra(Obj(Step(true))))	przenieś do przodu; przesuń do przodu
 Impress(Extra(Obj(Step(false))))	przenieś do tyłu; przesuń do tyłu
 Impress(Extra(Obj(Deck(Pages))))	połącz pdf; scal pdf; wstaw pdf
-ExportPdf	do pdf; podziel pdf; wyodrębnij strony
+ExportPdf	do pdf; podziel pdf; wyodrębnij strony; znak wodny; kompresuj pdf
+Impress(Master(Footer))	numery stron; numerowanie stron
 Signing(ExportSigned)	podpisz pdf
 Impress(Extra(Obj(Curve(Combine(0)))))	scal kształty; połącz kształty
 Impress(Extra(Obj(Curve(Combine(1)))))	odejmij kształty; odejmowanie
