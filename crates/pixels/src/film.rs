@@ -5,6 +5,40 @@ use crate::sprite::Sprite;
 /// From this many pixels on, a frame that is scaled or turned is drawn by several threads.
 const BIG: usize = 150_000;
 
+/// Pixels as the libraries of video want them: blue, green, red and nothing. These loops are here because the
+/// program is compiled for size, and they go through every pixel of every frame.
+pub fn to_bytes(px: &[u32], out: &mut Vec<u8>) {
+    out.resize(px.len() * 4, 0);
+    out.as_chunks_mut::<4>().0.iter_mut().zip(px).for_each(|(o, p)| *o = p.to_le_bytes());
+}
+/// The other way round, after what there is.
+pub fn from_bytes(b: &[u8], out: &mut Vec<u32>) {
+    out.extend(b.as_chunks::<4>().0.iter().map(|b| u32::from_le_bytes(*b) & 0xFF_FFFF));
+}
+/// Darker, from 0, which is black, to 256.
+pub fn darken(px: &mut [u32], light: u32) {
+    let n = light.min(256);
+    px.iter_mut().for_each(|p| *p = ((*p & 0xFF00FF) * n >> 8 & 0xFF00FF) | ((*p & 0x00FF00) * n >> 8 & 0x00FF00));
+}
+/// A picture turned clockwise, as those of a phone on its side need: the libraries of some systems give them as
+/// they are in the file. Its lines may be longer than what is seen, and begin with the last one.
+pub fn upright(from: &[u8], (w, h, row): (usize, usize, usize), flip: bool, degrees: u32, out: &mut Vec<u8>) -> Option<(u32, u32)> {
+    let long = w.checked_mul(4)?;
+    if w == 0 || h == 0 || row < long || from.len() < row.checked_mul(h - 1)?.checked_add(long)? {
+        return None;
+    }
+    let line = |y: usize| &from[if flip { h - 1 - y } else { y } * row..][..long];
+    out.clear();
+    out.reserve(long * h);
+    match degrees {
+        90 => (0..w).for_each(|x| (0..h).rev().for_each(|y| out.extend_from_slice(&line(y)[x * 4..][..4]))),
+        180 => (0..h).rev().for_each(|y| line(y).as_chunks::<4>().0.iter().rev().for_each(|p| out.extend_from_slice(p))),
+        270 => (0..w).rev().for_each(|x| (0..h).for_each(|y| out.extend_from_slice(&line(y)[x * 4..][..4]))),
+        _ => (0..h).for_each(|y| out.extend_from_slice(line(y))),
+    }
+    Some(if degrees % 180 == 90 { (h as u32, w as u32) } else { (w as u32, h as u32) })
+}
+
 /// A drawing with the hole where the frames go.
 pub struct Hole {
     /// The drawing with the last frame in it.

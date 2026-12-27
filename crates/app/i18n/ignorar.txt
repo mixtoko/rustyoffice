@@ -522,3 +522,13 @@ Object(Properties)
 no decoder for the sound
 Ribbon(Part(PageOf))
 WriterLayout(PageXOfY)
+AVAssetReader
+AVAssetReaderTrackOutput
+AVLinearPCMBitDepthKey
+AVLinearPCMIsBigEndianKey
+AVLinearPCMIsFloatKey
+AVLinearPCMIsNonInterleaved
+canAddOutput:
+no key
+setAlwaysCopiesSampleData:
+setTimeRange:

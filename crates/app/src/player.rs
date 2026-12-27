@@ -200,7 +200,7 @@ impl Said {
                 while left > 0 {
                     let part = &mut part[..left.min(1 << 18)];
                     r.read_exact(part)?;
-                    px.extend(part.as_chunks::<4>().0.iter().map(|b| u32::from_le_bytes(*b) & 0xFF_FFFF));
+                    render::film::from_bytes(part, px);
                     left -= part.len();
                 }
                 Said::Frame { w, h, at: t }
