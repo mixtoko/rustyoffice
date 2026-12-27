@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/mixtoko/rustyoffice/actions/workflows/ci.yml?query=branch%3Adevelop"><img src="https://github.com/mixtoko/rustyoffice/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI (develop)"></a>
-  <a href="https://github.com/mixtoko/rustyoffice/releases"><img src="https://img.shields.io/github/v/release/mixtoko/rustyoffice?include_prereleases&label=release" alt="Última versión, preliminares incluidas"></a>
+  <a href="https://github.com/mixtoko/rustyoffice/releases"><img src="https://img.shields.io/badge/release-v0.13.0--alpha-orange" alt="Última versión, preliminares incluidas"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-blue" alt="Licencia: MPL-2.0"></a>
   <a href="https://ko-fi.com/mixtoko"><img src="https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white" alt="Apoyar en Ko-fi"></a>
 </p>
