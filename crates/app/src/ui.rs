@@ -2983,7 +2983,7 @@ impl App {
         self.ring = None;
         self.alt_forgotten();
         if self.show.is_some() {
-            return self.show_window_click(x, y);
+            return self.show_window_click(x, y, m.ctrl);
         }
         if self.glance_ends() {
             return None;
@@ -3242,7 +3242,7 @@ impl App {
         r
     }
     fn released_at(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
-        if self.film_release() || self.ink_release() {
+        if self.film_release() || self.ink_release() || self.release_held() {
             return None;
         }
         self.chart_part_release(x, y);

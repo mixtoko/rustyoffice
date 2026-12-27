@@ -31,6 +31,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Added
 - **RustyWriter: the right button on a word offers its first synonyms**, and the way to the others.
+- RustyImpress: Ctrl with the mouse button held is the laser pointer, as in PowerPoint, on the show and on the slide of the presenter console.
 - **A small bar with the font, the size, bold, colors and lists comes up beside a text chosen with the mouse**, in RustyWriter, in slides and in a cell being written. It is faint until the mouse goes to it, leaves with the keyboard or by going away, and can be turned off in Preferences > Writing. Screen readers do not hear of it.
 - RustyCalc: the names of the workbook and of its tables are offered while a formula is typed, with the functions.
 - **RustyWriter: a click over a column of a table chooses it, and one beside a row, the row**; two clicks on the edge of a column make it as wide as its text needs. Chosen cells are painted whole, also the empty ones, and not only their text.
@@ -43,6 +44,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - RustyCalc: `IFERROR` with a function that does not exist inside gives its second value.
 - Screen readers: the fields and the lists of Format Cells are called by their names; that of the code said "Date".
+- **RustyCalc: the shapes and pictures with effects keep them in ODS**: shadows, glows and soft edges are seen in LibreOffice too, and inner shadows, reflections and bevels, which ODF does not have, go along and are there again in XLSX. Saving says so. They were lost without a word.
+- RustyWriter: a DOCX that says nothing of its margins has in ODT those that Word gives it; it began higher.
+- RustyWriter: the gallery of styles keeps its look when a document with no styles of its own is changed.
 - **RustyWriter: Delete Rows and Delete Columns take away all the chosen ones**, and not only that of the cursor, in one step to undo. Two thousand rows go in a moment.
 - **RustyCalc: Remove Duplicates with only some columns of a list selected takes whole rows away.** It took the cells of those columns alone, and what was left no longer matched the rest. The dialog says so, and it can be turned off.
 - RustyWriter: Enter at the start of a table that begins the document makes room over it; there was no way to write there.
