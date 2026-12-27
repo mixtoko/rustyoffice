@@ -110,7 +110,12 @@ impl App {
         let Some(View::Word(v)) = self.view() else { return };
         match v.editor().and_then(|e| e.protection()).map(|p| (p.allows, p.has_password())) {
             Some((a, locked)) => self.open_dialog(Box::new(Unprotect(a, locked)), if locked { vec![(KEY, String::new())] } else { vec![] }, KEY),
-            None => self.open_dialog(Box::new(Protect(0)), vec![(KEY, String::new()), (REPEAT, String::new())], ALLOWS),
+            None => {
+                // One with fields to fill in is protected for that.
+                let forms = v.document().is_some_and(|d| d.forms);
+                let kind = KINDS.iter().position(|k| forms && k.0 == Allows::Forms).unwrap_or(0);
+                self.open_dialog(Box::new(Protect(kind)), vec![(KEY, String::new()), (REPEAT, String::new())], ALLOWS)
+            }
         }
     }
 }
