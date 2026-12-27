@@ -453,17 +453,20 @@ impl Batch {
                 Command::Clip { .. } | Command::EndClip | Command::ScreenOnly(_) => {}
             }
         }
-        // Search marks the place, though not the slant.
+        // The boxes stay as they are, turned over their own centre.
         for t in &mut self.texts {
             let p = f((t.x + t.w / 2., t.y + t.h / 2.));
             if t.turn == layout::DRAWN {
                 (t.w, t.h) = ((t.w * c).abs() + (t.h * s).abs(), (t.w * s).abs() + (t.h * c).abs());
+            } else {
+                t.angle = layout::Angle::new(t.angle.degrees() + degrees);
             }
             (t.x, t.y) = (p.0 - t.w / 2., p.1 - t.h / 2.);
         }
         for e in &mut self.links {
             let p = f((e.bbox[0] + e.bbox[2] / 2., e.bbox[1] + e.bbox[3] / 2.));
             (e.bbox[0], e.bbox[1]) = (p.0 - e.bbox[2] / 2., p.1 - e.bbox[3] / 2.);
+            e.turn = (e.turn + degrees).rem_euclid(360.);
         }
     }
 }

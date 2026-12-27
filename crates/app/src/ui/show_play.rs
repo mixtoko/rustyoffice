@@ -682,7 +682,7 @@ impl App {
         }
         let (x, y) = ((x - (tw - page.width * s) / 2.) / s, (y - (th - page.height * s) / 2.) / s);
         let within = |b: &[f32; 4], x: f32, y: f32| x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
-        let l = page.links.iter().rev().find(|l| within(&l.bbox, x, y))?;
+        let l = page.links.iter().rev().find(|l| l.holds(x, y))?;
         // What has not come in yet, or has gone, cannot be clicked.
         if let Some(a) = self.show.as_ref()?.anim.as_ref().filter(|a| a.k == k) {
             let (cx, cy) = (l.bbox[0] + l.bbox[2] / 2., l.bbox[1] + l.bbox[3] / 2.);

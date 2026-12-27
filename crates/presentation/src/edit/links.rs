@@ -220,6 +220,16 @@ mod tests {
         p.links.iter().filter_map(|l| e.action_of(&l.target)).collect()
     }
     #[test]
+    fn the_link_of_a_turned_shape_is_where_it_is_seen() {
+        let mut e = Editor::blank();
+        let id = e.insert_shape(0, 0, [100., 200., 400., 100.]).unwrap();
+        e.set_click_action(0, &[id], Some(&ClickAction::Web("https://example.org/a".into()))).unwrap();
+        e.rotate_shapes(0, &[(id, [100., 200., 400., 100.], 90.)]).unwrap();
+        let p = e.draw(0, &mut Fonts::default()).unwrap().0;
+        let on = |x: f32, y: f32| p.links.iter().any(|l| l.holds(x, y));
+        assert!(on(300., 420.) && on(300., 80.) && !on(120., 250.) && !on(480., 250.));
+    }
+    #[test]
     fn clicks_on_shapes() {
         let mut e = Editor::blank();
         e.duplicate(0).unwrap();

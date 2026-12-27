@@ -37,7 +37,7 @@ impl App {
         let within = |b: &[f32; 4]| x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
         let Some(z) = zooms.into_iter().rev().find(|z| shapes.iter().any(|f| f.id == z.shape && within(&f.bbox))) else { return false };
         // In a summary, that of its own picture.
-        let b = page.links.iter().rev().map(|l| l.bbox).find(within).unwrap_or([pw / 3., ph / 3., pw / 3., ph / 3.]);
+        let b = page.links.iter().rev().find(|l| l.holds(x, y)).map_or([pw / 3., ph / 3., pw / 3., ph / 3.], |l| l.bbox);
         let spot = [b[0] / pw, b[1] / ph, b[2] / pw, b[3] / ph];
         let fired = self.show.as_ref().map(|p| p.fired.iter().filter(|f| f.0 == k).copied().collect()).unwrap_or_default();
         self.go_to_slide_shown(to);

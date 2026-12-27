@@ -452,7 +452,7 @@ redondear esquinas	Impress(Extra(Place(1)))
 espejo	Impress(Drawing(Flip(true)))
 emoji	Herr(SpecialChars)
 nota al pie	-
-zoom de diapositiva	-
+zoom de diapositiva	Impress(Extra(Obj(Deck(Zoom))))
 marca de agua	ExportPdf
 comprimir pdf	ExportPdf
 =es draw

@@ -14,6 +14,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **RustyImpress and RustyDraw: Replace Font also changes the letters of charts and notes.** They kept the old one.
 - RustyImpress: the bullet of a paragraph that begins with a link has the colour of the text, not that of the link.
+- RustyImpress and RustyDraw: in a turned shape, the red line of a word goes under it, and so does the right button on it. A link in one is clicked where it is seen, in the show and in the PDF.
 - RustyDraw: *delete slide*, as Office calls it, finds Delete Page in every language.
 
 ## [0.12.0-alpha] - 2026-12-27
