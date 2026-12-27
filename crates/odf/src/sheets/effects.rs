@@ -12,7 +12,7 @@ static SHAPE: Rule = Rule {
     order: &["a:xfrm", "a:custGeom", "a:prstGeom", "a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill", "a:ln", "a:effectLst", "a:effectDag", "a:scene3d", "a:sp3d", "a:extLst"],
     ..NONE
 };
-pub const SAID: &str = "Algunos efectos de las formas y las imágenes se guardan, pero otros programas no los enseñan: reflejos, relieves y sombras interiores.";
+pub(super) use crate::slides::KEPT_EFFECTS as SAID;
 
 /// Attributes of `style:graphic-properties` and of the element itself.
 pub fn odf(x: &Node, theme: &Theme) -> (String, String) {
