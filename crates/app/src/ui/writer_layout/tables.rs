@@ -154,6 +154,34 @@ impl App {
             _ => {}
         }
     }
+    /// Two clicks on a column edge: the column before it is as wide as its text needs.
+    pub(super) fn fit_column_at(&mut self, x: f32, y: f32) -> bool {
+        let Some(b) = self.vw_layout().and_then(|v| v.column_border(x, y)) else { return false };
+        if self.prepare_word().is_err() {
+            return false;
+        }
+        self.writer_layout.column = None;
+        let Some((widths, needed)) = self.vw_layout().and_then(|v| Some((v.table_measures(b.p)?.0, v.needed_widths(b.p)?))) else { return true };
+        let at = document::edit::TextPos { p: b.p, i: 0 };
+        self.edit_word(|e, s| {
+            e.fit_some((at, at), (b.k - 1, b.k), &widths, &needed)?;
+            Ok(s)
+        });
+        true
+    }
+    /// A click over a column or beside a row chooses it, as in the other suites.
+    pub(super) fn table_side_click(&mut self, x: f32, y: f32, m: Mods) -> bool {
+        if m != Mods::default() || self.vw_layout().is_none_or(|v| v.table_side(x, y).is_none()) {
+            return false;
+        }
+        self.in_word(|v, _| {
+            let (p, part) = v.table_side(x, y).ok_or("celda no válida")?;
+            let s = v.editor().ok_or("sin editor")?.select_cells(p, part)?;
+            v.go_to_pos(s);
+            Ok(())
+        });
+        true
+    }
     /// A press on a column edge starts dragging it. `true` if it was one.
     pub(super) fn column_click(&mut self, x: f32, y: f32) -> bool {
         let tab = self.layout_tab();

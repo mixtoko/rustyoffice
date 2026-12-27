@@ -925,7 +925,13 @@ impl App {
             return;
         }
         let empty = self.slides().is_some_and(|v| v.text.as_ref().is_some_and(|t| t.cur == t.anchor) && v.chosen_cells().is_none());
-        if empty {
+        // In the middle of a word it is for the whole of it.
+        let word = self.slides().filter(|_| empty).and_then(|v| {
+            let (t, i) = (v.text.as_ref()?, v.current);
+            let (a, b) = ::ooxml::word_ends::inside_word(&v.editor.as_mut()?.logical(i, t.body, t.cur.p), t.cur.i)?;
+            Some((BodyPos { i: a, ..t.cur }, BodyPos { i: b, ..t.cur }))
+        });
+        if empty && word.is_none() {
             if let Some(t) = self.slides().and_then(|v| v.text.as_mut()) {
                 for x in &xs {
                     t.pending.retain(|p| std::mem::discriminant(p) != std::mem::discriminant(x));
@@ -968,7 +974,7 @@ impl App {
                         _ => continue,
                     };
                     let (a, b) = match &t {
-                        Some(t) => t.range(),
+                        Some(t) => word.unwrap_or(t.range()),
                         None => (BodyPos::default(), e.text_end(i, body)),
                     };
                     let c = e.format_values(i, *id, body, a, b, &xs)?;

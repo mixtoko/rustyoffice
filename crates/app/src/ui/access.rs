@@ -720,7 +720,7 @@ impl App {
         }).collect();
         let text = plain(&inner.iter().map(|&t| notes.texts[t].s.as_str()).collect::<Vec<_>>().join(" "));
         let cells = a == Action::StylesMenu && matches!(self.view(), Some(View::Sheet(_)));
-        let marks = a == Action::MenuColor(true) && matches!(self.view(), Some(View::Word(_)));
+        let marks = matches!(a, Action::MenuColor(true) | Action::LastColor(true)) && matches!(self.view(), Some(View::Word(_)));
         let tip = plain(crate::lang::tr(if cells { "Estilo de la celda" } else if marks { "Color de resaltado del texto" } else { tooltip(a) }));
         // The tooltip says what it is; a text that is not a symbol says what it holds (the
         // font, the size, the cell in the Name Box).

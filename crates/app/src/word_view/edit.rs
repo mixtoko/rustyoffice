@@ -84,6 +84,7 @@ pub(super) mod merge;
 
 mod equation;
 mod float_table;
+mod table_side;
 mod inside;
 mod linked;
 
@@ -787,6 +788,14 @@ impl WordView {
         }
         let hollow = self.hollow().is_some();
         let Some(e) = &mut self.editing else { return Ok(()) };
+        // In the middle of a word it is for the whole of it.
+        if let Some(w) = e.ed.word_around(s.1).filter(|_| !hollow) {
+            // Without taking the view there, as it does not go with the letters to come.
+            let y = self.y;
+            let r = self.edit(f, |e, s| e.format_value(w, v).map(|_| s));
+            self.scroll_to(true, y);
+            return r;
+        }
         if e.ed.len(s.0.p) == 0 && !hollow {
             return self.edit(f, |e, s| e.format_value(s, v));
         }

@@ -5,11 +5,22 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **A format asked for with the cursor inside a word is for the whole word**, without selecting it, in RustyWriter and RustyImpress, as in Word, PowerPoint and LibreOffice. It was only for what was typed next.
+- **The colour buttons of the ribbon put the last colour at once**, which is seen in their icon: red letters and yellow behind until another is picked. The arrow beside them opens the palette.
+- **RustyCalc: an arrow ends the formula that is being typed** and goes to the next cell, as it already did with numbers and texts. After a sign or a parenthesis it still points at the cells.
+- **The search opens with the words that are selected**, or with what was looked for last; Enter goes to it.
+- **RustyWriter: the lines of a list go together, with no space between them**: plain text in a list takes the List Paragraph style, as in Word.
+- **A new document is offered to be saved, or exported as a PDF, with its first words as its name**, and a presentation with its title, instead of "Document 1".
+- RustyWriter: Backspace over whole rows, whole columns or a whole table takes them away; Delete still empties them.
+- With Microsoft Office's shortcuts, Ctrl+Shift+V in RustyCalc pastes the values at once, the menus say Ctrl+S, Ctrl+O and Ctrl+P (or those of its language) instead of those with F12, Ctrl+Shift+8 shows the formatting marks
+  and, in Spanish, Ctrl+Alt+O and Ctrl+Alt+L put a footnote and an endnote.
 - **RustyCalc: big workbooks open sooner**: a third fewer instructions for a big XLSX, and a fifth fewer for a big ODS. A big CSV no longer costs more than in 0.11.0.
 - RustyWriter: deleting a section break leaves the page numbers as the section that follows says, as in Word. They went on from the first number of the section that was gone.
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **RustyCalc: Remove Duplicates with only some columns of a list selected takes whole rows away.** It took the cells of those columns alone, and what was left no longer matched the rest. The dialog says so, and it can be turned off.
+- RustyWriter: Enter at the start of a table that begins the document makes room over it; there was no way to write there.
 - **RustyCalc: shapes over the cells are drawn as they are**: what is behind a half-transparent one is seen, and so are gradients, patterns, dashes and shadows. They were of one solid colour, and an ODS lost them. Changing
   the colour or the line of one no longer takes away the rest.
 - **RustyCalc: the total of hours written with AM and PM goes past a day**: 52:30, and not 4:30 AM. So does a sum of them with SUMPRODUCT, or inside IF or IFERROR, which said 14:00 for 38:00, and the time between two is not an hour of the day.
@@ -30,6 +41,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: automatic hyphenation splits a text that does not say its language by the language it is in, not by the one in the preferences.
 
 ### Added
+- RustyCalc: the names of the workbook and of its tables are offered while a formula is typed, with the functions.
+- **RustyWriter: a click over a column of a table chooses it, and one beside a row, the row**; two clicks on the edge of a column make it as wide as its text needs. Chosen cells are painted whole, also the empty ones, and not only their text.
+- RustyCalc: "Values Only" is in the menu of the cells, without opening Paste Only.
+- RustyWriter: a right click on a table of contents offers updating it.
 - RustyCalc: the cell of a total of a table has an arrow with its functions (Alt+Down too), as in Excel.
 - RustyCalc: how much is seen through a shape and the dashes of its line, in its dialog.
 - **RustyImpress and RustyDraw: an eyedropper** (Format > Eyedropper, and in every list of colours) takes a colour of the slide for the letters, the area, the outline or a field of a dialog. The colour it would take is seen beside the mouse.

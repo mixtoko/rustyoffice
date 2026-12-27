@@ -197,6 +197,41 @@ impl App {
             self.only_selected();
         }
     }
+    /// The search opens with the words that are selected or, if there are none, with what was looked
+    /// for last: its results are marked, and the view goes to them with Enter.
+    pub(super) fn offer_search(&mut self) {
+        const LONGEST: usize = 200;
+        let last = self.habits.last_query.clone();
+        let s = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Word(v)) if v.within().is_none() => v.copy(),
+            Some(View::Slides(v)) => v.selected_text().unwrap_or_default(),
+            _ => String::new(),
+        };
+        let s = s.trim();
+        if !s.is_empty() && s.len() <= LONGEST && !s.contains(['\n', '\t', '\u{1}']) {
+            self.query = Some(TextField::new(s));
+            self.find_again();
+            if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+                v.hit_selected();
+            }
+        } else if !last.is_empty() {
+            self.query = Some(TextField::new(&last));
+            self.find_again_here();
+            self.habits.offered = self.query.is_some();
+        }
+    }
+    pub(super) fn go_to_hit(&mut self, d: i32) {
+        if self.habits.offered {
+            self.find_again();
+            if d > 0 {
+                if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+                    v.select_match();
+                }
+                return;
+            }
+        }
+        self.next(d);
+    }
     fn only_selected(&mut self) {
         let Some(p) = self.tabs.get_mut(self.current) else { return };
         let moves = Some(p.editor.as_ref().map_or(0, ::spreadsheet::edit::Editor::moves));

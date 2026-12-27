@@ -1,5 +1,6 @@
 //! State of the application and its interface, independent of the window.
 mod file;
+mod proposed_name;
 mod apart;
 mod numbered;
 mod help;
@@ -522,6 +523,8 @@ enum Action {
     FontsMenu,
     MenuSize,
     MenuColor(bool),
+    /// The colour picked last, once more: of the letters, or behind them with `true`.
+    LastColor(bool),
     BordersMenu,
     ChartMenu,
     Chart(u8),
@@ -2347,6 +2350,7 @@ impl App {
         moved
     }
     fn find_again(&mut self) {
+        self.habits.offered = false;
         self.stop_searching();
         if self.selection_moved() {
             return;
@@ -2503,6 +2507,7 @@ impl App {
     }
 
     fn make(&mut self, a: Action) -> Option<WindowCommand> {
+        let a = self.with_last_color(a);
         if matches!(a, Action::Undo | Action::Redo) && self.undo_in_place(a == Action::Redo) {
             self.menu = None;
             return None;
@@ -2575,6 +2580,7 @@ impl App {
                 if matches!(self.view(), Some(View::Sheet(_) | View::Word(_) | View::Slides(_))) && self.confirm_cell(0, 0) {
                     if self.query.is_none() {
                         self.search_what_is_selected();
+                        self.offer_search();
                     }
                     self.query.get_or_insert_default().all();
                     self.focus = Some(FieldId::Search);
@@ -2617,9 +2623,7 @@ impl App {
             Action::WriterLayout(m) => return self.writer_layout_cmd(m),
             Action::Help(a) => return self.help_cmd(a),
             Action::Complete(i) => {
-                if let Some(f) = self.suggested().get(i as usize).cloned() {
-                    self.complete(&f);
-                }
+                self.complete(i as usize);
             }
             Action::New => self.new_workbook(),
             Action::NewDocument => self.new_document(),
@@ -2678,6 +2682,7 @@ impl App {
             Action::Replace(all) => self.replace(all),
             Action::Paste | Action::PasteValues => {
                 self.values_only = a == Action::PasteValues;
+                self.habits.values_now = false;
                 self.shared.special = None;
                 return Some(WindowCommand::Paste);
             }
@@ -2912,6 +2917,7 @@ impl App {
                 Some(View::Word(v)) if v.is_reading() => if v.link_at(x, y).is_some() { Cursor::Hand } else if v.over_text(x, y) { Cursor::Text } else { Cursor::Arrow },
                 Some(View::Word(_)) if self.draws_shape() || self.links_box() => Cursor::Crosshair,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
+                Some(View::Word(v)) if object.is_none_or(|c| c == Cursor::Arrow) && v.table_side(x, y).is_some() => Cursor::Arrow,
                 Some(View::Word(v)) if object.is_none_or(|c| c == Cursor::Arrow) && v.link_at(x, y).is_some() => Cursor::Hand,
                 Some(View::Word(_)) if object.is_some() => object.unwrap_or(Cursor::Arrow),
                 Some(View::Word(v)) if v.over_text(x, y) => Cursor::Text,
@@ -3740,7 +3746,7 @@ impl App {
             match k {
                 Key::Esc => {
                     // What was found while it was typed is in sight: the cursor stays there.
-                    if self.focus == Some(FieldId::Search) {
+                    if self.focus == Some(FieldId::Search) && !self.habits.offered {
                         if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                             v.select_match();
                         }
@@ -3749,7 +3755,7 @@ impl App {
                     return None;
                 }
                 Key::F3 => {
-                    self.next(if m.shift { -1 } else { 1 });
+                    self.go_to_hit(if m.shift { -1 } else { 1 });
                     return None;
                 }
                 _ => {}
@@ -3758,7 +3764,7 @@ impl App {
         if let Some(f) = self.focus.filter(|f| self.query.is_some() && !matches!(f, FieldId::Side(..))) {
             match k {
                 Key::Enter if f == FieldId::ReplaceField => self.replace(false),
-                Key::Enter => self.next(if m.shift { -1 } else { 1 }),
+                Key::Enter => self.go_to_hit(if m.shift { -1 } else { 1 }),
                 Key::Tab if self.replacement.is_some() => self.focus = Some(if f == FieldId::Search { FieldId::ReplaceField } else { FieldId::Search }),
                 Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
                 Key::Char('c' | 'x') if m.ctrl => {
@@ -3957,6 +3963,8 @@ mod calc_quick_tests;
 mod closing_tests;
 #[cfg(test)]
 mod cut_paste_tests;
+#[cfg(test)]
+mod other_suites_tests;
 #[cfg(test)]
 mod file_tests;
 #[cfg(test)]

@@ -62,7 +62,20 @@ impl WordView {
     }
     /// The chosen cells of a page, over it.
     pub(super) fn paint_cells(&self, c: &HashSet<u32>, g: &Page, color: u32, o: &mut Vec<Command>) {
-        for t in g.texts.iter().filter(|t| c.contains(&t.source.p)) {
+        let holds = |b: [f32; 4], t: &PageText| t.x >= b[0] - 1. && t.x <= b[0] + b[2] + 1. && t.y + t.h / 2. >= b[1] && t.y + t.h / 2. <= b[1] + b[3];
+        // Whole cells, and not only their text. That of a table inside of one goes with it.
+        let mut done: Vec<[f32; 4]> = vec![];
+        for q in &g.tables {
+            for b in q.cells.iter().map(|x| x.bbox) {
+                let mut own = g.texts.iter().filter(|t| t.source.p != 0 && holds(b, t)).peekable();
+                if own.peek().is_none() || !own.all(|t| c.contains(&t.source.p)) || done.iter().any(|d| b[0] >= d[0] - 1. && b[1] >= d[1] - 1. && b[0] + b[2] <= d[0] + d[2] + 1. && b[1] + b[3] <= d[1] + d[3] + 1.) {
+                    continue;
+                }
+                o.push(layout::turned_box(b, 0., color, 0.3));
+                done.push(b);
+            }
+        }
+        for t in g.texts.iter().filter(|t| c.contains(&t.source.p) && !done.iter().any(|b| holds(*b, t))) {
             let (a, b) = (edit::x_of(t, 0), edit::x_of(t, usize::MAX));
             // An empty one shows too.
             o.push(layout::turned_box(t.part(a.min(b), a.max(b).max(a.min(b) + 4.)), t.angle.degrees(), color, 0.3));

@@ -91,6 +91,8 @@ pub(super) struct State {
     /// Read from the settings when first needed.
     fonts: Option<Vec<&'static str>>,
     colors: Option<Vec<u32>>,
+    /// What was picked last for the letters and for what is behind them; `Some(None)`, none.
+    last: [Option<Option<u32>>; 2],
 }
 
 const ROW_H: f32 = 24.;
@@ -307,9 +309,31 @@ impl State {
     }
 }
 impl App {
+    /// What the button of a colour puts at once: red letters and a yellow background until another
+    /// is picked, as in Office.
+    pub(super) fn last_color(&self, fill: bool) -> Option<u32> {
+        self.picker.last[fill as usize].unwrap_or(Some(if fill { 0xFFFF00 } else { 0xFF0000 }))
+    }
+    /// The colour that stands for the last one, and it remembers the one that is asked for.
+    pub(super) fn with_last_color(&mut self, a: Action) -> Action {
+        match a {
+            Action::LastColor(fill) => Action::Color(fill, self.last_color(fill)),
+            Action::Color(fill, c) => {
+                self.picker.last[fill as usize] = Some(c);
+                a
+            }
+            _ => a,
+        }
+    }
     /// Opens it for the command of a button of the format bar (or a menu entry in its place).
     pub(super) fn pick_for_command(&mut self, a: Action) {
-        let at = self.areas.iter().find(|z| z.1 == a).map_or([self.menu_pos.0, self.menu_pos.1, 120., 0.], |z| z.0);
+        let mut at = self.areas.iter().find(|z| z.1 == a).map_or([self.menu_pos.0, self.menu_pos.1, 120., 0.], |z| z.0);
+        // Under the whole button, and not under its arrow.
+        if let Action::MenuColor(fill) = a {
+            if let Some(b) = self.areas.iter().find(|z| z.1 == Action::LastColor(fill) && z.0[1] == at[1] && (z.0[0] + z.0[2] - at[0]).abs() < 1.) {
+                at = [b.0[0], at[1], b.0[2] + at[2], at[3]];
+            }
+        }
         let Some(e) = self.appearance() else { return };
         let (kind, text) = match a {
             Action::FontsMenu => (Kind::Font, e.font),

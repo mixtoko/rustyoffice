@@ -708,6 +708,14 @@ impl WordView {
             self.select_match();
         }
     }
+    /// The result in turn is the one that is selected, if one of them is.
+    pub fn hit_selected(&mut self) {
+        let Some((a, _)) = self.ordered_sel() else { return };
+        let at = |h: &(usize, Vec<(usize, usize, usize)>)| h.0 == a.page_idx && h.1.first().is_some_and(|q| (q.0, q.1) == (a.txt, a.byte) || q.1 == 0 && q.0 == a.txt + 1);
+        if let Some(i) = self.matches.iter().position(at) {
+            self.which = i;
+        }
+    }
     /// The cursor goes to the result it is at, so it stays there once the search is closed.
     pub fn select_match(&mut self) {
         let Some((i, v)) = self.matches.get(self.which) else { return };

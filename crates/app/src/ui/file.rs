@@ -474,8 +474,12 @@ impl App {
         if !matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_)) || p.is_loading {
             return None;
         }
+        let text = self.proposed_name();
         let p = &self.tabs[self.current];
-        let (name, folder) = suggestion(p);
+        let (mut name, folder) = suggestion(p);
+        if let (Some(t), Some((_, ext))) = (text, name.rsplit_once('.')) {
+            name = format!("{t}.{ext}");
+        }
         Some(WindowCommand::SaveAs { id: p.id, name, folder, pdf: false, purpose: SavePurpose::Plain })
     }
     /// Answer from the save dialog.
