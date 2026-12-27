@@ -110,3 +110,34 @@ fn an_apostrophe_in_a_cell_stays_as_typed() {
     key(&mut b, Key::Enter, false);
     assert_eq!(shown(&mut b, "B1"), "O'Neill");
 }
+
+/// A list with a formula goes on in the row typed below it, unless the options say not to.
+#[test]
+fn a_row_typed_below_a_list_goes_on_with_its_formulas() {
+    let typed = |extends: bool, many: bool| {
+        let mut b = Bench::new();
+        b.app.calc.extends = Some(extends);
+        b.action(Action::New);
+        let v = (0..3u32).flat_map(|f| [(f, 0, "2".to_string()), (f, 1, format!("=A{}*3", f + 1))]).collect();
+        b.app.edit(|e, v2| e.write(&mut v2.workbook, 0, v));
+        b.paint();
+        let v = b.app.sheet_view().unwrap();
+        v.choose(if many { Range::read("A4:A5").unwrap() } else { Range::single(3, 0) });
+        b.app.key(Key::Char('5'), Mods::default(), Some("5"));
+        b.app.key(Key::Enter, Mods { ctrl: many, ..Default::default() }, None);
+        b.paint();
+        let shown = |b: &mut Bench| {
+            let v = b.app.sheet_view().unwrap();
+            let h = v.sheet().unwrap();
+            (v.workbook.visible(&h, 3, 0), v.workbook.visible(&h, 3, 1))
+        };
+        let was = shown(&mut b);
+        b.app.make(Action::Undo);
+        assert_eq!(shown(&mut b), (String::new(), String::new()), "one step");
+        was
+    };
+    assert_eq!(typed(true, false), ("5".into(), "15".into()));
+    assert_eq!(typed(false, false), ("5".into(), "".into()));
+    // Filling is not typing.
+    assert_eq!(typed(true, true), ("5".into(), "".into()));
+}

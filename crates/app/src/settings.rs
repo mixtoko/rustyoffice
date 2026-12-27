@@ -346,6 +346,11 @@ pub const DOCUMENTS: &str = "carpeta_documentos";
 pub const ENGLISH: &str = "funciones_en_ingles";
 /// References as `R1C1`: `r1c1`.
 pub const REFERENCES: &str = "referencias";
+/// A row typed below a list takes its formats and formulas, unless it says `no`.
+pub const EXTEND: &str = "extender_listas";
+pub fn extends_lists(a: &Settings) -> bool {
+    a.value(EXTEND) != Some("no")
+}
 pub const NEW_SHEETS: &str = "hojas_de_un_libro";
 /// The kinds of new documents whose format is chosen; drawings only have one.
 #[derive(Clone, Copy, PartialEq, Debug)]
