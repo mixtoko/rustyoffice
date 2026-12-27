@@ -253,13 +253,28 @@ const ALL: u32 = 0xFFFF_FFFE;
 const FILM: u32 = 0xFFFF_FFFC;
 const WHOLE: u32 = 0xFFFF_FFFF;
 
+/// The size that covers another one without going beyond that of the film, with its proportions: in any others the
+/// reader leaves black bands.
+fn in_proportion(own: (u32, u32), size: (u32, u32)) -> (u32, u32) {
+    let k = (size.0 as f64 / own.0.max(1) as f64).max(size.1 as f64 / own.1.max(1) as f64).min(1.);
+    let side = |n: u32| ((n as f64 * k).round() as u32).max(1);
+    (side(own.0), side(own.1))
+}
+#[test]
+fn a_size_keeps_the_proportions() {
+    assert_eq!(in_proportion((1920, 1080), (960, 540)), (960, 540));
+    assert_eq!(in_proportion((1080, 1920), (540, 540)), (540, 960));
+    assert_eq!(in_proportion((128, 72), (1280, 720)), (128, 72));
+    assert_eq!(in_proportion((1, 1 << 15), (1920, 1080)), (1, 1 << 15));
+    assert_eq!(in_proportion((0, 0), (0, 9)), (1, 1));
+}
+
 /// The frames of a film.
 pub struct Reel {
     calls: Calls,
     reader: Own,
     /// As it is seen.
     own: (u32, u32),
-    degrees: u32,
     flip: bool,
 }
 impl Reel {
@@ -291,17 +306,16 @@ impl Reel {
         let mut degrees = 0u32;
         call!(native.0, 7, &ROTATION => *const Guid, &mut degrees => *mut u32; i32);
         let own = if degrees % 180 == 90 { (h, w) } else { (w, h) };
-        let mut r = Reel { calls, reader, own, degrees, flip: false };
+        let mut r = Reel { calls, reader, own, flip: false };
         // Of its own size if the other one is not taken.
         if !r.shape(size) && !r.shape(own) {
             return Err(Why::NoDecoder);
         }
         Ok(r)
     }
-    /// The size of what comes. Whether it is taken.
-    unsafe fn shape(&mut self, (w, h): (u32, u32)) -> bool {
-        // The reader does not turn it.
-        let (w, h) = if self.degrees % 180 == 90 { (h, w) } else { (w, h) };
+    /// The size of what comes, which the reader has already turned as it is seen. Whether it is taken.
+    unsafe fn shape(&mut self, size: (u32, u32)) -> bool {
+        let (w, h) = in_proportion(self.own, size);
         let v = [(&MAJOR, Kind(&VIDEO)), (&SUBTYPE, Kind(&RGB32)), (&FRAME_SIZE, Pair(w, h)), (&PIXEL_ASPECT, Pair(1, 1)), (&STRIDE, Number(w * 4))];
         let Ok(t) = self.calls.new_kind(&v) else { return false };
         if call!(self.reader.0, 7, FILM => u32, null_mut() => *mut u32, t.0 => Object; i32) < 0 {
@@ -332,7 +346,7 @@ impl Reel {
         }
         // Its lines go one after the other, with whatever each one has to spare.
         let n = n as usize;
-        let size = if data.is_null() || h == 0 { None } else { upright(std::slice::from_raw_parts(data, n), (w, h, n / h), self.flip, self.degrees, out) };
+        let size = if data.is_null() || h == 0 { None } else { upright(std::slice::from_raw_parts(data, n), (w, h, n / h), self.flip, 0, out) };
         call!(b.0, 4; i32);
         size
     }
