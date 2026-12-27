@@ -365,6 +365,16 @@ fn the_first_styles_are_known_when_it_is_read() {
     };
     let was = same(&mut e);
     assert!(was.iter().any(|(n, c)| n.starts_with("Título") && c.size > was[0].1.size));
+    // And in one with no part for its styles, before and after there is one.
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let rels = String::from_utf8(q.part("word/_rels/document.xml.rels").unwrap()).unwrap();
+    let own = rels.split_inclusive('>').filter(|r| !r.contains("/styles\"")).collect::<String>();
+    assert_ne!(rels, own);
+    q.set("word/_rels/document.xml.rels", own.into_bytes());
+    let mut e = Editor::from_package(q).unwrap();
+    let was = same(&mut e);
+    assert!(was.iter().any(|(n, c)| n.starts_with("Título") && c.size > was[0].1.size));
+    assert!(e.list_styles().iter().any(|s| s.id == "+heading 1"));
 }
 /// A merged letter has a section for each person: going through all of them is done once.
 #[test]
