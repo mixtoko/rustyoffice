@@ -114,6 +114,16 @@ impl Editor {
         insert(parent, x, order);
     }
 
+    /// Where the text of the cell of a paragraph is, as the cell says it: found without going through the document.
+    pub fn cell_vertical(&self, p: u32) -> Option<crate::Vertical> {
+        let (r, c) = (self.root(p), self.path(p)?);
+        let cell = (1..c.len()).rev().find_map(|k| r.at_path(&c[..k]).filter(|x| x.is("tc")))?;
+        Some(match cell.child("tcPr").and_then(|x| x.child("vAlign")).and_then(|v| v.attr("val")).as_deref() {
+            Some("center") => crate::Vertical::Center,
+            Some("bottom") => crate::Vertical::Bottom,
+            _ => crate::Vertical::Top,
+        })
+    }
     /// Whether the row of the cursor repeats as a header and whether it may not be split.
     pub fn table_row(&self, p: u32) -> Option<(bool, bool)> {
         let t = self.in_table_of(p).ok()?;

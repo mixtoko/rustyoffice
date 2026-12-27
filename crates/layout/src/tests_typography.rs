@@ -53,6 +53,18 @@ fn hyphenation_splits_long_words_only_when_on() {
     assert_eq!(hyphens(&lay(&d)), 0);
 }
 
+/// A text that does not say its language is split as the one it is in, whatever the preferences say.
+#[test]
+fn an_undeclared_text_is_split_in_its_language() {
+    // Polish, that no test nor computer has as the usual one: split before every `ta`.
+    let h = spellcheck::hyphen::Hyphenator::parse(b"UTF-8\n1ta\n".to_vec()).unwrap();
+    spellcheck::hyphen::install("pl-PL", h);
+    let text = "nie jest to tylko dla tego kto przez lata potatatatatatata oraz by\u{142}a ju\u{17c} po tym jak si\u{119} ".repeat(20);
+    let mut d = doc(vec![Block::Paragraph(par_in(&text, 0))]);
+    d.hyphenation = true;
+    assert!(hyphens(&lay(&d)) > 0);
+}
+
 #[test]
 fn drop_cap_pushes_the_first_lines() {
     let mut frame = par_in("L", 0);

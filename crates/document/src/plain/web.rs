@@ -106,6 +106,8 @@ fn attributes(tag: &str) -> Option<Vec<(&str, &str)>> {
 struct Style {
     run: Run,
     align: Align,
+    /// What is behind its paragraphs.
+    fill: Option<u32>,
     /// What it is inside of, for the rules that ask for it.
     around: css::Around,
 }
@@ -204,6 +206,8 @@ fn column_tags(s: &str) -> std::collections::HashSet<&str> {
     }
     o
 }
+/// What is behind the letters of a `mark`, if no rule says something else.
+const MARKED: u32 = 0xFF_FF00;
 /// The longest look of a line across that goes with it.
 const LOOK: usize = 200;
 /// What the tag of a line across says of its look, and whether that is all it says.
@@ -223,6 +227,7 @@ fn goes_back(tag: &str, said: &str) -> bool {
         ("caption", "caption-side") => matches!(v.to_ascii_lowercase().as_str(), "top" | "bottom"),
         ("td" | "th", "border") => v.eq_ignore_ascii_case("none"),
         ("span", "color" | "background-color") | ("td" | "th", "background" | "background-color") => color(),
+        ("p" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6", "background-color") => color(),
         ("span", "font-size") => v.strip_suffix("pt").is_some_and(|n| n.parse::<f32>().is_ok()),
         ("span", "font-family") => v.len() > 2 && v.starts_with('\'') && v.ends_with('\'') && !v.contains(','),
         _ => false,
@@ -494,7 +499,7 @@ impl Reader {
         }
         let item = self.item.take();
         let inside = if item.is_some() { 0 } else { self.lists.len().min(MAX_LEVEL as usize) as u8 };
-        self.out.push(Node::Para(Para { kind: self.heading.map_or(Kind::Normal, Kind::Heading), quote: self.quote, inside, item, align: self.style.align, runs }));
+        self.out.push(Node::Para(Para { kind: self.heading.map_or(Kind::Normal, Kind::Heading), quote: self.quote, inside, item, align: self.style.align, fill: self.style.fill, runs }));
     }
     /// Closes the last open element with that name and those inside it.
     fn close(&mut self, n: &str) {
@@ -631,6 +636,7 @@ impl Reader {
             "i" | "em" | "cite" | "var" | "dfn" => e.run.italic = true,
             "u" | "ins" => e.run.underline = true,
             "s" | "strike" | "del" => e.run.strike = true,
+            "mark" => e.run.look.fill = Some(MARKED),
             "code" | "kbd" | "samp" | "tt" => e.run.code = true,
             "sup" => e.run.position = 1,
             "sub" => e.run.position = -1,
@@ -707,6 +713,13 @@ impl Reader {
                 if let Some(c) = self.table.as_mut().and_then(|t| t.cell.as_mut()).filter(|c| in_cell && c.runs.is_empty()) {
                     c.align = a;
                 }
+            }
+        }
+        // What is behind a block is behind the paragraphs in it; that of a table and its parts is of its cells.
+        if let Some(c) = said.get("background-color").filter(|_| block && !matches!(n, "table" | "caption" | "tbody" | "thead" | "tfoot" | "tr" | "td" | "th")) {
+            self.style.fill = css::color(c).or(self.style.fill);
+            if let Some(c) = self.table.as_mut().and_then(|t| t.cell.as_mut()).filter(|c| in_cell && c.runs.is_empty()) {
+                c.fill = c.fill.or(self.style.fill);
             }
         }
         let e = &mut self.style.run;
@@ -809,7 +822,7 @@ fn closing(s: &str, name: &str, from: usize) -> Option<usize> {
 
 // ---------- Writing ----------
 
-/// `there`: what the rules of the page already say of it; `usual`: what it is seen with if they say nothing.
+/// `there`: what the rules of the page already say of it, with what is behind a `mark` as its fill; `usual`: what it is seen with if they say nothing.
 fn inline(v: &[Run], there: &Letters, usual: &Letters) -> String {
     let mut o = String::new();
     let mut link: Option<&str> = None;
@@ -848,7 +861,12 @@ fn inline(v: &[Run], there: &Letters, usual: &Letters) -> String {
             }
         }
         // A line break alone has no letters.
-        let st = if r.text.trim_matches('\n').is_empty() { String::new() } else { look(r, there, usual) };
+        let mut st = if r.text.trim_matches('\n').is_empty() { String::new() } else { look(r, there, usual) };
+        if there.fill.is_some_and(|c| st == format!("background-color:#{c:06x}")) {
+            o.push_str("<mark>");
+            closes.insert_str(0, "</mark>");
+            st.clear();
+        }
         if !st.is_empty() {
             o.push_str(&format!("<span style=\"{st}\">"));
             closes.insert_str(0, "</span>");
@@ -903,6 +921,14 @@ fn look(r: &Run, there: &Letters, usual: &Letters) -> String {
     }
     v.join(";")
 }
+/// The colour behind a paragraph that has to be said, with the one that the rules give it.
+fn behind(fill: Option<u32>, there: Option<u32>) -> Option<String> {
+    match fill {
+        _ if fill == there => None,
+        Some(c) => Some(format!("background-color:#{c:06x}")),
+        None => Some("background-color:transparent".into()),
+    }
+}
 /// The name of a font, without what would end it.
 fn bare_name(font: &str) -> String {
     font.replace(['\'', '"', ';', '\\', '<', '{', '}'], "")
@@ -911,7 +937,7 @@ fn bare_name(font: &str) -> String {
 const WITH_LETTERS: [(&str, Kind); 10] = [("p", Kind::Normal), ("li", Kind::Normal), ("td", Kind::Normal), ("th", Kind::Normal), ("h1", Kind::Heading(1)), ("h2", Kind::Heading(2)), ("h3", Kind::Heading(3)), ("h4", Kind::Heading(4)), ("h5", Kind::Heading(5)), ("h6", Kind::Heading(6))];
 /// Whether an item goes alone in its `li`.
 fn is_bare(p: &Para) -> bool {
-    p.item.is_some() && p.align == Align::Left && !matches!(p.kind, Kind::Heading(_))
+    p.item.is_some() && p.align == Align::Left && p.fill.is_none() && !matches!(p.kind, Kind::Heading(_))
 }
 /// The rules of a new page: for each element, the letters that most of its text has. `grid`: the lines of its tables.
 fn rules(v: &[Node], grid: Option<(f32, u32)>) -> String {
@@ -1002,6 +1028,14 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
     let mut o = String::new();
     let style = if old.trim().is_empty() { rules(v, grid) } else { String::new() };
     let rules = Css::of(if style.is_empty() { &old[..body(old).0] } else { &style });
+    let marked = {
+        let s = rules.said_in(rules.inside(0, "body", ""), "mark", "", "");
+        match (s.get("background-color"), s.get("color")) {
+            (None, None) => Some(MARKED),
+            (c, None) => c.and_then(css::color),
+            _ => None,
+        }
+    };
     let there = |tag: &str| {
         // Without its class, that is not written.
         let out = match tag {
@@ -1012,8 +1046,9 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
         // Only of what is bold by itself is it said that it is not.
         let strong = tag == "th" || tag.starts_with('h');
         let l = letters(&s, false);
-        (Letters { light: l.light && strong, bold: !strong && s.bold() == Some(true), italic: s.italic() == Some(true), ..l }, alignment("", &s).unwrap_or_default())
+        (Letters { light: l.light && strong, bold: !strong && s.bold() == Some(true), italic: s.italic() == Some(true), fill: marked, ..l }, alignment("", &s).unwrap_or_default())
     };
+    let fills = |tag: &str| rules.said_in(rules.inside(0, "body", ""), tag, "", "").get("background-color").and_then(css::color);
     let ruled = cells_ruled(&rules);
     // The title of a table goes in its tag if it is beside it.
     let caption = |p: &Para, below: bool| {
@@ -1021,7 +1056,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
         let side = s.get("caption-side").map(String::from).or_else(|| rules.said("table", "", "").get("caption-side").map(String::from));
         let other = below != side.is_some_and(|v| v == "bottom");
         let at = other.then_some(if below { "caption-side:bottom" } else { "caption-side:top" });
-        let x = inline(&p.runs, &Letters { light: false, ..letters(&s, false) }, &Letters::usual(&p.kind, false));
+        let x = inline(&p.runs, &Letters { light: false, fill: marked, ..letters(&s, false) }, &Letters::usual(&p.kind, false));
         let usual = alignment("", &s).unwrap_or(Align::Center);
         let align = if p.align == usual { String::new() } else { styled(p.align, usual, None, at) };
         let align = if align.is_empty() { at.map_or(align, |a| format!(" style=\"{a}\"")) } else { align };
@@ -1149,7 +1184,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
                         o.push_str(&x);
                     } else {
                         let x = if x.is_empty() { "<br>" } else { &x };
-                        o.push_str(&format!("<{tag}{}>{x}</{tag}>", styled(p.align, align, None, None)));
+                        o.push_str(&format!("<{tag}{}>{x}</{tag}>", styled(p.align, align, None, behind(p.fill, fills(&tag)).as_deref())));
                         if item.is_none() {
                             o.push('\n');
                         }

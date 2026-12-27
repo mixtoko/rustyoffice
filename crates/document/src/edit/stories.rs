@@ -139,6 +139,69 @@ impl Editor {
         v.push((from, b.i));
         Some(v.into_iter().filter(|r| r.0 < r.1).map(|r| (TextPos { p: a.p, i: r.0 }, TextPos { p: a.p, i: r.1 })).collect())
     }
+    /// What replaces each match with something floating among its letters, with the parts it is in. Whoever
+    /// looks for a word reads it whole, and what floats stays.
+    pub(super) fn split_by_floats(&self, pattern: &search::Pattern, by: &str, only: Option<TextPos>) -> Vec<(Selection, String)> {
+        let mut o = vec![];
+        // What has to look in some way is looked for in each stretch.
+        if !self.format.empty() || !self.new_format.empty() {
+            return o;
+        }
+        let locked = if only.is_none() { self.protected_paragraphs() } else { Default::default() };
+        for p in only.map_or_else(|| self.ids.clone(), |s| vec![s.p]) {
+            let Some(q) = self.paragraph(p).filter(|_| !locked.contains(&p)) else { continue };
+            let (mut at, mut spans) = (0, vec![]);
+            for c in &q.chunks {
+                let n = c.content.len();
+                if matches!(&c.content, RunContent::Object(o) if o.anchor.is_some()) {
+                    spans.push((at, at + n));
+                }
+                at += n;
+            }
+            if spans.is_empty() {
+                continue;
+            }
+            let t = self.logical(p);
+            let (mut bare, mut from) = (String::new(), 0);
+            for x in &spans {
+                bare += t.get(from..x.0).unwrap_or("");
+                from = x.1;
+            }
+            bare += t.get(from..).unwrap_or("");
+            // From a place of the text without them to the same one with them; those there, before or after.
+            let real = |i: usize, past: bool| spans.iter().fold(i, |i, x| if x.0 < i || past && x.0 == i { i + x.1 - x.0 } else { i });
+            let mut v: Vec<(usize, usize, String)> = pattern.replacements(&bare, by).into_iter().map(|x| (real(x.0, true), real(x.1, false), x.2)).collect();
+            v.retain(|x| spans.iter().any(|s| x.0 < s.0 && s.1 < x.1) && only.is_none_or(|s| s.i as usize == x.0));
+            self.keep_within(p, &t, &mut v, false);
+            let gone: Vec<_> = runs(&self.fonts(p)).filter(|(_, x)| x.deleted && x.len > 0).map(|(a, x)| (a as usize, (a + x.len) as usize)).collect();
+            v.retain(|x| !gone.iter().any(|g| x.0 < g.1 && g.0 < x.1));
+            o.extend(v.into_iter().map(|x| ((TextPos { p, i: x.0 as u32 }, TextPos { p, i: x.1 as u32 }), x.2)).filter(|x| self.around_floats(x.0).is_some()));
+        }
+        o
+    }
+    /// Replaces those too: after the others, so that what is new is not looked at again.
+    pub(super) fn replace_split(&mut self, pattern: &search::Pattern, by: &str, only: Option<TextPos>, sel: Selection) -> R<(usize, Selection)> {
+        let mut n = 0;
+        let s = self.as_one(|e| {
+            let mut s = sel;
+            if only.is_none() {
+                (n, s) = e.replace_whole(pattern, by, None, sel)?;
+            }
+            for (at, fresh) in e.split_by_floats(pattern, by, only).into_iter().rev() {
+                let was = e.len(at.0.p);
+                let r = if fresh.is_empty() { e.delete(at)? } else { e.write(at, &fresh, &[])? };
+                n += 1;
+                if only.is_some() {
+                    s = r;
+                } else if s.1.p == at.0.p && s.1.i >= at.1.i {
+                    let i = (s.1.i + e.len(at.0.p)).saturating_sub(was);
+                    s = (TextPos { i, ..s.1 }, TextPos { i, ..s.1 });
+                }
+            }
+            Ok(s)
+        })?;
+        Ok((n, s))
+    }
     /// The place past the floating objects next to it: they are anchored there, but in the text
     /// there is nothing to stop at.
     pub fn past_floats(&self, s: TextPos, d: i32) -> TextPos {
