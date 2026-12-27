@@ -2,6 +2,7 @@
 //! the frame points to it, so undoing it is undoing the slide.
 use super::*;
 use ooxml::chart::{modern, parts, Chart};
+use ooxml::chart::parts::Data;
 use ooxml::theme::Theme;
 
 /// What the package had for a part, by its key.
@@ -85,20 +86,20 @@ impl Editor {
     }
     /// Writes a chart in new parts and returns that of the chart, and for one of Office 2016, that of
     /// the one that looks the same.
-    fn put_chart(&mut self, old: Option<&str>, g: &Chart, book: Option<Vec<u8>>, theme: &Theme) -> R<Put> {
+    fn put_chart(&mut self, old: Option<&str>, g: &Chart, book: impl Into<Data>, theme: &Theme) -> R<Put> {
         let part = self.place_chart(old, |q, free| parts::put(q, "ppt", old, g, book, theme, free))?;
         self.with_plain(part, g, theme)
     }
     fn with_plain(&mut self, part: String, g: &Chart, theme: &Theme) -> R<Put> {
         let plain = match &g.modern {
-            Some(_) => Some(self.place_chart(None, |q, free| parts::put(q, "ppt", None, &g.plain(), None, theme, free))?),
+            Some(_) => Some(self.place_chart(None, |q, free| parts::put(q, "ppt", None, &g.plain(), Data::Same, theme, free))?),
             None => None,
         };
         Ok(Put { part, plain })
     }
     /// One that came from somewhere else, as `carry::received` gives it.
-    pub(super) fn put_carried(&mut self, xml: Vec<u8>, g: &Chart, book: Vec<u8>, theme: &Theme) -> R<Put> {
-        let part = self.place_chart(None, |q, free| parts::put_xml(q, "ppt", None, xml, Some(book), free))?;
+    pub(super) fn put_carried(&mut self, xml: Vec<u8>, g: &Chart, data: Data, theme: &Theme) -> R<Put> {
+        let part = self.place_chart(None, |q, free| parts::put_xml(q, "ppt", None, xml, data, free))?;
         self.with_plain(part, g, theme)
     }
     #[allow(clippy::type_complexity)]
@@ -153,7 +154,7 @@ impl Editor {
         })
     }
     /// Leaves the chart as `g` says. Without a workbook, the one it had stays.
-    pub fn set_chart(&mut self, i: usize, shape: u32, g: &Chart, book: Option<Vec<u8>>, f: &mut Fonts) -> R<()> {
+    pub fn set_chart(&mut self, i: usize, shape: u32, g: &Chart, book: impl Into<Data>, f: &mut Fonts) -> R<()> {
         let (id, old) = self.chart_part(i, shape).ok_or("no se encuentra el gráfico")?;
         let slide = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
         let theme = self.chart_theme(i, f)?;
@@ -180,6 +181,36 @@ impl Editor {
             x.1.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Id").is_some_and(|i| ids.contains(&i))));
             Ok(())
         })
+    }
+    /// The workbook that a chart is linked to, as the file says it.
+    pub fn chart_link(&mut self, i: usize, shape: u32) -> Option<String> {
+        let part = self.chart_part(i, shape)?.1;
+        self.q.refresh();
+        parts::link_of(&mut self.q, &part)
+    }
+    /// All the linked charts: their slide, their shape and their workbook.
+    pub fn linked_charts(&mut self) -> Vec<(usize, u32, String)> {
+        fn frames(e: &Elem, v: &mut Vec<u32>) {
+            for f in e.elems() {
+                if chart_elem(f).is_some() { v.push(f.id) } else { frames(f, v) }
+            }
+        }
+        let mut all = vec![];
+        for i in 0..self.state.slides.len() {
+            if !self.rels(i).is_ok_and(|r| r.values().any(|r| matches!(r.kind.as_str(), "chart" | "chartEx"))) {
+                continue;
+            }
+            let mut v = vec![];
+            if let Ok(x) = self.xml(i) {
+                frames(&x.0.root, &mut v);
+            }
+            all.extend(v.into_iter().filter_map(|f| Some((i, f, self.chart_link(i, f)?))).collect::<Vec<_>>());
+        }
+        all
+    }
+    /// Several charts at once, as one step.
+    pub fn set_charts(&mut self, v: Vec<(usize, u32, Chart, Data)>, f: &mut Fonts) -> R<()> {
+        self.group(|e| v.into_iter().try_for_each(|(i, shape, g, data)| e.set_chart(i, shape, &g, data, f)))
     }
     /// The charts a slide no longer shows stop being its own, and with that they leave the file.
     /// The same with what was inside its objects.

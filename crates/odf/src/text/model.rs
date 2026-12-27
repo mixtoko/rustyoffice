@@ -694,6 +694,8 @@ pub struct Chart {
     pub book: Option<Vec<u8>>,
     /// What it is, if it is one of Office 2016.
     pub modern: Option<Box<crate::chart::ModernPart>>,
+    /// The workbook outside the document that has its data.
+    pub link: Option<String>,
     pub width: f32,
     pub height: f32,
     pub anchor: Option<Anchor>,
@@ -701,7 +703,7 @@ pub struct Chart {
 }
 impl From<crate::slides::model::ChartPart> for Chart {
     fn from(c: crate::slides::model::ChartPart) -> Chart {
-        Chart { xml: c.xml, styles: c.styles, book: c.book, modern: c.modern, ..Default::default() }
+        Chart { xml: c.xml, styles: c.styles, book: c.book, modern: c.modern, link: c.link, ..Default::default() }
     }
 }
 #[derive(Clone, Debug, PartialEq)]

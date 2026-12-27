@@ -246,7 +246,7 @@ fn relist(m: &mut Maker, l: &mut Elem, old: &Chart, new: &Chart) {
 }
 
 /// Points the chart to its embedded workbook, by the id of the relationship.
-pub(super) fn link(part: &[u8], id: &str) -> Result<Vec<u8>, Error> {
+pub fn link(part: &[u8], id: &str) -> Result<Vec<u8>, Error> {
     let mut a = Tree::read(part)?;
     let chart = a.root.prefix().to_string();
     let rel = a.root.namespace(REL);

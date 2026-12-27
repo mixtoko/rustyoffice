@@ -1141,6 +1141,9 @@ impl<'z, 'b> Reader<'z, 'b> {
         if let Some(g) = d.child("chart") {
             let path = g.rel("id").and_then(|i| part.rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone());
             if let Some(o) = path.and_then(|p| super::charts::from_part(self.z, &p, &c.theme, &mut self.charts, (f.bbox.w, f.bbox.h), !self.of_text)) {
+                if o.link.is_some() && !self.of_text {
+                    self.p.warnings.insert(crate::chart::link::UNSEEN.trim_end_matches('.').into());
+                }
                 f.kind = Kind::Chart(self.p.charts.len());
                 self.p.charts.push(o);
                 return Some(f);

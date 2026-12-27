@@ -23,15 +23,19 @@ pub(super) fn from_frame(f: &E, q: Option<&mut ooxml::Package>, budget: &mut Bud
             })?
         }
     };
-    Some(Chart { xml: p.xml, book: p.book, modern: p.modern, ..Default::default() })
+    Some(Chart { xml: p.xml, book: p.book, modern: p.modern, link: p.link, ..Default::default() })
 }
 
 /// The object for ODF of the chart part `path` of a DOCX, drawn at that size in points.
-pub(super) fn from_part(q: &mut ooxml::Package, path: &str, theme: &Theme, budget: &mut Budget, size: (f32, f32)) -> Option<Chart> {
+pub(super) fn from_part(q: &mut ooxml::Package, path: &str, theme: &Theme, budget: &mut Budget, size: (f32, f32), linked: &mut bool) -> Option<Chart> {
     let size = (size.0 as f64, size.1 as f64);
     let o = budget.drawn(path, size, |budget| {
         let n = budget.read(&q.part(path).ok()?)?;
-        Some(chart::give_back(&n, Data::Own, chart::from_ooxml(&n, theme, Data::Own, size)?))
+        let link = chart::link::of(&n, path, |p| q.part(p).ok());
+        *linked |= link.is_some();
+        let made = chart::from_ooxml(&n, theme, Data::Own, size)?;
+        let own = link.is_some().then(|| made.clone());
+        Some(chart::link::put(&n, theme, link, own, chart::give_back(&n, Data::Own, made)))
     })?;
     Some(Chart { xml: o.xml, styles: o.styles, ..Default::default() })
 }
@@ -48,7 +52,7 @@ pub(super) fn docx_parts(charts: Vec<Chart>, kinds: &mut String, parts: &mut Vec
     let mut any = false;
     for (i, c) in charts.into_iter().enumerate() {
         any |= c.book.is_some() || c.modern.is_some();
-        for (n, kind, b) in chart::written(i + 1, c.xml, c.book, c.modern) {
+        for (n, kind, b) in chart::written(i + 1, c.xml, c.book, c.modern, c.link.as_deref()) {
             if let Some(k) = kind {
                 let _ = write!(kinds, "<Override PartName=\"/word/{n}\" ContentType=\"{k}\"/>");
             }

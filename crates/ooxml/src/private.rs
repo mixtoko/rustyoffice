@@ -266,6 +266,8 @@ fn names_files(n: &str, b: &[u8]) -> bool {
     match n {
         "content.xml" => has("xlink:href=\"file:"),
         "xl/connections.xml" => has("url=\"file:"),
+        // The linked charts of a document.
+        _ if n.ends_with("/content.xml") => has(" ro:chartLink=\"file:"),
         // The linked sections of a text.
         "word/document.xml" => has(" ro:sectionFile=\"file:"),
         _ if n.ends_with(".rels") && has("\"External\"") => {
@@ -821,6 +823,7 @@ mod tests {
             assert!(!names_files("a/_rels/b.xml.rels", rel(t, m).as_bytes()), "{t}");
         }
         assert!(names_files("xl/connections.xml", b"<webPr url=\"file:///a\"/>") && !names_files("xl/connections.xml", b"<webPr url=\"https://a\"/>"));
+        assert!(names_files("Object 1/content.xml", b"<chart:chart ro:chartLink=\"file:///a.xlsx - -\"/>"));
         assert!(names_files("content.xml", b"<a xlink:href=\"file:///a\"/>") && !names_files("content.xml", b"<p>file:///a</p>"));
     }
     #[test]

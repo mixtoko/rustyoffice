@@ -1,7 +1,7 @@
 //! Charts of documents and presentations inside their package: each one is a part, with its
 //! workbook and its styles in others.
 use super::write::CONTENT_TYPE;
-use super::{data, edit, modern, read, write, Chart};
+use super::{data, edit, link, modern, read, write, Chart};
 use crate::parts::rels_path;
 use crate::theme::{Theme, GREYS};
 use crate::tree::{escape, Tree};
@@ -25,6 +25,10 @@ pub fn book_of(q: &mut Package, part: &str) -> Option<Vec<u8>> {
     let r = book_rel(q, part)?.1;
     q.part(&r.target).ok().filter(|b| !r.external && b.len() <= MAX_BOOK)
 }
+/// The workbook outside the file that a chart is linked to, as its relationship says it.
+pub fn link_of(q: &mut Package, part: &str) -> Option<String> {
+    Some(book_rel(q, part)?.1).filter(|r| r.external && r.kind == link::KIND).map(|r| r.target)
+}
 fn book_rel(q: &mut Package, part: &str) -> Option<(String, Relationship)> {
     let n = q.xml(part).ok()?;
     let id = n.child("externalData").or_else(|| n.child("chartData")?.child("externalData"))?.rel("id")?.to_string();
@@ -32,9 +36,23 @@ fn book_rel(q: &mut Package, part: &str) -> Option<(String, Relationship)> {
     Some((id, r))
 }
 
+/// Where the data of a chart is.
+pub enum Data {
+    /// Where it was.
+    Same,
+    Book(Vec<u8>),
+    /// In that workbook, outside the file.
+    Link(String),
+}
+impl From<Option<Vec<u8>>> for Data {
+    fn from(b: Option<Vec<u8>>) -> Data {
+        b.map_or(Data::Same, Data::Book)
+    }
+}
+
 /// Writes the chart in new parts of `folder` (`word` or `ppt`). `old` is the part it changes: what
 /// it had and is not known goes along. `free` gives an unused name for folder, base and extension.
-pub fn put(q: &mut Package, folder: &str, old: Option<&str>, g: &Chart, book: Option<Vec<u8>>, theme: &Theme, free: &mut dyn FnMut(&Package, &str, &str, &str) -> String) -> Result<Placed, Error> {
+pub fn put(q: &mut Package, folder: &str, old: Option<&str>, g: &Chart, book: impl Into<Data>, theme: &Theme, free: &mut dyn FnMut(&Package, &str, &str, &str) -> String) -> Result<Placed, Error> {
     // One of Office 2016 is another kind of part: from one to the other, only its data goes along.
     let same = match old {
         Some(o) => modern::is_modern(&q.xml(o)?) == g.modern.is_some(),
@@ -49,7 +67,8 @@ pub fn put(q: &mut Package, folder: &str, old: Option<&str>, g: &Chart, book: Op
     put_xml(q, folder, old, xml, book, free)
 }
 /// The same with the part already made.
-pub fn put_xml(q: &mut Package, folder: &str, old: Option<&str>, mut xml: Vec<u8>, book: Option<Vec<u8>>, free: &mut dyn FnMut(&Package, &str, &str, &str) -> String) -> Result<Placed, Error> {
+pub fn put_xml(q: &mut Package, folder: &str, old: Option<&str>, mut xml: Vec<u8>, book: impl Into<Data>, free: &mut dyn FnMut(&Package, &str, &str, &str) -> String) -> Result<Placed, Error> {
+    let book = book.into();
     let is_modern = |b: &[u8]| memchr::memmem::find(b, modern::NAMESPACE.as_bytes()).is_some();
     let new = is_modern(&xml);
     let (base, kind, content) = if new { ("chartEx", modern::RELATIONSHIP, modern::CONTENT_TYPE) } else { ("chart", "chart", CONTENT_TYPE) };
@@ -74,21 +93,29 @@ pub fn put_xml(q: &mut Package, folder: &str, old: Option<&str>, mut xml: Vec<u8
         }
     }
     let linked = had.iter().flatten().next().filter(|h| rels.iter().any(|r| r.0 == h.0)).map(|h| h.0.clone());
-    if let (Some(id), None, true) = (linked, &book, old.is_some()) {
+    if let (Some(id), Data::Same, true) = (linked, &book, old.is_some()) {
         // The workbook that it had, also in a part that is written again.
         if !Tree::read(&xml)?.root.elems().any(|e| e.is("externalData") || e.child("externalData").is_some()) {
             xml = edit::link(&xml, &id)?;
         }
     }
-    if let Some(b) = book {
-        let target = free(q, &format!("{folder}/embeddings"), "Microsoft_Excel_Sheet", "xlsx");
-        q.set(&target, b);
-        types.push((target.clone(), data::BOOK_TYPE.into()));
+    let new = match book {
+        Data::Same => None,
+        Data::Book(b) => {
+            let target = free(q, &format!("{folder}/embeddings"), "Microsoft_Excel_Sheet", "xlsx");
+            q.set(&target, b);
+            types.push((target.clone(), data::BOOK_TYPE.into()));
+            Some(Relationship { kind: "package".into(), target, external: false })
+        }
+        Data::Link(target) => Some(Relationship { kind: link::KIND.into(), target, external: true }),
+    };
+    if let Some(r) = new {
         let had = had.flatten().map(|h| h.0);
         rels.retain(|r| Some(&r.0) != had.as_ref());
         let id = had.unwrap_or_else(|| (1..).map(|i| format!("rId{i}")).find(|i| rels.iter().all(|r| r.0 != *i)).unwrap_or_default());
         xml = edit::link(&xml, &id)?;
-        rels.push((id, Relationship { kind: "package".into(), target, external: false }, format!("{REL}/package")));
+        let kind = format!("{REL}/{}", r.kind);
+        rels.push((id, r, kind));
     }
     if !rels.is_empty() {
         let v: String = rels

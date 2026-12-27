@@ -48,7 +48,7 @@ pub(super) fn from_frame(e: &El, z: &mut Zip, budget: &mut Budget) -> Option<Cha
             })?
         }
     };
-    Some(ChartPart { xml: p.xml, styles: String::new(), book: p.book, modern: p.modern, from: None })
+    Some(ChartPart { xml: p.xml, styles: String::new(), book: p.book, modern: p.modern, link: p.link, from: None })
 }
 
 const NO_FILL: &str = r#"<c:spPr xmlns:c="c" xmlns:a="a"><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>"#;
@@ -56,15 +56,19 @@ const NO_FILL: &str = r#"<c:spPr xmlns:c="c" xmlns:a="a"><a:noFill/><a:ln><a:noF
 /// The object for ODF of the chart part `path`, drawn at that size in EMU.
 pub(super) fn from_part(z: &mut Zip, path: &str, theme: &Theme, budget: &mut Budget, size: (i64, i64), on_slide: bool) -> Option<ChartPart> {
     let size = (size.0 as f64 / 12_700., size.1 as f64 / 12_700.);
+    let mut link = None;
     let o = budget.drawn(path, size, |budget| {
         let mut n: Node = budget.read(&z.read(path)?)?;
         if on_slide && n.child("spPr").is_none() {
             // On a slide, one that says nothing lets see what is behind; in a sheet it is white.
             n.children.extend(Node::read(NO_FILL.as_bytes()).ok());
         }
-        Some(chart::give_back(&n, Data::Own, chart::from_ooxml(&n, theme, Data::Own, size)?))
+        link = chart::link::of(&n, path, |p| z.read(p));
+        let made = chart::from_ooxml(&n, theme, Data::Own, size)?;
+        let own = link.is_some().then(|| made.clone());
+        Some(chart::link::put(&n, theme, link.clone(), own, chart::give_back(&n, Data::Own, made)))
     })?;
-    Some(ChartPart { xml: o.xml, styles: o.styles, book: None, modern: None, from: Some(path.into()) })
+    Some(ChartPart { xml: o.xml, styles: o.styles, book: None, modern: None, link, from: Some(path.into()) })
 }
 
 /// The object of a chart, to go inside its `draw:frame`.

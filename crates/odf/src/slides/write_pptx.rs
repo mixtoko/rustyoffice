@@ -82,7 +82,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         media.push(format!("../media/imagen{}.{}", i + 1, m.ext));
     }
     for (i, c) in p.charts.iter().enumerate() {
-        for (n, kind, b) in crate::chart::written(i + 1, c.xml.clone(), c.book.clone(), c.modern.clone()) {
+        for (n, kind, b) in crate::chart::written(i + 1, c.xml.clone(), c.book.clone(), c.modern.clone(), c.link.as_deref()) {
             match std::str::from_utf8(&b) {
                 Ok(x) if n.starts_with("charts/") => s.part(&format!("ppt/{n}"), kind, x)?,
                 _ => s.binary(&format!("ppt/{n}"), &b)?,

@@ -1,7 +1,8 @@
 //! Charts: new ones, and changing those there are. Each change goes to a new part and the drawing
 //! points to it, so undoing it is undoing the paragraph.
 use super::*;
-use ooxml::chart::{carry, modern, parts, Chart};
+use ooxml::chart::{carry, link, modern, parts, Chart};
+use ooxml::chart::parts::Data;
 use std::collections::HashSet;
 
 const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
@@ -88,7 +89,7 @@ impl Editor {
         Some((parts::chart_of(&mut self.q, &part, &theme)?, parts::book_of(&mut self.q, &part)))
     }
     /// Writes a chart in new parts. Returns the id of the relationship.
-    fn put_chart(&mut self, from: &str, old: Option<&str>, g: &Chart, book: Option<Vec<u8>>) -> R<String> {
+    fn put_chart(&mut self, from: &str, old: Option<&str>, g: &Chart, book: impl Into<Data>) -> R<String> {
         self.q.refresh();
         let theme = self.theme();
         self.place_chart(from, old, |q, dir, free| parts::put(q, dir, old, g, book, &theme, free))
@@ -125,6 +126,47 @@ impl Editor {
         let from = self.part_of_id(sel.1.p).map_or_else(|| self.part.clone(), |i| self.others[i].name.clone());
         let rel = self.place_chart(&from, None, |q, dir, free| parts::put_xml(q, dir, None, xml, Some(book), free))?;
         self.chart_in_line(sel, &parts::data_of(&g, &rel), size, description)
+    }
+    /// One of a workbook that stays outside the file, with what it shows now.
+    pub fn paste_linked_chart(&mut self, sel: Selection, xml: &[u8], target: &str, size: (f32, f32), description: Option<&str>) -> R<Selection> {
+        self.q.refresh();
+        let theme = self.theme();
+        let (xml, g) = link::received(&parts::arriving(&self.q, xml), &theme).filter(|_| link::is_target(target)).ok_or("el gráfico copiado no se entiende")?;
+        let from = self.part_of_id(sel.1.p).map_or_else(|| self.part.clone(), |i| self.others[i].name.clone());
+        let rel = self.place_chart(&from, None, |q, dir, free| parts::put_xml(q, dir, None, xml, Data::Link(target.into()), free))?;
+        self.chart_in_line(sel, &parts::data_of(&g, &rel), size, description)
+    }
+    /// The workbook that a chart is linked to, as the file says it.
+    pub fn chart_link(&mut self, id: u32) -> Option<String> {
+        self.q.refresh();
+        let part = self.chart_parts(id)?.1;
+        parts::link_of(&mut self.q, &part)
+    }
+    /// All the drawings with a linked chart, and their workbooks.
+    pub fn linked_charts(&mut self) -> Vec<(u32, String)> {
+        self.q.refresh();
+        let mut found = vec![];
+        for (name, tree) in std::iter::once((&self.part, &self.tree)).chain(self.others.iter().map(|p| (&p.name, &p.tree))) {
+            let rels = self.q.relationships(name);
+            if !rels.values().any(is_ours) {
+                continue;
+            }
+            tree.root.walk(&mut |e| {
+                if let Some(id) = Some(e).filter(|e| e.is("drawing")).and_then(chart_elem).and_then(|c| c.attr("id")) {
+                    found.extend(rels.get(&id).filter(|r| !r.external).map(|r| (e.id, r.target.clone())));
+                }
+            });
+        }
+        found.into_iter().filter_map(|(id, part)| Some((id, parts::link_of(&mut self.q, &part)?))).collect()
+    }
+    /// Several charts at once, as one step.
+    pub fn set_charts(&mut self, sel: Selection, v: Vec<(u32, Chart, Data)>) -> R<Selection> {
+        self.as_one(|e| {
+            for (id, g, data) in v {
+                e.set_chart(sel, id, &g, data)?;
+            }
+            Ok(sel)
+        })
     }
     /// The chart of a drawing to take it somewhere else: its part and its workbook.
     pub fn copy_chart(&mut self, id: u32) -> Option<(Vec<u8>, Vec<u8>)> {
@@ -167,7 +209,7 @@ impl Editor {
         )
     }
     /// Leaves the chart as `g` says. Without a workbook, the one it had stays.
-    pub fn set_chart(&mut self, sel: Selection, id: u32, g: &Chart, book: Option<Vec<u8>>) -> R<Selection> {
+    pub fn set_chart(&mut self, sel: Selection, id: u32, g: &Chart, book: impl Into<Data>) -> R<Selection> {
         let (from, old) = self.chart_parts(id).ok_or("no se encuentra el gráfico")?;
         // Word does not put them there.
         let grouped = self.root(id).find(id).and_then(data_elem).is_some_and(|x| x.child("wgp").is_some());
@@ -193,7 +235,7 @@ impl Editor {
         let g = parts::chart_of(&mut self.q, &part, &theme)?;
         let m = g.modern.as_ref()?;
         let like = g.plain().into_owned();
-        let rel = self.put_chart(&from, None, &like, None).ok()?;
+        let rel = self.put_chart(&from, None, &like, Data::Same).ok()?;
         let shown = self.root(id).find(id)?.clone();
         let mut plain = self.tree.copy(&shown);
         point_to(&mut self.tree, &mut plain, &like, &rel)?;
@@ -279,6 +321,40 @@ mod tests {
         v
     }
 
+    /// The link is outside the file, the look inside; updating it is a step, and breaking it brings the data in.
+    #[test]
+    fn linked_to_a_workbook() {
+        for kind in [0, 3] {
+            let (mut g, book) = sample(kind);
+            link::name_book(&mut g, "a b.xlsx", "x");
+            let xml = link::part(None, &g, &Default::default());
+            let (mut e, s) = blank();
+            for bad in ["", "http://a/b.xlsx", "file://server/b.xlsx", "file:////server/b.xlsx", "b.xlsx", "smb://a/b"] {
+                assert!(e.paste_linked_chart(s, &xml, bad, (300., 200.), None).is_err(), "{bad}");
+            }
+            const TARGET: &str = "file:///x/a%20b.xlsx";
+            let s = e.paste_linked_chart(s, &xml, TARGET, (300., 200.), None).unwrap();
+            let id = only(&e);
+            assert_eq!(e.linked_charts(), [(id, TARGET.to_string())]);
+            let b = e.bytes().unwrap();
+            testdir::package::check("linked chart", &b);
+            assert!(!names(&b).iter().any(|n| n.contains("embed")), "{:?}", names(&b));
+            let mut again = Editor::new(b).unwrap();
+            assert_eq!(again.linked_charts().len(), 1);
+            let other = "file:///y/c.xlsx".to_string();
+            let s = e.set_charts(s, vec![(id, g.clone(), Data::Link(other.clone()))]).unwrap();
+            assert_eq!(e.chart_link(id), Some(other.clone()));
+            e.set_charts(s, vec![(id, g, Data::Book(book))]).unwrap();
+            assert!(e.linked_charts().is_empty());
+            let b = e.bytes().unwrap();
+            testdir::package::check("broken link", &b);
+            assert!(names(&b).iter().any(|n| n.contains("embed")) && !String::from_utf8_lossy(&b).contains("c.xlsx"));
+            e.undo(false).unwrap();
+            assert_eq!(e.chart_link(id), Some(other));
+            e.undo(false).unwrap();
+            assert_eq!(e.chart_link(id).as_deref(), Some(TARGET));
+        }
+    }
     /// Those of Office 2016: made, changed, turned into another and back, moved, undone and saved, with
     /// one that looks the same for the programs that do not know them.
     #[test]

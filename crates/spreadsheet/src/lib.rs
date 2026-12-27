@@ -39,6 +39,7 @@ pub mod labels;
 pub mod sparklines;
 pub mod validation;
 mod chart_caches;
+pub mod chart_link;
 mod chart_names;
 mod chart_place;
 pub use chart_place::ChartAt;

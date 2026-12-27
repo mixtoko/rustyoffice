@@ -63,7 +63,13 @@ pub fn clipboard() -> Vec<Vec<u8>> {
     for k in 0..preset::COUNT {
         let g = preset::sample(k, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
         if let Ok((xml, book)) = carry::detached(None, &g, &Default::default()) {
-            v.push(ClippedChart { xml, book, size: (300., 200.), description: Some("x".into()) }.bytes());
+            let mut b = ClippedChart { xml, book, size: (300., 200.), description: Some("x".into()) }.bytes();
+            if k % 3 == 0 {
+                let mut g = g;
+                ooxml::chart::link::name_book(&mut g, "a b.xlsx", "x");
+                ClippedChart::add_link(&mut b, "file:///a%20b.xlsx", &ooxml::chart::link::part(None, &g, &Default::default()));
+            }
+            v.push(b);
         }
     }
     v.push(b"<html xmlns:x='urn:schemas-microsoft-com:office:excel'><head><meta name=ProgId content=Excel.Sheet><style><!--table {mso-x:'\\,';} @page{margin:1in} td, th {font-size:11.0pt; font-family:Calibri; color:windowtext; text-align:general;} .xl65 {font-weight:700; background:yellow; border:.5pt solid windowtext;} td.xl66,.xl67 {border-top:none; border-left:1.0pt dashed red; text-align:right; color:#c00!important;} /* x */ tr.r{background:#ddd}--></style></head><body><table width=192><col width=64 span=2><col style='width:48pt'><!--StartFragment--><tr><td class=xl65 rowspan=2>a</td><td class='xl66 xl67'>1,5</td><td colspan=2>b</td></tr><tr class=r><td class=xl67 style='color:lime;border:2px double'>c</td><td><table><tr><td>d</table></td></tr><!--EndFragment--></table></body></html>".to_vec());

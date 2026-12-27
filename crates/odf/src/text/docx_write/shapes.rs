@@ -33,7 +33,7 @@ impl in_text::Host for Host<'_, '_, '_> {
     fn chart(&mut self, i: usize) -> Option<String> {
         // Word does not put those of Office 2016 in a group: only the usual one it looks like goes.
         let c = self.charts.get(i).filter(|c| !c.xml.is_empty())?;
-        self.w.charts.push(Chart { xml: c.xml.clone(), book: c.book.clone(), ..Default::default() });
+        self.w.charts.push(Chart { xml: c.xml.clone(), book: c.book.clone(), link: c.link.clone().filter(|_| c.modern.is_none()), ..Default::default() });
         Some(self.rels.set("chart", &format!("charts/chart{}.xml", self.w.charts.len()), false))
     }
     fn number(&mut self, id: u32) -> Option<u32> {

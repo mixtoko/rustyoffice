@@ -1924,7 +1924,12 @@ impl L<'_, '_> {
         let r = self.rels.get(gd.find("c:chart").or_else(|| gd.find("cx:chart"))?.attr("r:id")?).filter(|r| !r.external)?;
         let path = r.target.clone();
         self.read_theme();
-        super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size)
+        let mut linked = false;
+        let c = super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size, &mut linked);
+        if linked {
+            self.doc.warn(crate::chart::link::UNSEEN);
+        }
+        c
     }
     /// A colour of the theme (`a:solidFill`), as it is seen.
     fn theme_color(&mut self, fill: &E) -> Option<String> {

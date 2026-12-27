@@ -1266,7 +1266,7 @@ impl DocxWriter<'_> {
                     self.run(o, &position(im.anchor.is_none(), im.rise), &x);
                 }
                 Ins::Chart(c) => {
-                    self.charts.push(Chart { xml: c.xml.clone(), book: c.book.clone(), modern: c.modern.clone(), ..Default::default() });
+                    self.charts.push(Chart { xml: c.xml.clone(), book: c.book.clone(), modern: c.modern.clone(), link: c.link.clone(), ..Default::default() });
                     let n = self.docpr;
                     let x = crate::chart::drawn(self.charts.len(), c.modern.as_deref(), |k, t| rels.set(k, &t, false), |g| self.drawing(emu(c.width), emu(c.height), c.anchor.as_ref(), &ooxml::numbered("Gráfico", n), &c.description, g));
                     self.run(o, "", &x);
