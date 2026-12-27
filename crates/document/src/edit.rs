@@ -135,6 +135,8 @@ mod tracked_silent_tests;
 #[cfg(test)]
 mod tracked_chain_tests;
 #[cfg(test)]
+mod tracked_work_tests;
+#[cfg(test)]
 mod tracked_more_tests;
 #[cfg(test)]
 mod tracked_objects_tests;
@@ -3058,6 +3060,8 @@ impl Editor {
     pub(super) fn new_format(&mut self, x: &mut Elem, q: Option<Elem>) {
         let old = x.child("pPr").cloned();
         let mark = old.as_ref().and_then(|q| q.child("rPr")).cloned();
+        // Who inserted or deleted it still did.
+        let marks = changes::marks_of(old.as_ref());
         let told = self.doc.track_changes && !resolve::emptied(x, false);
         x.remove("pPr");
         if q.is_none() && mark.is_none() && !told {
@@ -3070,6 +3074,9 @@ impl Editor {
         }
         x.children.insert(0, Child::E(q));
         set_mark(x, mark);
+        if let Some(r) = x.child_mut("pPr").and_then(|q| q.child_mut("rPr")).filter(|r| !r.elems().any(changes::is_rev)) {
+            r.children.splice(0..0, marks);
+        }
     }
     /// What follows a paragraph that has just been cut, after what is struck out, is as the part
     /// before: without tracking they would have been one, `line`, and then two of that format. Only if
@@ -3287,11 +3294,13 @@ impl Editor {
         let t = self.logical(s.p);
         let i = s.i as usize;
         if d < 0 && i == 0 || d > 0 && i >= t.len() {
+            // Only what is seen is the start of a line: joined to the one before by its struck out mark, it goes on.
+            let starts = d < 0 && !self.seen_before(s.p);
             let shown = self.shown_as(s.p);
-            if d < 0 && self.paragraph(shown).is_some_and(|p| p.prop.num.is_some()) {
+            if starts && self.paragraph(shown).is_some_and(|p| p.prop.num.is_some()) {
                 return self.leave_list(s);
             }
-            if let Some(d) = self.indent_to_lose(shown).filter(|_| d < 0) {
+            if let Some(d) = self.indent_to_lose(shown).filter(|_| starts) {
                 return self.paragraphs_with((s, s), &ParaFormat::Change(Box::new(d)));
             }
             // Going back from the top of a page or a column removes the break first.
@@ -3489,7 +3498,8 @@ impl Editor {
             }
             if space.is_some() {
                 e.reread()?;
-                e.delete_sel((d, TextPos { i: d.i + 1, ..d }))?;
+                let from = e.past_gone(d);
+                e.delete_sel((from, TextPos { i: from.i + 1, ..from }))?;
             }
             Ok((d, d))
         })?;
@@ -3584,7 +3594,7 @@ impl Editor {
         let sel = if sel.0 == sel.1 && start.i == 0 && sel.0.i < self.len(sel.0.p) { (start, start) } else { sel };
         if sel.0 == sel.1 && self.paragraph(sel.0.p).is_some_and(|p| p.prop.num.is_some()) {
             // Empty, or with nothing in it that is not struck out.
-            let line = self.line_of(sel.0.p);
+            let line = self.line_of(self.line_start(sel.0.p));
             if line.iter().all(|p| self.struck(*p, 0)) {
                 // From the inside of a list it goes out one level at a time, as in Word and LibreOffice.
                 let inside = self.paragraph(sel.0.p).and_then(|p| p.prop.num).is_some_and(|n| n.1 > 0);
@@ -3616,6 +3626,23 @@ impl Editor {
             v.push(next);
         }
         v
+    }
+    /// The first of the paragraphs that one goes on from, as the marks between them are deleted.
+    fn line_start(&self, mut p: u32) -> u32 {
+        while let Some(q) = self.story_neighbor(p, -1).filter(|q| self.doc.has_changes && self.mark_is_deleted(*q)) {
+            p = q;
+        }
+        p
+    }
+    /// Something that is not struck out is before a paragraph, in its line.
+    fn seen_before(&self, mut p: u32) -> bool {
+        while let Some(q) = self.story_neighbor(p, -1).filter(|q| self.doc.has_changes && self.mark_is_deleted(*q)) {
+            if !self.struck(q, 0) {
+                return true;
+            }
+            p = q;
+        }
+        false
     }
     /// The one that gives its format to the line of a paragraph: that which has something not struck
     /// out.
@@ -3707,6 +3734,7 @@ impl Editor {
         }
         // Deleted text is not copied, and inserted text becomes normal text.
         for e in &mut r.0 {
+            tracked_blocks::join_cells(e);
             clear_changes(e);
             // The number of the note it was in is of that note.
             e.walk_mut(&mut |x| if x.is("r") {
@@ -4578,7 +4606,17 @@ impl Editor {
     /// The same, with its first row repeated on every page if it is a `header`, and without `lines`
     /// if it is only to put things side by side.
     fn insert_grid(&mut self, sel: Selection, rows: usize, cols: usize, header: bool, lines: bool) -> R<Selection> {
-        let cur = self.at_the_start(sel.1);
+        let mut cur = self.at_the_start(sel.1);
+        let mut empty = self.len(cur.p) == 0;
+        // At the start of a paragraph it goes before it, as in Word and LibreOffice.
+        let mut before = cur.i == 0 && !empty;
+        // Paragraphs joined by their struck out marks are one: it does not go in the middle.
+        let line = self.line_of(self.line_start(cur.p));
+        if let (Some(first), Some(last)) = (line.first(), line.last().filter(|_| line.len() > 1)) {
+            empty = false;
+            before = line.iter().all(|p| self.struck(*p, 0)) || cur.i == 0 && !self.seen_before(cur.p);
+            cur.p = if before { *first } else { *last };
+        }
         self.step(sel, false, |e| {
             let width = e.text_width(cur.p).max(72.);
             let w = (width * 20. / cols as f32) as i32;
@@ -4607,9 +4645,6 @@ impl Editor {
                     first = x.id
                 }
             });
-            // At the start of a paragraph it goes before it, as in Word and LibreOffice.
-            let before = cur.i == 0 && e.len(cur.p) > 0;
-            let empty = e.len(cur.p) == 0;
             let continues = e.root(pp).find(pp).is_some_and(|x| x.children[i + 1..].iter().find_map(|h| if let Child::E(y) = h { Some(y.is("p")) } else { None }).unwrap_or(false));
             let mut v = vec![t];
             if !empty && !before && !continues {

@@ -39,6 +39,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **RustyWriter: with changes tracked, accepting everything gives what would have been written without tracking** in more long jobs: typing over a table that somebody else added no longer joins the line after it, paragraphs joined by a struck out end move as one and are not joined to the last of the document, and a new table does not cut them.
+- RustyWriter: rejecting everything also removes a section break that was added, with changes tracked, before a heading or an item of a list.
+- RustyWriter: with changes tracked, Enter after a struck out end of a paragraph starts the new one, and cells copied after being replaced have no empty lines more.
+- RustyWriter: deleting or replacing a word beside struck out text leaves one space, and going back over a struck out end does not take the paragraph out of its list.
 - RustyWriter: what is typed over a part of a text that is struck out goes in its order. The first letter was left after the others, and Backspace did not take it away.
 - **RustyImpress on macOS: a presentation with sound is exported as a video to its end.** The export could wait for ever. And if the encoder of the system stops, it says so.
 - RustyWriter: a damaged document with an endless font name no longer takes gigabytes of memory when it is saved as a web page.

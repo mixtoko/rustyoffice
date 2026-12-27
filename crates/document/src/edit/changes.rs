@@ -491,6 +491,7 @@ impl Editor {
     pub(super) fn mark_pasted(&mut self, v: &mut [Elem], open: bool) {
         let n = v.len();
         for (i, x) in v.iter_mut().enumerate() {
+            tracked_blocks::join_cells(x);
             clear_changes(x);
             self.mark_block(x, !open || i + 1 < n);
         }
@@ -782,7 +783,9 @@ impl Editor {
             }
             // But the end of a section that is deleted has to be struck out.
             let section = es[k].child("pPr").is_some_and(|q| q.child("sectPr").is_some());
-            if !custom && !section && bare.contains(&next) && !bare.contains(&this) && self.is_new(&es[k + 1]) {
+            // With its mark struck out already, the one after it is what ends the line.
+            let was = resolve::mark_change(&es[k]).is_some_and(deletes);
+            if !custom && !section && !was && bare.contains(&next) && !bare.contains(&this) && self.is_new(&es[k + 1]) {
                 for t in [&mut a, &mut end] {
                     if t.p == next {
                         *t = TextPos { p: this, i: lengths[k] };

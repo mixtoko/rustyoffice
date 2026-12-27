@@ -36,6 +36,17 @@ pub(super) fn joined(mut v: Vec<Elem>) -> Vec<Elem> {
     }
     v
 }
+/// The same in each cell: a paragraph that is only there struck out would be an empty line of the copy.
+pub(super) fn join_cells(t: &mut Elem) {
+    t.walk_mut(&mut |c| {
+        if !c.is("tc") || !c.elems().any(|x| resolve::mark_change(x).is_some_and(resolve::deletes)) {
+            return;
+        }
+        let (pr, rest): (Vec<Child>, Vec<Child>) = std::mem::take(&mut c.children).into_iter().partition(|h| matches!(h, Child::E(y) if y.is("tcPr")));
+        c.children = pr;
+        c.children.extend(joined(elems(rest)).into_iter().map(Child::E));
+    });
+}
 impl Editor {
     /// A block that is there only because its deletion is not accepted yet.
     pub(super) fn is_gone(&self, e: &Elem) -> bool {
@@ -226,16 +237,17 @@ impl Editor {
         let to = i + v.len();
         self.subst(parent, i, n, v);
         if table && to == i {
-            self.end_before(parent, i);
+            self.end_before(parent, i, false);
         }
         let ends = self.root(parent).find(parent).and_then(|x| self.loose_end(&x.children, to));
         for (k, x) in ends.map(|v| self.moved_marks(v)).unwrap_or_default() {
             self.subst(parent, k, 1, vec![Child::E(x)]);
         }
     }
-    /// A paragraph whose end is struck out and that a table followed was one alone; once an own table
-    /// goes it would be joined to what is after it. A new end keeps them apart.
-    pub(super) fn end_before(&mut self, parent: u32, at: usize) {
+    /// A paragraph whose end is struck out and that a table followed was one alone; once the table
+    /// goes, or is accepted that it does, it would be joined to what is after it. A new end keeps them apart;
+    /// also with nothing seen in it, if it `stays` for what is going to be written.
+    pub(super) fn end_before(&mut self, parent: u32, at: usize, stays: bool) {
         let Some(e) = self.root(parent).find(parent) else { return };
         let block = |h: &&Child| matches!(h, Child::E(x) if resolve::is_block(x));
         let is = |h: Option<&Child>| matches!(h, Some(Child::E(x)) if x.is("p"));
@@ -243,7 +255,8 @@ impl Editor {
             return;
         }
         let goes_on = |h: &&Child| matches!(h, Child::E(x) if x.is("p") && resolve::mark_change(x).is_some_and(resolve::deletes));
-        let seen = e.children[..at].iter().rev().filter(block).take_while(goes_on).any(|h| matches!(h, Child::E(x) if live(x) > 0));
+        let struck = |h: &&Child| matches!(h, Child::E(x) if x.is("tbl") && whole_text::struck_table(x));
+        let seen = e.children[..at].iter().rev().filter(block).skip_while(struck).take_while(goes_on).any(|h| matches!(h, Child::E(x) if stays || live(x) > 0));
         if seen {
             let mut p = self.e("p", &[]);
             self.mark_paragraph(&mut p, "ins");
