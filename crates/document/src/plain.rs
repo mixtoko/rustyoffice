@@ -218,7 +218,14 @@ enum Node {
     Para(Para),
     /// Rows of cells and the depth of the quotes around it.
     /// With its place, if the text goes round it.
-    Table(Vec<Vec<Cell>>, u8, Option<crate::html::HtmlFloat>),
+    Table(Vec<Vec<Cell>>, u8, Option<crate::html::HtmlFloat>, Lines),
+}
+/// The lines of a table of a document.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Lines {
+    drawn: bool,
+    /// They are not those that it was opened with.
+    other: bool,
 }
 
 // ---------- To DOCX ----------
@@ -662,7 +669,7 @@ pub fn to_docx(b: &[u8], f: Format) -> Result<(Vec<u8>, Vec<String>), String> {
             for n in &nodes {
                 match n {
                     Node::Para(p) => d.para(p),
-                    Node::Table(t, quote, float) => d.table(t, *quote, *float),
+                    Node::Table(t, quote, float, _) => d.table(t, *quote, *float),
                 }
             }
             defaults("Calibri", 22, "<w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/>")
@@ -818,7 +825,7 @@ impl Reader<'_> {
         let kind = match p.prop.outline {
             _ if lang.is_some() && mono(&p.end) => Kind::Code(lang.and_then(|l| l.strip_prefix('-')).unwrap_or("").into()),
             _ if p.prop.style == "SourceMarkup" => Kind::Raw,
-            _ if p.prop.style == "HorizontalRule" && p.chunks.is_empty() => Kind::Rule,
+            _ if p.prop.style == "HorizontalRule" && p.chunks.is_empty() || crate::unsaid::is_rule(p) => Kind::Rule,
             Some(n) if n < 6 => Kind::Heading(n + 1),
             _ => Kind::Normal,
         };
@@ -924,7 +931,7 @@ impl Reader<'_> {
             out.push(line);
         }
         self.lost.format |= t.float.is_some() && self.f != Format::Html;
-        Node::Table(out, quote, t.float.as_ref().and_then(|f| f.side(t.grid.iter().sum())))
+        Node::Table(out, quote, t.float.as_ref().and_then(|f| f.side(t.grid.iter().sum())), Lines { drawn: crate::unsaid::has_lines(t), other: self.d.of_page && crate::unsaid::has_other_lines(t) })
     }
 }
 
@@ -965,7 +972,11 @@ pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str
     let s = match f {
         Format::Text => text(&nodes, &mut lost),
         Format::Markdown => markdown::write(&nodes, &mut lost),
-        Format::Html => web::write(&nodes, &old, title, crate::unsaid::grid(d)),
+        Format::Html => {
+            let (s, lines) = web::write(&nodes, &old, title, crate::unsaid::grid(d));
+            lost.looks |= lines;
+            s
+        }
     };
     let mut warnings = lost.warnings(f == Format::Text, d.has_hidden_sections());
     // The last line ends as it did.

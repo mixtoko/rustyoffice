@@ -266,12 +266,15 @@ impl App {
     pub(super) fn losses(&mut self, path: &Path) -> Vec<String> {
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let Some(p) = self.tabs.get_mut(self.current) else { return vec![] };
+        let (own, title) = (p.path.clone(), p.title.clone());
         // What was in it and is not seen: until it is written from here.
         let unread = ext == "rtf" && crate::formats::own_rtf(&p.path) && !self.shared.files.own_rtf.contains(&p.id);
         match (&mut p.view, &p.editor) {
             (View::Sheet(v), Some(e)) => e.csv_losses(&v.workbook).into_iter().map(String::from).collect(),
             (View::Word(v), _) => match document::plain::Format::from_extension(&ext) {
-                Some(f) => v.document().map(|d| document::plain::from_document(d, f, None, "").1).unwrap_or_default(),
+                // As it is going to be written: a page that is not one yet, by the export.
+                Some(document::plain::Format::Html) if crate::formats::plain(&own) != Some(document::plain::Format::Html) => v.export("html", &title).and_then(Result::ok).map(|x| x.1).unwrap_or_default(),
+                Some(f) => v.document().map(|d| crate::formats::plain_losses(d, f, &own)).unwrap_or_default(),
                 None => {
                     // If it cannot be done, writing it says why.
                     let c = v.bytes().and_then(|b| in_rtf(b, &p.props)).ok();

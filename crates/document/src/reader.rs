@@ -1982,6 +1982,7 @@ impl Document {
         if q.names().any(|n| n.ends_with("vbaproject.bin")) {
             warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
         }
+        let of_page = est.as_ref().is_some_and(|x| x.children.iter().any(|s| s.attr("styleId") == Some("SourceMarkup")));
         let e = Styles::read(est.as_deref(), theme);
         let mut num = num.map(|n| Numbering::read(&n)).unwrap_or_default();
         num.link(&|s| e.num_of(s));
@@ -2149,6 +2150,7 @@ impl Document {
             }
         }));
         d.shows_headings = of_headings;
+        d.of_page = of_page;
         if alive {
             let p = ooxml::properties::read(l.q);
             let custom = if own { crate::fields::Custom::read(l.q, part) } else { Default::default() };

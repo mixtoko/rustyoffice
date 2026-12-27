@@ -117,6 +117,8 @@ struct Open {
 }
 
 struct Table {
+    /// Its tag, as it is written.
+    tag: String,
     /// What it says of its columns before the first row, as it is written.
     head: String,
     rows: Vec<Vec<Cell>>,
@@ -125,12 +127,59 @@ struct Table {
     float: Option<crate::html::HtmlFloat>,
 }
 
-/// What a table of the file says of its columns: they are not seen, and go back to it when saving.
+/// What a table of the file says of its columns and of its lines: they are not seen, and go back to it when saving.
 struct Head {
+    /// The attributes of its tag that say its lines.
+    lines: String,
     columns: usize,
     /// The letters of its first row, to know it again.
     first: String,
     source: String,
+}
+/// Those of a new table in a page whose rules give none to its cells.
+const LINES: &str = " border=\"1\" cellspacing=\"0\" cellpadding=\"4\" style=\"border-collapse:collapse\"";
+/// What the tag of a table says of its lines and of the room around the text of its cells. Any other thing goes.
+fn lines_of(tag: &str) -> String {
+    let mut o = String::new();
+    let mut seen = vec![];
+    for (n, v) in attributes(tag).unwrap_or_default() {
+        let n = n.to_ascii_lowercase();
+        // The first of two that are the same is the one that counts.
+        if v.len() > 1000 || seen.contains(&n) {
+            continue;
+        }
+        let v = match n.as_str() {
+            "border" | "cellspacing" | "cellpadding" | "rules" | "frame" | "bordercolor" => v.to_string(),
+            "style" => {
+                let v = unescape(v);
+                let of_lines = |d: &&str| d.split_once(':').map(|x| x.0.trim().to_ascii_lowercase()).is_some_and(|k| k.starts_with("border") && !k.starts_with("border-image"));
+                v.split(';').filter(of_lines).map(str::trim).collect::<Vec<_>>().join(";")
+            }
+            _ => continue,
+        };
+        if v.is_empty() && n == "style" {
+            continue;
+        }
+        // As it was if it can be, and always closed.
+        let v = if n == "style" || v.contains(['"', '<', '>']) { escape(&unescape(&v)) } else { v };
+        o += &format!(" {n}=\"{v}\"");
+        seen.push(n);
+    }
+    o
+}
+/// Whether something that the style of a tag says is written again: only as it is written here.
+fn goes_back(tag: &str, said: &str) -> bool {
+    let Some((k, v)) = said.split_once(':') else { return said.trim().is_empty() };
+    let (k, v) = (k.trim().to_ascii_lowercase(), v.trim());
+    let color = || v.strip_prefix('#').is_some_and(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()));
+    match (tag, k.as_str()) {
+        ("table", k) => k.starts_with("border") && !k.starts_with("border-image"),
+        (_, "text-align") => tag != "span",
+        ("span", "color" | "background-color") | ("td" | "th", "background" | "background-color") => color(),
+        ("span", "font-size") => v.strip_suffix("pt").is_some_and(|n| n.parse::<f32>().is_ok()),
+        ("span", "font-family") => v.len() > 2 && v.starts_with('\'') && v.ends_with('\'') && !v.contains(','),
+        _ => false,
+    }
 }
 /// Tables of the file that are looked at for each one that is written.
 const NEAR_TABLES: usize = 64;
@@ -142,7 +191,7 @@ fn first_row(t: &[Vec<Cell>]) -> (usize, String) {
 fn heads(old: &str) -> Vec<Head> {
     let (a, b) = body(old);
     let s = &old[a..b.max(a)];
-    if find(s, "<col", 0).is_none() {
+    if find(s, "<table", 0).is_none() {
         return vec![];
     }
     let mut r = Reader::of(old);
@@ -454,8 +503,8 @@ impl Reader {
                         let rows: Vec<Vec<Cell>> = t.rows.into_iter().filter(|r| !r.is_empty()).collect();
                         if !rows.is_empty() {
                             let (columns, first) = first_row(&rows);
-                            self.heads.push(Head { columns, first, source: t.head });
-                            self.out.push(Node::Table(rows, t.quote, t.float));
+                            self.heads.push(Head { lines: lines_of(&t.tag), columns, first, source: t.head });
+                            self.out.push(Node::Table(rows, t.quote, t.float, Default::default()));
                         }
                     }
                 }
@@ -514,7 +563,7 @@ impl Reader {
         if self.open.len() >= MAX_OPEN {
             return;
         }
-        self.attributes |= ["class", "id", "style"].iter().any(|a| attribute(tag, a).is_some_and(|v| !(*a == "style" && v.trim().starts_with("text-align") && !v.contains([';'])) && !(n == "code" && v.starts_with("language-"))));
+        self.attributes |= ["class", "id"].iter().any(|a| attribute(tag, a).is_some_and(|v| !(n == "code" && v.starts_with("language-")))) || attribute(tag, "style").is_some_and(|v| !v.split(';').all(|d| goes_back(n, d)));
         self.open.push(Open { name: n.into(), style: self.style.clone(), quote: self.quote });
         let in_cell = self.table.as_ref().is_some_and(|t| t.cell.is_some());
         let class = if self.css.is_empty() { None } else { attribute(tag, "class") };
@@ -569,7 +618,7 @@ impl Reader {
                 };
                 self.item = Some(Item { list, ordered, level, number });
             }
-            "table" => self.table = Some(Table { head: String::new(), rows: vec![], cell: None, quote: self.quote, float: crate::html::float(tag) }),
+            "table" => self.table = Some(Table { tag: tag.into(), head: String::new(), rows: vec![], cell: None, quote: self.quote, float: crate::html::float(tag) }),
             "tr" => {
                 if let Some(t) = &mut self.table {
                     t.rows.push(vec![]);
@@ -872,8 +921,9 @@ fn styled(a: Align, there: Align, fill: Option<u32>) -> String {
     if v.is_empty() { String::new() } else { format!(" style=\"{}\"", v.join(";")) }
 }
 
-/// The page, with the head and the end it had (`old`). `grid`: the lines of the tables of a new one.
-pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>) -> String {
+/// The page, with the head and the end it had (`old`), and whether some table had other lines there. `grid`: the
+/// lines of the tables of a new one.
+pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>) -> (String, bool) {
     let mut o = String::new();
     let style = if old.trim().is_empty() { rules(v, grid) } else { String::new() };
     let rules = Css::of(if style.is_empty() { &old[..body(old).0] } else { &style });
@@ -886,7 +936,10 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
         let s = rules.said_in(out.iter().fold(0, |a, t| rules.inside(a, t, "")), tag, "", "");
         (letters(&s, false), alignment("", &s).unwrap_or_default())
     };
-    let heads = heads(old);
+    let tables = v.iter().filter(|n| matches!(n, Node::Table(..))).count();
+    let heads = if tables > 0 { heads(old) } else { vec![] };
+    let ruled = rules.said_in(["body", "table", "tr"].iter().fold(0, |a, t| rules.inside(a, t, "")), "td", "", "").borders().is_some();
+    let (mut place, mut other_lines) = (0, false);
     let mut seen = 0;
     let mut quote = 0u8;
     // Open lists, each with an item open.
@@ -901,7 +954,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
     while i < v.len() {
         let (q, item, inside) = match &v[i] {
             Node::Para(p) => (p.quote, p.item, p.inside),
-            Node::Table(_, q, _) => (*q, None, 0),
+            Node::Table(_, q, ..) => (*q, None, 0),
         };
         if q != quote {
             close_lists(&mut o, &mut lists, 0);
@@ -942,12 +995,21 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
             }
         }
         match &v[i] {
-            Node::Table(t, _, float) => {
+            Node::Table(t, _, float, lines) => {
                 let (columns, first) = first_row(t);
                 let near = heads.iter().enumerate().skip(seen).take(NEAR_TABLES).filter(|h| h.1.columns == columns);
                 let found = near.clone().find(|h| h.1.first == first).or_else(|| near.clone().next());
                 seen = found.map_or(seen, |h| h.0 + 1);
-                table(&mut o, t, *float, &there, found.map_or("", |h| &h.1.source));
+                // With another column or another heading it is still the one that is there.
+                let was = found.map(|h| h.1).or_else(|| heads.get(place).filter(|_| heads.len() == tables));
+                place += 1;
+                other_lines |= was.is_some() && lines.other;
+                let lines = match was {
+                    Some(h) => &h.lines,
+                    None if lines.drawn && !ruled => LINES,
+                    None => "",
+                };
+                table(&mut o, t, *float, &there, found.map_or("", |h| &h.1.source), lines);
             },
             Node::Para(p) => match &p.kind {
                 Kind::Code(_) | Kind::Raw => {
@@ -1000,7 +1062,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
     close_lists(&mut o, &mut lists, 0);
     o.push_str(&"</blockquote>\n".repeat(quote as usize));
     if old.trim().is_empty() {
-        return format!("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>{}</title>\n{style}</head>\n<body>\n{o}</body>\n</html>\n", escape(title));
+        return (format!("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>{}</title>\n{style}</head>\n<body>\n{o}</body>\n</html>\n", escape(title)), other_lines);
     }
     let (a, b) = body(old);
     let mut head = old[..a].to_string();
@@ -1010,15 +1072,19 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
     }
     let gap = if head.is_empty() || head.ends_with('\n') { "" } else { "\n" };
     // Its line breaks become the ones of this file at the end.
-    format!("{head}{gap}{o}{}", &old[b.max(a)..]).replace("\r\n", "\n")
+    (format!("{head}{gap}{o}{}", &old[b.max(a)..]).replace("\r\n", "\n"), other_lines)
 }
 
-fn table(o: &mut String, t: &[Vec<Cell>], float: Option<crate::html::HtmlFloat>, there: &dyn Fn(&str) -> (Letters, Align), head: &str) {
+fn table(o: &mut String, t: &[Vec<Cell>], float: Option<crate::html::HtmlFloat>, there: &dyn Fn(&str) -> (Letters, Align), head: &str, lines: &str) {
     let known = [there("td"), there("th")];
     let usual = Letters::usual(&Kind::Normal, false);
     match float {
-        Some(f) => o.push_str(&format!("<table style=\"{}\">\n", f.css())),
-        None => o.push_str("<table>\n"),
+        // The two that it says, in one.
+        Some(f) => o.push_str(&match lines.split_once(" style=\"") {
+            Some((a, b)) => format!("<table{a} style=\"{};{b}>\n", f.css()),
+            None => format!("<table{lines} style=\"{}\">\n", f.css()),
+        }),
+        None => o.push_str(&format!("<table{lines}>\n")),
     }
     if !head.is_empty() {
         o.push_str(head);

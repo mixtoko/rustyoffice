@@ -217,7 +217,7 @@ fn the_columns_of_a_table_are_not_seen() {
     assert!(!said(&d).contains('<') && !said(&d).contains("if x"), "{}", said(&d));
     let saved = |d: &Document| String::from_utf8(from_document(d, Format::Html, Some(page.as_bytes()), "t").0).unwrap();
     let o = saved(&d);
-    assert!(o.contains(&format!("<table>\n{cols}\n<tr><td>a</td>")) && o.matches("<colgroup").count() == 1, "{o}");
+    assert!(o.contains(&format!("<table border=\"0\">\n{cols}\n<tr><td>a</td>")) && o.matches("<colgroup").count() == 1, "{o}");
     // Without the other table they are still of this one.
     let blocks = &mut d.sections[0].blocks;
     let k = blocks.iter().position(|b| matches!(b, crate::Block::Table(_))).unwrap();
@@ -323,4 +323,94 @@ fn the_rules_of_a_table_with_a_class() {
     assert_eq!(v.iter().map(|x| (x.0.as_str(), x.1, x.4)).collect::<Vec<_>>(), [("a", Some(0xFF_FFFF), false), ("b", Some(0xCC_0000), false), ("c", None, false)]);
     let h = html(s);
     assert_eq!(letters_of(&h), v, "{h}");
+}
+/// The lines of a table are those that its tag says, also when it has another column or another heading; a new one
+/// has some.
+#[test]
+fn the_lines_of_a_table_go_back_to_it() {
+    const TAG: &str = "<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\" style=\"border-collapse:collapse\">";
+    let ours = |body: &str| format!("<!DOCTYPE html>\n<html>\n<head>\n<title>t</title>\n</head>\n<body>\n{body}<p>end</p>\n</body>\n</html>\n");
+    let row = "<tr><td>a</td><td>b</td></tr>\n</table>\n";
+    let h = ours(&format!("{TAG}\n{row}"));
+    assert_eq!((html(&h), trip(h.as_bytes(), Format::Html).1), (h.clone(), vec![]));
+    let change = |h: &str, f: &dyn Fn(&mut Editor, crate::edit::Selection)| {
+        let mut e = Editor::new(to_docx(h.as_bytes(), Format::Html).unwrap().0).unwrap();
+        let s = e.start();
+        f(&mut e, (s, s));
+        let (b, w) = from_document(&e.doc, Format::Html, Some(h.as_bytes()), "t");
+        (String::from_utf8(b).unwrap(), w)
+    };
+    let (o, w) = change(&h, &|e, s| {
+        let s = e.write(s, "x", &[]).unwrap();
+        e.insert_column(s.1, true).unwrap();
+    });
+    assert!(o.contains(TAG) && o.contains("<td>xa</td>") && o.matches("<td>").count() == 3 && w.is_empty(), "{w:?}{o}");
+    // Another one, there and in a page whose rules give lines to the cells.
+    let new = |e: &mut Editor, s| {
+        e.insert_table(s, 2, 2).unwrap();
+    };
+    let p = ours("<p>one</p>\n");
+    let (o, w) = change(&p, &new);
+    assert!(o.contains(TAG) && w.is_empty(), "{w:?}{o}");
+    let (o, w) = change(&p.replace("</head>", "<style>td{border:1pt solid red}</style></head>"), &new);
+    assert!(o.contains("<table>") && w.is_empty(), "{w:?}{o}");
+    // Of somebody else, with what else the tag says left out.
+    let h = ours(&format!("<table class=x BORDER=2 style='width:9pt; border-color: red;border-image:url(a;b)' rules=\"all\" onclick=\"a()\">{row}<table>{row}"));
+    let (o, w) = trip(h.as_bytes(), Format::Html);
+    let o = String::from_utf8(o).unwrap();
+    assert!(o.contains("<table border=\"2\" style=\"border-color: red\" rules=\"all\">") && o.contains("<table>") && w.is_empty(), "{w:?}{o}");
+    // And at a side.
+    let h = ours(&format!("<table align=right border=1 style=\"border-collapse:collapse\">{row}"));
+    let o = String::from_utf8(trip(h.as_bytes(), Format::Html).0).unwrap();
+    assert!(o.contains("<table border=\"1\" style=\"float:right;") && o.contains(";border-collapse:collapse\">"), "{o}");
+    assert_eq!(html(&o), o);
+}
+/// What the program itself gives to what it opens is not something that is lost, and a line has its tag.
+#[test]
+fn a_page_that_loses_nothing_says_nothing() {
+    let parts = [
+        "<hr>\n",
+        "<blockquote>\n<p>quoted</p>\n</blockquote>\n",
+        "<pre><code>let a = 1;</code></pre>\n",
+        "<!-- a comment -->\n",
+        "<form action=\"x\"><input name=\"a\"></form>\n",
+        "<h1>One</h1>\n",
+        "<h5>Five</h5>\n",
+        "<ul>\n<li>a\n<ul>\n<li>b</li>\n</ul>\n</li>\n</ul>\n",
+        "<table>\n<tr><th>a</th><th>b</th></tr>\n</table>\n",
+        "<p style=\"text-align:center\"><a href=\"https://example.com/\">link</a></p>\n",
+    ];
+    for x in parts.iter().map(|x| x.to_string()).chain([parts.concat()]) {
+        let h = format!("<html><head></head>\n<body>\n<p>before</p>\n{x}<p>after</p>\n</body></html>\n");
+        let (o, w) = trip(h.as_bytes(), Format::Html);
+        assert_eq!((String::from_utf8(o).unwrap(), w), (h, vec![]));
+    }
+    // A new one, and saved again before it is closed.
+    let mut e = Editor::from_package(crate::blank::template()).unwrap();
+    let s = e.start();
+    let s = e.write((s, s), "one", &[]).unwrap();
+    let s = e.insert_line(s).unwrap();
+    let s = e.write(s, "two", &[]).unwrap();
+    e.insert_table(s, 2, 2).unwrap();
+    let (h, w) = crate::export::page(&e.doc, "t");
+    assert!(w.is_empty() && h.contains("<hr>") && h.contains("<table border"), "{w:?}\n{h}");
+    let (o, w) = from_document(&e.doc, Format::Html, Some(h.as_bytes()), "t");
+    let o = String::from_utf8(o).unwrap();
+    assert!(w.is_empty() && o.contains("<hr>") && o.contains("<table border"), "{w:?}\n{o}");
+    assert!(new_page(&mut e).1.is_empty());
+    assert!(String::from_utf8(from_document(&e.doc, Format::Markdown, None, "t").0).unwrap().contains("\n---\n"));
+    // Neither does opening it, also with the look of its letters and cells; what does not go back does.
+    let told = |x: &str| to_docx(x.as_bytes(), Format::Html).unwrap().1;
+    assert!(told(&h).is_empty() && told(&o).is_empty(), "{:?}", told(&h));
+    let kept = "<p style=\"text-align:center\">a <span style=\"color:#ff0000;background-color:#ffff00;font-family:'Lato';font-size:14pt\">b</span></p>\n<table border=\"1\" style=\"border-collapse:collapse\">\n<tr><th>x</th><th style=\"background-color:#00ff00\">y</th></tr>\n</table>\n";
+    let page = |x: &str| format!("<html><head></head>\n<body>\n{x}<p>end</p>\n</body></html>\n");
+    assert_eq!((told(&page(kept)), String::from_utf8(trip(page(kept).as_bytes(), Format::Html).0).unwrap()), (vec![], page(kept)));
+    for x in ["<p style=\"margin:3pt\">a</p>", "<p style=\"background-color:#ff0000\">a</p>", "<table style=\"width:50%\"><tr><td>a</td></tr></table>", "<p class=\"x\">a</p>", "<p><span style=\"color:#f00;letter-spacing:2pt\">a</span></p>"] {
+        assert_eq!(told(&page(x)).len(), 1, "{x}");
+    }
+    // What is really lost is still said.
+    let mut e = Editor::new(to_docx(o.as_bytes(), Format::Html).unwrap().0).unwrap();
+    let s = e.start();
+    e.paragraphs_with((s, s), &crate::edit::ParaFormat::Level(1)).unwrap();
+    assert_eq!(from_document(&e.doc, Format::Html, Some(o.as_bytes()), "t").1.len(), 1);
 }

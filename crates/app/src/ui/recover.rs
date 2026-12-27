@@ -380,7 +380,7 @@ impl App {
         let whole = || match (&p.view, &p.editor) {
             (View::Sheet(v), Some(e)) if matches!(crate::ui::class(&p.path), crate::ui::Class::Csv) => e.csv_losses(&v.workbook).is_empty(),
             (View::Word(v), _) => match (crate::formats::plain(&p.path), v.document()) {
-                (Some(f), Some(d)) => document::plain::from_document(d, f, None, "").1.is_empty(),
+                (Some(f), Some(d)) => crate::formats::plain_losses(d, f, &p.path).is_empty(),
                 _ => true,
             },
             _ => true,
