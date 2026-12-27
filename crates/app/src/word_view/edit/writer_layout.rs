@@ -41,7 +41,7 @@ impl Feed {
         let (s, b) = match c {
             Change::Nothing | Change::Comments => return,
             Change::All | Change::Story => return *self = Feed::default(),
-            Change::Paragraph(s, b) | Change::Block(s, b) => (s, b),
+            Change::Paragraph(s, b) | Change::Block(s, b) | Change::Notes(s, b) | Change::End { at: (s, b), .. } => (s, b),
             Change::Split(s, b) => {
                 self.blocks.iter_mut().filter(|x| x.0 == s && x.1 > b).for_each(|x| x.1 += 1);
                 self.add(s, b + 1);
@@ -607,7 +607,7 @@ impl WordView {
     /// After a change: what is being laid out is still good, or is started again.
     pub(super) fn after_change(&mut self, c: Change) {
         let Some(e) = &mut self.editing else { return };
-        let apart = matches!(c, Change::Paragraph(..) | Change::Block(..)) && e.checkpoints.apart();
+        let apart = matches!(c, Change::Paragraph(..) | Change::Block(..) | Change::End { more: 0, .. }) && e.checkpoints.apart();
         match &mut e.background.job {
             Some(j) if apart => j.amended = true,
             // Its pages will be right but for their header.
