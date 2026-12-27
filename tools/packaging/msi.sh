@@ -8,6 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
 V=${1:?version}; ARCH=${2:?arch}; S=${3:?files dir}; HOST=${4:?host binary}; OUT=$(realpath -m "${5:?out dir}")
+. tools/packaging/version.sh
 # The last major version without a maintenance fee for its binaries.
 WIX=5.0.2
 mkdir -p "$OUT"
@@ -26,6 +27,6 @@ win() { cygpath -w "$1"; }
 export DOTNET_ROLL_FORWARD=Major DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 dotnet "$(win "$T/wix/tools/net6.0/any/wix.dll")" build -nologo -arch "$ARCH" -pdbtype none \
   -ext "$(win "$T/wixtoolset.ui.wixext/wixext5/WixToolset.UI.wixext.dll")" -intermediatefolder "$(win "$T/obj")" \
-  -d "Version=$V" -d "MsiVersion=${V%%-*}" -d "Src=$(win "$S")" -d "License=$(win "$T/license.rtf")" \
+  -d "Version=$V" -d "MsiVersion=$(version_number "$V")" -d "Src=$(win "$S")" -d "License=$(win "$T/license.rtf")" \
   -o "$(win "$OUT")\\rustyoffice-$V-windows-$ARCH.msi" "$(win tools/packaging/windows.wxs)" "$(win "$T/registry.wxs")"
 ls -l "$OUT"/*.msi

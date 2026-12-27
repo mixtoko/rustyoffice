@@ -89,15 +89,9 @@ impl Settings {
         }
         Settings { mapping }
     }
-    /// Whatever is in the file; if it does not exist or cannot be understood, the factory defaults.
+    /// Whatever is in the file; if it does not exist or cannot be read, the factory defaults.
     pub fn read(path: &Path) -> Settings {
-        use std::io::Read;
-        let mut s = String::new();
-        let ok = std::fs::File::open(path).and_then(|f| f.take(MAX_FILE).read_to_string(&mut s));
-        if ok.is_err() {
-            return Settings::default();
-        }
-        Settings::parse(&s)
+        Settings::parse(&kept_text(path, MAX_FILE).unwrap_or_default())
     }
     pub fn text(&self) -> String {
         let mut s = String::from("# RustyOffice settings\n");
@@ -214,9 +208,28 @@ impl Settings {
     }
 }
 
+/// The text of a file of the user, nothing if there is none; letters that are not UTF-8 come as `�`.
+/// One that cannot be read whole is an error: before writing it again, so as not to leave less in it.
+pub fn kept_text(path: &Path, max: u64) -> std::io::Result<String> {
+    use std::io::{Error, ErrorKind, Read};
+    let mut b = vec![];
+    match std::fs::File::open(path).and_then(|f| f.take(max + 1).read_to_end(&mut b)) {
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(String::new()),
+        Err(e) => return Err(e),
+        Ok(_) if b.len() as u64 > max => return Err(Error::from(ErrorKind::FileTooLarge)),
+        Ok(_) => {}
+    }
+    Ok(match String::from_utf8(b) {
+        Ok(s) => s,
+        Err(e) => String::from_utf8_lossy(e.as_bytes()).into_owned(),
+    })
+}
 /// Atomic write: temporary file in the same folder, flushed to disk, then renamed.
 pub fn write_atomic(path: &Path, b: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
+    // A link stays one: somebody keeps their settings somewhere else.
+    let linked = std::fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink()).then(|| std::fs::canonicalize(path).ok()).flatten();
+    let path = linked.as_deref().unwrap_or(path);
     let dir = path.parent().ok_or_else(|| std::io::Error::other("ruta sin carpeta"))?;
     std::fs::create_dir_all(dir)?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -289,7 +302,7 @@ pub fn change(f: impl FnOnce(&mut Settings)) -> Result<(), String> {
         return Ok(());
     }
     let r = path().ok_or("no se sabe dónde guardar las preferencias")?;
-    a.save(&r).map_err(|e| format!("no se han guardado las preferencias: {e}"))?;
+    kept_text(&r, MAX_FILE).and_then(|_| a.save(&r)).map_err(|e| format!("no se han guardado las preferencias: {e}"))?;
     if cfg!(test) {
         return Ok(());
     }
@@ -482,6 +495,8 @@ fn code(l: &str) -> Option<String> {
     }
     Some(if b.is_empty() { a.to_lowercase() } else { format!("{}-{}", a.to_lowercase(), b.to_uppercase()) })
 }
+#[cfg(test)]
+mod older_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

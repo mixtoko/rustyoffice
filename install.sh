@@ -58,13 +58,20 @@ if [ "${1:-}" = --uninstall ] || [ "${1:-}" = --quitar ]; then
   done
   remove_legacy
   rm -f "$BIN"
-  rm -rf "$D/rustyoffice"
+  rm -rf "$D/rustyoffice/licencias" "$LIST"
   # PDFs converted with LibreOffice and the recent files list live here, and they reveal private documents.
+  # What the user made stays: the dictionaries they installed and the recovery copies of what was not saved.
   for n in rustyoffice oficina; do
-    rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/$n" "${XDG_STATE_HOME:-$HOME/.local/state}/$n"
+    rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/$n"
+    s=${XDG_STATE_HOME:-$HOME/.local/state}/$n
+    [ ! -d "$s" ] || find "$s" -mindepth 1 -maxdepth 1 ! -name recuperacion -exec rm -rf {} +
+    rmdir "$s/recuperacion" "$s" "$D/$n" 2>/dev/null || true
   done
   refresh
   echo "RustyOffice uninstalled."
+  for d in "${XDG_CONFIG_HOME:-$HOME/.config}/rustyoffice" "$D/rustyoffice" "${XDG_STATE_HOME:-$HOME/.local/state}/rustyoffice"; do
+    if [ -d "$d" ]; then echo "Your own files are still in $d"; fi
+  done
   exit
 fi
 

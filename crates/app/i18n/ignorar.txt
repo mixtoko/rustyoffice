@@ -335,6 +335,7 @@ a name that is no text
 a picture without a size
 no address or no player
 no asset
+not wanted
 no item or no player
 no library: a function is not there
 no mode for the loop

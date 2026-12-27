@@ -3,12 +3,17 @@
 # it. GitHub appends the list of changes. Usage: tools/packaging/notes.sh VERSION DIST_DIR
 set -euo pipefail
 V=${1:?version}; D=${2:?dist dir}
+. "$(dirname "$(realpath "$0")")/version.sh"
 tam() { [ -f "$D/$1" ] && du -h "$D/$1" | cut -f1 || echo "?"; }
-# File names as published: GitHub turns the Debian `~` into `.`.
-DV=${V/-/.}
-PV=${V/-/}; PV=${PV//-/_}
+DV=$(version_deb_published "$V"); PV=$(version_pacman "$V")
+STAGE=$(version_stage "$V")
+case $STAGE in
+  '') WHAT="**RustyOffice $V** is a stable release." ;;
+  a*) WHAT="**RustyOffice $V** is a pre-release: it is an $STAGE, so keep backups of anything important." ;;
+  *) WHAT="**RustyOffice $V** is a pre-release: it is a $STAGE, so keep backups of anything important." ;;
+esac
 cat <<NOTES
-**RustyOffice $V** is a pre-release: RustyOffice is an alpha, so keep backups of anything important.
+$WHAT
 Nothing here changes your default applications; RustyWriter, RustyCalc, RustyImpress and RustyDraw appear in "Open with".
 
 ### Downloads

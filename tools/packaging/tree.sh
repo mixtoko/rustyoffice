@@ -1,5 +1,6 @@
 # Sourced by linux.sh and alpine.sh, which set BIN (the program), V (the version) and T (a
 # temporary directory), from the root of the repository. Runs in any POSIX shell.
+. tools/packaging/version.sh
 NAME=rustyoffice
 IDS=$("$BIN" --components)
 

@@ -13,7 +13,7 @@ body:
     id: app
     attributes:
       label: App
-      options: [RustyWriter, RustyCalc, RustyImpress, RustyOffice launcher]
+      options: [RustyWriter, RustyCalc, RustyImpress, RustyDraw, RustyOffice launcher]
     validations:
       required: true
   - type: input
