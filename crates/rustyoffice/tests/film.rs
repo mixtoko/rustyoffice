@@ -268,3 +268,25 @@ fn a_video_of_an_unknown_kind_says_so() {
     assert_eq!(tag, b'X');
     assert!(why != 0 && (why == 1 || !cfg!(target_os = "linux")), "{why}");
 }
+
+/// Half a second with a tone from its middle on, made by programs that say how much silence is before it.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_sound_is_on_time_whatever_its_encoder_puts_before() {
+    let d = testdir::TempDir::new("late");
+    std::fs::create_dir_all(d.path()).unwrap();
+    for (name, b) in [("late.mp3", &include_bytes!("late.mp3")[..]), ("late.mkv", include_bytes!("late.mkv"))] {
+        let f = d.join(name);
+        std::fs::write(&f, b).unwrap();
+        let out = Command::new(PROGRAM).args(["--media-writer", "decode"]).arg(&f).stdin(Stdio::null()).output().unwrap();
+        // With no samples, there is nothing here that decodes it.
+        if out.stdout.len() <= 4 {
+            tell(&format!("no decoder for {name}"));
+            continue;
+        }
+        let v: Vec<i16> = out.stdout[4..].as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes(*b)).collect();
+        let at = v.iter().position(|s| s.unsigned_abs() > 10_000).unwrap() as f32 * 1000. / HZ as f32;
+        tell(&format!("the tone of {name} begins at {at:.1} ms and it lasts {}", v.len() * 1000 / HZ));
+        assert!((at - 250.).abs() < 2., "{name}: {at}");
+    }
+}
