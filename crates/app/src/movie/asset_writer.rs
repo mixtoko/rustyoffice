@@ -150,7 +150,9 @@ impl Movie {
                 self.more *= 2.;
                 slow = std::time::Instant::now();
             } else if last.elapsed() > STUCK {
-                return Err(format!("it takes nothing more, with {} pictures and {} samples waiting", self.queue.len(), self.held.len()));
+                let wants = |i: Id| if Movie::ready(i) { "wanted" } else { "not wanted" };
+                let sound = self.sounds.map_or("none", |s| wants(s.0));
+                return Err(format!("it takes nothing more, with {} pictures ({}) and {} samples ({sound}) waiting, and the sound {} times ahead", self.queue.len(), wants(self.pictures), self.held.len(), self.more));
             }
             std::thread::sleep(Duration::from_millis(2));
         }
