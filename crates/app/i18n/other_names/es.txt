@@ -2,6 +2,8 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	actualizar vínculos;editar vínculos a archivos;vínculos externos
+Shared(CutOut)	quitar fondo; quitar el fondo de la imagen; recortar la silueta; fondo transparente; borrar el fondo; eliminar fondo
 Letters(Brush)	brocha de formato; pincel; clonar formato
 PasteValues	pegar valores; pegar solo valores; pegar sin formato; trasponer; transponer; opciones de pegado
 Print	vista previa de impresión; vista preliminar; impresora; vista previa de página; imprimir selección; imprimir a doble cara
@@ -45,6 +47,8 @@ Signing(ExportSigned)	firma digital; firmar documento; certificado
 Size(-1)	reducir letra
 Size(1)	aumentar letra
 =calc
+Dialog(Calc(More(Handy(EmptyRows))))	eliminar filas vacías; borrar filas en blanco; quitar filas en blanco
+Dialog(Calc(More(Handy(Trim))))	eliminar espacios; quitar espacios en blanco; recortar espacios; espacios de más
 Dialog(Calc(More(Quick(Merge { rows: true }))))	combinar horizontalmente; unir por filas
 Habit(PasteOnly(0))	pegar valores; pegar solo valores; pegar sin fórmulas
 Indent(1)	aumentar sangría; incrementar sangría
@@ -152,7 +156,11 @@ PageMenu	estilos de página
 Data(CsvOutput)	exportar como csv; guardar como csv
 Data(DDesign)	opciones de tabla dinámica
 =writer
+WriterLayout(More(Lines(Cut)))	unir párrafos; quitar saltos de línea; combinar párrafos de una línea; texto copiado de un pdf
+WriterLayout(More(Lines(One)))	unir líneas; juntar párrafos
+WriterLayout(More(Lines(Blank)))	eliminar líneas en blanco; quitar párrafos vacíos; eliminar párrafos vacíos
 WriterLayout(Blank)	!ocultar espacios en blanco; ocultar espacio en blanco; mostrar espacio en blanco
+Shared(PasteSpecial(Ask))	pegar especial
 ~Quitar hipervínculo	quitar enlace; eliminar enlace; quitar vínculo; eliminar hipervínculo
 Writer(TextField(2))	insertar fecha; poner la fecha
 Strike	tachar; tachar texto
@@ -214,7 +222,6 @@ TableCells(false, true)	borrar fila; eliminar filas
 TableCells(true, true)	borrar columna; eliminar columnas
 Dialog(Open(Labels))	etiquetas
 ~Más formas…	formas; insertar formas
-PasteValues	pegado especial; pegar especial
 Writer(Decide(true))	aceptar cambio; aceptar cambios
 Writer(Decide(false))	rechazar cambio; rechazar cambios
 RemoveTable	quitar tabla
@@ -250,7 +257,7 @@ WriterLayout(CellsMenu)	dirección del texto; alinear arriba a la izquierda; ali
 WriterLayout(Tool(Cover))	página de título; portadas
 ~Quitar formato	restablecer formato predeterminado
 WriterLayout(Draw(0))	marco; marco de texto
-Shared(Recolor)	quitar fondo; quitar el fondo de la imagen; establecer color transparente
+Shared(Recolor)	establecer color transparente
 WriterLayout(Effects)	estilos de imagen; efectos de imagen
 Print	configuración de impresora
 Password(SaveAs)	quitar contraseña
@@ -259,6 +266,8 @@ Lists(Custom)	definir nuevo formato de número; definir nueva lista multinivel
 Shared(File(Reload))	deshacer todo
 Spell(Check)	editor
 =impress
+Shared(File(NotesToText(true)))	crear documentos; exportar notas; páginas de notas a word
+Shared(File(NotesToText(false)))	exportar notas a texto; guion
 Ribbon(Part(Slides(Show(0))))	vista del moderador; vista moderador; dos pantallas; modo presentador; vista de moderador; usar vista moderador
 Print	documentos; imprimir documentos; folletos; imprimir notas; varias diapositivas por página; imprimir folletos; imprimir varias por hoja; imprimir documentos para el público
 Shared(ToDiagram)	convertir a smartart; convertir en smartart
@@ -269,7 +278,7 @@ Impress(Master(Colors))	variantes; colores del tema; fuentes del tema
 Impress(Extra(Obj(Object(Pane))))	panel de selección; navegador; ocultar objeto; panel de navegación; seleccionar objetos
 Impress(Extra(Obj(Object(Properties))))	formato de forma; efectos de forma; sombra; reflejo; resplandor; texto alternativo; alto y ancho; efectos de formas; dirección del texto; autoajustar texto; encoger el texto al desbordarse; cuadro de texto vertical
 Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos; galería de estilos
-Shared(Recolor)	quitar fondo; quitar el fondo de la imagen; color transparente; definir color transparente; efectos artísticos; correcciones
+Shared(Recolor)	color transparente; definir color transparente; efectos artísticos; correcciones
 Shared(File(Lighter))	comprimir imágenes; reducir tamaño; minimizar presentación
 Impress(Extra(Obj(Deck(Import))))	volver a utilizar diapositivas; reutilizar diapositivas; insertar diapositivas de un archivo; combinar presentaciones
 Impress(Extra(Obj(ClickAction)))	botones de acción; interacción; enlace a otra diapositiva; ir a diapositiva; abrir un programa
@@ -349,7 +358,6 @@ Impress(TransitionAll)	aplicar a todo
 Ribbon(Part(Slides(Starts)))	desencadenar; desencadenador
 Impress(Extra(InWindow))	vista de lectura
 Impress(Extra(Obj(Object(ToPicture))))	convertir en mapa de bits; convertir en imagen
-Shared(File(OutlineToText))	crear documentos
 Impress(Extra(Obj(Comments)))	mostrar comentarios; eliminar comentarios
 Impress(Extra(Obj(Deck(HolderMenu))))	insertar marcador de posición; marcador de posición
 Impress(Extra(MediaOptions))	recortar vídeo; recortar audio
@@ -365,7 +373,7 @@ Impress(Master(Colors))	variantes; colores del tema; fuentes del tema
 Impress(Extra(Obj(Object(Pane))))	panel de selección; navegador; ocultar objeto; panel de navegación
 Impress(Extra(Obj(Object(Properties))))	formato de forma; efectos de forma; sombra; reflejo; resplandor; texto alternativo; alto y ancho; dirección del texto; ajustar texto al marco; cuadro de texto vertical
 Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos; galería de estilos
-Shared(Recolor)	quitar fondo; quitar el fondo de la imagen; color transparente; definir color transparente
+Shared(Recolor)	color transparente; definir color transparente
 Shared(File(Lighter))	comprimir imágenes; reducir tamaño; minimizar presentación
 Impress(Extra(Obj(ClickAction)))	botones de acción; interacción; enlace a otra diapositiva; ir a diapositiva; abrir un programa
 Impress(Extra(InsertMedia))	insertar vídeo; insertar música; sonido; película; poner música; añadir música; música de fondo

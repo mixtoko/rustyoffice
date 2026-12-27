@@ -57,6 +57,8 @@ pub enum Message {
     Slide(usize, usize),
     /// What was made, and the name chosen.
     Done(Result<(Made, String), String>),
+    /// A document made with the slides, and its name.
+    Document(Result<Vec<u8>, String>, String),
 }
 
 struct FilmDialog {
@@ -265,6 +267,14 @@ impl App {
         let r = match m {
             Message::Slide(k, n) => return p.filming = Some((k, n)),
             Message::Done(r) => r,
+            Message::Document(r, name) => {
+                let stopped = p.conversion.take().is_some_and(|c| c.load(Relaxed));
+                p.filming = None;
+                if stopped {
+                    return p.note = Some("Exportación cancelada".into());
+                }
+                return self.send_named(r, &name, "docx");
+            }
         };
         let stopped = p.conversion.take().is_some_and(|c| c.load(Relaxed));
         p.filming = None;

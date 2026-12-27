@@ -42,18 +42,17 @@ fn table_path(language: &str) -> Option<PathBuf> {
     }
     ::spellcheck::Personal::default_path().map(|p| p.with_file_name(format!("autocorreccion-{language}.txt")))
 }
+const MAX_TABLE: u64 = 4 << 20;
 fn read_table(language: &str) -> Table {
-    let read_back = table_path(language).filter(|p| std::fs::metadata(p).is_ok_and(|m| m.len() < 4 << 20)).and_then(|p| std::fs::read_to_string(p).ok());
+    let read_back = table_path(language).filter(|p| p.exists()).and_then(|p| crate::settings::kept_text(&p, MAX_TABLE).ok());
     read_back.map_or_else(|| Table::default_value(language), |s| Table::from_text(&s))
 }
 /// Saves a whole table at once: the new file or the old one, never half.
 fn save_table(language: &str, t: &Table) -> Result<(), String> {
     let Some(p) = table_path(language) else { return Ok(()) };
     let r = (|| {
-        std::fs::create_dir_all(p.parent().ok_or("sin carpeta")?).map_err(|e| e.to_string())?;
-        let tmp = p.with_extension(format!("txt.{}", ooxml::own_number()));
-        std::fs::write(&tmp, t.to_text()).map_err(|e| e.to_string())?;
-        std::fs::rename(&tmp, &p).map_err(|e| e.to_string())
+        crate::settings::kept_text(&p, MAX_TABLE)?;
+        crate::settings::write_atomic(&p, t.to_text().as_bytes())
     })();
     r.map_err(|e| trf!("no se ha podido guardar la tabla de reemplazo: {}", e))
 }
@@ -551,6 +550,24 @@ mod tests {
         b.paint();
     }
 
+    /// As 0.2.0 wrote it, without the rules that came later, and with a line of a version to come.
+    #[test]
+    fn rules_of_other_versions() {
+        let d = testdir::TempDir::new("older-spelling");
+        crate::settings::HERE.set(Some(d.to_path_buf()));
+        let p = d.join("ortografia");
+        std::fs::write(&p, "revisar=no\nautocorreccion=si\nmayuscula_frase=no\nguiones=no\nregla_futura=no\n").unwrap();
+        let mut b = Bench::new();
+        b.app.reread_spell_settings();
+        let r = &b.app.spell.auto.rules;
+        assert!(b.app.spell.autocorrect && !r.sentence_case && !r.dashes && r.arrows);
+        b.app.spell.auto.rules.links = false;
+        b.app.save_spell_settings();
+        let t = std::fs::read_to_string(&p).unwrap();
+        let has = |l: &str| t.lines().filter(|x| *x == l).count() == 1;
+        assert!(has("guiones=no") && has("enlaces=no") && has("regla_futura=no") && t.matches("revisar=").count() == 1, "{t}");
+        crate::settings::HERE.set(None);
+    }
     #[test]
     fn word_all_rules_and_undo() {
         let mut b = Bench::new();

@@ -9,7 +9,56 @@
 # Orders are the names of src/ui/menus/table.rs, and what is in braces the texts of the program:
 # both are shown as the interface has them, so they are written {} in the other languages.
 # {=NAME} is a function of RustyCalc, by its English name.
+= writer calc impress draw
+* Abrir y guardar | archivo, formato, extensión, docx, xlsx, pptx, odt
+	Archivo > Abrir…
+	Archivo > Guardar
+Para cambiarle el nombre, la carpeta o el formato:	Archivo > Guardar como…
+* Deshacer un error | volver atrás, rehacer
+	Editar > Deshacer
+Si has deshecho de más:	Editar > Rehacer
+* Recuperar lo que no se guardó | cierre inesperado, apagón, copia de recuperación, autoguardado
+Si el programa o el equipo se cierran de golpe, al volver a abrirlo te ofrece lo que no estaba guardado.
+En {Copia de recuperación} se elige cada cuánto se hace la copia.	Herramientas > Preferencias…
+* Imprimir | impresora, copias, páginas, dos caras, vista previa
+	Archivo > Imprimir…
+Elige qué páginas y mira a un lado cómo van a quedar.
+* Usar los atajos de Microsoft Office | teclas, teclado, Word, Excel, PowerPoint
+En {Atajos de teclado} elige Microsoft Office.	Herramientas > Preferencias…
+Para verlos todos:	Ayuda > Atajos de teclado…
+* Cambiar el idioma o el tamaño del programa | inglés, menús más grandes, letra pequeña, ampliar
+Están en {Idioma de la interfaz} y {Tamaño de la interfaz}.	Herramientas > Preferencias…
+Para ver más grande solo el documento:	Ver > Zoom
+= writer calc impress
+* Empezar con una plantilla | carta, currículum, factura, presupuesto, modelo
+	Archivo > Nuevo desde plantilla…
+Para guardar la tuya:	Archivo > Guardar como plantilla…
 = writer
+* Cambiar la letra | fuente, tamaño, color, negrita, cursiva
+Selecciona el texto o, si es todo:	Editar > Seleccionar todo
+	Formato > Carácter…
+Para que los documentos nuevos empiecen con otra, elígela en {Letra de los nuevos}.	Herramientas > Preferencias…
+* Hacer una lista | viñetas, numeración, puntos, guiones, niveles
+Escribe un guion o 1. y un espacio al empezar la línea.
+Intro pone la entrada siguiente, y otro Intro sin escribir nada acaba la lista.
+Tab baja un nivel, y Mayús+Tab lo sube.
+Si el texto ya está, selecciónalo.	Formato > Listas > Lista con viñetas
+* Poner una imagen | foto, logotipo, tamaño
+	Insertar > Imagen…
+Púlsala y tira de una esquina para cambiarle el tamaño.
+* Poner una tabla | cuadrícula, añadir filas, columnas
+	Tabla > Insertar tabla a medida…
+Tab va a la celda siguiente y, en la última, añade una fila.
+Para añadir varias en medio:	Tabla > Insertar > Insertar varias filas o columnas…
+* Cambiar los márgenes o el papel | A4, carta, tamaño de página, orientación
+	Formato > Formato de página…
+* Separar las líneas o los párrafos | interlineado, doble espacio, espacio entre párrafos, sangría
+Pon el cursor en el párrafo, o selecciona varios.	Formato > Interlineado
+Para el espacio antes y después y las sangrías:	Formato > Párrafo…
+* Empezar en otra página | salto de página, página nueva
+	Insertar > Salto de página
+* Contar las palabras | recuento, caracteres, cuántas páginas
+Las del documento están siempre en la barra de abajo. Para las de una parte, selecciónala.	Herramientas > Contar palabras…
 * Poner un membrete | encabezado, logotipo, cabecera
 	Insertar > Encabezado…
 Escribe el nombre y la dirección.
@@ -71,6 +120,35 @@ Si ya está pegado, selecciónalo.	Formato > Quitar formato
 Selecciona el dato y elige {Marcar o desmarcar la selección}.	Herramientas > Censurar…
 En el mismo menú, elige {Exportar un PDF censurado…}.
 = calc
+* Escribir una fórmula | sumar, restar, multiplicar, dividir, $
+Escribe = y la cuenta, como =B2*C2, y pulsa Intro.
+En vez de escribir el nombre de una celda, puedes pulsarla con el ratón.
+F4 la deja fija ($B$2): no cambia al copiar la fórmula.
+* Sumar una columna | suma, total, autosuma, promedio
+Ve a la celda de debajo de los números.	Insertar > Autosuma
+Para verla sin escribirla, selecciona los números: sale en la barra de abajo.
+* Repetir una fórmula o seguir una serie | rellenar, arrastrar, copiar hacia abajo, meses, fechas
+Escribe la primera, o las dos primeras de una serie, y selecciónalas.
+Arrastra el cuadrito de la esquina, o haz doble clic en él para llegar hasta donde acaba la lista.
+* Poner euros, porcentajes o fechas | formato de número, moneda, decimales, miles
+Selecciona las celdas.	Formato > Formato de número
+Para ver más o menos cifras:	Formato > Menos decimales
+* Cambiar el ancho de una columna | ajustar, ###, alto de fila
+Arrastra el borde derecho de su letra, o haz doble clic en él para ajustarla a lo que tiene.
+Para dar una medida exacta:	Formato > Columnas > Ancho de columna…
+* Insertar o eliminar filas y columnas | añadir, quitar, borrar
+Selecciona tantas como quieras añadir o quitar.
+	Hoja > Filas > Insertar filas encima
+	Hoja > Columnas > Insertar columnas a la izquierda
+	Hoja > Filas > Eliminar filas
+* Trabajar con varias hojas | pestañas, cambiar el nombre, otra hoja
+	Hoja > Insertar hoja
+Haz doble clic en su pestaña para cambiarle el nombre.
+Para usar en una fórmula una celda de otra hoja, escribe =, ve a esa hoja y púlsala.
+* Abrir lo que da el banco u otro programa | CSV, separador, punto y coma, acentos
+Abre el archivo .csv.	Archivo > Abrir…
+Si las columnas, las fechas o los acentos salen mal, cámbialo en la banda de encima de la hoja.
+Un .csv no guarda colores ni fórmulas: para conservarlos, elige otro formato.	Archivo > Guardar como…
 * Fijar la fila de títulos | inmovilizar paneles, congelar
 	Ver > Inmovilizar la primera fila
 Para fijar más, ponte en la primera celda que se mueve.	Ver > Inmovilizar hasta aquí
@@ -121,6 +199,17 @@ En {Protección}, desmarca {Bloqueada}.	Formato > Formato de celdas…
 Arrastra un recuadro alrededor de ellos.	Formato > Organizar > Seleccionar objetos
 Para que vayan siempre juntos:	Formato > Organizar > Agrupar
 = impress
+* Añadir diapositivas | diapositiva nueva, duplicar, diseño, disposición
+	Diapositiva > Diapositiva nueva
+Para cambiar dónde van el título y el contenido:	Diapositiva > Diseño de esta diapositiva
+Para partir de una que ya está:	Diapositiva > Duplicar
+* Presentar | pantalla completa, proyector, pasar diapositivas
+	Presentación > Desde el principio
+Intro o un clic pasa a lo siguiente, Retroceso vuelve atrás y Esc acaba.
+Un número e Intro van a esa diapositiva.
+* Poner una imagen | foto, logotipo, recortar
+	Insertar > Imagen…
+Para quitarle lo que sobra, selecciónala.	Formato > Recortar imagen
 * Escribir notas para quien presenta | notas del orador, página de notas
 	Ver > Notas
 Escribe debajo de la diapositiva.
@@ -164,6 +253,10 @@ Para tener varias versiones de la misma:	Presentación > Presentaciones personal
 * Cambiar el orden | mover diapositivas, vista general
 Arrástralas a su sitio.	Ver > Clasificador de diapositivas
 = draw
+* Dibujar una forma | rectángulo, elipse, flecha, color, borde
+Elige una y arrastra en la página.	Insertar > Forma > Rectángulo
+Con Mayús sale un cuadrado o un círculo.
+Para el borde:	Formato > Línea > Línea…
 * Unir dos formas con una línea | conector, organigrama, diagrama de flujo
 	Insertar > Conector > Conector
 Arrastra de una forma a la otra: la línea las sigue cuando se mueven.

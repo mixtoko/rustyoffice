@@ -177,6 +177,10 @@ pub fn inno() -> String {
         r(&mut s, &format!("{prog}\\DefaultIcon"), "", &format!("{{app}}\\icons\\{}.ico,0", f.id), "");
         r(&mut s, &format!("{prog}\\shell\\open\\command"), "", &format!("\"\"{{app}}\\{exe}\"\" --component {} \"\"%1\"\"", f.id), "");
         for x in offered(c) {
+            // The keys that were only there for this go too; undone from the last line to the first.
+            for key in [x.to_string(), format!("{x}\\OpenWithProgids")] {
+                s += &format!("Root: HKA; Subkey: \"Software\\Classes\\.{key}\"; Flags: uninsdeletekeyifempty\n");
+            }
             r(&mut s, &format!(".{x}\\OpenWithProgids"), &prog, "", "; Flags: uninsdeletevalue");
             r(&mut s, &format!("Applications\\{exe}\\SupportedTypes"), &format!(".{x}"), "", "");
         }
@@ -241,13 +245,24 @@ pub fn extensions() -> String {
     EDITORS.into_iter().flat_map(offered).map(|x| format!("{x}\n")).collect()
 }
 
+/// What a version that is not a release is (`tools/packaging/version.sh` says the same).
+fn stage(version: &str) -> Option<&'static str> {
+    let suffix = version.split_once('-')?.1;
+    let known = [("alpha", "an alpha"), ("beta", "a beta"), ("rc", "a release candidate")];
+    Some(known.into_iter().find(|k| suffix.starts_with(k.0)).map_or("a development build", |k| k.1))
+}
+
 /// AppStream metadata, for software centres and Flatpak. `date` (YYYY-MM-DD) is the release's,
 /// which AppStream requires; empty, it is left out.
 pub fn metainfo(version: &str, date: &str) -> String {
+    let stage = stage(version);
+    // AppStream sorts `1.0.0-beta` after `1.0.0`, and `1.0.0~beta` before.
+    let version = version.replacen('-', "~", 1);
+    let warning = stage.map(|s| format!(" It is {s}: keep backups of anything important.")).unwrap_or_default();
     let date = if date.is_empty() { String::new() } else { format!(" date=\"{}\"", xml(date)) };
     let mimes: Vec<&str> = EDITORS.iter().flat_map(|c| c.token().mime.iter().copied()).collect();
     let mut s = format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<component type=\"desktop-application\">\n  <id>{ID}</id>\n  <name>RustyOffice</name>\n  <summary>Fast, lightweight office suite for Word, Excel and PowerPoint files</summary>\n  <metadata_license>CC0-1.0</metadata_license>\n  <project_license>MPL-2.0</project_license>\n  <developer id=\"io.github.mixtoko\">\n    <name>mixtoko</name>\n  </developer>\n  <description>\n    <p>RustyOffice opens and edits Word, Excel and PowerPoint files, starts in a few dozen milliseconds and uses no CPU while idle.</p>\n    <p>It comes as RustyWriter (text documents), RustyCalc (spreadsheets), RustyImpress (presentations), RustyDraw (drawings) and a launcher. It is an alpha: keep backups of anything important.</p>\n  </description>\n  <launchable type=\"desktop-id\">{}.desktop</launchable>\n  <url type=\"homepage\">https://github.com/mixtoko/rustyoffice</url>\n  <url type=\"bugtracker\">https://github.com/mixtoko/rustyoffice/issues</url>\n  <categories>\n    <category>Office</category>\n  </categories>\n  <provides>\n",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<component type=\"desktop-application\">\n  <id>{ID}</id>\n  <name>RustyOffice</name>\n  <summary>Fast, lightweight office suite for Word, Excel and PowerPoint files</summary>\n  <metadata_license>CC0-1.0</metadata_license>\n  <project_license>MPL-2.0</project_license>\n  <developer id=\"io.github.mixtoko\">\n    <name>mixtoko</name>\n  </developer>\n  <description>\n    <p>RustyOffice opens and edits Word, Excel and PowerPoint files, starts in a few dozen milliseconds and uses no CPU while idle.</p>\n    <p>It comes as RustyWriter (text documents), RustyCalc (spreadsheets), RustyImpress (presentations), RustyDraw (drawings) and a launcher.{warning}</p>\n  </description>\n  <launchable type=\"desktop-id\">{}.desktop</launchable>\n  <url type=\"homepage\">https://github.com/mixtoko/rustyoffice</url>\n  <url type=\"bugtracker\">https://github.com/mixtoko/rustyoffice/issues</url>\n  <categories>\n    <category>Office</category>\n  </categories>\n  <provides>\n",
         Component::Office.id()
     );
     for c in ALL {
@@ -256,7 +271,7 @@ pub fn metainfo(version: &str, date: &str) -> String {
     for m in mimes {
         s += &format!("    <mediatype>{}</mediatype>\n", xml(m));
     }
-    s += &format!("  </provides>\n  <content_rating type=\"oars-1.1\"/>\n  <releases>\n    <release version=\"{}\"{date} type=\"development\"/>\n  </releases>\n</component>\n", xml(version));
+    s += &format!("  </provides>\n  <content_rating type=\"oars-1.1\"/>\n  <releases>\n    <release version=\"{}\"{date} type=\"{}\"/>\n  </releases>\n</component>\n", xml(&version), if stage.is_some() { "development" } else { "stable" });
     s
 }
 
@@ -310,7 +325,7 @@ mod tests {
         assert!(s.contains("Subkey: \"Software\\Classes\\.xlsx\\OpenWithProgids\"; ValueType: string; ValueName: \"RustyOffice.rustycalc\"; ValueData: \"\"; Flags: uninsdeletevalue"));
         assert!(s.contains("ValueData: \"\"\"{app}\\rustyoffice.exe\"\" --component rustyimpress \"\"%1\"\"\""));
         // Nothing writes the extension's own default value.
-        assert!(!s.lines().any(|l| l.contains("Classes\\.") && !l.contains("OpenWithProgids")));
+        assert!(!s.lines().any(|l| l.contains("Classes\\.") && !l.contains("OpenWithProgids") && l.contains("Value")));
     }
     #[test]
     fn msi() {
@@ -327,7 +342,7 @@ mod tests {
         assert_eq!(s.matches("<Shortcut ").count(), ALL.len());
         // Both installers offer the same types.
         let progids = |t: &str| t.matches("\\OpenWithProgids").count();
-        assert_eq!(progids(&s), progids(&inno()));
+        assert_eq!(progids(&s), inno().matches("Flags: uninsdeletevalue").count());
         assert_eq!(progids(&s), extensions().lines().count());
     }
     #[test]
@@ -346,8 +361,18 @@ mod tests {
     fn appstream() {
         let m = metainfo("0.1.0", "2026-12-18");
         assert!(m.contains("<id>io.github.mixtoko.rustyoffice</id>"));
-        assert!(m.contains("<release version=\"0.1.0\" date=\"2026-12-18\" type=\"development\"/>"));
+        assert!(m.contains("<release version=\"0.1.0\" date=\"2026-12-18\" type=\"stable\"/>") && !m.contains("keep backups"));
         assert!(m.contains("<binary>rustycalc</binary>"));
         assert!(m.contains("<mediatype>text/csv</mediatype>"));
+        for (version, written, what) in [
+            ("0.13.0-alpha", "0.13.0~alpha", "an alpha"),
+            ("0.14.0-beta", "0.14.0~beta", "a beta"),
+            ("1.0.0-rc.1", "1.0.0~rc.1", "a release candidate"),
+            ("1.0.0-dev.1a2b3c4d", "1.0.0~dev.1a2b3c4d", "a development build"),
+        ] {
+            let m = metainfo(version, "");
+            assert!(m.contains(&format!("<release version=\"{written}\" type=\"development\"/>")), "{m}");
+            assert!(m.contains(&format!("a launcher. It is {what}: keep backups")), "{m}");
+        }
     }
 }

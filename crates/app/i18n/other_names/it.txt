@@ -2,6 +2,8 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	aggiorna collegamenti;modifica collegamenti ai file
+Shared(CutOut)	rimuovere lo sfondo; scontornare; sfondo trasparente; togliere lo sfondo
 Letters(Brush)	copia formato; pennello; clona formattazione
 PasteValues	incolla valori; trasponi; opzioni incolla
 Print	anteprima di stampa; stampante; stampa selezione; stampa fronte retro
@@ -44,6 +46,8 @@ Signing(ExportSigned)	firma digitale; firma documento; certificato
 Size(-1)	riduci carattere
 Size(1)	ingrandisci carattere
 =calc
+Dialog(Calc(More(Handy(EmptyRows))))	elimina righe vuote
+Dialog(Calc(More(Handy(Trim))))	elimina spazi
 Dialog(Calc(More(Quick(Merge { rows: true }))))	unisci attraverso; unisci righe
 Habit(PasteOnly(0))	incolla valori; incolla senza formule
 Indent(1)	aumenta rientro; rientro
@@ -130,6 +134,9 @@ Dialog(Calc(More(Theme)))	temi
 Dialog(Open(Books))	modifica collegamenti
 Data(Behind)	cambia origine dati
 =writer
+WriterLayout(More(Lines(Cut)))	unisci paragrafi; rimuovi interruzioni di riga
+WriterLayout(More(Lines(One)))	unisci righe
+WriterLayout(More(Lines(Blank)))	elimina paragrafi vuoti
 WriterLayout(Blank)	nascondi spazi bianchi; nascondi spazio vuoto
 MenuColor(true)	evidenziare; evidenziatore; colore evidenziatore testo
 Writer(Paragraph)	rientro; rientro sporgente; rientro prima riga; spaziatura; mantieni con il successivo
@@ -168,7 +175,6 @@ WriterLayout(TextToTable)	converti testo in tabella
 WriterLayout(WrapMenu)	disponi testo; davanti al testo; dietro al testo; in linea con il testo
 StylesMenu	raccolta stili; titolo 1
 Letters(Caps)	maiuscole/minuscole; tutto maiuscolo
-PasteValues	incolla speciale
 Dialog(Open(Envelope))	buste
 WriterLayout(UpdateAll)	aggiorna campo; aggiorna campi; aggiorna sommario
 Ribbon(Part(Paper))	dimensioni pagina; formato carta
@@ -193,6 +199,8 @@ WriterLayout(More(ShadeMenu))	sfondo
 WriterLayout(Styles)	gestisci stili
 Lists(Chapters)	numerazione capitoli
 =impress
+Shared(File(NotesToText(true)))	crea stampati
+Shared(File(NotesToText(false)))	esporta note
 Ribbon(Part(Slides(Show(0))))	visualizzazione relatore; due schermi; modalità presentatore; modalità relatore
 Print	stampati; stampare le note; diapositive per pagina; stampare gli stampati; più diapositive per pagina
 Shared(ToDiagram)	converti in smartart
@@ -203,7 +211,7 @@ Impress(Master(Colors))	varianti; colori tema; tipi di carattere tema
 Impress(Extra(Obj(Object(Pane))))	riquadro di selezione; navigatore; nascondere oggetto
 Impress(Extra(Obj(Object(Properties))))	formato forma; effetti forma; ombreggiatura; riflesso; alone; testo alternativo; altezza e larghezza
 Impress(Extra(Obj(Object(Style))))	stili forma; stili veloci
-Shared(Recolor)	rimuovi sfondo; imposta colore trasparente; effetti artistici; correzioni
+Shared(Recolor)	imposta colore trasparente; effetti artistici; correzioni
 Shared(File(Lighter))	comprimi immagini; ridurre dimensioni file
 Impress(Extra(Obj(Deck(Import))))	riutilizza diapositive; inserire diapositive da file; unire presentazioni
 Impress(Extra(Obj(ClickAction)))	pulsanti di azione; interazione; collegamento a una diapositiva
@@ -280,7 +288,7 @@ Impress(Master(Colors))	varianti; colori tema; tipi di carattere tema
 Impress(Extra(Obj(Object(Pane))))	riquadro di selezione; navigatore; nascondere oggetto
 Impress(Extra(Obj(Object(Properties))))	formato forma; effetti forma; ombreggiatura; riflesso; alone; testo alternativo; altezza e larghezza
 Impress(Extra(Obj(Object(Style))))	stili forma; stili veloci
-Shared(Recolor)	rimuovi sfondo; imposta colore trasparente
+Shared(Recolor)	imposta colore trasparente
 Shared(File(Lighter))	comprimi immagini; ridurre dimensioni file
 Impress(Extra(Obj(ClickAction)))	pulsanti di azione; interazione; collegamento a una diapositiva
 Impress(Extra(InsertMedia))	inserire video; inserire musica; suono; filmato; aggiungere musica; musica di sottofondo

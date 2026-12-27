@@ -14,11 +14,15 @@ pub(in super::super) enum Handy {
     PastePicture,
     /// Marks the row and the column of the active cell.
     Cross,
+    /// Take away the rows with nothing in them, or the spaces that are too many in the texts.
+    EmptyRows,
+    Trim,
 }
 pub(super) const fn handy(h: Handy) -> Action {
     order(More::Handy(h))
 }
 const LIKE: [(&str, Alike); 3] = [("Por el valor de la celda", Alike::Value), ("Por el color de la celda", Alike::Background), ("Por el color de la letra", Alike::Letters)];
+const EVERYTHING: ::spreadsheet::Range = ::spreadsheet::Range { f0: 0, c0: 0, f1: ::spreadsheet::MAX_ROWS - 1, c1: ::spreadsheet::MAX_COLS - 1 };
 /// In the list, at most.
 const MOST_SHEETS: usize = 200;
 
@@ -31,6 +35,36 @@ impl App {
     pub(super) fn to_sheet_entry() -> bar::Choice {
         op(format!("{} ▸", crate::lang::tr("Mover a otra hoja")), "", handy(Handy::SheetsMenu))
     }
+    /// In what is selected or, with only a cell, in all the sheet.
+    fn tidy_cells(&mut self, rows: bool) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some((i, ..)) = self.active() else { return };
+        let mut v = self.ranges();
+        if let [r] = v[..] {
+            if (r.f0, r.c0) == (r.f1, r.c1) {
+                v = vec![EVERYTHING];
+            }
+        }
+        if !rows {
+            let cells = self.cells_in(&v);
+            self.edit_texts_apart(cells, move |e, l| e.trim_texts(l, i, &v), |app, n| match n {
+                0 => app.notify("No hay espacios que quitar"),
+                n => app.notify(trf!("Celdas con espacios de más arregladas: {}", n)),
+            });
+            return;
+        }
+        let whole: Vec<_> = v.iter().map(|r| ::spreadsheet::Range { c0: 0, c1: EVERYTHING.c1, ..*r }).collect();
+        let cells = self.cells_in(&whole);
+        self.edit_apart(cells, move |e, l| e.remove_empty_rows(l, i, &v), |app, n| {
+            let mut s = if n.gone > 0 { trf!("Filas vacías eliminadas: {}", n.gone) } else { crate::lang::tr("No hay filas vacías que quitar").to_string() };
+            if n.kept > 0 {
+                s = format!("{s}. {}", trf!("Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}", n.kept));
+            }
+            app.notify(s);
+        });
+    }
     pub(super) fn handy(&mut self, h: Handy) {
         let (x, y) = self.menu_pos;
         match h {
@@ -39,6 +73,7 @@ impl App {
                     v.cross = !v.cross;
                 }
             }
+            Handy::EmptyRows | Handy::Trim => self.tidy_cells(h == Handy::EmptyRows),
             Handy::FilterMenu => self.open_menu(x, y, LIKE.map(|(s, a)| op(s, "", handy(Handy::Filter(a)))).into()),
             Handy::Filter(a) => {
                 if !self.can_edit() || !self.confirm_cell(0, 0) {
@@ -131,6 +166,25 @@ mod tests {
         assert_eq!((1..4).filter(|f| h.filtered(*f)).collect::<Vec<_>>(), [2]);
         b.app.make(Action::Undo);
         assert!(view(&mut b).sheet().unwrap().filter.is_none());
+    }
+    #[test]
+    fn a_list_from_elsewhere_made_ready() {
+        let mut b = book(&[["fruta", "kilos"], ["", ""], ["'pera ", "1"], ["", ""], ["' uva", "2"]]);
+        let texts = |b: &mut Bench| {
+            let l = &view(b).workbook;
+            (0..l.sheets[0].used.0).map(|f| l.visible(&l.sheets[0], f, 0)).collect::<Vec<_>>()
+        };
+        // Only what is selected, if there is more than a cell.
+        view(&mut b).choose_pasted(Range { f0: 3, c0: 0, f1: 4, c1: 0 });
+        b.app.make(handy(Handy::EmptyRows));
+        assert_eq!(texts(&mut b), ["fruta", "", "pera ", " uva"]);
+        view(&mut b).choose_pasted(Range::single(0, 0));
+        b.app.make(handy(Handy::EmptyRows));
+        b.app.make(handy(Handy::Trim));
+        assert_eq!(texts(&mut b), ["fruta", "pera", "uva"]);
+        b.app.make(Action::Undo);
+        b.app.make(Action::Undo);
+        assert_eq!(texts(&mut b), ["fruta", "", "pera ", " uva"]);
     }
     #[test]
     fn a_chart_to_a_sheet() {

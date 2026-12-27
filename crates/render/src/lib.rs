@@ -21,6 +21,7 @@ pub mod tiles;
 pub mod charts;
 pub mod canvas;
 pub mod clear;
+pub mod cut_out;
 pub mod image_read;
 pub mod ink;
 pub mod image_write;

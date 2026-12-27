@@ -1,4 +1,43 @@
+= writer calc impress draw
+* Aprire e salvare | file, formato, estensione, docx, xlsx, pptx, odt
+Per cambiarne il nome, la cartella o il formato:
+* Annullare un errore | tornare indietro, ripristinare
+Se hai annullato troppo:
+* Recuperare ciò che non era salvato | arresto anomalo, blackout, copia di ripristino, salvataggio automatico
+Se il programma o il computer si chiude all'improvviso, alla riapertura il programma offre ciò che non era salvato.
+In {} si sceglie ogni quanto viene fatta la copia.
+* Stampare | stampante, copie, pagine, fronte-retro, anteprima
+Scegli quali pagine e guarda a lato come verranno.
+* Usare le scorciatoie di Microsoft Office | tasti, tastiera, Word, Excel, PowerPoint
+In {} scegli Microsoft Office.
+Per vederle tutte:
+* Cambiare la lingua o la dimensione del programma | italiano, menu più grandi, lettere piccole, ingrandire
+Si trovano in {} e {}.
+Per vedere più grande solo il documento:
+= writer calc impress
+* Partire da un modello | lettera, curriculum, fattura, bilancio, schema
+Per salvare il tuo:
 = writer
+* Cambiare il carattere | font, dimensione, colore, grassetto, corsivo
+Seleziona il testo o, se è tutto:
+Perché i nuovi documenti inizino con un altro, sceglilo in {}.
+* Fare un elenco | punti elenco, numerazione, trattini, livelli
+Scrivi un trattino o 1. e uno spazio all'inizio della riga.
+Invio aggiunge la voce successiva; un altro Invio senza scrivere nulla chiude l'elenco.
+Tab scende di un livello e Maiusc+Tab risale.
+Se il testo c'è già, selezionalo.
+* Inserire un'immagine | foto, logo, dimensione
+Fai clic e trascina un angolo per cambiarne la dimensione.
+* Inserire una tabella | griglia, aggiungere righe, colonne
+Tab va alla cella successiva e, nell'ultima, aggiunge una riga.
+Per aggiungerne diverse nel mezzo:
+* Cambiare i margini o il foglio | A4, lettera, formato pagina, orientamento
+* Distanziare le righe o i paragrafi | interlinea, interlinea doppia, spazio tra paragrafi, rientro
+Metti il cursore nel paragrafo, o selezionane diversi.
+Per lo spazio prima e dopo e i rientri:
+* Iniziare su un'altra pagina | interruzione di pagina, pagina nuova
+* Contare le parole | conteggio, caratteri, quante pagine
+Quelle del documento sono sempre nella barra in basso. Per una parte, selezionala.
 * Mettere un'intestazione | carta intestata, logo
 Scrivi il nome e l'indirizzo.
 Se è solo per la prima pagina, spunta {}.
@@ -52,6 +91,31 @@ Se è già incollato, selezionalo.
 Seleziona il dato e scegli {}.
 Nello stesso menu, scegli {}.
 = calc
+* Scrivere una formula | sommare, sottrarre, moltiplicare, dividere, $
+Scrivi = e il calcolo, per esempio =B2*C2, e premi Invio.
+Invece di scrivere il nome di una cella, puoi farci clic.
+F4 la blocca ($B$2): non cambia quando si copia la formula.
+* Sommare una colonna | somma, totale, somma automatica, media
+Vai alla cella sotto i numeri.
+Per vederla senza scriverla, seleziona i numeri: è nella barra in basso.
+* Ripetere una formula o continuare una serie | riempire, trascinare, copiare in basso, mesi, date
+Scrivi la prima, o le prime due di una serie, e selezionale.
+Trascina il quadratino nell'angolo, o fai doppio clic per arrivare fino in fondo all'elenco.
+* Mostrare euro, percentuali o date | formato numero, valuta, decimali, migliaia
+Seleziona le celle.
+Per vedere più o meno cifre:
+* Cambiare la larghezza di una colonna | adattare, ###, altezza riga
+Trascina il bordo destro della sua lettera, o fai doppio clic per adattarla al contenuto.
+Per dare una misura esatta:
+* Inserire o eliminare righe e colonne | aggiungere, togliere
+Selezionane quante ne vuoi aggiungere o togliere.
+* Lavorare con più fogli | schede, rinominare, altro foglio
+Fai doppio clic sulla sua scheda per cambiarne il nome.
+Per usare in una formula una cella di un altro foglio, scrivi =, vai a quel foglio e fai clic sulla cella.
+* Aprire ciò che dà la banca o un altro programma | CSV, separatore, punto e virgola, accenti
+Apri il file .csv.
+Se le colonne, le date o gli accenti sono sbagliati, cambialo nella fascia sopra il foglio.
+Un .csv non conserva né colori né formule: per tenerli, scegli un altro formato.
 * Bloccare la riga dei titoli | blocca riquadri, fissa
 Per bloccare di più, vai nella prima cella che si muove.
 * Stampare su una pagina | adatta, scala, riduci
@@ -97,6 +161,14 @@ In {}, togli la spunta a {}.
 Trascina un riquadro intorno a loro.
 Perché restino sempre insieme:
 = impress
+* Aggiungere diapositive | nuova diapositiva, duplicare, layout
+Per cambiare la posizione del titolo e del contenuto:
+Per partire da una già presente:
+* Presentare | schermo intero, proiettore, diapositiva successiva
+Invio o un clic va avanti, Backspace torna indietro ed Esc termina.
+Un numero e Invio vanno a quella diapositiva.
+* Inserire un'immagine | foto, logo, ritagliare
+Per togliere ciò che non serve, selezionala.
 * Scrivere note per chi presenta | note del relatore, pagina note
 Scrivi sotto la diapositiva.
 Per stamparle, scegli {} in {}.
@@ -131,6 +203,10 @@ Per averne più versioni:
 * Cambiare l'ordine | sposta diapositive, sequenza diapositive
 Trascinale al loro posto.
 = draw
+* Disegnare una forma | rettangolo, ellisse, freccia, colore, bordo
+Scegline una e trascina sulla pagina.
+Con Maiusc viene un quadrato o un cerchio.
+Per il bordo:
 * Unire due forme con una linea | connettore, organigramma, diagramma di flusso
 Trascina da una forma all'altra: la linea le segue quando si muovono.
 * Compilare un PDF | modulo

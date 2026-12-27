@@ -2,6 +2,8 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	actualizar ligazóns;editar ligazóns a ficheiros
+Shared(CutOut)	quitar o fondo; recortar a silueta; fondo transparente; borrar o fondo
 Letters(Brush)	copiar formato; pincel; clonar formato
 PasteValues	pegar valores; traspor; opcións de pegado
 Print	previsualización da impresión; impresora; imprimir a selección; imprimir a dobre cara
@@ -44,6 +46,8 @@ Signing(ExportSigned)	sinatura dixital; asinar o documento; certificado
 Size(-1)	reducir letra
 Size(1)	aumentar letra
 =calc
+Dialog(Calc(More(Handy(EmptyRows))))	eliminar filas baleiras
+Dialog(Calc(More(Handy(Trim))))	eliminar espazos
 Dialog(Calc(More(Quick(Merge { rows: true }))))	combinar horizontalmente; unir por filas
 Habit(PasteOnly(0))	pegar valores; pegar sen fórmulas
 Indent(1)	aumentar sangría; aumentar sangrado
@@ -127,6 +131,9 @@ Password(SaveAs)	poñer contrasinal
 Habit(PasteOnly(5))	ligar celas
 Dialog(Calc(More(Theme)))	temas
 =writer
+WriterLayout(More(Lines(Cut)))	unir parágrafos
+WriterLayout(More(Lines(One)))	xuntar liñas
+WriterLayout(More(Lines(Blank)))	eliminar parágrafos baleiros
 WriterLayout(Blank)	agochar espazos en branco
 MenuColor(true)	resaltar; realzar; rotulador fluorescente
 Writer(Paragraph)	sangría; sangría francesa; sangría da primeira liña; espazamento; manter co seguinte
@@ -165,7 +172,6 @@ WriterLayout(TextToTable)	converter texto en táboa
 WriterLayout(WrapMenu)	axustar texto; diante do texto; detrás do texto
 StylesMenu	galería de estilos; título 1
 Letters(Caps)	cambiar maiúsculas e minúsculas
-PasteValues	pegado especial
 Dialog(Open(Envelope))	sobres
 WriterLayout(UpdateAll)	actualizar campo; actualizar campos; actualizar índice
 Ribbon(Part(Paper))	tamaño da páxina; tamaño do papel
@@ -187,6 +193,8 @@ WriterLayout(WebView)	deseño web
 Shared(Zoom(Set(Pages(2))))	varias páxinas
 WriterLayout(More(ShadeMenu))	sombreado
 =impress
+Shared(File(NotesToText(true)))	crear documentos
+Shared(File(NotesToText(false)))	exportar notas
 Ribbon(Part(Slides(Show(0))))	vista do moderador; dúas pantallas; modo presentador
 Print	folletos; imprimir notas; diapositivas por páxina; imprimir os folletos
 Shared(ToDiagram)	converter en smartart
@@ -197,7 +205,7 @@ Impress(Master(Colors))	variantes; cores do tema; tipos de letra do tema
 Impress(Extra(Obj(Object(Pane))))	panel de selección; navegador; agochar obxecto
 Impress(Extra(Obj(Object(Properties))))	formato de forma; efectos de forma; sombra; reflexo; resplandor; texto alternativo; alto e ancho
 Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos
-Shared(Recolor)	quitar o fondo; definir cor transparente
+Shared(Recolor)	definir cor transparente
 Shared(File(Lighter))	comprimir imaxes; reducir o tamaño do ficheiro
 Impress(Extra(Obj(Deck(Import))))	reutilizar diapositivas; inserir diapositivas dun ficheiro; combinar presentacións
 Impress(Extra(Obj(ClickAction)))	botóns de acción; interacción; ligazón a unha diapositiva
@@ -270,7 +278,7 @@ Impress(Master(Colors))	variantes; cores do tema; tipos de letra do tema
 Impress(Extra(Obj(Object(Pane))))	panel de selección; navegador; agochar obxecto
 Impress(Extra(Obj(Object(Properties))))	formato de forma; efectos de forma; sombra; reflexo; resplandor; texto alternativo; alto e ancho
 Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos
-Shared(Recolor)	quitar o fondo; definir cor transparente
+Shared(Recolor)	definir cor transparente
 Shared(File(Lighter))	comprimir imaxes; reducir o tamaño do ficheiro
 Impress(Extra(Obj(ClickAction)))	botóns de acción; interacción; ligazón a unha diapositiva
 Impress(Extra(InsertMedia))	inserir vídeo; inserir música; son; película; poñer música; música de fondo

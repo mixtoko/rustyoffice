@@ -9,7 +9,14 @@ use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 /// The version of the program too: another one may read the fonts in another way.
-const HEADER: &[u8] = concat!("RustyOffice fonts 1 ", env!("CARGO_PKG_VERSION"), "\n").as_bytes();
+/// 1.0.0-rc.1 is not 1.0.0, which Cargo's version does not tell.
+const VERSION: &str = match option_env!("RUSTYOFFICE_VERSION") {
+    Some(v) => v,
+    None => env!("CARGO_PKG_VERSION"),
+};
+fn header() -> Vec<u8> {
+    format!("RustyOffice fonts 1 {VERSION}\n").into_bytes()
+}
 /// Of the whole file, in bytes.
 const MAX_SIZE: usize = 4 << 20;
 /// Of a path or a name, in bytes.
@@ -63,7 +70,7 @@ impl<'a> Bytes<'a> {
 /// `None` if there is anything odd.
 pub fn parse(b: &[u8]) -> Option<Known> {
     let (b, end) = b.split_at_checked(b.len().checked_sub(4)?)?;
-    let mut b = Bytes(b.strip_prefix(HEADER).filter(|_| sum(b) == end)?);
+    let mut b = Bytes(b.strip_prefix(&header()[..]).filter(|_| sum(b) == end)?);
     let mut known = Known::new();
     let mut total = 0;
     while !b.0.is_empty() {
@@ -103,7 +110,7 @@ pub struct Fresh {
 }
 impl Fresh {
     pub fn new() -> Self {
-        Fresh { b: HEADER.to_vec(), total: 0 }
+        Fresh { b: header(), total: 0 }
     }
     /// What `parse` would not take is left out, and read again every time.
     pub fn add(&mut self, path: &str, s: Stamp, list: &[Entry]) {
@@ -240,7 +247,7 @@ mod tests {
         let many: Vec<_> = (0..MAX_FONTS + 1).map(|_| entry("/a", "A", 0)).collect();
         let mut f = Fresh::new();
         f.add("/a", (1, 1, 1), &many);
-        assert_eq!(f.b, HEADER);
+        assert_eq!(f.b, header());
         for i in 0..MAX / MAX_FONTS + 5 {
             f.add(&format!("/{i}"), (1, 1, 1), &many[1..]);
         }
