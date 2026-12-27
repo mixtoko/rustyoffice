@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/mixtoko/rustyoffice/actions/workflows/ci.yml?query=branch%3Adevelop"><img src="https://github.com/mixtoko/rustyoffice/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI (develop)"></a>
-  <a href="https://github.com/mixtoko/rustyoffice/releases"><img src="https://img.shields.io/github/v/release/mixtoko/rustyoffice?include_prereleases&label=release" alt="Última versión, preliminares incluidas"></a>
+  <a href="https://github.com/mixtoko/rustyoffice/releases"><img src="docs/images/release.svg" alt="Última versión, preliminares incluidas"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-blue" alt="Licencia: MPL-2.0"></a>
   <a href="https://ko-fi.com/mixtoko"><img src="https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white" alt="Apoyar en Ko-fi"></a>
 </p>
@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress y RustyDraw](docs/images/hero.png)
 
-> **Estado: alfa.** La v0.12.1-alpha es la última versión. RustyOffice sirve para los documentos de cada día, pero es joven y cambia deprisa: guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
+> **Estado: alfa.** La v0.13.0-alpha es la última versión. RustyOffice sirve para los documentos de cada día, pero es joven y cambia deprisa: guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
 
 Las capturas están en inglés; la interfaz sale en español si el sistema está en español.
 
@@ -62,10 +62,10 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas), los `
 | 50 diapositivas con fotos (pptx) | **RustyOffice** | **0,01 s** | **0,07 s** | **48 MB** | 0 |
 | | LibreOffice | 1,27 s | 1,47 s | 555 MB | 1 |
 
-| Tamaño | RustyOffice 0.12.1-alpha | LibreOffice 26.8.3 (paquete de Arch) |
+| Tamaño | RustyOffice 0.13.0-alpha | LibreOffice 26.8.3 (paquete de Arch) |
 |---|---:|---:|
-| Descarga | 22,7 MiB (`.tar.gz`) | 148,6 MiB |
-| Instalado | 45,7 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
+| Descarga | 23,0 MiB (`.tar.gz`) | 148,6 MiB |
+| Instalado | 46,2 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
 
 <details>
 <summary>Cómo se ha medido</summary>
