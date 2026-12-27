@@ -7,7 +7,7 @@ PasteValues	pegar valores; pegar solo valores; pegar sin formato; trasponer; tra
 Print	vista previa de impresión; vista preliminar; impresora; vista previa de página; imprimir selección; imprimir a doble cara
 ExportPdf	guardar como pdf; crear documento pdf; convertir a pdf; guardar en pdf
 Password(SaveAs)	cifrar con contraseña; proteger con contraseña; proteger documento
-Common(Preferences)	opciones; configuración; ajustes; idioma de la interfaz; nombre de usuario; guardado automático; autorrecuperación; fuente predeterminada; unidades de medida
+Common(Preferences)	opciones; configuración; ajustes; idioma de la interfaz; nombre de usuario; guardado automático; autorrecuperación; fuente predeterminada; unidades de medida; inspeccionar documento; quitar datos personales
 MyBars(Open(Quick))	personalizar cinta de opciones; barra de acceso rápido; barras de herramientas
 Herr(SpecialChars)	insertar símbolo; símbolos
 Shared(Diagram)	smartart; organigrama
@@ -78,24 +78,24 @@ Sort(true)	ordenar de z a a; orden descendente; ordenar descendente
 Dialog(Open(Validation))	lista desplegable; validez; crear una lista desplegable; restringir valores
 Dialog(Open(Duplicates))	eliminar duplicados; valores repetidos; borrar repetidos; eliminar repetidos
 Data(ImportCsv)	obtener datos; desde texto o csv; datos externos; importar texto; desde texto/csv
-Data(FromFile)	desde la web; desde tabla html; obtener datos de xml; enlace a datos externos
+Data(FromFile)	desde la web; desde tabla html; obtener datos de xml; enlace a datos externos; hoja desde archivo; vincular a datos externos
 Data(GoalSeek)	análisis de hipótesis; búsqueda de objetivo; valor destino
 Data(Tool(Menu(Compute)))	solver; administrador de escenarios; consolidar; herramientas para análisis
 ~Tabla de datos (operaciones múltiples)…	!tabla de datos; !operaciones múltiples
-Data(Tool(Menu(Trace)))	auditoría de fórmulas; comprobación de errores; ventana inspección; evaluar fórmula; detective
+Data(Tool(Menu(Trace)))	auditoría de fórmulas; comprobación de errores; ventana inspección; evaluar fórmula; detective; ir a la celda precedente
 Dialog(Open(Names))	administrador de nombres; definir nombre; asignar nombre; nombres definidos; gestionar rangos; definir rango
 Dialog(Calc(More(Titles)))	crear desde la selección
 Dialog(Open(FunctionWizard))	insertar función; fórmulas; lista de funciones; ayuda de funciones; sumar si; sumar.si; contar si; !buscarv; redondear; concatenar; función si
 Data(Advised)	insertar gráfico; asistente de gráficos; gráfico circular; gráfico de barras; gráfico de líneas; histograma
 Ribbon(Chart(Elements))	línea de tendencia; etiquetas de datos; título del gráfico; leyenda; barras de error; tabla de datos del gráfico; agregar elemento de gráfico
 Ribbon(Chart(Page(3)))	eje secundario; escala del eje; segundo eje
-Data(Pivot)	informe de tabla dinámica; insertar tabla dinámica; tabla cruzada; piloto de datos; tabla dinámica; tabla pivote; tabla pivot
+Data(Pivot)	informe de tabla dinámica; insertar tabla dinámica; tabla cruzada; piloto de datos; tabla dinámica; tabla pivote; tabla pivot; mostrar valores como
 Data(Refresh)	actualizar tabla dinámica
 Sum	sumar; suma automática; total
 Dialog(Calc(Cells(Formulas)))	ver fórmulas; mostrar fórmulas
 Dialog(Calc(Cells(Recalculate)))	calcular ahora; recalcular
 Dialog(Calc(Cells(Calculation)))	cálculo manual; cálculo iterativo; referencia circular; iteraciones; opciones para el cálculo; opciones de cálculo; cálculo automático
-Dialog(Calc(More(Special)))	ir a especial; seleccionar celdas vacías; celdas en blanco; celdas visibles
+Dialog(Calc(More(Special)))	ir a especial; seleccionar celdas vacías; celdas en blanco; celdas visibles; constantes; seleccionar región actual
 Dialog(Calc(More(Clear)))	borrar todo; borrar formatos; borrar comentarios; eliminar contenido
 Dialog(Calc(Cells(Series)))	series de relleno; autorrelleno; rellenar fechas; numerar filas
 Dialog(Open(Protect(Some(0))))	bloquear celdas; proteger celdas; bloquear hoja; solo lectura
@@ -145,12 +145,18 @@ Dialog(Calc(More(Handy(SheetsMenu))))	mover gráfico; mover el gráfico a otra h
 Dialog(Calc(More(Handy(PastePicture))))	pegar como imagen; copiar como imagen
 Data(Tool(Menu(Align)))	alinear objetos
 Find	buscar y seleccionar
+Dialog(Calc(More(Names)))	usar en la fórmula; pegar nombre
+Dialog(Calc(Cells(Fill(Down))))	copiar de la celda de arriba
+~Elegir de la lista	lista de selección; elegir de la lista desplegable
+PageMenu	estilos de página
+Data(CsvOutput)	exportar como csv; guardar como csv
+Data(DDesign)	opciones de tabla dinámica
 =writer
 ~Quitar hipervínculo	quitar enlace; eliminar enlace; quitar vínculo; eliminar hipervínculo
 Writer(TextField(2))	insertar fecha; poner la fecha
 Strike	tachar; tachar texto
 Writer(ColumnsMenu)	doble columna; dos columnas; texto en columnas
-Shared(Reading(Toggle))	modo lectura; modo de lectura
+Shared(Reading(Toggle))	modo lectura; modo de lectura; lector inmersivo
 Herr(SpecialChars)	guion opcional; guion de no separación; espacio de no separación; espacio duro; emoji; emojis; insertar emoji
 WriterLayout(HyphenOptions)	guiones; división de palabras; separación silábica
 MenuColor(true)	resaltar; resaltado; rotulador; marcador fluorescente; subrayador
@@ -168,7 +174,7 @@ Writer(Track)	control de cambios; revisión; grabar cambios; seguimiento de camb
 Writer(Compare(Combine))	combinar revisiones; fusionar documentos; combinar documentos
 WriterLayout(Protect)	restringir edición; solo lectura; bloquear documento; !proteger documento
 MailMerge(Open)	cartas; carta modelo; correspondencia; enviar a varias personas; asistente para combinar correspondencia; iniciar combinación de correspondencia; combinar correspondencia
-WriterLayout(PageFormat)	configurar página; estilo de página; margen de encuadernación; tamaño del papel
+WriterLayout(PageFormat)	configurar página; estilo de página; margen de encuadernación; tamaño del papel; estilos de página
 WriterLayout(PageNumbers)	empezar la numeración en otra página; primera página de la numeración; iniciar en; números romanos; reiniciar la numeración de páginas
 Ribbon(Part(Turned))	horizontal; apaisado; vertical; orientación de la página; hoja apaisada; página apaisada
 WriterLayout(TurnPage)	una página horizontal; girar solo una página
@@ -197,9 +203,9 @@ PageMenu	diseño de página; configuración de página
 Writer(DecideAll(true))	aceptar todos los cambios; aceptar todo
 Writer(DecideAll(false))	rechazar todos los cambios; rechazar todo
 Ribbon(Part(Paper))	tamaño de página; tamaño de papel
-Lists(Menu)	lista multinivel; esquema numerado
+Lists(Menu)	lista multinivel; esquema numerado; continuar numeración; reiniciar numeración
 ListText(true)	numeración
-WriterLayout(Styles)	modificar estilo; crear estilo; panel de estilos; inspector de estilos; administrar estilos
+WriterLayout(Styles)	modificar estilo; crear estilo; panel de estilos; inspector de estilos; administrar estilos; cargar estilos; actualizar estilo; importar estilos
 Writer(Link)	insertar enlace; insertar vínculo; vínculo; enlace
 WriterLayout(Tool(WordCount))	recuento de palabras; número de palabras; contar caracteres
 WriterLayout(Divide)	dividir celdas; separar celdas; partir celda; partir celdas
@@ -219,7 +225,7 @@ WriterLayout(Crop)	recortar foto; recortar imagen
 WriterLayout(Tool(FitColumns))	ajuste automático; autoajustar; autoajustar al contenido
 WriterLayout(TableFormula)	sumar; suma
 WriterLayout(ShadeMenu)	color de celda; color de la celda
-Herr(Properties)	propiedades del documento; propiedades
+Herr(Properties)	propiedades del documento; propiedades; título del documento
 WriterLayout(Changes(Toggle))	panel de revisiones; panel de revisión
 WriterLayout(WebView)	diseño web
 Shared(Zoom(Set(Pages(2))))	varias páginas
@@ -231,13 +237,26 @@ WriterLayout(More(AlignMenu))	alinear objetos; distribuir objetos; distribuir ho
 WriterLayout(More(AllNotes(true)))	convertir notas
 WriterLayout(TableAutoFormat)	formato automático de tabla; estilos de tabla
 WriterLayout(Sort)	clasificar
-Ribbon(Part(Recipients))	editar destinatarios; seleccionar destinatarios
+Ribbon(Part(Recipients))	editar destinatarios; seleccionar destinatarios; editar lista de destinatarios
 WriterLayout(InsertDocument)	insertar archivo de texto; texto de archivo
 >Editar/Comentarios	eliminar comentarios; mostrar comentarios; comentario siguiente; comentario anterior
 Writer(ShowChanges)	marcas de revisión; mostrar marcas
 WriterLayout(Tool(SelectMenu))	seleccionar objetos
 WriterLayout(Tool(ReplacePicture))	cambiar imagen
 WriterLayout(Tool(OrderMenu))	traer adelante; enviar atrás
+Shared(Object(New(Sheet)))	hoja de cálculo de excel
+WriterLayout(CellsMenu)	dirección del texto; alinear arriba a la izquierda; alinear celda
+WriterLayout(Tool(Cover))	página de título; portadas
+~Quitar formato	restablecer formato predeterminado
+WriterLayout(Draw(0))	marco; marco de texto
+Shared(Recolor)	quitar fondo; quitar el fondo de la imagen; establecer color transparente
+WriterLayout(Effects)	estilos de imagen; efectos de imagen
+Print	configuración de impresora
+Password(SaveAs)	quitar contraseña
+Lists(Chapters)	numeración de esquema
+Lists(Custom)	definir nuevo formato de número; definir nueva lista multinivel
+Shared(File(Reload))	deshacer todo
+Spell(Check)	editor
 =impress
 Ribbon(Part(Slides(Show(0))))	vista del moderador; vista moderador; dos pantallas; modo presentador; vista de moderador; usar vista moderador
 Print	documentos; imprimir documentos; folletos; imprimir notas; varias diapositivas por página; imprimir folletos; imprimir varias por hoja; imprimir documentos para el público
@@ -246,7 +265,7 @@ Impress(Master(BackgroundMenu))	formato del fondo; estilos de fondo; color de fo
 Ribbon(Part(SlideSizes))	panorámica; 16:9; 4:3; formato de diapositiva; configurar página; formato 16:9; formato 4:3; cambiar tamaño de diapositiva
 Impress(Master(Designs))	temas; tema; plantillas de diseño; patrones; ideas de diseño; cambiar plantilla; aplicar plantilla; cambiar tema
 Impress(Master(Colors))	variantes; colores del tema; fuentes del tema
-Impress(Extra(Obj(Object(Pane))))	panel de selección; navegador; ocultar objeto; panel de navegación
+Impress(Extra(Obj(Object(Pane))))	panel de selección; navegador; ocultar objeto; panel de navegación; seleccionar objetos
 Impress(Extra(Obj(Object(Properties))))	formato de forma; efectos de forma; sombra; reflejo; resplandor; texto alternativo; alto y ancho; efectos de formas; dirección del texto; autoajustar texto; encoger el texto al desbordarse; cuadro de texto vertical
 Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos; galería de estilos
 Shared(Recolor)	quitar fondo; quitar el fondo de la imagen; color transparente; definir color transparente; efectos artísticos; correcciones
@@ -262,7 +281,7 @@ Ribbon(Part(Slides(Anchors)))	alinear texto; texto arriba, en medio o abajo; anc
 Impress(Extra(Obj(Crop)))	recortar a la forma; relación de aspecto; proporción de la imagen
 Impress(Extra(AnimationPane))	panel de animación; animación personalizada; quitar animación; orden de las animaciones; quitar animaciones; eliminar animación; borrar animaciones; reordenar animación
 Impress(TransitionMenu)	transición de diapositiva; efecto entre diapositivas; pasar solas; transiciones; pasar diapositivas; paso de diapositivas
-Impress(Extra(ShowSettings))	configurar presentación con diapositivas; repetir el ciclo; presentación en bucle; quiosco
+Impress(Extra(ShowSettings))	configurar presentación con diapositivas; repetir el ciclo; presentación en bucle; quiosco; monitor
 Present	desde el principio; pantalla completa; iniciar presentación; diaporama; puntero láser; presentar; !presentación; empezar presentación
 Impress(Mode(3))	vista esquema
 LineSpacingMenu	espaciado entre líneas; espacio entre párrafos; interlineado
@@ -277,17 +296,17 @@ Notes	notas del orador; panel de notas
 Impress(Extra(Obj(Step(true))))	traer adelante; adelantar
 Impress(Extra(Obj(Step(false))))	enviar atrás; retroceder
 Impress(Drawing(Tool(AreaDialog)))	relleno; relleno de forma; color de relleno; transparencia; degradado; opacidad
-Impress(OutlineMenu)	contorno de forma; contorno; color de línea; línea de contorno
+Impress(OutlineMenu)	contorno de forma; contorno; color de línea; línea de contorno; bordes de imagen; borde de imagen
 Herr(Link)	insertar enlace; insertar vínculo; vínculo; enlace
 >Insertar/Forma	formas; insertar formas
 Impress(Extra(Obj(Deck(FieldMenu))))	campos; insertar campo
 >Formato/Girar y voltear	rotar
 >Formato/Combinar formas	fusionar formas; unir formas
-Impress(AnimationMenu)	animaciones; animar; efecto de entrada; efectos de animación
+Impress(AnimationMenu)	animaciones; animar; efecto de entrada; efectos de animación; copiar animación
 Impress(Extra(Obj(NewComment)))	comentario; nuevo comentario
 Impress(LayoutMenu)	diseño; diseño de diapositiva; cambiar diseño; cambiar el diseño
 Impress(Extra(CustomShows))	personalizar presentación
-Impress(Extra(Obj(Deck(PasteSpecial))))	pegar especial
+Impress(Extra(Obj(Deck(PasteSpecial))))	pegar especial; pegar como imagen
 Impress(Duplicate)	copiar diapositiva; clonar diapositiva; duplicar página
 Impress(Mode(2))	maestra; diapositiva maestra; vista maestra; plantilla maestra
 Impress(Mode(1))	ordenar diapositivas; ver todas las diapositivas
@@ -300,7 +319,7 @@ Impress(Extra(Place(2)))	!círculo; circunferencia
 Impress(Extra(Obj(Curve(Combine(1)))))	restar formas; sustraer; recortar una forma con otra
 Signing(ExportSigned)	firmar pdf; firmar un pdf; certificado digital
 ExportPdf	pasar a pdf; guardar en pdf; dividir pdf; separar pdf; extraer páginas; marca de agua; comprimir pdf
-Impress(Extra(Obj(Curve(Menu))))	convertir en contorno; convertir
+Impress(Extra(Obj(Curve(Menu))))	convertir en contorno; convertir; convertir en polígono
 Ribbon(Part(Slides(LineSize(false))))	ancho de columna; ancho de la columna; ancho de las columnas
 Ribbon(Part(Slides(LineSize(true))))	alto de fila; altura de fila; alto de la fila
 Impress(Extra(Obj(FitColumns)))	autoajustar columnas; autoajustar; ancho automático
@@ -331,6 +350,13 @@ Impress(Extra(InWindow))	vista de lectura
 Impress(Extra(Obj(Object(ToPicture))))	convertir en mapa de bits; convertir en imagen
 Shared(File(OutlineToText))	crear documentos
 Impress(Extra(Obj(Comments)))	mostrar comentarios; eliminar comentarios
+Impress(Extra(Obj(Deck(HolderMenu))))	insertar marcador de posición; marcador de posición
+Impress(Extra(MediaOptions))	recortar vídeo; recortar audio
+Impress(Master(Film))	gif animado; crear un gif animado
+SaveAs	guardar como presentación con diapositivas
+Letters(Brush)	copiar formato de objeto
+Shared(UsualShape)	definir como forma predeterminada
+Ribbon(Part(Slides(Stays)))	tiempo por diapositiva
 =draw
 Shared(ToDiagram)	convertir a smartart; convertir en smartart
 Impress(Master(BackgroundMenu))	formato del fondo; estilos de fondo; color de fondo; imagen de fondo; cambiar fondo; cambiar el fondo; poner fondo
@@ -356,7 +382,7 @@ Ribbon(Part(Slides(SwapFont)))	reemplazar fuentes; sustituir una fuente; cambiar
 ~Quitar formato	quitar formato
 Impress(Drawing(Tool(LayersDialog)))	nueva capa; insertar capa; ocultar capa; bloquear capa; mover a otra capa
 >Formato/Girar y voltear	rotar; rotación
-Impress(Extra(Obj(Snap(Menu))))	cuadrícula; ajustar a la cuadrícula; líneas de cuadrícula
+Impress(Extra(Obj(Snap(Menu))))	cuadrícula; ajustar a la cuadrícula; líneas de cuadrícula; líneas guía; líneas de ayuda
 >Archivo/Exportar como imagen	guardar como svg; exportar a svg; exportar a png; guardar como imagen; exportar jpg; exportar a jpg; exportar svg
 Impress(Drawing(Tool(MeasureTool)))	cotas; cota; acotar; medir; medida; medidas; medir distancia
 Herr(Link)	insertar enlace; insertar vínculo; vínculo; enlace
@@ -365,14 +391,14 @@ Impress(Extra(Obj(Curve(Menu))))	convertir en contorno; convertir; convertir en 
 >Insertar/Forma	formas; insertar formas
 Impress(Extra(Obj(Step(true))))	traer adelante
 Impress(Extra(Obj(Step(false))))	enviar atrás
-Impress(Drawing(Herr(8)))	texto; insertar texto
+Impress(Drawing(Herr(8)))	texto; insertar texto; marco de texto
 Impress(Extra(Obj(Deck(PasteSpecial))))	pegar especial
 Impress(Extra(Obj(Deck(Pages))))	unir pdf; combinar pdf; juntar pdf; insertar pdf; fusionar pdf
 ExportPdf	pasar a pdf; guardar en pdf; dividir pdf; separar pdf; extraer páginas; marca de agua; comprimir pdf
 Signing(ExportSigned)	firmar pdf; firmar un pdf; certificado digital
 Impress(Extra(Obj(Curve(Combine(0)))))	unir formas; fusionar formas; juntar formas
 Impress(Extra(Obj(Curve(Combine(1)))))	restar formas; sustraer; recortar una forma con otra
-Impress(Drawing(ShapesMenu))	redondear esquinas; esquinas redondeadas; estrella; corazón; estrellas; bocadillo; triángulo
+Impress(Drawing(ShapesMenu))	redondear esquinas; esquinas redondeadas; estrella; corazón; estrellas; bocadillo; triángulo; sector de elipse; arco
 Impress(DeleteSlide)	borrar página; quitar página; eliminar diapositiva
 Impress(Extra(Obj(NewComment)))	nota; añadir nota; comentar un pdf; nota adhesiva
 Impress(Drawing(Tool(AreaDialog)))	opacidad
@@ -383,7 +409,7 @@ Impress(Mode(2))	maestra; diapositiva maestra; vista maestra; plantilla maestra;
 Impress(Duplicate)	copiar diapositiva; clonar diapositiva; duplicar diapositiva
 Print	imprimir folletos; imprimir varias por hoja; imprimir documentos para el público
 Impress(Master(Footer))	fecha y hora; poner número a las páginas; poner número a las diapositivas; numerar páginas; numeración de páginas; paginar
-Impress(Drawing(Tool(FillMenu)))	relleno de forma
+Impress(Drawing(Tool(FillMenu)))	relleno de forma; cubo de pintura
 Impress(OutlineMenu)	contorno de forma; color de línea
 ~Diseños de diapositiva	cambiar plantilla; aplicar plantilla; cambiar tema; temas; tema
 Ribbon(Part(Slides(LineSize(false))))	ancho de columna; ancho de la columna; ancho de las columnas
@@ -409,3 +435,4 @@ Impress(Extra(Obj(Deck(Extract))))	sacar páginas; separar páginas; guardar pá
 Impress(Extra(Obj(Deck(Split))))	dividir pdf; dividir documento; separar pdf; partir pdf
 Impress(Extra(Obj(Deck(TurnPage(true)))))	girar página; rotar página; rotar páginas; girar vista
 Impress(Extra(Obj(Object(ToPicture))))	convertir en mapa de bits; convertir a mapa de bits
+Shared(UsualShape)	definir como forma predeterminada
