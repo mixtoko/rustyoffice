@@ -93,6 +93,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: Ctrl+Backspace after a footnote takes the word before it and not the note.
 - RustyWriter: a web page only warns of what it loses if it loses something: not for a horizontal line, a quote, code, a comment or a form, nor each time that the same file is saved.
 - RustyWriter: a web page that is saved again keeps the lines of its tables.
+- RustyWriter: a document with page breaks, columns or notes saved as a web page says the first time that they are not kept, and not the second; and a date in it is not left out from the second time on.
 - RustyWriter: in an ODT whose cover has its own page style, a new header or footer in the other pages is not on the cover, as in a DOCX. Nor does a new section leave the header and the footer of its first page empty.
 - RustyWriter: Find a Command knows "insert date", "double column", "read mode", "remove link", "duplicate" and other names.
 - **RustyCalc: a postcode or an account that is a text in Excel is pasted as a text**: 08001 lost its zero, and an account of 20 figures its last ones. So it is with what LibreOffice and Google Sheets say of their

@@ -755,7 +755,8 @@ impl Reader<'_> {
                     continue;
                 }
                 RunContent::Gone(_) => continue,
-                RunContent::PageNum | RunContent::PageCount | RunContent::Field(_) => {
+                RunContent::Field(x) => crate::export::field(x, t, &self.d.field_data),
+                RunContent::PageNum | RunContent::PageCount => {
                     self.lost.layout = true;
                     continue;
                 }
