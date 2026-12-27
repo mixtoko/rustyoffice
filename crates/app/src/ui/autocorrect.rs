@@ -49,7 +49,7 @@ fn save_table(language: &str, t: &Table) -> Result<(), String> {
     let Some(p) = table_path(language) else { return Ok(()) };
     let r = (|| {
         std::fs::create_dir_all(p.parent().ok_or("sin carpeta")?).map_err(|e| e.to_string())?;
-        let tmp = p.with_extension(format!("txt.{}", std::process::id()));
+        let tmp = p.with_extension(format!("txt.{}", ooxml::own_number()));
         std::fs::write(&tmp, t.to_text()).map_err(|e| e.to_string())?;
         std::fs::rename(&tmp, &p).map_err(|e| e.to_string())
     })();

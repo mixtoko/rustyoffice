@@ -39,7 +39,7 @@ pub fn holder(p: &Path) -> Option<Component> {
 pub fn leave(b: &[u8], f: &Format, title: &str, holder: Component) -> std::io::Result<PathBuf> {
     static N: AtomicU32 = AtomicU32::new(0);
     let base = base().ok_or_else(|| std::io::Error::other("no hay carpeta de caché"))?;
-    let d = base.join(format!("{}-{}", std::process::id(), N.fetch_add(1, Relaxed)));
+    let d = base.join(format!("{}-{}", ooxml::own_number(), N.fetch_add(1, Relaxed)));
     let _ = std::fs::remove_dir_all(&d);
     platform::private_dir(&d)?;
     let name = ooxml::embedded::clean_name(title);

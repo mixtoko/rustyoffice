@@ -97,7 +97,7 @@ fn keep_previous(path: &Path, once: bool) -> std::io::Result<()> {
         return Ok(());
     }
     // The file is replaced and not changed: another name for it is a copy that takes no time.
-    let new = beside(format!(".{}.bak~", std::process::id()));
+    let new = beside(format!(".{}.bak~", ooxml::own_number()));
     let _ = std::fs::remove_file(&new);
     let r = std::fs::hard_link(&path, &new).or_else(|_| std::fs::copy(&path, &new).map(|_| ())).and_then(|_| std::fs::rename(&new, &copy));
     // It is still there if it could not be put, or if both were already the same one.

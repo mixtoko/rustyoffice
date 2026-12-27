@@ -762,6 +762,20 @@ pub fn why_not_written(e: &std::io::Error) -> String {
     }
 }
 
+/// A number that no other program has, now or before, for the names of its temporary files. That of the
+/// process is not enough: a sandbox counts its own from one, so two that are open may have the same.
+pub fn own_number() -> u64 {
+    static N: std::sync::LazyLock<u64> = std::sync::LazyLock::new(new_number);
+    *N
+}
+/// Another one each time. Larger than any process number.
+pub fn new_number() -> u64 {
+    use std::hash::{BuildHasher, RandomState};
+    let when = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    // The state has keys of the random source of the system.
+    RandomState::new().hash_one((std::process::id(), when)) | 1 << 63
+}
+
 /// Replaces the file in one go: either the new one is there whole, or the old one stays.
 pub fn save_atomic(target: &Path, b: &[u8]) -> Result<(), Error> {
     let io = |e: std::io::Error| Error::Write(why_not_written(&e));
@@ -772,10 +786,10 @@ pub fn save_atomic(target: &Path, b: &[u8]) -> Result<(), Error> {
         return Err(Error::Write("el archivo es de solo lectura".into()));
     }
     let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    // Process and call number: two threads saving the same file must not share the temporary one.
+    // Program and call number: two threads saving the same file must not share the temporary one.
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let tmp = target.with_file_name(format!(".{}.oficina-{}-{n}", name.chars().take(60).collect::<String>(), std::process::id()));
+    let tmp = target.with_file_name(format!(".{}.oficina-{}-{n}", name.chars().take(50).collect::<String>(), own_number()));
     let r = (|| {
         let mut f = File::create(&tmp)?;
         f.write_all(b)?;
