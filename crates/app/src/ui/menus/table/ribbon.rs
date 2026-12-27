@@ -615,7 +615,7 @@ const REVIEW_WRITER: &[Set] = &[
     set("Proteger", ic::LOCK, 1, &[Big(ic::LOCK, "Guardar con contraseña", Action::Password(password::Op::SaveAs)), Big(ic::PROTECT, "Proteger el documento", wl(Am::Protect)), Small(ic::PROTECT, "Siguiente zona editable", wl(Am::NextZone)), Big(ic::REDACT, "", wl(Am::Redact(RedactOp::Menu)))]),
 ];
 const LOOK_WRITER: &[Set] = &[
-    set("Vistas", ic::READING, 6, &[Big(ic::READING, "", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Big(ic::PAGE, "Diseño de impresión", part(Part::PrintView)), Big(ic::GLOBE, "", wl(Am::WebView))]),
+    set("Vistas", ic::READING, 6, &[Big(ic::READING, "", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Big(ic::PAGE, "Diseño de impresión", part(Part::PrintView)), Big(ic::GLOBE, "", wl(Am::WebView)), Small(ic::BREAK, "", wl(Am::Blank))]),
     set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", wl(Am::Rulers)), Small(ic::NAVIGATOR, "", wl(Am::Navigator)), Small(ic::MARKS, "", wl(Am::Marks)), Small(ic::TABLE, "", wl(Am::CellEdges)), Small(ic::STYLES, "", wl(Am::Styles)), Small(ic::CODES, "", wl(Am::AllCodes))]),
     set("Zoom", ic::ZOOM, 4, &[Big(ic::ZOOM, "", ZOOM_MENU), Big(ic::HUNDRED, "100%", zoom_to(To::Percent(100))), Small(ic::PAGE, "Una página", zoom_to(To::Whole)), Small(ic::READING, "Dos páginas", zoom_to(To::Pages(2))), Small(ic::FIT_WIDTH, "Ancho de página", zoom_to(To::Width))]),
     WINDOWS_SET,

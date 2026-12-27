@@ -44,6 +44,37 @@ impl Head {
         (self.sec as usize, self.first_line, self.num % 2 == 0)
     }
 }
+impl Page {
+    /// Where what is between its header and its footer begins and ends: its margins, or more if
+    /// there is something of the text in them, footnotes and floating objects included.
+    pub fn between_edges(&self) -> (f32, f32) {
+        let [head_texts, _, _, objects, tables] = [1, 2, 3, 4, 5].map(|i| self.head.counts[i] as usize);
+        let (mut top, mut bottom) = (self.margin[0].abs(), self.height - self.margin[2].abs());
+        for t in self.texts.iter().take(head_texts) {
+            let [_, y, _, h] = t.part(0., t.length());
+            if y + h < self.height / 2. {
+                top = top.max(y + h);
+            } else if y > self.height / 2. {
+                bottom = bottom.min(y);
+            }
+        }
+        let texts = self.texts.iter().skip(head_texts).map(|t| t.part(0., t.length()));
+        let objects = self.objects.iter().skip(objects).filter(|o| !o.of_story).map(|o| layout_box(o));
+        for [_, y, _, h] in texts.chain(objects).chain(self.tables.iter().skip(tables).map(|t| t.bbox)) {
+            top = top.min(y);
+            bottom = bottom.max(y + h);
+        }
+        let top = top.clamp(0., self.height);
+        (top, bottom.clamp(top, self.height))
+    }
+}
+/// The box of an object as it is seen, turned.
+fn layout_box(o: &crate::PageObject) -> [f32; 4] {
+    let [x, y, w, h] = o.bbox;
+    let ys = [(x, y), (x + w, y), (x, y + h), (x + w, y + h)].map(|p| o.seen(p.0, p.1).1);
+    let (a, b) = ys.iter().fold((f32::MAX, f32::MIN), |m, y| (m.0.min(*y), m.1.max(*y)));
+    [x, a, w, b - a]
+}
 impl DrawList {
     fn counts(&self) -> [u32; 6] {
         [self.cmds.len(), self.texts.len(), self.links.len(), self.comments.len(), self.objects.len(), self.tables.len()].map(|n| n as u32)

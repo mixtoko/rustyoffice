@@ -127,6 +127,7 @@ Password(SaveAs)	posa una contrasenya
 Habit(PasteOnly(5))	enllaça les cel·les
 Dialog(Calc(More(Theme)))	temes
 =writer
+WriterLayout(Blank)	amaga els espais en blanc
 MenuColor(true)	ressaltar; ressaltat; retolador fluorescent
 Writer(Paragraph)	sagnia; sagnia francesa; sagnia de primera línia; espaiat; conservar amb el següent
 LineSpacingMenu	doble espai; espai i mig; espaiat entre línies

@@ -130,6 +130,7 @@ Dialog(Calc(More(Theme)))	thema's
 Dialog(Open(Books))	koppelingen bewerken
 Data(Behind)	andere gegevensbron
 =writer
+WriterLayout(Blank)	witruimte verbergen
 MenuColor(true)	markeren; markeringsstift; tekstmarkeringskleur
 Writer(Paragraph)	inspringing; verkeerd-om inspringen; eerste regel inspringen; afstand; bij volgende alinea houden
 LineSpacingMenu	dubbele regelafstand; regel- en alinea-afstand; enkele regelafstand

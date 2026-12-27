@@ -152,6 +152,7 @@ PageMenu	page style; page styles
 Data(CsvOutput)	export as csv; save as csv
 Data(DDesign)	pivottable options
 =writer
+WriterLayout(Blank)	hide whitespace; show white space
 ~Quitar hipervínculo	remove link; delete hyperlink; unlink
 Writer(TextField(2))	insert date
 Strike	cross out; strike out

@@ -1677,6 +1677,7 @@ impl App {
             Some(View::Word(v)) => {
                 v.marks = self.writer_layout.marks() && !v.is_reading();
                 v.cell_edges = self.writer_layout.cell_edges() && !v.is_reading();
+                (v.no_blank, v.held) = (self.writer_layout.no_blank(), self.dnd == Drag::Selection);
                 v.no_cursor = chosen;
                 v.paint(&mut l, &mut self.painter, area, e, t);
                 if let Some(area) = other {
@@ -2950,6 +2951,7 @@ impl App {
                 }
                 Some(View::Word(v)) if v.is_reading() => if v.link_at(x, y).is_some() { Cursor::Hand } else if v.over_text(x, y) { Cursor::Text } else { Cursor::Arrow },
                 Some(View::Word(_)) if self.draws_shape() || self.links_box() => Cursor::Crosshair,
+                Some(View::Word(v)) if v.on_blank(x, y) => Cursor::RowResize,
                 Some(View::Word(_)) if self.over_table_gap() => Cursor::Hand,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
                 Some(View::Word(v)) if object.is_none_or(|c| c == Cursor::Arrow) && v.table_side(x, y).is_some() => Cursor::Arrow,
@@ -3233,6 +3235,9 @@ impl App {
                     self.start_cell(None);
                     return None;
                 }
+            }
+            if times == 2 && self.double_click_blank(x, y) {
+                return None;
             }
             if self.press_layout(x, y, times, m) {
                 return None;

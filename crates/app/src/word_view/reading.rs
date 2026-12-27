@@ -29,6 +29,7 @@ impl WordView {
         self.exit_preview();
         self.leave_story();
         self.reading = Some(Box::new(Reading { zoom: self.zoom, touched: self.touched, fit: self.fit, cols: self.cols, split: self.split.take(), page, wide }));
+        self.blank_again();
         self.measure_balloons();
         self.read_again();
     }

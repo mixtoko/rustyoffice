@@ -130,6 +130,7 @@ Dialog(Calc(More(Theme)))	designs
 Dialog(Open(Books))	verknüpfungen bearbeiten
 Data(Behind)	datenquelle ändern
 =writer
+WriterLayout(Blank)	leerraum ausblenden; leerraum einblenden
 MenuColor(true)	Texthervorhebungsfarbe; hervorheben; Textmarker
 Writer(Paragraph)	Einzug; hängender Einzug; Erstzeileneinzug; Abstand; Zeilenabstandsoptionen; nicht vom nächsten Absatz trennen
 LineSpacingMenu	doppelter Zeilenabstand; Zeilen- und Absatzabstand; einzeilig

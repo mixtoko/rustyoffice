@@ -5,6 +5,23 @@ impl App {
     pub(in crate::ui) fn is_web(&self) -> bool {
         matches!(self.view(), Some(View::Word(v)) if v.is_web())
     }
+    /// It is of the program, and not of the document: the next painting does it.
+    pub(super) fn toggle_blank(&mut self) {
+        let on = !self.writer_layout.no_blank();
+        self.writer_layout.no_blank = Some(on);
+        let _ = crate::settings::change(|a| a.set(super::BLANK_KEY, if on { "si" } else { "no" }));
+        if on && matches!(self.view(), Some(View::Word(v)) if v.is_web() || v.columns() > 1) {
+            self.notify("Se oculta cuando las páginas se ven una debajo de otra");
+        }
+    }
+    /// A double click between two pages hides the blank or brings it back.
+    pub(in crate::ui) fn double_click_blank(&mut self, x: f32, y: f32) -> bool {
+        let on = matches!(self.view(), Some(View::Word(v)) if v.on_blank(x, y));
+        if on {
+            self.toggle_blank();
+        }
+        on
+    }
     pub(super) fn screen_entries(&self) -> [bar::Choice; 2] {
         let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
         let codes = matches!(self.view(), Some(View::Word(v)) if v.sees_codes());
@@ -36,3 +53,6 @@ mod tests;
 #[cfg(test)]
 #[path = "screen_outputs_tests.rs"]
 mod outputs_tests;
+#[cfg(test)]
+#[path = "blank_ui_tests.rs"]
+mod blank_tests;

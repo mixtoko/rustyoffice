@@ -366,7 +366,7 @@ const FULL: Row = Always("Pantalla completa", "Ctrl+Mayús+J", Action::Shared(Cm
 const INTERFACE: Row = Sub("Interfaz", &[Always("Menús", "", Action::Ribbon(crate::ui::ribbon::Op::Use(false))), Always("Cinta de opciones", "", Action::Ribbon(crate::ui::ribbon::Op::Use(true)))], &[]);
 
 const VIEW_WRITER: &[Row] = &[
-    Do("Reglas", wl(Am::Rulers)), Do("Marcas de formato", wl(Am::Marks)), Do("Límites de las tablas", wl(Am::CellEdges)), Line,
+    Do("Reglas", wl(Am::Rulers)), Do("Marcas de formato", wl(Am::Marks)), Do("Límites de las tablas", wl(Am::CellEdges)), Do("Ocultar el blanco entre páginas", wl(Am::Blank)), Line,
     Do("Navegador", wl(Am::Navigator)), Do("Estilos", wl(Am::Styles)), Rest, Line,
     Own("Dividir ventana", Action::Shared(Cmd::Split)), Do("Vista de lectura", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Always("Leer en voz alta", "Ctrl+Alt+Espacio", Action::Shared(Cmd::Aloud(AloudOp::Read))), Do("Vista web", wl(Am::WebView)), Do("Códigos de los campos", wl(Am::AllCodes)), Line, DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM,
 ];

@@ -130,6 +130,7 @@ Dialog(Calc(More(Theme)))	temi
 Dialog(Open(Books))	modifica collegamenti
 Data(Behind)	cambia origine dati
 =writer
+WriterLayout(Blank)	nascondi spazi bianchi; nascondi spazio vuoto
 MenuColor(true)	evidenziare; evidenziatore; colore evidenziatore testo
 Writer(Paragraph)	rientro; rientro sporgente; rientro prima riga; spaziatura; mantieni con il successivo
 LineSpacingMenu	interlinea doppia; spaziatura linee e paragrafi; interlinea singola

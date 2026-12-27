@@ -130,6 +130,7 @@ Dialog(Calc(More(Theme)))	temas
 Dialog(Open(Books))	editar ligações
 Data(Behind)	alterar origem de dados
 =writer
+WriterLayout(Blank)	ocultar espaço em branco; mostrar espaço em branco
 MenuColor(true)	realçar; marcador fluorescente; cor de realce
 Writer(Paragraph)	avanço; avanço pendente; avanço da primeira linha; espaçamento; manter com o seguinte
 LineSpacingMenu	espaçamento duplo; espaçamento entre linhas e parágrafos

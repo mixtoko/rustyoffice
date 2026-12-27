@@ -130,6 +130,7 @@ Dialog(Calc(More(Theme)))	thèmes
 Dialog(Open(Books))	modifier les liens
 Data(Behind)	changer la source de données
 =writer
+WriterLayout(Blank)	masquer les espaces blancs; afficher les espaces blancs
 MenuColor(true)	surligner; surlignage; surligneur
 Writer(Paragraph)	retrait; retrait négatif; retrait de première ligne; alinéa; espacement; paragraphes solidaires
 LineSpacingMenu	double interligne; interligne et espacement; interligne simple

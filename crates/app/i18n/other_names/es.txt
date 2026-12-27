@@ -152,6 +152,7 @@ PageMenu	estilos de página
 Data(CsvOutput)	exportar como csv; guardar como csv
 Data(DDesign)	opciones de tabla dinámica
 =writer
+WriterLayout(Blank)	!ocultar espacios en blanco; ocultar espacio en blanco; mostrar espacio en blanco
 ~Quitar hipervínculo	quitar enlace; eliminar enlace; quitar vínculo; eliminar hipervínculo
 Writer(TextField(2))	insertar fecha; poner la fecha
 Strike	tachar; tachar texto
