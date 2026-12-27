@@ -6350,3 +6350,6 @@ Se van a leer estos archivos de tu equipo:	Zure ordenagailuko fitxategi hauek ir
 {} gráficos	{} diagrama
 {} gráficos actualizados	{} diagrama eguneratuta
 {} gráficos con sus datos dentro	{} diagrama, beren datuak barruan dituztela
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Zerrendan sartzen ez diren liburuak: {}. Ikusteko, aukeratu lehenik haien diagrametako bat.
+Siguen vinculados: {}. Sus datos no caben de una vez	Oraindik estekatuta: {}. Haien datuak ez dira batera sartzen
+Son demasiados datos para actualizarlos de una vez	Datu gehiegi dira batera eguneratzeko

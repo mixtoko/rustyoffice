@@ -255,7 +255,7 @@ const TITLE_SIZE: f32 = 14.;
 const SLIDE_SIZE: f32 = 14.;
 
 /// Where the chart is, or will be.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(in crate::ui) enum Place {
     /// The object, or the group it is in with its place there.
     Sheet { sheet: usize, object: usize, member: Option<usize> },

@@ -6416,3 +6416,6 @@ Se van a leer estos archivos de tu equipo:	These files of your computer are goin
 {} gráficos	{} charts
 {} gráficos actualizados	{} charts updated
 {} gráficos con sus datos dentro	{} charts with their data inside
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Workbooks that do not fit in the list: {}. To see them, choose one of their charts first.
+Siguen vinculados: {}. Sus datos no caben de una vez	Still linked: {}. Their data does not fit at once
+Son demasiados datos para actualizarlos de una vez	It is too much data to update at once

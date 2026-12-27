@@ -2471,3 +2471,6 @@ Ninguno de esos libros se puede leer: se queda lo que hay	Nenhuma dessas pastas 
 No se puede vincular a ese archivo: tiene que estar en este equipo	Não é possível vincular a esse arquivo: ele precisa estar neste computador
 Se van a leer estos archivos de tu equipo:	Estes arquivos do seu computador serão lidos:
 {} gráficos con sus datos dentro	{} gráficos com os dados dentro
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Pastas de trabalho que não cabem na lista: {}. Para vê-las, escolha primeiro um de seus gráficos.
+Siguen vinculados: {}. Sus datos no caben de una vez	Continuam vinculados: {}. Os dados não cabem de uma só vez
+Son demasiados datos para actualizarlos de una vez	São dados demais para atualizar de uma só vez

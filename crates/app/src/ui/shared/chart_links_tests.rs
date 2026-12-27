@@ -56,7 +56,8 @@ fn paste(b: &mut Bench, m: &mut Memory, k: Kind) {
 }
 fn links(b: &mut Bench) -> Vec<(ChartPlace, String)> {
     let v = b.app.linked_charts();
-    v.unwrap_or_else(|| panic!("{:?} {}", b.app.tabs[0].path, note(b)))
+    let v = v.unwrap_or_else(|| panic!("{:?} {}", b.app.tabs[0].path, note(b)));
+    v.into_iter().map(|(at, l)| (at, l.target)).collect()
 }
 fn chart(b: &mut Bench) -> Chart {
     let at = links(b)[0].0;
@@ -245,7 +246,7 @@ fn another_source_a_lost_sheet_and_one_changed_meanwhile() {
         list(&mut b);
         b.app.dialog_action(Act::Button(UPDATE));
         let v = links(&mut b);
-        assert!(b.app.break_charts(&[v[0].0]) == Ok(1));
+        assert!(b.app.break_charts(&[v[0].0]) == Ok((1, 0)));
         read_now(&mut b);
         assert!(said(&b).contains("ha cambiado mientras se leía"), "{}", said(&b));
         b.app.dialog_action(Act::Cancel);
@@ -315,4 +316,211 @@ fn the_dialog_of_the_chart_says_where_its_data_is() {
     assert_eq!(l.visible(&l.sheets[0], 2, 1), "5");
     // For the rest of programs what was copied is as before.
     assert_eq!(m.0.as_ref().unwrap().formats().collect::<Vec<_>>(), [clip::SHAPES, clip::PNG]);
+}
+
+/// The document with its only linked chart `n` times: `spread` puts each one on a slide of its own, and `books`
+/// gives each one another workbook.
+fn many(doc: Vec<u8>, n: usize, spread: bool, books: bool) -> Vec<u8> {
+    let mut q = Package::from_bytes(doc).unwrap();
+    let names: Vec<String> = q.names().map(String::from).collect();
+    let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    let chart = names.iter().find(|n| n.contains("/charts/chart") && n.ends_with(".xml")).unwrap().clone();
+    let (dir, file) = chart.rsplit_once('/').unwrap();
+    let rels = format!("{dir}/_rels/{file}.rels");
+    let (xml, chart_rels) = (text(&mut q, &chart), text(&mut q, &rels));
+    let host = names.iter().find(|n| *n == "word/document.xml" || n.starts_with("ppt/slides/slide")).unwrap().clone();
+    let host_rels = ooxml::parts::rels_path(&host);
+    let (body, links) = (text(&mut q, &host), text(&mut q, &host_rels));
+    let link = links.split("<Relationship ").find(|r| r.contains("/charts/")).map(|r| format!("<Relationship {}/>", r.split("/>").next().unwrap())).unwrap();
+    let id = link.split("Id=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    let other = |k: usize| chart_rels.replace(".xlsx", &if books { format!("-{k}.xlsx") } else { ".xlsx".into() });
+    let mut types = text(&mut q, "[Content_Types].xml");
+    let mut over = String::new();
+    for k in 0..n {
+        let p = format!("{dir}/chart9{k}.xml");
+        over += &format!("<Override PartName=\"/{p}\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>");
+        q.set(&p, xml.clone().into_bytes());
+        q.set(&ooxml::parts::rels_path(&p), other(k).into_bytes());
+    }
+    let leads = |k: usize, id: &str| {
+        let l = link.replace(&chart_rels_name(&link), &format!("chart9{k}.xml"));
+        l.replace(&format!("Id=\"{}\"", l.split("Id=\"").nth(1).unwrap().split('"').next().unwrap()), &format!("Id=\"{id}\""))
+    };
+    let (open, close) = if host.starts_with("word") { ("<w:p", "</w:p>") } else { ("<p:graphicFrame", "</p:graphicFrame>") };
+    let at = body.find(&format!("\"{id}\"")).unwrap();
+    let from = body[..at].match_indices(open).filter(|m| body[m.0 + open.len()..].starts_with(['>', ' '])).last().unwrap().0;
+    let to = at + body[at..].find(close).unwrap() + close.len();
+    let one = &body[from..to];
+    if spread && host.starts_with("ppt") {
+        let (mut list, mut main) = (String::new(), text(&mut q, "ppt/_rels/presentation.xml.rels"));
+        for k in 0..n {
+            let p = format!("ppt/slides/slide9{k}.xml");
+            q.set(&p, body.clone().into_bytes());
+            q.set(&ooxml::parts::rels_path(&p), links.replace(&link, &leads(k, &id)).into_bytes());
+            over += &format!("<Override PartName=\"/{p}\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>");
+            list += &format!("<p:sldId id=\"{}\" r:id=\"rIdS{k}\"/>", 5000 + k);
+            main = main.replace("</Relationships>", &format!("<Relationship Id=\"rIdS{k}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slides/slide9{k}.xml\"/></Relationships>"));
+        }
+        let pres = text(&mut q, "ppt/presentation.xml");
+        let (a, b) = (pres.find("<p:sldIdLst>").unwrap() + 12, pres.find("</p:sldIdLst>").unwrap());
+        q.set("ppt/presentation.xml", format!("{}{list}{}", &pres[..a], &pres[b..]).into_bytes());
+        q.set("ppt/_rels/presentation.xml.rels", main.into_bytes());
+    } else {
+        let words = if host.starts_with("word") { "<w:p><w:r><w:t>Some words of a long document, before each chart.</w:t></w:r></w:p>".repeat(5) } else { String::new() };
+        let all: String = (0..n).map(|k| format!("{}{words}", one.replace(&format!("\"{id}\""), &format!("\"rIdC{k}\"")).replacen(" id=\"", &format!(" id=\"{}", k + 1), 1))).collect();
+        q.set(&host, format!("{}{all}{}", &body[..from], &body[to..]).into_bytes());
+        q.set(&host_rels, links.replace("</Relationships>", &format!("{}</Relationships>", (0..n).map(|k| leads(k, &format!("rIdC{k}"))).collect::<String>())).into_bytes());
+    }
+    types = types.replace("</Types>", &format!("{over}</Types>"));
+    q.set("[Content_Types].xml", types.into_bytes());
+    q.write().unwrap()
+}
+fn chart_rels_name(link: &str) -> String {
+    link.split("/charts/").nth(1).unwrap().split('"').next().unwrap().to_string()
+}
+
+/// A document in `dir` with `n` charts, linked to `libro.xlsx` or to another workbook each, and that workbook changed
+/// since they were pasted.
+fn with_many(dir: &testdir::TempDir, n: usize, slides: bool, spread: bool, books: bool) -> Bench {
+    let book = dir.join("libro.xlsx");
+    let (mut c, mut m) = copied(Some(&book), preset::LINES);
+    let mut b = blank(slides);
+    paste(&mut b, &mut m, Kind::Linked);
+    change(&mut c, "30", &book);
+    let p = dir.join(if slides { "t.pptx" } else { "t.docx" });
+    save(&mut b, &p);
+    std::fs::write(&p, many(std::fs::read(&p).unwrap(), n, spread, books)).unwrap();
+    let mut b = open(&p);
+    assert_eq!(links(&mut b).len(), n);
+    b
+}
+fn firsts(b: &mut Bench) -> Vec<Option<f64>> {
+    let all = b.app.linked_charts().unwrap();
+    b.app.charts_of(&all, &mut MOST_READ.clone()).into_iter().map(|g| g.unwrap().series().next().unwrap().values[0]).collect()
+}
+/// What is read when the charts are updated, by the file that was seen.
+fn jobs(b: &mut Bench, file: PathBuf) -> Vec<Job> {
+    let all = b.app.linked_charts().unwrap();
+    let charts = b.app.charts_of(&all, &mut MOST_READ.clone());
+    let target = all[0].1.target.clone();
+    vec![Job { target, file, new: None, charts: all.into_iter().zip(charts).map(|((at, l), g)| (at, l.part, g.unwrap())).collect() }]
+}
+#[test]
+fn many_at_once_are_one_step() {
+    for (slides, spread) in [(false, false), (true, false), (true, true)] {
+        let dir = testdir::TempDir::new("chart-links-many");
+        let mut b = with_many(&dir, 30, slides, spread, false);
+        assert_eq!(update(&mut b), "30 gráficos actualizados");
+        assert_eq!(firsts(&mut b), [Some(30.); 30]);
+        b.app.make(Action::Undo);
+        assert_eq!(firsts(&mut b), [Some(3.); 30]);
+        b.app.make(Action::Redo);
+        let p = dir.join(if slides { "r.pptx" } else { "r.docx" });
+        save(&mut b, &p);
+        testdir::package::check("many linked charts", &std::fs::read(&p).unwrap());
+        let mut b = open(&p);
+        assert_eq!(firsts(&mut b), [Some(30.); 30]);
+        // Those that do not fit stay linked, and the rest have their data inside.
+        let at: Vec<_> = links(&mut b).into_iter().map(|l| l.0).collect();
+        let one = data::size(&chart(&mut b));
+        assert_eq!(b.app.break_some(&at, one * 12 + 1), Ok((12, 18)));
+        assert_eq!(links(&mut b).len(), 18);
+        assert!(b.app.break_some(&at, one - 1).is_err() && links(&mut b).len() == 18);
+        b.app.make(Action::Undo);
+        assert_eq!(links(&mut b).len(), 30);
+        // Nor what the document itself takes, when they are read to be changed.
+        let all = b.app.linked_charts().unwrap();
+        let mut left = 0;
+        assert!(b.app.charts_of(&all, &mut left).iter().all(Option::is_none));
+    }
+}
+/// Limits are for all the charts together. What does not fit stays as it was, and it is said.
+#[test]
+fn what_is_read_at_once_has_limits() {
+    for slides in [false, true] {
+        let dir = testdir::TempDir::new("chart-links-limits");
+        let mut b = with_many(&dir, 4, slides, false, false);
+        let file = dir.join("libro.xlsx");
+        let size = std::fs::metadata(&file).unwrap().len();
+        let never = || false;
+        let v = jobs(&mut b, file.clone());
+        let was = v[0].charts[0].2.clone();
+        let mut l = u64::MAX;
+        load(&escaped(&file).unwrap(), None).unwrap().linked_chart(&was, &mut l).unwrap();
+        let one = u64::MAX - l;
+        // Of the four, two.
+        let r = read(v, 0, Limits { bytes: size, cells: one * 2 + 1 }, &never);
+        let s = b.app.put_chart_books(r);
+        assert!(s.starts_with("2 gráficos actualizados. ") && s.contains(FULL) && s.contains("y 1 más") && s.contains("Se queda lo que hay"), "{s}");
+        assert_eq!(firsts(&mut b), [Some(30.), Some(30.), Some(3.), Some(3.)]);
+        b.app.make(Action::Undo);
+        // The bytes are of all the workbooks: here, the same one twice.
+        let mut v = jobs(&mut b, file.clone());
+        let half = v[0].charts.split_off(2);
+        let target = v[0].target.clone();
+        v.push(Job { target, file: file.clone(), new: None, charts: half });
+        let r = read(v, 0, Limits { bytes: size * 2 - 1, cells: MOST_IN_ALL }, &never);
+        assert!(r.0[0].charts.is_ok() && r.0[1].charts.as_ref().is_err_and(|e| e == FULL));
+        // And those that were not even taken from the document.
+        let s = b.app.put_chart_books(ChartsRead(vec![], 3));
+        assert!(s.contains(FULL) && s.contains("y 2 más"), "{s}");
+        assert_eq!(firsts(&mut b), [Some(3.); 4]);
+    }
+}
+#[test]
+fn to_stop_leaves_everything_as_it_was() {
+    for slides in [false, true] {
+        let dir = testdir::TempDir::new("chart-links-stop");
+        let mut b = with_many(&dir, 5, slides, false, false);
+        let v = jobs(&mut b, dir.join("libro.xlsx"));
+        // It is looked at before each chart, not only before the workbook.
+        let asked = std::cell::Cell::new(0);
+        let r = read(v, 0, LIMITS, &|| {
+            asked.set(asked.get() + 1);
+            asked.get() > 3
+        });
+        assert_eq!((asked.get(), r.0[0].charts.is_err()), (4, true));
+        list(&mut b);
+        b.app.dialog_action(Act::Button(UPDATE));
+        assert!(b.app.brought.busy.is_some(), "{}", said(&b));
+        b.app.dialog_action(Act::Cancel);
+        assert!(b.app.dialog.is_none() && b.app.brought.busy.is_none());
+        b.wait_for(|e| matches!(e, Event::Brought(m) if matches!(*m.2, Read::Charts(_))));
+        assert_eq!((firsts(&mut b), b.app.tabs[0].is_modified()), (vec![Some(3.); 5], false));
+    }
+}
+/// The path that was seen is of another file when it is read.
+#[test]
+#[cfg(unix)]
+fn a_file_changed_for_a_link_is_not_read() {
+    let dir = testdir::TempDir::new("chart-links-swap");
+    let mut b = with_many(&dir, 1, false, false, false);
+    let file = dir.join("libro.xlsx");
+    let other = dir.join("otro.xlsx");
+    std::fs::rename(&file, &other).unwrap();
+    std::os::unix::fs::symlink(&other, &file).unwrap();
+    let v = jobs(&mut b, file.clone());
+    let r = read(v, 0, LIMITS, &|| false);
+    assert!(r.0[0].charts.is_err());
+    // With the same one in its place it is read: it was for the link.
+    std::fs::remove_file(&file).unwrap();
+    std::fs::rename(&other, &file).unwrap();
+    let v = jobs(&mut b, file);
+    assert!(read(v, 0, LIMITS, &|| false).0[0].charts.is_ok());
+}
+#[test]
+fn the_list_of_workbooks_has_an_end() {
+    let dir = testdir::TempDir::new("chart-links-list");
+    let n = MAX_BOOKS + 5;
+    let mut b = with_many(&dir, n, true, false, true);
+    let all = b.app.linked_charts().unwrap();
+    let last = all[n - 1].1.target.clone();
+    let mut l = Links { tab: 0, base: None, list: vec![], rest: 0, selected: 0, asked: vec![], more: vec![], accepted: vec![], working: false };
+    l.reread(all.clone(), None);
+    assert_eq!((l.list.len(), l.rest), (MAX_BOOKS, 5));
+    // That of the chosen chart is there wherever it is.
+    l.reread(all, Some(last.clone()));
+    assert_eq!((l.list.len(), l.rest, l.list.iter().filter(|b| b.target == last).count()), (MAX_BOOKS, 5, 1));
+    list(&mut b);
+    assert!(b.app.dialog.is_some());
 }
