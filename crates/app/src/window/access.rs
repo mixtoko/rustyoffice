@@ -18,7 +18,10 @@ impl<P: Screen> Frame<P> {
             return;
         }
         let (Some(a), app) = (&mut self.access, &mut self.app) else { return };
-        a.update(|| app.access_tree());
+        a.update(|| {
+            app.reader(true);
+            app.access_tree()
+        });
     }
     pub(super) fn access_request(&mut self, e: &ActiveEventLoop, r: Request) {
         match r {
@@ -27,7 +30,10 @@ impl<P: Screen> Frame<P> {
                 crate::a11y::set_on(true);
                 self.redraw();
             }
-            Request::Off => crate::a11y::set_on(false),
+            Request::Off => {
+                crate::a11y::set_on(false);
+                self.app.reader(false);
+            }
             Request::Action(r) => {
                 let o = self.app.access_action(r);
                 self.run_request(e, o);

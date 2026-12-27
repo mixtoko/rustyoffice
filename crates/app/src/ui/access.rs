@@ -97,6 +97,8 @@ pub(super) enum Target {
 #[derive(Default)]
 pub(super) struct State {
     targets: HashMap<NodeId, Target>,
+    /// A screen reader has asked for the window.
+    listening: bool,
     /// F6: the bar that has the keyboard and its button.
     pub pane: Option<(Pane, Action)>,
     /// Headings of the document being read: tab, version and outline level of each paragraph.
@@ -344,6 +346,13 @@ struct Layer {
 
 impl App {
     /// The tree of what was painted last.
+    /// Something reads the screen.
+    pub(super) fn screen_reader(&self) -> bool {
+        self.access.listening
+    }
+    pub fn reader(&mut self, on: bool) {
+        self.access.listening = on;
+    }
     pub fn access_tree(&mut self) -> TreeUpdate {
         let notes = NOTES.with(|n| std::mem::take(&mut *n.borrow_mut()));
         let mut b = Builder::new();

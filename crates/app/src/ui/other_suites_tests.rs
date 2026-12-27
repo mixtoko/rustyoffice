@@ -252,3 +252,96 @@ fn a_click_beside_a_table_chooses_its_rows_and_columns() {
     let g = &word(&mut b).pages[0].tables[0];
     assert!(g.borders[1] < side / 2. && (g.borders[2] - g.borders[1] - side).abs() < 1., "{:?}", g.borders);
 }
+/// They are looked at with each frame.
+#[test]
+fn thousands_of_chosen_cells_are_painted_at_once() {
+    let mut b = new(Action::NewDocument, "");
+    b.app.edit_word(|e, s| e.insert_table(s, 100, 30));
+    b.app.edit_word(|e, s| {
+        let all = e.select_cells(s.1.p, ::document::edit::TablePart::Table)?;
+        e.format_value(all, &[document::edit::CharFormat::Size(3.)])
+    });
+    b.paint();
+    let v = word(&mut b);
+    let (n, times) = (v.pages[0].tables[0].cells.len(), 50);
+    let c = v.chosen_for_tests().unwrap();
+    let t = testdir::CpuTimer::start();
+    let mut painted = 0;
+    for _ in 0..times {
+        painted = v.painted_for_tests(&c);
+    }
+    let t = t.elapsed() / times;
+    println!("{n} cells, {painted} boxes: {t:?}");
+    assert!(n > 2000 && painted == n, "{n} {painted}");
+    assert!(t.as_secs_f32() < 0.02, "{t:?}");
+}
+#[test]
+fn delete_row_takes_all_the_chosen_ones() {
+    let mut b = new(Action::NewDocument, "");
+    b.app.edit_word(|e, s| e.insert_table(s, 3, 3));
+    typed(&mut b, "a\tb\tc\td\te\tf\tg\th\ti");
+    let left = |b: &mut Bench| {
+        b.paint();
+        let v = word(b);
+        let mut ids: Vec<u32> = v.pages[0].texts.iter().map(|t| t.source.p).collect();
+        ids.dedup();
+        let e = v.editor().unwrap();
+        ids.into_iter().filter(|p| e.in_table(*p)).map(|p| e.logical(p)).collect::<String>()
+    };
+    let choose = |b: &mut Bench, n: usize, k: Key| {
+        key(b, Key::Home, CTRL);
+        for _ in 0..n {
+            key(b, k, Mods { shift: true, ..NONE });
+        }
+    };
+    choose(&mut b, 1, Key::Down);
+    b.app.make(Action::TableCells(false, true));
+    assert_eq!(left(&mut b), "ghi");
+    b.app.make(Action::Undo);
+    choose(&mut b, 2, Key::Right);
+    b.app.make(Action::TableCells(true, true));
+    assert_eq!(left(&mut b), "cfi");
+}
+#[test]
+fn a_percentage_has_the_decimals_it_needs() {
+    for (n, seen) in [("0,5", "50%"), ("0,125", "12,5%"), ("0,1234", "12,34%"), ("1/3", "33,33%"), ("-2", "-200%")] {
+        let n = if n == "1/3" { "=1/3" } else { n };
+        let mut b = new(Action::New, &format!("{n}\n"));
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A1").unwrap());
+        b.action(Action::Format(5));
+        let v = b.app.sheet_view().unwrap();
+        let h = v.sheet().unwrap();
+        let c = h.in_range(::spreadsheet::Range::read("A1").unwrap()).next().unwrap().1;
+        assert_eq!(v.workbook.text(&h, c).formatted.text.replace(['\u{a0}', ' '], ""), seen, "{n}");
+    }
+    // The one of the list says two.
+    let mut b = new(Action::New, "0,5\n");
+    b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A1").unwrap());
+    b.app.make(Action::Format(sheet::TWO_DECIMALS));
+    let v = b.app.sheet_view().unwrap();
+    let h = v.sheet().unwrap();
+    assert_eq!(v.workbook.visible(&h, 0, 0), "50,00%");
+}
+#[test]
+fn a_cell_of_a_table_begins_with_a_capital() {
+    let mut b = new(Action::NewDocument, "");
+    b.app.spell.autocorrect = true;
+    b.app.edit_word(|e, s| e.insert_table(s, 2, 2));
+    typed(&mut b, "norte\tkg y más\tsur\t");
+    let text = |b: &mut Bench| {
+        let v = word(b);
+        let mut ids: Vec<u32> = v.pages[0].texts.iter().map(|t| t.source.p).collect();
+        ids.dedup();
+        let e = v.editor().unwrap();
+        ids.into_iter().filter(|p| e.in_table(*p)).map(|p| e.logical(p)).collect::<Vec<_>>()
+    };
+    assert_eq!(text(&mut b), ["Norte", "Kg y más", "Sur", ""]);
+    // Only what has just been typed.
+    b.app.edit_word(|e, s| e.write(s, "este", &[]));
+    key(&mut b, Key::Home, CTRL);
+    for _ in 0..3 {
+        key(&mut b, Key::Tab, NONE);
+    }
+    key(&mut b, Key::Tab, Mods { shift: true, ..NONE });
+    assert_eq!(text(&mut b)[3], "este");
+}

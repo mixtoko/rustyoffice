@@ -299,6 +299,8 @@ impl App {
             Action::Page(q) => self.edit_word(|e, s| e.page(s, q)),
             Action::PageBreak => self.break_page(|e, s| e.page_break(s)),
             Action::Table(f, c) => self.edit_word(|e, s| e.insert_table(s, f as usize, c as usize)),
+            // All the chosen ones go, and not only the one of the cursor.
+            Action::TableCells(column, true) => self.edit_word(|e, s| if column { e.remove_columns(s) } else { e.remove_rows(s) }),
             Action::TableCells(column, removes) => self.edit_word(|e, s| e.table(s.1, column, removes)),
             Action::RemoveTable => self.edit_word(|e, s| e.remove_table(s.1)),
             _ => {}
@@ -460,7 +462,10 @@ impl App {
                     });
                 }
             }
-            Key::Tab if in_table => self.edit_word(|e, s| e.adjacent_cell(s.1, if m.shift { -1 } else { 1 })),
+            Key::Tab if in_table => {
+                self.autocorrect_cell_left();
+                self.edit_word(|e, s| e.adjacent_cell(s.1, if m.shift { -1 } else { 1 }))
+            }
             Key::Tab if in_list && at_line_start || m.shift => self.edit_word(|e, s| e.paragraphs_with(s, &ParaFormat::Level(if m.shift { -1 } else { 1 }))),
             // Over several items it changes their level.
             Key::Tab if v.over_items() => self.edit_word(|e, s| e.paragraphs_with(s, &ParaFormat::Level(1))),

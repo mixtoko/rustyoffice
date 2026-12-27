@@ -20,6 +20,7 @@ pub(crate) enum Op {
     PrefsCapitals,
     PrefsNumbers,
     PrefsAutocorrect,
+    PrefsMini,
     /// Light, dark or the system one.
     PrefsTheme(u8),
     PrefsContrast,
@@ -112,7 +113,7 @@ impl App {
                 self.close_common();
             }
             Op::Preferences => self.open_preferences(),
-            Op::PrefsAccept | Op::PrefsTab(_) | Op::PrefAuto | Op::PrefsCheck | Op::PrefsCapitals | Op::PrefsNumbers | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsRibbon(_) | Op::PrefsBackup | Op::PrefsPrivate | Op::PrefFormat(..) | Op::PrefScale(_) | Op::PrefNewSheets(_) | Op::PrefEnglish | Op::PrefR1c1 | Op::PrefDocuments(false) | Op::PrefsKeys(_) | Op::PrefsLists | Op::PrefUnits(_) | Op::PrefEnter(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
+            Op::PrefsAccept | Op::PrefsTab(_) | Op::PrefAuto | Op::PrefsCheck | Op::PrefsCapitals | Op::PrefsNumbers | Op::PrefsAutocorrect | Op::PrefsMini | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsRibbon(_) | Op::PrefsBackup | Op::PrefsPrivate | Op::PrefFormat(..) | Op::PrefScale(_) | Op::PrefNewSheets(_) | Op::PrefEnglish | Op::PrefR1c1 | Op::PrefDocuments(false) | Op::PrefsKeys(_) | Op::PrefsLists | Op::PrefUnits(_) | Op::PrefEnter(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
             Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang | Op::MenuUnits | Op::MenuKeys | Op::MenuEnter | Op::MenuFormat(_) | Op::MenuScale | Op::MenuDocuments | Op::MenuNewSheets => self.drop_down_preference(o),
             Op::PrefDocuments(true) => return Some(WindowCommand::Files(self.tabs.get(self.current).map_or(0, |p| p.id), FilesFor::Documents)),
             Op::Templates => self.open_templates(None),

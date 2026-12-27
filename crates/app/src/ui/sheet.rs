@@ -56,6 +56,8 @@ pub(super) const FORMATS: [(&str, &str); 12] = [
     ("Científico  1,23E+03", "0.00E+00"),
     ("Fracción  1/2", "# ?/?"),
 ];
+/// The percentage of the list, that says it has two decimals. The button puts those it needs.
+pub(super) const TWO_DECIMALS: u8 = 5 + FORMATS.len() as u8;
 /// Code of the quick format `i`: currency and dates as the locale writes them.
 pub(super) fn quick_format(i: usize) -> &'static str {
     super::locale_ui::quick_format(i)
@@ -71,6 +73,24 @@ impl App {
         if let Some(v) = self.sheet_view() {
             v.saved_as(true);
         }
+    }
+    /// A percentage with the decimals that the chosen numbers need, up to two: none is seen as
+    /// another one. Two with no numbers, as nobody knows what will be typed.
+    fn percent_needed(&mut self) -> &'static str {
+        const KINDS: [&str; 3] = ["0%", "0.0%", "0.00%"];
+        let ranges = self.ranges();
+        let Some(v) = self.sheet_view() else { return KINDS[2] };
+        let Some(h) = v.sheet() else { return KINDS[2] };
+        let mut most = None;
+        for x in ranges.iter().flat_map(|r| h.in_range(*r)).filter_map(|(_, c)| v.workbook.number(c)) {
+            let whole = |x: f64| (x - x.round()).abs() <= 1e-9 * x.abs().max(1.);
+            let n = if whole(x * 100.) { 0 } else if whole(x * 1000.) { 1 } else { 2 };
+            most = most.max(Some(n));
+            if n == 2 {
+                break;
+            }
+        }
+        KINDS[most.unwrap_or(2)]
     }
     pub(super) fn sheet_view(&mut self) -> Option<&mut SheetView> {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -738,6 +758,7 @@ impl App {
             }
             Action::VAlign(x) => Some(Restyle::VAlign([VAlign::Top, VAlign::Center, VAlign::Bottom][x as usize % 3])),
             Action::WrapText => Some(Restyle::Fit(!est.wrap_text)),
+            Action::Format(5) => Some(Restyle::Format(self.percent_needed().into())),
             Action::Format(i) => Some(Restyle::Format(quick_format(i as usize).into())),
             Action::Decimals(d) => Some(Restyle::Decimals(d)),
             Action::ClearFormat => Some(Restyle::Clear),

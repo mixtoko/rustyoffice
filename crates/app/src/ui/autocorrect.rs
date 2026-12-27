@@ -20,6 +20,8 @@ pub(super) struct Auto {
     words: HashMap<u64, BTreeSet<String>>,
     /// Completion on offer: tab and the rest of the word.
     pub suggested: Option<(u64, String)>,
+    /// The text as the last typing left it: tab and version.
+    typed: Option<(u64, u64)>,
 }
 
 impl Auto {
@@ -118,6 +120,20 @@ impl App {
 
     // ---------- RustyWriter ----------
 
+    /// The text of a document as it is now, by its tab and its version.
+    fn text_now(&self) -> Option<(u64, u64)> {
+        let p = self.tabs.get(self.current)?;
+        if let View::Word(v) = &p.view { Some((p.id, v.version()?)) } else { None }
+    }
+    pub(super) fn just_typed(&mut self) {
+        self.spell.auto.typed = self.text_now();
+    }
+    /// Leaving a cell with Tab ends what was being typed in it. What was there is not touched.
+    pub(super) fn autocorrect_cell_left(&mut self) {
+        if self.spell.auto.typed.is_some() && self.spell.auto.typed == self.text_now() {
+            self.autocorrect_word("", true);
+        }
+    }
     /// After typing in a text document. `enter`: the paragraph is about to end.
     pub(super) fn autocorrect_word(&mut self, written: &str, enter: bool) {
         if !enter && !fires(written) {

@@ -5,6 +5,9 @@ const LONGEST: usize = 60;
 
 /// A name for a file from a text: its first words, without what a name cannot have.
 fn from_text(s: &str) -> Option<String> {
+    from_text_in(s, cfg!(windows))
+}
+fn from_text_in(s: &str, windows: bool) -> Option<String> {
     let s: String = s.chars().take(400).map(|c| if c.is_control() || crate::file_link::is_hidden_mark(c) || "/\\:*?\"<>|".contains(c) { ' ' } else { c }).collect();
     let mut name = String::new();
     for w in s.split_whitespace() {
@@ -17,7 +20,7 @@ fn from_text(s: &str) -> Option<String> {
         name.push_str(w);
     }
     let name = name.trim_matches(|c: char| ".,;-~ ".contains(c));
-    name.contains(char::is_alphanumeric).then(|| name.to_string())
+    name.contains(char::is_alphanumeric).then(|| crate::platform::rules::file_name(name, windows))
 }
 
 impl App {
@@ -54,5 +57,8 @@ mod tests {
         assert_eq!(n(" \t…"), None);
         assert!(n(&"palabra ".repeat(100)).is_some_and(|s| s.chars().count() < LONGEST));
         assert_eq!(n(&"x".repeat(500)), None);
+        for (s, windows, other) in [("CON", "_CON", "CON"), ("Aux", "_Aux", "Aux"), ("lpt1.", "_lpt1", "lpt1"), ("Con todo", "Con todo", "Con todo"), ("a: b?", "a b", "a b"), ("Acta 3.", "Acta 3", "Acta 3")] {
+            assert_eq!((from_text_in(s, true).as_deref(), from_text_in(s, false).as_deref()), (Some(windows), Some(other)), "{s}");
+        }
     }
 }
