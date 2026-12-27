@@ -130,6 +130,7 @@ ExportPdf	pasar a pdf
 Password(SaveAs)	poñer contrasinal
 Habit(PasteOnly(5))	ligar celas
 Dialog(Calc(More(Theme)))	temas
+ObjectsPane(Toggle)	panel de selección; navegador; agochar obxecto
 =writer
 WriterLayout(More(Lines(Cut)))	unir parágrafos
 WriterLayout(More(Lines(One)))	xuntar liñas
@@ -192,6 +193,10 @@ WriterLayout(ShadeMenu)	cor da cela
 WriterLayout(WebView)	deseño web
 Shared(Zoom(Set(Pages(2))))	varias páxinas
 WriterLayout(More(ShadeMenu))	sombreado
+ObjectsPane(Toggle)	panel de selección; navegador; agochar obxecto
+MailMerge(Find)	atopar destinatario; buscar rexistro
+MailMerge(Shade)	sombreado de campos
+Shared(Object(Picture))	pegado especial; mapa de bits
 =impress
 Shared(File(NotesToText(true)))	crear documentos
 Shared(File(NotesToText(false)))	exportar notas

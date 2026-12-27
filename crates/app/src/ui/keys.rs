@@ -112,6 +112,7 @@ const fn heading(n: u8) -> Action {
 
 /// Those that people bring from other suites: each only where the language leaves its key free,
 /// so that none takes a key from LibreOffice's.
+const OBJECTS_PANE: Action = Action::ObjectsPane(super::objects_pane::Pane::Toggle);
 pub(super) const TABLE: Action = Action::Data(data::DataAction::Tool(data_tools::Tool::Table(0)));
 const FLASH: Action = calc_more::order(calc_more::More::FlashFill);
 const TABLES: &[Entry] = &[
@@ -388,6 +389,8 @@ const COMMON: &[Entry] = &[
     Entry(Slides, "Mayús+Alt+Fin", object(OpO::Deck(DeckCmd::MoveTo(false))), "Mover la diapositiva al final"),
     Entry(Slides, "Ctrl+Mayús+R", Action::Impress(Im::Drawing(OpD::Tool(DrawCmd::Rulers))), "Reglas"),
     Entry(Slides, "Ctrl+F5", object(OpO::Object(ObjectCmd::Properties)), "Panel de propiedades"),
+    Entry(Writer, "Alt+F10", OBJECTS_PANE, "Panel de objetos"),
+    Entry(Sheet, "Alt+F10", OBJECTS_PANE, "Panel de objetos"),
     Entry(Slides, "Alt+F10", object(OpO::Object(ObjectCmd::Pane)), "Panel de objetos"),
     Entry(Slides, "Alt+=", ELSEWHERE, "Ecuación"),
     Entry(Slides, "Ctrl+M", ELSEWHERE, "Diapositiva nueva"),

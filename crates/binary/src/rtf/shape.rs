@@ -298,11 +298,18 @@ impl Reader<'_> {
         }
         // A picture that is not here, and a group with nothing in it.
         let empty = if s.group { s.inside.is_empty() } else { s.picture.is_none() && s.text.is_none() && matches!(s.number(KIND), None | Some(75 | 202)) };
-        if empty || props.flag(0x3BF, 2) == Some(true) {
+        let hidden = props.flag(0x3BF, 2) == Some(true);
+        if empty {
             return;
         }
         if let Some(g) = self.shapes.last_mut().filter(|g| g.group) {
-            return g.take(&s, props);
+            if !hidden {
+                g.take(&s, props);
+            }
+            return;
+        }
+        if hidden && s.number(KIND) == Some(136) {
+            return;
         }
         if s.number(KIND) == Some(136) && s.picture.is_none() && s.text.is_none() && !s.words(0xC0).is_empty() && self.stories.len() < 3 {
             let x = label(&s, self.shape_count, &props, &s.words(0xC0), &s.words(0xC5), s.words(0x380).contains("WaterMark"));
@@ -317,6 +324,9 @@ impl Reader<'_> {
         let swapped = art::turned(shape.props.get(4)).1;
         let mut o = String::new();
         drawing::anchor(&mut o, "", &drawing::Place { shape: 0, rect, flags: s.flags }, &shape, (w, h), swapped, s.number);
+        if hidden {
+            o = o.replacen("<wp:docPr ", "<wp:docPr hidden=\"1\" ", 1);
+        }
         let mut body = String::new();
         let uri = s.drawn(&mut body, &shape, [0, 0, w, h], degrees, true);
         let _ = write!(o, "<a:graphic><a:graphicData uri=\"http://schemas.{uri}\">{body}</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>");

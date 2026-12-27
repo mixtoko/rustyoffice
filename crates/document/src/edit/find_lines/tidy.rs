@@ -46,6 +46,15 @@ fn cut_word(a: &str, b: &str) -> Option<usize> {
     let before = a[..a.len() - hyphen.len_utf8()].chars().next_back()?;
     (before.is_lowercase() && b.starts_with(char::is_lowercase)).then_some(hyphen.len_utf8())
 }
+/// It is the end of a sentence.
+fn ends(t: &str) -> bool {
+    t.trim_end_matches(['"', '\'', '”', '’', '»', ')', ']']).ends_with(['.', '!', '?', '…', '。', '！', '？'])
+}
+/// Among narrow lines, that somebody chose: the second one goes on with a sentence of the first, that
+/// ends further on. Without an end there, or with a word or two in the line, it is a list or an address.
+fn sentence_goes_on(a: &str, b: &str, ends_later: bool) -> bool {
+    ends_later && b.starts_with(char::is_lowercase) && !ends(a) && !a.ends_with([':', ';']) && !a.contains('\t') && !b.contains('\t') && a.split_whitespace().take(3).count() == 3
+}
 /// Whether the second line goes on with the text of the first, among lines as long as `most`.
 fn goes_on(a: &str, b: &str, most: usize) -> bool {
     // With tabs it is a table or an index, and without letters a picture on its own.
@@ -62,7 +71,7 @@ fn goes_on(a: &str, b: &str, most: usize) -> bool {
     if b.starts_with(char::is_lowercase) {
         return true;
     }
-    let ends = a.trim_end_matches(['"', '\'', '”', '’', '»', ')', ']']).ends_with(['.', '!', '?', ':', '…', '。', '！', '？']);
+    let ends = ends(a) || a.ends_with(':');
     // After a full stop, only if there was no more room in the line.
     width(a) * 10 >= most * if ends { 9 } else { 6 }
 }
@@ -140,14 +149,24 @@ impl Editor {
         // A line that can be a part of a paragraph.
         let part = |p: &Piece| plain[p.k] && p.a < p.b && width(text(p)) <= WHOLE;
         let mut most = vec![0; v.len()];
+        // The last line of each stretch that ends a sentence.
+        let mut full = vec![0; v.len()];
         let mut from = 0;
         while !all && from < v.len() {
             let to = from + v[from..].iter().take_while(|p| part(p)).count();
             let w = v[from..to].iter().map(|p| width(text(p))).max().unwrap_or(0);
             most[from..to].fill(w);
+            full[from..to].fill(v[from..to].iter().rposition(|p| ends(text(p))).map_or(0, |k| from + k));
             from = to + 1;
         }
+        // Where a narrow sentence can begin: not in the small letter of an item, after another line.
+        let narrow = |m: usize, joined: usize| {
+            let first = || m.checked_sub(1).map(|k| (&v[k], &s.lines[v[k].k])).is_none_or(|(p, l)| p.a == p.b || !self.is_chosen(l, p.b - l.start, chosen));
+            chosen.is_some() && (joined == m || !text(&v[m]).starts_with(char::is_lowercase) || first())
+        };
         let mut o = vec![];
+        // The last line that was joined to the one before.
+        let mut joined = usize::MAX;
         let mut last: Option<usize> = None;
         for (n, q) in v.iter().enumerate() {
             let blank = q.a == q.b;
@@ -163,7 +182,7 @@ impl Editor {
             }
             if !all {
                 let item = p.k != q.k && self.paragraph(r.p).is_some_and(|x| x.prop.num.is_some());
-                if !part(p) || !part(q) || item || r.keep || !goes_on(a, b, most[m]) {
+                if !part(p) || !part(q) || item || r.keep || !goes_on(a, b, most[m]) && !(narrow(m, joined) && sentence_goes_on(a, b, full[m] >= n)) {
                     continue;
                 }
             }
@@ -173,6 +192,7 @@ impl Editor {
             if s.portions(from, q.a).any(|(k, a, b)| self.is_gone_at(&s.lines[k], a as usize, b as usize)) {
                 continue;
             }
+            joined = n;
             o.push(Hit { a: from, b: q.a, by: if hyphen.is_some() || wide { String::new() } else { " ".into() } });
         }
         o

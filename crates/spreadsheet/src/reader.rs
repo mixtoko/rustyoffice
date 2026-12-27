@@ -1283,6 +1283,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         }
         _ => return,
     };
+    let hidden = a.find("cNvPr").and_then(|c| c.attr("hidden")).is_some_and(|v| matches!(v, "1" | "true"));
     // One with equations comes with its picture.
     let paired = a.children.iter().find_map(ooxml::math_run::in_pair_node);
     // A slicer; its parts say the rest.
@@ -1294,7 +1295,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         let content = Content::Slicer(Arc::new(crate::slicers::Slicer { time, ..crate::slicers::Slicer::named(name) }));
         // It keeps its size when the rows behind it are hidden.
         let [x, y, w, al] = crate::objects::bbox(h, &anchor);
-        h.objects.push(Object { anchor: Anchor::OneCell(crate::objects::point(h, x, y), w, al), content, n: i, art: false });
+        h.objects.push(Object { anchor: Anchor::OneCell(crate::objects::point(h, x, y), w, al), content, n: i, art: false, hidden });
         return;
     }
     let content = if let Some(x) = a.child("pic") {
@@ -1328,7 +1329,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         h.warnings.push(format!("{} no visible", t.to_lowercase()));
     }
     let art = matches!(content, Content::Group(_)) && a.child("grpSp").or(paired).is_none();
-    h.objects.push(Object { anchor, content, n: i, art });
+    h.objects.push(Object { anchor, content, n: i, art, hidden });
 }
 /// Some of the objects of a drawing, with their place in it.
 pub(crate) fn some_objects(v: &[(usize, &ooxml::xml::Node)], p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sheet) {

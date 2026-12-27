@@ -259,6 +259,7 @@ Calc Merge
 Calc MyBars(Open(Quick))
 Calc NewCustom
 Calc NewSheet
+Calc ObjectsPane(Toggle)
 Calc Open
 Calc OpenHeaderFooter(false)
 Calc OpenHeaderFooter(true)
@@ -1069,13 +1070,16 @@ Writer Lists(Chapters)
 Writer Lists(Custom)
 Writer Lists(Menu)
 Writer Lists(NoNumber)
+Writer MailMerge(Find)
 Writer MailMerge(Open)
+Writer MailMerge(Shade)
 Writer MenuColor(false)
 Writer MenuColor(true)
 Writer MenuSize
 Writer Menus(Quit)
 Writer MyBars(Open(Quick))
 Writer NewCustom
+Writer ObjectsPane(Toggle)
 Writer Open
 Writer OpenHeaderFooter(false)
 Writer OpenHeaderFooter(true)
@@ -1160,6 +1164,7 @@ Writer Shared(Object(New(Sheet)))
 Writer Shared(Object(New(Slides)))
 Writer Shared(Object(New(Text)))
 Writer Shared(Object(Paste))
+Writer Shared(Object(Picture))
 Writer Shared(Palette)
 Writer Shared(PasteSpecial(Ask))
 Writer Shared(Qr)

@@ -333,10 +333,10 @@ impl WriterLayout {
         let _ = crate::settings::change(|a| a.set(EDGES_KEY, if on { "si" } else { "no" }));
     }
     /// One of the panels on the right is open; there is only room for one.
-    fn right_panel(&self) -> bool {
+    pub(super) fn right_panel(&self) -> bool {
         self.styles.is_some() || self.changes.is_some() || self.check.is_some()
     }
-    fn close_right_panel(&mut self) {
+    pub(super) fn close_right_panel(&mut self) {
         (self.styles, self.changes, self.check) = (None, None, None);
     }
     /// First row shown of the panel on the right.
@@ -392,6 +392,7 @@ impl App {
         if self.writer_layout.right_panel() && c[2] > PANEL_WIDTH + 200. {
             c[2] -= PANEL_WIDTH;
         }
+        self.reserve_objects_pane();
         self.reserve_ruler();
     }
     /// Box of a side panel (`right_side` is the styles one).
@@ -426,6 +427,7 @@ impl App {
                 self.paint_styles(o, c, t);
             }
         }
+        self.paint_objects_pane(o, aw, ah, t);
     }
     /// Header of a side panel, with its close button.
     fn panel_header(&mut self, o: &mut Vec<Command>, c: Rect, title: &str, close: Am, t: &Theme) {
@@ -583,7 +585,7 @@ impl App {
             }
             return true;
         }
-        false
+        self.objects_pane_wheel(dy)
     }
     pub(super) fn paste_layout(&mut self, s: &str) -> bool {
         let Some(d) = &mut self.writer_layout.dialog else { return false };

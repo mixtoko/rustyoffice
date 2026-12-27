@@ -225,3 +225,62 @@ fn address_greeting_and_print() {
     assert_eq!(b.app.tabs.len(), 2);
     assert!(b.app.tabs[1].title.starts_with("Combinado") && b.app.modal());
 }
+
+#[test]
+fn find_a_recipient_and_shade_the_fields() {
+    let dir = temporal("find");
+    let data = dir.join("gente.csv");
+    std::fs::write(&data, "Nombre;Ciudad\nAna;Vigo\nLuis;Soria\nEva;Vigo\nZoe;Jaca\n").unwrap();
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.app.key(Key::Char('a'), Mods::default(), Some("a"));
+    b.paint();
+    // Without the panel it opens it, and says what is missing.
+    b.action(c(Oc::Find));
+    assert!(b.app.dialog.is_none() && b.app.merge.as_ref().unwrap().note.is_some());
+    let id = b.app.tabs[0].id;
+    b.app.handle_event(Event::Merge(Message::Selected(id, What::Data, data)));
+    b.wait();
+    b.action(c(Oc::Insert(0)));
+    b.app.key(Key::Char('-'), Mods::default(), Some("-"));
+    b.action(c(Oc::Insert(1)));
+    b.action(c(Oc::Shade));
+    let tints = |b: &mut Bench| {
+        let v = vw(b);
+        assert!(v.shades_merge());
+        let mut o = vec![];
+        v.pages.iter().for_each(|g| v.paint_forms(g, &mut o));
+        o.iter().map(|x| if let Command::Overlay { w, .. } = x { *w } else { 0. }).collect::<Vec<_>>()
+    };
+    let wide = tints(&mut b);
+    assert_eq!(wide.len(), 2);
+    // Only on screen: it is not a change.
+    let version = vw(&b).version();
+    let find = |b: &mut Bench, s: &str| b.app.find_recipient(s);
+    find(&mut b, "VIGO").unwrap();
+    b.paint();
+    assert_eq!(vw(&b).preview_row(), Some(0));
+    // The values are shaded where they are now.
+    let now = tints(&mut b);
+    assert!(now.len() == 2 && now[0] < wide[0] && now[1] < wide[1], "{now:?} {wide:?}");
+    find(&mut b, "vigo").unwrap();
+    assert_eq!(vw(&b).preview_row(), Some(2));
+    find(&mut b, "vigo").unwrap();
+    assert_eq!(vw(&b).preview_row(), Some(0));
+    find(&mut b, "jaca").unwrap();
+    find(&mut b, "jaca").unwrap();
+    assert_eq!(vw(&b).preview_row(), Some(3));
+    assert!(b.app.merge.as_ref().unwrap().note.as_deref().unwrap().contains("jaca"));
+    assert!(find(&mut b, "nadie").unwrap_err().contains("nadie") && find(&mut b, "").is_err());
+    b.app.make(c(Oc::Toggle(1)));
+    assert_ne!(find(&mut b, "Soria").unwrap_err(), find(&mut b, "nadie").unwrap_err());
+    assert_eq!(vw(&b).version(), version);
+    // From the dialog, which remembers it.
+    b.action(c(Oc::Find));
+    assert!(b.app.dialog.is_some());
+    b.app.key(Key::Esc, Mods::default(), None);
+    b.action(c(Oc::Preview));
+    assert_eq!(tints(&mut b), wide);
+    b.action(c(Oc::Shade));
+    assert!(!vw(&b).shades_merge());
+}

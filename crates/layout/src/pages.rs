@@ -391,6 +391,7 @@ fn apart(z: &[Block]) -> (Vec<Block>, Vec<(usize, Arc<Object>, Option<Arc<str>>,
             let at = source;
             source.begin += t.content.len() as u32;
             match &t.content {
+                RunContent::Object(o) if matches!(o.drawing, document::Drawing::Hidden) => false,
                 RunContent::Object(o) if o.anchor.is_some() => {
                     floating.push((i, o.clone(), t.prop.link.clone(), at));
                     false
@@ -1068,6 +1069,7 @@ impl<'a> Engine<'a> {
             _ => outside,
         };
         match d {
+            Drawing::Hidden => {}
             _ if self.depth > 60 => {}
             Drawing::Image { data, clip, look } => {
                 r.cmds.push(render::look::command([0., 0., w, h], data.clone(), *clip, render::look::Filter::of(data, look)))

@@ -330,6 +330,7 @@ fn shown_only(a: Action, r: Rect, notes: &Notes, texts: &[usize]) -> String {
         Action::PrintDialog(print::Press::Nearer) => "Ampliar",
         Action::Picker(picker::Op::Spectrum) => "Color",
         // The cross of a panel does what its order does.
+        Action::ObjectsPane(super::objects_pane::Pane::Toggle) => "Cerrar",
         Action::Spell(_) | Action::WriterLayout(_) => "Cerrar",
         a => match format!("{a:?}") {
             a if a.contains("Eye(") => "Mostrar u ocultar",

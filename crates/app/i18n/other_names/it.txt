@@ -133,6 +133,7 @@ Find	trova e seleziona
 Dialog(Calc(More(Theme)))	temi
 Dialog(Open(Books))	modifica collegamenti
 Data(Behind)	cambia origine dati
+ObjectsPane(Toggle)	riquadro di selezione; navigatore; nascondere oggetto
 =writer
 WriterLayout(More(Lines(Cut)))	unisci paragrafi; rimuovi interruzioni di riga
 WriterLayout(More(Lines(One)))	unisci righe
@@ -198,6 +199,10 @@ WriterLayout(More(FitWindow))	adatta alla finestra
 WriterLayout(More(ShadeMenu))	sfondo
 WriterLayout(Styles)	gestisci stili
 Lists(Chapters)	numerazione capitoli
+ObjectsPane(Toggle)	riquadro di selezione; navigatore; nascondere oggetto
+MailMerge(Find)	trova voce; cerca record
+MailMerge(Shade)	evidenziazione campi; sfondo dei campi
+Shared(Object(Picture))	incolla speciale; bitmap
 =impress
 Shared(File(NotesToText(true)))	crea stampati
 Shared(File(NotesToText(false)))	esporta note

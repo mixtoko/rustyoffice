@@ -155,6 +155,7 @@ Dialog(Calc(Cells(Fill(Down))))	copiar de la celda de arriba
 PageMenu	estilos de página
 Data(CsvOutput)	exportar como csv; guardar como csv
 Data(DDesign)	opciones de tabla dinámica
+ObjectsPane(Toggle)	panel de selección; navegador; ocultar objeto; panel de navegación; seleccionar objetos
 ~Cambiar de ventana	cambiar ventanas; ventanas abiertas
 ~Elegir todas las hojas	agrupar hojas; seleccionar todas las hojas
 ~Fecha de hoy	insertar fecha actual; insertar fecha; fecha actual
@@ -270,6 +271,10 @@ Lists(Chapters)	numeración de esquema
 Lists(Custom)	definir nuevo formato de número; definir nueva lista multinivel
 Shared(File(Reload))	deshacer todo
 Spell(Check)	editor
+ObjectsPane(Toggle)	panel de selección; navegador; ocultar objeto; panel de navegación; seleccionar objetos
+MailMerge(Find)	encontrar destinatario; buscar registro; buscar en la lista de destinatarios
+MailMerge(Shade)	resaltar campos de combinación; sombreado de campos
+Shared(Object(Picture))	pegado especial; pegar como mapa de bits; copiar como imagen
 ~Ir al principio del documento	inicio del documento; primera página
 ~Ir al final del documento	última página
 ~Cambiar de ventana	cambiar ventanas; ventanas abiertas

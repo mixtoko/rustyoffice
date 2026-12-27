@@ -155,6 +155,7 @@ Dialog(Calc(Cells(Fill(Down))))	copy from cell above
 PageMenu	page style; page styles
 Data(CsvOutput)	export as csv; save as csv
 Data(DDesign)	pivottable options
+ObjectsPane(Toggle)	selection pane; navigator; hide object; navigation pane; select objects
 ~Cambiar de ventana	open windows
 ~Elegir todas las hojas	group sheets
 ~Fecha de hoy	insert current date; insert date; current date
@@ -268,6 +269,10 @@ Lists(Chapters)	outline numbering; chapter numbering
 Lists(Custom)	define new number format; define new multilevel list
 Shared(File(Reload))	undo all
 Spell(Check)	editor
+ObjectsPane(Toggle)	selection pane; navigator; hide object; navigation pane; select objects
+MailMerge(Find)	find entry; search recipients; find record
+MailMerge(Shade)	highlight merge fields; field shadings
+Shared(Object(Picture))	paste special; paste as bitmap; copy as picture
 ~Ir al principio del documento	beginning of document; first page
 ~Ir al final del documento	last page
 ~Cambiar de ventana	open windows

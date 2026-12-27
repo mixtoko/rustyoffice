@@ -77,7 +77,7 @@ impl RtfWriter<'_> {
             return;
         };
         let Some(p) = self.pict(im.middle, im.width, im.height, "") else { return };
-        let more = format!("{}{}{washout}", shapes::property("shapeType", 75), shapes::raw("pib", &p));
+        let more = format!("{}{}{}{washout}", shapes::unseen(&im.kept.word), shapes::property("shapeType", 75), shapes::raw("pib", &p));
         self.shape(a, (im.width, im.height), "", &im.description, &more, None);
     }
 }

@@ -38,6 +38,7 @@ pub(in crate::ui) mod ribbon;
 const fn wr(m: Wr) -> Action {
     Action::Writer(m)
 }
+const OBJECTS_PANE: Action = Action::ObjectsPane(crate::ui::objects_pane::Pane::Toggle);
 const fn wl(a: Am) -> Action {
     Action::WriterLayout(a)
 }
@@ -301,6 +302,7 @@ const PASTE: Row = Always("Pegar", "Ctrl+V", Action::Paste);
 const PASTE_SOURCE: Row = Always("Conservar formato de origen", "", Action::PasteAs(Look::Source));
 const PASTE_HERE: Row = Always("Usar el formato del destino", "", Action::PasteAs(Look::Here));
 /// The cells that were copied, as a sheet inside of the document.
+const PASTE_PICTURE: Row = Always("Pegar como imagen", "", object(crate::ui::embedded::Op::Picture));
 const PASTE_SHEET: Row = Always("Pegar como hoja incrustada", "", object(crate::ui::embedded::Op::Paste));
 const ALL: Row = Always("Seleccionar todo", "Ctrl+A", Action::All);
 const FIND: Row = Always("Buscar", "Ctrl+F", Action::Find);
@@ -308,7 +310,7 @@ const REPLACE: Row = Always("Reemplazar", "Ctrl+H", Action::Keys(Do::Replace));
 
 const EDIT_WRITER: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
-    CUT, COPY, PASTE, PASTE_SOURCE, PASTE_HERE, Always("Pegar sin formato", "Ctrl+Mayús+V", Action::PasteValues), PASTE_SPECIAL, PASTE_SHEET, Line,
+    CUT, COPY, PASTE, PASTE_SOURCE, PASTE_HERE, Always("Pegar sin formato", "Ctrl+Mayús+V", Action::PasteValues), PASTE_SPECIAL, PASTE_PICTURE, PASTE_SHEET, Line,
     ALL, Always("Seleccionar el texto con el mismo formato", "", wm(Wm::Alike)), Line,
     FIND, REPLACE, Always("Ir a la página…", "Ctrl+G", wt(Wt::GoToPage)), Always("Ir al último cambio", "Mayús+F5", crate::ui::habits::habit(crate::ui::habits::Habit::LastChange)), Line,
     Sub("Control de cambios", &[
@@ -372,13 +374,14 @@ const FULL: Row = Always("Pantalla completa", "Ctrl+Mayús+J", Action::Shared(Cm
 
 const INTERFACE: Row = Sub("Interfaz", &[Always("Menús", "", Action::Ribbon(crate::ui::ribbon::Op::Use(false))), Always("Cinta de opciones", "", Action::Ribbon(crate::ui::ribbon::Op::Use(true)))], &[]);
 
+const PANE: Row = Always("Panel de objetos", "Alt+F10", OBJECTS_PANE);
 const VIEW_WRITER: &[Row] = &[
     Do("Reglas", wl(Am::Rulers)), Do("Marcas de formato", wl(Am::Marks)), Do("Límites de las tablas", wl(Am::CellEdges)), Do("Ocultar el blanco entre páginas", wl(Am::Blank)), Line,
-    Do("Navegador", wl(Am::Navigator)), Do("Estilos", wl(Am::Styles)), Rest, Line,
+    Do("Navegador", wl(Am::Navigator)), Do("Estilos", wl(Am::Styles)), PANE, Rest, Line,
     Own("Dividir ventana", Action::Shared(Cmd::Split)), Do("Vista de lectura", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Always("Leer en voz alta", "Ctrl+Alt+Espacio", Action::Shared(Cmd::Aloud(AloudOp::Read))), Do("Vista web", wl(Am::WebView)), Do("Códigos de los campos", wl(Am::AllCodes)), Line, DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM,
 ];
 const VIEW_CALC: &[Row] = &[
-    Do("Líneas de la cuadrícula", more(More::Show(Shows::Gridlines))), Do("Encabezados de filas y columnas", more(More::Show(Shows::Headers))), Do("Valores cero", more(More::Show(Shows::Zeros))), Do("Destacar valores", more(More::Colors)), Do("Resaltar la fila y la columna", hd(Hd::Cross)), Own("Mostrar las fórmulas", cells(CellsOp::Formulas)), Always("Ver los saltos de página", "", dt(Dt::BreakView)), Always("Diseño de página", "", dt(Dt::PageView)), Line,
+    Do("Líneas de la cuadrícula", more(More::Show(Shows::Gridlines))), Do("Encabezados de filas y columnas", more(More::Show(Shows::Headers))), Do("Valores cero", more(More::Show(Shows::Zeros))), Do("Destacar valores", more(More::Colors)), Do("Resaltar la fila y la columna", hd(Hd::Cross)), PANE, Own("Mostrar las fórmulas", cells(CellsOp::Formulas)), Always("Ver los saltos de página", "", dt(Dt::BreakView)), Always("Diseño de página", "", dt(Dt::PageView)), Line,
     Own("Inmovilizar hasta aquí", Action::Freeze), Own("Inmovilizar la primera fila", cells(CellsOp::FreezeFirst(true))), Own("Inmovilizar la primera columna", cells(CellsOp::FreezeFirst(false))), Own("Dividir ventana", Action::Dialog(Act::Calc(calc_tools::CalcAct::Split))), Always("Vistas personalizadas…", "", dt(Dt::CustomViews)), Rest, Line,
     DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM,
 ];
@@ -688,7 +691,7 @@ const TOOLS_WRITER: &[Row] = &[
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Always("Texto automático…", "Ctrl+F3", wl(Am::AutoText)), Line,
     Always("Numerar los títulos…", "", Action::Lists(Li::Chapters)), Do("Numeración de líneas…", wl(Am::LineNumbering)), Always("Numeración de las notas…", "", wl(Am::NotesDialog)), Always("Convertir las notas al pie en notas al final", "", wm(Wm::AllNotes(true))), Always("Convertir las notas al final en notas al pie", "", wm(Wm::AllNotes(false))), Always("Actualizar índices y referencias", "F9", wl(Am::UpdateAll)), Do("Ordenar párrafos…", wt(Wt::SortText)),
     Sub("Arreglar las líneas", &[Always("Unir las líneas cortadas", "", wm(Wm::Lines(Tidy::Cut))), Always("Unir en un solo párrafo", "", wm(Wm::Lines(Tidy::One))), Always("Quitar las líneas en blanco", "", wm(Wm::Lines(Tidy::Blank)))], &[]), Line,
-    Do("Combinar correspondencia…", Action::MailMerge(mail_merge::Oc::Open)), Always("Proteger el documento…", "", wl(Am::Protect)), Always("Ir a la siguiente zona editable", "", wl(Am::NextZone)), Always("Censurar…", "", wl(Am::Redact(RedactOp::Menu))), Rest, Line,
+    Do("Combinar correspondencia…", Action::MailMerge(mail_merge::Oc::Open)), Always("Buscar destinatario…", "", Action::MailMerge(mail_merge::Oc::Find)), Always("Resaltar los campos de combinación", "", Action::MailMerge(mail_merge::Oc::Shade)), Always("Proteger el documento…", "", wl(Am::Protect)), Always("Ir a la siguiente zona editable", "", wl(Am::NextZone)), Always("Censurar…", "", wl(Am::Redact(RedactOp::Menu))), Rest, Line,
     BARS, KEYS, PREFERENCES,
 ];
 const TOOLS_CALC: &[Row] = &[

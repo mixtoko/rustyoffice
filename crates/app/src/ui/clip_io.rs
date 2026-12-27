@@ -163,6 +163,9 @@ impl App {
         if std::mem::take(&mut self.shared.as_sheet) {
             return self.paste_as_sheet(c);
         }
+        if std::mem::take(&mut self.shared.as_picture) {
+            return self.paste_as_picture(c);
+        }
         if let Some(s) = self.shared.special.take() {
             return if matches!(self.view(), Some(View::Word(_))) { self.paste_special_in_text(s, c) } else { self.paste_special(s, c) };
         }

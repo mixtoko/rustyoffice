@@ -241,6 +241,18 @@ impl WordView {
         // From the page where it was, outwards.
         (0..n).flat_map(|d| [near.checked_sub(d), (d > 0).then_some(near + d)]).flatten().filter(|p| *p < n).take(n).find_map(|page_idx| self.pages[page_idx].objects.iter().filter(|o| o.source.p != 0).find_map(|o| self.seen(page_idx, o).filter(|v| v.id == id)))
     }
+    /// The objects of a page, the one in front first, with those that are hidden there: they are where
+    /// the paragraph they hang from is.
+    pub fn objects_listed(&self, page_idx: usize) -> Vec<document::edit::Listed> {
+        let (Some(e), Some(g)) = (self.editor(), self.pages.get(page_idx)) else { return vec![] };
+        let mut ids: Vec<u32> = g.objects.iter().filter(|o| self.reachable(o)).filter_map(|o| self.seen(page_idx, o)).map(|o| o.id).collect();
+        let mut of: Vec<u32> = g.texts.iter().map(|t| t.source.p).filter(|p| *p != 0 && e.in_story(*p) <= self.in_story).collect();
+        of.dedup();
+        let mut known: std::collections::HashSet<u32> = ids.iter().copied().collect();
+        let mut asked = std::collections::HashSet::new();
+        ids.extend(of.into_iter().filter(|p| asked.insert(*p)).flat_map(|p| e.hidden_in(p)).filter(|id| known.insert(*id)));
+        e.objects_listed(&ids)
+    }
     /// Where the objects of the text are in the window.
     #[cfg(test)]
     pub fn object_places(&self) -> Vec<Rect> {

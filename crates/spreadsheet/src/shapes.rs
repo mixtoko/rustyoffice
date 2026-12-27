@@ -497,7 +497,7 @@ impl Editor {
             // As it will be read from the file.
             let written = shape.text_written().filter(|_| !shape.line);
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::TwoCell(from, to), content: Content::Shape(painted.unwrap_or_else(|| Shape { written, fill: shape.fill.map(plain), border: shape.border.map(plain), color: plain(shape.color), ..shape.clone() }).into()), n, art: false });
+            h.objects.push(Object { anchor: Anchor::TwoCell(from, to), content: Content::Shape(painted.unwrap_or_else(|| Shape { written, fill: shape.fill.map(plain), border: shape.border.map(plain), color: plain(shape.color), ..shape.clone() }).into()), n, art: false, hidden: false });
             Ok(h.objects.len() - 1)
         })
     }

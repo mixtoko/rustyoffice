@@ -1194,7 +1194,11 @@ impl DocReader<'_> {
         let ext = a.child("extent")?;
         let (w, h) = (emu(ext, "cx").clamp(0., 4000.), emu(ext, "cy").clamp(0., 4000.));
         let g = a.path(&["graphic", "graphicData"])?;
-        let drawing = if let Some(p) = g.child("pic") {
+        // As LibreOffice does: one in the line of text is seen all the same.
+        let hidden = anchored && matches!(a.child("docPr").and_then(|p| p.attr("hidden")), Some("1" | "true" | "on"));
+        let drawing = if hidden {
+            Drawing::Hidden
+        } else if let Some(p) = g.child("pic") {
             self.pic(p)
         } else if let Some(s) = g.child("wsp") {
             self.shape(s)
@@ -1221,7 +1225,9 @@ impl DocReader<'_> {
                 };
                 (r, x)
             };
-            let aj = if a.child("wrapTopAndBottom").is_some() {
+            let aj = if hidden {
+                Wrap::Nothing
+            } else if a.child("wrapTopAndBottom").is_some() {
                 Wrap::TopAndBottom
             } else if ["wrapSquare", "wrapTight", "wrapThrough"].iter().any(|k| a.child(k).is_some()) {
                 Wrap::Square
@@ -1244,7 +1250,8 @@ impl DocReader<'_> {
         // degrees each program measures it in its own way.
         let counts = anchor.is_none() && !(45. ..135.).contains(&(drawing.turn() % 180.)) && g.child("pic").is_none_or(|p| p.path(&["spPr", "effectLst"]).is_some_and(|e| !e.children.is_empty()));
         let around = a.child("effectExtent").filter(|_| counts).map_or([0.; 4], |e| ["t", "r", "b", "l"].map(|k| emu(e, k).clamp(0., 500.)));
-        let pr = a.child("docPr");
+        // Nobody is told of what is hidden.
+        let pr = a.child("docPr").filter(|_| !hidden);
         let alt = pr.and_then(|p| p.attr("descr").filter(|s| !s.trim().is_empty()).or_else(|| p.attr("title"))).map(alt_text).unwrap_or_default();
         let map = pr.and_then(ooxml::image_map::ImageMap::read).map(Box::new);
         Some(Object { width: w, height: h, anchor, drawing, alt, around, map })

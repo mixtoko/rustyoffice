@@ -45,6 +45,7 @@ impl<'a> Carried<'a> {
             return;
         }
         match d {
+            Drawing::Hidden => {}
             Drawing::Image { data, clip, look } => {
                 self.touched |= *clip != [0.; 4] || !look.is_plain();
                 // What is hidden on each side is seen again.
