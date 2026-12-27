@@ -154,7 +154,7 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 
 **¿Cómo se hace…?** Pulsa F1 en cualquier programa o [lee aquí la guía](docs/guide.es.md).
 
-**Menús o cinta.** Las órdenes están en menús y barras, o en una cinta con pestañas, con la distribución que conoce quien viene de Microsoft Office: *Ver > Interfaz*.
+**Si vienes de Microsoft Office o de LibreOffice.** Las órdenes están en menús y barras, o en una cinta con pestañas y la distribución que conoce quien viene de Microsoft Office: *Ver > Interfaz*. Los atajos de teclado de Microsoft Office se eligen en *Herramientas > Preferencias*. Y *Ayuda > Buscar una orden* (Mayús+Esc) entiende los nombres que usan esos programas: escribe «Inmovilizar paneles» o «Combinar y centrar» y te lleva allí, en cualquiera de los doce idiomas.
 
 ![RustyWriter con la cinta en vez de los menús](docs/images/writer-ribbon.png)
 

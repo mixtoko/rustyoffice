@@ -152,7 +152,7 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 
 **How do I…?** Press F1 in any app, or [read the guide here](docs/guide.md).
 
-**Menus or ribbon.** The commands are in menus and toolbars, or in a ribbon with tabs laid out as people who come from Microsoft Office know them: *View > Interface*.
+**Coming from Microsoft Office or LibreOffice.** The commands are in menus and toolbars, or in a ribbon with tabs laid out as people who come from Microsoft Office know them: *View > Interface*. The keyboard shortcuts of Microsoft Office are one choice away in *Tools > Preferences*. And *Help > Find a Command* (Shift+Esc) understands the names that those programs use: type "Freeze Panes" or "Merge and Center" and it takes you there, in any of the twelve languages.
 
 ![RustyWriter with the ribbon in place of the menus](docs/images/writer-ribbon.png)
 
