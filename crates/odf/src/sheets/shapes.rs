@@ -81,6 +81,10 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
     if let Some(s) = bent.as_ref().and_then(|w| w.shadow) {
         let _ = write!(g, " draw:shadow=\"visible\" draw:shadow-offset-x=\"{}\" draw:shadow-offset-y=\"{}\" draw:shadow-color=\"{}\" draw:shadow-opacity=\"{}%\"", cm(s.offset.0 as f64 * 0.75), cm(s.offset.1 as f64 * 0.75), hex(s.color), (s.alpha * 100.).round());
     }
+    let (seen, own) = super::effects::odf(x, theme);
+    if bent.as_ref().is_none_or(|w| w.shadow.is_none()) {
+        g += &seen;
+    }
     match border {
         Some(c) => {
             let _ = write!(g, " draw:stroke=\"solid\" svg:stroke-width=\"{}\" svg:stroke-color=\"{}\"", cm(width), hex(c));
@@ -233,7 +237,7 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
     let (fh, fv) = (yes(xfrm, "flipH"), yes(xfrm, "flipV"));
     let ((x0, y0), (w, h)) = (p.at, p.size);
     let (named, points) = p.glued.named(Some(x));
-    let who = format!("draw:z-index=\"{id}\" draw:style-name=\"sh{id}\" draw:name=\"{}\"{named}{}", escaped(name), p.end);
+    let who = format!("draw:z-index=\"{id}\" draw:style-name=\"sh{id}\" draw:name=\"{}\"{named}{}{own}", escaped(name), p.end);
     let rot = xfrm.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).map_or(0., |r| r / 60_000. % 360.);
     if let Some(c) = p.glued.connector(x, &who, p.at, p.size, rot) {
         return (c, styles);
@@ -404,14 +408,15 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
     let rot = if turn == 0. { String::new() } else { format!(" rot=\"{}\"", (turn * 60_000.).round() as i64) };
     let e = |v: f64| (v.clamp(-1e7, 1e7) * EMU).round() as i64;
     let sp = format!(
-        "<xdr:spPr xmlns:a=\"{DML}\"><a:xfrm{rot}{}{}><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm>{geometry}{}{ln}</xdr:spPr>",
+        "<xdr:spPr xmlns:a=\"{DML}\"><a:xfrm{rot}{}{}><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm>{geometry}{}{ln}{}</xdr:spPr>",
         flag(flip.0, "flipH"),
         flag(flip.1, "flipV"),
         e(at.0),
         e(at.1),
         e(size.0),
         e(size.1),
-        if is_line { String::new() } else { fill.map_or("<a:noFill/>".into(), |c| solid(&c)) }
+        if is_line { String::new() } else { fill.map_or("<a:noFill/>".into(), |c| solid(&c)) },
+        super::effects::xlsx(m, &g, bent.is_none())
     );
     if is_line {
         return Some(Read { at, size, turn, line: None, links: vec![], maths: vec![], xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });
