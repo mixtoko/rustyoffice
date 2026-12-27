@@ -113,6 +113,19 @@ impl Index {
     }
 }
 
+/// The password to modify, as it was typed: `ModifyPasswordAtom` ([MS-PPT] 2.4.7), in what
+/// PowerPoint 2002 and later keep of the document.
+pub(crate) fn modify_password(c: &Cfb) -> Option<String> {
+    const MODIFY_PASSWORD: u16 = 3;
+    const MAX_BYTES: usize = 510;
+    let w = c.stream("PowerPoint Document")?;
+    let index = Index::read(&w, last_edit(c)?);
+    let lists = children(index.document(&w)?).filter(|r| r.1 == 0x07D0).flat_map(|r| children(r.2)).filter(|r| r.1 == 0x1388);
+    let mut kept = lists.filter_map(|r| extras::tag(r.2, "___PPT10"));
+    let text = kept.find_map(|d| children(d).find(|r| r.1 == 0x0FBA && r.0 == MODIFY_PASSWORD))?.2;
+    Some(crate::reading::utf16(&text[..text.len().min(MAX_BYTES)])).filter(|s| !s.is_empty())
+}
+
 /// Positions in `Pictures` of the pictures the document has.
 pub(crate) fn picture_places(w: &[u8], i: &Index) -> Vec<u32> {
     let store = i.document(w).and_then(|d| child(d, 0x040B)).and_then(|g| child(g, 0xF000)).and_then(|g| child(g, 0xF001));

@@ -189,6 +189,59 @@ fn doc(streams: &mut [(String, Vec<u8>)], main: usize, scheme: Scheme, password:
     Some(())
 }
 
+/// The presentation `b` (valid, with a single edit) with a password to modify.
+pub fn ppt_to_modify(b: &[u8], password: &str) -> Option<Vec<u8>> {
+    let c = Cfb::open(b).ok()?;
+    let mut streams: Vec<(String, Vec<u8>)> = c.children(0).into_iter().filter(|&i| c.entries[i].kind == 2).filter_map(|i| Some((c.entries[i].name.clone(), c.read(i)?.into_owned()))).collect();
+    let edit = u32_(&streams.iter().find(|s| s.0 == "Current User")?.1, 16);
+    let w = &mut streams.iter_mut().find(|s| s.0 == "PowerPoint Document")?.1;
+    let record = |head: u16, t: u16, d: &[u8]| [&head.to_le_bytes()[..], &t.to_le_bytes(), &(d.len() as u32).to_le_bytes(), d].concat();
+    let text = |s: &str| s.encode_utf16().flat_map(|c| c.to_le_bytes()).collect::<Vec<u8>>();
+    // Before it, the atom of the author's rights, which is another string.
+    let kept = [record(0x10, 0x0FBA, &text("Nadie")), record(0x30, 0x0FBA, &text(password))].concat();
+    let tag = [record(0, 0x0FBA, &text("___PPT10")), record(0, 0x138B, &kept)].concat();
+    let tags = record(0x0F, 0x1388, &record(0x0F, 0x138A, &tag));
+    // Where the directory says that the document is.
+    let (dir, id) = (u32_(w, edit + 8 + 12), u32_(w, edit + 8 + 16));
+    let (mut p, end) = (dir + 8, dir + 8 + u32_(w, dir + 4));
+    let place = loop {
+        let (first, n) = (u32_(w, p) & 0xF_FFFF, u32_(w, p) >> 20);
+        if (first..first + n).contains(&id) {
+            break p + 4 + 4 * (id - first);
+        }
+        p += 4 + 4 * n;
+        if p >= end {
+            return None;
+        }
+    };
+    let doc = u32_(w, place);
+    let mut inside = w[doc + 8..doc + 8 + u32_(w, doc + 4)].to_vec();
+    // In the list there is, or in a new one before the end of the document.
+    let (mut p, mut list) = (0, None);
+    while p + 8 <= inside.len() {
+        match u16_(&inside, p + 2) {
+            0x07D0 => {
+                list = Some(p);
+                break;
+            }
+            0x03EA => break,
+            _ => p += 8 + u32_(&inside, p + 4),
+        }
+    }
+    if let Some(p) = list {
+        let n = u32_(&inside, p + 4);
+        put(&mut inside, p + 4, n + tags.len());
+        inside.splice(p + 8 + n..p + 8 + n, tags);
+    } else {
+        inside.splice(p..p, record(0x0F, 0x07D0, &tags));
+    }
+    let new = w.len();
+    w.extend_from_slice(&record(0x0F, 0x03E8, &inside));
+    put(w, place, new);
+    let nodes: Vec<Node> = streams.iter().map(|(n, d)| Node::Stream(n, d)).collect();
+    Some(cfb_writer::write(&nodes))
+}
+
 /// One edit with every object, and the header as one more.
 fn ppt(streams: &mut [(String, Vec<u8>)], scheme: Scheme, password: &str) -> Option<()> {
     let find = |n: &str| streams.iter().position(|s| s.0 == n);
