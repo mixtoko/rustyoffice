@@ -101,7 +101,9 @@ fn video(s: &Shape) -> Vec<(&'static str, String)> {
     v
 }
 /// The encoders of the sound, and the samples of silence that each one puts before it. WebM says in the file how
-/// many there are; here an MP4 does not, and everything would be heard that much after its picture.
+/// many there are; here an MP4 does not, and everything would be heard that much after its picture. Measured with
+/// GStreamer 1.28.10 (see the tests of the program), but for `voaacenc`: that one is only what an AAC encoder puts
+/// at least.
 fn sound(s: &Shape) -> &'static [(&'static str, usize)] {
     if s.kind == Kind::Webm { &[("opusenc", 0), ("vorbisenc", 0)] } else { &[("fdkaacenc", 2048), ("avenc_aac", 1024), ("voaacenc", 1024), ("faac", 1024)] }
 }
@@ -115,6 +117,8 @@ pub struct Movie {
     spoken: u64,
     /// Samples that are not written: the encoder has put as many before.
     early: usize,
+    /// Those that were, and the file: its muxer may have told them too.
+    told: (u64, PathBuf),
     /// How it ends: `None` is that it is all written.
     end: Receiver<Option<String>>,
 }
@@ -154,6 +158,87 @@ impl Gst {
             Ok(pipe)
         }
     }
+}
+/// An MP4 whose muxer says in its list of edits how much silence its encoder put before the sound, as this one may
+/// do some day: that silence was already taken away here, and it would be heard early.
+fn told_once(file: &Path, early: u64) -> std::io::Result<()> {
+    use std::io::{Seek, SeekFrom};
+    const MAX_INDEX: u64 = 256 << 20;
+    let mut f = std::fs::File::options().read(true).write(true).open(file)?;
+    let (mut at, mut head) = (0u64, [0; 16]);
+    let (from, long) = loop {
+        f.seek(SeekFrom::Start(at))?;
+        f.read_exact(&mut head[..8])?;
+        let n = match u32::from_be_bytes([head[0], head[1], head[2], head[3]]) as u64 {
+            1 => {
+                f.read_exact(&mut head[8..])?;
+                u64::from_be_bytes([head[8], head[9], head[10], head[11], head[12], head[13], head[14], head[15]])
+            }
+            n => n,
+        };
+        if &head[4..8] == b"moov" {
+            break (at, n);
+        }
+        if n < 8 {
+            return Ok(());
+        }
+        at = at.checked_add(n).ok_or(std::io::ErrorKind::InvalidData)?;
+    };
+    if long > MAX_INDEX {
+        return Ok(());
+    }
+    let mut moov = vec![0; long as usize];
+    f.seek(SeekFrom::Start(from))?;
+    f.read_exact(&mut moov)?;
+    if let Some((i, v)) = edit_told_twice(&moov, early) {
+        f.seek(SeekFrom::Start(from + i as u64))?;
+        f.write_all(&v)?;
+    }
+    Ok(())
+}
+/// Where in the index of an MP4 is what its sound skips at its beginning, and what it has to be.
+fn edit_told_twice(moov: &[u8], early: u64) -> Option<(usize, Vec<u8>)> {
+    /// A box inside another one: where what it has begins and ends.
+    fn inside(b: &[u8], (from, to): (usize, usize), name: &[u8]) -> Vec<(usize, usize)> {
+        let (mut at, mut v) = (from, vec![]);
+        while let Some(h) = b.get(at..at.saturating_add(8)).filter(|_| at + 8 <= to) {
+            let n = u32::from_be_bytes([h[0], h[1], h[2], h[3]]) as usize;
+            if n < 8 || n > to - at {
+                break;
+            }
+            if &h[4..] == name {
+                v.push((at + 8, at + n));
+            }
+            at += n;
+        }
+        v
+    }
+    let number = |at: usize| moov.get(at..at + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]));
+    let first = |r, n: &[u8]| inside(moov, r, n).first().copied();
+    inside(moov, (8, moov.len()), b"trak").into_iter().find_map(|t| {
+        let media = first(t, b"mdia")?;
+        let kind = first(media, b"hdlr")?.0;
+        if moov.get(kind + 8..kind + 12)? != b"soun" {
+            return None;
+        }
+        let head = first(media, b"mdhd")?.0;
+        let scale = number(head + if moov.get(head)? == &1 { 20 } else { 12 })?;
+        let list = first(first(t, b"edts")?, b"elst")?;
+        // The version, how many there are, how long the first one is, and what it skips.
+        let wide = moov.get(list.0)? == &1;
+        let at = list.0 + if wide { 16 } else { 12 };
+        let less = early * scale as u64 / HZ as u64;
+        if number(list.0 + 4)? == 0 || at + if wide { 8 } else { 4 } > list.1 {
+            return None;
+        }
+        if wide {
+            let skips = (number(at)? as u64) << 32 | number(at + 4)? as u64;
+            (skips as i64 > 0).then(|| (at, skips.saturating_sub(less).to_be_bytes().to_vec()))
+        } else {
+            let skips = number(at)?;
+            (skips as i32 > 0).then(|| (at, (skips as u64).saturating_sub(less).to_be_bytes()[4..].to_vec()))
+        }
+    })
 }
 /// # Safety
 /// It is null or an error of the library.
@@ -204,7 +289,9 @@ impl Encoder for Movie {
         );
         let mut early = 0;
         if s.sound {
-            let (e, before) = sound(s).iter().find(|e| g.has(e.0)).ok_or(if webm { "no vp8" } else { "no aac" })?;
+            // Only for the tests, that measure them all.
+            let only = std::env::var("RUSTYOFFICE_AAC").ok();
+            let (e, before) = sound(s).iter().find(|e| only.as_ref().is_none_or(|o| o == e.0) && g.has(e.0)).ok_or(if webm { "no vp8" } else { "no aac" })?;
             early = *before;
             let parse = if webm || !g.has("aacparse") { "" } else { "aacparse ! " };
             d += &format!(" appsrc name=sounds format=3 max-bytes=0 caps=\"audio/x-raw,format=S16LE,layout=interleaved,rate={HZ},channels=1\" ! {WAIT} ! audioconvert ! audioresample ! {e} ! {parse}{WAIT} ! mux.");
@@ -233,7 +320,7 @@ impl Encoder for Movie {
                 own::leave(1)
             });
             (g.gst_element_set_state)(pipe, PLAYING);
-            Ok(Movie { g, pipe, pictures, sounds, rate: s.rate as u64, spoken: 0, early, end })
+            Ok(Movie { g, pipe, pictures, sounds, rate: s.rate as u64, spoken: 0, early, told: (early as u64, file.into()), end })
         }
     }
     fn frames(&mut self, px: &[u8], at: u64, n: u32) -> Result<(), String> {
@@ -274,6 +361,10 @@ impl Encoder for Movie {
             // As long as it takes: whoever waits can cancel it.
             let r = self.end.recv().unwrap_or_else(|_| Some("it closed".into()));
             (self.g.gst_element_set_state)(self.pipe, NULL);
+            if r.is_none() && self.told.0 > 0 {
+                // As it is, it is a good video.
+                let _ = told_once(&self.told.1, self.told.0);
+            }
             r.map_or(Ok(()), Err)
         }
     }
@@ -483,4 +574,37 @@ impl Pictures for Reel {
             r
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn the_silence_of_an_encoder_is_told_once() {
+    let b = |n: &[u8], v: &[u8]| [&(v.len() as u32 + 8).to_be_bytes(), n, v].concat();
+    let track = |kind: &[u8], skips: u32| {
+        let edits = b(b"edts", &b(b"elst", &[[0; 4], 1u32.to_be_bytes(), 9000u32.to_be_bytes(), skips.to_be_bytes(), 65536u32.to_be_bytes()].concat()));
+        let media = [b(b"mdhd", &[&[0; 12][..], &96_000u32.to_be_bytes(), &[0; 8]].concat()), b(b"hdlr", &[&[0; 8][..], kind, &[0; 12]].concat())].concat();
+        b(b"trak", &[edits, b(b"mdia", &media)].concat())
+    };
+    let moov = |skips| b(b"moov", &[track(b"vide", 777), track(b"soun", skips)].concat());
+    // None told, as it is now.
+    assert_eq!(edit_told_twice(&moov(0), 2048), None);
+    let m = moov(4096);
+    let (at, v) = edit_told_twice(&m, 2048).unwrap();
+    assert_eq!((&m[at..at + 4], &v[..]), (&4096u32.to_be_bytes()[..], &[0; 4][..]));
+    assert_eq!(edit_told_twice(&moov(5000), 2048).unwrap().1, 904u32.to_be_bytes());
+    for n in 0..m.len() {
+        edit_told_twice(&m[..n], 2048);
+    }
+    // In a file, after what goes before it.
+    let d = testdir::TempDir::new("edits");
+    std::fs::create_dir_all(d.path()).unwrap();
+    let f = d.path().join("a.mp4");
+    std::fs::write(&f, [b(b"ftyp", b"mp42"), b(b"mdat", &[7; 99]), m].concat()).unwrap();
+    told_once(&f, 2048).unwrap();
+    let after = std::fs::read(&f).unwrap();
+    assert_eq!(after, [b(b"ftyp", b"mp42"), b(b"mdat", &[7; 99]), moov(0)].concat());
+    told_once(&f, 2048).unwrap();
+    assert_eq!(std::fs::read(&f).unwrap(), after);
+    std::fs::write(&f, b"\0\0\0\0junk").unwrap();
+    assert!(told_once(&f, 2048).is_ok());
 }

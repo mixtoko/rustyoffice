@@ -15,9 +15,11 @@ const COLOURS: [[u8; 3]; 6] = [[0, 0, 220], [0, 200, 0], [220, 0, 0], [0, 200, 2
 fn tell(s: &str) {
     let _ = writeln!(std::io::stderr(), "film: {s} on {}", std::env::consts::OS);
 }
-/// Writes the clip, or says what is missing for it.
-fn clip(f: &Path) -> Result<(), String> {
-    let mut c = Command::new(PROGRAM).arg("--media-writer").arg(f).args(["size=128x72", "rate=20", "sound"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+/// Writes the clip, with that encoder for its sound if one is given, or says what is missing for it.
+fn clip(f: &Path, encoder: Option<&str>) -> Result<(), String> {
+    let mut c = Command::new(PROGRAM);
+    c.envs(encoder.map(|e| ("RUSTYOFFICE_AAC", e)));
+    let mut c = c.arg("--media-writer").arg(f).args(["size=128x72", "rate=20", "sound"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
     let (mut to, said) = (c.stdin.take().unwrap(), c.stdout.take().unwrap());
     let mut said = std::io::BufReader::new(said).lines();
     let first = said.next().unwrap().unwrap();
@@ -103,7 +105,7 @@ fn a_video_inside_a_slide_is_in_the_video() {
     let d = testdir::TempDir::new("film");
     std::fs::create_dir_all(d.path()).unwrap();
     let (video, deck, out) = (d.join("clip.mp4"), d.join("deck.pptx"), d.join("out.mp4"));
-    if let Err(e) = clip(&video) {
+    if let Err(e) = clip(&video, None) {
         tell(&e);
         assert!(cfg!(target_os = "linux"), "{e}");
         return;
@@ -150,4 +152,21 @@ fn a_video_inside_a_slide_is_in_the_video() {
     tell(&format!("the picture changes at {seen} ms and the tone at {sound:.1} ms"));
     // Elsewhere each encoder puts some silence before, once in the clip and once more here.
     assert!((seen - sound).abs() < if cfg!(target_os = "linux") { 25. } else { 110. }, "{seen} {sound}");
+}
+/// Each encoder puts its own silence before the sound, which is taken into account.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_sound_is_in_its_place_with_every_encoder() {
+    let d = testdir::TempDir::new("film-encoders");
+    std::fs::create_dir_all(d.path()).unwrap();
+    for e in ["fdkaacenc", "avenc_aac", "voaacenc", "faac"] {
+        let f = d.join("clip.mp4");
+        if let Err(why) = clip(&f, Some(e)) {
+            tell(&format!("{e} cannot be measured: {why}"));
+            continue;
+        }
+        let at = samples(&f).iter().position(|s| s.unsigned_abs() > 2500).unwrap() as f32 * 1000. / HZ as f32;
+        tell(&format!("{e}: the tone of 500 ms is at {at:.1} ms"));
+        assert!((at - 500.).abs() < 5., "{e}: {at}");
+    }
 }

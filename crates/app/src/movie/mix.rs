@@ -22,20 +22,23 @@ pub struct Voice {
     pub again: bool,
 }
 impl Voice {
+    fn long(&self) -> u64 {
+        self.sound.samples.len() as u64 * HZ as u64 / self.sound.hz as u64
+    }
+    fn loops(&self) -> bool {
+        self.again && self.long() >= MIN_LOOP
+    }
     fn at(&self, n: u64) -> f32 {
         let Some(mut t) = n.checked_sub(self.from).filter(|_| self.until.is_none_or(|u| n < u)) else { return 0. };
         t += self.skip;
-        if self.again {
-            let all = self.sound.samples.len() as u64 * HZ as u64 / self.sound.hz as u64;
-            if all >= MIN_LOOP {
-                t %= all;
-            }
+        if self.loops() {
+            t %= self.long();
         }
         self.sound.at(t).unwrap_or(0.)
     }
     /// Nothing more is heard of it from there on.
     fn over(&self, n: u64) -> bool {
-        self.until.is_some_and(|u| u <= n) || !self.again && n.saturating_sub(self.from) + self.skip > self.sound.samples.len() as u64 * HZ as u64 / self.sound.hz as u64
+        self.until.is_some_and(|u| u <= n) || !self.loops() && n.saturating_sub(self.from) + self.skip > self.long()
     }
 }
 /// A moment of the video as a sample.
@@ -164,6 +167,7 @@ mod tests {
         // One that is almost nothing sounds once.
         m.set(1, vec![Voice { again: true, ..voice(5, 100, 60_000) }]);
         assert_eq!(m.take(90_000).iter().filter(|s| **s == 5).count(), 100);
+        assert!(m.voices.is_empty());
         // From the middle of it.
         m.set(2, vec![Voice { skip: 90, ..voice(5, 100, 90_000) }]);
         assert_eq!(m.take(100_000).iter().filter(|s| **s == 5).count(), 10);

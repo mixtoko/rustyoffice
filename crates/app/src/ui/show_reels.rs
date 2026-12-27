@@ -21,6 +21,8 @@ const MAX_TURNS: usize = 64;
 const MIN_LOOP: f64 = 200.;
 /// Whose the sounds of effects and transitions are: only the last one is heard. Those of the clips go after.
 const EFFECTS: u64 = 0;
+/// Clips of other slides that go on being heard.
+const MAX_CARRIED: usize = 16;
 
 /// A clip that is not in the video as it should.
 #[derive(Clone, Debug, PartialEq)]
@@ -143,18 +145,45 @@ pub(super) struct Reels {
     /// Clips that only a click on them would start.
     waiting: Vec<u32>,
     pub lost: Vec<Lost>,
+    told: HashSet<(usize, u32)>,
+    /// The sounds of effects of this slide, that may be there many times.
+    known: HashMap<String, Option<Arc<Sound>>>,
+}
+/// A name that came in a file, for a message: in one line, and no longer than what is read at a glance.
+fn short(name: &str) -> String {
+    const LONG: usize = 60;
+    // Nor marks that would turn the rest of the message round.
+    let odd = |c: char| c.is_control() || matches!(c, '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FEFF}');
+    let mut s = String::new();
+    let mut n = 0;
+    for c in name.chars().map(|c| if odd(c) || c.is_whitespace() { ' ' } else { c }) {
+        if c == ' ' && (s.is_empty() || s.ends_with(' ')) {
+            continue;
+        }
+        if n == LONG {
+            s.push('…');
+            break;
+        }
+        s.push(c);
+        n += 1;
+    }
+    s.trim_end().into()
 }
 impl Reels {
     pub fn new(sounds: bool, stop: &Arc<AtomicBool>) -> Reels {
-        Reels { clips: vec![], films: Films::default(), files: Clips::default(), stop: stop.clone(), number: EFFECTS, line: vec![], sounds, waiting: vec![], lost: vec![] }
+        // What exports that fell left behind.
+        #[cfg(not(test))]
+        crate::ui::impress::clip_files::clean_old();
+        Reels { clips: vec![], films: Films::default(), files: Clips::default(), stop: stop.clone(), number: EFFECTS, line: vec![], sounds, waiting: vec![], lost: vec![], told: HashSet::new(), known: HashMap::new() }
     }
-    fn stopped(&self) -> Result<(), String> {
+    pub fn stopped(&self) -> Result<(), String> {
         if self.stop.load(Relaxed) { Err(STOPPED.into()) } else { Ok(()) }
     }
     /// Opens what is going to play on slide `k`, `scale` pixels a point. A narration that is a video is here too,
     /// quiet if there is no `voice`; one that is a sound is not. In one as it was `recorded`, nobody clicked on a clip.
     pub fn enter(&mut self, e: &mut Editor, k: usize, scale: f32, (voice, recorded): (bool, bool)) -> Result<(), String> {
         self.waiting.clear();
+        self.known.clear();
         let clips = e.media(k);
         if clips.is_empty() {
             return Ok(());
@@ -173,7 +202,7 @@ impl Reels {
             let name = names.get(&c.shape).cloned().unwrap_or_default();
             n += 1;
             if n > MAX_CLIPS {
-                self.lose(k, name, Why::TooMany, !c.video);
+                self.lose((k, c.shape), &name, Why::TooMany, !c.video);
                 continue;
             }
             let mut heard = e.media_sound(k, c.shape);
@@ -187,15 +216,15 @@ impl Reels {
         }
         Ok(())
     }
-    fn lose(&mut self, slide: usize, name: String, why: Why, sound: bool) {
-        if !self.lost.iter().any(|l| l.slide == slide && l.name == name) {
-            self.lost.push(Lost { slide, name, why, sound });
+    fn lose(&mut self, (slide, shape): (usize, u32), name: &str, why: Why, sound: bool) {
+        if self.told.insert((slide, shape)) {
+            self.lost.push(Lost { slide, name: short(name), why, sound });
         }
     }
     fn open(&mut self, e: &mut Editor, k: usize, c: &MediaClip, name: String, (how, heard): (MediaPlay, MediaSound), scale: f32) -> Result<Option<Clip>, String> {
         let written = e.media_bytes(&c.part).and_then(|b| Some((self.files.write(&c.part, &b).ok()?, if c.video { None } else { Sound::of_wav(&b) })));
         let Some((file, plain)) = written else {
-            self.lose(k, name, Why::Broken, !c.video);
+            self.lose((k, c.shape), &name, Why::Broken, !c.video);
             return Ok(None);
         };
         let file = PathBuf::from(file);
@@ -208,7 +237,7 @@ impl Reels {
                 Ok(r) => reel = Some(r),
                 Err(y) => {
                     self.stopped()?;
-                    self.lose(k, name.clone(), y, false);
+                    self.lose((k, c.shape), &name, y, false);
                     // Still, but heard if it can be.
                     video = false;
                 }
@@ -219,12 +248,18 @@ impl Reels {
         let mut sound = None;
         if self.sounds && !(heard.mute && video) {
             match plain.map_or_else(|| Sound::of_file(&file, &self.stop), Ok) {
-                Ok(s) => sound = Some(self.fits(cut_and_faded(s, &heard), span.filter(|_| video && how.looping))),
+                Ok(s) => {
+                    let (s, whole) = self.fits(cut_and_faded(s, &heard), span.filter(|_| video && how.looping));
+                    sound = Some(s);
+                    if !whole {
+                        self.lose((k, c.shape), &name, Why::TooMany, true);
+                    }
+                }
                 Err(y) => {
                     self.stopped()?;
                     // Many videos have none.
                     if y == Mute::Unknown || !c.video {
-                        self.lose(k, name.clone(), if y == Mute::Unknown { Why::NoDecoder } else { Why::Broken }, true);
+                        self.lose((k, c.shape), &name, if y == Mute::Unknown { Why::NoDecoder } else { Why::Broken }, true);
                     }
                 }
             }
@@ -238,9 +273,10 @@ impl Reels {
         let cut = heard.to.is_some() || heard.cut > 0;
         Ok(Some(Clip { number: self.number, k, shape: c.shape, name, video, how, heard, sound, file, size, reel, dead: false, span, seen: None, cut, turns: vec![], px: vec![], of: (0, 0) }))
     }
-    /// A sound that begins again with its video, and never more of them than there is room for.
-    fn fits(&self, mut s: Sound, turn: Option<f64>) -> Arc<Sound> {
-        let used: usize = self.clips.iter().filter_map(|c| c.sound.as_ref()).map(|s| s.samples.len()).sum();
+    /// A sound that begins again with its video, and never more of them than there is room for. Whether it is
+    /// whole.
+    fn fits(&self, mut s: Sound, turn: Option<f64>) -> (Arc<Sound>, bool) {
+        let used: usize = self.clips.iter().filter_map(|c| c.sound.as_ref()).chain(self.known.values().flatten()).map(|s| s.samples.len()).sum();
         let room = LONGEST.saturating_sub(used);
         if let Some(ms) = turn.filter(|ms| *ms >= MIN_LOOP) {
             let n = (ms * s.hz as f64 / 1000.).round() as usize;
@@ -248,8 +284,9 @@ impl Reels {
                 s.samples.resize(n, 0);
             }
         }
+        let whole = s.samples.len() <= room;
         s.samples.truncate(room);
-        Arc::new(s)
+        (Arc::new(s), whole)
     }
     /// Videos of slide `k` that can be seen.
     pub fn on(&self, k: usize) -> Vec<u32> {
@@ -269,10 +306,19 @@ impl Reels {
     }
     /// The sound of an effect or of a transition, that takes the place of the one before.
     pub fn effect(&mut self, e: &mut Editor, k: usize, rel: &str, again: bool, t: f64, w: Option<&mut Writer>) {
-        let Some((w, b)) = w.zip(e.sound(k, rel)) else { return };
-        let s = Sound::of_wav(&b).or_else(|| Sound::of_file(self.files.write("sound.wav", &b).ok()?.as_ref(), &self.stop).ok());
+        let Some(w) = w else { return };
+        let s = match self.known.get(rel) {
+            Some(s) => s.clone(),
+            None => {
+                let Some(b) = e.sound(k, rel) else { return };
+                let s = Sound::of_wav(&b).or_else(|| Sound::of_file(self.files.write("sound.wav", &b).ok()?.as_ref(), &self.stop).ok());
+                let s = s.map(|s| self.fits(s, None).0);
+                self.known.insert(rel.into(), s.clone());
+                s
+            }
+        };
         // One that cannot be read is not heard, but it ends the one before.
-        self.sound(t, s.map(|s| (Arc::new(s), again)), w);
+        self.sound(t, s.map(|s| (s, again)), w);
     }
     /// No sound of an effect or of a transition from here on.
     pub fn silence(&mut self, t: f64, w: Option<&mut Writer>) {
@@ -337,9 +383,13 @@ impl Reels {
             now => {
                 // At its end it stays, unless it goes back to its beginning or is only there while it plays.
                 if now == Now::Off || c.heard.rewind || c.how.hide {
-                    self.films.put(k, c.shape, false, None);
+                    let old = self.films.put(k, c.shape, false, None);
+                    // It may be seen again before another one comes.
+                    if let Some(px) = old.filter(|_| c.heard.fade == (0, 0)) {
+                        self.clips[i].px = px;
+                    }
                 }
-                if c.next_turn(t).is_none() {
+                if self.clips[i].next_turn(t).is_none() {
                     self.clips[i].reel = None;
                 }
                 return Ok(false);
@@ -407,19 +457,28 @@ impl Reels {
         let c = &mut self.clips[i];
         (c.reel, c.dead) = (None, true);
         c.seen.get_or_insert(p);
-        let (k, name) = (c.k, c.name.clone());
-        self.lose(k, name, why, false);
+        let (whose, name) = ((c.k, c.shape), std::mem::take(&mut c.name));
+        self.lose(whose, &name, why, false);
+        self.clips[i].name = name;
         Ok(())
     }
     /// The slide goes: what was only for it stops.
     pub fn leave(&mut self, t: f64, mut w: Option<&mut Writer>) {
         self.films = Films::default();
+        let mut carried = 0;
+        let mut many = vec![];
         self.clips.retain_mut(|c| {
             if c.how.slides != ALL_SLIDES {
                 c.how.slides = c.how.slides.saturating_sub(1);
             }
             c.reel = None;
             let goes = c.how.slides > 0 && c.sound.is_some() && c.now(t) != Now::Ended && !c.turns.is_empty();
+            // Those of many slides, one on top of another, are noise, and each one takes its time.
+            carried += goes as usize;
+            let goes = goes && (carried <= MAX_CARRIED || {
+                many.push(((c.k, c.shape), std::mem::take(&mut c.name)));
+                false
+            });
             if !goes {
                 c.turns.retain(|x| x.0 < t);
                 c.turns.push((t, Call::Stop));
@@ -427,6 +486,9 @@ impl Reels {
             }
             goes
         });
+        for (whose, name) in many {
+            self.lose(whose, &name, Why::TooMany, true);
+        }
     }
 }
 /// What is heard of a clip, all of it again.

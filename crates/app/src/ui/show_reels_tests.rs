@@ -200,3 +200,72 @@ fn orders_one_after_the_other() {
     let v = c(&[(0., Call::Play), (500., Call::Play), (600., Call::Stop), (700., Call::Toggle), (2000., Call::Toggle)]);
     assert_eq!([v.now(550.), v.now(650.), v.now(1700.), v.now(2100.)], [Now::Runs(50.), Now::Off, Now::Ended, Now::Runs(100.)]);
 }
+/// What `f` gives, or a failure if it takes longer than it can.
+fn soon<T: Send + 'static>(what: String, f: impl FnOnce() -> T + Send + 'static) -> T {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || tx.send(f()));
+    rx.recv_timeout(Duration::from_secs(60)).unwrap_or_else(|_| panic!("it does not end: {what}"))
+}
+/// A film that begins by itself that much later.
+fn late(delay: u32) -> Editor {
+    let mut e = deck();
+    clip(&mut e, 0, true, "film=100,2,200", auto());
+    let n = e.effects(0)[0].len();
+    assert_eq!(n, 1);
+    e.set_animation_timing(0, 0, delay, None).unwrap();
+    e
+}
+#[test]
+fn a_film_that_begins_between_two_frames() {
+    let e = late(310);
+    let seen = soon("310 ms".into(), move || made(&e, &Film { to: As::Video { rate: 30, voice: true, webm: false }, hold: 100, ..slides(&[0]) }).0);
+    let n: u64 = seen.iter().map(|s| s.0).sum();
+    assert!((15..=16).contains(&n) && seen[0].0 >= 9, "{seen:?}");
+}
+#[test]
+fn it_ends_whenever_a_film_begins() {
+    for rate in [24, 30, 60] {
+        for delay in 0..=100 {
+            let e = late(delay);
+            let seen = soon(format!("{delay} ms at {rate}"), move || made(&e, &Film { to: As::Video { rate, voice: true, webm: false }, width: 32, hold: 50, ..slides(&[0]) }).0);
+            let (n, all) = (seen.iter().map(|s| s.0).sum::<u64>() as f64, (delay + 200) as f64 * rate as f64 / 1000.);
+            assert!((n - all).abs() <= 1.5, "{delay} ms at {rate}: {n} frames and not {all}");
+        }
+    }
+}
+#[test]
+fn played_stopped_and_played_at_once() {
+    let mut e = deck();
+    let id = clip(&mut e, 0, true, "film=1000,3,3000", MediaPlay::default());
+    let mut r = Reels::new(false, &Arc::new(AtomicBool::new(false)));
+    r.enter(&mut e, 0, 1., (true, false)).unwrap();
+    for (t, call) in [(0., Call::Play), (100., Call::Stop), (200., Call::Play), (400., Call::Stop), (400., Call::Play), (900., Call::Toggle)] {
+        r.order(0, id, call, t, None);
+    }
+    let px = |r: &Reels| r.films.frame(0, id).map(|f| f.px[0] & 0xFF);
+    for (t, seen) in [(0., Some(0)), (100., None), (200., Some(0)), (300., Some(0)), (400., Some(0)), (500., Some(0))] {
+        r.look(0, t).unwrap();
+        assert_eq!(px(&r), seen, "{t}");
+    }
+}
+#[test]
+fn no_more_sounds_at_once_than_can_be_mixed() {
+    let mut e = Editor::blank();
+    let n = 6;
+    for k in 0..n {
+        e.new_slide(Some(k), 6).unwrap();
+        for _ in 0..8 {
+            clip(&mut e, k + 1, false, "tone=1,1000", MediaPlay { slides: ALL_SLIDES, looping: true, ..auto() });
+        }
+    }
+    let (_, _, m) = made(&e, &Film { hold: 100, ..slides(&(1..=n).collect::<Vec<_>>()) });
+    assert_eq!(m.lost.len(), n * 8 - MAX_CARRIED);
+    assert!(m.lost.iter().all(|l| l.why == Why::TooMany && l.sound), "{:?}", m.lost);
+}
+#[test]
+fn a_name_from_a_file_is_short_in_a_message() {
+    let mut r = Reels::new(false, &Arc::new(AtomicBool::new(false)));
+    r.lose((0, 1), &format!("one\r\n\ttwo \u{202e}{}", "x".repeat(5000)), Why::Broken, false);
+    let name = &r.lost[0].name;
+    assert!(name.starts_with("one two xxx") && name.chars().count() == 61 && name.ends_with('…'), "{name}");
+}

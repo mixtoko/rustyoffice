@@ -417,6 +417,7 @@ impl Stage<'_, '_> {
     fn see_out(&mut self) -> Result<(), String> {
         let most = if self.o.writer().is_some() { MAX_RECORDED } else { MAX_GIF_FILM };
         loop {
+            self.reels.stopped()?;
             // Where a video ends is known when it does.
             if self.view.is_some() {
                 self.build(self.o.now())?;
@@ -454,6 +455,8 @@ impl Stage<'_, '_> {
         let from = self.o.now();
         let end = from + ms;
         while let Some(t) = self.o.next(end) {
+            // Something still may take none of what looks at it.
+            self.reels.stopped()?;
             let t = t.clamp(from, end);
             self.build(t)?;
             let Some((v, s)) = self.view.as_ref().and_then(|v| Some((v, &v.scene.as_ref()?.0))) else { break };
@@ -461,7 +464,8 @@ impl Stage<'_, '_> {
             let (w, h) = self.o.size;
             s.draw(&mut Canvas::new(&mut self.o.px, w, h), at);
             let steady = if s.endless || at < s.length { t } else { self.reels.steady(self.k, t).min(end) };
-            self.o.show((steady > t).then_some(steady), end)?;
+            // What changes before the next frame has none of its own: this one is written, or it would never end.
+            self.o.show(Some(steady).filter(|s| *s > t && self.o.next(*s).is_some()), end)?;
         }
         self.o.close(end);
         if let Some(v) = &mut self.view {
