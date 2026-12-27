@@ -1,13 +1,13 @@
 //! The other side of `job`: this process opens one document, says what it was asked and ends.
 use super::json::{object, Json};
 use super::look::{self, Doc};
+use crate::ui::Open;
 use ooxml::regional::{self, Regional};
 use std::io::{BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 
-/// Memory that it may ask the system for. It is address space, and what is really used is less.
-#[cfg(any(target_os = "linux", target_os = "macos"))]
-const MEMORY: u64 = 4 << 30;
+/// Memory that it may take. On Linux it is address space, and what is really used is less.
+pub const MEMORY: u64 = 4 << 30;
 const STACK: usize = 64 << 20;
 
 /// The document has a password, and it was not given or it is another one. They are said as they are: there is
@@ -45,9 +45,7 @@ fn limits() {
         let of = |n: u64| libc::rlimit { rlim_cur: n as libc::rlim_t, rlim_max: n as libc::rlim_t };
         #[cfg(target_os = "linux")]
         libc::setrlimit(libc::RLIMIT_AS, &of(MEMORY));
-        // Macs have much more address space in use from the beginning, and refuse the other one.
-        #[cfg(target_os = "macos")]
-        libc::setrlimit(libc::RLIMIT_DATA, &of(MEMORY));
+        // Macs do not take a limit of memory: there it is who has started this that looks at it (`job::taken`).
         // Without the signal the process would end there, as if the document were wrong.
         libc::signal(libc::SIGXFSZ, too_much as *const () as libc::sighandler_t);
         libc::setrlimit(libc::RLIMIT_FSIZE, &of(largest()));
@@ -113,7 +111,7 @@ fn ours(d: &Path) -> bool {
 }
 
 pub(super) fn done(ask: &Json, dir: &Path) -> Result<Json, String> {
-    let name = ask.get("name").str().filter(|n| Path::new(n).file_name().is_some_and(|f| f == *n)).ok_or("no document")?;
+    let name = named(ask, "name").unwrap_or_default();
     let (file, args) = (dir.join("in").join(name), ask.get("arguments"));
     if let Some(r) = ask.get("locale").str().and_then(Regional::from_code) {
         regional::set_global(r);
@@ -123,8 +121,11 @@ pub(super) fn done(ask: &Json, dir: &Path) -> Result<Json, String> {
         crate::encrypted::remember(&file, crate::encrypted::Protection::new(p, false));
     }
     let tool = ask.get("tool").str().unwrap_or_default();
+    if let Some(kind) = ask.get("make").str() {
+        return made(ask, kind, dir).map_err(told);
+    }
     if tool == "view" || tool == "convert" {
-        let out = dir.join("out").join(ask.get("output").str().filter(|n| Path::new(n).file_name().is_some_and(|f| f == *n)).ok_or("no output")?);
+        let out = dir.join("out").join(named(ask, "output").ok_or("no output")?);
         if tool == "view" {
             return crate::ui::picture_of(&file, &out, args.get("page").int().unwrap_or(1) as usize, args.get("sheet").str(), args.get("range").str(), args.get("size").int().unwrap_or(1200) as f32)
                 .map(|(pages, w, h)| object! {"pages": pages, "width": w, "height": h})
@@ -141,6 +142,9 @@ pub(super) fn done(ask: &Json, dir: &Path) -> Result<Json, String> {
         }
         return Ok(v);
     }
+    if tool.starts_with("edit_") {
+        return edited(ask, tool, &file, dir).map_err(told);
+    }
     let mut d = Doc::open(&file).map_err(told)?;
     // It has been read as the user does. It is told in the same way to all.
     regional::set_global(Regional::EnUs);
@@ -153,6 +157,60 @@ pub(super) fn done(ask: &Json, dir: &Path) -> Result<Json, String> {
         _ => Err("nothing was asked".into()),
     }
 }
+/// A name of a file, and only a name.
+fn named<'a>(ask: &'a Json, k: &str) -> Option<&'a str> {
+    ask.get(k).str().filter(|n| Path::new(n).file_name().is_some_and(|f| f == *n))
+}
+/// While it is changed, everything is said in English; it is saved as the user does.
+fn in_english<T>(f: impl FnOnce() -> T) -> T {
+    let own = Regional::from_code(regional::current().code);
+    regional::set_global(Regional::EnUs);
+    let r = f();
+    own.into_iter().for_each(regional::set_global);
+    r
+}
+/// It is saved beside the one that was read, so what it says of other files is still so. From there to `out`.
+fn saved(o: &mut Open, ask: &Json, dir: &Path, said: Json) -> Result<Json, String> {
+    let name = named(ask, "output").ok_or("no output")?;
+    let new = dir.join("in").join(name);
+    let signed = o.is_signed();
+    let lost = o.save(&new)?;
+    std::fs::rename(&new, dir.join("out").join(name)).map_err(|e| e.kind().to_string())?;
+    let mut v = object! {"not_kept": look::messages(&lost), "signatures_removed": signed.then_some(true)};
+    if let (Json::Object(v), Json::Object(said)) = (&mut v, said) {
+        v.extend(said);
+    }
+    Ok(v)
+}
+fn edited(ask: &Json, tool: &str, file: &Path, dir: &Path) -> Result<Json, String> {
+    // Saving one of these over itself would lose what is not understood of it.
+    if named(ask, "output") == named(ask, "name") && crate::formats::read_only(file) {
+        return Err("A document of this kind is not changed where it is. Give output, with the name of a new DOCX, XLSX or PPTX.".into());
+    }
+    let pictures = ask.get("pictures").list().unwrap_or_default().iter().filter_map(|p| Some((p.get("path").str()?.to_string(), dir.join("pictures").join(named(p, "name")?)))).collect();
+    let mut o = Open::new(file, pictures)?;
+    if o.is_signed() && named(ask, "output") == named(ask, "name") {
+        return Err("The document has digital signatures, and they would be lost if it is changed. Give output to leave the result in a new file, without them.".into());
+    }
+    let out = PathBuf::from(named(ask, "output").ok_or("no output")?);
+    let said = in_english(|| super::edit::run(&mut o, tool, ask.get("arguments"), &out))?;
+    saved(&mut o, ask, dir, said)
+}
+/// A new document of that kind.
+fn made(ask: &Json, kind: &str, dir: &Path) -> Result<Json, String> {
+    let text = ask.get("arguments").get("text").str();
+    let mut o = match text {
+        Some(t) if kind == "text" => {
+            let (b, _) = document::plain::to_docx(t.as_bytes(), document::plain::Format::Markdown)?;
+            let p = dir.join("in").join("new document.docx");
+            std::fs::write(&p, b).map_err(|e| e.kind().to_string())?;
+            Open::new(&p, vec![])?
+        }
+        _ => Open::blank(kind)?,
+    };
+    in_english(|| super::edit::begin(&mut o, text.unwrap_or_default()))?;
+    saved(&mut o, ask, dir, object! {})
+}
 /// An error of the program, for a model.
 fn told(e: String) -> String {
     #[cfg(unix)]
@@ -163,6 +221,12 @@ fn told(e: String) -> String {
         Some((_, false)) => return LOCKED.into(),
         Some((_, true)) => return WRONG.into(),
         None => {}
+    }
+    // Said by a document that was going to be opened in the window.
+    for (said, told) in [(crate::encrypted::NEEDS_TEXT, LOCKED), (crate::encrypted::WRONG_TEXT, WRONG)] {
+        if e == said || e == crate::lang::tr(said) {
+            return told.into();
+        }
     }
     let e = crate::formats::foreign(&e).unwrap_or(e);
     crate::lang::sentence(&e)

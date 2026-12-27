@@ -5,6 +5,8 @@
 //! What somebody asks for is of anybody, and what a document has inside too. So the server only reads
 //! messages (`json`), reaches files of the folders given and no others (`folders`), and leaves the documents
 //! to a process that has a copy and nothing else (`job`, and `worker` on its side, which reads with `look`).
+mod actions;
+mod edit;
 mod folders;
 mod job;
 mod json;
@@ -113,6 +115,8 @@ pub struct Server {
     flights: Mutex<HashMap<String, Flight>>,
     busy: Mutex<usize>,
     free: Condvar,
+    /// The revision with which each document was left here, to know if there is something of others to keep.
+    ours: Mutex<HashMap<String, String>>,
     /// Files that are being put in their place: they are not left halfway.
     writing: AtomicUsize,
     /// The documents are opened in this process: for the fuzzer, which cannot start itself as the program.
@@ -333,6 +337,9 @@ impl Server {
             }
             return Ok(Given { said: v, picture: None });
         }
+        if c.tool.edits.is_some() || c.tool.name == "create_document" {
+            return self.change(c);
+        }
         let path = a.get("path").str().unwrap_or_default();
         let output = a.get("output").str();
         if let Some(o) = output {
@@ -346,35 +353,31 @@ impl Server {
         let revision = encryption::fingerprint(&d.bytes);
         drop(d.bytes);
         let made = output.and_then(|o| Path::new(o).file_name()).map_or("page.png".into(), |n| n.to_string_lossy().into_owned());
-        // The one of the user, whose dates and numbers a CSV has, and not that of the language of the messages.
-        let locale = crate::regional::decide(&crate::settings::current()).conventions().code;
-        let ask = object! {"tool": c.tool.name, "folder": private.path().to_string_lossy().into_owned(), "name": d.name.as_str(), "output": made.as_str(), "locale": locale, "arguments": a.clone()};
+        let ask = object! {"tool": c.tool.name, "folder": private.path().to_string_lossy().into_owned(), "name": d.name.as_str(), "output": made.as_str(), "locale": locale(), "arguments": a.clone()};
         #[cfg(feature = "typing")]
         if self.here {
             return worker::done(&ask, private.path()).map(|v| Given { said: v, picture: None }).map_err(Fail::Document);
         }
         let v = job::run(&ask, private.path(), Duration::from_secs(seconds(c.tool)), (&c.flight.stop, &c.rx))?;
-        // What the process leaves is not trusted either: it is a file of its folder, or it is nothing.
-        let left = |good| Folders::new(&[private.path().join("out")], false).0.read(&made, good).map_err(|e| if e == No::Large { Fail::Said(worker::TOO_LARGE.into()) } else { Fail::Broken });
         let mut said = object! {"notice": NOTICE, "path": d.path, "revision": revision, "modified": d.modified.map(date)};
         let mut picture = None;
         let Json::Object(o) = &mut said else { return Err(Fail::Broken) };
         match c.tool.name {
             "view" => {
-                picture = Some(left(|_| true)?.bytes).filter(|b| b.starts_with(b"\x89PNG"));
+                picture = Some(left(&private, &made)?).filter(|b| b.starts_with(b"\x89PNG"));
                 if picture.is_none() {
                     return Err(Fail::Broken);
                 }
             }
             "convert" => {
-                let new = left(|_| true)?;
+                let new = left(&private, &made)?;
                 let _writing = Writing::new(&self.writing);
                 if c.flight.off.load(SeqCst) {
                     return Err(Fail::Stopped);
                 }
-                let at = self.folders.create(output.unwrap_or_default(), writable, &new.bytes).map_err(no("output"))?;
+                let at = self.folders.create(output.unwrap_or_default(), writable, &new).map_err(no("output"))?;
                 o.push(("written".into(), at.into()));
-                o.push(("bytes".into(), new.bytes.len().into()));
+                o.push(("bytes".into(), new.len().into()));
             }
             _ => {}
         }
@@ -382,6 +385,121 @@ impl Server {
             o.extend(v);
         }
         Ok(Given { said, picture })
+    }
+}
+/// Documents that are changed where they are: those that are saved as they are read.
+fn own(n: &str) -> bool {
+    writable(n) && !["pdf", "epub", "png", "jpg", "jpeg", "svg", "odg"].contains(&&*ending(n)) || ["docm", "dotx", "dotm", "ott", "xlsm", "xltx", "xltm", "ots", "pptm", "potx", "potm", "ppsx", "ppsm", "otp"].contains(&&*ending(n))
+}
+fn picture(n: &str) -> bool {
+    crate::ui::IMAGE_EXTENSIONS.contains(&&*ending(n))
+}
+/// The one of the user, whose dates and numbers a CSV has, and not that of the language of the messages.
+fn locale() -> &'static str {
+    crate::regional::decide(&crate::settings::current()).conventions().code
+}
+const NO_ROOM: &str = "There is no room for a temporary copy of the document.";
+const CHANGED: &str = "The document is not the one that was read: somebody has changed it since then, or the revision is of another one. Nothing has been changed. Read it again and use the new revision.";
+/// Pictures in a call, and what all of them take.
+const PICTURES: usize = 50;
+const PICTURES_BYTES: usize = 100 << 20;
+/// What a process leaves is not trusted either: it is a file of its folder, or it is nothing.
+fn left(private: &Private, made: &str) -> Result<Vec<u8>, Fail> {
+    let r = Folders::new(&[private.path().join("out")], false).0.read(made, |_| true);
+    r.map(|d| d.bytes).map_err(|e| if e == No::Large { Fail::Said(worker::TOO_LARGE.into()) } else { Fail::Broken })
+}
+
+impl Server {
+    /// Creates or changes a document. The process that has the copy makes the new one, whole, and here it is put
+    /// in its place, if what is there is still what was read.
+    fn change(&self, c: &Call) -> Result<Given, Fail> {
+        let a = &c.arguments;
+        let said = |s: &str| Fail::Said(s.into());
+        let no = |what: &'static str| move |e: No| Fail::Said(refused(&e, what));
+        let (output, creates) = (a.get("output").str(), c.tool.edits.is_none());
+        if let Some(o) = output {
+            self.folders.vacant(o, |n| writable(n) && own(n)).map_err(|e| if e == No::Name { said("The output must be one of the kinds of document that create_document says, and must not be hidden.") } else { no("output")(e) })?;
+        }
+        let source = if creates { a.get("template").str() } else { a.get("path").str() };
+        if creates && source.is_some() && !a.get("text").is_null() {
+            return Err(said("Give text or template, not both."));
+        }
+        let d = source.map(|p| self.folders.read(p, readable).map_err(no("document"))).transpose()?;
+        let revision = d.as_ref().map(|d| encryption::fingerprint(&d.bytes));
+        let here = d.as_ref().filter(|_| output.is_none());
+        if !creates && revision.as_deref() != a.get("revision").str() {
+            return Err(said(CHANGED));
+        }
+        if let Some(d) = here {
+            if !own(&d.name) {
+                return Err(said("A document of this kind is not changed where it is. Give output, with the name of a new DOCX, XLSX or PPTX."));
+            }
+            // Who has it is a name of a person, and it is not needed.
+            if crate::file_lock::holder(Path::new(&d.path)).is_some() {
+                return Err(said("The document is open in another program, and what is changed in both would be lost in one. Ask the user to close it there, or give output to leave the result in a new file."));
+            }
+        }
+        let private = Private::new().map_err(|_| said(NO_ROOM))?;
+        let at = private.path();
+        ["in", "out", "pictures"].iter().try_for_each(|n| std::fs::create_dir(at.join(n))).map_err(|_| said(NO_ROOM))?;
+        if let Some(d) = &d {
+            std::fs::write(at.join("in").join(&d.name), &d.bytes).map_err(|_| said(NO_ROOM))?;
+        }
+        let mut pictures: Vec<Json> = vec![];
+        let mut all = 0;
+        for p in a.get("edits").list().unwrap_or_default().iter().filter_map(|e| e.get("image").str()) {
+            if pictures.iter().any(|x| x.get("path").str() == Some(p)) {
+                continue;
+            }
+            let b = self.folders.read(p, picture).map_err(|e| if e == No::Name { said("The picture must be a PNG, JPG, GIF, BMP, WebP, TIFF or SVG, and must not be hidden.") } else { no("picture")(e) })?;
+            all += b.bytes.len();
+            if pictures.len() >= PICTURES || all > PICTURES_BYTES {
+                return Err(said("There are too many pictures in this call, or they are too large. Put them in several calls."));
+            }
+            let name = format!("{}.{}", pictures.len(), ending(&b.name));
+            std::fs::write(at.join("pictures").join(&name), &b.bytes).map_err(|_| said(NO_ROOM))?;
+            pictures.push(object! {"path": p, "name": name});
+        }
+        let made = match output {
+            Some(o) => Path::new(o).file_name().map(|n| n.to_string_lossy().into_owned()).ok_or(Fail::Broken)?,
+            None => here.map(|d| d.name.clone()).ok_or(Fail::Broken)?,
+        };
+        let kind = (creates && d.is_none()).then(|| match &*ending(&made) {
+            "xlsx" | "ods" | "csv" | "tsv" => "workbook",
+            "pptx" | "odp" => "slides",
+            _ => "text",
+        });
+        let tool = if creates { "convert" } else { c.tool.name };
+        let ask = object! {"tool": tool, "make": kind, "folder": at.to_string_lossy().into_owned(), "name": d.as_ref().map(|d| d.name.as_str()), "output": made.as_str(), "pictures": pictures, "locale": locale(), "arguments": a.clone()};
+        drop(d);
+        #[cfg(feature = "typing")]
+        if self.here {
+            return worker::done(&ask, at).map(|v| Given { said: v, picture: None }).map_err(Fail::Document);
+        }
+        let v = job::run(&ask, at, Duration::from_secs(seconds(c.tool)), (&c.flight.stop, &c.rx))?;
+        let new = left(&private, &made)?;
+        let _writing = Writing::new(&self.writing);
+        if c.flight.off.load(SeqCst) {
+            return Err(Fail::Stopped);
+        }
+        let now = encryption::fingerprint(&new);
+        let (path, backup) = match output {
+            Some(o) => (self.folders.create(o, own, &new).map_err(no("output"))?, None),
+            None => {
+                let path = source.unwrap_or_default();
+                // What there was before the first change is kept, and not what an agent has done.
+                let known = held(&self.ours).values().any(|r| Some(r) == revision.as_ref());
+                let same = |b: &[u8]| Some(encryption::fingerprint(b)) == revision;
+                self.folders.replace(path, own, &same, &new, crate::settings::backup() && !known).map_err(no("document"))?
+            }
+        };
+        held(&self.ours).insert(path.clone(), now.clone());
+        let mut said = object! {"notice": NOTICE, "written": path, "revision": now, "bytes": new.len(), "backup": backup};
+        if let (Json::Object(o), Json::Object(v)) = (&mut said, v) {
+            o.extend(v);
+            o.retain(|x| !x.1.is_null());
+        }
+        Ok(Given { said, picture: None })
     }
 }
 struct Writing<'a>(&'a AtomicUsize);
@@ -427,6 +545,8 @@ fn refused(e: &No, what: &str) -> String {
         (No::Name, "output") => "That name cannot be used for the output: it must not be hidden, and its extension must be one of those that convert says.".into(),
         (No::Name, _) => "That name cannot be used: it is hidden, or it is not a kind of document that RustyOffice opens.".into(),
         (No::Large, _) => format!("The {what} is larger than {} MB.", folders::LARGEST >> 20),
+        (No::Changed, _) => CHANGED.into(),
+        (No::Locked, _) => "The file is read-only: nothing has been changed. Give output to leave the result in a new file, or ask the user.".into(),
         (No::ReadOnly, _) => "The user has only allowed reading (--read-only): nothing can be written.".into(),
         (No::System(e), _) => format!("The {what} cannot be used: {e}."),
     }
@@ -523,10 +643,16 @@ pub fn main(a: &[OsString]) -> ! {
     std::process::exit(0)
 }
 
+/// For the fuzzer, which has to say it to change something.
+#[cfg(feature = "typing")]
+pub fn revision(b: &[u8]) -> String {
+    encryption::fingerprint(b)
+}
 /// For the fuzzer: attends to some lines, with the documents of a folder. Whether any of them was understood.
 #[cfg(feature = "typing")]
 pub fn attend(folder: &Path, lines: &[u8]) -> bool {
-    let (mut s, _) = Server::new(&[folder.into()], true);
+    // It could write, but it does not get to: the documents are not put in their place here.
+    let (mut s, _) = Server::new(&[folder.into()], false);
     s.here = true;
     let mut good = false;
     for l in lines.split(|b| *b == b'\n').take(20) {

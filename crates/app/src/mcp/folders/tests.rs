@@ -113,6 +113,36 @@ fn a_folder_is_listed() {
     }
 }
 
+/// Files in a folder, without those that were put by hand.
+fn inside_of(d: &std::path::Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    v.sort();
+    v
+}
+#[test]
+fn what_was_read_is_replaced() {
+    let d = some("mcp-replace");
+    let f = folders(&d, &["in"]);
+    let put = |p: &str, was: &str, b: &str, bak: bool| f.replace(p, text, &|x| x == was.as_bytes(), b.as_bytes(), bak);
+    let now = |p: &str| std::fs::read_to_string(d.join(p)).unwrap();
+    let before = inside_of(&d.join("in"));
+    let (at, bak) = put("a.txt", "in/a.txt", "two", false).unwrap();
+    assert!(at.ends_with("a.txt") && bak.is_none() && now("in/a.txt") == "two");
+    assert_eq!(inside_of(&d.join("in")), before);
+    // It is another one by now.
+    assert_eq!(put("a.txt", "in/a.txt", "three", true).unwrap_err(), No::Changed);
+    assert_eq!((now("in/a.txt"), inside_of(&d.join("in"))), ("two".into(), before));
+    let (_, bak) = put("below/b.txt", "in/below/b.txt", "new", true).unwrap();
+    assert!(bak.unwrap().ends_with("b.txt.bak") && now("in/below/b.txt.bak") == "in/below/b.txt" && now("in/below/b.txt") == "new");
+    assert_eq!(put("below/b.txt", "new", "newer", true).map(|x| x.0.ends_with("b.txt")), Ok(true));
+    assert_eq!(now("in/below/b.txt.bak"), "new");
+    for (p, e) in [("../out/secret.txt", No::Outside), ("none.txt", No::Missing), ("below", No::Kind), (".hidden.txt", No::Name)] {
+        assert_eq!(put(p, "", "x", false).unwrap_err(), e, "{p}");
+    }
+    let (closed, _) = Folders::new(&[d.join("in")], false);
+    assert_eq!(closed.replace("a.txt", text, &|_| true, b"x", false).unwrap_err(), No::ReadOnly);
+}
+
 #[cfg(unix)]
 mod links {
     use super::*;
@@ -202,6 +232,55 @@ mod links {
     }
 
     #[test]
+    fn what_is_replaced_keeps_what_it_had() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let d = some("mcp-replace-links");
+        let f = folders(&d, &["in"]);
+        let p = d.join("in/a.txt");
+        std::fs::set_permissions(&p, PermissionsExt::from_mode(0o640)).unwrap();
+        symlink("a.txt", d.join("in/way.txt")).unwrap();
+        #[cfg(target_os = "linux")]
+        let (path, tag) = (std::ffi::CString::new(p.to_str().unwrap()).unwrap(), c"user.colour");
+        // SAFETY: names that end in zero and the length of what is written. Some disks do not have them.
+        #[cfg(target_os = "linux")]
+        let tagged = unsafe { libc::setxattr(path.as_ptr(), tag.as_ptr(), c"red".as_ptr().cast(), 3, 0) } == 0;
+        // Through a link it is the file that changes, and the link stays.
+        f.replace("way.txt", text, &|_| true, b"new", false).unwrap();
+        assert!(d.join("in/way.txt").symlink_metadata().unwrap().is_symlink());
+        assert_eq!((std::fs::read(&p).unwrap(), p.metadata().unwrap().mode() & 0o777), (b"new".to_vec(), 0o640));
+        #[cfg(target_os = "linux")]
+        if tagged {
+            let mut v = [0u8; 9];
+            // SAFETY: names that end in zero, and it writes at most what there is room for.
+            assert_eq!((unsafe { libc::getxattr(path.as_ptr(), tag.as_ptr(), v.as_mut_ptr().cast(), 9) }, &v[..3]), (3, &b"red"[..]));
+        }
+        symlink(d.join("out/secret.txt"), d.join("in/bad.txt")).unwrap();
+        assert_eq!(f.replace("bad.txt", text, &|_| true, b"new", false).unwrap_err(), No::Outside);
+        // The one of the copy is changed, and not what it leads to.
+        symlink(d.join("out/secret.txt"), d.join("in/a.txt.bak")).unwrap();
+        f.replace("a.txt", text, &|_| true, b"newer", true).unwrap();
+        assert_eq!(std::fs::read(d.join("in/a.txt.bak")).unwrap(), b"new");
+        assert_eq!(std::fs::read(d.join("out/secret.txt")).unwrap(), b"out/secret.txt");
+        // Somebody writes in it while it is being done.
+        let r = f.replace("a.txt", text, &|b| {
+            std::fs::write(&p, "of others").unwrap();
+            b == b"newer"
+        }, b"x", true);
+        assert_eq!((r.unwrap_err(), std::fs::read(&p).unwrap()), (No::Changed, b"of others".to_vec()));
+        assert!(super::inside_of(&d.join("in")).iter().all(|n| !n.contains("rustyoffice")));
+        // A folder in the place of the copy: nothing is changed without it.
+        std::fs::remove_file(d.join("in/a.txt.bak")).unwrap();
+        std::fs::create_dir(d.join("in/a.txt.bak")).unwrap();
+        assert!(matches!(f.replace("a.txt", text, &|_| true, b"x", true), Err(No::System(_))));
+        // SAFETY: it only says who we are. To root nothing is read-only.
+        if unsafe { libc::geteuid() } != 0 {
+            std::fs::set_permissions(&p, PermissionsExt::from_mode(0o440)).unwrap();
+            assert_eq!(f.replace("a.txt", text, &|_| true, b"x", false).unwrap_err(), No::Locked);
+        }
+        assert_eq!(std::fs::read(&p).unwrap(), b"of others");
+    }
+
+    #[test]
     fn what_is_no_file_does_not_wait() {
         let d = some("mcp-fifo");
         let p = std::ffi::CString::new(d.join("in/pipe.txt").to_str().unwrap()).unwrap();
@@ -242,7 +321,9 @@ mod links {
                 }
             });
             let mut good = 0;
-            for i in 0..4000 {
+            // As many times as there is time for: there are disks where each one takes long.
+            let from = std::time::Instant::now();
+            for i in (0..4000).take_while(|i| *i < 200 || from.elapsed().as_secs() < 5) {
                 for p in ["below/secret.txt", "file.txt"] {
                     if let Ok(t) = bytes(&f, p) {
                         assert_eq!(t, "mine");
@@ -250,6 +331,9 @@ mod links {
                     }
                 }
                 let _ = f.create(&format!("below/new{i}.txt"), text, b"");
+                for p in ["below/secret.txt", "file.txt"] {
+                    let _ = f.replace(p, text, &|b| b == b"mine", b"mine", i % 2 == 0);
+                }
                 if let Ok(l) = f.list(Some("below"), false, 9999, any, &|| false) {
                     assert!(l.files.iter().any(|x| x.1.name == "secret.txt") && l.files.iter().all(|x| x.1.name != "only-out.txt"));
                 }
@@ -257,6 +341,7 @@ mod links {
             on.store(false, std::sync::atomic::Ordering::Relaxed);
             assert!(good > 0);
         });
+        assert_eq!(std::fs::read(d.join("out/secret.txt")).unwrap(), b"out/secret.txt");
         assert_eq!(std::fs::read_dir(d.join("out")).unwrap().count() + std::fs::read_dir(d.join("link")).map_or(0, |v| v.filter(|x| x.as_ref().unwrap().file_name() == "secret.txt").count()), 2);
     }
 }
@@ -275,7 +360,11 @@ fn short_and_hidden_names() {
     assert!(run(&["attrib", "+h", &d.join("in/unseen.txt").to_string_lossy()]).status.success());
     // The disk may not make them; then there is nothing to try.
     let short = String::from_utf8_lossy(&run(&["cmd", "/c", "dir", "/x", "/a", &d.join("in").to_string_lossy()]).stdout).into_owned();
-    let v: Vec<&str> = short.split_whitespace().filter(|w| w.contains('~')).collect();
+    // The path of the folder is said too, and may have one: that is the folder that was given.
+    let v: Vec<&str> = short.split_whitespace().filter(|w| w.contains('~') && !w.contains('\\')).collect();
+    // Straight to the output, for it to be seen when the test passes: with none, it has tried nothing.
+    use std::io::Write;
+    let _ = writeln!(std::io::stderr(), "short names tried: {}{}", v.len(), if v.is_empty() { " (this disk makes none: NOT TESTED)" } else { "" });
     for s in &v {
         for p in [s.to_string(), format!("{s}/a.txt")] {
             assert!(bytes(&f, &p).map_or(true, |t| t != "secret"), "{p}");

@@ -39,6 +39,10 @@ pub enum No {
     Name,
     Large,
     ReadOnly,
+    /// It is not what was read.
+    Changed,
+    /// The file itself does not let it be changed.
+    Locked,
     System(String),
 }
 impl From<std::io::Error> for No {
@@ -240,6 +244,18 @@ impl Folders {
         let (r, n) = self.new_one(path, good)?;
         let n = r.dir.create(&r.real, &n, bytes)?;
         Ok(shown(&r.real, &n))
+    }
+    /// Puts these bytes in the place of a document that is there, if it is still the one that `same` knows. With
+    /// `backup`, what there was stays beside it with `.bak`. Its path, and that of the backup.
+    pub fn replace(&self, path: &str, good: fn(&str) -> bool, same: &dyn Fn(&[u8]) -> bool, bytes: &[u8], backup: bool) -> Result<(String, Option<String>), No> {
+        if !self.writes {
+            return Err(No::ReadOnly);
+        }
+        let (r, _) = self.only(path, |r, n| r.dir.read(&r.real, n))?;
+        let n = self.places(path)?.into_iter().find(|x| std::ptr::eq(x.0, r)).ok_or(No::Missing)?.1;
+        let (n, kept) = r.dir.replace(&r.real, &n, good, same, bytes, backup)?;
+        let beside = kept.map(|k| shown(&r.real, &[&n[..n.len() - 1], &[k]].concat()));
+        Ok((shown(&r.real, &n), beside))
     }
     /// The documents of a folder, or of all of them if none is said. It stops when it is `enough`.
     pub fn list(&self, path: Option<&str>, below: bool, most: usize, good: fn(&str) -> bool, enough: &dyn Fn() -> bool) -> Result<Listed, No> {

@@ -49,7 +49,13 @@ impl Json {
     pub fn bool(&self) -> Option<bool> {
         if let Json::Bool(b) = self { Some(*b) } else { None }
     }
-    #[cfg(test)]
+    pub fn num(&self) -> Option<f64> {
+        match self {
+            Json::Int(n) => Some(*n as f64),
+            Json::Num(n) => Some(*n),
+            _ => None,
+        }
+    }
     pub fn list(&self) -> Option<&[Json]> {
         if let Json::List(v) = self { Some(v) } else { None }
     }

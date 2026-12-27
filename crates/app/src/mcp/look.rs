@@ -84,7 +84,7 @@ impl Doc {
                 let n = e.num();
                 let slides: Vec<Json> = (0..n.min(1000)).map(|i| brief(object! {"slide": i + 1, "title": Some(e.title(i)).filter(|t| !t.is_empty()), "hidden": e.hidden(i)})).collect();
                 let size = e.draw(0, f).ok().map(|(p, _)| vec![Json::from(p.width as f64), Json::from(p.height as f64)]);
-                object! {"kind": "slides", "slides": n, "size_in_points": size, "each": slides}
+                object! {"kind": "slides", "slides": n, "size_in_points": size, "layouts": e.layouts().into_iter().take(MOST).map(Json::from).collect::<Vec<_>>(), "each": slides}
             }
         };
         if let (Json::Object(v), false) = (&mut v, self.warnings.is_empty()) {
@@ -469,11 +469,13 @@ fn slide(e: &mut presentation::edit::Editor, i: usize, f: &mut Fonts) -> Json {
             let t = lines(e, c.text.body).join("\n");
             rows[c.row].push(t.into());
         }
+        // A name that is only what it says is not worth saying twice.
+        let plain = if rows.is_empty() { text.join("\n") } else { rows.iter().flatten().filter_map(|c| c.str()).collect::<Vec<_>>().join("\n") };
         let text: Vec<Json> = if text.iter().all(|t| t.is_empty()) { vec![] } else { text.into_iter().map(Json::from).collect() };
         v.push(brief(object! {
             "id": s.id,
             "name": label.as_ref().map(|l| cut(&l.0, SHORT)).filter(|l| !l.is_empty()),
-            "alt": label.map(|l| cut(&l.1, 1000)).filter(|l| !l.is_empty()),
+            "alt": label.map(|l| cut(&l.1, 1000)).filter(|l| !l.is_empty() && *l != plain),
             "placeholder": s.placeholder,
             "box": s.bbox.iter().map(|x| Json::from((*x as f64 * 10.).round() / 10.)).collect::<Vec<_>>(),
             "text": text,

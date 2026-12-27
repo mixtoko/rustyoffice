@@ -19,16 +19,27 @@ pub fn seeds() -> Vec<Vec<u8>> {
         call("search", r#"{"path":"a.pptx","text":"e"}"#),
     ];
     v.extend(["a.md", "a.csv", "a.pptx", "../a.md"].map(|f| call("inspect", &format!("{{\"path\":\"{f}\"}}"))));
+    let edit = |tool: &str, name: &str, edits: &str| call(tool, &format!(r#"{{"path":"{name}","revision":"{}","edits":[{edits}]}}"#, documents().iter().find(|d| d.0 == name).map_or(String::new(), |d| rustyoffice::mcp::revision(&d.1))));
+    let text = r##"{"action":"insert_text","text":"# A\n\n- b\n","after":"p3"},{"action":"insert_table","rows":[["a","b"],[1,null]]},{"action":"insert_contents"},{"action":"set_text","id":"p3","text":"x"},{"action":"replace_text","find":"o","replace":"0"}"##;
+    let more = r##"{"action":"delete_paragraphs","id":"p3"},{"action":"format_text","id":"p8","bold":true,"color":"#C00000"},{"action":"format_paragraphs","id":"p8","style":"Heading 1","list":"bullets"},{"action":"insert_chart","kind":"pie","data":[["","a"],["b",1]]},{"action":"add_comment","id":"p8","text":"c"},{"action":"set_footer","left":"{page}"}"##;
+    let cells = r##"{"action":"set_cells","cell":"C1","rows":[["=A1*2",1,"2026-01-01"]]},{"action":"fill","range":"C1:C5"},{"action":"sort","range":"A1:C2","by":[{"column":"B"}]},{"action":"insert_rows","at":1},{"action":"add_sheet","name":"x"},{"action":"delete_columns","column":"A"},{"action":"merge_cells","range":"A1:B2"}"##;
+    let slides = r##"{"action":"add_slide","title":"t","text":"a\n  b"},{"action":"insert_table","slide":1,"rows":[["a"]]},{"action":"insert_text_box","slide":1,"text":"x","box":[0,0,100,50]},{"action":"duplicate_slide","slide":1},{"action":"move_slide","slide":1,"to":2},{"action":"delete_slide","slide":1}"##;
+    v.extend([edit("edit_text", "a.md", text), edit("edit_text", "a.docx", more), edit("edit_cells", "a.csv", cells), edit("edit_slides", "a.pptx", slides)]);
+    v.push(call("create_document", r##"{"output":"new.pptx","text":"# A\n- b\nNotes: c\n# D"}"##));
+    v.push(call("create_document", r#"{"output":"new.xlsx","text":"a,=1+1\n\"b\"\"\",3"}"#));
     v.into_iter().map(String::into_bytes).collect()
+}
+
+/// Those of the folder, always the same, for their revision goes in what is asked.
+fn documents() -> Vec<(&'static str, Vec<u8>)> {
+    let zip = |v: Vec<Vec<u8>>| v.into_iter().find(|b| b.starts_with(b"PK")).unwrap_or_default();
+    vec![("a.md", "# One\n\nTwo **words** ñ.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n- x\n- y\n".into()), ("a.csv", "a,b\n1,2.5\nx,\n".into()), ("a.pptx", zip(crate::seeds::slides())), ("a.docx", document::plain::to_docx(b"# One\n\nTwo\n", document::plain::Format::Markdown).map(|d| d.0).unwrap_or_default())]
 }
 
 pub fn run(b: &[u8], home: &Path) -> bool {
     let d = home.join("documents");
     if !d.exists() {
-        let made = std::fs::create_dir_all(d.join("below")).is_ok()
-            && std::fs::write(d.join("a.md"), "# One\n\nTwo **words** ñ.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n- x\n- y\n").is_ok()
-            && std::fs::write(d.join("a.csv"), "a,b\n1,2.5\nx,\n").is_ok()
-            && crate::seeds::slides().into_iter().find(|b| b.starts_with(b"PK")).is_some_and(|b| std::fs::write(d.join("a.pptx"), b).is_ok());
+        let made = std::fs::create_dir_all(d.join("below")).is_ok() && documents().iter().all(|(n, b)| std::fs::write(d.join(n), b).is_ok());
         assert!(made, "the documents of the folder");
     }
     rustyoffice::mcp::attend(&d, b)

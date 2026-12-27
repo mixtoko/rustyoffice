@@ -4,8 +4,9 @@ use super::{Entry, No, MAX_LINKS, MAX_NAMES};
 use std::collections::VecDeque;
 use std::ffi::{CStr, CString};
 use std::fs::File;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -77,7 +78,6 @@ fn passing() -> Result<CString, No> {
 }
 /// Takes away a name if what it has is still that file, and not something that somebody has put there.
 fn take_away(dir: &OwnedFd, name: &CStr, f: &File) {
-    use std::os::unix::fs::MetadataExt;
     if let (Ok(m), Ok(s)) = (f.metadata(), look_at(dir, name)) {
         if (m.dev(), m.ino()) == (s.st_dev as u64, s.st_ino as u64) {
             // SAFETY: a folder that is open and a name that ends in zero.
@@ -117,6 +117,22 @@ fn put(dir: &OwnedFd, from: &CStr, to: &CStr, f: &File) -> Result<(), No> {
     let r = -1;
     if r == 0 { Ok(()) } else { fails() }
 }
+/// Changes two files over, at once.
+fn swap(dir: &OwnedFd, a: &CStr, b: &CStr) -> bool {
+    let d = dir.as_raw_fd();
+    // SAFETY: a folder that is open and names that end in zero.
+    #[cfg(target_os = "linux")]
+    let r = unsafe { libc::syscall(libc::SYS_renameat2, d, a.as_ptr(), d, b.as_ptr(), libc::RENAME_EXCHANGE) };
+    // SAFETY: the same.
+    #[cfg(target_os = "macos")]
+    let r = unsafe { libc::renameatx_np(d, a.as_ptr(), d, b.as_ptr(), libc::RENAME_SWAP) };
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    let r = {
+        let _ = (d, a, b);
+        -1
+    };
+    r == 0
+}
 fn fill(f: &mut File, b: &[u8]) -> Result<(), No> {
     Ok(f.write_all(b).and_then(|()| f.sync_all())?)
 }
@@ -133,7 +149,6 @@ fn named(dir: &OwnedFd, name: &CStr, b: &[u8]) -> Result<(), No> {
 /// What the person or the system keep out of sight, besides what begins with a dot.
 #[cfg(target_os = "macos")]
 fn hidden(s: &libc::stat) -> bool {
-    use std::os::unix::fs::MetadataExt;
     const UF_HIDDEN: u32 = 0x8000;
     // Where the programs keep their things, also if the person has chosen to see it.
     let library = || crate::platform::home_dir().and_then(|h| std::fs::metadata(h.join("Library")).ok());
@@ -245,6 +260,102 @@ impl Root {
         }
         named(dir, &name, b)?;
         Ok(e.whole())
+    }
+    /// Puts `b` in the place of a file, whole or not at all, if what it has is still what `same` says. The one
+    /// that was there comes out of its place whole, and is looked at again: if somebody has written in it
+    /// meanwhile it goes back. The names of the file, and the one of the backup.
+    pub fn replace(&self, at: &Path, names: &[String], good: fn(&str) -> bool, same: &dyn Fn(&[u8]) -> bool, b: &[u8], backup: bool) -> Result<(Vec<String>, Option<String>), No> {
+        let e = self.walk(at, names, false)?;
+        let (dir, called) = (e.dir(), e.last.as_deref().ok_or(No::Kind)?);
+        if !good(called) {
+            return Err(No::Name);
+        }
+        let name = c(called)?;
+        let mut was: File = open_at(dir, &name, libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY | libc::O_CLOEXEC)?.into();
+        let before = was.metadata()?;
+        if !before.is_file() {
+            return Err(No::Kind);
+        }
+        // SAFETY: a folder that is open and a name that ends in zero. As the user that this runs as.
+        if unsafe { libc::faccessat(dir.as_raw_fd(), name.as_ptr(), libc::W_OK, libc::AT_EACCESS) } != 0 {
+            return Err(No::Locked);
+        }
+        let mut old = vec![];
+        std::io::Read::take(&mut was, super::LARGEST + 1).read_to_end(&mut old)?;
+        if !same(&old) {
+            return Err(No::Changed);
+        }
+        drop(old);
+        let bak = if backup { Some(ooxml::fits(called, ".bak")) } else { None };
+        if let Some(n) = &bak {
+            if look_at(dir, &*c(n)?).is_ok_and(|s| kind(&s) == libc::S_IFDIR) {
+                return Err(No::System("there is a folder where the backup copy goes".into()));
+            }
+        }
+        let tmp = passing()?;
+        let mut f = File::from(open_at(dir, &tmp, libc::O_RDWR | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC)?);
+        let mut ready = || -> Result<(), No> {
+            // Nobody else while it has no permissions of its own.
+            f.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
+            fill(&mut f, b)?;
+            ooxml::keep(Path::new(&format!("/proc/self/fd/{}", was.as_raw_fd())), &before, &f);
+            // The same file, as it was read. Its links may be more or less.
+            let same = |s: &libc::stat| (s.st_dev as u64, s.st_ino as u64, s.st_size as u64, s.st_mtime as i64, s.st_mtime_nsec as i64) == (before.dev(), before.ino(), before.len(), before.mtime(), before.mtime_nsec());
+            if !look_at(dir, &name).is_ok_and(|s| same(&s)) {
+                return Err(No::Changed);
+            }
+            if swap(dir, &tmp, &name) {
+                if look_at(dir, &tmp).is_ok_and(|s| same(&s)) {
+                    return Ok(());
+                }
+                // What came out goes back, and the new one comes to where it is taken away.
+                swap(dir, &tmp, &name);
+                return Err(No::Changed);
+            }
+            // There are disks that cannot do it at once. What there was gets another name first.
+            let aside = passing()?;
+            let d = dir.as_raw_fd();
+            // SAFETY: a folder that is open and names that end in zero.
+            unsafe {
+                if libc::renameat(d, name.as_ptr(), d, aside.as_ptr()) != 0 {
+                    return fails();
+                }
+                let r = if look_at(dir, &aside).is_ok_and(|s| same(&s)) { put(dir, &tmp, &name, &f) } else { Err(No::Changed) };
+                if r.is_err() {
+                    // Not over something that somebody has put there: then it stays with the other name.
+                    let _ = put(dir, &aside, &name, &was);
+                    return r;
+                }
+                // As if they had been swapped.
+                if libc::renameat(d, aside.as_ptr(), d, tmp.as_ptr()) != 0 {
+                    return fails();
+                }
+            }
+            Ok(())
+        };
+        if let Err(e) = ready() {
+            take_away(dir, &tmp, &f);
+            return Err(e);
+        }
+        // Now the one that was there is the one with the other name.
+        match &bak {
+            Some(n) => {
+                let to = c(n)?;
+                // SAFETY: a folder that is open and names that end in zero.
+                if unsafe { libc::renameat(dir.as_raw_fd(), tmp.as_ptr(), dir.as_raw_fd(), to.as_ptr()) } != 0 {
+                    let e = fails();
+                    // Without the copy that the user wants, nothing is changed.
+                    if swap(dir, &tmp, &name) {
+                        take_away(dir, &tmp, &f);
+                    }
+                    return e;
+                }
+            }
+            None => take_away(dir, &tmp, &was),
+        }
+        // SAFETY: a folder that is open. So that the names are also there after a power cut.
+        unsafe { libc::fsync(dir.as_raw_fd()) };
+        Ok((e.whole(), bak))
     }
     pub fn entries(&self, at: &Path, names: &[String]) -> Result<(Vec<Entry>, Vec<String>), No> {
         let e = self.walk(at, names, false)?;

@@ -237,6 +237,203 @@ fn it_converts() {
     assert_eq!(names(&d), ["docs", "home", "tmp"]);
 }
 
+/// The revision that an answer gives.
+fn revision(s: &str) -> String {
+    s.split(r#""revision":""#).nth(1).unwrap().split('"').next().unwrap().to_string()
+}
+/// The id of the paragraph, the cell or the shape with that text.
+fn id(s: &str, text: &str) -> String {
+    let s = s.split("structuredContent").nth(1).unwrap();
+    let end = s.find(&format!(r#""text":"{text}"#)).unwrap_or_else(|| panic!("{text}: {s}"));
+    s[..end].rsplit(r#""id":""#).next().unwrap().split('"').next().unwrap().to_string()
+}
+impl Client {
+    /// Changes a document as it is now, and gives what is said.
+    fn edit(&mut self, tool: &str, path: &str, more: &str, edits: &str) -> String {
+        let r = revision(&self.good("inspect", &format!(r#"{{"path":"{path}"}}"#)));
+        self.good(tool, &format!(r#"{{"path":"{path}","revision":"{r}"{more},"edits":{}}}"#, edits.replace('\n', " ")))
+    }
+}
+
+#[test]
+fn it_writes_texts() {
+    let d = place("mcp-text");
+    let mut c = Client::ready(&d, &[]);
+    let png = [&b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89\0\0\0\rIDATx\x9cc\xf8\xcf\xc0\xf0\x1f\0\x05\0\x01\xff\x89\x99=\x1d\0\0\0\0IEND\xaeB`\x82"[..]].concat();
+    std::fs::write(d.join("docs/dot.png"), png).unwrap();
+    for ext in ["docx", "odt", "rtf"] {
+        let p = format!("a.{ext}");
+        c.good("create_document", &format!(r##"{{"output":"{p}","text":"# Report\n\nThe first paragraph.\n\nOne to go away.\n\nThe last one.\n"}}"##));
+        let t = c.good("read_text", &format!(r#"{{"path":"{p}"}}"#));
+        let (first, second, last) = (id(&t, "The first"), id(&t, "One to"), id(&t, "The last"));
+        let edits = format!(
+            r##"[{{"action":"set_text","id":"{first}","text":"The very first paragraph."}},{{"action":"delete_paragraphs","id":"{second}"}},{{"action":"insert_text","after":"{first}","text":"A *new* one.\n\n- with\n- points"}},
+            {{"action":"insert_table","before":"{last}","rows":[["x"]]}},{{"action":"insert_table","after":"{last}","rows":[["Name","Euros"],["Ana",12.5],["Luis",null]]}},{{"action":"insert_image","before":"{last}","image":"dot.png","description":"a dot"}},
+            {{"action":"insert_chart","kind":"bar","title":"Sales","data":[["","2026"],["Q1",3],["Q2",4]]}},{{"action":"format_text","id":"{last}","find":"last","bold":true,"color":"#C00000"}},{{"action":"add_comment","id":"{last}","text":"Sure?"}},{{"action":"set_footer","center":"Page {{page}}"}}]"##
+        );
+        let s = c.edit("edit_text", &p, r#","author":"Robot""#, &edits);
+        has(&s, &[r#""edits_done":10"#, r#""tracked":true"#]);
+        let t = c.good("read_text", &format!(r#"{{"path":"{p}"}}"#));
+        has(&t, &["The very first paragraph.", "A new one.", "Ana", "12.5", "a dot", if ext == "rtf" { "[image" } else { "[chart" }, "Sure?", "tracked_changes"]);
+        // What was there is still there for who does not want the changes.
+        let copy = format!("copy-{ext}.docx");
+        c.good("convert", &format!(r#"{{"path":"{p}","output":"{copy}"}}"#));
+        let mut q = ooxml::Package::open(&d.join("docs").join(&copy)).unwrap();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+        has(&x, &["w:del ", "w:ins ", "w:delText", "Robot"]);
+        // The document of the user does not go on noting down changes by itself.
+        assert!(!String::from_utf8(q.part("word/settings.xml").unwrap().to_vec()).unwrap().contains("trackRevisions"), "{ext}");
+        // Without them, only if it is asked.
+        let s = c.edit("edit_text", &p, r#","track_changes":false"#, r#"[{"action":"replace_text","find":"Report","replace":"Study"}]"#);
+        has(&s, &[r#""tracked":false"#, r#""replaced":1"#]);
+        c.good("view", &format!(r#"{{"path":"{p}"}}"#));
+    }
+    // A table of contents, with the page of each heading.
+    c.good("create_document", r##"{"output":"long.docx","text":"# One\n\ntext\n\n# Two\n\ntext\n"}"##);
+    let t = c.good("read_text", r#"{"path":"long.docx"}"#);
+    c.edit("edit_text", "long.docx", r#","track_changes":false"#, &format!(r#"[{{"action":"insert_page_break","before":"{}"}},{{"action":"insert_contents","before":"{}"}}]"#, id(&t, "Two"), id(&t, "One")));
+    has(&c.good("read_text", r#"{"path":"long.docx"}"#), &[r"One\t1", r"Two\t2"]);
+    assert_eq!(c.end(), "");
+    assert_eq!(names(&d.join("tmp")), [""; 0]);
+    assert!(names(&d.join("docs")).iter().all(|n| !n.starts_with('.') && !n.contains(".bak")));
+}
+
+#[test]
+fn it_writes_workbooks() {
+    let d = place("mcp-cells");
+    // Numbers and dates are typed in English, whatever the person uses.
+    let docs = d.join("docs").to_string_lossy().into_owned();
+    let mut c = Client::start(&d, &["--folder", &docs], &[("RUSTYOFFICE_LOCALE", "es-ES")]);
+    c.greet();
+    for ext in ["xlsx", "ods"] {
+        let p = format!("a.{ext}");
+        c.good("create_document", &format!(r#"{{"output":"{p}","text":"Item,Euros\nRent,700.5\nFood,\"1,310\"\nTotal,=SUM(B2:B3)\n"}}"#));
+        has(&c.good("read_cells", &format!(r#"{{"path":"{p}"}}"#)), &[r#""cell":"B2","value":700.5"#, r#""cell":"B4","value":2010.5"#]);
+        let s = c.edit(
+            "edit_cells",
+            &p,
+            "",
+            r##"[{"action":"set_cells","cell":"A5","rows":[["Share","=B2/B4","=B2/0"],["Date","2026-03-31",true]]},{"action":"format_cells","range":"B5","number_format":"0.0%","bold":true,"fill":"#FFFF00","borders":"all"},{"action":"insert_chart","range":"A1:B3","kind":"pie","title":"Costs"},
+            {"action":"add_sheet","name":"People"},{"action":"set_cells","sheet":"People","cell":"A1","rows":[["Name","Age"],["Zoe",30],["Ana",25]]},{"action":"sort","sheet":"People","range":"A1:B3","by":[{"column":"B"}]},{"action":"create_table","sheet":"People","range":"A1:B3","name":"Friends"},
+            {"action":"size_columns","columns":"A:B"},{"action":"freeze","cell":"A2"},{"action":"define_name","name":"Total","refers_to":"People!$B$2:$B$3"},{"action":"insert_rows","sheet":"People","at":1}]"##,
+        );
+        has(&s, &[r#""edits_done":11"#, r##""cells_with_errors":[{"sheet":"##, r##""cell":"C5","shows":"#DIV/0!""##, r#""shows":"34.8%""#]);
+        has(&c.good("read_cells", &format!(r#"{{"path":"{p}","sheet":"People"}}"#)), &[r#""cell":"A3","value":"Ana""#, r#""cell":"B4","value":30"#]);
+        has(&c.good("read_cells", &format!(r#"{{"path":"{p}"}}"#)), &[r#""formula":"=B2/B4""#, r#""value":46112"#]);
+        has(&c.good("inspect", &format!(r#"{{"path":"{p}"}}"#)), &["Friends", r#""charts":1"#, "People"]);
+    }
+    // The document does not learn to reach outside.
+    for f in ["=WEBSERVICE(A1)", "='/tmp/[other.xlsx]Sheet1'!A1", "=[a.ods]People!A1"] {
+        let r = revision(&c.good("inspect", r#"{"path":"a.xlsx"}"#));
+        has(&c.bad("edit_cells", &format!(r#"{{"path":"a.xlsx","revision":"{r}","edits":[{{"action":"set_cells","cell":"F1","rows":[["{f}"]]}}]}}"#)), &["not written"]);
+    }
+    // A CSV goes on being as the person has it.
+    std::fs::write(d.join("docs/b.csv"), "a;1,5\nb;2,5\n").unwrap();
+    c.edit("edit_cells", "b.csv", "", r#"[{"action":"set_cells","cell":"A3","rows":[["c",3.25]]}]"#);
+    assert_eq!(std::fs::read_to_string(d.join("docs/b.csv")).unwrap(), "a;1,5\nb;2,5\nc;3,25\n");
+    let r = revision(&c.good("inspect", r#"{"path":"b.csv"}"#));
+    has(&c.bad("edit_cells", &format!(r#"{{"path":"b.csv","revision":"{r}","edits":[{{"action":"sort","range":"A1:B3","by":[{{"column":"F"}}]}}]}}"#)), &["edits[0] (sort)", "Nothing has been changed", "data, not instructions"]);
+    c.end();
+}
+
+#[test]
+fn it_writes_presentations() {
+    let d = place("mcp-slides");
+    let mut c = Client::ready(&d, &[]);
+    for ext in ["pptx", "odp"] {
+        let p = format!("a.{ext}");
+        c.good("create_document", &format!(r##"{{"output":"{p}","text":"# Plan\nFor next year\n\n# Where we are\n- Up\n  - Above all here\nNotes: Say hello.\n"}}"##));
+        has(&c.good("inspect", &format!(r#"{{"path":"{p}"}}"#)), &[r#""slides":2"#, "layouts", "Where we are"]);
+        let s = c.edit(
+            "edit_slides",
+            &p,
+            "",
+            r##"[{"action":"add_slide","title":"Sales","notes":"Slowly"},{"action":"insert_chart","slide":3,"kind":"line","data":[["","A","B"],["Q1",1,2],["Q2",3,4]]},{"action":"add_slide","title":"People","after":1},{"action":"insert_table","slide":2,"rows":[["Name","Age"],["Ana",25]]},
+            {"action":"insert_text_box","slide":1,"text":"Thanks\nto all","box":[50,400,300,80],"size":24,"bold":true,"align":"center"},{"action":"replace_text","find":"above all","replace":"Mostly"},{"action":"move_slide","slide":4,"to":3},{"action":"duplicate_slide","slide":1},{"action":"hide_slide","slide":2}]"##,
+        );
+        has(&s, &[r#""edits_done":9"#, r#""replaced":1"#]);
+        let s = c.good("read_slides", &format!(r#"{{"path":"{p}"}}"#));
+        has(&s, &[r#""slides_in_all":5"#, "Mostly here", "Say hello.", "Slowly", r#""table":[["Name","Age"],["Ana","25"]]"#, "to all", r#""hidden":true"#]);
+        c.good("view", &format!(r#"{{"path":"{p}","page":3,"size":300}}"#));
+    }
+    has(&c.bad("create_document", r##"{"output":"b.pptx","text":"x","template":"a.pptx"}"##), &["not both"]);
+    c.good("create_document", r#"{"output":"b.pptx","template":"a.pptx"}"#);
+    has(&c.good("inspect", r#"{"path":"b.pptx"}"#), &[r#""slides":5"#]);
+    c.end();
+}
+
+/// Nothing is written over what the agent has not read, nor halfway.
+#[test]
+fn what_others_have_changed_stays() {
+    let d = place("mcp-revision");
+    let mut c = Client::ready(&d, &[]);
+    c.good("create_document", r##"{"output":"a.docx","text":"One.\n\nTwo.\n"}"##);
+    let p = d.join("docs/a.docx");
+    let t = c.good("read_text", r#"{"path":"a.docx"}"#);
+    let (r, one) = (revision(&t), id(&t, "One."));
+    let first = std::fs::read(&p).unwrap();
+    // One of the orders is wrong: none is done.
+    let ask = |r: &str, more: &str, edits: &str| format!(r#"{{"path":"a.docx","revision":"{r}"{more},"edits":[{edits}]}}"#);
+    let change = format!(r#"{{"action":"set_text","id":"{one}","text":"1."}}"#);
+    has(&c.bad("edit_text", &ask(&r, "", &format!(r#"{change},{{"action":"set_text","id":"p99999","text":"x"}}"#))), &["edits[1] (set_text)", "p99999", "Nothing has been changed"]);
+    for (e, says) in [(r#"{"action":"fly"}"#, "edits[0].action must be one of"), (r#"{"action":"set_text","id":"p1"}"#, "needs"), (r#"{"action":"set_text","id":"p1","text":"x","find":"y"}"#, "does not take"), (r#"{"action":"set_text","id":1,"text":"x"}"#, "of type string")] {
+        has(&c.bad("edit_text", &ask(&r, "", e)), &[says]);
+    }
+    has(&c.bad("edit_cells", &ask(&r, "", r#"{"action":"clear_filter"}"#)), &["use edit_text"]);
+    assert_eq!(std::fs::read(&p).unwrap(), first);
+    // A signature says that nobody has changed it.
+    std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../signatures/tests/data/libreoffice-xmlsec1.odt"), d.join("docs/signed.odt")).unwrap();
+    let s = revision(&c.good("inspect", r#"{"path":"signed.odt"}"#));
+    let more = |o: &str| format!(r#"{{"path":"signed.odt","revision":"{s}"{o},"edits":[{{"action":"insert_text","text":"More."}}]}}"#);
+    has(&c.bad("edit_text", &more("")), &["digital signatures"]);
+    has(&c.good("edit_text", &more(r#","output":"unsigned.odt""#)), &[r#""signatures_removed":true"#]);
+    has(&c.good("read_text", r#"{"path":"unsigned.odt"}"#), &["More."]);
+    std::fs::remove_file(d.join("docs/signed.odt")).unwrap();
+    std::fs::remove_file(d.join("docs/unsigned.odt")).unwrap();
+    // To another file: this one is left as it is.
+    c.good("edit_text", &ask(&r, r#","output":"b.docx""#, &change));
+    assert_eq!(std::fs::read(&p).unwrap(), first);
+    has(&c.bad("edit_text", &ask(&r, r#","output":"b.docx""#, &change)), &["already exists"]);
+    has(&c.bad("edit_text", &ask(&r, r#","output":"b.pdf""#, &change)), &["kinds of document"]);
+    // Somebody else has saved it.
+    let theirs = std::fs::read(d.join("docs/b.docx")).unwrap();
+    std::fs::write(&p, &theirs).unwrap();
+    has(&c.bad("edit_text", &ask(&r, "", &change)), &["Read it again"]);
+    has(&c.bad("edit_text", &ask("", "", &change)), &["missing"]);
+    assert_eq!(std::fs::read(&p).unwrap(), theirs);
+    // It is open in another program.
+    let r = revision(&c.good("inspect", r#"{"path":"a.docx"}"#));
+    std::fs::write(d.join("docs/.~lock.a.docx#"), ",somebody,computer,27.12.2026 10:00,file:///home/somebody/.config/libreoffice/4;").unwrap();
+    let s = c.bad("edit_text", &ask(&r, "", &change));
+    assert!(s.contains("open in another program") && !s.contains("somebody"), "{s}");
+    std::fs::remove_file(d.join("docs/.~lock.a.docx#")).unwrap();
+    // What it cannot save as it was.
+    std::fs::write(d.join("docs/c.fods"), BOOK).unwrap();
+    let r = revision(&c.good("inspect", r#"{"path":"c.fods"}"#));
+    let e = format!(r#"{{"path":"c.fods","revision":"{r}","edits":[{{"action":"clear_filter"}}]"#);
+    has(&c.bad("edit_cells", &format!("{e}}}")), &["Give output"]);
+    c.end();
+    assert_eq!(names(&d.join("docs")), ["a.docx", "b.docx", "c.fods"]);
+    assert_eq!(names(&d.join("tmp")), [""; 0]);
+}
+
+/// With the preference, what there was before an agent touched it is kept, and not what it does later.
+#[test]
+fn the_first_one_is_kept() {
+    let d = place("mcp-backup");
+    std::fs::create_dir_all(d.join("home/rustyoffice")).unwrap();
+    std::fs::write(d.join("home/rustyoffice/ajustes"), "copia_al_guardar=si\n").unwrap();
+    std::fs::write(d.join("docs/a.md"), "One.\n").unwrap();
+    let mut c = Client::ready(&d, &[]);
+    for (from, to) in [("One", "Two"), ("Two", "Three")] {
+        let s = c.edit("edit_text", "a.md", "", &format!(r#"[{{"action":"replace_text","find":"{from}","replace":"{to}"}}]"#));
+        assert_eq!(s.contains("a.md.bak"), from == "One", "{s}");
+    }
+    c.end();
+    assert_eq!(std::fs::read_to_string(d.join("docs/a.md.bak")).unwrap(), "One.\n");
+    assert!(std::fs::read_to_string(d.join("docs/a.md")).unwrap().starts_with("Three."));
+}
+
 /// A date of a CSV is the one that the user would see, and it is told as any other.
 #[test]
 fn a_csv_is_read_as_the_user_does() {
@@ -258,10 +455,13 @@ fn only_reading_does_not_write() {
     let before = names(&d.join("docs"));
     let mut c = Client::ready(&d, &["--read-only"]);
     let l = c.ask("tools/list", "{}");
-    assert!(l.contains("inspect") && !l.contains("\"convert\""));
+    assert!(l.contains("inspect") && !l.contains("\"convert\"") && !l.contains("edit_") && !l.contains("create_"));
     has(&c.good("list_files", "{}"), &["\"can_write\":false"]);
     // Also if it is asked for without being told of it.
     has(&c.bad("convert", r#"{"path":"report.md","output":"x.pdf"}"#), &["only allowed reading"]);
+    has(&c.bad("create_document", r#"{"output":"x.docx"}"#), &["only allowed reading"]);
+    let r = revision(&c.good("inspect", r#"{"path":"report.md"}"#));
+    has(&c.bad("edit_text", &format!(r#"{{"path":"report.md","revision":"{r}","edits":[{{"action":"replace_text","find":"Report","replace":"x"}}]}}"#)), &["only allowed reading"]);
     has(&c.good("view", r#"{"path":"report.md"}"#), &["image/png"]);
     c.end();
     assert_eq!(names(&d.join("docs")), before);
@@ -349,6 +549,13 @@ fn passwords_only_go_through() {
     std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../encryption/tests/fixtures/standard_libreoffice.docx"), d.join("docs/locked.docx")).unwrap();
     has(&c.good("convert", r#"{"path":"locked.docx","password":"secret","output":"copy.docx"}"#), &[r#""copy_has_the_password":true"#]);
     has(&c.good("convert", r#"{"path":"locked.docx","password":"secret","output":"copy.pdf"}"#), &[r#""copy_has_the_password":false"#]);
+    // One that is changed goes on being closed, and is only changed by who knows the password.
+    let s = c.good("read_text", r#"{"path":"locked.docx","password":"secret"}"#);
+    let ask = |more: &str| format!(r#"{{"path":"locked.docx","revision":"{}"{more},"edits":[{{"action":"insert_text","text":"More."}}]}}"#, revision(&s));
+    has(&c.bad("edit_text", &ask("")), &["Ask the user"]);
+    c.good("edit_text", &ask(r#","password":"secret""#));
+    has(&c.bad("read_text", r#"{"path":"locked.docx"}"#), &["Ask the user"]);
+    has(&c.good("read_text", r#"{"path":"locked.docx","password":"secret"}"#), &["More."]);
     assert_eq!(c.end(), "");
     let mut left = vec![d.join("home"), d.join("tmp")];
     while let Some(p) = left.pop() {
@@ -527,18 +734,23 @@ fn what_is_too_large_is_said() {
     assert_eq!((names(&d.join("tmp")), d.join("docs/a.pdf").exists()), (vec![], false));
 }
 
-/// Whether the system of a Mac takes a limit of memory, which its manual does not say: it is told, and is right in both cases.
+/// Where the system does not limit what a process takes, the server does.
 #[test]
-#[cfg(target_os = "macos")]
-fn whether_a_mac_limits_memory() {
-    let run = |limit: &str| {
-        let s = format!("{limit}; /usr/bin/perl -e 'my $x = \"a\" x (1 << 30); print length $x'");
-        let o = Command::new("/bin/sh").args(["-c", &s]).output().unwrap();
-        format!("{:?} {} {}", o.status.code(), String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr).trim())
-    };
-    for l in ["true", "ulimit -d 524288", "ulimit -v 524288"] {
-        let _ = writeln!(std::io::stderr(), "whether_a_mac_limits_memory: {l}: {}", run(l));
-    }
+#[cfg(all(debug_assertions, any(target_os = "linux", target_os = "macos")))]
+fn what_takes_too_much_is_stopped() {
+    let d = place("mcp-memory");
+    long(&d);
+    let docs = d.join("docs").to_string_lossy().into_owned();
+    let mut c = Client::start(&d, &["--folder", &docs], &[("RUSTYOFFICE_MCP_MEMORY", "1000000")]);
+    c.greet();
+    let s = c.bad("convert", r#"{"path":"long.md","output":"long.pdf"}"#);
+    assert!(!s.contains("was stopped"), "{s}");
+    cleaned(&d);
+    c.end();
+    // With room for it, the same is done.
+    let mut c = Client::ready(&d, &[]);
+    c.good("inspect", r#"{"path":"long.md"}"#);
+    c.end();
 }
 
 /// Only where the program is compiled for its tests: nobody waits two minutes.

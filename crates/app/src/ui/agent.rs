@@ -36,3 +36,168 @@ pub fn picture_of(file: &Path, output: &Path, n: usize, sheet: Option<&str>, ran
     std::fs::write(output, b).map_err(|e| e.to_string())?;
     Ok((all, w, h))
 }
+
+use super::impress::placing::Fit;
+use super::pictures::Picture;
+
+/// A document that an agent changes, without a window: the editors that the window has, and its way of saving.
+pub(crate) struct Open {
+    app: App,
+    /// What the pictures that it may use are called here.
+    pictures: Vec<(String, PathBuf)>,
+    _events: std::sync::mpsc::Receiver<Event>,
+}
+/// A shape: its id, its text and the cells (row, column, text) if it is a table.
+pub(crate) type Shape = (u32, Option<u32>, Vec<(usize, usize, u32)>);
+
+impl Open {
+    pub fn new(file: &Path, pictures: Vec<(String, PathBuf)>) -> Result<Open, String> {
+        let (mut app, rx) = crate::opened(file)?;
+        crate::wait_signatures(&mut app, &rx);
+        let mut o = Open { app, pictures, _events: rx };
+        o.ready()?;
+        Ok(o)
+    }
+    /// A blank one: `workbook`, `slides` or `text`.
+    pub fn blank(kind: &str) -> Result<Open, String> {
+        crate::settings::keep_in_memory();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let tx = std::sync::Mutex::new(tx);
+        let mut app = App::fresh(Arc::new(move |e| drop(tx.lock().map(|t| t.send(e)))), false);
+        app.unseen = true;
+        match kind {
+            "workbook" => app.new_workbook(),
+            "slides" => app.new_presentation(),
+            _ => app.new_document(),
+        }
+        let mut o = Open { app, pictures: vec![], _events: rx };
+        o.ready()?;
+        Ok(o)
+    }
+    fn ready(&mut self) -> Result<(), String> {
+        self.app.check_lock()?;
+        if self.app.load_editing() { Ok(()) } else { Err(self.said()) }
+    }
+    /// Why the last thing was not done.
+    fn said(&mut self) -> String {
+        self.app.tabs.first_mut().and_then(|p| p.note.take()).unwrap_or_else(|| "This document cannot be edited.".into())
+    }
+    pub fn kind(&self) -> &'static str {
+        match self.app.tabs.first().map(|p| &p.view) {
+            Some(View::Sheet(_)) => "workbook",
+            Some(View::Slides(_)) => "slides",
+            _ => "text",
+        }
+    }
+    fn other(&self) -> String {
+        let (what, tool) = match self.kind() {
+            "workbook" => ("a workbook", "edit_cells"),
+            "slides" => ("a presentation", "edit_slides"),
+            _ => ("a text document", "edit_text"),
+        };
+        format!("This is {what}: use {tool}.")
+    }
+    pub fn text(&mut self) -> Result<&mut document::edit::Editor, String> {
+        let e = self.other();
+        match &mut self.app.tabs[0].view {
+            View::Word(v) => v.editor_mut().ok_or(e),
+            _ => Err(e),
+        }
+    }
+    pub fn workbook(&mut self) -> Result<(&mut spreadsheet::edit::Editor, &mut spreadsheet::Workbook), String> {
+        let e = self.other();
+        let p = &mut self.app.tabs[0];
+        match (&mut p.view, &mut p.editor) {
+            (View::Sheet(v), Some(x)) => Ok((x, &mut v.workbook)),
+            _ => Err(e),
+        }
+    }
+    pub fn presentation(&mut self) -> Result<&mut presentation::edit::Editor, String> {
+        let e = self.other();
+        match &mut self.app.tabs[0].view {
+            View::Slides(v) if !v.is_drawing() => v.editor.as_mut().ok_or(e),
+            View::Slides(_) => Err("This is a drawing: these tools do not change it.".into()),
+            _ => Err(e),
+        }
+    }
+    pub fn picture(&mut self, name: &str) -> Result<Picture, String> {
+        let p = self.pictures.iter().find(|p| p.0 == name).ok_or("There is no such picture.")?;
+        super::pictures::from_file(&p.1, &mut self.app.fonts)
+    }
+    /// The table of contents, with the pages where the headings are.
+    pub fn contents(&mut self, at: document::edit::TextPos, title: Option<&str>) -> Result<(), String> {
+        let mut o = self.text()?.toc_options().unwrap_or_default();
+        if let Some(t) = title {
+            o.title = t.into();
+        }
+        let App { tabs, fonts, .. } = &mut self.app;
+        let View::Word(v) = &mut tabs[0].view else { return Ok(()) };
+        // Twice, for it moves what is after it.
+        for _ in 0..2 {
+            v.relayout(fonts);
+            v.as_printed(fonts);
+            v.finish_layout();
+            let (pages, labels) = (v.paragraph_pages(), v.page_labels());
+            let e = v.editor_mut().ok_or("no se puede editar")?;
+            e.lend_page_labels(labels);
+            // An empty paragraph gives it its place.
+            let at = if e.exists(at) { at } else { e.start() };
+            e.put_toc((at, at), &o, &|p| pages.get(&p).copied())?;
+        }
+        Ok(())
+    }
+    /// The columns as wide as what they have.
+    pub fn fit_columns(&mut self, i: usize, c0: u32, c1: u32) -> Result<(), String> {
+        let App { tabs, fonts, .. } = &mut self.app;
+        let p = &mut tabs[0];
+        let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return Err("This is not a workbook.".into()) };
+        let c1 = c1.min(v.workbook.sheets[i].used.1.max(1) - 1);
+        let was = std::mem::replace(&mut v.idx, i);
+        let w: Vec<(u32, u32, f32)> = (c0..=c1).map(|c| (c, c, v.autofit_width(c, fonts))).collect();
+        v.idx = was;
+        e.fitted_widths(&mut v.workbook, i, &w)
+    }
+    pub fn shapes(&mut self, i: usize) -> Result<Vec<Shape>, String> {
+        self.presentation()?;
+        let App { tabs, fonts, .. } = &mut self.app;
+        let View::Slides(v) = &mut tabs[0].view else { return Ok(vec![]) };
+        let v = v.editor.as_mut().ok_or("no se puede editar")?.draw(i, fonts)?.1;
+        Ok(v.into_iter().map(|s| (s.id, s.text.map(|t| t.body), s.cells.iter().map(|c| (c.row, c.col, c.text.body)).collect())).collect())
+    }
+    /// The first colour of the theme, for the head of a table.
+    pub fn accent(&mut self, i: usize) -> Result<u32, String> {
+        self.presentation()?;
+        let App { tabs, fonts, .. } = &mut self.app;
+        let View::Slides(v) = &mut tabs[0].view else { return Ok(0) };
+        let t = v.editor.as_mut().ok_or("no se puede editar")?.chart_theme(i, fonts)?;
+        Ok(t.colors[4])
+    }
+    /// Puts something new in a slide: in that box or, without one, where the window would put it.
+    pub fn put(&mut self, i: usize, to: Option<[f32; 4]>, fit: Fit, put: impl FnOnce(&mut presentation::edit::Editor, usize, &mut Fonts) -> Result<u32, String>) -> Result<u32, String> {
+        self.presentation()?;
+        let App { tabs, fonts, .. } = &mut self.app;
+        let View::Slides(v) = &mut tabs[0].view else { return Ok(0) };
+        let Some(to) = to else { return v.insert_apart(fonts, i, fit, put) };
+        let e = v.editor.as_mut().ok_or("no se puede editar")?;
+        let id = put(e, i, fonts)?;
+        e.set_boxes(i, &[(id, to)])?;
+        Ok(id)
+    }
+    pub fn is_signed(&self) -> bool {
+        self.app.signatures_summary().is_some()
+    }
+    /// Saves it there, in the format of its name and without signatures. What that format could not take.
+    pub fn save(&mut self, to: &Path) -> Result<Vec<String>, String> {
+        let App { tabs, fonts, .. } = &mut self.app;
+        if let View::Word(v) = &mut tabs[0].view {
+            v.relayout(fonts);
+        }
+        self.app.leave_signatures();
+        let lost = self.app.convert_to(to)?;
+        // Over itself, what is not saved for a reason that would be asked or said in the window is an error here.
+        match self.app.tabs.first() {
+            Some(p) if p.is_modified() => Err(p.note.clone().unwrap_or_else(|| "The document could not be saved.".into())),
+            _ => Ok(lost),
+        }
+    }
+}

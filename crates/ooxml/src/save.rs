@@ -131,9 +131,9 @@ fn name_it(_: &File, _: &Path) -> std::io::Result<()> {
     Err(std::io::ErrorKind::Unsupported.into())
 }
 
-/// What the one that was there has besides its content: group, permissions, access lists and tags. Some
-/// disks do not have them, or do not let.
-fn keep(target: &Path, was: &Metadata, f: &File) {
+/// Gives `f`, which is going to be in the place of `target`, what that one has besides its content: group,
+/// permissions, access lists and tags. Some disks do not have them, or do not let.
+pub fn keep(target: &Path, was: &Metadata, f: &File) {
     #[cfg(unix)]
     {
         use std::os::{fd::AsRawFd, unix::fs::MetadataExt};

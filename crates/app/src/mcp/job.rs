@@ -107,6 +107,54 @@ impl Drop for Running {
     }
 }
 
+/// What a process has taken, where its system does not limit it (a Mac), and where it is tested.
+#[cfg(target_os = "macos")]
+fn taken(pid: u32) -> Option<u64> {
+    // SAFETY: a structure of numbers, of the kind that is asked for, which lives until it returns.
+    unsafe {
+        let mut r: libc::rusage_info_v0 = std::mem::zeroed();
+        let done = libc::proc_pid_rusage(pid as libc::c_int, libc::RUSAGE_INFO_V0, std::ptr::from_mut(&mut r).cast());
+        (done == 0).then_some(r.ri_phys_footprint)
+    }
+}
+#[cfg(all(target_os = "linux", debug_assertions))]
+fn taken(pid: u32) -> Option<u64> {
+    let s = std::fs::read_to_string(format!("/proc/{pid}/statm")).ok()?;
+    s.split(' ').nth(1)?.parse::<u64>().ok().map(|pages| pages << 12)
+}
+#[cfg(not(any(target_os = "macos", all(target_os = "linux", debug_assertions))))]
+fn taken(_: u32) -> Option<u64> {
+    None
+}
+/// The most that it can take before it is stopped.
+fn most() -> u64 {
+    #[cfg(debug_assertions)]
+    if let Some(n) = std::env::var("RUSTYOFFICE_MCP_MEMORY").ok().and_then(|s| s.parse().ok()) {
+        return n;
+    }
+    super::worker::MEMORY
+}
+/// How often it is looked at.
+const LOOK: Duration = Duration::from_millis(50);
+/// Waits for the answer, and meanwhile looks at what the process takes.
+fn answer(pid: u32, time: Duration, rx: &Receiver<Said>) -> Result<Vec<u8>, Fail> {
+    let end = std::time::Instant::now() + time;
+    let most = most();
+    loop {
+        let left = end.saturating_duration_since(std::time::Instant::now());
+        let watched = taken(pid);
+        if watched.is_some_and(|n| n > most) {
+            return Err(Fail::Broken);
+        }
+        return match rx.recv_timeout(if watched.is_some() { left.min(LOOK) } else { left }) {
+            Ok(Said::All(b)) => Ok(b),
+            Ok(Said::Stop) | Err(RecvTimeoutError::Disconnected) => Err(Fail::Stopped),
+            Err(RecvTimeoutError::Timeout) if left > LOOK && watched.is_some() => continue,
+            Err(RecvTimeoutError::Timeout) => Err(Fail::Slow),
+        };
+    }
+}
+
 /// Asks for something, in that folder, and waits for the answer, at most `time`.
 pub fn run(ask: &Json, private: &Path, time: Duration, (stop, rx): (&Stop, &Receiver<Said>)) -> Result<Json, Fail> {
     let mut c = crate::player::own_command();
@@ -128,11 +176,7 @@ pub fn run(ask: &Json, private: &Path, time: Duration, (stop, rx): (&Stop, &Rece
         let _ = out.take(LONGEST).read_to_end(&mut b);
         let _ = tx.send(Said::All(b));
     });
-    let b = match rx.recv_timeout(time) {
-        Ok(Said::All(b)) => b,
-        Ok(Said::Stop) | Err(RecvTimeoutError::Disconnected) => return Err(Fail::Stopped),
-        Err(RecvTimeoutError::Timeout) => return Err(Fail::Slow),
-    };
+    let b = answer(child.0.id(), time, rx)?;
     // It is there until now: without it the process ends.
     drop(orders);
     // The last line. Before it there could be something that a library said.

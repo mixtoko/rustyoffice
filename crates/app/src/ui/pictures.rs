@@ -6,7 +6,7 @@ use super::*;
 pub(crate) const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff", "svg"];
 const MAX_FILE: u64 = 50 << 20;
 
-pub(super) struct Picture {
+pub(crate) struct Picture {
     pub bytes: Vec<u8>,
     pub svg: Option<Vec<u8>>,
     pub ext: &'static str,

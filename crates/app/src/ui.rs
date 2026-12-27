@@ -109,6 +109,8 @@ mod spelling;
 #[cfg(any(test, feature = "typing"))]
 pub mod typing;
 pub use agent::picture_of;
+pub(crate) use agent::Open;
+pub(crate) use impress::placing::Fit;
 mod paper;
 mod pdf_save;
 mod modify;

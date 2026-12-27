@@ -4,7 +4,7 @@
 use super::{Entry, No, MAX_NAMES};
 use std::ffi::OsString;
 use std::fs::{File, Metadata, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::os::windows::io::AsRawHandle;
@@ -19,6 +19,8 @@ extern "system" {
 const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
 /// Others may read and write in it, and not delete or rename it.
 const SHARE_READ_WRITE: u32 = 3;
+/// Others may read it, delete it and rename it, and not write in it.
+const SHARE_READ_DELETE: u32 = 5;
 
 /// Without the `\\?\` that nobody types.
 pub fn plain(p: PathBuf) -> PathBuf {
@@ -50,11 +52,19 @@ fn hidden(m: &Metadata) -> bool {
 }
 /// Changes the name of a file for another that nobody has.
 fn put(from: &Path, to: &Path) -> std::io::Result<()> {
+    rename(from, to, 0)
+}
+/// The same, in the place of the one that has it.
+fn put_over(from: &Path, to: &Path) -> std::io::Result<()> {
+    const REPLACE_EXISTING: u32 = 1;
+    rename(from, to, REPLACE_EXISTING)
+}
+fn rename(from: &Path, to: &Path, how: u32) -> std::io::Result<()> {
     let w = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
     let (from, to) = (w(from), w(to));
     const WRITE_THROUGH: u32 = 8;
     // SAFETY: both end in zero and live until it returns. Without the flag that replaces, it fails if there is something.
-    match unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), WRITE_THROUGH) } {
+    match unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), WRITE_THROUGH | how) } {
         0 => Err(std::io::Error::last_os_error()),
         _ => Ok(()),
     }
@@ -129,6 +139,58 @@ impl Root {
         }
         names.push(name.clone());
         Ok(names)
+    }
+    /// Puts `b` in the place of a file, whole or not at all, if what it has is still what `same` says. The names
+    /// of the file, and the one of the backup.
+    pub fn replace(&self, _: &Path, names: &[String], good: fn(&str) -> bool, same: &dyn Fn(&[u8]) -> bool, b: &[u8], backup: bool) -> Result<(Vec<String>, Option<String>), No> {
+        let (p, _) = self.walk(names, false)?;
+        let held = folder(p.parent().ok_or(No::Outside)?, SHARE_READ_WRITE)?;
+        // Nobody else writes in it while it is open here: others may only read it, or give it another name.
+        let mut was = OpenOptions::new().read(true).share_mode(SHARE_READ_DELETE).open(&p)?;
+        let (at, names) = self.holds(&was)?;
+        let (dir, _) = self.holds(&held)?;
+        let m = was.metadata()?;
+        let name = names.last().ok_or(No::Kind)?.clone();
+        if at.parent() != Some(&dir) || hidden(&m) || !good(&name) {
+            return Err(No::Name);
+        }
+        if !m.is_file() {
+            return Err(No::Kind);
+        }
+        if m.permissions().readonly() {
+            return Err(No::Locked);
+        }
+        let mut old = vec![];
+        std::io::Read::take(&mut was, super::LARGEST + 1).read_to_end(&mut old)?;
+        if !same(&old) {
+            return Err(No::Changed);
+        }
+        let new = || dir.join(format!(".rustyoffice-{}.tmp", crate::platform::new_token()));
+        let written = |to: &Path, b: &[u8]| -> std::io::Result<()> {
+            let mut f = OpenOptions::new().write(true).create_new(true).open(to)?;
+            f.write_all(b).and_then(|()| f.sync_all())
+        };
+        let (tmp, copy) = (new(), new());
+        let kept = backup.then(|| ooxml::fits(&name, ".bak"));
+        let done = || -> std::io::Result<()> {
+            written(&tmp, b)?;
+            if let Some(k) = &kept {
+                written(&copy, &old)?;
+                put_over(&copy, &dir.join(k))?;
+            }
+            Ok(())
+        };
+        // One that is open cannot always be replaced: it is let go at the last moment.
+        let over = |was: File| {
+            drop(was);
+            put_over(&tmp, &at)
+        };
+        if let Err(e) = done().and_then(|()| over(was)) {
+            let _ = std::fs::remove_file(&tmp);
+            let _ = std::fs::remove_file(&copy);
+            return Err(e.into());
+        }
+        Ok((names, kept))
     }
     pub fn entries(&self, _: &Path, names: &[String]) -> Result<(Vec<Entry>, Vec<String>), No> {
         let (p, _) = self.walk(names, false)?;
