@@ -908,6 +908,10 @@ impl Reader<'_> {
 
 pub fn escape(s: &str) -> String {
     let b = s.as_bytes();
+    // Most of it has nothing to change: without leaving halfway, many bytes are looked at together.
+    if !b.iter().fold(false, |o, c| o | (*c < b' ') | (*c == b'&') | (*c == b'<') | (*c == b'>') | (*c == b'"') | (*c == 0xEF)) {
+        return s.to_string();
+    }
     let mut o = String::with_capacity(s.len() + 8);
     // What needs nothing is copied at once.
     let mut from = 0;
