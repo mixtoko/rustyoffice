@@ -6351,3 +6351,21 @@ Como imagen	Als afbeelding
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Noten omgezet: {}. Gebleven zoals ze waren, door iets dat niet kan worden meegenomen: {}
 Ocultar el blanco entre páginas	Witruimte tussen pagina's verbergen
 Se oculta cuando las páginas se ven una debajo de otra	Die wordt verborgen als de pagina's onder elkaar staan
+Quitar las filas vacías	Lege rijen verwijderen
+Quitar los espacios sobrantes	Overbodige spaties verwijderen
+Celdas con espacios de más arregladas: {}	Cellen met overbodige spaties hersteld: {}
+Filas vacías eliminadas: {}	Lege rijen verwijderd: {}
+No hay espacios que quitar	Er zijn geen overbodige spaties
+No hay filas vacías que quitar	Er zijn geen lege rijen
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Rijen met een afbeelding, een opmerking of samengevoegde cellen blijven staan: {}
+Arreglar las líneas	Regels opschonen
+Unir las líneas cortadas	Afgebroken regels samenvoegen
+Unir en un solo párrafo	Samenvoegen tot één alinea
+Quitar las líneas en blanco	Lege regels verwijderen
+Líneas unidas: {}	Samengevoegde regels: {}
+Líneas en blanco quitadas: {}	Lege regels verwijderd: {}
+No hay líneas que unir	Er zijn geen regels om samen te voegen
+No hay líneas en blanco que quitar	Er zijn geen lege regels
+Crear un documento con las diapositivas y sus notas	Document maken met de dia’s en hun notities
+Crear un documento solo con las notas	Document maken met alleen de notities
+La presentación no tiene notas	De presentatie heeft geen notities

@@ -6415,3 +6415,21 @@ Como imagen	Comme image
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notes converties : {}. Laissées telles quelles, à cause d'un élément qui ne peut pas être transféré : {}
 Ocultar el blanco entre páginas	Masquer les espaces blancs entre les pages
 Se oculta cuando las páginas se ven una debajo de otra	Ils sont masqués quand les pages sont affichées l’une sous l’autre
+Quitar las filas vacías	Supprimer les lignes vides
+Quitar los espacios sobrantes	Supprimer les espaces superflus
+Celdas con espacios de más arregladas: {}	Cellules avec des espaces superflus corrigées : {}
+Filas vacías eliminadas: {}	Lignes vides supprimées : {}
+No hay espacios que quitar	Il n’y a pas d’espaces à supprimer
+No hay filas vacías que quitar	Il n’y a pas de lignes vides à supprimer
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Celles qui portent une image, un commentaire ou des cellules fusionnées restent : {}
+Arreglar las líneas	Arranger les lignes
+Unir las líneas cortadas	Réunir les lignes coupées
+Unir en un solo párrafo	Réunir en un seul paragraphe
+Quitar las líneas en blanco	Supprimer les lignes vides
+Líneas unidas: {}	Lignes réunies : {}
+Líneas en blanco quitadas: {}	Lignes vides supprimées : {}
+No hay líneas que unir	Il n’y a pas de lignes à réunir
+No hay líneas en blanco que quitar	Il n’y a pas de lignes vides à supprimer
+Crear un documento con las diapositivas y sus notas	Créer un document avec les diapos et leurs notes
+Crear un documento solo con las notas	Créer un document avec les notes seules
+La presentación no tiene notas	La présentation n’a pas de notes

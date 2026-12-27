@@ -44,6 +44,8 @@ Signing(ExportSigned)	podpis cyfrowy; podpisz dokument; certyfikat
 Size(-1)	zmniejsz czcionkę
 Size(1)	powiększ czcionkę
 =calc
+Dialog(Calc(More(Handy(EmptyRows))))	skasuj puste wiersze
+Dialog(Calc(More(Handy(Trim))))	usuń spacje
 Dialog(Calc(More(Quick(Merge { rows: true }))))	scal wzdłuż; scal wierszami
 Habit(PasteOnly(0))	wklej wartości; wklej bez formuł
 Indent(1)	zwiększ wcięcie; wcięcie
@@ -130,6 +132,9 @@ Dialog(Calc(More(Theme)))	motywy
 Dialog(Open(Books))	edytuj łącza
 Data(Behind)	zmień źródło danych
 =writer
+WriterLayout(More(Lines(Cut)))	scal akapity; usuń podziały wierszy
+WriterLayout(More(Lines(One)))	złącz linie
+WriterLayout(More(Lines(Blank)))	usuń puste akapity
 MenuColor(true)	wyróżnij; zakreślacz; kolor wyróżnienia tekstu
 Writer(Paragraph)	wcięcie; wysunięcie; wcięcie pierwszego wiersza; odstępy; razem z następnym
 LineSpacingMenu	podwójny odstęp; odstępy między wierszami i akapitami; pojedyncza interlinia
@@ -192,6 +197,8 @@ WriterLayout(More(ShadeMenu))	cieniowanie
 WriterLayout(Styles)	zarządzaj stylami
 Lists(Chapters)	numeracja rozdziałów
 =impress
+Shared(File(NotesToText(true)))	utwórz materiały informacyjne
+Shared(File(NotesToText(false)))	eksportuj notatki
 Ribbon(Part(Slides(Show(0))))	widok prezentera; dwa ekrany; tryb prezentera
 Print	materiały informacyjne; drukuj notatki; slajdy na stronie; drukuj materiały informacyjne; kilka slajdów na stronie
 Shared(ToDiagram)	konwertuj na smartart

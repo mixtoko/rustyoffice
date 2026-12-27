@@ -213,6 +213,7 @@ const HOME_WRITER: &[Set] = &[
                 button(ic::MORE, Action::Indent(1)),
                 Mini::Gap,
                 button(ic::SORT, wt(Wt::SortText)),
+                Mini::List(ic::JOIN_LINES, "Arreglar las líneas", &[Inside("Herramientas/Arreglar las líneas")]),
                 button(ic::MARKS, wl(Am::Marks)),
             ],
             &[
@@ -790,7 +791,7 @@ const DATA_TAB: &[Set] = &[
             Small(ic::DUPLICATES, "", opens(Open::Duplicates)),
             SmallBoth(ic::VALID, "", opens(Open::Validation), &[on(opens(Open::Validation)), on(more(More::Invalid))]),
             Small(ic::FORM, "", opens(Open::DataForm)),
-            SmallList(ic::DOTS, "Más herramientas", &[on(quick(Quick::ToNumbers)), on(more(More::ToValues)), Bar, on(more(More::Random)), on(more(More::Shuffle)), Bar, Entry::Rest("Datos"), Entry::Rest("Hoja")]),
+            SmallList(ic::DOTS, "Más herramientas", &[on(hd(Hd::EmptyRows)), on(hd(Hd::Trim)), on(quick(Quick::ToNumbers)), on(more(More::ToValues)), Bar, on(more(More::Random)), on(more(More::Shuffle)), Bar, Entry::Rest("Datos"), Entry::Rest("Hoja")]),
         ],
     ),
     set("Análisis", ic::WHAT_IF, 5, &[Big(ic::WHAT_IF, "Calcular y analizar", dt(Dt::Menu(Group::Compute))), Small(ic::TARGET, "", data(Da::GoalSeek)), Small(ic::FORECAST, "", dt(Dt::Forecast)), Small(ic::STATISTICS, "Estadísticas", data(Da::Statistics))]),

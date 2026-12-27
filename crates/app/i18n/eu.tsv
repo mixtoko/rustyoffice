@@ -6351,3 +6351,21 @@ Como imagen	Irudi gisa
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Bihurtutako oharrak: {}. Zeuden bezala geratu dira, eraman ezin den zerbaitengatik: {}
 Ocultar el blanco entre páginas	Ezkutatu orrien arteko zuriunea
 Se oculta cuando las páginas se ven una debajo de otra	Orriak bata bestearen azpian ikusten direnean ezkutatzen da
+Quitar las filas vacías	Kendu errenkada hutsak
+Quitar los espacios sobrantes	Kendu soberako zuriuneak
+Celdas con espacios de más arregladas: {}	Soberako zuriuneak zituzten gelaxka konponduak: {}
+Filas vacías eliminadas: {}	Kendutako errenkada hutsak: {}
+No hay espacios que quitar	Ez dago kentzeko zuriunerik
+No hay filas vacías que quitar	Ez dago kentzeko errenkada hutsik
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Gainean irudi bat, iruzkin bat edo gelaxka batuak dituztenak geratzen dira: {}
+Arreglar las líneas	Konpondu lerroak
+Unir las líneas cortadas	Elkartu moztutako lerroak
+Unir en un solo párrafo	Elkartu paragrafo bakar batean
+Quitar las líneas en blanco	Kendu lerro zuriak
+Líneas unidas: {}	Elkartutako lerroak: {}
+Líneas en blanco quitadas: {}	Kendutako lerro zuriak: {}
+No hay líneas que unir	Ez dago elkartzeko lerrorik
+No hay líneas en blanco que quitar	Ez dago kentzeko lerro zuririk
+Crear un documento con las diapositivas y sus notas	Sortu dokumentu bat diapositibekin eta haien oharrekin
+Crear un documento solo con las notas	Sortu dokumentu bat oharrekin bakarrik
+La presentación no tiene notas	Aurkezpenak ez du oharrik

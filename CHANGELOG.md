@@ -168,6 +168,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: the names of the workbook and of its tables are offered while a formula is typed, with the functions.
 - **RustyWriter: a click over a column of a table chooses it, and one beside a row, the row**; two clicks on the edge of a column make it as wide as its text needs. Chosen cells are painted whole, also the empty ones, and not only their text.
 - RustyCalc: "Values Only" is in the menu of the cells, without opening Paste Only.
+- **RustyWriter: the lines of a text copied from a PDF or a mail are joined into paragraphs again** (Tools > Tidy Lines, and in the ribbon), with the words that a hyphen cut. Lists, headings, addresses and tables stay as they are. The selected lines can also be made one paragraph, and the blank lines taken away, in the selection or in the whole text.
+- **RustyCalc: Remove Empty Rows and Remove Extra Spaces** (Data), for the selection or, with only a cell, the whole sheet. A row goes only if it is empty in all its columns and has no picture, comment or merged cell over it; the spaces that do not break the line, usual in what comes from the web, count too.
+- **RustyImpress: a new document with the slides and their notes, or only with the notes** (File), with their bold, colors and lists: something to hand out, or to read while speaking.
 - RustyWriter: a right click on a table of contents offers updating it.
 - **RustyWriter: footnotes turn into endnotes, and back**: the one under the cursor from its menu, or all of them from the Tools menu, thousands of them in less than a second. If one has something that cannot go with it, it stays and it is said.
 - **RustyWriter: Select Text with Similar Formatting** (Edit), and in the list of styles, *Select All* with how many paragraphs have it.

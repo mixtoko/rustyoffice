@@ -29,6 +29,7 @@ use crate::ui::calc_handy::Handy as Hd;
 use ::spreadsheet::handy::Alike;
 use crate::ui::writer_layout::{changes_ui::ChangeOp, check_ui::CheckOp, more_tools::More as Wm, redact_ui::RedactOp, tools::Tool as Wt, Am};
 use ::document::compare::Task;
+use ::document::edit::Tidy;
 use ::spreadsheet::cells::Side;
 
 pub(in crate::ui) mod ribbon;
@@ -264,7 +265,7 @@ const FILE_CALC: &[Row] = &[
 const FILE_IMPRESS: &[Row] = &[
     NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, Own("", opens(Open::Labels)), Own("", opens(Open::Cards)), OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, VERSIONS, RELOAD, Line,
-    PDF, SIGNED_PDF, Do("Exportar diapositiva como imagen…", im(Im::ExportPng)), Do("Exportar diapositiva como SVG…", od(OpD::Export(true))), Do("Exportar todas como imágenes…", master(OpP::PngAll)), Do("Exportar como vídeo…", master(OpP::Video)), Do("Exportar como GIF o imágenes…", master(OpP::Film)), MAIL, Do("Enviar el esquema a RustyWriter", file(Fi::OutlineToText)), Line,
+    PDF, SIGNED_PDF, Do("Exportar diapositiva como imagen…", im(Im::ExportPng)), Do("Exportar diapositiva como SVG…", od(OpD::Export(true))), Do("Exportar todas como imágenes…", master(OpP::PngAll)), Do("Exportar como vídeo…", master(OpP::Video)), Do("Exportar como GIF o imágenes…", master(OpP::Film)), MAIL, Do("Enviar el esquema a RustyWriter", file(Fi::OutlineToText)), Do("Crear un documento con las diapositivas y sus notas", file(Fi::NotesToText(true))), Do("Crear un documento solo con las notas", file(Fi::NotesToText(false))), Line,
     Always("Comparar con otra presentación…", "", deck(DeckCmd::Versus)), Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
@@ -613,7 +614,7 @@ const DATA_CALC: &[Row] = &[
     Do("Ordenar…", opens(Open::Sort)), Always("Ordenar de menor a mayor", "", Action::Sort(false)), Always("Ordenar de mayor a menor", "", Action::Sort(true)), Line,
     Own("Filtrar", Action::Filter), Do("Filtro estándar…", opens(Open::Standard(u32::MAX))), Do("Más filtros", dt(Dt::Menu(Group::Filter))),
     Sub("Filtrar por esta celda", &[Always("Por el valor de la celda", "", hd(Hd::Filter(Alike::Value))), Always("Por el color de la celda", "", hd(Hd::Filter(Alike::Background))), Always("Por el color de la letra", "", hd(Hd::Filter(Alike::Letters)))], &[]), Line,
-    Do("Validación de datos…", opens(Open::Validation)), Always("Seleccionar los datos no válidos", "", more(More::Invalid)), Do("Quitar duplicados…", opens(Open::Duplicates)), Do("Texto en columnas…", opens(Open::Columns)), Do("Formulario…", opens(Open::DataForm)), Do("Subtotales…", data(Da::Subtotals)), Line,
+    Do("Validación de datos…", opens(Open::Validation)), Always("Seleccionar los datos no válidos", "", more(More::Invalid)), Do("Quitar duplicados…", opens(Open::Duplicates)), Always("Quitar las filas vacías", "", hd(Hd::EmptyRows)), Always("Quitar los espacios sobrantes", "", hd(Hd::Trim)), Do("Texto en columnas…", opens(Open::Columns)), Do("Formulario…", opens(Open::DataForm)), Do("Subtotales…", data(Da::Subtotals)), Line,
     Sub("Agrupar y esquema", &[
         Do("Agrupar filas", data(Da::Group(true))), Do("Agrupar columnas", data(Da::Group(false))), Do("Desagrupar filas", data(Da::Ungroup(true))), Do("Desagrupar columnas", data(Da::Ungroup(false))), Line,
         Do("Ocultar detalle", data(Da::Detail(false))), Do("Mostrar detalle", data(Da::Detail(true))), Line, Do("Esquema automático", data(Da::AutoOutline)), Do("Quitar el esquema", data(Da::RemoveOutline)),
@@ -678,7 +679,8 @@ const TOOLS_WRITER: &[Row] = &[
     Sub("Idioma", &[DOCUMENT_LANGUAGE, TEXT_LANGUAGE, DICTIONARIES, OWN_WORDS, Line, Do("Separación silábica automática", wl(Am::Hyphenation)), Do("Opciones de separación silábica…", wl(Am::HyphenOptions))], &[Menu(spell(Oo::Tools))]),
     Do("Contar palabras…", wt(Wt::WordCount)), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Always("Texto automático…", "Ctrl+F3", wl(Am::AutoText)), Line,
-    Always("Numerar los títulos…", "", Action::Lists(Li::Chapters)), Do("Numeración de líneas…", wl(Am::LineNumbering)), Always("Numeración de las notas…", "", wl(Am::NotesDialog)), Always("Convertir las notas al pie en notas al final", "", wm(Wm::AllNotes(true))), Always("Convertir las notas al final en notas al pie", "", wm(Wm::AllNotes(false))), Always("Actualizar índices y referencias", "F9", wl(Am::UpdateAll)), Do("Ordenar párrafos…", wt(Wt::SortText)), Line,
+    Always("Numerar los títulos…", "", Action::Lists(Li::Chapters)), Do("Numeración de líneas…", wl(Am::LineNumbering)), Always("Numeración de las notas…", "", wl(Am::NotesDialog)), Always("Convertir las notas al pie en notas al final", "", wm(Wm::AllNotes(true))), Always("Convertir las notas al final en notas al pie", "", wm(Wm::AllNotes(false))), Always("Actualizar índices y referencias", "F9", wl(Am::UpdateAll)), Do("Ordenar párrafos…", wt(Wt::SortText)),
+    Sub("Arreglar las líneas", &[Always("Unir las líneas cortadas", "", wm(Wm::Lines(Tidy::Cut))), Always("Unir en un solo párrafo", "", wm(Wm::Lines(Tidy::One))), Always("Quitar las líneas en blanco", "", wm(Wm::Lines(Tidy::Blank)))], &[]), Line,
     Do("Combinar correspondencia…", Action::MailMerge(mail_merge::Oc::Open)), Always("Proteger el documento…", "", wl(Am::Protect)), Always("Ir a la siguiente zona editable", "", wl(Am::NextZone)), Always("Censurar…", "", wl(Am::Redact(RedactOp::Menu))), Rest, Line,
     BARS, KEYS, PREFERENCES,
 ];

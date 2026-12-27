@@ -44,6 +44,8 @@ Signing(ExportSigned)	digitale signatur; dokument signieren; zertifikat
 Size(-1)	schrift verkleinern
 Size(1)	schrift vergrößern
 =calc
+Dialog(Calc(More(Handy(EmptyRows))))	leerzeilen löschen
+Dialog(Calc(More(Handy(Trim))))	leerzeichen entfernen; glätten
 Dialog(Calc(More(Quick(Merge { rows: true }))))	verbinden über; zeilenweise verbinden
 Habit(PasteOnly(0))	werte einfügen; ohne formeln einfügen
 Indent(1)	einzug vergrößern; einzug erhöhen
@@ -130,6 +132,9 @@ Dialog(Calc(More(Theme)))	designs
 Dialog(Open(Books))	verknüpfungen bearbeiten
 Data(Behind)	datenquelle ändern
 =writer
+WriterLayout(More(Lines(Cut)))	absätze zusammenführen; zeilenumbrüche entfernen
+WriterLayout(More(Lines(One)))	zeilen verbinden
+WriterLayout(More(Lines(Blank)))	leere absätze löschen
 WriterLayout(Blank)	leerraum ausblenden; leerraum einblenden
 MenuColor(true)	Texthervorhebungsfarbe; hervorheben; Textmarker
 Writer(Paragraph)	Einzug; hängender Einzug; Erstzeileneinzug; Abstand; Zeilenabstandsoptionen; nicht vom nächsten Absatz trennen
@@ -193,6 +198,8 @@ WriterLayout(More(ShadeMenu))	schattierung
 WriterLayout(Styles)	formatvorlagen verwalten
 Lists(Chapters)	kapitelnummerierung
 =impress
+Shared(File(NotesToText(true)))	handzettel erstellen
+Shared(File(NotesToText(false)))	notizen exportieren
 Ribbon(Part(Slides(Show(0))))	referentenansicht; zwei bildschirme; referentenmodus
 Print	handzettel; notizen drucken; folien pro seite; handzettel drucken; mehrere folien pro seite
 Shared(ToDiagram)	in smartart konvertieren

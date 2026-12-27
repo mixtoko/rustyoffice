@@ -173,6 +173,7 @@ pub use tables_edit::{first_totals, Settings as TableSettings};
 pub use tables_ods::{for_ods, for_ods_and};
 pub use slicers_edit::Of;
 pub mod handy;
+pub mod tidy;
 pub mod quick;
 pub mod trace;
 pub mod views;

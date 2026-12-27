@@ -6417,3 +6417,21 @@ Como imagen	As Picture
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notes converted: {}. Left as they were, because of something that cannot be carried over: {}
 Ocultar el blanco entre páginas	Hide White Space
 Se oculta cuando las páginas se ven una debajo de otra	It is hidden when the pages are seen one below another
+Quitar las filas vacías	Remove Empty Rows
+Quitar los espacios sobrantes	Remove Extra Spaces
+Celdas con espacios de más arregladas: {}	Cells with extra spaces fixed: {}
+Filas vacías eliminadas: {}	Empty rows removed: {}
+No hay espacios que quitar	There are no extra spaces
+No hay filas vacías que quitar	There are no empty rows
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Those with a picture, a comment or merged cells over them stay: {}
+Arreglar las líneas	Tidy Lines
+Unir las líneas cortadas	Join Broken Lines
+Unir en un solo párrafo	Join into One Paragraph
+Quitar las líneas en blanco	Remove Blank Lines
+Líneas unidas: {}	Lines joined: {}
+Líneas en blanco quitadas: {}	Blank lines removed: {}
+No hay líneas que unir	There are no lines to join
+No hay líneas en blanco que quitar	There are no blank lines
+Crear un documento con las diapositivas y sus notas	Create a Document with the Slides and Their Notes
+Crear un documento solo con las notas	Create a Document with Only the Notes
+La presentación no tiene notas	The presentation has no notes
