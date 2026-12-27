@@ -524,10 +524,11 @@ const EVERYTHING: Set = set("cinta::Más", ic::DOTS, 1, &[Big(ic::DOTS, "Más op
 
 const PAGE_BREAKS: &[Entry] = &[on(Action::PageBreak), on(wr(Wr::ColumnBreak)), Bar, Inside("Insertar/Salto de sección")];
 const NEW_TABLE: Item = Both(ic::TABLE, "Tabla", Action::TableMenu, &[on(Action::TableMenu), on(opens(Open::NewTable)), Bar, on(wl(Am::TextToTable))]);
+const BY_HAND: Item = SmallList(ic::CRAYON, "Dibujar a mano", &[Inside("Insertar/Dibujar a mano")]);
 const INSERT_IN_WRITER: &[Set] = &[
     set("Páginas", ic::PAGE, 2, &[SmallBoth(ic::COVER, "", wt(Wt::Cover), &[on(wt(Wt::Cover)), on(wt(Wt::RemoveCover))]), Small(ic::BLANK, "", wt(Wt::BlankPage)), Small(ic::BREAK, "", Action::PageBreak)]),
     set("Tablas", ic::TABLE, 9, &[NEW_TABLE]),
-    set("Ilustraciones", ic::PICTURE, 8, &[Big(ic::PICTURE, "", Action::Image), Big(ic::SHAPES, "Formas", wl(Am::ShapesMenu)), Small(ic::CHART, "", opens(Open::NewChart)), SMALL_DIAGRAM, SMALL_QR]),
+    set("Ilustraciones", ic::PICTURE, 8, &[Big(ic::PICTURE, "", Action::Image), Big(ic::SHAPES, "Formas", wl(Am::ShapesMenu)), BY_HAND, Small(ic::CHART, "", opens(Open::NewChart)), SMALL_DIAGRAM, SMALL_QR]),
     set("Vínculos", ic::LINK, 5, &[Small(ic::LINK, "", wr(Wr::Link)), Small(ic::BOOKMARK, "Marcador", wr(Wr::Bookmarks)), Small(ic::REFER, "Referencia cruzada", wl(Am::Reference)), Small(ic::UPDATE, "Gráficos vinculados…", CHART_LINKS)]),
     set("Comentarios", ic::COMMENT, 4, &[Big(ic::COMMENT, "", wr(Wr::Comment))]),
     set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "Encabezado", part(Part::Edge(false))), Small(ic::FOOTER, "Pie de página", part(Part::Edge(true))), SmallBoth(ic::PAGE_NUMBER, "Número de página", part(Part::PageNumberHere), PAGE_NUMBERS)]),
@@ -715,7 +716,7 @@ const DIAGRAM_WRITER: &[Set] = &[EDIT_DIAGRAM, SAID_WRITER, PLACED_WRITER, set("
 
 const INSERT_IN_CALC: &[Set] = &[
     set("Tablas", ic::PIVOT, 9, &[Big(ic::PIVOT, "", data(Da::Pivot)), Big(ic::TABLE, "", dt(Dt::Table(0)))]),
-    set("Ilustraciones", ic::PICTURE, 7, &[Big(ic::PICTURE, "", Action::Image), Big(ic::SHAPES, "Formas", dt(Dt::Menu(Group::Shapes))), Small(ic::CAMERA, "Imagen vinculada", opens(Open::Camera)), SMALL_DIAGRAM, SMALL_QR, OBJECT_LIST]),
+    set("Ilustraciones", ic::PICTURE, 7, &[Big(ic::PICTURE, "", Action::Image), Big(ic::SHAPES, "Formas", dt(Dt::Menu(Group::Shapes))), BY_HAND, Small(ic::CAMERA, "Imagen vinculada", opens(Open::Camera)), SMALL_DIAGRAM, SMALL_QR, OBJECT_LIST]),
     set("Gráficos", ic::CHART, 8, &[Big(ic::ADVISED, "Gráficos recomendados", data(Da::Advised)), Big(ic::CHART, "", Action::ChartMenu), Big(ic::SPARK, "", dt(Dt::Menu(Group::Sparklines)))]),
     set("cinta::Filtros", ic::SLICER, 4, &[Big(ic::SLICER, "Segmentación de datos", dt(Dt::Slicers)), Big(ic::TIMELINE, "Escala de tiempo", dt(Dt::Timelines))]),
     set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "Hipervínculo…", opens(Open::Link))]),
@@ -797,7 +798,7 @@ const DATA_TAB: &[Set] = &[
             SmallList(ic::DOTS, "Más herramientas", &[on(hd(Hd::EmptyRows)), on(hd(Hd::Trim)), on(quick(Quick::ToNumbers)), on(more(More::ToValues)), Bar, on(more(More::Random)), on(more(More::Shuffle)), Bar, Entry::Rest("Datos"), Entry::Rest("Hoja")]),
         ],
     ),
-    set("Análisis", ic::WHAT_IF, 5, &[Big(ic::WHAT_IF, "Calcular y analizar", dt(Dt::Menu(Group::Compute))), Small(ic::TARGET, "", data(Da::GoalSeek)), Small(ic::FORECAST, "", dt(Dt::Forecast)), Small(ic::STATISTICS, "Estadísticas", data(Da::Statistics))]),
+    set("Análisis", ic::WHAT_IF, 5, &[Big(ic::WHAT_IF, "Calcular y analizar", dt(Dt::Menu(Group::Compute))), Small(ic::TARGET, "", data(Da::GoalSeek)), Small(ic::FORECAST, "", dt(Dt::Forecast)), Small(ic::STATISTICS, "Estadísticas", data(Da::Statistics)), Small(ic::COUNT, "Estadísticas del libro…", more(More::Census))]),
     set("Esquema", ic::OUTLINE_ROWS, 3, &[BigList(ic::OUTLINE_ROWS, "Agrupar", &[Inside("Datos/Agrupar y esquema")]), Big(ic::SUBTOTAL, "", data(Da::Subtotals))]),
 ];
 const REVIEW_CALC: &[Set] = &[
@@ -829,7 +830,7 @@ const REVIEW_CALC: &[Set] = &[
 ];
 const LOOK_CALC: &[Set] = &[
     set("Vistas del libro", ic::PAGE, 6, &[Small(ic::BREAK, "Saltos de página", dt(Dt::BreakView)), Small(ic::PAGE, "", dt(Dt::PageView)), Small(ic::VIEWS, "", dt(Dt::CustomViews))]),
-    set("cinta::Mostrar", ic::GRID, 5, &[Small(ic::GRID, "", more(More::Show(Shows::Gridlines))), Small(ic::HEADERS, "Encabezados", more(More::Show(Shows::Headers))), Small(ic::ZERO, "", more(More::Show(Shows::Zeros))), Small(ic::HIGHLIGHT, "", more(More::Colors)), Small(ic::MIDDLE, "Fila y columna", hd(Hd::Cross)), Small(ic::OBJECTS, "", OBJECTS_PANE), Small(ic::CODES, "", cells(CellsOp::Formulas))]),
+    set("cinta::Mostrar", ic::GRID, 5, &[Small(ic::GRID, "", more(More::Show(Shows::Gridlines))), Small(ic::HEADERS, "Encabezados", more(More::Show(Shows::Headers))), Small(ic::ZERO, "", more(More::Show(Shows::Zeros))), Small(ic::FX, "", more(More::FormulaBar)), Small(ic::HIGHLIGHT, "", more(More::Colors)), Small(ic::MIDDLE, "Fila y columna", hd(Hd::Cross)), Small(ic::OBJECTS, "", OBJECTS_PANE), Small(ic::CODES, "", cells(CellsOp::Formulas))]),
     set("Zoom", ic::ZOOM, 4, &[Big(ic::ZOOM, "", ZOOM_MENU)]),
     set(
         "Inmovilizar",
@@ -847,7 +848,7 @@ const SHEET_TABLE: &[Set] = &[
     set("Estilos de tabla", ic::CELL_STYLE, 4, &[Tables(dt(Dt::Table(1))), Big(ic::CELL_STYLE, "", dt(Dt::Autoformat))]),
 ];
 const PIVOT_TAB: &[Set] = &[
-    set("Tabla dinámica", ic::PIVOT, 7, &[Big(ic::PIVOT, "Campos y filtros", data(Da::Pivot)), Big(ic::UPDATE, "", data(Da::Refresh)), Small(ic::DESIGN, "Diseño", data(Da::DDesign)), Small(ic::ERASER, "Quitar", data(Da::RemovePivot))]),
+    set("Tabla dinámica", ic::PIVOT, 7, &[Big(ic::PIVOT, "Campos y filtros", data(Da::Pivot)), Big(ic::UPDATE, "", data(Da::Refresh)), Small(ic::DESIGN, "Diseño", data(Da::DDesign)), Small(ic::SPLIT, "Páginas de filtro", data(Da::FilterPages)), Small(ic::ERASER, "Quitar", data(Da::RemovePivot))]),
     set("cinta::Campo", ic::SORT, 6, &[Small(ic::SORT, "", data(Da::DOrder)), Small(ic::GROUP, "", data(Da::DGroups(true))), Small(ic::BOX, "", data(Da::DGroups(false))), Small(ic::OUTLINE_ROWS, "Mostrar u ocultar el detalle", data(Da::Collapse)), Small(ic::LIST, "Ver las filas de este valor", data(Da::Behind)), Small(ic::FX, "", data(Da::DFormula(true)))]),
     set("Filtros", ic::SLICER, 4, &[Big(ic::SLICER, "Segmentación de datos", dt(Dt::Slicers)), Big(ic::TIMELINE, "Escala de tiempo", dt(Dt::Timelines))]),
     set("Gráfico", ic::CHART, 5, &[Big(ic::CHART, "", dt(Dt::Table(3))), Big(ic::ADVISED, "Tipo de gráfico", dt(Dt::Table(4)))]),
@@ -944,7 +945,7 @@ const ZOOM_SLIDES: Set = set("Zoom", ic::ZOOM, 4, &[Big(ic::ZOOM, "", ZOOM_MENU)
 const LOOK_IMPRESS: &[Set] = &[
     set("Vistas de presentación", ic::NORMAL, 6, &[Big(ic::NORMAL, "", im(Im::Mode(0))), Small(ic::OUTLINE, "", im(Im::Mode(3))), Small(ic::SORTER, "Clasificador", im(Im::Mode(1))), Small(ic::NOTES_PAGE, "", im(Im::Mode(4)))]),
     set("Vistas de patrón", ic::MASTER, 5, &[Big(ic::MASTER, "Patrón de diapositivas", im(Im::Mode(2))), Big(ic::NOTES_PAGE, "Patrón de notas", deck(DeckCmd::NotesMaster)), Big(ic::PRINTER, "Patrón de documentos", deck(DeckCmd::HandoutMaster))]),
-    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", dr(DrawCmd::Rulers)), Small(ic::GRID, "", obj(OpO::Snap(SnapCmd::Menu))), Small(ic::NOTES_PAGE, "", Action::Notes), Small(ic::PROPERTIES, "", thing(ObjectCmd::Properties)), Small(ic::OBJECTS, "", thing(ObjectCmd::Pane))]),
+    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", dr(DrawCmd::Rulers)), Small(ic::GRID, "", obj(OpO::Snap(SnapCmd::Menu))), SmallList(ic::RECOLOR, "Color o escala de grises", &[Inside("Ver/Color o escala de grises")]), Small(ic::NOTES_PAGE, "", Action::Notes), Small(ic::PROPERTIES, "", thing(ObjectCmd::Properties)), Small(ic::OBJECTS, "", thing(ObjectCmd::Pane))]),
     ZOOM_SLIDES,
     WINDOWS_SET,
     SCREEN,
@@ -1042,7 +1043,7 @@ const DESIGN_DRAW: &[Set] = &[
 const REVIEW_DRAW: &[Set] = &[SPELL_SLIDES, ACCESSIBLE, LANGUAGE, COMMENTS_SLIDES, set("Dibujar a mano", ic::MARKER, 4, &[Big(ic::MARKER, "Marcador", at_hand(Hand::Pen(1))), Big(ic::CRAYON, "Lápiz", at_hand(Hand::Pen(0))), Small(ic::BUCKET, "Color del lápiz", at_hand(Hand::PenColors))]), set("Proteger", ic::LOCK, 1, &[Big(ic::LOCK, "Guardar con contraseña", Action::Password(password::Op::SaveAs)), BigList(ic::REDACT, "Censurar", &[Inside("Herramientas/Censurar")])])];
 const LOOK_DRAW: &[Set] = &[
     set("Vistas", ic::NORMAL, 6, &[Big(ic::NORMAL, "", im(Im::Mode(0))), Big(ic::MASTER, "", im(Im::Mode(2)))]),
-    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", dr(DrawCmd::Rulers)), Small(ic::GRID, "", obj(OpO::Snap(SnapCmd::Menu))), Small(ic::PROPERTIES, "", thing(ObjectCmd::Properties)), Small(ic::OBJECTS, "", thing(ObjectCmd::Pane))]),
+    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", dr(DrawCmd::Rulers)), Small(ic::GRID, "", obj(OpO::Snap(SnapCmd::Menu))), SmallList(ic::RECOLOR, "Color o escala de grises", &[Inside("Ver/Color o escala de grises")]), Small(ic::PROPERTIES, "", thing(ObjectCmd::Properties)), Small(ic::OBJECTS, "", thing(ObjectCmd::Pane))]),
     ZOOM_SLIDES,
     WINDOWS_SET,
     SCREEN,

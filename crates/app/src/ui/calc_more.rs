@@ -44,6 +44,10 @@ pub(in super::super) enum More {
     Theme,
     Quick(super::calc_quick::Quick),
     Handy(super::calc_handy::Handy),
+    // See `calc_view`.
+    FormulaBar,
+    UsualWidth,
+    Census,
 }
 pub(super) const fn order(a: More) -> Action {
     Action::Dialog(Act::Calc(CalcAct::More(a)))
@@ -99,6 +103,8 @@ impl App {
             More::Watch(l) => return self.watch_op(l),
             More::Quick(q) => return self.quick(q),
             More::Handy(h) => return self.handy(h),
+            More::FormulaBar => return self.toggle_formula_bar(),
+            More::Census => return self.open_census(),
             _ => {}
         }
         if a == More::CellsMenu {
@@ -111,7 +117,8 @@ impl App {
         }
         let Some((i, r, _)) = self.active() else { return };
         match a {
-            More::CellsMenu | More::Colors | More::FromFile | More::Names | More::Name(_) | More::FlashFill | More::Special | More::Steps | More::Watch(_) | More::Quick(_) | More::Handy(_) => {}
+            More::CellsMenu | More::Colors | More::FromFile | More::Names | More::Name(_) | More::FlashFill | More::Special | More::Steps | More::Watch(_) | More::Quick(_) | More::Handy(_) | More::FormulaBar | More::Census => {}
+            More::UsualWidth => self.open_usual_width(i),
             More::Invalid => self.select_invalid(),
             More::Show(w) => {
                 let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };

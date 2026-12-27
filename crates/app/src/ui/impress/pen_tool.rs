@@ -6,12 +6,12 @@ use super::at_hand::{at_hand, AtHand};
 use super::*;
 
 /// Colours, for the two of them.
-const COLORS: [(&str, u32); 8] = [("Negro", 0x000000), ("Rojo", 0xE03131), ("Azul", 0x1C6DD0), ("Verde", 0x2F9E44), ("Amarillo", 0xFFFF00), ("Verde claro", 0x92FF60), ("Rosa", 0xFFA0E0), ("Naranja", 0xFFC000)];
+pub(in crate::ui) const COLORS: [(&str, u32); 8] = [("Negro", 0x000000), ("Rojo", 0xE03131), ("Azul", 0x1C6DD0), ("Verde", 0x2F9E44), ("Amarillo", 0xFFFF00), ("Verde claro", 0x92FF60), ("Rosa", 0xFFA0E0), ("Naranja", 0xFFC000)];
 /// Thickness, in points.
-const PENCIL: f32 = 2.;
-const MARKER: f32 = 14.;
+pub(in crate::ui) const PENCIL: f32 = 2.;
+pub(in crate::ui) const MARKER: f32 = 14.;
 /// What is seen through a line of the marker.
-const OPACITY: f32 = 0.4;
+pub(in crate::ui) const OPACITY: f32 = 0.4;
 
 /// The one in the hand, and the colour of each.
 #[derive(Clone, Copy, Debug)]

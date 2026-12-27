@@ -46,6 +46,12 @@ Signing(ExportSigned)	podpis cyfrowy; podpisz dokument; certyfikat
 Size(-1)	zmniejsz czcionkę
 Size(1)	powiększ czcionkę
 =calc
+Shared(Pencil(Hold(Pencil)))	podpis odręczny; pismo odręczne; linia odręczna
+Shared(Pencil(Hold(Marker)))	zakreślacz
+Dialog(Calc(More(FormulaBar)))	ukryj pasek formuły; wiersz wprowadzania
+Dialog(Calc(More(UsualWidth)))	standardowa szerokość; domyślna szerokość kolumn
+Dialog(Calc(More(Census)))	liczba komórek; statystyka arkusza
+Data(FilterPages)	pokaż strony filtru raportu; arkusz dla każdej wartości
 Dialog(Calc(More(Handy(EmptyRows))))	skasuj puste wiersze
 Dialog(Calc(More(Handy(Trim))))	usuń spacje
 Dialog(Calc(More(Quick(Merge { rows: true }))))	scal wzdłuż; scal wierszami
@@ -135,6 +141,8 @@ Dialog(Open(Books))	edytuj łącza
 Data(Behind)	zmień źródło danych
 ObjectsPane(Toggle)	okienko zaznaczenia; nawigator; ukryj obiekt
 =writer
+Shared(Pencil(Hold(Pencil)))	podpis odręczny; pismo odręczne; linia odręczna
+Shared(Pencil(Hold(Marker)))	zakreślacz
 WriterLayout(More(Lines(Cut)))	scal akapity; usuń podziały wierszy
 WriterLayout(More(Lines(One)))	złącz linie
 WriterLayout(More(Lines(Blank)))	usuń puste akapity
@@ -203,6 +211,8 @@ MailMerge(Find)	znajdź wpis; szukaj rekordu
 MailMerge(Shade)	wyróżnij pola korespondencji seryjnej; cieniowanie pól
 Shared(Object(Picture))	wklej specjalnie; mapa bitowa
 =impress
+Impress(Tone(Grey))	odcienie szarości; widok w skali szarości
+Impress(Tone(BlackWhite))	widok czarno-biały; tylko czerń i biel
 Shared(File(NotesToText(true)))	utwórz materiały informacyjne
 Shared(File(NotesToText(false)))	eksportuj notatki
 Ribbon(Part(Slides(Show(0))))	widok prezentera; dwa ekrany; tryb prezentera
@@ -286,6 +296,8 @@ Letters(Dialog)	odstępy między znakami
 Impress(Extra(InWindow))	widok do czytania
 Impress(Extra(MediaOptions))	przytnij wideo
 =draw
+Impress(Tone(Grey))	odcienie szarości; widok w skali szarości
+Impress(Tone(BlackWhite))	widok czarno-biały; tylko czerń i biel
 Shared(ToDiagram)	konwertuj na smartart
 Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła; zmień tło
 Impress(Master(Colors))	warianty; kolory motywu; czcionki motywu

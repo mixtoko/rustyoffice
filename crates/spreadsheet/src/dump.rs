@@ -27,6 +27,8 @@ pub struct Changes {
     pub outline: bool,
     /// Height of the rows that say nothing.
     pub default_height: bool,
+    /// Width of the columns that say nothing.
+    pub default_width: bool,
     /// Whether the rows that are not in the file are hidden.
     pub rest: bool,
     pub show_formulas: bool,
@@ -69,7 +71,7 @@ impl Changes {
         }
     }
     pub fn empty(&self) -> bool {
-        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.rest && !self.show_formulas && !self.view && !self.rtl && self.drawing.is_none() && self.moved.is_none() && !self.all
+        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.default_width && !self.rest && !self.show_formulas && !self.view && !self.rtl && self.drawing.is_none() && self.moved.is_none() && !self.all
     }
 }
 
@@ -484,6 +486,27 @@ pub(crate) fn columns(a: &mut Tree, pre: &str, changes: &[Columns]) {
         c.children = children;
     }
 }
+/// Another width for the columns that have none of their own, also for those that are there only for their style.
+fn usual_width(a: &mut Tree, pre: &str, px: f64) {
+    if a.root.child("sheetFormatPr").is_none() {
+        let mut e = a.new(&format!("{pre}sheetFormatPr"));
+        e.set_attr("defaultRowHeight", "15");
+        insert(&mut a.root, e, ORDER);
+    }
+    let Some(f) = a.root.child_mut("sheetFormatPr") else { return };
+    let was = f.attr("defaultColWidth").and_then(|w| w.parse::<f64>().ok()).map(|w| w * 7.).or_else(|| f.attr("baseColWidth").and_then(|b| b.parse::<f64>().ok()).map(|b| ((b * 7. + 5.) / 8.).ceil() * 8.)).unwrap_or(64.);
+    let new = ((px / 7. * 1e4).round() / 1e4).to_string();
+    f.set_attr("defaultColWidth", &new);
+    for c in a.root.child_mut("cols").iter_mut().flat_map(|c| &mut c.children) {
+        if let Child::E(e) = c {
+            let says = |k: &str| e.attr(k).is_some_and(|x| x == "1" || x == "true");
+            let free = !says("customWidth") || says("bestFit");
+            if free && e.attr("width").and_then(|w| w.parse::<f64>().ok()).is_none_or(|w| (w * 7. - was).abs() < 1.) {
+                e.set_attr("width", &new);
+            }
+        }
+    }
+}
 /// Columns that got a width say whether it was the program: it may give them another.
 fn best_fit(a: &mut Tree, h: &Sheet, changes: &[Columns]) {
     let changed: Vec<(u32, u32)> = changes.iter().filter(|c| c.2.is_some_and(|w| w > 0.)).map(|c| (c.0, c.1)).collect();
@@ -794,6 +817,9 @@ fn sheet_with(s: &str, place: Option<crate::place::Place>, h: &Sheet, k: &Change
             if let Some(d) = &k.drawing {
                 let e = a.from_text(&format!("<{pre}drawing xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"{d}\"/>"));
                 insert(&mut a.root, e, ORDER);
+            }
+            if k.default_width {
+                usual_width(a, pre, h.width.default);
             }
             if k.default_height || k.rest {
                 if a.root.child("sheetFormatPr").is_none() {

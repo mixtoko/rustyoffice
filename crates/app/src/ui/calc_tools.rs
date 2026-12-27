@@ -41,6 +41,8 @@ pub(super) struct CalcState {
     autoinput: Option<bool>,
     /// A row typed below a list goes on with its formats and formulas; read the first time too.
     pub extends: Option<bool>,
+    /// The formula bar is on; read from the preferences the first time.
+    pub formula_bar: std::cell::Cell<Option<bool>>,
     /// What is being typed is for many cells at once.
     pub filling: bool,
     /// Index of the column being typed: tab, sheet, column, row and editor version it is for.

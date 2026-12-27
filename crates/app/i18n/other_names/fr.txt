@@ -46,6 +46,12 @@ Signing(ExportSigned)	signature numérique; signer le document; certificat
 Size(-1)	réduire la police
 Size(1)	agrandir la police
 =calc
+Shared(Pencil(Hold(Pencil)))	signer; signature manuscrite; encre; entrée manuscrite; ligne à main levée
+Shared(Pencil(Hold(Marker)))	surligneur; feutre
+Dialog(Calc(More(FormulaBar)))	masquer la barre de formule; ligne de saisie
+Dialog(Calc(More(UsualWidth)))	largeur standard; largeur de colonne par défaut
+Dialog(Calc(More(Census)))	compter les cellules; statistiques de la feuille
+Data(FilterPages)	afficher les pages de filtre de rapport; une feuille par valeur
 Dialog(Calc(More(Handy(EmptyRows))))	effacer les lignes vides
 Dialog(Calc(More(Handy(Trim))))	supprimer les espaces
 Dialog(Calc(More(Quick(Merge { rows: true }))))	fusionner horizontalement; fusionner par ligne
@@ -135,6 +141,8 @@ Dialog(Open(Books))	modifier les liens
 Data(Behind)	changer la source de données
 ObjectsPane(Toggle)	volet sélection; navigateur; masquer un objet
 =writer
+Shared(Pencil(Hold(Pencil)))	signer; signature manuscrite; encre; entrée manuscrite; ligne à main levée
+Shared(Pencil(Hold(Marker)))	surligneur; feutre
 WriterLayout(More(Lines(Cut)))	fusionner les paragraphes; supprimer les sauts de ligne
 WriterLayout(More(Lines(One)))	joindre les lignes
 WriterLayout(More(Lines(Blank)))	supprimer les paragraphes vides
@@ -204,6 +212,8 @@ MailMerge(Find)	trouver un destinataire; rechercher un enregistrement
 MailMerge(Shade)	champs en surbrillance; trame de fond des champs
 Shared(Object(Picture))	collage spécial; coller en bitmap
 =impress
+Impress(Tone(Grey))	affichage en nuances de gris; niveaux de gris
+Impress(Tone(BlackWhite))	affichage en noir et blanc; noir et blanc intégral
 Shared(File(NotesToText(true)))	créer des documents
 Shared(File(NotesToText(false)))	exporter les notes
 Ribbon(Part(Slides(Show(0))))	mode présentateur; deux écrans
@@ -287,6 +297,8 @@ Letters(Dialog)	espacement des caractères
 Impress(Extra(InWindow))	mode lecture
 Impress(Extra(MediaOptions))	découper la vidéo
 =draw
+Impress(Tone(Grey))	affichage en nuances de gris; niveaux de gris
+Impress(Tone(BlackWhite))	affichage en noir et blanc; noir et blanc intégral
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	mise en forme de l'arrière-plan; styles d'arrière-plan; couleur de fond; image de fond; changer l'arrière-plan; changer le fond
 Impress(Master(Colors))	variantes; couleurs du thème; polices du thème

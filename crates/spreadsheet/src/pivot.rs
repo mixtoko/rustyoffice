@@ -489,6 +489,9 @@ pub fn fields(l: &Workbook, d: &Definition) -> Vec<String> {
     columns.map(|c| l.visible(h, d.origin.f0, c).trim().to_string()).chain(d.extra.iter().map(|x| x.name.trim().to_string())).collect()
 }
 
+/// Sheets that the values of a filter make, at most.
+pub const MOST_PAGES: usize = 100;
+
 /// The same with the names they have in the table.
 pub fn shown_fields(l: &Workbook, d: &Definition) -> Vec<String> {
     let mut v = fields(l, d);

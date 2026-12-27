@@ -24,6 +24,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter and RustyCalc: a list of the objects of the page or the sheet** (View > Selection Pane, Alt+F10), as in the presentations: to choose what is under something else, hide it, change its order and its name. What is hidden is not printed nor exported, and stays in DOCX, ODT, RTF, XLSX and ODS. LibreOffice shows the hidden pictures and text boxes of an ODT, and it is said when saving.
 - RustyWriter: Paste as Picture (Edit). Cells, a table or text are pasted as they look.
 - **RustyWriter: Find Recipient in the mail merge**, to see the letter of somebody without going through all of them, and Highlight Merge Fields, on screen only.
+- **RustyWriter and RustyCalc: writing by hand over the page or the sheet** with a pencil, a highlighter and an eraser (Insert > Draw by Hand), with their colors and widths: to sign or to point at something. Each line is a shape that LibreOffice, Word and Excel show, and it is saved in DOCX, ODT, XLSX and ODS.
+- RustyImpress and RustyDraw: the slides are seen in greys or in black and white (View > Color or Grayscale), to know how they will be printed. The document does not change.
+- **RustyCalc: Report Filter Pages** (Data > Pivot Table), a sheet with the table for each value of one of its filters, up to 100.
+- RustyCalc: the default width of the columns (Format > Columns), the formula bar can be hidden (View), and what the workbook has: cells, formulas, tables, charts and more (Tools > Workbook Statistics).
 - RustyWriter: Join Cut Lines also joins the narrow lines of a text when they are selected and their sentence goes on. Without a selection they stay, as lists and addresses always do.
 - Find a Command knows more names from other programs, most of them in the twelve languages.
 - **RustyWriter: the blank between the pages can be hidden**, with their headers and footers, to read the text straight on (View, or a double click between two pages, as in Word). It is only what is seen: the document and what is printed are the same.
@@ -47,6 +51,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The AutoCorrect settings keep what a later version wrote in them, for going back and forth between two versions.
 - RustyWriter: letters that a DOCX gives the style of a paragraph no longer name in ODT a style that is not there.
 - **RustyWriter: a heading after a column or page break goes to the next column or page.** It skipped one, left empty, when what it stays with did not fit under the text before the break.
+- RustyWriter: a picture in the line that does not fit beside a floating object goes under it, as in LibreOffice. It ran over the object or out of the page.
 - RustyWriter: a drawing pasted from RustyDraw or RustyImpress takes the width of its column or cell, as pictures do. It covered the columns beside it.
 - RustyWriter: a sheet put in a DOCX no longer looks smaller in LibreOffice each time that it is changed.
 - RustyWriter and RustyImpress: typing in the data of a chart that Word or PowerPoint had linked to a workbook no longer breaks the link without a word: the dialog says where the data is.

@@ -1455,3 +1455,6 @@ Elige una celda de los datos, debajo de su título	Choisissez une cellule des do
 Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Les liens des graphiques vers leur classeur sont conservés, mais les autres programmes ne les voient pas : seulement le graphique avec ses données.
 Selecciona las líneas que quieres unir	Sélectionnez les lignes à réunir
 Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Les images et zones de texte masquées sont enregistrées comme telles en ODT, mais LibreOffice les affiche.
+no hay nada dibujado	rien n’est dessiné
+El ancho tiene que estar entre 1 y 1790 píxeles	La largeur doit être comprise entre 1 et 1790 pixels
+Ese campo no filtra la tabla dinámica	Ce champ ne filtre pas le tableau croisé dynamique

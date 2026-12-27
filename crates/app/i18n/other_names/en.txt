@@ -47,6 +47,12 @@ Signing(ExportSigned)	digital signature; sign document; certificate
 Size(-1)	shrink font
 Size(1)	grow font
 =calc
+Shared(Pencil(Hold(Pencil)))	sign; handwritten signature; ink; draw with pen; freehand; freeform line
+Shared(Pencil(Hold(Marker)))	highlighter; highlight by hand
+Dialog(Calc(More(FormulaBar)))	hide formula bar; show formula bar; input line
+Dialog(Calc(More(UsualWidth)))	standard width; default column width
+Dialog(Calc(More(Census)))	count cells; number of cells; sheet statistics; document statistics
+Data(FilterPages)	show report filter pages; one sheet per value; split pivot table
 Dialog(Calc(More(Handy(EmptyRows))))	delete blank rows; delete empty rows
 Dialog(Calc(More(Handy(Trim))))	trim spaces; remove extra spaces; clean text
 Dialog(Calc(More(Quick(Merge { rows: true }))))	merge across; merge rows
@@ -157,6 +163,8 @@ Data(CsvOutput)	export as csv; save as csv
 Data(DDesign)	pivottable options
 ObjectsPane(Toggle)	selection pane; navigator; hide object; navigation pane; select objects
 =writer
+Shared(Pencil(Hold(Pencil)))	sign; handwritten signature; ink; draw with pen; freehand; freeform line
+Shared(Pencil(Hold(Marker)))	highlighter; highlight by hand
 WriterLayout(More(Lines(Cut)))	merge paragraphs; remove line breaks; combine single line paragraphs; unwrap text
 WriterLayout(More(Lines(One)))	join lines; join paragraphs
 WriterLayout(More(Lines(Blank)))	delete blank lines; remove empty paragraphs
@@ -269,6 +277,8 @@ MailMerge(Find)	find entry; search recipients; find record
 MailMerge(Shade)	highlight merge fields; field shadings
 Shared(Object(Picture))	paste special; paste as bitmap; copy as picture
 =impress
+Impress(Tone(Grey))	grayscale view; view in grays; greyscale
+Impress(Tone(BlackWhite))	black and white view; pure black and white
 Shared(File(NotesToText(true)))	create handouts; send to word; export notes
 Shared(File(NotesToText(false)))	notes to text; script
 Ribbon(Part(Slides(Show(0))))	presenter view; use presenter view; two screens; presenter mode
@@ -366,6 +376,8 @@ SaveAs	save as powerpoint show
 Shared(UsualShape)	set as default shape
 Ribbon(Part(Slides(Stays)))	slide timing; advance after
 =draw
+Impress(Tone(Grey))	grayscale view; view in grays; greyscale
+Impress(Tone(BlackWhite))	black and white view; pure black and white
 Shared(ToDiagram)	convert to smartart
 Impress(Master(BackgroundMenu))	format background; background styles; background color; background picture; change background; slide background
 Impress(Master(Colors))	variants; theme colors; theme fonts

@@ -35,6 +35,8 @@ pub(super) enum DataAction {
     DFormula(bool),
     /// The layout and the style of a pivot table.
     DDesign,
+    /// A sheet with the table for each value of one of its filters.
+    FilterPages,
     // Outline.
     Group(bool),
     Ungroup(bool),
@@ -135,6 +137,7 @@ impl App {
             DataAction::DFormula(true) => self.pivot_formula(),
             DataAction::DFormula(false) => self.drop_formula(),
             DataAction::DDesign => self.open_pivot_design(),
+            DataAction::FilterPages => self.open_filter_pages(),
             DataAction::Group(f) => self.group(f, true),
             DataAction::Ungroup(f) => self.group(f, false),
             DataAction::Detail(show) => self.detail(show),
@@ -165,7 +168,7 @@ impl App {
         None
     }
     fn belongs_to_panel(&self, a: DataAction) -> bool {
-        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RefreshWith(_) | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::AutoOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::FromFile | DataAction::FromWeb | DataAction::RefreshAll(_) | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvFit(_) | DataAction::CsvBandClosed | DataAction::Advised | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
+        !matches!(a, DataAction::Pivot | DataAction::FilterPages | DataAction::Refresh | DataAction::RefreshWith(_) | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::AutoOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::FromFile | DataAction::FromWeb | DataAction::RefreshAll(_) | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvFit(_) | DataAction::CsvBandClosed | DataAction::Advised | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
     }
     /// Id of the visible tab: a panel belongs to one tab.
     pub(super) fn current_tab(&self) -> u64 {

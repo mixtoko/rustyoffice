@@ -541,3 +541,4 @@ pág
 # Kinds of numbers of a slide.
 ParenBoth
 ParenR
+Ver/Color o escala de grises

@@ -94,6 +94,8 @@ pub(super) enum Cmd {
     Reading(reading::ReadOp),
     /// The document read by the voice of the system.
     Aloud(aloud::AloudOp),
+    /// Drawing by hand in a text or a sheet.
+    Pencil(super::pencil::PencilCmd),
 }
 /// What another thread leaves ready.
 pub enum Message {
@@ -205,6 +207,7 @@ impl App {
             Cmd::Divider => {}
             Cmd::Reading(o) => self.reading_op(o),
             Cmd::Aloud(o) => self.aloud_op(o),
+            Cmd::Pencil(c) => self.pencil_cmd(c),
             Cmd::Buttons => self.buttons_menu_at(6., -1.),
             Cmd::Button(i) => self.toggle_button(i),
         }

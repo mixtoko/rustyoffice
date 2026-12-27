@@ -713,8 +713,13 @@ impl App {
         }
         let tab = self.layout_tab();
         self.writer_layout.object = None;
+        self.drop_pencil();
         self.writer_layout.pen = Some(Pen { tab, kind, drawn: None });
         self.notify("Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.");
+    }
+    /// Nothing is chosen, nor waits to be drawn.
+    pub(in crate::ui) fn leave_objects(&mut self) {
+        (self.writer_layout.object, self.writer_layout.pen) = (None, None);
     }
     /// Without drawing it; `put` leaves one of the usual size at the cursor.
     pub(super) fn leave_pen(&mut self, put: bool) {

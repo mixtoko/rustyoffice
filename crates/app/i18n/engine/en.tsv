@@ -1456,3 +1456,6 @@ Elige una celda de los datos, debajo de su título	Choose a cell of the data, be
 Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	The links of the charts to their workbook are kept, but other programs do not see them: only the chart with the data it has.
 Selecciona las líneas que quieres unir	Select the lines to join
 Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Hidden pictures and text boxes are saved as hidden in ODT, but LibreOffice shows them.
+no hay nada dibujado	nothing is drawn
+El ancho tiene que estar entre 1 y 1790 píxeles	The width must be between 1 and 1790 pixels
+Ese campo no filtra la tabla dinámica	That field does not filter the pivot table

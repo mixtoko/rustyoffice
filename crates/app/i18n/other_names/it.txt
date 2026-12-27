@@ -46,6 +46,12 @@ Signing(ExportSigned)	firma digitale; firma documento; certificato
 Size(-1)	riduci carattere
 Size(1)	ingrandisci carattere
 =calc
+Shared(Pencil(Hold(Pencil)))	firmare; firma a mano; input penna; linea a mano libera
+Shared(Pencil(Hold(Marker)))	evidenziatore; pennarello
+Dialog(Calc(More(FormulaBar)))	nascondi barra della formula; riga di immissione
+Dialog(Calc(More(UsualWidth)))	larghezza standard; larghezza colonne predefinita
+Dialog(Calc(More(Census)))	contare le celle; statistiche del foglio
+Data(FilterPages)	mostra pagine filtro rapporto; un foglio per valore
 Dialog(Calc(More(Handy(EmptyRows))))	elimina righe vuote
 Dialog(Calc(More(Handy(Trim))))	elimina spazi
 Dialog(Calc(More(Quick(Merge { rows: true }))))	unisci attraverso; unisci righe
@@ -135,6 +141,8 @@ Dialog(Open(Books))	modifica collegamenti
 Data(Behind)	cambia origine dati
 ObjectsPane(Toggle)	riquadro di selezione; navigatore; nascondere oggetto
 =writer
+Shared(Pencil(Hold(Pencil)))	firmare; firma a mano; input penna; linea a mano libera
+Shared(Pencil(Hold(Marker)))	evidenziatore; pennarello
 WriterLayout(More(Lines(Cut)))	unisci paragrafi; rimuovi interruzioni di riga
 WriterLayout(More(Lines(One)))	unisci righe
 WriterLayout(More(Lines(Blank)))	elimina paragrafi vuoti
@@ -204,6 +212,8 @@ MailMerge(Find)	trova voce; cerca record
 MailMerge(Shade)	evidenziazione campi; sfondo dei campi
 Shared(Object(Picture))	incolla speciale; bitmap
 =impress
+Impress(Tone(Grey))	visualizza in scala di grigi; toni di grigio
+Impress(Tone(BlackWhite))	visualizza in bianco e nero; bianco e nero puro
 Shared(File(NotesToText(true)))	crea stampati
 Shared(File(NotesToText(false)))	esporta note
 Ribbon(Part(Slides(Show(0))))	visualizzazione relatore; due schermi; modalità presentatore; modalità relatore
@@ -287,6 +297,8 @@ Letters(Dialog)	spaziatura caratteri
 Impress(Extra(InWindow))	visualizzazione di lettura
 Impress(Extra(MediaOptions))	taglia video
 =draw
+Impress(Tone(Grey))	visualizza in scala di grigi; toni di grigio
+Impress(Tone(BlackWhite))	visualizza in bianco e nero; bianco e nero puro
 Shared(ToDiagram)	converti in smartart
 Impress(Master(BackgroundMenu))	formato sfondo; stili sfondo; colore di sfondo; immagine di sfondo; cambiare lo sfondo
 Impress(Master(Colors))	varianti; colori tema; tipi di carattere tema
