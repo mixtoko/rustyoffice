@@ -177,6 +177,12 @@ fn the_cursor_goes_after_the_whole_field() {
 }
 
 #[test]
+fn without_synonyms_a_dictionary_is_offered() {
+    let mut b = bench("Mi casa");
+    b.app.offer_synonyms("casa".into(), Some("xx-QQ".into()), |_| panic!("there are some"));
+    assert!(b.app.prompt.as_ref().unwrap().buttons.iter().any(|x| x.1 == Action::Spell(crate::ui::spelling::Oo::Dictionaries)));
+}
+#[test]
 fn thesaurus_replaces_the_word() {
     let dir = testdir::TempDir::new("thesaurus");
     std::fs::create_dir_all(&dir).unwrap();

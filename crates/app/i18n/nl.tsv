@@ -837,7 +837,7 @@ Una cara	Enkelzijdig
 Imágenes	Afbeeldingen
 Márgenes anchos (5 cm a los lados)	Brede marges (5 cm aan de zijkanten)
 Márgenes estrechos (1,27 cm)	Smalle marges (1,27 cm)
-Márgenes normales (2,5 cm)	Normale marges (2,5 cm)
+Márgenes normales	Normale marges
 Abierto en el visor de PDF: imprime desde ahí{}	Geopend in de PDF-viewer: druk van daaruit af{}
 Espera a que termine el PDF anterior	Wacht tot de vorige PDF klaar is
 Exportado a {}{}	Geëxporteerd naar {}{}
@@ -6258,3 +6258,12 @@ Recortar en %…	Bijsnijden in %…
 Falta la dirección del enlace	Het adres van de koppeling ontbreekt
 Ampliar la selección a toda la lista	Selectie uitbreiden tot de hele lijst
 Barra de formato al elegir texto con el ratón	Opmaakbalk bij het selecteren van tekst met de muis
+Copiar las celdas	Cellen kopiëren
+Rellenar como serie	Als reeks vullen
+Rellenar solo el formato	Alleen opmaak vullen
+Rellenar sin el formato	Vullen zonder opmaak
+Opciones de relleno	Vulopties
+No existe la función {}: mira cómo está escrita	De functie {} bestaat niet: controleer hoe ze is geschreven
+Lo elegido no se puede calcular: elige una parte entera de la fórmula	De selectie kan niet worden berekend: selecteer een heel deel van de formule
+Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella. Si es a propósito, marca «Repetir las referencias circulares» en las opciones de cálculo.	Wijzig de formule zodat ze haar eigen cel niet leest, en ook geen cel die ervan afhangt. Is het de bedoeling, vink dan ‘Kringverwijzingen herhalen’ aan in de berekeningsopties.
+Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	De woordenboeken van LibreOffice die u bij ‘Talen en woordenboeken’ installeert, bevatten ook de synoniemen van hun taal.

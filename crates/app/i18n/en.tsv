@@ -857,7 +857,7 @@ Una cara	One side
 Imágenes	Images
 Márgenes anchos (5 cm a los lados)	Wide margins (5 cm at the sides)
 Márgenes estrechos (1,27 cm)	Narrow margins (1.27 cm)
-Márgenes normales (2,5 cm)	Normal margins (2.5 cm)
+Márgenes normales	Normal margins
 Abierto en el visor de PDF: imprime desde ahí{}	Opened in the PDF viewer: print from there{}
 Espera a que termine el PDF anterior	Wait for the previous PDF to finish
 Exportado a {}{}	Exported to {}{}
@@ -6324,3 +6324,12 @@ Recortar en %…	Crop by %…
 Falta la dirección del enlace	The address of the link is missing
 Ampliar la selección a toda la lista	Expand the selection to the whole list
 Barra de formato al elegir texto con el ratón	Formatting bar when choosing text with the mouse
+Copiar las celdas	Copy Cells
+Rellenar como serie	Fill as Series
+Rellenar solo el formato	Fill Formats Only
+Rellenar sin el formato	Fill Without Formats
+Opciones de relleno	Fill Options
+No existe la función {}: mira cómo está escrita	There is no function called {}: check how it is written
+Lo elegido no se puede calcular: elige una parte entera de la fórmula	What is selected cannot be calculated: select a whole part of the formula
+Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella. Si es a propósito, marca «Repetir las referencias circulares» en las opciones de cálculo.	Change the formula so that it does not read its own cell, or another one that depends on it. If it is on purpose, tick “Iterate circular references” in the calculation options.
+Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	The LibreOffice dictionaries that are installed in “Languages and Dictionaries” also bring the synonyms of their language.

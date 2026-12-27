@@ -855,7 +855,7 @@ Una cara	Einseitig
 Imágenes	Bilder
 Márgenes anchos (5 cm a los lados)	Breite Ränder (5 cm an den Seiten)
 Márgenes estrechos (1,27 cm)	Schmale Ränder (1,27 cm)
-Márgenes normales (2,5 cm)	Normale Ränder (2,5 cm)
+Márgenes normales	Normale Ränder
 Abierto en el visor de PDF: imprime desde ahí{}	Im PDF-Betrachter geöffnet: Drucken Sie von dort{}
 Espera a que termine el PDF anterior	Warten Sie, bis das vorherige PDF fertig ist
 Exportado a {}{}	Exportiert nach {}{}
@@ -6322,3 +6322,12 @@ Recortar en %…	Zuschneiden in %…
 Falta la dirección del enlace	Die Adresse des Links fehlt
 Ampliar la selección a toda la lista	Auswahl auf die ganze Liste erweitern
 Barra de formato al elegir texto con el ratón	Formatleiste beim Markieren von Text mit der Maus
+Copiar las celdas	Zellen kopieren
+Rellenar como serie	Als Reihe ausfüllen
+Rellenar solo el formato	Nur Formate ausfüllen
+Rellenar sin el formato	Ohne Formate ausfüllen
+Opciones de relleno	Ausfülloptionen
+No existe la función {}: mira cómo está escrita	Die Funktion {} gibt es nicht: Prüfen Sie die Schreibweise
+Lo elegido no se puede calcular: elige una parte entera de la fórmula	Die Auswahl lässt sich nicht berechnen: Wählen Sie einen vollständigen Teil der Formel
+Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella. Si es a propósito, marca «Repetir las referencias circulares» en las opciones de cálculo.	Ändern Sie die Formel so, dass sie weder ihre eigene Zelle noch eine davon abhängige liest. Wenn es Absicht ist, aktivieren Sie „Zirkuläre Bezüge iterieren“ in den Berechnungsoptionen.
+Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Die LibreOffice-Wörterbücher, die unter „Sprachen und Wörterbücher“ installiert werden, enthalten auch die Synonyme ihrer Sprache.

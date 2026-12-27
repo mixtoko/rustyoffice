@@ -204,8 +204,16 @@ impl App {
             list = ::spellcheck::thesaurus::synonyms(&lang, &word.to_lowercase(), MAX_SYNONYMS);
         }
         if list.is_empty() {
-            let msg = if ::spellcheck::thesaurus::for_language(&lang).is_none() { trf!("No hay diccionario de sinónimos para {}", crate::ui::spelling::lang_name(&lang)) } else { trf!("No hay sinónimos de «{}»", word) };
-            return self.notify(msg);
+            if ::spellcheck::thesaurus::for_language(&lang).is_some() {
+                return self.notify(trf!("No hay sinónimos de «{}»", word));
+            }
+            self.prompt = Some(crate::ui::file::Prompt {
+                de: self.layout_tab().into(),
+                text: trf!("No hay diccionario de sinónimos para {}", crate::ui::spelling::lang_name(&lang)),
+                detail: "Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.".into(),
+                buttons: vec![("Idiomas y diccionarios…", Action::Spell(crate::ui::spelling::Oo::Dictionaries)), ("Cerrar", Action::Cancelled)],
+            });
+            return;
         }
         // The synonym is written with the word's capital letter.
         let capital = word.chars().next().is_some_and(char::is_uppercase);

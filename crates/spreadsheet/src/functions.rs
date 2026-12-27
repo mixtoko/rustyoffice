@@ -230,13 +230,52 @@ pub fn from_local(f: &str) -> Result<String, String> {
 /// [`from_local`] in a workbook: `known` says whether a name is defined, because one that
 /// holds a LAMBDA is called like a function.
 pub fn from_local_with(f: &str, known: &dyn Fn(&str) -> bool) -> Result<String, String> {
-    from_regional_with(f, current(), known)
+    from_regional_with(f, current(), known, false)
+}
+/// The same for what goes in a cell: a function that does not exist is left as it is written, and
+/// gives #NAME?, as in the other programs.
+pub(crate) fn from_typed(f: &str, known: &dyn Fn(&str) -> bool) -> Result<String, String> {
+    from_regional_with(f, current(), known, true)
+}
+/// The first function that a formula of the file calls and that nobody knows.
+pub fn unknown_function(f: &str, known: &dyn Fn(&str) -> bool) -> Option<String> {
+    let v = tokens(f);
+    v.iter().zip(v.iter().skip(1)).find_map(|(n, next)| match n {
+        // With a prefix it is a newer one, or that of another program.
+        Token::Ident(n) if *next == Token::Op("(") && !n.starts_with('_') && !n.contains(['!', '[', ':']) => {
+            let u = n.to_uppercase();
+            let foreign = ["ORG.", "COM."].iter().any(|p| u.starts_with(p));
+            (!foreign && crate::catalog::by_en_name(&u).is_none() && crate::parse::signature(&u).is_none() && !known(n)).then_some(u)
+        }
+        _ => None,
+    })
+}
+/// Looks at many formulas for a function that does not exist: those that do are not looked up again.
+#[derive(Default)]
+pub(crate) struct Called(std::collections::HashSet<String>);
+impl Called {
+    pub(crate) fn unknown(&mut self, f: &str, known: &dyn Fn(&str) -> bool) -> bool {
+        let names = || {
+            f.match_indices('(').map(|(i, _)| {
+                let from = f[..i].rfind(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.')).map_or(0, |k| k + f[k..].chars().next().map_or(1, char::len_utf8));
+                &f[from..i]
+            })
+        };
+        if names().all(|n| n.is_empty() || self.0.contains(n)) {
+            return false;
+        }
+        let r = unknown_function(f, known).is_some();
+        if !r {
+            self.0.extend(names().map(String::from));
+        }
+        r
+    }
 }
 /// What the user types with those conventions, as the file writes it.
 pub fn from_regional(f: &str, cv: &Conventions) -> Result<String, String> {
-    from_regional_with(f, cv, &|_| false)
+    from_regional_with(f, cv, &|_| false, false)
 }
-fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool) -> Result<String, String> {
+fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool, lenient: bool) -> Result<String, String> {
     let decimal_comma = cv.decimal == ',';
     let mut t = String::with_capacity(f.len());
     let c: Vec<char> = f.trim().trim_start_matches('=').chars().collect();
@@ -337,7 +376,7 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool) -
                         if params.contains(&u) {
                             o.push_str("_xlpm.");
                         }
-                        if params.contains(&u) || u.starts_with("_XLFN.") || known(n) {
+                        if params.contains(&u) || u.starts_with("_XLFN.") || known(n) || lenient {
                             o.push_str(n);
                             continue;
                         }

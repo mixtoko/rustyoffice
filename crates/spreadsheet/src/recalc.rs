@@ -594,6 +594,11 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
                     continue;
                 }
             }
+            // One written here with a function that does not exist says so. What a file had of a
+            // function that is not known here stays.
+            if res.is_none() && !bad_one && not_a_function(l, p) {
+                (size, alone, res) = ((1, 1), None, Some(vec![Value::Error(crate::eval::NAME)]));
+            }
             // It would read the cells it fills.
             let to = Range { f1: p.1.saturating_add(size.0 - 1), c1: p.2.saturating_add(size.1 - 1), f0: p.1, c0: p.2 };
             if dynamic && res.is_some() && !to.is_single() && n.refs.iter().any(|r| r.reads(p.0) && intersect(r.range, to).is_some()) {
@@ -657,6 +662,12 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
         lay(l, later, run, &mut deltas);
     }
     deltas
+}
+/// It calls a function that does not exist, and that is what it says since it was written.
+fn not_a_function(l: &Workbook, p: Pos) -> bool {
+    let h = &l.sheets[p.0];
+    let so = !h.no_value.contains(&(p.1, p.2)) && crate::eval::cell_value(l, h, p.1, p.2) == Value::Error(crate::eval::NAME);
+    so && h.formula(p.1, p.2).is_some_and(|t| crate::functions::unknown_function(&t, &|n| l.defined(n)).is_some())
 }
 fn area(g: &Range) -> u64 {
     (g.f1 - g.f0 + 1) as u64 * (g.c1 - g.c0 + 1) as u64

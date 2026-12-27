@@ -296,7 +296,10 @@ impl App {
             if !same {
                 self.grow_columns(&[Range::single(f, col)]);
                 if text.starts_with('=') && self.sheet_view().is_some_and(|v| v.workbook.is_circular(c.sheet, f, col)) {
-                    self.notify("La fórmula depende de su propia celda (referencia circular) y no se puede calcular");
+                    self.tell_circular();
+                }
+                if text.starts_with('=') {
+                    self.say_unknown_function(c.sheet, (f, col));
                 }
                 if letters.is_none() {
                     self.link_typed(c.sheet, (f, col), &text);
@@ -537,11 +540,13 @@ impl App {
     }
     pub(super) fn fill_in(&mut self, de: Range, until: Range) {
         if de != until {
+            let was = self.about_to_fill(de, until, false);
             self.edit_group_apart(super::apart::size(&until), move |e, l, i| e.fill_in(l, i, de, until), move |app, _| {
                 app.grow_columns(&[until]);
                 if let Some(v) = app.sheet_view() {
                     v.choose(until);
                 }
+                app.has_filled(was);
             });
         }
     }

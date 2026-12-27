@@ -85,6 +85,7 @@ pub(super) mod merge;
 mod equation;
 mod float_table;
 mod table_side;
+pub use table_side::Gap;
 mod inside;
 mod linked;
 

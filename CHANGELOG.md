@@ -18,6 +18,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: printing with several cells selected prints the sheet; the selection is one of the choices of the dialog.
 - With Microsoft Office's shortcuts, Ctrl+Shift+V in RustyCalc pastes the values at once, the menus say Ctrl+S, Ctrl+O and Ctrl+P (or those of its language) instead of those with F12, Ctrl+Shift+8 shows the formatting marks
   and, in Spanish, Ctrl+Alt+O and Ctrl+Alt+L put a footnote and an endnote.
+- **RustyCalc: a formula with a function that does not exist is accepted and gives #NAME?**, as in Excel and LibreOffice, and the bar says which one it is. It could not leave the cell until it was right.
+- **RustyCalc: a formula that depends on its own cell is explained in a dialog the first time**, with what to do and the way to the calculation options. It was only said in the bar.
+- RustyCalc: an error that is wider than its column is read from its beginning.
+- **RustyWriter: Ctrl and a click choose the sentence**, as in Word. On a link they still follow it.
+- RustyWriter: "Normal margins" are those of a new document, and in RustyCalc those of a new sheet.
+- RustyWriter: the ribbon leaves the header or the footer when the search or a jump takes the cursor to the text.
+- RustyWriter: without a dictionary of synonyms, the way to install one is offered.
 
 ### Added
 - **A small bar with the font, the size, bold, colors and lists comes up beside a text chosen with the mouse**, in RustyWriter, in slides and in a cell being written. It is faint until the mouse goes to it, leaves with the keyboard or by going away, and can be turned off in Preferences > Writing. Screen readers do not hear of it.
@@ -25,11 +32,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: a click over a column of a table chooses it, and one beside a row, the row**; two clicks on the edge of a column make it as wide as its text needs. Chosen cells are painted whole, also the empty ones, and not only their text.
 - RustyCalc: "Values Only" is in the menu of the cells, without opening Paste Only.
 - RustyWriter: a right click on a table of contents offers updating it.
+- **RustyWriter: a + between two rows or two columns of a table puts another one there**; it is seen when the mouse goes along the left side or over the top.
+- **RustyCalc: a button after filling with the handle** changes what was filled: copies, a series, only the format or without it.
+- RustyCalc: F9 while a formula is typed changes the part that is selected for its value, as in Excel.
 
 ### Fixed
 - **RustyWriter: Delete Rows and Delete Columns take away all the chosen ones**, and not only that of the cursor, in one step to undo. Two thousand rows go in a moment.
 - **RustyCalc: Remove Duplicates with only some columns of a list selected takes whole rows away.** It took the cells of those columns alone, and what was left no longer matched the rest. The dialog says so, and it can be turned off.
 - RustyWriter: Enter at the start of a table that begins the document makes room over it; there was no way to write there.
+- **Mail merge: "Preview with data" works with the ribbon on its Home tab.** It went back to the fields at once.
 
 ## [0.12.0-alpha] - 2026-12-27
 

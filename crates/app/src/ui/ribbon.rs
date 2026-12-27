@@ -287,6 +287,8 @@ pub(super) struct State {
     tab: [u8; 4],
     /// The one by a text chosen with the mouse.
     mini: mini_bar::Mini,
+    /// What a menu has is being looked at, to know which buttons can be pressed: nothing is touched.
+    pub(in crate::ui) looking: bool,
     /// The window is too low for the groups.
     low: bool,
     fly: Option<Fly>,

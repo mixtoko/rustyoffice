@@ -1293,6 +1293,10 @@ impl Workbook {
         })
     }
     /// Whether some sheet has that name defined.
+    /// The function that the formula of a cell calls and that does not exist.
+    pub fn unknown_function(&self, i: usize, f: u32, c: u32) -> Option<String> {
+        functions::unknown_function(&self.sheets.get(i)?.formula(f, c)?, &|n| self.defined(n))
+    }
     pub(crate) fn defined(&self, n: &str) -> bool {
         self.names.called(n).next().is_some()
     }
