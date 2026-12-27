@@ -5,6 +5,12 @@ use super::*;
 /// Most of them one inside another, also of a slide that leads to itself: the first ones are forgotten.
 const DEEPEST: usize = 64;
 
+/// The picture of a zoom and the slide it is in, in parts of the screen: there may be black at the sides.
+#[derive(Clone, Copy)]
+pub(super) struct Spot {
+    pub at: [f32; 4],
+    pub slide: [f32; 4],
+}
 /// Where a zoom came from.
 pub(in crate::ui) struct Return {
     from: usize,
@@ -13,8 +19,8 @@ pub(in crate::ui) struct Return {
     fired: Vec<(usize, u32, usize)>,
     /// The slides it goes through.
     slides: std::ops::Range<usize>,
-    /// Where its picture was, in parts of the slide.
-    spot: [f32; 4],
+    /// Where its picture was.
+    spot: Spot,
     ms: u32,
 }
 
@@ -33,12 +39,14 @@ impl App {
         if s <= 0. {
             return false;
         }
-        let (x, y) = ((x - (tw - pw * s) / 2.) / s, (y - (th - ph * s) / 2.) / s);
+        let (ox, oy) = ((tw - pw * s) / 2., (th - ph * s) / 2.);
+        let (x, y) = ((x - ox) / s, (y - oy) / s);
         let within = |b: &[f32; 4]| x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
         let Some(z) = zooms.into_iter().rev().find(|z| shapes.iter().any(|f| f.id == z.shape && within(&f.bbox))) else { return false };
         // In a summary, that of its own picture.
         let b = page.links.iter().rev().find(|l| l.holds(x, y)).map_or([pw / 3., ph / 3., pw / 3., ph / 3.], |l| l.bbox);
-        let spot = [b[0] / pw, b[1] / ph, b[2] / pw, b[3] / ph];
+        let seen = |b: [f32; 4]| [(ox + b[0] * s) / tw, (oy + b[1] * s) / th, b[2] * s / tw, b[3] * s / th];
+        let spot = Spot { at: seen(b), slide: seen([0., 0., pw, ph]) };
         let fired = self.show.as_ref().map(|p| p.fired.iter().filter(|f| f.0 == k).copied().collect()).unwrap_or_default();
         self.go_to_slide_shown(to);
         let Some(p) = self.show.as_mut() else { return true };
@@ -79,7 +87,7 @@ impl App {
     }
 }
 impl SlideShow {
-    fn zoom_step(&mut self, from: (usize, usize), a: (usize, usize), ms: u32, spot: [f32; 4], back: bool) {
+    fn zoom_step(&mut self, from: (usize, usize), a: (usize, usize), ms: u32, spot: Spot, back: bool) {
         if ms > 0 {
             let t = Transition { kind: Kind::Zoom, dir: if back { Direction::Right } else { Direction::Left }, ms };
             self.step = Some(Step { a, run: Run::Transition { de: Some(from), t, maps: None, morph: None, spot: Some(spot) } });

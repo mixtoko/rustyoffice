@@ -217,8 +217,8 @@ struct Step {
 enum Run {
     /// From (slide, clicks shown; `None` is black) to the step's slide. Both images and the start
     /// time are made on the first paint. With `morph`, that is what is drawn, and they are empty; with
-    /// `spot`, the new one grows from there (or the old one goes into it), in parts of the slide.
-    Transition { de: Option<(usize, usize)>, t: Transition, maps: Option<(Map, Map, Instant)>, morph: Option<Box<presentation::morph::Morph>>, spot: Option<[f32; 4]> },
+    /// `spot`, the new one grows from there (or the old one goes into it).
+    Transition { de: Option<(usize, usize)>, t: Transition, maps: Option<(Map, Map, Instant)>, morph: Option<Box<presentation::morph::Morph>>, spot: Option<zoom::Spot> },
     /// The effects of a click, and its scene, made on the first paint.
     Effects { plays: Vec<play::Playing>, scene: Option<Box<play::Scene>> },
 }

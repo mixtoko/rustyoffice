@@ -101,3 +101,20 @@ fn one_that_goes_round() {
     b.app.move_show(1);
     assert_eq!(seen(&b), 1);
 }
+/// On a screen that is not of the shape of the slide, the black around it does not come with it.
+#[test]
+fn on_a_taller_screen() {
+    let mut b = show(&[2], true);
+    let tall = |b: &mut Bench| {
+        let mut px = vec![0u32; W * W];
+        b.app.paint_show(&mut Canvas::new(&mut px, W, W), W, W, 1.);
+        px.chunks(W).skip(W / 2 - 60).take(120).flatten().filter(|p| **p & 0xFFFFFF == 0).count()
+    };
+    assert_eq!(tall(&mut b), 0);
+    click(&mut b);
+    assert_eq!(tall(&mut b), 0);
+    for ms in [200, 300] {
+        b.app.advance_step(ms);
+        assert_eq!(tall(&mut b), 0, "{ms}");
+    }
+}
