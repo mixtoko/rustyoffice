@@ -50,6 +50,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- RustyCalc: a formula of a file with an error and a function that RustyOffice does not know keeps the result that it had, and so does what reads it. The formula itself was shown.
 - **RustyWriter: an ODT whose text is damaged no longer opens as a blank document**, which saving left without its text.
 - RustyCalc: a CSV in UTF-16 that does not say so, as some programs write them, is read right. It had a blank between every two letters.
 - RustyCalc: a formula written before the sheet that it names gets its result when that sheet is added. It stayed as #REF! until the file was opened again.
