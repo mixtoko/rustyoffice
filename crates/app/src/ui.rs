@@ -846,6 +846,8 @@ pub struct App {
     outgoing: Option<Arc<dyn crate::clip::Render>>,
     /// Where the last menu was opened.
     menu_pos: (f32, f32),
+    /// The last thing done was with the keyboard, and not with a click.
+    by_key: bool,
     values_only: bool,
     pasting: paste_look::Pasting,
     /// The last letters copied in a slide, with their format.
@@ -1159,6 +1161,7 @@ impl App {
             paste_lacks: false,
             outgoing: None,
             menu_pos: (0., 0.),
+            by_key: false,
             menu_levels: vec![],
             values_only: false,
             pasting: Default::default(),
@@ -3002,6 +3005,7 @@ impl App {
         self.mouse = (x, y);
         self.mini_bar_press((x, y), m);
         self.still = Some((x, y));
+        self.by_key = false;
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
         self.mods = m;
@@ -3560,6 +3564,7 @@ impl App {
         self.ribbon_alt_used();
         self.mini_bar_key();
         self.still = Some(self.mouse);
+        self.by_key = true;
         self.layout_before(self.is_typing(k, m));
         let (k, m, text) = match self.own_key(k, m) {
             keys::Own::Not => (k, m, text),

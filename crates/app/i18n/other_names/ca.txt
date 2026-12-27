@@ -254,7 +254,9 @@ Impress(Drawing(Flip(true)))	mirall; efecte mirall
 Impress(Rotate(90))	girar 90 graus
 Impress(Extra(Obj(Protect)))	bloquejar; blocar la posició
 Impress(Extra(Obj(Object(Dropper(Fill)))))	agafar color; copiar el color; selector de color
-Impress(Extra(Obj(Deck(Zoom))))	zoom; zoom de resum; miniatura de diapositiva
+Impress(Extra(Obj(Deck(Zoom))))	zoom; miniatura de diapositiva
+Impress(Extra(Obj(Deck(SummaryZoom))))	índex amb miniatures; resum amb seccions
+Impress(Extra(Obj(Deck(SectionZoom))))	secció amb miniatura
 =draw
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	format del fons; estils de fons; color de fons; imatge de fons; canviar el fons

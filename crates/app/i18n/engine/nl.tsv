@@ -1363,7 +1363,6 @@ Esa celda ya tiene un comentario	Die cel heeft al een opmerking
 Escribe algo en el comentario	Schrijf iets in de opmerking
 Ese comentario ya tiene demasiadas respuestas	Die opmerking heeft al te veel antwoorden
 las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	antwoorden op opmerkingen worden als losse opmerkingen opgeslagen, na elkaar
-los comentarios de esta diapositiva no admiten respuestas	op de opmerkingen van deze dia kan niet worden geantwoord
 ese comentario no se puede resolver	die opmerking kan niet worden opgelost
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	die opmerking hoort bij een object of tekst van de dia: ze kan niet worden verplaatst
 alguna imagen recortada que rellena una forma se ve entera	een bijgesneden afbeelding die een vorm vult, is in haar geheel te zien
@@ -1425,3 +1424,5 @@ esa celda es demasiado estrecha para tantas columnas	die cel is te smal voor zov
 la página tiene más de lo que cabe en la hoja: falta una parte	de pagina bevat meer dan er op het blad past: een deel ontbreekt
 algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	sommige opmaak van alinea's, tabellen en letters wordt niet opgeslagen: inspringingen, afstanden, randen, maten of effecten
 los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven	zooms worden opgeslagen als afbeeldingen met een koppeling: in de voorstelling zoomen ze niet in en keren ze niet terug
+Zoom de resumen	Overzichtszoom
+Zoom de sección	Sectiezoom

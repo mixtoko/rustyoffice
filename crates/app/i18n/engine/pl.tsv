@@ -1363,7 +1363,6 @@ Esa celda ya tiene un comentario	Ta komórka ma już komentarz
 Escribe algo en el comentario	Napisz coś w komentarzu
 Ese comentario ya tiene demasiadas respuestas	Ten komentarz ma już za dużo odpowiedzi
 las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	odpowiedzi na komentarze są zapisywane jako osobne komentarze, jeden po drugim
-los comentarios de esta diapositiva no admiten respuestas	komentarze tego slajdu nie przyjmują odpowiedzi
 ese comentario no se puede resolver	tego komentarza nie można rozwiązać
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	ten komentarz należy do obiektu lub tekstu slajdu: nie można go przenieść
 alguna imagen recortada que rellena una forma se ve entera	przycięty obraz wypełniający kształt jest widoczny w całości
@@ -1425,3 +1424,5 @@ esa celda es demasiado estrecha para tantas columnas	ta komórka jest za wąska 
 la página tiene más de lo que cabe en la hoja: falta una parte	strona zawiera więcej, niż mieści arkusz: brakuje części
 algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	część formatowania akapitów, tabel i liter nie jest zapisywana: wcięcia, odstępy, obramowania, wymiary lub efekty
 los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven	powiększenia są zapisywane jako obrazy z łączem: w pokazie nie przybliżają się ani nie wracają
+Zoom de resumen	Powiększenie podsumowania
+Zoom de sección	Powiększenie sekcji

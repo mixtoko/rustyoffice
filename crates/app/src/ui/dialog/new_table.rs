@@ -220,6 +220,21 @@ mod tests {
             assert_eq!(b.app.slides().unwrap().shapes().iter().map(|s| s.cells.len()).max().unwrap_or(0), 0);
         }
     }
+    /// Without the mouse, wherever the last click was: under its button, or over the document, on its first cell.
+    #[test]
+    fn the_grid_opens_in_its_place_with_the_keyboard() {
+        for make in [App::new_document as fn(&mut App), App::new_presentation, App::new_drawing] {
+            let mut b = Bench::new();
+            make(&mut b.app);
+            b.paint();
+            b.app.menu_pos = (0., 0.);
+            b.app.by_key = true;
+            let button = b.app.areas.iter().find(|z| z.1 == Action::TableMenu).map(|z| z.0);
+            b.action(Action::TableMenu);
+            let m = b.app.menu.as_ref().unwrap();
+            assert!(m.y > 40. && button.is_none_or(|c| (m.x, m.y) == (c[0], c[1] + c[3] + 1.)), "{:?} {button:?}", (m.x, m.y));
+        }
+    }
     #[test]
     fn the_grid_with_the_keyboard() {
         let mut b = Bench::new();

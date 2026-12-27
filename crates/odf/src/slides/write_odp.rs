@@ -2020,6 +2020,9 @@ fn table(o: &mut String, t: &Table, extras: &[(String, String)], ctx: &mut Ctx) 
             let mut g = String::new();
             if let Some(r) = &ce.fill {
                 g += &fill_attrs(r, ctx);
+            } else if style.is_empty() {
+                // LibreOffice would fill it with the colour of its default shape.
+                g += " draw:fill=\"none\"";
             }
             if let Some(a) = ce.body.anchor {
                 g += match a {

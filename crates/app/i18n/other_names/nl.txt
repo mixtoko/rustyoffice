@@ -254,7 +254,9 @@ Impress(Drawing(Flip(true)))	spiegelen; spiegelbeeld
 Impress(Rotate(90))	90 graden draaien
 Impress(Extra(Obj(Protect)))	vergrendelen; positie vastzetten
 Impress(Extra(Obj(Object(Dropper(Fill)))))	kleur kiezen; kleur overnemen; kleurkiezer
-Impress(Extra(Obj(Deck(Zoom))))	zoom; overzichtszoom; miniatuur van dia
+Impress(Extra(Obj(Deck(Zoom))))	zoom; miniatuur van dia
+Impress(Extra(Obj(Deck(SummaryZoom))))	inhoudsopgave met miniaturen; samenvattingszoom
+Impress(Extra(Obj(Deck(SectionZoom))))	miniatuur van sectie
 =draw
 Shared(ToDiagram)	converteren naar smartart
 Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding; achtergrond wijzigen

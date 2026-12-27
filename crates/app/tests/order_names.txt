@@ -665,6 +665,7 @@ Impress >Herramientas/Idioma
 Impress >Insertar/Dibujar a mano
 Impress >Insertar/Forma
 Impress >Insertar/Objeto
+Impress >Insertar/Zoom
 Impress >Presentación/Grabar
 Impress >Ver/Interfaz
 Impress All
@@ -763,8 +764,10 @@ Impress Impress(Extra(Obj(Deck(Section(Move(false))))))
 Impress Impress(Extra(Obj(Deck(Section(Move(true))))))
 Impress Impress(Extra(Obj(Deck(Section(Remove)))))
 Impress Impress(Extra(Obj(Deck(Section(Rename)))))
+Impress Impress(Extra(Obj(Deck(SectionZoom))))
 Impress Impress(Extra(Obj(Deck(Shapes))))
 Impress Impress(Extra(Obj(Deck(Summary))))
+Impress Impress(Extra(Obj(Deck(SummaryZoom))))
 Impress Impress(Extra(Obj(Deck(Versus))))
 Impress Impress(Extra(Obj(Deck(Zoom))))
 Impress Impress(Extra(Obj(DuplicateDialog)))

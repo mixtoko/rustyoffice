@@ -1363,7 +1363,6 @@ Esa celda ya tiene un comentario	Gelaxka horrek badu iruzkin bat
 Escribe algo en el comentario	Idatzi zerbait iruzkinean
 Ese comentario ya tiene demasiadas respuestas	Iruzkin horrek erantzun gehiegi ditu dagoeneko
 las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	iruzkinen erantzunak iruzkin solte gisa gordetzen dira, bata bestearen atzetik
-los comentarios de esta diapositiva no admiten respuestas	diapositiba honetako iruzkinek ez dute erantzunik onartzen
 ese comentario no se puede resolver	iruzkin hori ezin da ebatzi
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	iruzkin hori diapositibako objektu edo testu batekin doa: ezin da mugitu
 alguna imagen recortada que rellena una forma se ve entera	forma bat betetzen duen irudi moztu bat osorik ikusten da
@@ -1425,3 +1424,5 @@ esa celda es demasiado estrecha para tantas columnas	gelaxka hori estuegia da ha
 la página tiene más de lo que cabe en la hoja: falta una parte	orriak kalkulu-orrian sartzen dena baino gehiago du: zati bat falta da
 algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	paragrafoen, taulen eta letren formatu batzuk ez dira gordetzen: koskak, tarteak, ertzak, neurriak edo efektuak
 los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven	zoomak estekadun irudi gisa gordetzen dira: aurkeztean ez dira hurbiltzen ez itzultzen
+Zoom de resumen	Laburpen-zooma
+Zoom de sección	Atal-zooma

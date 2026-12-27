@@ -254,7 +254,9 @@ Impress(Drawing(Flip(true)))	spiegeln; spiegelbild
 Impress(Rotate(90))	um 90 grad drehen
 Impress(Extra(Obj(Protect)))	sperren; position sperren
 Impress(Extra(Obj(Object(Dropper(Fill)))))	farbpipette; farbe aufnehmen; farbauswahl; farbe übernehmen
-Impress(Extra(Obj(Deck(Zoom))))	zoom; zusammenfassungszoom; folienminiatur
+Impress(Extra(Obj(Deck(Zoom))))	zoom; folienminiatur
+Impress(Extra(Obj(Deck(SummaryZoom))))	übersicht mit miniaturen; inhaltsfolie
+Impress(Extra(Obj(Deck(SectionZoom))))	abschnittsminiatur
 =draw
 Shared(ToDiagram)	in smartart konvertieren
 Impress(Master(BackgroundMenu))	hintergrund formatieren; hintergrundformate; hintergrundfarbe; hintergrundbild; hintergrund ändern

@@ -1099,8 +1099,11 @@ impl App {
                 let ((id, _, e, n), text) = (d.only_list()?, d.focus);
                 let by = list_step(k).unwrap_or(0) * d.across.filter(|x| x.0 == id && matches!(k, Key::Up | Key::Down)).map_or(1, |x| x.1 as i64);
                 let to = (e as i64 + by).clamp(0, n.max(1) as i64 - 1) as u16;
+                // It only goes along the list: where several can be marked, none is.
+                d.by_key = true;
                 self.dialog_action(Act::Choose(id, to));
                 if let Some(d) = &mut self.dialog {
+                    d.by_key = false;
                     d.focus = text;
                 }
                 return None;

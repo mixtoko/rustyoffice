@@ -264,6 +264,8 @@ pub struct Layout {
     pub name: String,
     /// Name of its master, or its place among them.
     master: String,
+    /// What it is for, if it says it: `title`, `obj`, `secHead`…
+    kind: String,
     bookmarks: Vec<(String, Option<String>)>,
 }
 /// Copied shapes, with the relationships they use.
@@ -668,7 +670,8 @@ impl Editor {
                     .map(|p| (p.attr("type").unwrap_or("obj").to_string(), p.attr("idx").map(String::from)))
                     .filter(|m| !matches!(m.0.as_str(), "dt" | "ftr" | "sldNum" | "hdr"))
                     .collect();
-                v.push(Layout { part: l.target.clone(), name, master: master.clone(), bookmarks });
+                let kind = d.attr("type").unwrap_or_default().to_string();
+                v.push(Layout { part: l.target.clone(), name, master: master.clone(), kind, bookmarks });
             }
         }
         v
@@ -1261,20 +1264,24 @@ impl Editor {
         t.elems().find(|e| e.is("Override") && e.attr("PartName").is_some_and(|n| key(&n) == k)).or_else(|| t.elems().find(|e| e.is("Default") && e.attr("Extension").is_some_and(|x| x.eq_ignore_ascii_case(ext)))).and_then(|e| e.attr("ContentType"))
     }
     /// Relationships of a copy: what cannot be shared between slides is copied.
-    fn rels_for_copy(&mut self, rels: &Tree, dir: &str, c: &mut designs::Copied) -> R<Tree> {
+    /// `dir` is the folder of the original, and `to` that of the copy: other programs do not put them in the same one.
+    fn rels_for_copy(&mut self, rels: &Tree, dir: &str, to: &str, c: &mut designs::Copied) -> R<Tree> {
         let mut r = rels.clone();
         let remove: Vec<u32> = r.root.elems().filter(|e| e.attr("Type").is_some_and(|t| t.ends_with("/notesSlide") || comments::is_classic(&t))).map(|e| e.id).collect();
         r.root.children.retain(|h| !matches!(h, Child::E(e) if remove.contains(&e.id)));
         let shared = ["slideLayout", "image", "hyperlink", "media", "video", "audio", "track", "slide", "tags", "vmlDrawing"];
         let mut changes = std::collections::HashMap::new();
         for (id, x) in list_rels(&r, dir) {
+            if !x.external && !x.target.is_empty() && !dir.eq_ignore_ascii_case(to) {
+                changes.insert(id.clone(), x.target.clone());
+            }
             if !x.external && !shared.contains(&x.kind.as_str()) && self.q.exists(&x.target) {
                 changes.insert(id, self.copy_once(&x.target, c)?);
             }
         }
         for e in r.root.elems_mut() {
             if let Some(n) = e.attr("Id").and_then(|i| changes.get(&*i)) {
-                e.set_attr("Target", &relative(dir, n));
+                e.set_attr("Target", &relative(to, n));
             }
         }
         Ok(r)
@@ -1304,7 +1311,7 @@ impl Editor {
             fresh.equations = d.equations.clone();
             fresh.section = d.section.clone();
             fresh.comments = comments;
-            let r = e.rels_for_copy(&rels, dir_of(&d.part), c)?;
+            let r = e.rels_for_copy(&rels, dir_of(&d.part), dir_of(&fresh.part), c)?;
             if let Some(x) = fresh.x.as_deref_mut() {
                 x.1 = r;
             }
@@ -2122,7 +2129,7 @@ impl Editor {
             let Some((xml, rels)) = d.x.as_deref() else { continue };
             let mut rels = rels.clone();
             let mut xml = std::borrow::Cow::Borrowed(xml);
-            if let Some(x) = zooms::settle(&xml, &rels, dir_of(&d.part), &places, &named) {
+            if let Some(x) = zooms::settle(&xml, &mut rels, dir_of(&d.part), &places, &named) {
                 xml = std::borrow::Cow::Owned(x);
             }
             let gone = list_rels(&rels, dir_of(&d.part)).values().any(|r| r.kind == "slide" && !r.external && !current.contains(&key(&r.target))) && links::drop_dead_links(xml.to_mut(), &mut rels, dir_of(&d.part), &current);
