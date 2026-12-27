@@ -1014,6 +1014,13 @@ pub(crate) fn dangling(q: &mut Package, part: &str, kind: &str) -> Vec<String> {
     q.relationships(part).values().filter(|r| r.kind == kind && !r.external).map(|r| r.target.clone()).collect()
 }
 
+/// Formulas that look for a sheet with that name, or that may make it up.
+fn waiting_for(l: &Workbook, name: &str) -> Vec<Pos> {
+    let small = name.to_lowercase();
+    let says = |t: &str| t.contains("INDIRECT(") || t.contains('!') && t.to_lowercase().contains(&small);
+    l.sheets.iter().enumerate().flat_map(|(j, h)| h.formulas.iter().filter(|x| h.formula(x.0, x.1 as u32).is_some_and(|t| says(&t))).map(move |x| (j, x.0, x.1 as u32))).collect()
+}
+
 impl Editor {
     /// Inserts or removes rows or columns, and leaves the workbook as it would be read afterwards.
     fn perform(&mut self, l: &mut Workbook, i: usize, op: &Op) -> R<()> {
@@ -1680,8 +1687,7 @@ impl Editor {
         self.structure_unlocked(l)?;
         self.is_valid_name(l, Some(i), n)?;
         // Those that already looked for a sheet with that name find it; and a name that INDIRECT makes up may be this one or the old one.
-        let small = n.to_lowercase();
-        let waiting: Vec<Pos> = l.sheets.iter().enumerate().flat_map(|(j, h)| h.formulas.iter().filter(|x| h.formula(x.0, x.1 as u32).is_some_and(|t| t.contains("INDIRECT(") || t.contains('!') && t.to_lowercase().contains(&small))).map(move |x| (j, x.0, x.1 as u32))).collect();
+        let waiting = waiting_for(l, n);
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.operate(l, i, &Op::Rename(n.into()))?;
             s.sheet_xml(|v, _| {
@@ -1690,17 +1696,21 @@ impl Editor {
                 }
             })?;
             s.reread(l)?;
-            if !waiting.is_empty() {
-                s.forget_graph();
-                let g = s.take_graph(l);
-                let mut what = g.affected(l, &waiting);
-                what.extend(waiting);
-                what.light_sort();
-                what.dedup();
-                s.recompute(l, &what, &mut vec![]);
-            }
+            s.compute_waiting(l, waiting);
             Ok(())
         })
+    }
+    fn compute_waiting(&mut self, l: &mut Workbook, waiting: Vec<Pos>) {
+        if waiting.is_empty() {
+            return;
+        }
+        self.forget_graph();
+        let g = self.take_graph(l);
+        let mut what = g.affected(l, &waiting);
+        what.extend(waiting);
+        what.light_sort();
+        what.dedup();
+        self.recompute(l, &what, &mut vec![]);
     }
     /// Changes the workbook's list of sheets.
     pub(crate) fn sheet_xml(&mut self, f: impl FnOnce(&mut Vec<Elem>, &mut Tree)) -> R<()> {
@@ -1733,6 +1743,9 @@ impl Editor {
         let base = crate::labels::label("Hoja");
         let own = name.filter(|n| self.is_valid_name(l, None, n).is_ok());
         let name = own.or_else(|| self.free_name_of(l, (1..).map(|i| format!("{base}{i}")))).unwrap_or_default();
+        // Somebody may have written the formulas first.
+        let mut waiting = waiting_for(l, &name);
+        waiting.iter_mut().filter(|p| p.0 > following).for_each(|p| p.0 += 1);
         self.whole(l, (following, Range::single(0, 0)), |s, l| {
             s.dump(l)?;
             let part = free_sheet(&s.package);
@@ -1757,12 +1770,15 @@ impl Editor {
             })?;
             s.renumber(following + 1, 1)?;
             if following + 1 < l.sheets.len() {
-                return s.reread(l);
+                s.reread(l)?;
+                s.compute_waiting(l, waiting);
+                return Ok(());
             }
             // At the end nothing moves: adding it is enough, without reading the whole workbook again.
             l.sheets.push(Arc::new(crate::Sheet { name: name.clone(), loaded: true, ..Default::default() }));
             s.parts.push(part);
             s.k.push(Changes::default());
+            s.compute_waiting(l, waiting);
             Ok(())
         })?;
         Ok(following + 1)

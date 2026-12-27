@@ -181,7 +181,8 @@ fn on_state(f: &File, d: &Dict) -> Option<Vec<u8>> {
 const HIDDEN: i64 = 2 | 32;
 
 impl Read {
-    fn new(doc: &Document, b: Option<&[u8]>) -> Read {
+    /// `b`: the file and its password, to know whether whoever signed it lets it be changed.
+    fn new(doc: &Document, b: Option<(&[u8], Option<&str>)>) -> Read {
         let f = &doc.file;
         let mut out = Read { form: Form::default(), found: vec![], every: vec![], acro: Dict::default(), acro_at: None };
         let cat = f.catalog();
@@ -285,8 +286,8 @@ impl Read {
         both.light_sort_by_key(|x| x.0);
         out.found = both.into_iter().map(|x| x.1).collect();
         out.form.fields = out.found.iter().map(|x| x.field.clone()).collect();
-        if let (true, Some(b)) = (out.form.signed, b) {
-            out.form.locked = crate::signed::fields(b).is_ok_and(|s| s.fields.iter().any(|x| x.locks));
+        if let (true, Some((b, password))) = (out.form.signed, b) {
+            out.form.locked = crate::signed::fields(b, password).map_or(true, |s| s.fields.iter().any(|x| x.locks));
         }
         out
     }
@@ -434,7 +435,7 @@ impl Document {
 /// The form of a PDF file.
 pub fn read(b: &[u8], password: Option<&str>) -> Result<Form, Error> {
     let doc = Document::open(b.to_vec(), password)?;
-    Ok(Form { forbidden: !doc.may_fill(), ..Read::new(&doc, Some(b)).form })
+    Ok(Form { forbidden: !doc.may_fill(), ..Read::new(&doc, Some((b, password))).form })
 }
 
 /// A text string as the file takes it.
@@ -476,7 +477,7 @@ pub fn fill(b: &[u8], password: Option<&str>, changes: &[(u32, Value)], shapes: 
         return Err(Error::Unsupported("los permisos del PDF no dejan rellenar el formulario".into()));
     }
     let mut up = Update::new(b, f)?;
-    let read = Read::new(&doc, Some(b));
+    let read = Read::new(&doc, Some((b, password)));
     if read.form.locked {
         return Err(Error::Unsupported("quien firmó el PDF no permite cambiarlo".into()));
     }

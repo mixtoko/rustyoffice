@@ -3,7 +3,7 @@
 use super::*;
 use document::*;
 
-fn para(id: u32, words: usize) -> Block {
+pub(super) fn para(id: u32, words: usize) -> Block {
     let prop = Arc::new(PropC { font: "Carlito".into(), size: 12., ..Default::default() });
     let mut p = Paragraph { id, end: prop.clone(), ..Default::default() };
     p.chunks.push(Run { prop, content: RunContent::Text(format!("{id} {}", "palabra ".repeat(words)).into()) });
@@ -17,9 +17,9 @@ fn footer() -> Option<Arc<Vec<Block>>> {
     p.chunks = [RunContent::PageNum, RunContent::Text(" de ".into()), RunContent::PageCount].map(|content| Run { prop: prop.clone(), content }).into();
     Some(Arc::new(vec![Block::Paragraph(p)]))
 }
-struct Dice(u64);
+pub(super) struct Dice(pub u64);
 impl Dice {
-    fn throw(&mut self, n: usize) -> usize {
+    pub fn throw(&mut self, n: usize) -> usize {
         self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
         (self.0 >> 33) as usize % n
     }
@@ -78,7 +78,7 @@ fn doc(kind: usize) -> Document {
     }
     Document { sections, default_tab: 36., ..Default::default() }
 }
-fn shown(p: &[Page]) -> Vec<String> {
+pub(super) fn shown(p: &[Page]) -> Vec<String> {
     p.iter().map(|p| format!("{p:?}")).collect()
 }
 

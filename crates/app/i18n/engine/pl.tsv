@@ -853,6 +853,7 @@ la tabla de referencias cruzadas está rota	tablica odsyłaczy jest uszkodzona
 no hay tabla de referencias cruzadas	brak tablicy odsyłaczy
 un PDF cifrado no se puede firmar todavía	zaszyfrowanego pliku PDF nie można jeszcze podpisać
 firmarlo cambiaría lo que cubren las firmas anteriores	podpisanie zmieniłoby to, co obejmują wcześniejsze podpisy
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	ramka wraz z ramkami innych podpisów zakryłaby ponad jedną czwartą już podpisanej strony: zmniejsz ją, umieść na innej stronie albo podpisz bez niej
 Es la cabecera de una tabla: escribe un nombre de columna	To jest nagłówek tabeli: wpisz nazwę kolumny
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Nazwa tabeli zaczyna się od litery lub „_” i zawiera tylko litery, cyfry, „_” i kropki
 El nuevo rango tiene que tocar la tabla	Nowy zakres musi się pokrywać z tabelą
@@ -1432,5 +1433,7 @@ esas notas tienen algo que no se puede llevar	te przypisy zawierają coś, czego
 no hay notas al final	brak przypisów końcowych
 no hay notas al pie	brak przypisów dolnych
 Elige una celda de los datos, debajo de su título	Wybierz komórkę danych, pod jej tytułem
+los permisos del PDF no dejan firmarlo	uprawnienia pliku PDF nie pozwalają go podpisać
 Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Łącza wykresów z ich skoroszytem są zapisywane, ale inne programy ich nie widzą: tylko wykres z danymi, które ma.
 Selecciona las líneas que quieres unir	Zaznacz linie do połączenia
+Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Ukryte obrazy i pola tekstowe są zapisywane w ODT jako ukryte, ale LibreOffice je pokazuje.

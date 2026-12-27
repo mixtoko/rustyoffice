@@ -607,15 +607,19 @@ impl WordView {
         let Some(e) = &mut self.editing else { return };
         let mut p = std::mem::take(&mut self.pages);
         let mut c = e.ed.take_change();
-        e.background.change(c);
-        self.count.change(c, &e.ed.doc);
+        e.background.change(c.in_text());
+        self.count.change(c.in_text(), &e.ed.doc);
         if c == Change::Story && !layout::heads_stay(&e.ed.doc, f, &mut e.checkpoints) {
             c = Change::All;
         }
         e.checkpoints.keep_cells();
+        if let Change::Notes(i, b) = c {
+            e.checkpoints.renumbered((i, b));
+        }
         let mut change = |at, blocks| layout::relayout_upto(&e.ed.doc, f, at, blocks, more, &mut p, &mut e.checkpoints);
         let done = match c {
-            Change::Paragraph(i, b) | Change::Block(i, b) => change((i, b), 0),
+            Change::Paragraph(i, b) | Change::Block(i, b) | Change::Notes(i, b) => change((i, b), 0),
+            Change::End { block, more, .. } => change((e.ed.doc.sections.len(), block), more),
             Change::Split(i, b) => change((i, b), 1),
             Change::Join(i, b) => change((i, b), -1),
             Change::Nothing | Change::Comments | Change::Story => {
@@ -673,6 +677,10 @@ impl WordView {
         }
         self.after_change(c);
         self.set_sel(s);
+        // In a note that has just come, on a page far from the one where its number is.
+        if self.sel.is_none() && self.look_beside(f, s.1) {
+            self.set_sel(s);
+        }
         // Not on the pages laid out until now.
         if self.sel.is_none() && self.finish_layout() {
             self.set_sel(s);

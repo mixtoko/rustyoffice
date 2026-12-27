@@ -215,7 +215,7 @@ impl Editor {
             let h = Arc::make_mut(&mut l.sheets[i]);
             let from = h.objects.len();
             for (k, (g, (p, size, _))) in all.into_iter().zip(places).enumerate() {
-                h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Chart(g.into()), n: first + k, art: false });
+                h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Chart(g.into()), n: first + k, art: false, hidden: false });
             }
             Ok((from..h.objects.len()).collect())
         })
@@ -411,7 +411,7 @@ impl Editor {
             })
             .map_err(err)?;
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Image(crate::Picture::new(data)), n, art: false });
+            h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Image(crate::Picture::new(data)), n, art: false, hidden: false });
             Ok(h.objects.len() - 1)
         })
     }

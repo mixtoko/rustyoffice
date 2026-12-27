@@ -263,7 +263,6 @@ RustyOffice is an alpha: it handles everyday documents, but expect rough edges. 
 - EPUB books have no embedded fonts, no charts (only their alternative text), and equations as plain text.
 
 **Digital signatures**
-- Password-protected documents cannot be signed yet, and signatures added to a PDF are invisible (no signature box on the page).
 - Revocation is not checked (no OCSP or CRL: nothing goes to the network), signatures carry no timestamp (XAdES-T, PAdES-T), and macro signatures are not read.
 - On Windows, certificates are shown as not verified, since the system's roots are not read.
 - Signatures with SHA-1 or RSA keys under 2048 bits are shown as valid with a weak algorithm, and certificates not meant for signing documents (such as those of web servers) as not valid.

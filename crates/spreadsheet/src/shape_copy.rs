@@ -426,7 +426,7 @@ impl Editor {
                     }
                     around.children.insert(2, Child::E(x));
                     a.root.children.push(Child::E(around));
-                    h.objects.push(Object { anchor: new, content: Content::Other(String::new()), n, art: false });
+                    h.objects.push(Object { anchor: new, content: Content::Other(String::new()), n, art: false, hidden: false });
                     n += 1;
                 }
                 Ok(())

@@ -25,6 +25,8 @@ pub enum Added {
     Signatures,
     /// Metadata or data no reader shows.
     Other,
+    /// Other signatures, valid, and with a box that is seen over a page.
+    Boxes,
 }
 
 #[derive(Clone, Debug)]

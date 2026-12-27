@@ -37,6 +37,7 @@ pub(super) mod palette;
 pub(super) mod reading;
 pub(super) mod recents;
 pub(super) mod repeat;
+pub(super) mod loose;
 pub(super) mod zoom;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -94,6 +95,8 @@ pub(super) enum Cmd {
     Reading(reading::ReadOp),
     /// The document read by the voice of the system.
     Aloud(aloud::AloudOp),
+    /// One that is in no menu.
+    Loose(loose::Loose),
 }
 /// What another thread leaves ready.
 pub enum Message {
@@ -153,6 +156,8 @@ pub(super) struct State {
     qr: Option<Vec<u8>>,
     /// What is pasted goes as a sheet inside of the document.
     pub(super) as_sheet: bool,
+    /// The same, as a picture.
+    pub(super) as_picture: bool,
     /// What is pasted asks as what, or is pasted as something.
     pub(super) special: Option<super::impress::paste_special::Special>,
     /// What an object has inside, while it is asked where to save it.
@@ -183,6 +188,7 @@ impl App {
             Cmd::Recent(o) => self.recent_op(o),
             Cmd::Repeat => return self.repeat_last(),
             Cmd::Palette => self.open_palette(),
+            Cmd::Loose(l) => self.loose_cmd(l),
             Cmd::Form(o) => self.form_op(o),
             Cmd::Mail => self.send_by_mail(),
             Cmd::Master(o) => return self.master_document(o),

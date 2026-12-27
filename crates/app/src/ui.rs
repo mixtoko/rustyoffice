@@ -10,8 +10,10 @@ mod bar;
 mod crop;
 mod note;
 mod paste_look;
+mod as_picture;
 mod menus;
 mod objects;
+mod objects_pane;
 mod draw_over;
 mod picker;
 mod keys;
@@ -59,6 +61,7 @@ mod import;
 mod goal;
 mod filter;
 mod filter_tree;
+pub(crate) mod trouble;
 mod ring;
 mod link_dialog;
 mod writer;
@@ -116,6 +119,7 @@ mod pdf_save;
 mod modify;
 mod password;
 pub(crate) mod signing;
+mod signing_box;
 pub use password::SavePurpose;
 mod impress;
 pub(crate) use impress::clip_files::wait_for_the_last;
@@ -190,6 +194,8 @@ pub enum Event {
     Slides(u64, presentation::Presentation),
     /// Reading finished, with its warnings.
     Ready(u64, Vec<String>),
+    /// Why a file has not been opened, just before `RegexError`.
+    Trouble(u64, Box<trouble::Trouble>),
     RegexError(u64, String),
     /// What the file being read says about changing it.
     Modify(u64, encryption::modify::Modify),
@@ -448,6 +454,8 @@ pub struct Tab {
     stamp: Option<Stamp>,
     /// That of a later version that could not be read.
     unreadable: Option<Stamp>,
+    /// If it could not be opened, what can be done.
+    trouble: Option<Box<trouble::Trouble>>,
     /// It is being read again, and the previous version is still shown.
     reloading: bool,
     /// Stamp of that version.
@@ -578,6 +586,7 @@ enum Action {
     /// Format of the letters beyond bold and colour, their case, and the brush.
     Letters(letters::Op),
     Lists(lists::Op),
+    ObjectsPane(objects_pane::Pane),
     Keys(keys::Do),
     Habit(habits::Habit),
     /// Font or fill.
@@ -653,6 +662,7 @@ enum Action {
     Common(common::Op),
     /// Passwords of protected files.
     Password(password::Op),
+    Trouble(trouble::Op),
     Signing(signing::Op),
     /// Fill in the form of the PDF.
     PdfForm,
@@ -792,8 +802,10 @@ pub struct App {
     /// Buttons of the format bar that do not fit in the window, and if they are pressed.
     hidden: Vec<(Action, bool)>,
     picker: picker::State,
-    /// The list of objects of the slides is in view.
+    /// The list of objects is in view.
     object_pane: bool,
+    /// That of a document or a sheet.
+    listing: objects_pane::Listing,
     side: impress::side_panel::Side,
     brush: Option<brush::Brush>,
     /// The format copied with the keyboard, and in which document.
@@ -905,6 +917,8 @@ pub struct App {
     signing: signing::State,
     herr: tools::Tools,
     password: password::State,
+    /// Which of the buttons of a file that was not opened has the keyboard.
+    trouble_button: usize,
     calc: calc_tools::CalcState,
     ribbon: ribbon::State,
     my_bars: my_bars::State,
@@ -929,7 +943,12 @@ pub enum Class {
     Unknown,
 }
 pub fn class(p: &Path) -> Class {
-    let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    crate::misnamed::look(p);
+    class_when_opened(p)
+}
+/// The one of a document that is open: whatever somebody has put in its place since then does not change it.
+pub fn class_when_opened(p: &Path) -> Class {
+    let ext = crate::formats::extension(p);
     match ext.as_str() {
         "xlsx" | "xlsm" | "xltx" | "xltm" => return Class::Sheet,
         "docx" | "docm" | "dotx" | "dotm" => return Class::Word,
@@ -965,11 +984,8 @@ pub fn class(p: &Path) -> Class {
 
 /// `whole`: it takes the place of what is in view, and a file that is cut is not good for that.
 fn read(id: u64, path: &Path, (whole, unseen): (bool, bool), sender: &EventSender, closed: &AtomicBool) -> Result<Option<Vec<String>>, String> {
-    let m = std::fs::metadata(path).map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound => "El archivo no existe.".to_string(),
-        std::io::ErrorKind::PermissionDenied => "No tienes permiso para leer este archivo.".to_string(),
-        _ => trf!("No se puede leer el archivo: {}", e),
-    })?;
+    // What is said of these is in `trouble`.
+    let m = std::fs::metadata(path).map_err(|e| trf!("No se puede leer el archivo: {}", e))?;
     if !m.is_file() {
         return Err("No es un archivo.".into());
     }
@@ -981,7 +997,7 @@ fn read(id: u64, path: &Path, (whole, unseen): (bool, bool), sender: &EventSende
     let e = |e: ooxml::Error| e.to_string();
     use crate::word_view::spelling::guessed;
     let package = || match crate::formats::package_to_show(path, (id, closed))? {
-        (_, w) if whole && w.iter().any(|w| w == crate::formats::CUT) => Err("El archivo está cortado: le falta el final.".to_string()),
+        (_, w) if whole && w.iter().any(|w| w == crate::formats::CUT || w == crate::formats::DAMAGED) => Err("El archivo está cortado: le falta el final.".to_string()),
         (mut q, w) => {
             q.unseen = unseen;
             Ok((q, w))
@@ -1140,6 +1156,7 @@ impl App {
             hidden: vec![],
             picker: Default::default(),
             object_pane: false,
+            listing: Default::default(),
             side: Default::default(),
             brush: None,
             copied_look: None,
@@ -1220,6 +1237,7 @@ impl App {
             signing: Default::default(),
             herr: Default::default(),
             password: Default::default(),
+            trouble_button: 0,
             ribbon: Default::default(),
             my_bars: Default::default(),
             access: Default::default(),
@@ -1241,6 +1259,8 @@ impl App {
     }
 
     pub fn open(&mut self, path: PathBuf) {
+        // Before anybody asks for its extension.
+        crate::misnamed::look(&path);
         if self.redirect(&path) || !crate::templates::is_template(&path) && self.shown_elsewhere(&path) || self.open_csv(&path) || self.open_picture(&path) {
             return;
         }
@@ -1278,6 +1298,7 @@ impl App {
             reloading: false,
             previous: None,
             unreadable: None,
+            trouble: None,
             editor: None,
             cell: None,
             pdf: false,
@@ -1365,11 +1386,16 @@ impl App {
             if matches!(r, Ok(Ok(Some(_)))) {
                 em(Event::Modify(id, m));
             }
+            let r = r.unwrap_or_else(|_| Err("El archivo tiene algo que RustyOffice no sabe leer.".into()));
             em(match r {
-                Ok(Ok(Some(a))) => Event::Ready(id, a),
-                Ok(Ok(None)) => Event::RegexError(id, String::new()),
-                Ok(Err(e)) => Event::RegexError(id, e),
-                Err(_) => Event::RegexError(id, "El archivo tiene algo que RustyOffice no sabe leer.".into()),
+                Ok(Some(a)) => Event::Ready(id, a),
+                r => {
+                    let e = r.err().unwrap_or_default();
+                    if crate::encrypted::prompt(&e).is_none() && !closed.load(Relaxed) {
+                        em(Event::Trouble(id, Box::new(trouble::of(&path, &e))));
+                    }
+                    Event::RegexError(id, e)
+                }
             });
             signing::probe(id, &path, &em, &closed);
             // Gives back to the system the memory used only while reading.
@@ -1389,6 +1415,7 @@ impl App {
         }
         self.current = i.min(self.tabs.len().saturating_sub(1));
         self.show_warnings = false;
+        self.trouble_button = 0;
         self.first_sheet_tab = 0;
         self.target = None;
         if self.query.is_some() {
@@ -1410,6 +1437,7 @@ impl App {
         self.objects_closed(&p);
         crate::pdf_open::forget(&p.path);
         crate::kept::forget(&p.path);
+        crate::formats::salvage(&p.path, false);
         self.forget_copy(p.id);
         self.spell.auto.forget_tab(p.id);
         if let Some(c) = &p.conversion {
@@ -1492,8 +1520,14 @@ impl App {
                 let mut seen = std::collections::HashSet::new();
                 self.tabs[i].warnings = a.into_iter().filter(|x| seen.insert(x.clone())).collect();
                 self.tabs[i].is_loading = false;
-                if self.tabs[i].is_cut() {
-                    self.tabs[i].note = Some("El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia".into());
+                let p = &mut self.tabs[i];
+                p.trouble = None;
+                if p.warnings.iter().any(|a| a == crate::formats::DAMAGED) {
+                    p.note = Some("El archivo está dañado y puede faltar algo. Se guarda con otro nombre: el original no se cambia".into());
+                } else if p.is_cut() {
+                    p.note = Some("El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia".into());
+                } else if let Some(e) = crate::misnamed::really(&p.path) {
+                    p.note = Some(trouble::other_kind(&p.path, e));
                 }
                 csv_band::name_sheet(&mut self.tabs[i]);
                 self.password_read(i);
@@ -1508,6 +1542,10 @@ impl App {
                 if self.query.is_some() && i == self.current {
                     self.find_again();
                 }
+            }
+            Event::Trouble(id, t) => {
+                let i = de(&mut self.tabs, id)?;
+                self.tabs[i].trouble = Some(t);
             }
             Event::Modify(id, m) => self.modify_read(id, m),
             Event::ModifyChecked(id, n, password) => self.modify_checked(id, n, password),
@@ -1528,13 +1566,9 @@ impl App {
                 if e.is_empty() {
                     crate::recent::record(&p.path);
                 }
-                p.view = if e.is_empty() {
-                    View::Foreign("RustyOffice todavía no tiene vista propia para este formato.".into())
-                } else if let Some(m) = crate::formats::foreign(&e) {
-                    View::Foreign(m)
-                } else {
-                    View::Error(e)
-                };
+                let foreign = e.is_empty() || crate::formats::foreign(&e).is_some();
+                let said = p.trouble.as_ref().map(|t| t.text.clone()).unwrap_or(e);
+                p.view = if foreign { View::Foreign(said) } else { View::Error(said) };
             }
             Event::Converted(id, r) => {
                 let Some(i) = de(&mut self.tabs, id) else { return None };
@@ -1566,6 +1600,7 @@ impl App {
                 }
             }
             Event::SaveFor(id, purpose, r) => return self.password_answer(id, purpose, r),
+            Event::Image(id, r) if self.signing_picture(id, &r) => {}
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Slides(_))) => self.slides_image(id, r),
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Sheet(_))) => self.set_sheet_image(id, r),
             Event::Image(id, r) => self.set_image(id, r),
@@ -1963,36 +1998,29 @@ impl App {
         let [x, y, w, h] = self.content;
         let (cx, cy) = (x + w / 2., y + h / 2.);
         let mut v = vec![];
-        let (title, detail, show) = match self.view() {
+        let (title, detail) = match self.view() {
             None => {
                 let (t, d, b) = self.welcome();
-                v = b;
-                (t, d, false)
+                v = b.into_iter().map(|(s, a)| (crate::lang::tr(s).to_string(), a)).collect();
+                (t, d)
             }
-            Some(View::Loading) => ("Abriendo…".into(), String::new(), false),
-            Some(View::Error(e)) => ("No se ha podido abrir".into(), crate::lang::message(e).into_owned(), false),
-            Some(View::Foreign(e)) => ("Sin vista propia".into(), crate::lang::message(e).into_owned(), true),
+            Some(View::Loading) => ("Abriendo…".into(), String::new()),
+            Some(View::Error(e) | View::Foreign(e)) => {
+                v = self.trouble_buttons();
+                ("No se ha podido abrir".into(), crate::lang::message(e).into_owned())
+            }
             _ => return,
         };
         let title = if self.password_button().is_some() { "Protegido con contraseña".into() } else { title };
         self.label(o, &title, cx, cy - 20., 22., t.text, true);
-        let room = (self.content[2] - 24.).max(80.);
+        // As wide as what is read without getting lost.
+        let room = (self.content[2] - 24.).clamp(80., 640.);
         let detail: Vec<String> = crate::lang::tr(&detail).lines().take(5).flat_map(|l| self.lines(l, room, 15., 4)).collect();
         for (i, l) in detail.iter().enumerate() {
             self.raw_label(o, l, cx, cy + 10. + i as f32 * 20., 15., t.muted, true);
         }
         let below = cy + 34. + detail.len().saturating_sub(1) as f32 * 20.;
-        if show {
-            v = vec![("Ver con LibreOffice", Action::Libreoffice)];
-        }
-        v.extend(self.password_button());
-        let widths: Vec<f32> = v.iter().map(|b| self.width(b.0, SIZE, false) + 20.).collect();
-        let mut x = cx - (widths.iter().sum::<f32>() + 8. * (v.len().max(1) - 1) as f32) / 2.;
-        for ((s, a), w) in v.iter().zip(widths) {
-            o.extend(render::frame(x, below, w, 30., 1., t.line));
-            self.button(o, s, x, below, 30., *a, t);
-            x += w + 8.;
-        }
+        self.center_buttons(o, &v, (cx, below), t);
     }
 
     fn bar(&self, vertical: bool) -> Option<(f64, f64, f64)> {
@@ -2604,6 +2632,7 @@ impl App {
             Action::Picker(o) => return self.picker_op(o),
             Action::Letters(o) => self.letters_op(o),
             Action::Lists(o) => self.lists_op(o),
+            Action::ObjectsPane(p) => self.objects_pane_cmd(p),
             Action::Keys(o) => return self.keys_op(o),
             Action::Habit(h) => return self.habit(h),
             Action::Tab(i) => self.choose(i),
@@ -2655,6 +2684,7 @@ impl App {
             Action::Spell(o) => return self.spell_cmd(o),
             Action::Common(o) => return self.common_op(o),
             Action::Password(o) => return self.password_action(o),
+            Action::Trouble(o) => self.trouble_action(o),
             Action::Signing(o) => return self.signing_action(o),
             Action::PdfForm => self.open_pdf_form(),
             Action::PdfCopy => self.open_form_copy(),
@@ -3177,7 +3207,7 @@ impl App {
                     self.lock_brush();
                     return None;
                 }
-                if self.lock_tool(a) {
+                if self.lock_tool(a) || self.pane_double(a) {
                     return None;
                 }
             }
@@ -3740,6 +3770,9 @@ impl App {
         if let Some(r) = self.layout_key(k, m, text) {
             return r;
         }
+        if let Some(r) = self.trouble_key(k, m) {
+            return r;
+        }
         // With nothing to make bold, Ctrl+N is a new document as in every other program.
         if k == Key::Char('n') && m.ctrl && !m.alt && self.tabs.is_empty() {
             return self.make(Action::NewCustom);
@@ -4079,6 +4112,8 @@ mod regional_tests;
 mod theme_colors_tests;
 #[cfg(test)]
 mod docs_tests;
+#[cfg(test)]
+mod trouble_tests;
 
 #[cfg(test)]
 mod tests {
@@ -4244,13 +4279,13 @@ mod tests {
         b.open("a.docx", b"PK\x03\x04roto");
         assert!(matches!(b.app.view(), Some(View::Error(_))));
         b.open("b.csv", b"a;b\n");
-        b.open("c.odp", b"x");
+        b.open("c.odp", b"\x01\x02");
         assert!(matches!(b.app.view(), Some(View::Foreign(_))));
-        b.open("d.zzz", b"x");
+        b.open("d.zzz", b"\x01\x02");
         b.app.open("/no/existe.xlsx".into());
         b.wait();
         let Some(View::Error(e)) = b.app.view() else { panic!() };
-        assert!(e.contains("no existe"));
+        assert!(e.contains("ya no está"));
         assert_eq!(b.app.tabs.len(), 5);
         b.action(Action::Tab(1));
         assert!(matches!(b.app.view(), Some(View::Sheet(_))));

@@ -18,6 +18,8 @@ pub(in crate::ui) enum Op {
     Open,
     /// The cells of the clipboard, as a new one.
     Paste,
+    /// What is copied goes as a picture.
+    Picture,
     /// The same with one in an old format, once it was said what happens to it.
     OpenOld,
     Copy,
@@ -124,6 +126,7 @@ impl App {
                 self.shared.as_sheet = true;
                 return Some(WindowCommand::Paste);
             }
+            Op::Picture => return self.ask_picture(),
             Op::Open => return self.open_object(false),
             Op::OpenOld => return self.open_object(true),
             Op::Copy => return self.object_copy(),

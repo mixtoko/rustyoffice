@@ -1047,7 +1047,7 @@ impl SheetView {
             o.extend(frame(b[0], b[1], b[2] - px, b[3] - px, 1.5, color));
         }
         // Objects.
-        for (i, ob) in h.objects.iter().enumerate() {
+        for (i, ob) in h.objects.iter().enumerate().filter(|o| !o.1.hidden) {
             let ((a, b), (c, d)) = (ends(ob.anchor, h, false, self.wider), ends(ob.anchor, h, true, 1.));
             let (x, y) = (xd(a), yd(c));
             let (w, hh) = (xd(b) - x, yd(d) - y);

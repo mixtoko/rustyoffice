@@ -360,8 +360,9 @@ impl App {
         let base = path.file_stem().map_or(crate::lang::tr("Sin título").into(), |s| s.to_string_lossy().into_owned());
         let title = self.free_title(&base);
         let r = templates::read(path).and_then(|(b, ext)| self.tab_from_bytes(title.clone(), ext, b));
-        if let Err(e) = r {
-            self.add_tab(title, View::Error(e));
+        if r.is_err() {
+            // As any other file, that says why or what is left of it.
+            self.open_itself(path.to_path_buf());
         }
     }
 }

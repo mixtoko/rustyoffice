@@ -41,7 +41,7 @@ impl Feed {
         let (s, b) = match c {
             Change::Nothing | Change::Comments => return,
             Change::All | Change::Story => return *self = Feed::default(),
-            Change::Paragraph(s, b) | Change::Block(s, b) => (s, b),
+            Change::Paragraph(s, b) | Change::Block(s, b) | Change::Notes(s, b) | Change::End { at: (s, b), .. } => (s, b),
             Change::Split(s, b) => {
                 self.blocks.iter_mut().filter(|x| x.0 == s && x.1 > b).for_each(|x| x.1 += 1);
                 self.add(s, b + 1);
@@ -240,6 +240,18 @@ impl WordView {
         let n = self.pages.len();
         // From the page where it was, outwards.
         (0..n).flat_map(|d| [near.checked_sub(d), (d > 0).then_some(near + d)]).flatten().filter(|p| *p < n).take(n).find_map(|page_idx| self.pages[page_idx].objects.iter().filter(|o| o.source.p != 0).find_map(|o| self.seen(page_idx, o).filter(|v| v.id == id)))
+    }
+    /// The objects of a page, the one in front first, with those that are hidden there: they are where
+    /// the paragraph they hang from is.
+    pub fn objects_listed(&self, page_idx: usize) -> Vec<document::edit::Listed> {
+        let (Some(e), Some(g)) = (self.editor(), self.pages.get(page_idx)) else { return vec![] };
+        let mut ids: Vec<u32> = g.objects.iter().filter(|o| self.reachable(o)).filter_map(|o| self.seen(page_idx, o)).map(|o| o.id).collect();
+        let mut of: Vec<u32> = g.texts.iter().map(|t| t.source.p).filter(|p| *p != 0 && e.in_story(*p) <= self.in_story).collect();
+        of.dedup();
+        let mut known: std::collections::HashSet<u32> = ids.iter().copied().collect();
+        let mut asked = std::collections::HashSet::new();
+        ids.extend(of.into_iter().filter(|p| asked.insert(*p)).flat_map(|p| e.hidden_in(p)).filter(|id| known.insert(*id)));
+        e.objects_listed(&ids)
     }
     /// Where the objects of the text are in the window.
     #[cfg(test)]
@@ -460,6 +472,15 @@ impl WordView {
             self.blank_again();
         }
     }
+    /// With pages still being made, those where a place has to be, by the note next to it.
+    pub(super) fn look_beside(&mut self, f: &mut Fonts, s: TextPos) -> bool {
+        let Some(e) = self.editing.as_ref().filter(|e| e.checkpoints.stale().is_some()) else { return false };
+        let Some(p) = e.ed.note_beside(s.p) else { return false };
+        let Some(i) = self.pos_of(TextPos { p, i: 0 }).map(|p| p.page_idx) else { return false };
+        let n = self.pages_seen() + 2;
+        self.approximate(f, i.saturating_sub(1), n);
+        self.pos_of(s).is_some()
+    }
     /// Before going to an end of the text (`edge`) with pages still being made: what will be seen
     /// there is laid out from the closest milestone, and the rest goes on in the other thread.
     /// Waits for it if that place cannot be shown yet.
@@ -607,7 +628,7 @@ impl WordView {
     /// After a change: what is being laid out is still good, or is started again.
     pub(super) fn after_change(&mut self, c: Change) {
         let Some(e) = &mut self.editing else { return };
-        let apart = matches!(c, Change::Paragraph(..) | Change::Block(..)) && e.checkpoints.apart();
+        let apart = matches!(c, Change::Paragraph(..) | Change::Block(..) | Change::End { more: 0, .. }) && e.checkpoints.apart();
         match &mut e.background.job {
             Some(j) if apart => j.amended = true,
             // Its pages will be right but for their header.

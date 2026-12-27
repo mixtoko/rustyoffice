@@ -35,7 +35,23 @@ pub(crate) fn with_breaks(s: String) -> (String, bool) {
 pub fn decode(b: Vec<u8>) -> String {
     with_breaks(as_it_is(b)).0
 }
+/// The file with the mark of UTF-16, if it is and does not say so: every other byte of a Western text is zero,
+/// and a text in another encoding has none. Some banks and old programs give them like that.
+pub(crate) fn marked(b: Vec<u8>) -> Vec<u8> {
+    const NEAR: usize = 1024;
+    let head = &b[..b.len().min(NEAR) & !1];
+    let zeros = |odd: usize| head.iter().skip(odd).step_by(2).filter(|x| **x == 0).count();
+    let (first, second, half) = (zeros(0), zeros(1), head.len() / 2);
+    let mark: &[u8] = match () {
+        _ if b.len() < 4 || b.len() % 2 == 1 || Code::of(&b).is_some() => return b,
+        _ if first == 0 && second * 10 >= half * 7 => &[0xFF, 0xFE],
+        _ if second == 0 && first * 10 >= half * 7 => &[0xFE, 0xFF],
+        _ => return b,
+    };
+    [mark, &b].concat()
+}
 fn as_it_is(b: Vec<u8>) -> String {
+    let b = marked(b);
     if b.starts_with(&[0xFF, 0xFE]) || b.starts_with(&[0xFE, 0xFF]) {
         let le = b[0] == 0xFF;
         let u: Vec<u16> = b[2..]
@@ -403,6 +419,7 @@ pub(crate) fn unquoted(t: &str) -> std::borrow::Cow<'_, str> {
 }
 impl Origin {
     pub fn new(b: Vec<u8>, tabs: bool) -> Origin {
+        let b = marked(b);
         let code = Code::of(&b).unwrap_or_else(|| if std::str::from_utf8(&b).is_ok() { Code::Utf8(false) } else { Code::Bytes(not_utf8(&b)) });
         let (s, old_mac) = with_breaks(as_it_is(b));
         let sep = separator(&s, tabs);
@@ -552,6 +569,13 @@ pub(crate) fn encode(c: char, code: Encoding) -> Option<u8> {
 }
 /// The text of the file in the chosen encoding. A byte order mark wins over the choice.
 pub fn decode_with(b: &[u8], c: Encoding) -> String {
+    // Only with a zero at the start may it be UTF-16 without its mark.
+    if b.iter().take(2).any(|x| *x == 0) {
+        let b = marked(b.to_vec());
+        if Code::of(&b).is_some() {
+            return decode(b);
+        }
+    }
     if b.starts_with(&[0xFF, 0xFE]) || b.starts_with(&[0xFE, 0xFF]) || b.starts_with(&[0xEF, 0xBB, 0xBF]) {
         return decode(b.to_vec());
     }
@@ -569,7 +593,7 @@ fn letters(b: &[u8], c: Encoding) -> String {
 }
 /// Guesses the options from the start of the file. True if the guess is doubtful.
 pub fn detect(b: &[u8]) -> (Options, bool) {
-    let sample = &b[..b.len().min(64 * 1024)];
+    let sample = &marked(b[..b.len().min(64 * 1024)].to_vec())[..];
     // A cut in the middle of a letter is not a wrong encoding.
     // Windows-1252 is the usual alternative, so a non UTF-8 file is not a doubt by itself.
     let utf8 = match std::str::from_utf8(sample) {
@@ -807,6 +831,7 @@ pub(crate) fn input(t: &str, kind: ColumnKind, point: bool) -> String {
 /// All of the file, whose encoding was guessed by its start, with the one it has and whether its
 /// lines end as those of the old Macs.
 fn decode_whole(b: Vec<u8>, c: Encoding) -> (String, Code, bool) {
+    let b = marked(b);
     let marked = Code::of(&b);
     let own = |c| marked.unwrap_or(if c == Encoding::Utf8 { Code::Utf8(false) } else { Code::Bytes(c) });
     let (s, code) = match String::from_utf8(b) {
@@ -1075,7 +1100,7 @@ pub fn open_reading(p: &Path) -> Result<(Workbook, Reading), Error> {
         return Err(Error::Large);
     }
     let n = p.file_stem().map_or("Datos".into(), |n| n.to_string_lossy().into_owned());
-    let b = std::fs::read(p).map_err(io)?;
+    let b = marked(std::fs::read(p).map_err(io)?);
     let wide = b.starts_with(&[0xFF, 0xFE]) || b.starts_with(&[0xFE, 0xFF]);
     let (s, code, mixed) = decoded(b);
     let named = s.starts_with("sep=");
@@ -1171,6 +1196,12 @@ mod tests {
         assert_eq!(decode_with(b"\xa4", Encoding::Iso885915), "€");
         // With the mark of UTF-8 and a letter that is not of it.
         for (c, _) in ENCODINGS {
+            // UTF-16 without its mark, whatever is chosen.
+            for bytes in [u16::to_le_bytes as fn(u16) -> [u8; 2], u16::to_be_bytes] {
+                let b: Vec<u8> = "uno;año\n".encode_utf16().flat_map(bytes).collect();
+                assert_eq!(decode_with(&b, c), "uno;año\n");
+                assert_eq!((detect(&b).0.sep, detect(&b).1), (b';', false));
+            }
             assert!(decode_with(b"\xef\xbb\xbfuno;a\xf1o", c).ends_with("uno;año"), "{c:?}");
         }
     }

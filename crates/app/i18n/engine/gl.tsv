@@ -853,6 +853,7 @@ la tabla de referencias cruzadas está rota	a táboa de referencias cruzadas est
 no hay tabla de referencias cruzadas	non hai táboa de referencias cruzadas
 un PDF cifrado no se puede firmar todavía	un PDF cifrado aínda non se pode asinar
 firmarlo cambiaría lo que cubren las firmas anteriores	asinalo cambiaría o que cobren as sinaturas anteriores
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	o recadro, xunto cos das outras sinaturas, taparía máis dun cuarto dunha páxina xa asinada: faino máis pequeno, ponno noutra páxina ou asina sen el
 Es la cabecera de una tabla: escribe un nombre de columna	É a cabeceira dunha táboa: escriba un nome de columna
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	O nome dunha táboa comeza por unha letra ou «_» e só leva letras, números, «_» e puntos
 El nuevo rango tiene que tocar la tabla	O novo intervalo ten que tocar a táboa
@@ -1432,5 +1433,7 @@ esas notas tienen algo que no se puede llevar	esas notas teñen algo que non se 
 no hay notas al final	non hai notas finais
 no hay notas al pie	non hai notas a rodapé
 Elige una celda de los datos, debajo de su título	Escolla unha cela dos datos, debaixo do título
+los permisos del PDF no dejan firmarlo	os permisos do PDF non deixan asinalo
 Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	As ligazóns das gráficas co seu libro gárdanse, pero outros programas non as ven: só a gráfica cos datos que ten.
 Selecciona las líneas que quieres unir	Seleccione as liñas que quere unir
+Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	As imaxes e os cadros de texto ocultos gárdanse así en ODT, pero LibreOffice amósaos.

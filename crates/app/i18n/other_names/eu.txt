@@ -127,6 +127,7 @@ Columns(-1)	ezabatu zutabea
 ExportPdf	bihurtu pdf
 Password(SaveAs)	jarri pasahitza
 Habit(PasteOnly(5))	estekatu gelaxkak
+ObjectsPane(Toggle)	hautapen-panela; nabigatzailea; ezkutatu objektua
 =writer
 MenuColor(true)	nabarmendu; nabarmentzeko kolorea
 Writer(Paragraph)	koska; lehen lerroaren koska; tartea; lerroarteko aukerak
@@ -182,6 +183,10 @@ WriterLayout(Crop)	moztu argazkia
 WriterLayout(Tool(FitColumns))	doitze automatikoa
 WriterLayout(TableFormula)	batura; batu
 WriterLayout(ShadeMenu)	gelaxkaren kolorea
+ObjectsPane(Toggle)	hautapen-panela; nabigatzailea; ezkutatu objektua
+MailMerge(Find)	bilatu erregistroa
+MailMerge(Shade)	eremuen itzaldura
+Shared(Object(Picture))	itsatsi berezia; bit-mapa
 =impress
 Ribbon(Part(Slides(Show(0))))	aurkezlearen ikuspegia; bi pantaila; aurkezle modua
 Print	esku-orriak; inprimatu oharrak; diapositibak orriko; inprimatu esku-orriak

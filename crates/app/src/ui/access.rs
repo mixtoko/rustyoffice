@@ -330,6 +330,7 @@ fn shown_only(a: Action, r: Rect, notes: &Notes, texts: &[usize]) -> String {
         Action::PrintDialog(print::Press::Nearer) => "Ampliar",
         Action::Picker(picker::Op::Spectrum) => "Color",
         // The cross of a panel does what its order does.
+        Action::ObjectsPane(super::objects_pane::Pane::Toggle) => "Cerrar",
         Action::Spell(_) | Action::WriterLayout(_) => "Cerrar",
         a => match format!("{a:?}") {
             a if a.contains("Eye(") => "Mostrar u ocultar",
@@ -458,7 +459,7 @@ impl App {
             }
             seen.push(a);
             let Some(id) = self.access_area(b, notes, (&l.texts, &l.texts), &mut used_texts, r, a) else { continue };
-            if pane.is_some_and(|p| p.1 == a) || self.side_has(a) {
+            if pane.is_some_and(|p| p.1 == a) || self.side_has(a) || self.trouble_has(a) {
                 focus = Some(id);
             }
             self.access_side(b, notes, &l.texts, r, a);

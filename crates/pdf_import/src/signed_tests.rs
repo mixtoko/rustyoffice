@@ -2,6 +2,20 @@ use super::*;
 use crate::write::write;
 use crate::tests::assemble;
 
+// Without a password.
+fn fields(b: &[u8]) -> Result<Signed, Error> {
+    super::fields(b, None)
+}
+fn after(b: &[u8], end: usize) -> After {
+    super::after(b, None, end)
+}
+fn unseen(b: &[u8]) -> Vec<Unseen> {
+    super::unseen(b, None).unwrap_or_default()
+}
+fn prepare(b: &[u8], n: &New) -> Result<Prepared, Error> {
+    super::prepare(b, None, n, None)
+}
+
 fn base() -> Vec<u8> {
     let objs = vec![
         b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
@@ -229,7 +243,7 @@ fn tagged_and_archive_exports_stay_so() {
     assert_eq!(elem.get(b"S").and_then(Obj::as_name), Some(&b"Form"[..]));
     let g = fields(&s).unwrap();
     assert_eq!(g.fields.len(), 1);
-    let (n, _) = first_page(&f, &cat).unwrap();
+    let (n, _) = Document::open(s.clone(), None).unwrap().pages[0].at.unwrap();
     let p = dict_of(&f, n).unwrap();
     assert_eq!(p.get(b"Tabs").and_then(Obj::as_name), Some(&b"S"[..]));
     let w = f.resolve(&p.get(b"Annots").unwrap().as_array().unwrap().last().cloned().unwrap()).as_dict().cloned().unwrap();
@@ -803,7 +817,7 @@ fn small_files_do_not_take_long() {
         if let Ok(p) = prepare(&b, &new()) {
             let once = p.finish(&[0x30]).unwrap();
             let x = update(&once, &[(5, "<</Title(a)>>")]);
-            let r = Revisions::new(&x);
+            let r = Revisions::new(&x, None);
             for _ in 0..16 {
                 let _ = r.after(once.len());
             }
@@ -839,10 +853,10 @@ fn small_files_do_not_take_long() {
 fn past_the_work_allowed_it_is_a_change() {
     let b = innocent();
     let x = update(&b, &[(5, "<</Title(a)>>")]);
-    let r = Revisions { b: &x, file: OnceCell::new(), places: OnceCell::new(), agrees: OnceCell::new(), budget: Budget::new(50) };
+    let r = Revisions { b: &x, password: None, file: OnceCell::new(), places: OnceCell::new(), agrees: OnceCell::new(), budget: Budget::new(50) };
     assert!(is_changed(r.after(b.len())));
     // And it is shared by all the signatures of the file.
-    let r = Revisions::new(&x);
+    let r = Revisions::new(&x, None);
     assert_eq!(r.after(b.len()), After::Other);
     let once = MAX_COMPARISON - r.budget.left();
     assert_eq!(r.after(b.len()), After::Other);
@@ -860,7 +874,7 @@ fn a_large_document_with_all_its_signatures_is_within_the_work_allowed() {
             b.len()
         })
         .collect();
-    let r = Revisions::new(&b);
+    let r = Revisions::new(&b, None);
     let t = testdir::CpuTimer::start();
     assert!(ends[..15].iter().all(|e| r.after(*e) == After::Signatures));
     println!("16 signatures, {} bytes: {:?}, {} of the work left", b.len(), t.elapsed(), r.budget.left() as f64 / MAX_COMPARISON as f64);
@@ -1096,5 +1110,313 @@ fn a_short_size_does_not_hide_objects() {
         let s = fields(&twice).unwrap();
         assert_eq!(after(&twice, end(&s.fields[0])), After::Signatures);
         assert_eq!(after(&twice, end(&s.fields[1])), After::Nothing);
+    }
+}
+
+fn drawing(w: f64, h: f64) -> Option<Drawing> {
+    let picture = Picture { width: 2, height: 1, rgb: vec![255, 0, 0, 0, 0, 255], alpha: Some(vec![255, 128]) };
+    Some(Drawing { content: format!("0 0 1 RG 0.5 0.5 {} {} re S q 10 0 0 10 1 1 cm /Im0 Do Q", w - 1., h - 1.), picture: Some(picture) })
+}
+fn boxed(b: &[u8], password: Option<&str>, page: usize, place: [f64; 4]) -> Result<Vec<u8>, Error> {
+    super::prepare(b, password, &new(), Some(&Look { page, place, draw: &drawing }))?.finish(&[0x30, 3, 1, 2, 3])
+}
+const PLACE: [f64; 4] = [0.5, 0.75, 0.9, 0.85];
+
+/// Two pages, the second one turned.
+fn turned(degrees: i64) -> Vec<u8> {
+    let objs = vec![
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        format!("<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2/MediaBox[0 0 600 800]/CropBox[100 100 500 700]/Rotate {degrees}>>").into_bytes(),
+        b"<</Type/Page/Parent 2 0 R/Contents 4 0 R/Rotate 0>>".to_vec(),
+        b"<</Length 8>>\nstream\n0 0 m S \nendstream".to_vec(),
+        b"<</Type/Page/Parent 2 0 R/Contents 4 0 R>>".to_vec(),
+    ];
+    assemble(&objs, "/Root 1 0 R")
+}
+
+#[test]
+fn the_box_of_a_signature_is_where_it_was_drawn() {
+    for (degrees, rect) in [(0, [300., 190., 460., 250.]), (90, [400., 400., 440., 640.]), (180, [140., 550., 300., 610.]), (270, [160., 160., 200., 400.])] {
+        let b = boxed(&turned(degrees), None, 1, PLACE).unwrap();
+        let f = File::open(b.clone(), None).unwrap();
+        assert!(dict_of(&f, 3).unwrap().get(b"Annots").is_none());
+        let page = dict_of(&f, 5).unwrap();
+        let w = f.resolve(&page.get(b"Annots").unwrap().as_array().unwrap()[0]).as_dict().cloned().unwrap();
+        let got: Vec<f64> = w.get(b"Rect").unwrap().as_array().unwrap().iter().filter_map(Obj::as_f64).collect();
+        assert_eq!(got, rect, "{degrees}");
+        // As every reader places it (12.5.5): the corner drawn first is at the bottom left of the
+        // page as it is seen.
+        let ap = f.resolve(w.get(b"AP").unwrap().as_dict().unwrap().get(b"N").unwrap()).as_stream().cloned().unwrap();
+        let n = |k: &[u8]| ap.dict.get(k).unwrap().as_array().unwrap().iter().filter_map(Obj::as_f64).collect::<Vec<_>>();
+        let (m, bbox) = (n(b"Matrix"), n(b"BBox"));
+        let at = |x: f64, y: f64| (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]);
+        let (o, z) = (at(0., 0.), at(bbox[2], bbox[3]));
+        assert_eq!((o.0.min(z.0), o.1.min(z.1)), (0., 0.), "{degrees}");
+        assert_eq!((o.0.max(z.0), o.1.max(z.1)), (rect[2] - rect[0], rect[3] - rect[1]), "{degrees}");
+        let corner = (rect[0] + o.0, rect[1] + o.1);
+        let want = match degrees { 90 => (rect[2], rect[1]), 180 => (rect[2], rect[3]), 270 => (rect[0], rect[3]), _ => (rect[0], rect[1]) };
+        assert_eq!(corner, want, "{degrees}");
+        assert_eq!(fields(&b).unwrap().fields.len(), 1);
+    }
+    // Out of the page, too small or on a page that is not there.
+    for (page, place) in [(0, [0.5, 0.5, 1.2, 0.6]), (0, [0.5, 0.5, 0.501, 0.6]), (0, [0.6, 0.5, 0.5, 0.6]), (2, PLACE), (0, [f64::NAN, 0., 1., 1.])] {
+        assert!(boxed(&base(), None, page, place).is_err(), "{place:?}");
+    }
+}
+
+#[test]
+fn a_box_over_a_signed_page_is_told() {
+    let once = boxed(&base(), None, 0, PLACE).unwrap();
+    let twice = boxed(&once, None, 0, [0.1, 0.75, 0.4, 0.85]).unwrap();
+    let object = |b: &[u8], i: usize| fields(b).unwrap().fields[i].object.unwrap();
+    let After::Boxes(v) = after(&twice, once.len()) else { panic!("{:?}", after(&twice, once.len())) };
+    assert!(!v.is_empty() && v.iter().all(|n| *n == object(&twice, 1)));
+    // An invisible one after it is one more signature.
+    assert_eq!(after(&sign(&once), once.len()), After::Signatures);
+    // Most of the page: it is another page over the one signed.
+    assert!(matches!(boxed(&once, None, 0, [0., 0., 1., 0.5]), Err(Error::Unsupported(s)) if s == TOO_MUCH));
+    assert!(boxed(&base(), None, 0, [0., 0., 1., 0.5]).is_ok());
+    // Nor little by little: the first signature sees all of them.
+    let mut b = once.clone();
+    for y in [0., 0.05, 0.1, 0.15] {
+        b = boxed(&b, None, 0, [0., y, 1., y + 0.05]).unwrap();
+    }
+    assert!(boxed(&b, None, 0, [0.5, 0.2, 0.9, 0.25]).is_ok());
+    assert!(matches!(boxed(&b, None, 0, [0., 0.2, 1., 0.27]), Err(Error::Unsupported(s)) if s == TOO_MUCH));
+    assert!(boxed(&boxed(&b, None, 0, [0., 0.2, 1., 0.24]).unwrap(), None, 0, [0., 0.5, 0.5, 0.512]).is_ok());
+    // What is drawn over without a signature, or on another page than it says, is a change.
+    let s = String::from_utf8_lossy(&twice[once.len()..]).into_owned();
+    let widget = s.split("\nendobj\n").find(|o| o.contains("/Widget")).unwrap();
+    let k: u32 = widget.trim_start().split(' ').next().unwrap().parse().unwrap();
+    let body = widget.split_once(" obj\n").unwrap().1;
+    let sig = object(&twice, 1);
+    let others = |body: &str, sig: &str| {
+        let f = File::open(twice.clone(), None).unwrap();
+        let own = |n: u32| {
+            let mut v = vec![];
+            write(&Obj::Dict(dict_of(&f, n).unwrap()), &mut v).unwrap();
+            String::from_utf8(v).unwrap()
+        };
+        let (page, cat) = (own(3), own(1));
+        update(&once, &[(1, &cat), (3, &page), (k, body), (k + 1, sig), (k + 2, "<</Type/XObject/Subtype/Form/BBox[0 0 1 1]/Length 0>>\nstream\n\nendstream")])
+    };
+    let good = "<</Type/Sig/Contents<00>/ByteRange[0 1 2 3]>>";
+    assert_eq!(after(&others(body, good), once.len()), After::Boxes(vec![sig, sig]));
+    assert!(is_changed(after(&others(body, "<<>>"), once.len())));
+    for (from, to) in [("/V ", "/W "), ("/P 3 0 R", "/P 2 0 R"), ("/P 3 0 R", ""), ("/FT /Sig", "/FT /Tx"), ("/Rect [", "/Rect [-900 -900 "), ("/F 132", "/F 132/AA<<>>")] {
+        assert!(body.contains(from), "{from} in {body}");
+        let x = others(&body.replace(from, to), good);
+        assert!(is_changed(after(&x, once.len())), "{to}: {:?}", after(&x, once.len()));
+    }
+}
+
+#[test]
+fn a_field_left_to_be_signed_is_signed_with_a_box() {
+    let form = |v: &str| format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(here)/Rect[100 100 300 150]/F 4/P 3 0 R{v}>>");
+    let objs = ["<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R]/SigFlags 3>>>>".to_string(), "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".into(), "<</Type/Page/Parent 2 0 R/Annots[4 0 R]>>".into(), form("")];
+    let once = sign(&assemble(&objs.map(String::into_bytes), "/Root 1 0 R"));
+    let n = File::open(once.clone(), None).unwrap().entries().keys().max().unwrap() + 1;
+    let look = "<</Type/XObject/Subtype/Form/BBox[0 0 1 1]/Length 0>>\nstream\n\nendstream";
+    let filled = |more: &str| update(&once, &[(4, &form(&format!("/V {n} 0 R/AP<</N {} 0 R>>{more}", n + 1))), (n, "<</Type/Sig/Contents<00>/ByteRange[0 1 2 3]>>"), (n + 1, look)]);
+    assert_eq!(after(&filled(""), once.len()), After::Boxes(vec![n]));
+    assert!(is_changed(after(&filled("/AA<<>>"), once.len())));
+}
+
+#[test]
+fn encrypted_files_are_signed_without_a_word_in_the_clear() {
+    use crate::hostile::{protected, WAYS};
+    for way in WAYS {
+        let b = protected(&base(), way, ["clave", "jefe"], -4);
+        assert!(super::prepare(&b, None, &new(), None).is_err() && super::prepare(&b, Some("otra"), &new(), None).is_err());
+        let pw = Some("clave");
+        let once = boxed(&b, pw, 0, PLACE).unwrap_or_else(|e| panic!("{}: {e}", way.0));
+        assert!(once.starts_with(&b), "{}", way.0);
+        let twice = super::prepare(&once, pw, &new(), None).unwrap().finish(&[0x30, 3, 1, 2, 3]).unwrap();
+        let s = super::fields(&twice, pw).unwrap();
+        assert!(s.encrypted && s.fields.len() == 2);
+        for f in &s.fields {
+            assert!(f.problem.is_none(), "{:?}", f.problem);
+            assert_eq!((f.reason.as_deref(), f.signer.as_deref()), (Some("Prueba ñ"), Some("Yo")), "{}", way.0);
+            assert_eq!(f.time.as_deref(), Some(&b"D:20261222103000+01'00'"[..]));
+            assert_eq!(&f.contents[..5], &[0x30, 3, 1, 2, 3]);
+        }
+        assert_eq!(super::after(&twice, pw, once.len()), After::Signatures, "{}", way.0);
+        crate::write::check_signed(&b, &twice, pw).unwrap();
+        // Neither the names, nor the date, nor what is drawn.
+        for word in [&b"D:2026"[..], b"443A32303236", b"Signature1", b"5369676E6174757265", b" re S", b"0050007200750065"] {
+            assert!(!twice.windows(word.len()).any(|w| w == word), "{}: {}", way.0, String::from_utf8_lossy(word));
+        }
+        // Nothing after it but with the same key, and whole.
+        let f = File::open(once.clone(), pw).unwrap();
+        let (prev, size) = (f.chain[0], f.trailer.get(b"Size").and_then(Obj::as_i64).unwrap());
+        let mut enc = vec![];
+        write(f.trailer.get(b"Encrypt").unwrap(), &mut enc).unwrap();
+        let enc = String::from_utf8(enc).unwrap();
+        let more = |id: &str| {
+            let mut x = once.clone();
+            let at = x.len();
+            x.extend_from_slice(format!("{size} 0 obj\n<</A(12345)>>\nendobj\n").as_bytes());
+            let t = x.len();
+            x.extend_from_slice(format!("xref\n{size} 1\n{at:010} 00000 n \ntrailer\n<</Size {}/Root 1 0 R/Encrypt {enc}/ID[{id}]/Prev {prev}>>\nstartxref\n{t}\n%%EOF\n", size + 1).as_bytes());
+            super::after(&x, pw, once.len())
+        };
+        let id = format!("<{0}><{0}>", "30313233343536373839616263646566");
+        let aes = !way.0.contains("RC4");
+        assert_eq!(is_changed(more(&id)), aes, "{}: {:?}", way.0, more(&id));
+        assert!(is_changed(more("<00><00>")), "{}", way.0);
+        // Its permissions: without the one to change the form, only its owner signs it.
+        let b = protected(&base(), way, ["clave", "jefe"], -4 & !(1 << 3));
+        assert!(matches!(super::prepare(&b, pw, &new(), None), Err(Error::Unsupported(s)) if s == FORBIDDEN));
+        assert!(super::prepare(&b, Some("jefe"), &new(), None).is_ok(), "{}", way.0);
+        // Also when no password is needed to open it.
+        let b = protected(&base(), way, ["", "jefe"], -4 & !(1 << 3));
+        assert!(super::prepare(&b, Some("otra"), &new(), None).is_err(), "{}", way.0);
+        assert!(super::prepare(&b, Some("jefe"), &new(), None).is_ok(), "{}", way.0);
+    }
+}
+
+#[test]
+fn broken_encrypted_files_are_not_signed_nor_stop_anything() {
+    use crate::hostile::{protected, WAYS};
+    for way in WAYS {
+        let b = protected(&base(), way, ["", "jefe"], -4);
+        let s = boxed(&b, None, 0, PLACE).unwrap();
+        for i in (b.len()..s.len()).step_by(37) {
+            let mut x = s.clone();
+            x[i] ^= 0x15;
+            let _ = (fields(&x), after(&x, b.len()), boxed(&x, None, 0, PLACE));
+            let _ = boxed(&s[..i], None, 0, PLACE);
+        }
+    }
+}
+
+/// The document `once`, which is signed, with one more update: widgets of new signatures, each with
+/// its rectangle, the page it says and its flags, put where `lists` says (page, widgets).
+fn covered(once: &[u8], widgets: &[(&str, u32, &str)], lists: &[(u32, &[usize])]) -> Vec<u8> {
+    let f = File::open(once.to_vec(), None).unwrap();
+    let first = f.entries().keys().max().unwrap() + 1;
+    let own = |n: u32, change: &dyn Fn(&mut Dict)| {
+        let mut d = dict_of(&f, n).unwrap();
+        change(&mut d);
+        let mut v = vec![];
+        write(&Obj::Dict(d), &mut v).unwrap();
+        (n, String::from_utf8(v).unwrap())
+    };
+    let more = |d: &mut Dict, k: &[u8], of: &[usize]| {
+        let mut a = d.get(k).and_then(Obj::as_array).unwrap_or_default().to_vec();
+        a.extend(of.iter().map(|i| Obj::Ref(first + 2 * *i as u32, 0)));
+        d.insert(k, Obj::Array(a));
+    };
+    let all: Vec<usize> = (0..widgets.len()).collect();
+    let mut objs = vec![own(1, &|d| {
+        let Some(Obj::Dict(mut form)) = d.get(b"AcroForm").cloned() else { panic!() };
+        more(&mut form, b"Fields", &all);
+        d.insert(b"AcroForm", Obj::Dict(form));
+    })];
+    objs.extend(lists.iter().map(|(p, of)| own(*p, &|d| more(d, b"Annots", of))));
+    let look = first + 2 * widgets.len() as u32;
+    for (i, (rect, page, flags)) in widgets.iter().enumerate() {
+        let n = first + 2 * i as u32;
+        objs.push((n, format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(x{i})/V {} 0 R/P {page} 0 R/Rect[{rect}]{flags}/AP<</N {look} 0 R>>>>", n + 1)));
+        objs.push((n + 1, "<</Type/Sig/Contents<00>/ByteRange[0 1 2 3]>>".into()));
+    }
+    objs.push((look, "<</Type/XObject/Subtype/Form/BBox[0 0 1 1]/Length 0>>\nstream\n\nendstream".into()));
+    update(once, &objs.iter().map(|(n, s)| (*n, s.as_str())).collect::<Vec<_>>())
+}
+
+/// Two pages of these boxes, and signed.
+fn pages(first: &str, second: &str) -> Vec<u8> {
+    let page = |b: &str| format!("<</Type/Page/Parent 2 0 R/Contents 4 0 R{b}>>").into_bytes();
+    let objs = vec![
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        b"<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2/MediaBox[0 0 612 792]>>".to_vec(),
+        page(first),
+        b"<</Length 8>>\nstream\n0 0 m S \nendstream".to_vec(),
+        page(second),
+    ];
+    sign(&assemble(&objs, "/Root 1 0 R"))
+}
+
+/// The other half of it is in `boxes_that_are_what_they_seem`.
+#[test]
+fn boxes_do_not_cover_a_signed_page_together() {
+    let once = pages("", "");
+    // The four quarters of the page.
+    let quarters = ["0 0 306 396", "306 0 612 396", "0 396 306 792", "306 396 612 792"];
+    let x = covered(&once, &quarters.map(|r| (r, 3, "/F 132")), &[(3, &[0, 1, 2, 3])]);
+    assert!(is_changed(after(&x, once.len())));
+    // One after another, or one field with four widgets.
+    let mut b = once.clone();
+    for r in quarters {
+        b = covered(&b, &[(r, 3, "/F 132")], &[(3, &[0])]);
+    }
+    assert!(is_changed(after(&b, once.len())));
+    let f = File::open(once.clone(), None).unwrap();
+    let n = f.entries().keys().max().unwrap() + 1;
+    let kid = |r: &str| format!("<</Type/Annot/Subtype/Widget/Parent {n} 0 R/P 3 0 R/Rect[{r}]/F 132/AP<</N {} 0 R>>>>", n + 6);
+    let own = |n: u32| {
+        let mut v = vec![];
+        write(&Obj::Dict(dict_of(&f, n).unwrap()), &mut v).unwrap();
+        String::from_utf8(v).unwrap()
+    };
+    let kids: Vec<String> = (1..5).map(|i| format!("{} 0 R", n + i)).collect();
+    let mut objs = vec![
+        (1, own(1)),
+        (3, own(3)),
+        (n, format!("<</FT/Sig/T(x)/V {} 0 R/Kids[{}]>>", n + 5, kids.join(" "))),
+        (n + 5, "<</Type/Sig/Contents<00>/ByteRange[0 1 2 3]>>".into()),
+        (n + 6, "<</Type/XObject/Subtype/Form/BBox[0 0 1 1]/Length 0>>\nstream\n\nendstream".into()),
+    ];
+    // At the end of the lists, as it has to be.
+    for ((_, s), (list, new)) in objs.iter_mut().zip([("/Fields [", format!(" {n} 0 R")), ("/Annots [", format!(" {}", kids.join(" ")))]) {
+        let at = s.find(list).unwrap();
+        s.insert_str(at + s[at..].find(']').unwrap(), &new);
+    }
+    objs.extend(quarters.iter().enumerate().map(|(i, r)| (n + 1 + i as u32, kid(r))));
+    let all = update(&once, &objs.iter().map(|(n, s)| (*n, s.as_str())).collect::<Vec<_>>());
+    let why = after(&all, once.len());
+    assert!(matches!(&why, After::Changed(w) if w == COVERED), "{why:?}");
+}
+
+#[test]
+fn a_box_is_measured_on_what_is_seen_of_the_page() {
+    let once = pages("/MediaBox[0 0 10000 10000]/CropBox[0 0 600 800]", "");
+    let x = covered(&once, &[("0 0 600 800", 3, "/F 132")], &[(3, &[0])]);
+    assert!(is_changed(after(&x, once.len())));
+}
+
+#[test]
+fn a_box_is_only_on_the_page_it_says() {
+    let once = pages("", "/MediaBox[0 0 300 400]");
+    // It is small on the first page, and it is all of the second one.
+    for lists in [&[(3, &[0usize][..]), (5, &[0])][..], &[(5, &[0])], &[(3, &[0, 0])]] {
+        let x = covered(&once, &[("0 0 300 400", 3, "/F 132")], lists);
+        assert!(is_changed(after(&x, once.len())), "{lists:?}");
+    }
+}
+
+#[test]
+fn a_box_takes_what_its_rectangle_says() {
+    let once = pages("", "");
+    // Not turned or not scaled with the page, only sometimes seen, or flags that are not plain.
+    for flags in ["/F 140", "/F 148", "/F 164", "/F 388", "/F 5", "/F 4100", "/F 132.0", "/F(x)", "/F 3 0 R"] {
+        let x = covered(&once, &[("100 100 280 160", 3, flags)], &[(3, &[0])]);
+        assert!(is_changed(after(&x, once.len())), "{flags}");
+    }
+}
+
+#[test]
+fn boxes_that_are_what_they_seem() {
+    // Eleven people sign the same A4 page.
+    let once = pages("/MediaBox[0 0 595 842]", "/MediaBox[0 0 10000 10000]/CropBox[0 0 600 800]");
+    let mut b = once.clone();
+    for i in 0..11 {
+        let (x, y) = (20 + 190 * (i % 3), 20 + 70 * (i / 3));
+        b = covered(&b, &[(&format!("{x} {y} {} {}", x + 180, y + 60), 3, "/F 132")], &[(3, &[0])]);
+        assert!(matches!(after(&b, once.len()), After::Boxes(_)), "{i}: {:?}", after(&b, once.len()));
+    }
+    for flags in ["", "/F 0", "/F 4", "/F 68", "/F 132", "/F 196", "/F 644"] {
+        let x = covered(&once, &[("100 100 280 160", 5, flags)], &[(5, &[0])]);
+        assert!(matches!(after(&x, once.len()), After::Boxes(_)), "{flags}: {:?}", after(&x, once.len()));
     }
 }

@@ -541,3 +541,5 @@ pág
 # Kinds of numbers of a slide.
 ParenBoth
 ParenR
+dañado
+demasiado grande

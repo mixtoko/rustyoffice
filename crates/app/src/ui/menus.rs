@@ -561,6 +561,8 @@ impl App {
             Action::ListText(numbers) => (Some(e.is_some_and(|e| e.list == 1 + numbers as u8)), true),
             Action::WrapText => (Some(e.is_some_and(|e| e.wrap_text)), true),
             Action::Theme => (Some(self.dark), true),
+            Action::MailMerge(mail_merge::Oc::Shade) => (Some(matches!(self.view(), Some(View::Word(v)) if v.shades_merge())), true),
+            Action::ObjectsPane(super::objects_pane::Pane::Toggle) => (Some(self.has_objects_pane()), true),
             a if a == calc_more::order(calc_more::More::Quick(calc_quick::Quick::Lock)) => (Some(self.locked_here()), true),
             Action::Letters(letters::Op::Brush) => (Some(self.brush.is_some()), self.can_copy_format()),
             Action::Letters(letters::Op::PasteLook) => (None, self.look_to_paste().is_some()),

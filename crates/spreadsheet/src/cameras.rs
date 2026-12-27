@@ -220,7 +220,7 @@ pub(crate) fn read_old(p: &mut Package, vml: &str, drawn: Option<&str>, data: &m
     for (k, c) in v.into_iter().enumerate() {
         let part = c.picture.as_ref().and_then(|i| rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone());
         let picture = crate::Picture { camera: Some(Arc::new(Camera { source: c.source.clone() })), frame: frame(c.painted.0, c.painted.1), ..crate::Picture::new(part.and_then(|t| data(p, &t)).unwrap_or_default()) };
-        h.objects.push(Object { anchor: c.place(h), content: Content::Image(picture), n: count + k, art: false });
+        h.objects.push(Object { anchor: c.place(h), content: Content::Image(picture), n: count + k, art: false, hidden: false });
     }
     h.old_cameras = true;
 }

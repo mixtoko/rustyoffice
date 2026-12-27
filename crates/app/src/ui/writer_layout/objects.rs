@@ -271,7 +271,7 @@ impl App {
         Some(self.vw_layout()?.to_screen(o.page_idx, o.bbox))
     }
     /// The chosen object, with its place brought up to date.
-    pub(super) fn refreshed_selection(&mut self) -> Option<ObjectView> {
+    pub(in crate::ui) fn refreshed_selection(&mut self) -> Option<ObjectView> {
         let id = self.layout_tab();
         let e = self.writer_layout.object.as_ref().filter(|o| o.tab == id)?.ov;
         let ov = self.vw_layout()?.object_now(e);
@@ -725,6 +725,15 @@ impl App {
             let (x, y) = self.vw_layout().and_then(|v| v.cursor_point()).map_or((None, 0.), |p| (Some(p.0), p.1));
             self.put_shape_at(None, NewShape { x, y, ..usual(p.kind) });
         }
+    }
+    /// A line down from where the cursor is.
+    pub(in crate::ui) fn put_vertical_line(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let (x, y) = self.vw_layout().and_then(|v| v.cursor_point()).map_or((None, 0.), |p| (Some(p.0), p.1));
+        let line = usual(ShapeKind::Line);
+        self.put_shape_at(None, NewShape { x, y, width: 0., height: line.width, ..line });
     }
     /// Puts a new shape in the paragraph of that place, on that page, or in that of the cursor. It is left
     /// chosen, and a text box with the cursor inside.

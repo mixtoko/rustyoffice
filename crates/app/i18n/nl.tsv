@@ -68,7 +68,6 @@ Cerrar	Sluiten
 Convirtiendo con LibreOffice…	Converteren met LibreOffice…
 Datos ▾	Gegevens ▾
 El archivo ha cambiado y no se puede leer: ves la versión anterior	Het bestand is gewijzigd en kan niet worden gelezen: u ziet de vorige versie
-El archivo no existe.	Het bestand bestaat niet.
 El archivo tiene algo que RustyOffice no sabe leer.	Het bestand bevat iets wat RustyOffice niet kan lezen.
 Eliminar hoja	Werkblad verwijderen
 Este enlace no se abre por seguridad	Deze koppeling wordt om veiligheidsredenen niet geopend
@@ -85,7 +84,6 @@ No hay memoria para abrir el archivo.	Onvoldoende geheugen om het bestand te ope
 No se ha podido abrir	Kan niet openen
 No se puede leer el archivo: {}	Kan het bestand niet lezen: {}
 No se puede mostrar este archivo.	Dit bestand kan niet worden weergegeven.
-No tienes permiso para leer este archivo.	U hebt geen toestemming om dit bestand te lezen.
 Notas	Notities
 Otro programa ha cambiado el archivo: aquí siguen tus cambios	Een ander programma heeft het bestand gewijzigd: uw wijzigingen staan er nog
 Preparando el PDF…	PDF voorbereiden…
@@ -93,11 +91,9 @@ Preparando páginas…	Pagina's voorbereiden…
 Presentar	Presenteren
 Reemplazar	Vervangen
 Reemplazar por	Vervangen door
-RustyOffice todavía no tiene vista propia para este formato.	RustyOffice kan deze indeling nog niet zelf weergeven.
 Se ha cancelado la conversión	De conversie is geannuleerd
 Se ha cancelado la conversión para volver a leer el archivo	De conversie is geannuleerd om het bestand opnieuw te laden
 Sin resultados	Geen resultaten
-Sin vista propia	Geen eigen weergave
 Suelta para abrir	Zet neer om te openen
 Suelta para abrir, o una imagen para insertarla aquí	Zet neer om te openen, of een afbeelding om die hier in te voegen
 Tema claro	Licht thema
@@ -3365,7 +3361,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	Om te ondertekenen: Bestand > Di
 RustyOffice no sabe leer ese certificado	RustyOffice kan dat certificaat niet lezen
 RustyOffice no sabe firmar este documento	RustyOffice kan dit document niet ondertekenen
 Sin firmar: {}	Niet ondertekend: {}
-Un documento con contraseña no se puede firmar todavía	Een document met een wachtwoord kan nog niet worden ondertekend
 Y {} firmas más	En nog {} handtekeningen
 Ya se está firmando un documento	Er wordt al een document ondertekend
 alguien sin nombre	iemand zonder naam
@@ -3385,7 +3380,6 @@ Firmar PDF existente…	Bestaande PDF ondertekenen…
 La contraseña no se guarda. El PDF se firma al exportarlo.	Het wachtwoord wordt niet bewaard. De PDF wordt bij het exporteren ondertekend.
 Para firmarlo tal como está: Firmar PDF existente…	Om te ondertekenen zoals het is: Bestaande PDF ondertekenen…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Dit zijn de handtekeningen van het oorspronkelijke PDF-bestand: wat u hier wijzigt, wordt als tekening opgeslagen, zonder handtekeningen.
-Un PDF con contraseña no se puede firmar todavía	Een PDF met een wachtwoord kan nog niet worden ondertekend
 Acciones o JavaScript que se ejecutan al abrirlo	Acties of JavaScript die bij het openen worden uitgevoerd
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Verborgen objecten, die andere programma's zouden tonen als de index van het bestand beschadigd raakt
 Anotaciones que otros programas dibujan sobre las páginas	Aantekeningen die andere programma's over de pagina's tekenen
@@ -4159,13 +4153,7 @@ Usar los controles con el teclado	Besturingselementen met het toetsenbord gebrui
 vacía: ninguna	leeg: geen
 Insertar control	Besturingselement invoegen
 Más…	Meer…
-Codificación: {}	Codering: {}
-Fechas: {}	Datums: {}
-Hay fechas que parecen {} y se han quedado como texto	Sommige datums lijken {} en zijn tekst gebleven
 Lo que has cambiado en la hoja se pierde.	Wat je in het blad hebt gewijzigd, gaat verloren.
-Puede haber acentos mal leídos	Sommige accenten zijn mogelijk verkeerd gelezen
-Separador: {}	Scheidingsteken: {}
-Todo está en una columna: puede que el separador sea otro	Alles staat in één kolom: het scheidingsteken is misschien een ander
 Volver a leer	Opnieuw lezen
 ¿Volver a leer «{}»?	‘{}’ opnieuw lezen?
 Hay conceptos repetidos, cada uno en su porción.	Er zijn herhaalde categorieën, elk met een eigen punt.
@@ -6368,6 +6356,20 @@ Como imagen	Als afbeelding
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Noten omgezet: {}. Gebleven zoals ze waren, door iets dat niet kan worden meegenomen: {}
 Ocultar el blanco entre páginas	Witruimte tussen pagina's verbergen
 Se oculta cuando las páginas se ven una debajo de otra	Die wordt verborgen als de pagina's onder elkaar staan
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	Later zijn andere handtekeningen toegevoegd, met een kader op de pagina's
+No hay ninguna página con ese número	Er is geen pagina met dat nummer
+{}; después se añadió otra firma con un recuadro a la vista	{}; later is een andere handtekening met een zichtbaar kader toegevoegd
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Sleep over de pagina om het kader te tekenen, of verplaats het.
+Añadir una imagen…	Afbeelding toevoegen…
+El recuadro de la firma no tiene nada: elige qué se ve en él	Het kader van de handtekening is leeg: kies wat erin te zien is
+Esa página no se puede mostrar	Die pagina kan niet worden getoond
+Espera a que se vea la página	Wacht tot de pagina te zien is
+Fecha: {}	Datum: {}
+Mostrar la firma en una página	Handtekening op een pagina tonen
+Motivo: {}	Reden: {}
+Preparando la página…	Pagina voorbereiden…
+Quitar la imagen	Afbeelding verwijderen
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOffice kan die afbeelding niet lezen: gebruik een PNG of JPEG
 Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Wijzig ze daar en werk de koppeling bij. Om ze hier te typen, verbreekt u die eerst: rechtsklik op de grafiek.
 Los datos están en otro libro: «{}»	De gegevens staan in een andere werkmap: “{}”
 Gráfico con una copia de sus datos	Grafiek met een kopie van de gegevens
@@ -6413,3 +6415,85 @@ No hay líneas en blanco que quitar	Er zijn geen lege regels
 Crear un documento con las diapositivas y sus notas	Document maken met de dia’s en hun notities
 Crear un documento solo con las notas	Document maken met alleen de notities
 La presentación no tiene notas	De presentatie heeft geen notities
+Ir al principio del documento	Naar begin van document
+Ir al final del documento	Naar einde van document
+Línea vertical	Verticale lijn
+Lo copiado es demasiado largo para una imagen: copia menos	Het gekopieerde is te lang voor een afbeelding: kopieer minder
+Buscar destinatario	Geadresseerde zoeken
+Buscar destinatario…	Geadresseerde zoeken…
+Buscar:	Zoeken:
+Buscar…	Zoeken…
+Escribe qué quieres buscar	Typ wat u wilt zoeken
+Ningún registro tiene «{}»	Geen enkel record bevat ‘{}’
+No hay más registros con «{}»	Geen andere records met ‘{}’
+«{}» solo está en registros que no has elegido	‘{}’ staat alleen in records die niet zijn geselecteerd
+Nombre, dirección…	Naam, adres…
+Resaltar los campos	Velden markeren
+Resaltar los campos de combinación	Samenvoegvelden markeren
+Pegar como imagen	Plakken als afbeelding
+Elige solo un objeto	Selecteer slechts één object
+Lo que va en la línea del texto no se puede ocultar: cambia antes su ajuste	Wat in de tekstregel staat, kan niet worden verborgen: wijzig eerst de tekstterugloop
+el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	het bestand is beschadigd: dit is wat gelezen kon worden. Het origineel wordt niet gewijzigd: sla het op onder een andere naam
+un PDF	een pdf
+un archivo de texto	een tekstbestand
+un dibujo de OpenDocument	een OpenDocument-tekening
+un documento RTF	een RTF-document
+un documento de Word	een Word-document
+un texto de OpenDocument	een OpenDocument-tekst
+una hoja de cálculo de Excel	een Excel-werkblad
+una hoja de cálculo de OpenDocument	een OpenDocument-werkblad
+una imagen	een afbeelding
+una lista de texto (CSV)	een tekstlijst (CSV)
+una presentación de OpenDocument	een OpenDocument-presentatie
+una presentación de PowerPoint	een PowerPoint-presentatie
+una página web	een webpagina
+El archivo está dañado y puede faltar algo. Se guarda con otro nombre: el original no se cambia	Het bestand is beschadigd en er kan iets ontbreken. Het wordt onder een andere naam opgeslagen: het origineel wordt niet gewijzigd
+Columnas de ancho fijo	Kolommen met vaste breedte
+Columnas separadas por {}	Kolommen gescheiden door {}
+Fechas leídas como {}	Datums gelezen als {}
+Hay fechas escritas como {} que no se han reconocido	Er zijn datums geschreven als {} die niet zijn herkend
+Otras opciones…	Andere opties…
+Puede haber letras con acento mal leídas	Sommige letters met accenten zijn misschien verkeerd gelezen
+Reconocerlas	Herkennen
+Separar por los espacios	Splitsen op de spaties
+Separar por {}	Splitsen op {}
+Todo ha quedado en una sola columna	Alles staat in één kolom
+punto y coma	puntkomma
+coma	komma
+tabulador	tab
+espacio	spatie
+día/mes/año	dag/maand/jaar
+mes/día/año	maand/dag/jaar
+año/mes/día	jaar/maand/dag
+¿No se ve bien? Cambiar…	Ziet het er niet goed uit? Wijzigen…
+No se ha guardado: ese nombre es de otra clase de archivo. Elige otro nombre	Niet opgeslagen: die naam hoort bij een ander soort bestand. Kies een andere naam
+Abrir otro…	Een ander openen…
+Abrir «{}»	‘{}’ openen
+El archivo está dañado y no se puede leer. Busca una copia anterior, o consíguelo otra vez.	Het bestand is beschadigd en kan niet worden gelezen. Zoek een eerdere kopie of vraag het opnieuw op.
+El archivo está dañado, pero se puede leer una parte. Recupérala y guárdala con otro nombre: el original no se cambia.	Het bestand is beschadigd, maar een deel is leesbaar. Herstel dat en sla het op onder een andere naam: het origineel wordt niet gewijzigd.
+El archivo ocupa {} y es demasiado grande para abrirlo aquí. Si puedes, divídelo en varios.	Het bestand is {} en te groot om hier te openen. Splits het zo mogelijk in meerdere bestanden.
+Es correo de Outlook, que RustyOffice no abre. Ábrelo con Outlook y guarda aparte lo que lleve adjunto.	Dit is Outlook-mail, die RustyOffice niet opent. Open het met Outlook en sla de bijlagen apart op.
+Es solo un enlace a un documento de Google, sin el documento dentro. Ábrelo en el navegador y descárgalo como Word, Excel o PowerPoint.	Dit is alleen een koppeling naar een Google-document, zonder het document zelf. Open het in de browser en download het als Word, Excel of PowerPoint.
+Es un archivo comprimido, no un documento. Descomprímelo y abre lo que lleve dentro.	Dit is een gecomprimeerd bestand, geen document. Pak het uit en open wat erin zit.
+Es un diagrama de Visio, que RustyOffice no abre. En Visio, guárdalo como PDF o SVG.	Dit is een Visio-diagram, dat RustyOffice niet opent. Sla het in Visio op als pdf of SVG.
+Es un documento de Microsoft Works, que RustyOffice no abre. Pide que lo guarden como DOCX, XLSX o RTF.	Dit is een Microsoft Works-document, dat RustyOffice niet opent. Vraag of het als DOCX, XLSX of RTF kan worden opgeslagen.
+Es un documento de Pages, de Apple, que RustyOffice no abre. En Pages, expórtalo a Word o a PDF.	Dit is een document van Apple Pages, dat RustyOffice niet opent. Exporteer het in Pages naar Word of pdf.
+Es un documento de WordPerfect, que RustyOffice no abre. Pide que lo guarden como DOCX o RTF.	Dit is een WordPerfect-document, dat RustyOffice niet opent. Vraag of het als DOCX of RTF kan worden opgeslagen.
+Es un libro electrónico, que RustyOffice no abre. Ábrelo con un lector de libros.	Dit is een e-book, dat RustyOffice niet opent. Open het met een e-reader.
+Es un plano de CAD, que RustyOffice no abre. Pide que lo guarden como PDF o SVG.	Dit is een CAD-tekening, die RustyOffice niet opent. Vraag of die als pdf of SVG kan worden opgeslagen.
+Es un programa, no un documento.	Dit is een programma, geen document.
+Es un proyecto de Microsoft Project, que RustyOffice no abre. En Project, expórtalo a Excel o a PDF.	Dit is een project van Microsoft Project, dat RustyOffice niet opent. Exporteer het in Project naar Excel of pdf.
+Es un vídeo o un sonido, no un documento. Ábrelo con un reproductor.	Dit is een video of geluid, geen document. Open het met een mediaspeler.
+Es una base de datos de Access, que RustyOffice no abre. En Access, exporta a Excel las tablas que necesites.	Dit is een Access-database, die RustyOffice niet opent. Exporteer in Access de tabellen die je nodig hebt naar Excel.
+Es una hoja de cálculo de Numbers, de Apple, que RustyOffice no abre. En Numbers, expórtala a Excel.	Dit is een spreadsheet van Apple Numbers, die RustyOffice niet opent. Exporteer die in Numbers naar Excel.
+Es una imagen de un tipo que RustyOffice no abre. Guárdala como PNG o JPEG desde otro programa.	Dit is een afbeelding van een type dat RustyOffice niet opent. Sla die met een ander programma op als PNG of JPEG.
+Es una presentación de Keynote, de Apple, que RustyOffice no abre. En Keynote, expórtala a PowerPoint.	Dit is een presentatie van Apple Keynote, die RustyOffice niet opent. Exporteer die in Keynote naar PowerPoint.
+Es una publicación de Publisher, que RustyOffice no abre. En Publisher, guárdala como PDF.	Dit is een Publisher-publicatie, die RustyOffice niet opent. Sla die in Publisher op als pdf.
+Este archivo solo indica que alguien tiene abierto un documento: no lo lleva dentro. Abre el documento, que está o estaba en la misma carpeta.	Dit bestand geeft alleen aan dat iemand een document open heeft: het document zit er niet in. Open het document, dat in dezelfde map staat of stond.
+Este archivo solo indica que alguien tiene abierto «{}»: no lleva el documento dentro.	Dit bestand geeft alleen aan dat iemand ‘{}’ open heeft: het document zit er niet in.
+No se ha podido leer: {}	Kon niet worden gelezen: {}
+No tienes permiso para leer este archivo. Pídeselo a su dueño, o cámbialo en las propiedades del archivo si es tuyo.	Je hebt geen toestemming om dit bestand te lezen. Vraag die aan de eigenaar, of wijzig die in de eigenschappen als het bestand van jou is.
+Recuperar lo que se pueda	Herstellen wat kan
+Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	Dit zijn OneNote-notities, die RustyOffice niet opent. Exporteer ze in OneNote naar Word of pdf.
+«{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	‘{}’ is eigenlijk {} en is zo geopend. Kies een andere naam om wijzigingen op te slaan
+«{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	‘{}’ is een webpagina. Als je die hebt gedownload, kan het een melding van de website zijn en niet het bestand dat je wilde

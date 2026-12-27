@@ -499,7 +499,6 @@ impl<'a> Lexer<'a> {
 }
 
 /// Parses one object from bytes.
-#[cfg(test)]
 pub fn parse(b: &[u8]) -> Option<Obj> {
     Lexer::new(b, 0).object(0)
 }
