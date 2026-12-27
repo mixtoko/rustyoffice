@@ -636,9 +636,9 @@ fn a_space_taken_back_is_undone_alone() {
 /// The words written over a link with its space are all in it.
 #[test]
 fn a_link_and_its_space_written_over() {
-    for back in [false, true] {
-        let (mut e, s) = from("Uno <web> fin");
-        let s = e.set_link(s, "http://a.es", "web").unwrap();
+    for (back, t) in [(false, "Uno <web> fin"), (true, "Uno <web> fin"), (false, "Uno <web >fin"), (true, "Uno <web >fin")] {
+        let (mut e, s) = from(t);
+        let s = e.set_link(s, "http://a.es", if t.contains("b >") { "web " } else { "web" }).unwrap();
         let p = s.1.p;
         let mut at = (TextPos { p, i: 4 }, TextPos { p, i: 8 });
         for c in "tienda ".chars() {
@@ -652,6 +652,6 @@ fn a_link_and_its_space_written_over() {
         }
         let mut linked = String::new();
         e.place(p).unwrap().2.walk(&mut |h| if h.is("hyperlink") { h.walk(&mut |t| if t.is("t") { linked += &t.text() }) });
-        assert_eq!((first(&e).as_str(), linked.as_str()), ("Uno tienda mas fin", "tienda mas"), "{back}");
+        assert_eq!((first(&e).as_str(), linked.trim_end()), ("Uno tienda mas fin", "tienda mas"), "{back} {t}");
     }
 }

@@ -3323,6 +3323,14 @@ impl Editor {
         // The typed space takes the place of the one that comes back: it is still something to undo.
         let same = back.as_ref().filter(|_| a == b).map(|x| x.1.clone());
         let r = self.step((s, s), !word, |e| match &same {
+            // In a link that goes on after it, it stays in it.
+            Some(_) if !over_link && e.in_link_at(other) => {
+                let f = e.fonts(s.p);
+                let (pp, i, mut x) = e.place(s.p)?;
+                e.replace_in(&mut x, &f, other.i, s.i, " ");
+                e.set_paragraph(pp, i, x);
+                Ok((other, other))
+            }
             Some(g) => {
                 e.delete_sel((other, s))?;
                 e.reread()?;
@@ -3388,6 +3396,8 @@ impl Editor {
         // The space that has come back after what is being written: a typed one takes its place.
         let back = self.gap_back(sel).filter(|_| !s.is_empty());
         let space = back.as_ref().and_then(|g| self.space_over(g, s));
+        // The one of a link: what is typed instead is in it, and so is what comes next.
+        let linked = space.is_some_and(|x| self.in_link_at(x.0));
         let over = over && gap.is_none() && back.is_none();
         if let Some((first, rest)) = self.around_floats(sel).as_deref().and_then(<[Selection]>::split_first) {
             return self.as_one(|e| {
@@ -3474,7 +3484,7 @@ impl Editor {
                 self.first_words = u.id;
             }
         }
-        let goes_on = last.is_some() || sel.0 != sel.1 && format.is_empty() && s.chars().count() <= 2;
+        let goes_on = last.is_some() || linked || sel.0 != sel.1 && format.is_empty() && s.chars().count() <= 2;
         let ends = goes_on && self.place(r.1.p).is_ok_and(|(_, _, p)| leaves_link(&p, &self.fonts(r.1.p), r.1.i));
         self.over_link = ends.then_some((r.1, false));
         Ok(r)
