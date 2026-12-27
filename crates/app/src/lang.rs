@@ -376,6 +376,10 @@ fn message_in(l: Lang, s: &str, depth: u8) -> Cow<'_, str> {
     if depth > 3 || s.len() > 2000 {
         return Cow::Borrowed(s);
     }
+    let inner = unfinished(s);
+    if let Some(v) = inner.as_deref().and_then(|i| table(l).get(&[i])) {
+        return Cow::Owned(finished(v));
+    }
     let mut found: Option<(&str, Vec<&str>)> = None;
     let all = TEMPLATES.get_or_init(|| inflate(include_bytes!(concat!(env!("OUT_DIR"), "/i18n_templates.z"))).unwrap_or_default());
     for t in all.split_terminator('\0') {
@@ -391,6 +395,12 @@ fn message_in(l: Lang, s: &str, depth: u8) -> Cow<'_, str> {
         let args: Vec<&dyn Display> = v.iter().map(|x| x as &dyn Display).collect();
         return Cow::Owned(format_value(translate(l, t), &args));
     }
+    if let Some(i) = &inner {
+        let v = message_in(l, i, depth + 1);
+        if v != **i {
+            return Cow::Owned(finished(&v));
+        }
+    }
     // «Hoja1: warning», or an interface text already translated with an error after it.
     // Only at the outside and a few times, so that text full of colons costs nothing.
     for (i, _) in s.match_indices(": ").take(if depth == 0 { 6 } else { 0 }) {
@@ -401,6 +411,17 @@ fn message_in(l: Lang, s: &str, depth: u8) -> Cow<'_, str> {
         }
     }
     Cow::Borrowed(s)
+}
+
+/// A warning that was made a sentence, with its capital and its full stop, as it was before: so it is in the table.
+fn unfinished(s: &str) -> Option<String> {
+    let mut c = s.strip_suffix('.')?.chars();
+    let first = c.next().filter(|c| c.is_uppercase())?;
+    Some(first.to_lowercase().chain(c).collect())
+}
+fn finished(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().into_iter().flat_map(char::to_uppercase).chain(c).chain(['.']).collect()
 }
 
 /// What each `{}` of a template stands for in `s`, if `s` was made with it.
@@ -647,6 +668,25 @@ mod tests {
             assert_eq!(es.matches("{}").count(), tr.matches("{}").count(), "engine/en.tsv line {n}");
             assert!(!tr.is_empty(), "engine/en.tsv line {n}");
         }
+    }
+
+    /// The converters make a sentence of what they lost: it is the same message, with a capital and a full stop.
+    #[test]
+    fn messages_made_a_sentence() {
+        let mut n = 0;
+        for l in Lang::ALL.into_iter().filter(|l| *l != Lang::Es) {
+            for (es, _, _) in entries(EN_ENGINE).filter(|e| !e.0.ends_with('.') && e.0.starts_with(char::is_lowercase)) {
+                let es = unescape(es).replace("{}", "7");
+                let said = message_in(l, &finished(&es), 0).into_owned();
+                assert_eq!(said, finished(&message_in(l, &es, 0)), "{}: {es}", l.code());
+                n += 1;
+            }
+        }
+        assert!(n > 5000, "{n}");
+        let en = |s: &str| message_in(Lang::En, s, 0).into_owned();
+        assert_eq!(en("Algunas animaciones se cambian por la más parecida."), "Some animations are replaced with the closest one.");
+        assert_eq!(en("Hoja1: Algunas animaciones se cambian por la más parecida."), "Hoja1: Some animations are replaced with the closest one.");
+        assert_eq!(en("Texto de un usuario."), "Texto de un usuario.");
     }
 
     /// The engine messages in French and German, with data inside, and every language table

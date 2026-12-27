@@ -36,8 +36,8 @@ fn unbroken(s: &str, bold: bool, whole: bool) -> f32 {
     s.split('\n').map(one).fold(0., f32::max) * LETTERS * if bold { 1.08 } else { 1. }
 }
 /// How wide the columns are: as their longest texts ask, but with no word in two lines if there is room for that.
-/// If there is not, it is the longest ones that are broken.
-fn widths(cells: &[Vec<NewCell>], cols: usize, room: f32) -> Vec<f32> {
+/// If there is not, they take up to `most` of room, and it is the longest ones that are broken, as few as can be.
+fn widths(cells: &[Vec<NewCell>], cols: usize, mut room: f32, most: f32) -> Vec<f32> {
     // Those over several columns ask for nothing.
     let of = |k: usize| cells.iter().enumerate().filter_map(move |(n, r)| Some((n, r.get(k)?))).filter(|c| c.1.span.1 <= 1);
     let long: Vec<f32> = (0..cols).map(|k| of(k).flat_map(|c| c.1.text.split('\n')).map(|l| l.chars().count()).max().unwrap_or(0).clamp(5, 40) as f32 + 2.).collect();
@@ -48,8 +48,23 @@ fn widths(cells: &[Vec<NewCell>], cols: usize, room: f32) -> Vec<f32> {
     let mut need = least(true);
     if need.iter().sum::<f32>() > room {
         need = least(false);
+        let more = need.iter().sum::<f32>().clamp(room, most.max(room));
+        v.iter_mut().for_each(|w| *w *= more / room);
+        room = more;
     }
     if need.iter().sum::<f32>() > room {
+        // The longest ones, in no more than three lines, if the others are whole with that.
+        let mut by_length: Vec<usize> = (0..cols).collect();
+        by_length.sort_by(|a, b| need[*b].total_cmp(&need[*a]));
+        for broken in 1..cols {
+            let (long, others) = by_length.split_at(broken);
+            let left = room - others.iter().map(|k| need[*k]).sum::<f32>() - MARGINS * broken as f32;
+            let part = left / long.iter().map(|k| need[*k] - MARGINS).sum::<f32>();
+            if part >= 0.36 {
+                long.iter().for_each(|k| need[*k] = (need[*k] - MARGINS) * part + MARGINS);
+                return need;
+            }
+        }
         // The same for those that do not fit in it, and what they need for the others.
         let mut order = need.clone();
         order.sort_by(f32::total_cmp);
@@ -145,8 +160,10 @@ impl Editor {
         let (sw, sh) = self.size_of(i);
         let w = width.filter(|w| *w > 10.).unwrap_or(sw * 0.8);
         let h = ROW_HEIGHT * cells.len() as f32;
+        // One that is not told how wide it is may leave less at its sides, if it has much to say.
+        let (widths, merged) = (widths(cells, cols, w, if width.is_some() { w } else { sw * 0.92 }), merged(cells, cols));
+        let w = widths.iter().sum::<f32>();
         let c = [(sw - w) / 2., (sh - h).max(0.) / 2., w, h];
-        let (widths, merged) = (widths(cells, cols, w), merged(cells, cols));
         let empty = NewCell::default();
         self.put(i, |p, a, _, n| {
             let grid: String = widths.iter().map(|w| format!("<{a}:gridCol w=\"{}\"/>", emu(*w))).collect();
@@ -200,20 +217,44 @@ mod tests {
     fn words_are_not_broken_if_there_is_room() {
         let v = vec![row(&["Code", "Amount", "A long description of what it is about", "Phone", "Quantity"]), row(&["X1", "1.250,50 €", "something else that is long too", "612345678", "5"])];
         let need = |v: &[Vec<NewCell>], k: usize, whole: bool| v.iter().enumerate().map(|(n, r)| unbroken(&r[k].text, n == 0, whole)).fold(0., f32::max) + MARGINS;
-        let w = widths(&v, 5, 700.);
+        let w = widths(&v, 5, 700., 700.);
         assert!((w.iter().sum::<f32>() - 700.).abs() < 0.1, "{w:?}");
         assert!((0..5).all(|k| w[k] > need(&v, k, true) - 0.1), "{w:?}");
         // As before if nothing is broken.
         let few = vec![row(&["ab", "abcdefghij"])];
-        let w = widths(&few, 2, 700.);
+        let w = widths(&few, 2, 700., 900.);
         assert!((w[0] / w[1] - 7. / 12.).abs() < 0.001, "{w:?}");
         // With no room for all, only the longest words are broken, and all of it is in its place.
         let mut long = v.clone();
         long[1][2].text = "ES9121000418450200051332".into();
-        let w = widths(&long, 5, 470.);
+        let w = widths(&long, 5, 470., 470.);
         assert!((w.iter().sum::<f32>() - 470.).abs() < 0.1 && [0, 1, 3, 4].iter().all(|k| w[*k] > need(&long, *k, false) - 0.1), "{w:?}");
-        let none = widths(&long, 5, 10.);
+        let none = widths(&long, 5, 10., 10.);
         assert!(none.iter().all(|w| *w >= 0.) && (none.iter().sum::<f32>() - 10.).abs() < 0.1, "{none:?}");
+        // Many columns in an upright page: the account number and the longest figure give the room, and the others
+        // are whole.
+        let many = vec![
+            row(&["Ene", "Feb", "Mar", "Total", "Code", "Date", "IBAN", "Phone"]),
+            row(&["1.250,50 €", "980.123,25 €", "1.234.567", "1234567890123456789", "00123", "05/01/2026", "ES9121000418450200051332", "612345678"]),
+        ];
+        let w = widths(&many, 8, 673., 774.);
+        assert!((w.iter().sum::<f32>() - 774.).abs() < 0.1, "{w:?}");
+        assert!([0, 1, 2, 4, 5, 7].iter().all(|k| w[*k] > need(&many, *k, false) - 0.1), "{w:?}");
+        assert!([3, 6].iter().all(|k| (need(&many, *k, false) - MARGINS) / (w[*k] - MARGINS) < 2.8), "{w:?}");
+        // A date is not broken to give more to those that are broken anyway.
+        let few = vec![row(&["Date", "IBAN", "Number"]), row(&["05/01/2026", "ES9121000418450200051332", "12345678901234567890"])];
+        let date = need(&few, 0, false);
+        let w = widths(&few, 3, date * 2.9, date * 2.9);
+        assert!(w[0] > date - 0.1 && w[1] > w[2] && (w.iter().sum::<f32>() - date * 2.9).abs() < 0.1, "{w:?} {date}");
+        // In no more room than it needs, nor out of a place that is given.
+        let w = widths(&many, 8, 673., 5000.);
+        assert!((0..8).all(|k| (w[k] - need(&many, k, false)).abs() < 0.1), "{w:?}");
+        let mut e = Editor::blank();
+        for (given, wide) in [(Some(600.), 600.), (None, 960. * 0.92)] {
+            let id = e.insert_cells_in(0, &many, given).unwrap();
+            let c = e.draw(0, &mut render::Fonts::default()).unwrap().1.iter().find(|f| f.id == id).unwrap().bbox;
+            assert!((c[2] - wide).abs() < 1. && (c[0] + c[2] / 2. - 480.).abs() < 1., "{c:?}");
+        }
         // As it is drawn.
         let mut e = Editor::blank();
         let id = e.insert_cells(0, &v).unwrap();

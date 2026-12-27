@@ -83,6 +83,10 @@ fn is_payment(e: &Expr) -> bool {
         _ => false,
     }
 }
+/// The code for what cells with that one add up to.
+pub(crate) fn sum_code(code: &str) -> String {
+    if sort(&Format::parse(code)) == Sort::Time { beyond_a_day(code) } else { code.into() }
+}
 fn is_total(e: &Expr) -> bool {
     match e {
         Expr::F(n, _) => matches!(n.as_str(), "SUM" | "SUMIF" | "SUMIFS" | "SUBTOTAL"),

@@ -3033,7 +3033,16 @@ impl Xlsx {
                 // One that goes over the edge of the sheet has only the cells of what is inside.
                 Some((turn, own)) => {
                     let (left, top) = cell.map_or((0., 0.), |c| place((c.0, c.1, 0., 0.)));
-                    let [x, y, w, h] = ooxml::past_the_edge([left + x, top + y, w, h], own, turn);
+                    let [x, y, mut w, mut h] = ooxml::past_the_edge([left + x, top + y, w, h], own, turn);
+                    // Over hidden columns or rows it takes nothing, and where it ends is not said below: its size
+                    // would be lost.
+                    let (wide, high) = if ooxml::on_its_side(turn) { (own[3], own[2]) } else { (own[2], own[3]) };
+                    if w <= 1. {
+                        w = wide.max(w);
+                    }
+                    if h <= 1. {
+                        h = high.max(h);
+                    }
                     ((x - left, y - top), (w, h))
                 }
                 None => ((x, y), (w, h)),

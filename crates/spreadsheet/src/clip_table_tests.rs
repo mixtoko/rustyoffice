@@ -405,18 +405,95 @@ fn merged_cells_are_pasted_merged() {
     let (mut l, mut e) = empty();
     e.paste_table(&mut l, 0, at("B2"), &p, false).unwrap();
     assert!(l.sheets[0].merged.is_empty());
-    // One that is cut by what is pasted stays, and so does a table: the values go in all the same.
+    // One that is cut by what is pasted and would hide some of it comes apart; a table stays: the values go in all
+    // the same.
     let (mut l, mut e) = empty();
     e.write(&mut l, 0, vec![(0, 0, "a".into()), (0, 4, "n".into()), (1, 4, "1".into())]).unwrap();
     e.merge(&mut l, 0, r("A1:A2")).unwrap();
     e.create_table(&mut l, 0, r("E1:E2"), true, None).unwrap();
     e.paste_table(&mut l, 0, at("A2"), &p, true).unwrap();
-    assert_eq!((l.sheets[0].merged.clone(), shown(&l, "D2")), (vec![r("A1:A2"), r("D2:D3")], "Total".into()));
+    assert_eq!((l.sheets[0].merged.clone(), shown(&l, "D2")), (vec![r("D2:D3")], "Total".into()));
     // Ours come and go whole.
     let (mut l, mut e) = empty();
     e.paste_table(&mut l, 0, (0, 0), &p, true).unwrap();
     let t = Table::copy(&l, &l.sheets[0], r("A1:D3"));
     assert_eq!(read_html(&t.html()).unwrap().merged, p.merged);
+}
+/// Nothing that is pasted stays hidden under a merged cell: it comes apart, and is back on undoing.
+#[test]
+fn what_is_pasted_is_not_hidden() {
+    let r = |t: &str| Range::read(t).unwrap();
+    let html = "<table><tr><td>1</td><td>2</td><td>3</td></tr><tr><td>4</td><td>5</td><td>6</td></tr><tr><td>7</td><td>8</td><td>9</td></tr></table>";
+    let (p, tsv) = (read_html(html).unwrap(), "1\t2\t3\n4\t5\t6\n7\t8\t9");
+    // Where it is merged, and what is left of it.
+    for (there, left) in [("C1:E2", false), ("B2:E2", false), ("C3:F8", true), ("D1:E5", true), ("A3:A9", true), ("C2:C9", false), ("B2:C3", false)] {
+        // With its look, only the values, as text, and copied from this workbook with formats and without.
+        for way in 0..5 {
+            let (mut l, mut e) = empty();
+            let what = if way > 2 {
+                e.paste_text(&mut l, 0, (20, 20), tsv).unwrap();
+                Some(Editor::copy(&l, 0, Range { f0: 20, f1: 22, c0: 20, c1: 22 }, String::new(), false))
+            } else {
+                None
+            };
+            e.write(&mut l, 0, vec![(r(there).f0, r(there).c0, "Tit".into())]).unwrap();
+            e.merge(&mut l, 0, r(there)).unwrap();
+            let was = l.sheets[0].merged.clone();
+            match (way, &what) {
+                (0 | 1, _) => drop(e.paste_table(&mut l, 0, (0, 0), &p, way == 0).unwrap()),
+                (_, Some(c)) => drop(e.paste(&mut l, 0, Range::single(0, 0), c, way == 4).unwrap()),
+                _ => drop(e.paste_text(&mut l, 0, (0, 0), tsv).unwrap()),
+            }
+            let name = format!("{there} {way}");
+            assert_eq!(l.sheets[0].merged == was, left, "{name}");
+            for k in 0..9 {
+                assert_eq!(shown(&l, &format!("{}{}", ["A", "B", "C"][k % 3], k / 3 + 1)), (k + 1).to_string(), "{name}");
+            }
+            e.undo(&mut l, false).unwrap();
+            assert_eq!((l.sheets[0].merged.clone(), shown(&l, "A1")), (was, String::new()), "{name}: one step");
+            e.undo(&mut l, true).unwrap();
+            assert_eq!(shown(&l, "C2"), "6");
+        }
+    }
+    // One cell in a merged one, alone or in all of it, leaves it; and so does what is empty.
+    let (mut l, mut e) = empty();
+    e.write(&mut l, 0, vec![(0, 0, "x".into())]).unwrap();
+    e.merge(&mut l, 0, r("B2:C3")).unwrap();
+    let c = Editor::copy(&l, 0, r("A1"), String::new(), false);
+    let there = |l: &Workbook| (l.sheets[0].merged.clone(), shown(l, "B2"));
+    let whole = |t: &str| (vec![r("B2:C3")], t.to_string());
+    e.paste(&mut l, 0, r("B2:C3"), &c, true).unwrap();
+    assert_eq!(there(&l), whole("x"));
+    e.paste(&mut l, 0, r("B2:C3"), &c, false).unwrap();
+    assert_eq!(there(&l), whole("x"));
+    e.paste_text(&mut l, 0, (1, 1), "solo").unwrap();
+    assert_eq!(there(&l), whole("solo"));
+    e.paste_text(&mut l, 0, (0, 1), "a\t\nb\t\t").unwrap();
+    assert_eq!(there(&l), whole("b"));
+}
+/// Figures as pages write them are figures: with spaces between their thousands, the minus sign of printers and
+/// dates with parts of a second.
+#[test]
+fn figures_of_a_page() {
+    let page = "<table><tr><td>1&nbsp;234,50&nbsp;€</td><td>−12,5</td><td>&minus;3 %</td><td>2026-01-05 10:30:15.123</td><td>912&nbsp;345&nbsp;678</td><td>1&#8239;234,5</td></tr></table>";
+    let text = "1\u{a0}234,50\u{a0}€\t−12,5\t−3 %\t2026-01-05 10:30:15.123\t912\u{a0}345\u{a0}678\t1\u{202f}234,5";
+    for way in 0..2 {
+        let (mut l, mut e) = empty();
+        if way == 0 { e.paste_table(&mut l, 0, (0, 0), &read_html(page).unwrap(), true) } else { e.paste_text(&mut l, 0, (0, 0), text) }.unwrap();
+        let seen: Vec<String> = ["A1", "B1", "C1", "D1", "F1"].iter().map(|c| shown(&l, c)).collect();
+        assert_eq!(seen, ["1.234,50 €", "-12,5", "-3%", "05/01/2026 10:30:15,123", "1.234,50"], "{way}");
+        let h = &l.sheets[0];
+        let kinds: Vec<bool> = (0..6).map(|c| h.cell(0, c).unwrap().kind == crate::Kind::Num).collect();
+        assert_eq!(kinds, [true, true, true, true, false, true], "{way}");
+        // Written again as it is edited, it is the same.
+        let (was, t) = (l.sheets[0].cell(0, 3).unwrap().datum, l.edit_text(&l.sheets[0], 0, 3));
+        e.write(&mut l, 0, vec![(0, 3, t.clone())]).unwrap();
+        assert!((f64::from_bits(was) - f64::from_bits(l.sheets[0].cell(0, 3).unwrap().datum)).abs() < 1e-9, "{t}");
+        // Where texts go, as they came.
+        e.style(&mut l, 0, Range::read("A3:F3").unwrap(), &|_, _| vec![crate::stylize::Restyle::Format("@".into())]).unwrap();
+        if way == 0 { e.paste_table(&mut l, 0, (2, 0), &read_html(page).unwrap(), true) } else { e.paste_text(&mut l, 0, (2, 0), text) }.unwrap();
+        assert_eq!(shown(&l, "B3"), "−12,5");
+    }
 }
 #[test]
 fn hostile_merged_cells() {

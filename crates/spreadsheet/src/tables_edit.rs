@@ -694,10 +694,13 @@ impl Editor {
         let Some(column) = column_format(l, i, t, c) else { return Ok(()) };
         // What some days are apart, or add up to, is a number and not a day of 1900.
         let days = matches!(x, StdDev | Sum) && crate::inherit::is_day_format(&ooxml::format::Format::parse(&column));
+        // Hours add up to more than a day.
+        let sum = crate::inherit::sum_code(&column);
         // How many there are are not euros: what a sum left there goes.
         let code = match matches!(x, Sum | Average | Max | Min | StdDev) && !days {
+            true if x == Sum && (own.is_general() || own.code() == column && column != sum) => sum,
             true if own.is_general() => column,
-            false if own.code() == column => "General".into(),
+            false if own.code() == column || own.code() == sum => "General".into(),
             _ => return Ok(()),
         };
         self.unrecorded(|s| s.style(l, i, Range::single(f, c), &|_, _| vec![crate::stylize::Restyle::Format(code.clone())]))

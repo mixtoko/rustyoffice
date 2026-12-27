@@ -132,11 +132,8 @@ impl App {
             }
             return done;
         }
-        let i = v.current;
-        let Some(e) = v.editor.as_mut() else { return false };
-        match crate::clip::guarded(|| Some(e.paste_bytes(i, b))).unwrap_or_else(|| Err("no se ha podido hacer".into())) {
-            Ok(ids) => {
-                v.sel = ids;
+        match v.paste_in_place(&mut self.fonts, |e, i| crate::clip::guarded(|| Some(e.paste_bytes(i, b))).unwrap_or_else(|| Err("no se ha podido hacer".into()))) {
+            Ok(()) => {
                 v.touched();
                 self.tabs[self.current].note = None;
                 true

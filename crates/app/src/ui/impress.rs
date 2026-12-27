@@ -1516,11 +1516,7 @@ impl App {
         let custom = v.clip.clone().filter(|r| r.text.trim_end() == s.trim_end());
         match custom {
             Some(r) => {
-                self.with_slides(|v, _| {
-                    let ids = v.editor.as_mut().ok_or("no se puede editar")?.paste(v.current, &r)?;
-                    v.sel = ids;
-                    Ok(())
-                });
+                self.with_slides(|v, f| v.paste_in_place(f, |e, i| e.paste(i, &r)));
             }
             None if !s.trim().is_empty() => {
                 self.impress_op(Op::TextBox);

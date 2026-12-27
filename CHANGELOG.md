@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- The warnings of what a presentation or the shapes of a text lose are in the language of the interface; some were in Spanish.
+- RustyCalc: a turned picture or shape over hidden columns keeps its size when an XLSX is saved as ODS. It was left as a line.
 - RustyWriter: the layout tab of the tables aligns the text of the cells: left, center and right, and top, middle and bottom.
 - RustyImpress and RustyDraw do the same with the text of a web page, also when there is a table among it, whose rows become lines with tabs.
   Such a page was pasted without any format, and there was nothing to choose.
@@ -87,6 +89,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- RustyCalc: nothing that is pasted stays hidden under a merged cell that was there: it comes apart if it covers something of what arrives.
+- RustyCalc: "1 234,50 €" with a hard space, "−12,5" with the minus sign of printers and dates with parts of a second are pasted as numbers and dates, and not as texts. A time can be typed with parts of a second too.
+- RustyCalc: the total of a column of hours in a table goes beyond a day: 28:30 and not 4:30.
+- **RustyImpress: a picture copied and pasted in a slide whose content is still empty takes its place**, as an inserted one. It was put over "Click to add text".
 - RustyCalc: columns of an ODS saved by an earlier version also widen for the date or the amount that is typed, if nobody had resized them.
 - RustyWriter, RustyImpress and RustyDraw: typing over a link that is selected keeps the whole new text in the link, and not only its first letter.
 - RustyWriter: typing or pasting right after deleting or cutting a word puts back the space that went with it, so "one two three" with another word instead of "two" is no longer "onenew three". A word with its full stop has its spaces too.
@@ -113,6 +119,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress: a title or a content pasted in a slide where its own is still empty fills it**, as PowerPoint does. It was put over it, and the empty one was left behind.
 - RustyImpress and RustyDraw: an object pasted where it was copied from is seen beside it the first time as well; it covered the other one exactly.
 - **RustyImpress and RustyDraw: a pasted table does not break words in two if there is room for them**, and keeps its merged cells.
+  When there is not, it takes more of the page and breaks as few columns as it can, the longest ones: not every date and amount to spare an account number.
 - RustyImpress and RustyDraw: a link put on a chosen object, and not on its text, begins with its address; it began with "None". One without an address, but with a text for it, is no longer closed without a word.
 - RustyImpress: the header of a new table is bold in LibreOffice too.
 - RustyImpress and RustyDraw: Find a Command finds "watermark" and "compress PDF", which are in Export to PDF, and "number pages".
