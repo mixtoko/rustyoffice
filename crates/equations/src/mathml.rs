@@ -354,6 +354,13 @@ pub fn write_inside(e: &Equation) -> String {
     let s = write(e);
     s.find("<math").map_or(String::new(), |i| s[i..].into())
 }
+/// The same for a book: without what is typed for it, which some readers show, and with its
+/// text for those that do not know the mathematics.
+pub fn write_in_book(e: &Equation) -> String {
+    let mut s = format!("<math xmlns=\"{MATHML_SPACE}\" display=\"{}\" alttext=\"{}\"><mrow>", if e.block { "block" } else { "inline" }, escape(&e.said()));
+    row(&e.root, &mut s);
+    s + "</mrow></math>"
+}
 /// The same with what is typed for it, and the colour of all of it.
 pub fn write_typed(e: &Equation, typed: &str, color: Option<u32>) -> String {
     let mut s = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");

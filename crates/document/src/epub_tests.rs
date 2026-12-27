@@ -23,7 +23,10 @@ fn image(alt: &str, data: Arc<Vec<u8>>) -> Run {
     Run { prop: Arc::default(), content: RunContent::Object(Arc::new(o)) }
 }
 fn book(d: &Document, cover: bool) -> (Vec<String>, HashMap<String, String>, Vec<u8>) {
-    let b = write(d, &EpubOptions { title: "Libro <1>".into(), author: "Ana".into(), nobody: false, lang: "es-ES".into(), cover, modified: 1_766_361_600 }).unwrap();
+    book_with(d, cover, &mut |_, _, _| None)
+}
+fn book_with(d: &Document, cover: bool, font: &mut dyn FnMut(&str, bool, bool) -> Option<BookFont>) -> (Vec<String>, HashMap<String, String>, Vec<u8>) {
+    let b = write_with(d, &EpubOptions { title: "Libro <1>".into(), author: "Ana".into(), nobody: false, lang: "es-ES".into(), cover, modified: 1_766_361_600 }, font).unwrap();
     testdir::package::check("the book", &b);
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(b.clone())).unwrap();
     let mut names = vec![];
@@ -34,7 +37,7 @@ fn book(d: &Document, cover: bool) -> (Vec<String>, HashMap<String, String>, Vec
         names.push(name.clone());
         let mut s = vec![];
         f.read_to_end(&mut s).unwrap();
-        if !name.starts_with("EPUB/images/") {
+        if !name.starts_with("EPUB/images/") && !name.starts_with("EPUB/fonts/") {
             files.insert(name, String::from_utf8(s).unwrap());
         }
     }
@@ -224,4 +227,46 @@ fn numbered_headings_keep_their_number() {
     let (_, f, _) = book(&d, false);
     assert!(f["EPUB/chapter0002.xhtml"].contains(">2. Two</h1>") && !f["EPUB/chapter0002.xhtml"].contains("<ol>"), "{}", f["EPUB/chapter0002.xhtml"]);
     assert!(f["EPUB/chapter0003.xhtml"].contains(">Three</h1>") && f["EPUB/nav.xhtml"].contains(">2. Two</a>"));
+}
+
+#[test]
+fn fonts_go_once_and_by_their_name() {
+    let mut d = Document::default();
+    let f = |t: &str, font: &str, bold: bool| run(t, |c| (c.font, c.bold) = (font.into(), bold));
+    let chunks = vec![f("a", "Uno", false), f("b", "Uno", true), f("c", "O'tra", false), f("d", "Dos", false), f(" ", "Blanca", false), f("e", "No está", false), f("g", "<\u{1}>", false)];
+    d.sections.push(Section { blocks: vec![para("Normal", None, chunks)], ..Default::default() });
+    let mut asked = vec![];
+    let (names, files, _) = book_with(&d, false, &mut |n, bold, italic| {
+        asked.push((n.to_string(), bold));
+        let font = |data: &[u8]| Some(BookFont { data: data.to_vec(), bold: false, italic, weights: n == "Dos" });
+        match n {
+            "Uno" | "O'tra" | "<\u{1}>" => font(b"\0\x01\0\0uno"),
+            "Dos" => font(b"OTTOdos"),
+            _ => None,
+        }
+    });
+    // Only of what is written, and a font with no bold is told once, as it is.
+    assert!(asked.contains(&("Uno".into(), true)) && !asked.iter().any(|a| a.0 == "Blanca"), "{asked:?}");
+    let css = &files["EPUB/style.css"];
+    assert_eq!(css.matches("@font-face").count(), 3, "{css}");
+    assert!(css.contains("'Uno'; font-weight: normal; font-style: normal; src: url(fonts/font2.ttf)") || css.contains("'Uno'; font-weight: normal; font-style: normal; src: url(fonts/font1.ttf)"), "{css}");
+    assert!(css.contains("'Dos'; font-weight: 100 900") && css.contains("'Otra'"), "{css}");
+    assert_eq!(names.iter().filter(|n| n.starts_with("EPUB/fonts/")).count(), 2, "{names:?}");
+    let opf = &files["EPUB/package.opf"];
+    assert!(opf.contains("media-type=\"font/otf\"") && opf.contains("media-type=\"font/ttf\""), "{opf}");
+}
+
+#[test]
+fn equations_are_mathematics() {
+    let mut d = Document::default();
+    let e = equations::syntax::read("a over b < c");
+    let math = Run { prop: Arc::default(), content: RunContent::Equation(Arc::new(equations::Equation::fresh(e, true))) };
+    d.sections.push(Section { blocks: vec![para("Heading1", Some(0), vec![run("Uno <math ", |_| {})]), para("Heading1", Some(0), vec![run("Dos", |_| {}), math])], ..Default::default() });
+    let (_, f, _) = book(&d, false);
+    let c = &f["EPUB/chapter0002.xhtml"];
+    well_formed(c);
+    assert!(c.contains("<math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"block\" alttext=\"") && c.contains("<mfrac>") && !c.contains("StarMath"), "{c}");
+    // The reader is told which chapters have them.
+    let opf = &f["EPUB/package.opf"];
+    assert!(opf.contains("chapter0001.xhtml\" media-type=\"application/xhtml+xml\"/>") && opf.contains("chapter0002.xhtml\" media-type=\"application/xhtml+xml\" properties=\"mathml\"/>"), "{opf}");
 }

@@ -3888,6 +3888,7 @@ ya existe {}	{} existiert bereits
 Marcar	Markieren
 No se puede rellenar: {}	Kann nicht ausgefüllt werden: {}
 Quien firmó el PDF no permite cambiarlo	Wer das PDF signiert hat, erlaubt keine Änderungen
+Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}	Schriften, die nicht im Buch sind, weil sie es nicht erlauben oder zu groß sind: {}
 Rellenar «{}»	„{}“ ausfüllen
 Los permisos del PDF no dejan rellenar el formulario	Die Berechtigungen des PDF lassen das Ausfüllen des Formulars nicht zu
 el archivo ha cambiado mientras se rellenaba	die Datei hat sich beim Ausfüllen geändert

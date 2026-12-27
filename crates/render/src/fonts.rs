@@ -117,6 +117,13 @@ impl Face {
     pub fn font(&self) -> FontRef<'_> {
         FontRef { data: self.data.bytes(), offset: self.offset, key: self.cache }
     }
+    /// The font as a file of its own, of at most `most` bytes, and whether it has all the weights.
+    /// `None` if it is larger, or if its owner does not let it go in documents.
+    pub fn file(&self, most: usize) -> Option<(Vec<u8>, bool)> {
+        // Those of a collection share tables: what counts is the font on its own.
+        let b = fontfile::alone(self.data.bytes(), self.offset as usize).filter(|b| b.len() <= most && fontfile::may_be_carried(b))?;
+        Some((b, self.weight.is_some()))
+    }
     /// Average width of its letters, relative to the font size.
     pub fn average_width(&self) -> f32 {
         let m = self.font().metrics(&[]);

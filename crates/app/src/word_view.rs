@@ -4,6 +4,7 @@ pub mod access;
 pub(crate) mod aloud;
 mod blank;
 pub mod more;
+mod book_fonts;
 mod cells;
 mod drop;
 mod margin;

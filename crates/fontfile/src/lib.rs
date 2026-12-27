@@ -139,6 +139,33 @@ pub fn may_be_carried(b: &[u8]) -> bool {
     n <= MOST && (0..n).filter_map(|i| long(12 + 4 * i)).all(may)
 }
 
+/// The font whose directory of tables is at `at` of a file, as a file of its own: those of a
+/// collection share theirs. `None` if it is broken.
+pub fn alone(b: &[u8], at: usize) -> Option<Vec<u8>> {
+    if at == 0 && !b.starts_with(b"ttcf") {
+        return Some(b.to_vec());
+    }
+    const MOST: usize = 64;
+    let long = |i: usize| Some(u32::from_be_bytes(b.get(i..i.checked_add(4)?)?.try_into().ok()?) as usize);
+    let n = long(at.checked_add(2)?)? & 0xFFFF;
+    let first = at.checked_add(12)?;
+    let mut o = b.get(at..first.checked_add(16 * n)?).filter(|_| n <= MOST)?.to_vec();
+    for i in 0..n {
+        let e = first + 16 * i;
+        let from = long(e + 8)?;
+        let table = b.get(from..from.checked_add(long(e + 12)?)?)?;
+        // Tables that share their bytes would make a file that is larger than the collection.
+        if o.len() + table.len() > b.len() {
+            return None;
+        }
+        let place = o.len() as u32;
+        o[12 + 16 * i + 8..][..4].copy_from_slice(&place.to_be_bytes());
+        o.extend_from_slice(table);
+        o.resize(o.len().next_multiple_of(4), 0);
+    }
+    Some(o)
+}
+
 /// A font of a document written again with what is used of it here: outlines, characters,
 /// advances and ligatures. `None` if it is of no use or `work` ran out.
 pub fn rebuild(data: Vec<u8>, family: &str, bold: bool, italic: bool, work: &mut usize) -> Option<Vec<u8>> {

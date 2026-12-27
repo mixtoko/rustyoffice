@@ -3888,6 +3888,7 @@ ya existe {}	{} already exists
 Marcar	Select
 No se puede rellenar: {}	Cannot be filled in: {}
 Quien firmó el PDF no permite cambiarlo	Whoever signed the PDF does not allow changing it
+Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}	Fonts left out of the book, because they do not allow it or are too large: {}
 Rellenar «{}»	Fill In «{}»
 Los permisos del PDF no dejan rellenar el formulario	The permissions of the PDF do not let the form be filled in
 el archivo ha cambiado mientras se rellenaba	the file has changed while it was being filled in

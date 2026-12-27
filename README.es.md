@@ -261,7 +261,7 @@ RustyOffice es una alfa: sirve para los documentos de cada día, pero aún tiene
 **PDF y libros electrónicos**
 - Al abrir un PDF, el texto se dibuja con las fuentes que lleva dentro, que casi siempre traen solo las letras usadas en el documento: las demás letras que se escriban salen con la fuente instalada de ese nombre o una parecida. Las fuentes Type 3 que dicen qué letras dibujan y las de escrituras de derecha a izquierda e índicas se sustituyen por instaladas. Los degradados de malla o de función y las tramas repetidas cientos de veces pasan a colores lisos, y no se aplican las máscaras de transparencia de grupos enteros.
 - Los PDF etiquetados solo se declaran PDF/UA si todas las imágenes tienen texto alternativo, y no se han pasado por un validador de PDF/UA; las diapositivas se etiquetan como párrafos en el orden en que se dibujan. En los formularios PDF, una fecha con el mes en letras, en un idioma que no sea el inglés, es un campo de texto corriente.
-- Los libros EPUB no llevan fuentes incrustadas ni gráficos (solo su texto alternativo), y las ecuaciones van como texto.
+- Los libros EPUB no llevan gráficos, solo su texto alternativo.
 
 **Firmas digitales**
 - No se comprueba la revocación (ni OCSP ni CRL: nada sale a la red), las firmas no llevan sello de tiempo (XAdES-T, PAdES-T) y las firmas de macros no se leen.
