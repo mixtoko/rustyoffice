@@ -239,7 +239,7 @@ impl Styles {
                     if let Some(f) = f.filter(|f| !f.is_empty()) {
                         crate::letters::font(c, &f);
                     }
-                    if let Some(f) = x.attr("cs").filter(|f| !f.is_empty()) {
+                    if let Some(f) = x.attr("cs").filter(|f| !f.is_empty() && f.len() <= crate::letters::MAX_NAME) {
                         c.cs_font = Some(f.into());
                     }
                 }
