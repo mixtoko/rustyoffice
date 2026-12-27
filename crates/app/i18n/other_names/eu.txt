@@ -197,7 +197,7 @@ Impress(Extra(InsertMedia))	txertatu bideoa; txertatu musika; soinua; filma; jar
 Impress(Extra(Rehearse))	entseatu denborak; kronometratu; kronometroa
 Impress(Master(Video))	sortu bideoa; gorde bideo gisa; mp4
 Impress(ExportPng)	gorde irudi gisa; gorde jpg gisa
-Impress(Master(Footer))	diapositibaren zenbakia; goiburukoa eta orri-oina; data eta ordua; orrialde zenbakia; orri oina
+Impress(Master(Footer))	diapositibaren zenbakia; goiburukoa eta orri-oina; data eta ordua; orrialde zenbakia; orri oina; orri-zenbakiak; orriak zenbakitu
 Ribbon(Part(Slides(Anchors)))	lerrokatu testua; testuaren aingura
 Impress(Extra(Obj(Crop)))	moztu formara; aspektu-erlazioa
 Impress(Extra(AnimationPane))	animazio-panela; animazio pertsonalizatua; kendu animazioa; kendu animazioak
@@ -231,7 +231,7 @@ Impress(Extra(Place(1)))	izkina biribilduak
 Impress(Extra(Place(2)))	!zirkulua
 Impress(Extra(Obj(Curve(Combine(1)))))	kendu formak
 Signing(ExportSigned)	sinatu pdf
-ExportPdf	pdf bihurtu; zatitu pdf; atera orrialdeak
+ExportPdf	pdf bihurtu; zatitu pdf; atera orrialdeak; ur-marka; konprimatu pdf
 Ribbon(Part(Slides(LineSize(false))))	zutabe zabalera; zutabearen zabalera
 Ribbon(Part(Slides(LineSize(true))))	errenkada altuera; errenkadaren altuera
 Impress(Extra(Obj(FitColumns)))	doitu zutabeak; doitze automatikoa
@@ -276,7 +276,8 @@ Impress(Extra(Obj(Snap(Menu))))	sareta; atxiki saretari
 Impress(Extra(Obj(Step(true))))	ekarri aurrera
 Impress(Extra(Obj(Step(false))))	eraman atzera
 Impress(Extra(Obj(Deck(Pages))))	elkartu pdf; batu pdf; txertatu pdf
-ExportPdf	pdf bihurtu; zatitu pdf; atera orrialdeak
+ExportPdf	pdf bihurtu; zatitu pdf; atera orrialdeak; ur-marka; konprimatu pdf
+Impress(Master(Footer))	orri-zenbakiak; orriak zenbakitu
 Signing(ExportSigned)	sinatu pdf
 Impress(Extra(Obj(Curve(Combine(0)))))	elkartu formak; batu formak
 Impress(Extra(Obj(Curve(Combine(1)))))	kendu formak

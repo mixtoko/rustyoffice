@@ -197,7 +197,7 @@ Impress(Extra(InsertMedia))	video einfügen; musik einfügen; sound; film; hinte
 Impress(Extra(Rehearse))	neue einblendezeiten testen; anzeigedauer testen; stoppuhr; zeit messen
 Impress(Master(Video))	video erstellen; als video speichern; mp4
 Impress(ExportPng)	als bild speichern; als jpg speichern
-Impress(Master(Footer))	foliennummer; kopf- und fußzeile; datum und uhrzeit; seitenzahl; seitenzahlen; fußzeile
+Impress(Master(Footer))	foliennummer; kopf- und fußzeile; datum und uhrzeit; seitenzahl; seitenzahlen; fußzeile; seiten nummerieren
 Ribbon(Part(Slides(Anchors)))	text ausrichten; textverankerung
 Impress(Extra(Obj(Crop)))	auf form zuschneiden; seitenverhältnis
 Impress(Extra(AnimationPane))	animationsbereich; benutzerdefinierte animation; animation entfernen; animationen löschen
@@ -231,7 +231,7 @@ Impress(Extra(Place(1)))	abgerundete ecken; ecken abrunden
 Impress(Extra(Place(2)))	!kreis
 Impress(Extra(Obj(Curve(Combine(1)))))	formen subtrahieren; subtrahieren
 Signing(ExportSigned)	pdf signieren; pdf unterschreiben
-ExportPdf	in pdf umwandeln; pdf teilen; seiten extrahieren
+ExportPdf	in pdf umwandeln; pdf teilen; seiten extrahieren; wasserzeichen; pdf komprimieren
 Ribbon(Part(Slides(LineSize(false))))	spaltenbreite
 Ribbon(Part(Slides(LineSize(true))))	zeilenhöhe
 Impress(Extra(Obj(FitColumns)))	spaltenbreite automatisch anpassen; optimale spaltenbreite
@@ -276,7 +276,8 @@ Impress(Extra(Obj(Snap(Menu))))	raster; am raster fangen
 Impress(Extra(Obj(Step(true))))	weiter nach vorn
 Impress(Extra(Obj(Step(false))))	weiter nach hinten
 Impress(Extra(Obj(Deck(Pages))))	pdf zusammenführen; pdf verbinden; pdf einfügen
-ExportPdf	in pdf umwandeln; pdf teilen; seiten extrahieren
+ExportPdf	in pdf umwandeln; pdf teilen; seiten extrahieren; wasserzeichen; pdf komprimieren
+Impress(Master(Footer))	seitenzahlen; seiten nummerieren
 Signing(ExportSigned)	pdf signieren; pdf unterschreiben
 Impress(Extra(Obj(Curve(Combine(0)))))	formen vereinigen; formen verschmelzen
 Impress(Extra(Obj(Curve(Combine(1)))))	formen subtrahieren; subtrahieren

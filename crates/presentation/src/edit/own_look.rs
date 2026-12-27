@@ -81,7 +81,7 @@ fn with_text_mut(e: &mut Elem, f: &mut dyn FnMut(&mut Elem)) {
 }
 /// What the texts of a slide inherit.
 #[derive(Default)]
-struct Above {
+pub(super) struct Above {
     layout: Option<(Tree, Node)>,
     master: Option<(Tree, Node)>,
     /// What the presentation says of all of them.
@@ -112,7 +112,7 @@ impl Above {
         v
     }
     /// The shapes that a placeholder takes what it does not say from, the nearest one first.
-    fn models(&self, shape: &Elem) -> Vec<&Elem> {
+    pub(super) fn models(&self, shape: &Elem) -> Vec<&Elem> {
         let Some((k, idx)) = placeholder_of(shape) else { return vec![] };
         [(&self.layout, false), (&self.master, true)].into_iter().filter_map(|(t, master)| {
             let (t, n) = t.as_ref()?;
@@ -182,7 +182,7 @@ impl Editor {
             }
         }
     }
-    fn around_texts(&mut self, i: usize) -> Option<Above> {
+    pub(super) fn around_texts(&mut self, i: usize) -> Option<Above> {
         self.synchronize();
         let layout = self.layout_of(i).and_then(|k| self.layouts.get(k))?.part.clone();
         let master = Self::master_of_layout(&mut self.q, &layout)?;

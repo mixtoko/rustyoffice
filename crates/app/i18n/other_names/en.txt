@@ -216,7 +216,7 @@ Impress(Extra(InsertMedia))	insert video; insert music; sound; movie; video; aud
 Impress(Extra(Rehearse))	rehearse timings; rehearse with coach; timer; stopwatch; time the presentation
 Impress(Master(Video))	create a video; save as video; mp4
 Impress(ExportPng)	save as picture; save as jpg; slide to image
-Impress(Master(Footer))	slide number; header and footer; date and time; page number; page numbers; footer
+Impress(Master(Footer))	slide number; header and footer; date and time; page number; page numbers; footer; number pages; add page numbers
 Ribbon(Part(Slides(Anchors)))	align text; text anchor; middle of the box
 Impress(Extra(Obj(Crop)))	crop to shape; aspect ratio
 Impress(Extra(AnimationPane))	animation pane; custom animation; remove animation; reorder animation; remove animations; delete animation
@@ -253,7 +253,7 @@ Impress(Extra(Place(1)))	rounded corners; round corners
 Impress(Extra(Place(2)))	!circle
 Impress(Extra(Obj(Curve(Combine(1)))))	subtract shapes; subtract
 Signing(ExportSigned)	sign a pdf
-ExportPdf	to pdf; split pdf; extract pages
+ExportPdf	to pdf; split pdf; extract pages; watermark; compress pdf
 Impress(Extra(Obj(Curve(Menu))))	convert to curve
 Ribbon(Part(Slides(LineSize(false))))	column width
 Ribbon(Part(Slides(LineSize(true))))	row height
@@ -303,7 +303,7 @@ Impress(Extra(Obj(Deck(FieldMenu))))	fields; insert field; page number
 Impress(Extra(Obj(Step(true))))	bring forward
 Impress(Extra(Obj(Step(false))))	send backward
 Impress(Extra(Obj(Deck(Pages))))	merge pdf; combine pdf; join pdf; insert pdf
-ExportPdf	to pdf; split pdf; extract pages
+ExportPdf	to pdf; split pdf; extract pages; watermark; compress pdf
 Signing(ExportSigned)	sign a pdf
 Impress(Extra(Obj(Curve(Combine(0)))))	merge shapes; union; join shapes; weld
 Impress(Extra(Obj(Curve(Combine(1)))))	subtract shapes; subtract
@@ -318,7 +318,7 @@ Impress(Drawing(Herr(6)))	!circle
 Impress(Mode(2))	master; slide master view; slide master; master slide
 Impress(Duplicate)	copy slide; duplicate slides; duplicate slide
 Print	several slides on a sheet; print handouts
-Impress(Master(Footer))	date and time; header and footer
+Impress(Master(Footer))	date and time; header and footer; number pages; page numbers; add page numbers
 Impress(Drawing(Tool(FillMenu)))	shape fill
 Impress(OutlineMenu)	shape outline; line color
 ~Diseños de diapositiva	change template; change theme; themes; theme

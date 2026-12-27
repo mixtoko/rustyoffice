@@ -87,6 +87,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- **RustyDraw: the comments of a PDF stay where they are when it is saved again**, however many times. They went down a little each time; those of other programs too, and those of turned pages.
+- **What is typed after a link of a slide, a drawing or a shape of a spreadsheet is no longer in the link**, nor the paragraph begun with Enter at the end of it. In the middle it still is.
+- **RustyImpress: a title or a content pasted in a slide where its own is still empty fills it**, as PowerPoint does. It was put over it, and the empty one was left behind.
+- RustyImpress and RustyDraw: an object pasted where it was copied from is seen beside it the first time as well; it covered the other one exactly.
+- **RustyImpress and RustyDraw: a pasted table does not break words in two if there is room for them**, and keeps its merged cells.
+- RustyImpress and RustyDraw: a link put on a chosen object, and not on its text, begins with its address; it began with "None". One without an address, but with a text for it, is no longer closed without a word.
+- RustyImpress: the header of a new table is bold in LibreOffice too.
+- RustyImpress and RustyDraw: Find a Command finds "watermark" and "compress PDF", which are in Export to PDF, and "number pages".
 - RustyWriter: a word with a text box or a shape anchored in the middle is not marked as misspelled, neither when it is placed nor when the document is opened again, and writing over the word leaves the box.
 - A double click, and Ctrl+Shift with the arrows, choose the word alone, without the comma or the bracket next to it, in the texts, the slides, the shapes and the boxes to type in.
 - RustyWriter: deleting a whole word takes the space that is left over, as cutting it does.

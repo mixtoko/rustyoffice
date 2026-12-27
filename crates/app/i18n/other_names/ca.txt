@@ -197,7 +197,7 @@ Impress(Extra(InsertMedia))	inserir un vídeo; inserir música; so; pel·lícula
 Impress(Extra(Rehearse))	assajar els intervals; cronometrar; cronòmetre
 Impress(Master(Video))	crear un vídeo; desar com a vídeo; mp4
 Impress(ExportPng)	desar com a imatge; desar com a jpg
-Impress(Master(Footer))	número de diapositiva; capçalera i peu de pàgina; data i hora; número de pàgina; peu de pàgina
+Impress(Master(Footer))	número de diapositiva; capçalera i peu de pàgina; data i hora; número de pàgina; peu de pàgina; numerar pàgines
 Ribbon(Part(Slides(Anchors)))	alinear text; ancoratge del text
 Impress(Extra(Obj(Crop)))	escapçar a la forma; relació d'aspecte
 Impress(Extra(AnimationPane))	subfinestra d'animació; animació personalitzada; treure una animació; treure les animacions; suprimir una animació
@@ -231,7 +231,7 @@ Impress(Extra(Place(1)))	arrodonir les cantonades
 Impress(Extra(Place(2)))	!cercle
 Impress(Extra(Obj(Curve(Combine(1)))))	restar formes; sostreure
 Signing(ExportSigned)	signar pdf
-ExportPdf	passar a pdf; dividir pdf; extreure pàgines
+ExportPdf	passar a pdf; dividir pdf; extreure pàgines; marca d'aigua; filigrana; comprimir pdf
 Ribbon(Part(Slides(LineSize(false))))	amplada de columna; amplada de la columna
 Ribbon(Part(Slides(LineSize(true))))	alçada de fila; alçada de la fila
 Impress(Extra(Obj(FitColumns)))	ajustament automàtic; ajustar les columnes
@@ -276,7 +276,8 @@ Impress(Extra(Obj(Snap(Menu))))	graella; quadrícula; ajusta a la graella
 Impress(Extra(Obj(Step(true))))	porta endavant
 Impress(Extra(Obj(Step(false))))	envia endarrere
 Impress(Extra(Obj(Deck(Pages))))	unir pdf; combinar pdf; inserir pdf
-ExportPdf	passar a pdf; dividir pdf; extreure pàgines
+ExportPdf	passar a pdf; dividir pdf; extreure pàgines; marca d'aigua; filigrana; comprimir pdf
+Impress(Master(Footer))	numerar pàgines; numeració de pàgines
 Signing(ExportSigned)	signar pdf
 Impress(Extra(Obj(Curve(Combine(0)))))	unir formes; fusionar formes
 Impress(Extra(Obj(Curve(Combine(1)))))	restar formes; sostreure

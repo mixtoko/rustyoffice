@@ -75,6 +75,13 @@ impl Target {
             d.set(ADDRESS, &file_address(&p, self.folder.as_deref()));
         }
     }
+    /// Asked for a link, and there is none: what is missing is its address.
+    fn to_the_web(&mut self) {
+        self.kind = self.kinds.iter().position(|k| *k == Kind::Web).unwrap_or(self.kind);
+    }
+    fn asks_for_an_address(&self) -> bool {
+        matches!(self.kinds[self.kind], Kind::Web | Kind::File)
+    }
     pub fn is_web(&self) -> bool {
         self.kinds[self.kind] == Kind::Web
     }
@@ -158,9 +165,15 @@ struct ClickDialog {
     ids: Vec<u32>,
     target: Target,
     sound: Sound,
+    /// They did nothing before.
+    new: bool,
 }
 impl App {
     pub(in crate::ui) fn open_click_action(&mut self) {
+        self.open_click(false);
+    }
+    /// The same; with `link`, to put one, which begins with its address.
+    pub(in crate::ui) fn open_click(&mut self, link: bool) {
         if let Err(e) = self.prepare_slides() {
             return self.notify(e);
         }
@@ -172,8 +185,13 @@ impl App {
         let tip = v.editor.as_mut().and_then(|e| e.click_tip(i, first)).unwrap_or_default();
         let sound = Sound::of(v.editor.as_mut().and_then(|e| e.click_sound(i, first)).map(|s| s.1));
         let (target, address) = Target::new(v, now.as_ref(), true);
-        let target = target.beside(self.tabs.get(self.current));
-        self.open_dialog(Box::new(ClickDialog { ids, target, sound }), vec![(ADDRESS, address), (TIP, tip)], KIND);
+        let mut target = target.beside(self.tabs.get(self.current));
+        let new = now.is_none();
+        if link && new {
+            target.to_the_web();
+        }
+        let focus = if link && target.asks_for_an_address() { ADDRESS } else { KIND };
+        self.open_dialog(Box::new(ClickDialog { ids, target, sound, new }), vec![(ADDRESS, address), (TIP, tip)], focus);
     }
 }
 impl Content for ClickDialog {
@@ -195,6 +213,11 @@ impl Content for ClickDialog {
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let c = self.target.value(d)?;
+        // What was written is not lost without a word.
+        if c.is_none() && self.new && self.target.asks_for_an_address() && !d.text(TIP).trim().is_empty() {
+            d.focus = ADDRESS;
+            return Err(crate::lang::tr("Falta la dirección del enlace").to_string());
+        }
         let (ids, tip) = (self.ids.clone(), d.text(TIP).to_string());
         let sound = self.sound.change();
         app.with_slides(|v, _| {
@@ -263,6 +286,44 @@ mod tests {
         b.paint();
         assert_eq!(b.app.show_click(200., 300.), Some(WindowCommand::OpenExternal("https://example.org".into())));
         assert_eq!(place(&b), Some(0));
+    }
+    /// The order for links, with an object chosen and not its text, asks for the address.
+    #[test]
+    fn a_link_of_an_object_begins_with_its_address() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        let v = b.app.slides().unwrap();
+        let id = v.editor.as_mut().unwrap().insert_shape(0, 0, [10., 10., 100., 100.]).unwrap();
+        v.sel = vec![id];
+        b.paint();
+        let link = |b: &mut Bench| b.app.slides().unwrap().editor.as_mut().unwrap().click_action(0, id);
+        b.app.make(Action::Herr(crate::ui::tools::Hr::Link));
+        b.paint();
+        // Something written that is not an address, or without one, is told.
+        for (address, tip) in [("not an address", ""), ("", "Read me")] {
+            b.app.dialog.as_mut().unwrap().set(ADDRESS, address);
+            b.app.dialog.as_mut().unwrap().set(TIP, tip);
+            b.app.key(Key::Enter, Mods::default(), None);
+            assert!(b.app.dialog.is_some() && link(&mut b).is_none(), "{address}");
+        }
+        b.app.dialog.as_mut().unwrap().set(TIP, "");
+        assert_eq!(b.app.dialog.as_ref().unwrap().focus, ADDRESS);
+        for c in "www.example.org".chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+        b.app.key(Key::Enter, Mods::default(), None);
+        assert!(b.app.dialog.is_none());
+        assert_eq!(link(&mut b), Some(ClickAction::Web("https://www.example.org".into())));
+        // Without it, the link goes.
+        b.app.make(Action::Herr(crate::ui::tools::Hr::Link));
+        b.app.dialog.as_mut().unwrap().set(ADDRESS, "");
+        b.app.key(Key::Enter, Mods::default(), None);
+        assert!(b.app.dialog.is_none() && link(&mut b).is_none());
+        // The one of actions still begins with none.
+        b.app.make(obj(OpO::ClickAction));
+        b.app.key(Key::Enter, Mods::default(), None);
+        assert!(b.app.dialog.is_none() && link(&mut b).is_none());
     }
     #[test]
     fn a_click_that_only_sounds() {

@@ -163,13 +163,19 @@ pub(super) fn wear(a: &mut Tree, s: &mut Elem, l: &Look, pa: &str) {
 /// How far a pasted shape goes from an identical one, in EMU: 12 pt.
 const ASIDE: i64 = 152_400;
 
-/// What is pasted exactly over the same shapes goes a little aside, so that it can be seen.
-pub(super) fn step_aside(x: &mut Tree, new: &[u32]) {
-    let place = |s: &Elem| {
-        let f = xfrm_of(s)?;
-        let n = |e: &str, a: &str| f.child(e)?.attr(a)?.parse::<i64>().ok();
-        Some((s.local().to_string(), [n("off", "x")?, n("off", "y")?, n("ext", "cx")?, n("ext", "cy")?]))
-    };
+/// The most that a place changes on its way through points, in EMU.
+const ROUNDING: u64 = 200;
+
+/// The box that a shape says it has, in EMU.
+pub(super) fn box_of(s: &Elem) -> Option<[i64; 4]> {
+    let f = xfrm_of(s)?;
+    let n = |e: &str, a: &str| f.child(e)?.attr(a)?.parse::<i64>().ok();
+    Some([n("off", "x")?, n("off", "y")?, n("ext", "cx")?, n("ext", "cy")?])
+}
+/// What is pasted exactly over the same shapes goes a little aside, so that it can be seen. `inherited`: where
+/// those that do not say it are.
+pub(super) fn step_aside(x: &mut Tree, new: &[u32], inherited: &[[i64; 4]]) {
+    let place = |s: &Elem| Some((s.local().to_string(), box_of(s)?));
     let Some(t) = scoped(x) else { return };
     let ours: std::collections::HashSet<u32> = new.iter().copied().collect();
     let (pasted, there): (Vec<&Elem>, Vec<&Elem>) = t.elems().filter(|e| xfrm_of(e).is_some()).partition(|e| ours.contains(&e.id));
@@ -178,7 +184,11 @@ pub(super) fn step_aside(x: &mut Tree, new: &[u32]) {
     if pasted.is_empty() {
         return;
     }
-    let taken = |d: i64| pasted.iter().all(|(k, [a, b, w, h])| there.contains(&(k.clone(), [a.saturating_add(d), b.saturating_add(d), *w, *h])));
+    let same = |a: &[i64; 4], b: &[i64; 4]| a.iter().zip(b).all(|(a, b)| a.abs_diff(*b) <= ROUNDING);
+    let taken = |d: i64| pasted.iter().all(|(k, [a, b, w, h])| {
+        let at = [a.saturating_add(d), b.saturating_add(d), *w, *h];
+        k == "sp" && inherited.iter().any(|b| same(&at, b)) || there.contains(&(k.clone(), at))
+    });
     let d = (0..200).map(|k| k * ASIDE).find(|d| !taken(*d)).unwrap_or(0);
     if d == 0 {
         return;
@@ -253,7 +263,7 @@ impl Editor {
         self.group(|e| {
             let mut ids = vec![];
             for k in 1..=copies {
-                ids = e.paste(i, &clip)?;
+                ids = e.paste_apart(i, &clip)?;
                 let share = k as f32 / copies as f32;
                 let k = k as f32;
                 let (step, grow) = ([s.step.0, s.step.1], [s.grow.0, s.grow.1]);

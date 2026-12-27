@@ -109,13 +109,17 @@ fn set_text(t: &mut Tree, tx: &mut Elem, old: &str, new: &str) {
         return;
     }
     // From the end, so that the places before stay the same.
-    for (a, b) in changes_outside(tx, old, new) {
+    for (mut a, mut b) in changes_outside(tx, old, new) {
+        // Letters after a word are only those: if a link ends in it, they are not in the link.
+        if !a.is_empty() && new[b.clone()].starts_with(&old[a.clone()]) {
+            (a, b) = (a.end..a.end, b.start + a.len()..b.end);
+        }
         let (from, until) = (place(tx, a.start, !a.is_empty()), place(tx, a.end, false));
         if b.is_empty() {
             text::delete(t, tx, from, until, &pre);
         } else if a.is_empty() {
             // Its lines are as the letters before them, and not as those that they push away.
-            let look = text::letters_at(tx, from).filter(|_| from.i > 0 && new[b.clone()].contains('\n')).cloned();
+            let look = if from.i > 0 && new[b.clone()].contains('\n') { text::look_of_new(tx, from) } else { None };
             let end = text::write(t, tx, from, &new[b], &[], &pre);
             if let Some(look) = look {
                 text::format_with(t, tx, from, end, &pre, &mut |t, r| {
@@ -334,6 +338,21 @@ mod tests {
         }
         e.undo(&mut l, false);
         assert_eq!(body(&xml(&mut e, &l)), RICH);
+    }
+    #[test]
+    fn what_goes_after_a_link_is_not_in_it() {
+        const LINK: &str = "<a:bodyPr/><a:p><a:r><a:rPr b=\"1\"><a:hlinkClick xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"\" action=\"ppaction://noaction\"/></a:rPr><a:t>The web</a:t></a:r></a:p>";
+        for (text, linked) in [("The web and more", "The web"), ("The webs", "The web"), ("The web\nmore", "The web"), ("See The web", "The web"), ("The new web", "The new web")] {
+            let (mut l, mut e) = sheet(&[LINK]);
+            let mut s = shape(&l, 0);
+            assert_eq!(s.text, "The web");
+            s.text = text.into();
+            e.change_shape(&mut l, 0, 0, &s).unwrap();
+            assert_eq!(shape(&l, 0).text, text);
+            let x = xml(&mut e, &l);
+            let its: String = body(&x).split("<a:r>").skip(1).filter(|r| r.contains("hlinkClick")).map(|r| &r[r.find("<a:t>").unwrap() + 5..r.find("</a:t>").unwrap()]).collect();
+            assert_eq!(its, linked, "{x}");
+        }
     }
     #[test]
     fn another_colour_or_side_keeps_the_rest() {

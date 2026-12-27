@@ -215,7 +215,7 @@ Impress(Extra(InsertMedia))	insertar vídeo; insertar música; sonido; película
 Impress(Extra(Rehearse))	ensayar intervalos; cronometraje; ensayar con coach; cronómetro; cronometrar; medir el tiempo
 Impress(Master(Video))	crear un vídeo; guardar como vídeo; mp4
 Impress(ExportPng)	guardar como imagen; guardar como jpg; diapositiva a imagen
-Impress(Master(Footer))	número de diapositiva; encabezado y pie de página; fecha y hora; numerar diapositivas; número de página; poner número a las diapositivas; pie de página
+Impress(Master(Footer))	número de diapositiva; encabezado y pie de página; fecha y hora; numerar diapositivas; número de página; poner número a las diapositivas; pie de página; numerar páginas; paginar
 Ribbon(Part(Slides(Anchors)))	alinear texto; texto arriba, en medio o abajo; anclaje del texto; alineación vertical
 Impress(Extra(Obj(Crop)))	recortar a la forma; relación de aspecto; proporción de la imagen
 Impress(Extra(AnimationPane))	panel de animación; animación personalizada; quitar animación; orden de las animaciones; quitar animaciones; eliminar animación; borrar animaciones
@@ -257,7 +257,7 @@ Impress(Extra(Place(1)))	redondear esquinas; esquinas redondeadas
 Impress(Extra(Place(2)))	!círculo; circunferencia
 Impress(Extra(Obj(Curve(Combine(1)))))	restar formas; sustraer; recortar una forma con otra
 Signing(ExportSigned)	firmar pdf; firmar un pdf; certificado digital
-ExportPdf	pasar a pdf; guardar en pdf; dividir pdf; separar pdf; extraer páginas
+ExportPdf	pasar a pdf; guardar en pdf; dividir pdf; separar pdf; extraer páginas; marca de agua; comprimir pdf
 Impress(Extra(Obj(Curve(Menu))))	convertir en contorno; convertir
 Ribbon(Part(Slides(LineSize(false))))	ancho de columna; ancho de la columna; ancho de las columnas
 Ribbon(Part(Slides(LineSize(true))))	alto de fila; altura de fila; alto de la fila
@@ -314,7 +314,7 @@ Impress(Extra(Obj(Step(false))))	enviar atrás
 Impress(Drawing(Herr(8)))	texto; insertar texto
 Impress(Extra(Obj(Deck(PasteSpecial))))	pegar especial
 Impress(Extra(Obj(Deck(Pages))))	unir pdf; combinar pdf; juntar pdf; insertar pdf; fusionar pdf
-ExportPdf	pasar a pdf; guardar en pdf; dividir pdf; separar pdf; extraer páginas
+ExportPdf	pasar a pdf; guardar en pdf; dividir pdf; separar pdf; extraer páginas; marca de agua; comprimir pdf
 Signing(ExportSigned)	firmar pdf; firmar un pdf; certificado digital
 Impress(Extra(Obj(Curve(Combine(0)))))	unir formas; fusionar formas; juntar formas
 Impress(Extra(Obj(Curve(Combine(1)))))	restar formas; sustraer; recortar una forma con otra
@@ -328,7 +328,7 @@ Impress(Drawing(Herr(6)))	!círculo; circunferencia
 Impress(Mode(2))	maestra; diapositiva maestra; vista maestra; plantilla maestra; patrón de diapositivas
 Impress(Duplicate)	copiar diapositiva; clonar diapositiva; duplicar diapositiva
 Print	imprimir folletos; imprimir varias por hoja; imprimir documentos para el público
-Impress(Master(Footer))	fecha y hora; poner número a las páginas; poner número a las diapositivas
+Impress(Master(Footer))	fecha y hora; poner número a las páginas; poner número a las diapositivas; numerar páginas; numeración de páginas; paginar
 Impress(Drawing(Tool(FillMenu)))	relleno de forma
 Impress(OutlineMenu)	contorno de forma; color de línea
 ~Diseños de diapositiva	cambiar plantilla; aplicar plantilla; cambiar tema; temas; tema

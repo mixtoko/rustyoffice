@@ -114,6 +114,7 @@ pub struct PageLink {
 pub struct Balloon {
     pub x: f32,
     pub y: f32,
+    /// Of the line of text it is about; 0 for a comment that is at a point.
     pub h: f32,
     /// Position in `Document::comments`.
     pub comment: usize,

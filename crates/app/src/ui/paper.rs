@@ -348,7 +348,9 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
         let ready = font.ready().unwrap_or(&[]);
         op.notes = selected.iter().enumerate().filter_map(|(k, i)| Some((k, ready.get(*i)?))).flat_map(|(k, p)| p.balloons.iter().map(move |g| {
             let c = &g.data;
-            pdf::Note { page: k, bbox: [g.x, g.y, 14., g.h.max(14.)], author: c.author.clone(), text: c.text.clone() }
+            // Those of a slide are at a point; those of a text go past the beginning of what they are about.
+            let past = if g.h > 0. { 14. } else { 0. };
+            pdf::Note { page: k, bbox: [g.x, g.y, past, g.h.max(14.)], author: c.author.clone(), text: c.text.clone() }
         })).collect();
     }
     if t.speech && t.content == Content::Pages {

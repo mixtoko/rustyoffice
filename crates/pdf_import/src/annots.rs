@@ -368,8 +368,8 @@ pub fn draw(f: &File, it: &mut Interp, list: &Obj, m: &M, turn: i64) -> Vec<Note
             // Of a kind not known, which asks not to be shown then.
             continue;
         }
-        // Those that do not turn with the page: about their top left corner.
-        let m = match (flags & 16 != 0, turn) {
+        // Those that do not turn with the page: about their top left corner. The icon of a note never does.
+        let m = match (flags & 16 != 0 || kind == b"Text", turn) {
             (true, 90 | 180 | 270) => {
                 let (s, c) = [(1., 0.), (0., -1.), (-1., 0.)][turn as usize / 90 - 1];
                 let (x, y) = (r[0], r[3]);
@@ -382,7 +382,10 @@ pub fn draw(f: &File, it: &mut Interp, list: &Obj, m: &M, turn: i64) -> Vec<Note
         let was = std::mem::take(&mut it.multiplied);
         let alpha = get(f, d, b"CA").and_then(|x| x.as_f64()).unwrap_or(1.).clamp(0., 1.) as f32;
         // LibreOffice leaves that of a field with nothing inside, for the reader to make.
-        let own = appearance(f, d).filter(|o| kind != b"Widget" || !crate::field_look::blank(f, o));
+        // The icon of a note is that of its comment, which every program draws in its own way: as a drawing of the page
+        // too, there would be one more each time the page is saved.
+        let comment = || kind == b"Text" && d.get(b"State").is_none() && get(f, d, b"Contents").is_some_and(|b| !text(b.as_str().unwrap_or_default(), 200).trim().is_empty());
+        let own = appearance(f, d).filter(|o| (kind != b"Widget" || !crate::field_look::blank(f, o)) && !comment());
         let mut marker = false;
         if let Some(form) = &own {
             if let Some(p) = placed(f, form, r) {
@@ -446,7 +449,9 @@ pub fn draw(f: &File, it: &mut Interp, list: &Obj, m: &M, turn: i64) -> Vec<Note
             warn.push(MANY);
             continue;
         }
-        let at = crate::content::apply(&m, r[0], r[3]);
+        // The corner that is seen at the top left, whichever it is of a page that is turned.
+        let (a, b) = (crate::content::apply(&m, r[0], r[3]), crate::content::apply(&m, r[2], r[1]));
+        let at = (a.0.min(b.0), a.1.min(b.1));
         let string = |k: &[u8], most: usize| get(f, d, k).and_then(|x| x.as_str().map(|s| text(s, most))).unwrap_or_default();
         let when = [&b"M"[..], b"CreationDate"].map(|k| date(&string(k, 40))).into_iter().find(|s| !s.is_empty()).unwrap_or_default();
         notes.push(Note { at: (at.0.max(0.), at.1.max(0.)), author: string(b"T", 200), date: when, text: t });

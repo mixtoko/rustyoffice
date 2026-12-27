@@ -673,7 +673,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// On saving: the styles of our own that the slides use are written for other programs.
+    /// On saving: what the styles that the slides use are like is written for other programs.
     pub(super) fn write_table_styles(&mut self, pres_rels: &mut Tree, new_ct: &mut Vec<(String, String)>, written: &mut Vec<String>) -> R<()> {
         let mut used = BTreeSet::new();
         for d in self.state.slides.iter().filter(|d| d.changed || d.fresh) {
@@ -681,7 +681,7 @@ impl Editor {
                 x.0.root.walk(&mut |e| {
                     if e.is("tableStyleId") {
                         let i = e.text().trim().to_string();
-                        if table_styles::is_own(&i) {
+                        if table_styles::is_told(&i) {
                             used.insert(i);
                         }
                     }
@@ -906,6 +906,26 @@ mod tests {
         e.set_cells(0, id, CellRange::new((0, 0), (2, 2)), CellChange { inside: [Some(None); 2], ..Default::default() }).unwrap();
         let s = String::from_utf8(e.xml(0).unwrap().0.write()).unwrap();
         assert!(!s.contains("FF0000"));
+    }
+    /// Some programs know the colours of the usual one by its identifier, but not its bold header.
+    #[test]
+    fn the_usual_style_is_told_in_the_file() {
+        let mut e = Editor::blank();
+        e.insert_table(0, 2, 2).unwrap();
+        let told = |e: &mut Editor| {
+            let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+            let n = ooxml::xml::Node::read(&q.part("ppt/tableStyles.xml").unwrap()).unwrap();
+            let v: Vec<_> = n.all_items("tblStyle").map(|s| (s.attr("styleId").unwrap().to_string(), s.path(&["firstRow", "tcTxStyle"]).and_then(|t| t.attr("b")) == Some("on"))).collect();
+            v
+        };
+        let once = vec![(table_styles::id(table_styles::Family::Medium, 0), true)];
+        assert_eq!(told(&mut e), once);
+        let mut again = Editor::new(e.bytes().unwrap()).unwrap();
+        again.insert_table(0, 1, 2).unwrap();
+        assert_eq!(told(&mut again), once);
+        assert!(again.own_table_styles().is_empty());
+        // What says nothing is not told, nor anything in a file without tables.
+        assert!(told(&mut Editor::blank()).is_empty());
     }
     #[test]
     fn styles_are_written_in_the_file() {

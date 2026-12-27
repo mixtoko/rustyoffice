@@ -71,7 +71,7 @@ impl App {
             return self.notify("Para poner un enlace, elige un sitio de la diapositiva");
         }
         if !self.affected().is_empty() {
-            return self.open_click_action();
+            return self.open_click(true);
         }
         let Some(v) = self.slides() else { return };
         let (target, address) = Target::new(v, None, false);
@@ -166,7 +166,7 @@ impl Content for LinkDialog {
         if self.new {
             let Some(target) = target else {
                 // What was written is not lost without a word.
-                if d.text(1).trim().is_empty() {
+                if [1, TIP].iter().all(|k| d.text(*k).trim().is_empty()) {
                     return Ok(());
                 }
                 d.focus = ADDRESS;
