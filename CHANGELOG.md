@@ -17,6 +17,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: big workbooks open sooner**: a third fewer instructions for a big XLSX, and a fifth fewer for a big ODS. A big CSV no longer costs more than in 0.11.0.
 - RustyWriter: deleting a section break leaves the page numbers as the section that follows says, as in Word. They went on from the first number of the section that was gone.
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
+- RustyWriter: with the people of a mail merge already chosen, labels and envelopes come with their address, and an envelope in an empty document is the whole document, without a blank page after each one.
+- RustyWriter: protecting a document that has form fields offers first to allow only filling them in.
 
 ### Fixed
 - **RustyCalc: Remove Duplicates with only some columns of a list selected takes whole rows away.** It took the cells of those columns alone, and what was left no longer matched the rest. The dialog says so, and it can be turned off.
@@ -39,6 +41,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter, web pages: the color behind a paragraph is read and saved, and `<mark>` stays.
 - RustyWriter and RustyCalc: the ribbon shows pressed the vertical alignment of the cell.
 - RustyWriter: automatic hyphenation splits a text that does not say its language by the language it is in, not by the one in the preferences.
+- **RustyWriter: a table of contents updated in a long document has the right pages.** Those after the first ones were the pages from before, or a question mark.
+- **RustyWriter: the numbers of the captions and the references to them follow** when a figure comes, goes or changes its place, without having to update.
+- **RustyWriter: a list copied from Word or PowerPoint is pasted as a list**, not as lines with a dot in front.
+- **RustyWriter: Home > Borders acts on the chosen cells of a table.** It drew the borders of the paragraphs inside them.
+- **RustyWriter: the first-page header is kept in ODT for every section**, also in LibreOffice: a merged letter had its letterhead only in the first copy.
+- RustyWriter: "Different First Page" from a header leaves the cursor in that of the first page, which has the same tab stops.
+- RustyWriter: "Page X of Y" goes to the footer, and a page number put again replaces the one there was.
+- RustyWriter: in a protected form, what is typed at the end of the line of a field goes into the field.
+- RustyWriter: "Continue Previous Numbering" works from any item of the list, and takes the whole list.
 
 ### Added
 - RustyCalc: the names of the workbook and of its tables are offered while a formula is typed, with the functions.
