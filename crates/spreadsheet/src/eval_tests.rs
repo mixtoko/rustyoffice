@@ -494,3 +494,22 @@ fn texts_in_dictionary_order() {
     v.sort_by(|a, b| compare_texts(a, b));
     assert_eq!(v, ["", "-1", "10", "2", "a", "angel", "Ángel", "nube", "Nz", "ñu", "zeta"]);
 }
+/// A range whose cells were removed gives its error in every function that only takes ranges, as it does
+/// in the others. Without a result, the cell would show its formula.
+#[test]
+fn ranges_that_were_removed() {
+    let h = sheet(&[Value::Num(1.), Value::Num(2.), Value::Num(3.)]);
+    let lost = [
+        "COUNTIF(#REF!,1)", "COUNTIF(Dos!#REF!,\">1\")", "COUNTIF(#REF!,\"\")", "COUNTIFS(#REF!,1)", "COUNTIFS(A1:A3,1,#REF!,2)", "SUMIF(#REF!,1)", "SUMIF(#REF!,1,A1:A3)", "SUMIF(A1:A3,1,#REF!)",
+        "AVERAGEIF(#REF!,1)", "AVERAGEIF(A1:A3,1,#REF!)", "SUMIFS(#REF!,A1:A3,1)", "SUMIFS(A1:A3,#REF!,1)", "SUMIFS(A1:A3,A1:A3,1,#REF!,1)", "MAXIFS(#REF!,#REF!,1)", "MINIFS(A1:A3,#REF!,1)", "AVERAGEIFS(A1:A3,#REF!,1)",
+        "ROW(#REF!)", "COLUMN(#REF!)", "ISFORMULA(#REF!)", "COUNTBLANK(#REF!)", "OFFSET(#REF!,1,0)", "SUM(OFFSET(#REF!,1,0))", "SUBTOTAL(9,#REF!)", "COUNTIF(#REF!,1)&\"x\"", "SUMIF(#REF!:B2,1)",
+    ];
+    for f in lost {
+        assert_eq!(in_cell(&h, f), Some(Value::Error(REF)), "{f}");
+    }
+    assert_eq!(in_cell(&h, "IFERROR(COUNTIF(#REF!,1),7)"), Some(Value::Num(7.)));
+    assert_eq!(in_cell(&h, "COUNTA(#REF!)"), Some(Value::Num(1.)));
+    // What never was a range is another thing.
+    assert_eq!(in_cell(&h, "COUNTIF(5,1)"), None);
+    assert_eq!(in_cell(&h, "COUNTIF(A1:A3,\">1\")"), Some(Value::Num(2.)));
+}
