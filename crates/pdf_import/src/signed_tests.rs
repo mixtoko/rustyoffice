@@ -1174,8 +1174,16 @@ fn a_box_over_a_signed_page_is_told() {
     // An invisible one after it is one more signature.
     assert_eq!(after(&sign(&once), once.len()), After::Signatures);
     // Most of the page: it is another page over the one signed.
-    assert!(matches!(boxed(&once, None, 0, [0., 0., 1., 0.5]), Err(Error::Unsupported(s)) if s == LOCKED));
+    assert!(matches!(boxed(&once, None, 0, [0., 0., 1., 0.5]), Err(Error::Unsupported(s)) if s == TOO_MUCH));
     assert!(boxed(&base(), None, 0, [0., 0., 1., 0.5]).is_ok());
+    // Nor little by little: the first signature sees all of them.
+    let mut b = once.clone();
+    for y in [0., 0.05, 0.1, 0.15] {
+        b = boxed(&b, None, 0, [0., y, 1., y + 0.05]).unwrap();
+    }
+    assert!(boxed(&b, None, 0, [0.5, 0.2, 0.9, 0.25]).is_ok());
+    assert!(matches!(boxed(&b, None, 0, [0., 0.2, 1., 0.27]), Err(Error::Unsupported(s)) if s == TOO_MUCH));
+    assert!(boxed(&boxed(&b, None, 0, [0., 0.2, 1., 0.24]).unwrap(), None, 0, [0., 0.5, 0.5, 0.512]).is_ok());
     // What is drawn over without a signature, or on another page than it says, is a change.
     let s = String::from_utf8_lossy(&twice[once.len()..]).into_owned();
     let widget = s.split("\nendobj\n").find(|o| o.contains("/Widget")).unwrap();
@@ -1279,5 +1287,136 @@ fn broken_encrypted_files_are_not_signed_nor_stop_anything() {
             let _ = (fields(&x), after(&x, b.len()), boxed(&x, None, 0, PLACE));
             let _ = boxed(&s[..i], None, 0, PLACE);
         }
+    }
+}
+
+/// The document `once`, which is signed, with one more update: widgets of new signatures, each with
+/// its rectangle, the page it says and its flags, put where `lists` says (page, widgets).
+fn covered(once: &[u8], widgets: &[(&str, u32, &str)], lists: &[(u32, &[usize])]) -> Vec<u8> {
+    let f = File::open(once.to_vec(), None).unwrap();
+    let first = f.entries().keys().max().unwrap() + 1;
+    let own = |n: u32, change: &dyn Fn(&mut Dict)| {
+        let mut d = dict_of(&f, n).unwrap();
+        change(&mut d);
+        let mut v = vec![];
+        write(&Obj::Dict(d), &mut v).unwrap();
+        (n, String::from_utf8(v).unwrap())
+    };
+    let more = |d: &mut Dict, k: &[u8], of: &[usize]| {
+        let mut a = d.get(k).and_then(Obj::as_array).unwrap_or_default().to_vec();
+        a.extend(of.iter().map(|i| Obj::Ref(first + 2 * *i as u32, 0)));
+        d.insert(k, Obj::Array(a));
+    };
+    let all: Vec<usize> = (0..widgets.len()).collect();
+    let mut objs = vec![own(1, &|d| {
+        let Some(Obj::Dict(mut form)) = d.get(b"AcroForm").cloned() else { panic!() };
+        more(&mut form, b"Fields", &all);
+        d.insert(b"AcroForm", Obj::Dict(form));
+    })];
+    objs.extend(lists.iter().map(|(p, of)| own(*p, &|d| more(d, b"Annots", of))));
+    let look = first + 2 * widgets.len() as u32;
+    for (i, (rect, page, flags)) in widgets.iter().enumerate() {
+        let n = first + 2 * i as u32;
+        objs.push((n, format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(x{i})/V {} 0 R/P {page} 0 R/Rect[{rect}]{flags}/AP<</N {look} 0 R>>>>", n + 1)));
+        objs.push((n + 1, "<</Type/Sig/Contents<00>/ByteRange[0 1 2 3]>>".into()));
+    }
+    objs.push((look, "<</Type/XObject/Subtype/Form/BBox[0 0 1 1]/Length 0>>\nstream\n\nendstream".into()));
+    update(once, &objs.iter().map(|(n, s)| (*n, s.as_str())).collect::<Vec<_>>())
+}
+
+/// Two pages of these boxes, and signed.
+fn pages(first: &str, second: &str) -> Vec<u8> {
+    let page = |b: &str| format!("<</Type/Page/Parent 2 0 R/Contents 4 0 R{b}>>").into_bytes();
+    let objs = vec![
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        b"<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2/MediaBox[0 0 612 792]>>".to_vec(),
+        page(first),
+        b"<</Length 8>>\nstream\n0 0 m S \nendstream".to_vec(),
+        page(second),
+    ];
+    sign(&assemble(&objs, "/Root 1 0 R"))
+}
+
+/// The other half of it is in `boxes_that_are_what_they_seem`.
+#[test]
+fn boxes_do_not_cover_a_signed_page_together() {
+    let once = pages("", "");
+    // The four quarters of the page.
+    let quarters = ["0 0 306 396", "306 0 612 396", "0 396 306 792", "306 396 612 792"];
+    let x = covered(&once, &quarters.map(|r| (r, 3, "/F 132")), &[(3, &[0, 1, 2, 3])]);
+    assert!(is_changed(after(&x, once.len())));
+    // One after another, or one field with four widgets.
+    let mut b = once.clone();
+    for r in quarters {
+        b = covered(&b, &[(r, 3, "/F 132")], &[(3, &[0])]);
+    }
+    assert!(is_changed(after(&b, once.len())));
+    let f = File::open(once.clone(), None).unwrap();
+    let n = f.entries().keys().max().unwrap() + 1;
+    let kid = |r: &str| format!("<</Type/Annot/Subtype/Widget/Parent {n} 0 R/P 3 0 R/Rect[{r}]/F 132/AP<</N {} 0 R>>>>", n + 6);
+    let own = |n: u32| {
+        let mut v = vec![];
+        write(&Obj::Dict(dict_of(&f, n).unwrap()), &mut v).unwrap();
+        String::from_utf8(v).unwrap()
+    };
+    let kids: Vec<String> = (1..5).map(|i| format!("{} 0 R", n + i)).collect();
+    let mut objs = vec![
+        (1, own(1)),
+        (3, own(3)),
+        (n, format!("<</FT/Sig/T(x)/V {} 0 R/Kids[{}]>>", n + 5, kids.join(" "))),
+        (n + 5, "<</Type/Sig/Contents<00>/ByteRange[0 1 2 3]>>".into()),
+        (n + 6, "<</Type/XObject/Subtype/Form/BBox[0 0 1 1]/Length 0>>\nstream\n\nendstream".into()),
+    ];
+    // At the end of the lists, as it has to be.
+    for ((_, s), (list, new)) in objs.iter_mut().zip([("/Fields [", format!(" {n} 0 R")), ("/Annots [", format!(" {}", kids.join(" ")))]) {
+        let at = s.find(list).unwrap();
+        s.insert_str(at + s[at..].find(']').unwrap(), &new);
+    }
+    objs.extend(quarters.iter().enumerate().map(|(i, r)| (n + 1 + i as u32, kid(r))));
+    let all = update(&once, &objs.iter().map(|(n, s)| (*n, s.as_str())).collect::<Vec<_>>());
+    let why = after(&all, once.len());
+    assert!(matches!(&why, After::Changed(w) if w == COVERED), "{why:?}");
+}
+
+#[test]
+fn a_box_is_measured_on_what_is_seen_of_the_page() {
+    let once = pages("/MediaBox[0 0 10000 10000]/CropBox[0 0 600 800]", "");
+    let x = covered(&once, &[("0 0 600 800", 3, "/F 132")], &[(3, &[0])]);
+    assert!(is_changed(after(&x, once.len())));
+}
+
+#[test]
+fn a_box_is_only_on_the_page_it_says() {
+    let once = pages("", "/MediaBox[0 0 300 400]");
+    // It is small on the first page, and it is all of the second one.
+    for lists in [&[(3, &[0usize][..]), (5, &[0])][..], &[(5, &[0])], &[(3, &[0, 0])]] {
+        let x = covered(&once, &[("0 0 300 400", 3, "/F 132")], lists);
+        assert!(is_changed(after(&x, once.len())), "{lists:?}");
+    }
+}
+
+#[test]
+fn a_box_takes_what_its_rectangle_says() {
+    let once = pages("", "");
+    // Not turned or not scaled with the page, only sometimes seen, or flags that are not plain.
+    for flags in ["/F 140", "/F 148", "/F 164", "/F 388", "/F 5", "/F 4100", "/F 132.0", "/F(x)", "/F 3 0 R"] {
+        let x = covered(&once, &[("100 100 280 160", 3, flags)], &[(3, &[0])]);
+        assert!(is_changed(after(&x, once.len())), "{flags}");
+    }
+}
+
+#[test]
+fn boxes_that_are_what_they_seem() {
+    // Eleven people sign the same A4 page.
+    let once = pages("/MediaBox[0 0 595 842]", "/MediaBox[0 0 10000 10000]/CropBox[0 0 600 800]");
+    let mut b = once.clone();
+    for i in 0..11 {
+        let (x, y) = (20 + 190 * (i % 3), 20 + 70 * (i / 3));
+        b = covered(&b, &[(&format!("{x} {y} {} {}", x + 180, y + 60), 3, "/F 132")], &[(3, &[0])]);
+        assert!(matches!(after(&b, once.len()), After::Boxes(_)), "{i}: {:?}", after(&b, once.len()));
+    }
+    for flags in ["", "/F 0", "/F 4", "/F 68", "/F 132", "/F 196", "/F 644"] {
+        let x = covered(&once, &[("100 100 280 160", 5, flags)], &[(5, &[0])]);
+        assert!(matches!(after(&x, once.len()), After::Boxes(_)), "{flags}: {:?}", after(&x, once.len()));
     }
 }

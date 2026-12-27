@@ -872,6 +872,7 @@ la tabla de referencias cruzadas está rota	la tabella dei riferimenti incrociat
 no hay tabla de referencias cruzadas	non c'è una tabella dei riferimenti incrociati
 un PDF cifrado no se puede firmar todavía	un PDF cifrato non può ancora essere firmato
 firmarlo cambiaría lo que cubren las firmas anteriores	firmarlo cambierebbe ciò che coprono le firme precedenti
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	il riquadro, insieme a quelli delle altre firme, coprirebbe più di un quarto di una pagina già firmata: riducilo, mettilo in un'altra pagina o firma senza
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	È l'intestazione di una tabella: scrivi un nome di colonna
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Il nome di una tabella inizia con una lettera o «_» e contiene solo lettere, numeri, «_» e punti

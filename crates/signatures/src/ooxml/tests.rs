@@ -126,3 +126,28 @@ fn signatures_beyond_the_limit_are_said() {
     assert!(r.signatures.iter().all(|s| s.status == Status::Valid));
     assert_eq!(r.worst(), Some(Status::Unsupported));
 }
+
+/// As Office does: the signature is inside what the password protects.
+#[test]
+fn a_docx_with_a_password_is_signed_inside() {
+    use encryption::office::{decrypt, encrypt_with_spin};
+    let sealed = encrypt_with_spin(&docx(), "clave", 1000).unwrap();
+    let now = crate::date::now();
+    let signed = crate::sign(&decrypt(&sealed, "clave").unwrap(), &identity("user-aes.p12"), &crate::odf::Options { now, ..Default::default() }).unwrap();
+    let b = encrypt_with_spin(&signed, "clave", 1000).unwrap();
+    assert!(!crate::is_signed(&b) && decrypt(&b, "otra").is_err());
+    let open = decrypt(&b, "clave").unwrap();
+    assert_eq!(open, signed);
+    let s = verify(&open, Some(&store()), now).signatures.remove(0);
+    assert!(s.status == Status::Valid && s.uncovered.is_empty(), "{s:?}");
+    let mut text = unzip(&open).into_iter().find(|p| p.0 == "word/document.xml").unwrap().1;
+    let i = text.windows(5).position(|w| w == b"<w:t>").unwrap() + 5;
+    text[i] ^= 1;
+    let changed = encrypt_with_spin(&replace(&open, "word/document.xml", Some(&text)), "clave", 1000).unwrap();
+    assert_eq!(verify(&decrypt(&changed, "clave").unwrap(), None, now).signatures[0].status, Status::Changed);
+    // A byte of the encrypted package.
+    let mut x = b.clone();
+    let i = x.len() / 2;
+    x[i] ^= 1;
+    assert!(decrypt(&x, "clave").map_or(true, |p| verify(&p, None, now).worst() != Some(Status::Valid)));
+}

@@ -853,6 +853,7 @@ la tabla de referencias cruzadas está rota	erreferentzia gurutzatuen taula haut
 no hay tabla de referencias cruzadas	ez dago erreferentzia gurutzatuen taularik
 un PDF cifrado no se puede firmar todavía	PDF zifratu bat ezin da oraindik sinatu
 firmarlo cambiaría lo que cubren las firmas anteriores	sinatzeak aurreko sinadurek hartzen dutena aldatuko luke
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	koadroak, beste sinaduretakoekin batera, sinatuta dagoen orri baten laurdena baino gehiago estaliko luke: egin txikiagoa, jarri beste orri batean edo sinatu hura gabe
 Es la cabecera de una tabla: escribe un nombre de columna	Taula baten goiburua da: idatzi zutabe-izen bat
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Taula baten izena letra batekin edo “_” ikurrarekin hasten da, eta letrak, zenbakiak, “_” eta puntuak soilik ditu
 El nuevo rango tiene que tocar la tabla	Barruti berriak taula ukitu behar du

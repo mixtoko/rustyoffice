@@ -333,3 +333,36 @@ fn encrypted_pdfs_are_checked_with_their_password() {
     x[b.len() / 2] ^= 1;
     assert_ne!(verify_with(&x, Some("clave"), None, now()).worst(), Some(Status::Valid));
 }
+
+#[test]
+fn the_box_of_a_signature_that_holds_is_not_a_warning() {
+    use signed::Unseen::Annotations;
+    let warned = |b: &[u8], p: Option<&str>| unseen(b, p, now()).unwrap().contains(&Annotations);
+    let one = boxed(LIBREOFFICE, [0.1, 0.1, 0.3, 0.2]);
+    let two = boxed(&one, [0.5, 0.1, 0.7, 0.2]);
+    assert!(!warned(LIBREOFFICE, None) && !warned(&one, None) && !warned(&two, None));
+    // Without knowing whether they hold, they are.
+    assert!(signed::unseen(&one, None).unwrap().contains(&Annotations));
+    // The second says something else: neither holds.
+    let mut x = two.clone();
+    let i = x.windows(9).rposition(|w| w == b"/Conforme" || w == b"(Conforme").unwrap() + 2;
+    x[i] = b'0';
+    assert!(warned(&x, None));
+    let sealed = include_bytes!("../../pdf_import/tests/fixtures/libreoffice-password.pdf");
+    let look = Look { page: 0, place: [0.1, 0.1, 0.3, 0.2], draw: &drawing };
+    let b = sign_with(sealed, Some("clave"), &identity("ec.p12"), &options(), Some(&look)).unwrap();
+    assert!(!warned(&b, Some("clave")));
+}
+
+/// Six people sign the same page, each with a box: all of them hold and are told.
+#[test]
+fn several_people_sign_the_same_page() {
+    let mut b = LIBREOFFICE.to_vec();
+    for i in 0..6 {
+        let (x, y) = (0.03 + 0.32 * (i % 3) as f64, 0.7 + 0.1 * (i / 3) as f64);
+        b = boxed(&b, [x, y, x + 180. / 595., y + 60. / 842.]);
+    }
+    let r = verify(&b, None, now());
+    assert!(r.signatures.len() == 6 && r.signatures.iter().all(|s| s.status == Status::Valid), "{r:?}");
+    assert!(r.signatures[..5].iter().all(|s| s.added == Added::Boxes));
+}

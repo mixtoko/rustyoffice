@@ -11,6 +11,7 @@ use crate::rebuilt::Places;
 use crate::update::{self, Budget, Updates, Why};
 use crate::write::{dict_of, name, Update};
 use crate::{Document, Error};
+use ooxml::light_sort::LightSort as _;
 use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -20,8 +21,10 @@ pub const MAX_CONTENTS: usize = 1 << 20;
 /// Field dictionaries visited, at most, and how deep the field tree may go.
 const MAX_VISITS: usize = 1 << 16;
 const MAX_DEPTH: usize = 16;
-/// A box added over a page with a signature takes no more than one part in these of it.
+/// The boxes added over a signed page take, together, no more than one part in these of what is
+/// seen of it: eleven of 180 by 60 points in an A4 or a Letter.
 const MOST_OF_PAGE: f64 = 4.;
+const COVERED: &str = "the boxes of the signatures added take too much of a page";
 /// Signature fields kept.
 pub const MAX_FIELDS: usize = 64;
 /// Objects compared between a signed revision and the file, at most.
@@ -472,6 +475,28 @@ fn hidden(d: &Dict) -> bool {
     matches!(d.get(b"F"), Some(Obj::Int(f @ 0..=1023)) if f & 2 != 0)
 }
 
+/// The flags of an annotation that is always seen where its rectangle says: printed, read only
+/// and locked. The others may hide it, or show it with another size.
+fn plain_flags(d: &Dict) -> bool {
+    const FLAGS: i64 = 4 | 64 | 128 | 512;
+    d.get(b"F").is_none_or(|f| matches!(f, Obj::Int(f) if f & !FLAGS == 0))
+}
+
+/// A rectangle, from its bottom left corner to the top right one.
+fn rect(f: &File, r: Option<&Obj>) -> Option<[f64; 4]> {
+    let r = f.resolve(r?);
+    let r = r.as_array().filter(|a| a.len() == 4)?;
+    let mut n = [0.; 4];
+    for (n, x) in n.iter_mut().zip(r) {
+        *n = x.as_f64().filter(|x| x.is_finite())?;
+    }
+    Some([n[0].min(n[2]), n[1].min(n[3]), n[0].max(n[2]), n[1].max(n[3])])
+}
+
+fn area(r: [f64; 4]) -> f64 {
+    (r[2] - r[0]) * (r[3] - r[1])
+}
+
 /// A rectangle with no area.
 fn zero_area(r: Option<&Obj>) -> bool {
     let Some(v) = r.and_then(Obj::as_array) else { return false };
@@ -559,6 +584,8 @@ struct Judge<'a> {
     unsigned: HashSet<u32>,
     /// The fields of the file as it is now.
     now: Fields<'a>,
+    /// The boxes that are seen of the signatures added: the page each says and its area.
+    boxes: RefCell<HashMap<u32, (u32, f64)>>,
 }
 
 impl Judge<'_> {
@@ -606,36 +633,67 @@ impl Judge<'_> {
         let good = self.is_new(*s) && section(s).is_some() && section(s) == section(&k) && self.new.get(*s).as_deref().and_then(plain_dict).is_some_and(|d| matches!(name_of(d, b"Type"), Some(b"Sig" | b"DocTimeStamp")));
         good.then_some(*s)
     }
-    /// Widget `k`, which is seen, takes no more than a part of the page it says it is on, and is
-    /// one of those of that page: a larger one would be another page over the signed one.
-    fn modest(&self, k: u32, d: &Dict) -> Result<bool, Why> {
-        let numbers = |f: &File, o: Option<&Obj>| -> Option<[f64; 4]> {
-            let v: Vec<f64> = f.resolve(o?).as_array()?.iter().filter_map(Obj::as_f64).collect();
-            v.try_into().ok()
-        };
-        let area = |r: [f64; 4]| (r[2] - r[0]).abs() * (r[3] - r[1]).abs();
-        let Some(p) = ref_num(d.get(b"P")).filter(|p| self.pages.contains(p)) else { return Ok(false) };
-        let now = self.new.get(p);
-        let list = now.as_deref().and_then(plain_dict).and_then(|p| p.get(b"Annots")).map(|a| self.new.resolve(a));
-        let list = list.as_ref().and_then(|a| a.as_array()).unwrap_or_default();
-        self.budget.spend(list.len())?;
-        if !list.iter().any(|x| ref_num(Some(x)) == Some(k)) {
-            return Ok(false);
+    /// Widget `k`, which is seen, is only what its rectangle says, on the page it says: it is kept
+    /// to be measured with the others (`covered`).
+    fn plain_box(&self, k: u32, d: &Dict) -> bool {
+        let (Some(p), Some(r)) = (ref_num(d.get(b"P")).filter(|p| self.pages.contains(p)), rect(self.new, d.get(b"Rect"))) else { return false };
+        self.boxes.borrow_mut().insert(k, (p, area(r)));
+        plain_flags(d)
+    }
+    /// The boxes added take together a small part of what is seen of each page, and each is
+    /// once in the list of its page and in no other: larger, or somewhere else, they would be
+    /// another page over the signed one.
+    fn covered(&self) -> Result<(), Why> {
+        const NO: &str = "the box of a signature is not on the page it says";
+        let boxes = self.boxes.borrow();
+        if boxes.is_empty() {
+            return Ok(());
         }
-        let mut page = None;
-        let mut next = Some(p);
+        let mut found = HashSet::new();
+        for p in &self.pages {
+            self.budget.spend(1)?;
+            let page = self.new.get(*p);
+            let Some(list) = page.as_deref().and_then(plain_dict).and_then(|d| d.get(b"Annots")) else { continue };
+            let list = self.new.resolve(list);
+            let list = list.as_array().unwrap_or_default();
+            self.budget.spend(list.len())?;
+            let mut taken = 0.;
+            for (k, (at, area)) in list.iter().filter_map(|x| ref_num(Some(x))).filter_map(|k| Some((k, boxes.get(&k)?))) {
+                if at != p || !found.insert(k) {
+                    return no(NO);
+                }
+                taken += area;
+            }
+            // All of each box counts, also what is out of the page: nobody draws one there.
+            if taken > 0. && !self.seen_area(*p)?.is_some_and(|a| taken * MOST_OF_PAGE <= a) {
+                return no(COVERED);
+            }
+        }
+        if found.len() < boxes.len() {
+            return no(NO);
+        }
+        Ok(())
+    }
+    /// The area that is seen of a page of the signed revision: its `/CropBox` in its `/MediaBox`,
+    /// its own or of the nodes above it.
+    fn seen_area(&self, page: u32) -> Result<Option<f64>, Why> {
+        let (mut media, mut crop) = (None, None);
+        let mut next = Some(page);
         for _ in 0..64 {
             self.budget.spend(1)?;
             let Some(o) = next.and_then(|n| self.old.get(n)) else { break };
             let Some(d) = plain_dict(&o) else { break };
-            page = numbers(self.old, d.get(b"MediaBox"));
-            if page.is_some() {
-                break;
+            for (k, found) in [(&b"MediaBox"[..], &mut media), (b"CropBox", &mut crop)] {
+                if let (None, Some(x)) = (&found, d.get(k)) {
+                    *found = Some(rect(self.old, Some(x)));
+                }
             }
             next = ref_num(d.get(b"Parent"));
         }
-        let (Some(page), Some(own)) = (page, numbers(self.new, d.get(b"Rect"))) else { return Ok(false) };
-        Ok(area(own) * MOST_OF_PAGE <= area(page))
+        let Some(Some(m)) = media else { return Ok(None) };
+        let Some(c) = crop.unwrap_or(Some(m)) else { return Ok(None) };
+        let (w, h) = (m[2].min(c[2]) - m[0].max(c[0]), m[3].min(c[3]) - m[1].max(c[1]));
+        Ok((w > 0. && h > 0.).then_some(w * h))
     }
     /// A widget added to a page: only one of a signature made in the same update, invisible or
     /// a box that takes a part of the page.
@@ -649,7 +707,7 @@ impl Judge<'_> {
             return no(NO);
         }
         let unseen = hidden(d) || zero_area(d.get(b"Rect")) && bare(d) && self.blank(self.new, d);
-        if !unseen && !self.modest(k, d)? {
+        if !unseen && !self.plain_box(k, d) {
             return no(NO);
         }
         let signed = match d.get(b"V") {
@@ -1171,6 +1229,7 @@ impl<'a> Revisions<'a> {
             annots,
             unsigned: unsigned(old, fields, budget)?,
             now: Fields { f: new, budget, signature: Default::default() },
+            boxes: Default::default(),
         };
         let size = old.trailer.get(b"Size").and_then(Obj::as_i64).unwrap_or(0).clamp(0, u32::MAX as i64) as u32;
         let new_xrefs: HashSet<usize> = new.chain.iter().copied().collect();
@@ -1210,6 +1269,7 @@ impl<'a> Revisions<'a> {
                 }
             }
         }
+        j.covered()?;
         // New objects that nothing points to: not shown, but there. Only new objects are
         // followed: what they point to in the signed revision is as it was.
         if !added.is_empty() {
@@ -1253,6 +1313,12 @@ pub enum Unseen {
 
 /// What is in the PDF that is not drawn here (see `Unseen`), in that order, each once.
 pub fn unseen(b: &[u8], password: Option<&str>) -> Result<Vec<Unseen>, Error> {
+    unseen_besides(b, password, &[])
+}
+
+/// The same, knowing the numbers of the signatures that hold: their boxes are what they signed,
+/// and are drawn here.
+pub fn unseen_besides(b: &[u8], password: Option<&str>, hold: &[u32]) -> Result<Vec<Unseen>, Error> {
     let f = File::open(b.to_vec(), password)?;
     let cat = f.catalog();
     let mut found = HashSet::new();
@@ -1304,7 +1370,13 @@ pub fn unseen(b: &[u8], password: Option<&str>) -> Result<Vec<Unseen>, Error> {
             // comments have nothing to show.
             let plain = a.get(b"AP").is_none() && matches!(name_of(a, b"Subtype"), Some(b"Link" | b"Popup"));
             let told = || name_of(a, b"Subtype") == Some(b"Widget") && n.is_some_and(|n| agreed.get_or_init(|| crate::forms::agreed(b)).contains(&n));
-            if !plain && !hidden(a) && !zero_area(a.get(b"Rect")) && !found.contains(&Unseen::Annotations) && !told() {
+            let ours = || {
+                let of = |d: &Dict| ref_num(d.get(b"V"));
+                let v = of(a).or_else(|| a.get(b"Parent").and_then(|p| f.resolve(p).as_dict().and_then(of)));
+                let look = a.get(b"AP").and_then(|x| f.resolve(x).as_dict().and_then(|x| x.get(b"N")).map(|n| f.resolve(n).as_stream().is_some()));
+                name_of(a, b"Subtype") == Some(b"Widget") && plain_flags(a) && look == Some(true) && v.is_some_and(|v| hold.contains(&v))
+            };
+            if !plain && !hidden(a) && !zero_area(a.get(b"Rect")) && !found.contains(&Unseen::Annotations) && !told() && !ours() {
                 found.insert(Unseen::Annotations);
             }
             if a.get(b"AA").is_some() {
@@ -1365,6 +1437,7 @@ pub const LEAST_SIDE: f64 = 8.;
 /// Why a PDF that is well written is not signed.
 pub const FORBIDDEN: &str = "los permisos del PDF no dejan firmarlo";
 pub const LOCKED: &str = "firmarlo cambiaría lo que cubren las firmas anteriores";
+pub const TOO_MUCH: &str = "el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él";
 
 /// A PDF with a signature dictionary whose `/Contents` is still zeros.
 pub struct Prepared {
@@ -1698,8 +1771,29 @@ pub fn prepare(b: &[u8], password: Option<&str>, n: &New, look: Option<&Look>) -
         }
         a => a,
     };
-    if signed.iter().any(|f| f.locks) || !signed.is_empty() && seen(after(&out, password, b.len())) != expected {
+    if signed.iter().any(|f| f.locks) {
         return Err(Error::Unsupported(LOCKED.into()));
+    }
+    if !signed.is_empty() {
+        match seen(after(&out, password, b.len())) {
+            a if a == expected => {}
+            After::Changed(w) if w == COVERED => return Err(Error::Unsupported(TOO_MUCH.into())),
+            _ => return Err(Error::Unsupported(LOCKED.into())),
+        }
+    }
+    // Each earlier signature sees all the boxes added after it: together they may be too much.
+    if look.is_some() && signed.len() > 1 {
+        let mut ends: Vec<usize> = signed.iter().filter_map(|f| usize::try_from(f.byte_range.get(2)?.checked_add(*f.byte_range.get(3)?)?).ok()).filter(|e| *e < b.len()).collect();
+        ends.light_sort();
+        let (was, is) = (Revisions::new(b, password), Revisions::new(&out, password));
+        for end in ends {
+            match (was.after(end), is.after(end)) {
+                // It did not hold before either.
+                (After::Changed(_), _) => {}
+                (_, After::Changed(w)) => return Err(Error::Unsupported(if w == COVERED { TOO_MUCH } else { LOCKED }.into())),
+                _ => {}
+            }
+        }
     }
     Ok(Prepared { bytes: out, hex })
 }

@@ -743,7 +743,7 @@ impl App {
             // What other readers show and is not drawn here: looked for in the background.
             let (em, id, path, key) = (self.sender.clone(), p.id, p.path.clone(), p.password.clone());
             std::thread::spawn(move || {
-                let found = std::panic::catch_unwind(|| pdf_import::signed::unseen(&std::fs::read(&path).ok()?, key.as_ref().map(|k| k.password.as_str())).ok()).unwrap_or_default();
+                let found = std::panic::catch_unwind(|| signatures::pades::unseen(&std::fs::read(&path).ok()?, key.as_ref().map(|k| k.password.as_str()), signatures::date::now()).ok()).unwrap_or_default();
                 em(Event::Signatures(id, Message::Inspected(found)));
             });
             return None;

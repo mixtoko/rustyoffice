@@ -1118,7 +1118,7 @@ fn signatures(b: &[u8]) -> bool {
         let start = std::time::Instant::now();
         let r = signatures::verify(b, Some(&seeds::signature_roots()), now);
         // What is asked before signing it, and the update that is to be signed.
-        let _ = pdf_import::signed::unseen(b, None);
+        let _ = signatures::pades::unseen(b, None, now);
         let new = || pdf_import::signed::New { reserve: 64, ..Default::default() };
         let _ = pdf_import::signed::prepare(b, None, &new(), None);
         let draw = |w: f64, h: f64| Some(pdf_import::signed::Drawing { content: format!("0 0 {w} {h} re f"), picture: None });

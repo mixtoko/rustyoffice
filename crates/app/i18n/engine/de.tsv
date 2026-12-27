@@ -872,6 +872,7 @@ la tabla de referencias cruzadas está rota	die Querverweistabelle ist beschädi
 no hay tabla de referencias cruzadas	es gibt keine Querverweistabelle
 un PDF cifrado no se puede firmar todavía	ein verschlüsseltes PDF kann noch nicht signiert werden
 firmarlo cambiaría lo que cubren las firmas anteriores	das Signieren würde ändern, was die früheren Signaturen abdecken
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	das Feld würde zusammen mit denen der anderen Signaturen mehr als ein Viertel einer bereits signierten Seite verdecken: verkleinern Sie es, setzen Sie es auf eine andere Seite oder signieren Sie ohne
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	Das ist die Kopfzeile einer Tabelle: Geben Sie einen Spaltennamen ein
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Ein Tabellenname beginnt mit einem Buchstaben oder „_“ und enthält nur Buchstaben, Ziffern, „_“ und Punkte

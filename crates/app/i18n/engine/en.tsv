@@ -873,6 +873,7 @@ la tabla de referencias cruzadas está rota	the cross-reference table is broken
 no hay tabla de referencias cruzadas	there is no cross-reference table
 un PDF cifrado no se puede firmar todavía	an encrypted PDF cannot be signed yet
 firmarlo cambiaría lo que cubren las firmas anteriores	signing it would change what the earlier signatures cover
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	the box, with those of the other signatures, would cover more than a quarter of a page that is already signed: make it smaller, put it on another page or sign without it
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	It is the header of a table: type a column name
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	A table name starts with a letter or “_” and only has letters, numbers, “_” and dots

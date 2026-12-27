@@ -222,8 +222,8 @@ pub fn verify_with(b: &[u8], password: Option<&str>, store: Option<&Store>, now:
         }
     };
     let mut fields = s.fields;
-    // Oldest first: in the order they were made.
-    fields.light_sort_by_key(|f| f.byte_range.get(2).zip(f.byte_range.get(3)).map_or(i64::MAX, |(z, c)| z.saturating_add(*c)));
+    // In the order they were made.
+    oldest_first(&mut fields);
     if fields.len() > MAX_SIGNATURES {
         r.skipped = fields.len() - MAX_SIGNATURES;
         fields.truncate(MAX_SIGNATURES);
@@ -243,6 +243,24 @@ pub fn verify_with(b: &[u8], password: Option<&str>, store: Option<&Store>, now:
     }
     r.removed = fields.is_empty() && lost(b);
     r
+}
+
+/// What other readers show of a PDF that is not drawn here (`pdf_import::signed::unseen`). The
+/// boxes of its signatures are, if they hold.
+pub fn unseen(b: &[u8], password: Option<&str>, now: i64) -> Result<Vec<signed::Unseen>, Error> {
+    let mut hold = vec![];
+    if is_signed(b) {
+        // In the order they are checked in.
+        let mut fields = signed::fields(b, password).map(|s| s.fields).unwrap_or_default();
+        oldest_first(&mut fields);
+        let r = verify_with(b, password, None, now);
+        hold.extend(fields.iter().zip(&r.signatures).filter(|(_, s)| s.status == Status::Valid).filter_map(|(f, _)| f.object));
+    }
+    signed::unseen_besides(b, password, &hold).map_err(|e| Error::Malformed(e.to_string()))
+}
+
+fn oldest_first(fields: &mut [Field]) {
+    fields.light_sort_by_key(|f| f.byte_range.get(2).zip(f.byte_range.get(3)).map_or(i64::MAX, |(z, c)| z.saturating_add(*c)));
 }
 
 /// Bytes reserved for a signature by `id`: its certificates, its value and room to spare.

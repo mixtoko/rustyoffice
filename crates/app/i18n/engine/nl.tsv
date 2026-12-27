@@ -853,6 +853,7 @@ la tabla de referencias cruzadas está rota	de kruisverwijzingstabel is beschadi
 no hay tabla de referencias cruzadas	er is geen kruisverwijzingstabel
 un PDF cifrado no se puede firmar todavía	een versleutelde PDF kan nog niet worden ondertekend
 firmarlo cambiaría lo que cubren las firmas anteriores	ondertekenen zou wijzigen wat de eerdere handtekeningen dekken
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	het vak zou samen met die van de andere handtekeningen meer dan een kwart van een al ondertekende pagina bedekken: maak het kleiner, zet het op een andere pagina of onderteken zonder vak
 Es la cabecera de una tabla: escribe un nombre de columna	Dit is de kop van een tabel: voer een kolomnaam in
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Een tabelnaam begint met een letter of “_” en bevat alleen letters, cijfers, “_” en punten
 El nuevo rango tiene que tocar la tabla	Het nieuwe bereik moet de tabel overlappen
