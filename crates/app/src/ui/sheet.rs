@@ -871,7 +871,7 @@ impl App {
                 // With a single cell, all the data around it.
                 let z = match self.ranges() {
                     v if v.len() > 1 => v,
-                    _ if (r.f0, r.c0) == (r.f1, r.c1) => vec![whole_block(&h, f, c)],
+                    _ if (r.f0, r.c0) == (r.f1, r.c1) => vec![drawn_block(&h, f, c)],
                     _ => vec![r],
                 };
                 let i = self.edit(|e, v| e.insert_chart_of(&mut v.workbook, sheet, &z, kind as usize))?;
@@ -1444,6 +1444,13 @@ pub(super) fn whole_block(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
         }
     }
     r
+}
+/// The same for a chart: the totals of a table are not one more point.
+pub(super) fn drawn_block(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
+    match h.tables.iter().find(|t| t.totals && t.range.f1 > t.range.f0 && t.range.contains(f, c)) {
+        Some(t) => Range { f1: t.range.f1 - 1, ..t.range },
+        None => whole_block(h, f, c),
+    }
 }
 /// The same without the row of titles, and in a table, only its data.
 fn block(l: &::spreadsheet::Workbook, h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {

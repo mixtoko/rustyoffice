@@ -137,6 +137,84 @@ fn pivot_table_from_menu() {
     assert_eq!((b.cell("B1"), b.cell("B5")), ("Cuenta de Ventas".into(), "4".into()));
 }
 
+/// Refresh All computes every pivot table, as in Excel, wherever the cursor is, and it is one step.
+#[test]
+fn refresh_all_counts_the_pivot_tables() {
+    let mut b = Bench::table();
+    let on = |b: &mut Bench, i: usize| {
+        b.app.sheet_view().unwrap().go_to_sheet(i);
+        b.paint();
+    };
+    for n in 0..2 {
+        on(&mut b, n);
+        if n == 1 {
+            on(&mut b, 1);
+            let first = b.data_workbook().workbook.sheets.iter().position(|h| h.name != "Hoja2").unwrap();
+            on(&mut b, first);
+        }
+        b.a("A1");
+        b.action(Action::Data(DataAction::Pivot));
+        b.key(Key::Char('3'), false);
+        b.action(Action::Data(DataAction::DField(1)));
+        b.key(Key::Char('4'), false);
+        b.action(Action::Data(DataAction::Accept));
+    }
+    let pivots: Vec<usize> = b.data_workbook().workbook.sheets.iter().enumerate().filter(|(_, h)| ::spreadsheet::census::Census::of(h).pivots > 0).map(|x| x.0).collect();
+    assert_eq!(pivots.len(), 2);
+    let data = (0..3).find(|i| !pivots.contains(i)).unwrap();
+    let totals = |b: &mut Bench| pivots.iter().map(|i| { on(b, *i); b.cell("B5") }).collect::<Vec<_>>();
+    assert_eq!(totals(&mut b), ["42", "42"]);
+    on(&mut b, data);
+    b.a("B2");
+    b.type_chars("100");
+    b.action(Action::Data(DataAction::RefreshAll(false)));
+    assert_eq!(b.app.tabs[0].note.as_deref(), Some("2 tablas dinámicas actualizadas"));
+    assert_eq!(totals(&mut b), ["132", "132"]);
+    b.key(Key::Char('z'), true);
+    assert_eq!(totals(&mut b), ["42", "42"]);
+    // Rows written under the data are not counted, and it is said.
+    on(&mut b, data);
+    b.a("A6");
+    b.type_chars("Oeste");
+    b.a("B6");
+    b.type_chars("1");
+    b.action(Action::Data(DataAction::RefreshAll(false)));
+    assert!(b.app.tabs[0].note.as_deref().is_some_and(|n| n.contains("no se cuentan")), "{:?}", b.app.tabs[0].note);
+}
+
+/// Refreshing is the first thing done with a file: the rows written below its source are asked for too.
+#[test]
+fn rows_below_as_soon_as_it_is_opened() {
+    let t = testdir::TempDir::new("pivot-below");
+    let mut b = Bench::table();
+    b.action(Action::Data(DataAction::Pivot));
+    b.key(Key::Char('3'), false);
+    b.action(Action::Data(DataAction::DField(1)));
+    b.key(Key::Char('4'), false);
+    b.action(Action::Data(DataAction::Accept));
+    b.app.sheet_view().unwrap().go_to_sheet(0);
+    b.paint();
+    for (a, s) in [("A6", "Oeste"), ("B6", "1000")] {
+        b.a(a);
+        b.type_chars(s);
+    }
+    b.app.sheet_view().unwrap().go_to_sheet(1);
+    b.paint();
+    b.a("B3");
+    let file = t.join("a.xlsx");
+    let p = b.app.tabs.last_mut().unwrap();
+    let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { panic!("not a sheet") };
+    std::fs::write(&file, e.bytes(&v.workbook).unwrap()).unwrap();
+    let mut b = Bench::new();
+    b.app.open(file);
+    b.wait();
+    b.app.sheet_view().unwrap().go_to_sheet(1);
+    b.paint();
+    b.a("B3");
+    b.action(Action::Data(DataAction::Refresh));
+    assert!(b.app.prompt.is_some());
+}
+
 /// Parts of the total, sorted by value and only the biggest ones.
 #[test]
 fn no_pivot_table_of_cells_beyond_the_data() {

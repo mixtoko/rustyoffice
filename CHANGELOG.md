@@ -57,6 +57,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- **RustyCalc: a pivot table made from a table (Insert > Table) counts the rows added to it when it is refreshed**, as in Excel. They were left out without a word. One saved before offers to include them, and the totals row of a table is no longer counted as data.
+- **RustyCalc: Data > Refresh All also refreshes the pivot tables**, all of them and in one step. It only brought the data from HTML and XML files, and the pivot tables kept their old figures.
+- **ODS and ODT that LibreOffice has saved again keep the colors of their letters.** The white titles of a table opened in black: LibreOffice leaves beside a color the name of another one of the theme, and that one was used.
+- **RustyCalc: a table or a pivot table copied to a document takes the colors of its style**, as from Excel: the titles, the bands and the totals. It arrived with nothing of it.
+- RustyWriter: with changes tracked, the bar of a line that changed in a table is in the margin of the page. It was drawn over the cell beside it.
+- RustyCalc: a chart made from a cell of a table leaves its totals row out, as in Excel. It was one more column, as tall as all the others together.
+- RustyCalc: refreshing a pivot table right after opening its file also asks whether to include the rows written below its data. They were left out until something else was changed.
 - RustyWriter: a picture in the line that does not fit beside a floating object goes under it, as in LibreOffice. It ran over the object or out of the page.
 - **RustyWriter: an ODT whose text is damaged no longer opens as a blank document**, which saving left without its text.
 - RustyCalc: a CSV in UTF-16 that does not say so, as some programs write them, is read right. It had a blank between every two letters.

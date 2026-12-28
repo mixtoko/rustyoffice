@@ -449,3 +449,49 @@ fn a_chart_in_an_ods_draws_only_the_data() {
         }
     }
 }
+
+/// A pivot table made of a whole table is of it by its name, so the rows that it gets count, and its line of totals does
+/// not. One that a file has by its cells says that there are rows left out.
+#[test]
+fn of_a_table_that_grows() {
+    let (mut l, mut e) = workbook(SALES);
+    e.create_table(&mut l, 0, Range::read("A1:D7").unwrap(), true, None).unwrap();
+    let name = l.sheets[0].tables[0].name.clone();
+    assert_eq!(crate::pivot::source_at(&l.sheets[0], Range::single(2, 1)), Range::read("A1:D7"));
+    assert_eq!(crate::pivot::source_at(&l.sheets[0], Range::single(9, 1)), None);
+    e.create_pivot(&mut l, &def(&[0], &[]), Target::Cell(0, 0, 6)).unwrap();
+    const CACHE: &str = "xl/pivotCache/pivotCacheDefinition1.xml";
+    let cache = |e: &mut Editor| String::from_utf8(e.package.part(CACHE).unwrap()).unwrap();
+    assert!(cache(&mut e).contains(&format!("<worksheetSource name=\"{name}\"/>")), "{}", cache(&mut e));
+    let total = |l: &Workbook| {
+        let r = l.sheets[0].pivots[0];
+        l.visible(&l.sheets[0], r.f1, r.c1 - 1).parse::<f64>().unwrap()
+    };
+    let was = total(&l);
+    let row = |f: u32| ["Oeste", "Kiwis", "1000", "1"].iter().enumerate().map(|(c, t)| (f, c as u32, t.to_string())).collect::<Vec<_>>();
+    e.write(&mut l, 0, row(7)).unwrap();
+    assert_eq!(l.sheets[0].tables[0].range, Range::read("A1:D8").unwrap());
+    e.refresh_pivot(&mut l, 0, 0).unwrap();
+    assert_eq!(total(&l), was + 1000.);
+    let x = crate::TableSettings { totals: true, ..crate::TableSettings::of(&l.sheets[0].tables[0]) };
+    e.set_table(&mut l, 0, 0, &x).unwrap();
+    e.refresh_pivot(&mut l, 0, 0).unwrap();
+    assert_eq!(total(&l), was + 1000.);
+    assert_eq!(e.read_pivot(&l, 0, 0).unwrap().origin, Range::read("A1:D8").unwrap());
+    assert_eq!(crate::pivot::source_at(&l.sheets[0], Range::single(8, 1)), Range::read("A1:D8"));
+    // By its cells, as those saved before.
+    let b = {
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let x = String::from_utf8(q.part(CACHE).unwrap()).unwrap().replacen(&format!("name=\"{name}\"/>"), "ref=\"A1:D7\" sheet=\"Datos\"/>", 1);
+        q.set(CACHE, x.into_bytes());
+        q.write().unwrap()
+    };
+    let mut l = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::new(b, false).unwrap();
+    let mut d = e.read_pivot(&l, 0, 0).unwrap();
+    assert_eq!((d.origin, d.rows_below(&l)), (Range::read("A1:D7").unwrap(), 1));
+    d.origin.f1 += 1;
+    e.change_pivot(&mut l, 0, 0, &d).unwrap();
+    assert_eq!(total(&l), was + 1000.);
+    assert!(cache(&mut e).contains(&format!("name=\"{name}\"")));
+}

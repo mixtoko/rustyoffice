@@ -6590,3 +6590,5 @@ Recuperar lo que se pueda	Recover What Can Be Read
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	They are OneNote notes, which RustyOffice does not open. In OneNote, export them to Word or PDF.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	“{}” is really {}, and it was opened as such. To save changes, choose another name
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	“{}” is a web page. If you downloaded it, it may be a notice from the website and not the file you wanted
+Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú	There are rows below the data of a pivot table that are not counted: to include them, refresh it from its menu
+{} tablas dinámicas actualizadas	{} pivot tables refreshed
