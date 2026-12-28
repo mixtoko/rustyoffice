@@ -70,6 +70,11 @@ impl App {
         } else if p == Footer::default() {
             if let Some(f) = others.map(|k| e.footer(k)).find(|f| *f != Footer::default()) {
                 (p, skip_title_slide) = (f, true);
+            } else {
+                let f = e.footer_to_come();
+                if f != Footer::default() {
+                    (p, skip_title_slide) = (f, true);
+                }
             }
         }
         let fixed_layout = match &p.date {
@@ -230,6 +235,22 @@ mod tests {
     use super::super::super::tests::Bench;
     use super::*;
 
+    #[test]
+    fn asked_for_with_only_the_title_slide_it_is_there_when_opened_again() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.open_footer();
+        b.app.dialog_action(Act::Toggle(NUMBER));
+        b.app.dialog_action(Act::Toggle(TITLE_SLIDE));
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none());
+        b.app.open_footer();
+        // What it shows is what there is, or accepting would take it away.
+        b.app.dialog_action(Act::Accept);
+        let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+        let one = e.new_slide(Some(0), 1).unwrap();
+        assert!(!e.footer(0).number && e.footer(one).number);
+    }
     #[test]
     fn the_notes_and_handouts_have_their_own() {
         let mut b = Bench::new();

@@ -1516,6 +1516,19 @@ impl Workbook {
                     Arc::make_mut(&mut l.sheets[h]).arrays.refresh((r.f0, r.c0));
                 }
             }
+            // One that was tried again for its error, and what reads it, without a better result: what the file says stays.
+            let mut seen = std::collections::HashSet::new();
+            for f in photos.iter().filter(|f| f.formula.is_some() && seen.insert(f.pos) && !f.no_value) {
+                let ((i, r, c), Some(was)) = (f.pos, f.cell) else { continue };
+                let h = &l.sheets[i];
+                if h.no_value.contains(&(r, c)) && h.shows_its_text(r, c) && h.arrays.covering(r, c).is_none_or(|a| a.range.is_single()) {
+                    let h = Arc::make_mut(&mut l.sheets[i]);
+                    h.no_value.remove(&(r, c));
+                    if let Some(x) = h.cell_mut(r, c) {
+                        (x.kind, x.datum) = (was.kind, was.datum);
+                    }
+                }
+            }
             for (h, n) in l.sheets.iter_mut().zip(before).filter(|x| x.1 > 0) {
                 let remaining = h.no_value.len();
                 let texts = h.no_value.iter().filter(|p| h.shows_its_text(p.0, p.1)).count();

@@ -63,6 +63,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: a section in columns that takes whole pages, or the whole document, keeps its columns when an ODT is saved.** They were left in one if the page itself had none, as LibreOffice writes them.
 - **RustyWriter: an RTF with a page larger than 55.9 cm, such as an A2 or an A1 poster, keeps its size.** It shrank to that, and was saved so.
 - **RustyWriter: LibreOffice ends the lines of an ODT saved here where it did before**, and so its pages. It measured the letters for the printer, because the file did not say otherwise.
+- **RustyImpress: the footer, the date and the number asked for in Header and Footer are no longer lost when there is only the title slide** and it is not to show them, as in a template of your own. The slides that come later have them, and a PPTX or a POTX keeps them as PowerPoint does.
+- An OpenDocument file with a password that asks for an absurd amount of work is refused at once. One of 2 KB took more than ten seconds.
+- RustyCalc: a formula of a file with an error and a function that RustyOffice does not know keeps the result that it had, and so does what reads it. The formula itself was shown.
 - RustyWriter: a picture in the line that does not fit beside a floating object goes under it, as in LibreOffice. It ran over the object or out of the page.
 - **RustyWriter: an ODT whose text is damaged no longer opens as a blank document**, which saving left without its text.
 - RustyCalc: a CSV in UTF-16 that does not say so, as some programs write them, is read right. It had a blank between every two letters.
