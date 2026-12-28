@@ -63,7 +63,27 @@ pub fn release_file(url: &str, max: u64, cancel: &AtomicBool, got: &dyn Fn(u64))
 /// Opens this program again, in the version that was just put in its place.
 pub fn reopen(program: &Path, component: &str, files: &[PathBuf], unpacks: Option<&Path>) -> Result<(), String> {
     through()?;
-    order_to_reopen(program, component, files, unpacks).spawn().map(|_| ()).map_err(|e| e.to_string())
+    detached(order_to_reopen(program, component, files, unpacks))
+}
+/// Starts a program that is not a child of this one: an AppImage that ends waits for all of its children.
+fn detached(mut c: std::process::Command) -> Result<(), String> {
+    #[cfg(unix)]
+    // SAFETY: between the two it only asks for another process and ends the one in the middle, without
+    // touching memory. If the program does not start, the last one says so in the usual way.
+    unsafe {
+        std::os::unix::process::CommandExt::pre_exec(&mut c, || match libc::fork() {
+            0 => Ok(()),
+            -1 => Err(std::io::Error::last_os_error()),
+            _ => libc::_exit(0),
+        });
+    }
+    let mut c = c.spawn().map_err(|e| e.to_string())?;
+    // The one in the middle, which has ended.
+    #[cfg(unix)]
+    let _ = c.wait();
+    #[cfg(not(unix))]
+    let _ = &mut c;
+    Ok(())
 }
 fn order_to_reopen(program: &Path, component: &str, files: &[PathBuf], unpacks: Option<&Path>) -> std::process::Command {
     let mut c = std::process::Command::new(program);
@@ -130,6 +150,44 @@ impl FileDialog {
 mod tests {
     use super::*;
 
+    /// In a program of the next test: it opens another, and ends as one that came from an AppImage.
+    #[cfg(unix)]
+    #[test]
+    #[ignore = "it is started by the next one"]
+    fn one_that_is_reopened() {
+        let Some(p) = std::env::var_os("REOPENS") else { return };
+        // It was just written: what another test was starting has it for an instant.
+        assert!((0..100).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            detached(order_to_reopen(Path::new(&p), "rustycalc", &["/a b".into()], None)).is_ok()
+        }));
+        assert!(detached(std::process::Command::new("/there is no such program")).is_err());
+        crate::platform::at_exit();
+    }
+    #[cfg(unix)]
+    #[test]
+    fn it_does_not_wait_for_the_new_one() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = testdir::TempDir::new("reopened");
+        std::fs::create_dir_all(&*d).unwrap();
+        let (p, log) = (d.join("new"), d.join("log"));
+        std::fs::write(&p, format!("#!/bin/sh\necho $$ \"$@\" > '{0}.half'\nmv '{0}.half' '{0}'\nexec sleep 30\n", log.display())).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let start = std::time::Instant::now();
+        let s = std::process::Command::new(std::env::current_exe().unwrap()).args(["outside::tests::one_that_is_reopened", "--exact", "--ignored"]).env("REOPENS", &p).env("APPIMAGE", "/x").stdout(std::process::Stdio::null()).status().unwrap();
+        assert!(s.success());
+        assert!(start.elapsed().as_secs() < 20, "it waited for it");
+        while !log.exists() {
+            assert!(start.elapsed().as_secs() < 60);
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let said = std::fs::read_to_string(&log).unwrap();
+        let (pid, args) = said.trim().split_once(' ').unwrap();
+        assert_eq!(args, "--component rustycalc /a b");
+        let pid: i32 = pid.parse().unwrap();
+        // SAFETY: it goes on, and it is the one of this test: it is stopped.
+        assert_eq!(unsafe { libc::kill(pid, libc::SIGKILL) }, 0);
+    }
     #[test]
     fn it_unpacks_where_it_is_told() {
         let env = |d| order_to_reopen(Path::new("/x"), "rustyoffice", &[], d).get_envs().map(|(k, v)| (k.to_owned(), v.map(|v| v.to_owned()))).collect::<Vec<_>>();

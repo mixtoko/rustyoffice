@@ -131,7 +131,11 @@ fn only_one_says_it() {
     let first = says(&f).unwrap();
     assert!(says(&f).is_none());
     drop(first);
-    assert!(says(&f).is_some());
+    // What another test is starting has it for an instant.
+    assert!((0..200).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        says(&f).is_some()
+    }));
     // In the tests nobody looks.
     look_quietly(|_| panic!());
 }
@@ -158,5 +162,53 @@ fn a_folder_that_is_only_ours() {
     // SAFETY: it only says who we are.
     if unsafe { libc::geteuid() } != 0 {
         assert_eq!(own_folder(Path::new("/root")), None);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn what_an_appimage_left_unpacked() {
+    let d = testdir::TempDir::new("sweep");
+    let f = own_folder(&d.join("appimage")).unwrap();
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
+    for n in ["appimage_extracted_1", "appimage_extracted_2", "appimage_extracted_3", "another"] {
+        std::fs::create_dir(f.join(n)).unwrap();
+        std::fs::write(f.join(n).join("program"), "").unwrap();
+        // The last one is of now.
+        if n != "appimage_extracted_3" {
+            std::fs::File::open(f.join(n)).unwrap().set_modified(old).unwrap();
+        }
+    }
+    let there = || {
+        let mut v: Vec<_> = std::fs::read_dir(&f).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        v.sort();
+        v
+    };
+    let all = d.join("proc");
+    std::fs::create_dir_all(all.join("7")).unwrap();
+    sweep(&f, &all);
+    assert_eq!(there().len(), 4, "without knowing who uses them, nothing");
+    std::os::unix::fs::symlink(f.canonicalize().unwrap().join("appimage_extracted_2/program"), all.join("7/exe")).unwrap();
+    sweep(&f, &all);
+    assert_eq!(there(), ["another", "appimage_extracted_2", "appimage_extracted_3"]);
+}
+/// It is said to one program and not to those that it opens.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "it is started by the next one"]
+fn one_that_forgets() {
+    let Some(stays) = std::env::var_os("STAYS") else { return };
+    forget_where_it_unpacks();
+    let there = std::env::var_os("TMPDIR").is_some() && std::env::var_os("APPIMAGE_EXTRACT_AND_RUN").is_some();
+    assert_eq!(there, stays == "yes");
+}
+#[cfg(target_os = "linux")]
+#[test]
+fn it_forgets_where_it_unpacked() {
+    let d = testdir::TempDir::new("forgets");
+    let state = d.join("rustyoffice");
+    for (at, stays) in [(state.join(UNPACKS), "no"), (d.join("other"), "yes")] {
+        let s = std::process::Command::new(std::env::current_exe().unwrap()).args(["updates::tests::one_that_forgets", "--exact", "--ignored"]).env("XDG_STATE_HOME", &*d).env("TMPDIR", at).env("APPIMAGE_EXTRACT_AND_RUN", "1").env("STAYS", stays).stdout(std::process::Stdio::null()).status().unwrap();
+        assert!(s.success(), "{stays}");
     }
 }

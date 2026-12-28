@@ -1,6 +1,6 @@
 //! Windows and macOS. There, what is put is what people would run: the installer, once this program has
 //! ended, and the application of the disk image. None of the questions of the system is avoided.
-use super::install::{alone, ended, same, settle, step, swap, version_of, why, write, Private, Step, DAMAGED, DOES_NOT_START};
+use super::install::{alone, ended, same, settle, spawn, step, swap, version_of, why, write, Private, Step, DAMAGED, DOES_NOT_START};
 use super::installed::Kind;
 use super::version::Version;
 use std::fs::{self, File};
@@ -80,7 +80,7 @@ fn does(p: &Path, args: &[&std::ffi::OsStr]) -> bool {
     let mut c = Command::new(p);
     c.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     alone(&mut c);
-    c.spawn().is_ok_and(|mut c| ended(&mut c, Duration::from_secs(300)))
+    spawn(&mut c).is_ok_and(|mut c| ended(&mut c, Duration::from_secs(300)))
 }
 /// A disk image while it is mounted.
 struct Mounted<'a>(&'a Tools, PathBuf);

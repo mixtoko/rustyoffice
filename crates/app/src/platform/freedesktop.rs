@@ -78,10 +78,14 @@ pub fn outlive_x11(e: &ActiveEventLoop) {
         }
     }
 }
+/// Whether `at_exit` may take long.
+pub fn waits_at_exit() -> bool {
+    std::env::var_os("APPIMAGE").is_some()
+}
 /// Before the process ends. Inside an AppImage the files live in a mount that disappears
 /// when the first process ends: the windows it opened must end first.
 pub fn at_exit() {
-    if std::env::var_os("APPIMAGE").is_none() {
+    if !waits_at_exit() {
         return;
     }
     loop {

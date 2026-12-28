@@ -109,6 +109,9 @@ pub fn at_start() {
 }
 pub fn release_memory() {}
 pub fn at_exit() {}
+pub fn waits_at_exit() -> bool {
+    false
+}
 pub use super::end_win::told_to_end;
 
 pub fn path_to_bytes(p: &Path) -> Option<Cow<'_, [u8]>> {

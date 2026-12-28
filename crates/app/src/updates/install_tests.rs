@@ -95,7 +95,7 @@ impl Place {
         self.run_with(&|n, m, g| self.serve(n, m, g))
     }
     fn says(&self, f: &Path) -> String {
-        let o = std::process::Command::new(f).arg("--version").output().unwrap();
+        let o = spawn(Command::new(f).arg("--version").stdout(Stdio::piped())).unwrap().wait_with_output().unwrap();
         String::from_utf8(o.stdout).unwrap().trim().into()
     }
     /// Nothing is left of the attempt but, perhaps, the copy of the old one.

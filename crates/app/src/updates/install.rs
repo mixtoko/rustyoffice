@@ -164,11 +164,14 @@ impl Drop for Busy {
         BUSY.fetch_sub(1, SeqCst);
     }
 }
+pub fn busy() -> bool {
+    BUSY.load(SeqCst) > 0
+}
 /// The program is ending: what is being put in its place is ended first. If it takes too long it is cut,
 /// which leaves a whole program all the same.
 pub fn wait(most: Duration) {
     let start = Instant::now();
-    while BUSY.load(SeqCst) > 0 && start.elapsed() < most {
+    while busy() && start.elapsed() < most {
         std::thread::sleep(Duration::from_millis(20));
     }
 }
@@ -218,8 +221,15 @@ impl Private {
 }
 impl Drop for Private {
     fn drop(&mut self) {
-        if !self.0.as_os_str().is_empty() {
-            let _ = fs::remove_dir_all(&self.0);
+        if self.0.as_os_str().is_empty() {
+            return;
+        }
+        // An AppImage that was started here is unmounted a moment after it ends.
+        for _ in 0..40 {
+            match fs::remove_dir_all(&self.0) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => std::thread::sleep(Duration::from_millis(50)),
+                _ => break,
+            }
         }
     }
 }
@@ -271,16 +281,7 @@ fn says_in(program: &Path, args: &[&str], temp: &Path, most: Duration) -> Option
     let mut order = Command::new(program);
     order.args(args).arg("--version").env("TMPDIR", temp).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     alone(&mut order);
-    let mut c = order.spawn();
-    for _ in 0..50 {
-        // Another program that was starting then still has it open to write.
-        if !matches!(&c, Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy) {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-        c = order.spawn();
-    }
-    let mut c = c.ok()?;
+    let mut c = spawn(&mut order).ok()?;
     let out = c.stdout.take()?;
     let (tx, rx) = std::sync::mpsc::channel();
     // It may leave another program with the same pipe open, which would never end.
@@ -294,6 +295,16 @@ fn says_in(program: &Path, args: &[&str], temp: &Path, most: Duration) -> Option
     }
     let s = rx.recv_timeout(most.saturating_sub(start.elapsed())).ok()?;
     Version::own(s.trim().strip_prefix("RustyOffice ")?)
+}
+/// Starts a program that may have just been written: another one that was starting then still has it open.
+pub(super) fn spawn(order: &mut Command) -> std::io::Result<Child> {
+    for _ in 0..50 {
+        match order.spawn() {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy => std::thread::sleep(Duration::from_millis(20)),
+            r => return r,
+        }
+    }
+    order.spawn()
 }
 /// So that it can be stopped with all that it started.
 pub(super) fn alone(c: &mut Command) {
@@ -309,7 +320,9 @@ pub(super) fn ended(c: &mut Child, most: Duration) -> bool {
         match c.try_wait() {
             Ok(Some(s)) => return s.success(),
             Ok(None) if start.elapsed() < most => std::thread::sleep(Duration::from_millis(20)),
-            _ => {
+            // Nobody knows any more whose that number is.
+            Err(_) => return false,
+            Ok(None) => {
                 // SAFETY: its group, whose number is still its own because nobody has waited for it.
                 #[cfg(unix)]
                 unsafe {

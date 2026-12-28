@@ -238,10 +238,45 @@ fn says(f: &Path) -> Option<std::fs::File> {
     f.try_lock().ok()?;
     Some(f)
 }
+/// Where an AppImage that is opened again unpacks itself, in the folder of the state.
+const UNPACKS: &str = "appimage";
+/// While there is only one thread: what was said to this program to open it again is only for it, and not
+/// for the ones that it opens.
+pub fn forget_where_it_unpacks() {
+    let Some(t) = std::env::var_os("TMPDIR").filter(|_| std::env::var_os("APPIMAGE_EXTRACT_AND_RUN").is_some()) else { return };
+    if settings::state_dir().is_some_and(|d| d.join(UNPACKS) == Path::new(&t)) {
+        std::env::remove_var("TMPDIR");
+        std::env::remove_var("APPIMAGE_EXTRACT_AND_RUN");
+    }
+}
+/// Removes what no program is using, of those that ended without time to do it. One that is being unpacked
+/// has nobody yet: only those of another hour.
+fn sweep(d: &Path, processes: &Path) {
+    let Some(d) = own_folder(d) else { return };
+    let used: Vec<PathBuf> = std::fs::read_dir(processes).into_iter().flatten().flatten().filter_map(|p| std::fs::read_link(p.path().join("exe")).ok()).collect();
+    // Without knowing, nothing.
+    if used.is_empty() {
+        return;
+    }
+    for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+        let old = || e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|t| t.as_secs() > 3600);
+        let real = std::fs::canonicalize(e.path()).unwrap_or(e.path());
+        if e.file_name().to_string_lossy().starts_with("appimage_extracted_") && e.file_type().is_ok_and(|t| t.is_dir()) && !used.iter().any(|u| u.starts_with(&real)) && old() {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
+}
 /// This program has started and painted: on Windows and macOS, what an installation left goes.
 pub fn started() {
     static DONE: AtomicBool = AtomicBool::new(false);
-    if !cfg!(any(windows, target_os = "macos")) || !crate::outside::is_open() || DONE.swap(true, Relaxed) {
+    if !crate::outside::is_open() || DONE.swap(true, Relaxed) {
+        return;
+    }
+    if !cfg!(any(windows, target_os = "macos")) {
+        // What an AppImage left where it was opened again, if there was ever one.
+        if let Some(d) = settings::state_dir().map(|d| d.join(UNPACKS)).filter(|d| d.is_dir()) {
+            std::thread::spawn(move || sweep(&d, Path::new("/proc")));
+        }
         return;
     }
     std::thread::spawn(|| settings::state_dir().map(|d| others::tidy(&installed::kind(), &d)));
@@ -344,6 +379,8 @@ pub enum Reopen {
 impl Reopen {
     pub fn open(self) {
         let _ = match self {
+            // Somebody may have changed it since it was asked.
+            Reopen::Open { unpacks: Some(d), .. } if own_folder(&d).is_none() => Err(String::new()),
             Reopen::Open { program, component, files, unpacks } => crate::outside::reopen(&program, component, &files, unpacks.as_deref()),
             // It is still being read when this program has ended: the next one to start removes it.
             Reopen::Install(i) => i.run().map(|()| std::mem::forget(i)),
@@ -356,7 +393,7 @@ static REOPEN: Mutex<Option<Reopen>> = Mutex::new(None);
 pub fn reopen(s: &install::Step, own: crate::component::Component, files: Vec<PathBuf>) -> Result<(), String> {
     let r = match s {
         install::Step::Done(p) => {
-            let unpacks = if crate::outside::unpacked() { Some(settings::state_dir().and_then(|d| own_folder(&d.join("appimage"))).ok_or("No se puede volver a abrir solo. Ciérralo y ábrelo tú.")?) } else { None };
+            let unpacks = if crate::outside::unpacked() { Some(settings::state_dir().and_then(|d| own_folder(&d.join(UNPACKS))).ok_or("No se puede volver a abrir solo. Ciérralo y ábrelo tú.")?) } else { None };
             Reopen::Open { program: p.clone(), component: own.id(), files, unpacks }
         }
         install::Step::Ready(i) => {
