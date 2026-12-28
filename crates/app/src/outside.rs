@@ -39,7 +39,44 @@ pub fn download(url: &str, max: u64, cancel: &AtomicBool) -> Result<Vec<u8>, Str
 /// Which versions there are: from that address only, without following it anywhere else.
 pub fn versions(url: &str, max: u64, seconds: u32, cancel: &AtomicBool) -> Result<Vec<u8>, ::spellcheck::install::Failed> {
     through()?;
-    ::spellcheck::install::curl_direct(url, max, seconds, cancel)
+    ::spellcheck::install::curl_direct(url, max, seconds, cancel).map_err(of_github)
+}
+/// What is said of what fails there.
+fn of_github(e: ::spellcheck::install::Failed) -> ::spellcheck::install::Failed {
+    use ::spellcheck::install::{Failed, Why};
+    let text = match e.why {
+        Why::Unreached => "No hay conexión con GitHub",
+        Why::Busy => "GitHub no admite más consultas desde esta red por ahora. Inténtalo más tarde.",
+        Why::Missing => "El archivo todavía no está en GitHub. Inténtalo más tarde.",
+        Why::Other => return e,
+    };
+    Failed { why: e.why, text: text.into() }
+}
+
+/// Where GitHub keeps the files of a version, and nothing else is accepted.
+const STORES: [&str; 2] = ["release-assets.githubusercontent.com", "objects.githubusercontent.com"];
+/// A file of a version, telling how many bytes are here.
+pub fn release_file(url: &str, max: u64, cancel: &AtomicBool, got: &dyn Fn(u64)) -> Result<Vec<u8>, String> {
+    through()?;
+    ::spellcheck::install::curl_sent(url, &STORES, max, cancel, got).map_err(|e| of_github(e).text)
+}
+/// Opens this program again, in the version that was just put in its place.
+pub fn reopen(program: &Path, component: &str, files: &[PathBuf], unpacks: Option<&Path>) -> Result<(), String> {
+    through()?;
+    order_to_reopen(program, component, files, unpacks).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+fn order_to_reopen(program: &Path, component: &str, files: &[PathBuf], unpacks: Option<&Path>) -> std::process::Command {
+    let mut c = std::process::Command::new(program);
+    if let Some(d) = unpacks {
+        c.env("APPIMAGE_EXTRACT_AND_RUN", "1").env("TMPDIR", d);
+    }
+    let null = std::process::Stdio::null;
+    c.arg("--component").arg(component).args(files).stdin(null()).stdout(null()).stderr(null());
+    c
+}
+/// Whether this program is an AppImage that had to be asked to unpack itself: the next one needs it again.
+pub fn unpacked() -> bool {
+    std::env::current_exe().is_ok_and(|e| e.components().any(|c| c.as_os_str().to_string_lossy().starts_with("appimage_extracted_")))
 }
 
 /// The dialogs to choose files. They wait: call them from a thread of their own.
@@ -88,6 +125,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn it_unpacks_where_it_is_told() {
+        let env = |d| order_to_reopen(Path::new("/x"), "rustyoffice", &[], d).get_envs().map(|(k, v)| (k.to_owned(), v.map(|v| v.to_owned()))).collect::<Vec<_>>();
+        assert_eq!(env(None), []);
+        assert_eq!(env(Some(Path::new("/d"))), [("APPIMAGE_EXTRACT_AND_RUN".into(), Some("1".into())), ("TMPDIR".into(), Some("/d".into()))]);
+    }
+    #[test]
     fn shut_in_the_tests() {
         // Even if something else in the program says there is a window.
         assert!(!is_open());
@@ -97,7 +140,17 @@ mod tests {
         assert_eq!(compose_mail(Path::new("/x")), Err(SHUT.into()));
         assert_eq!(download("https://example.invalid/x", 10, &AtomicBool::new(false)), Err(SHUT.into()));
         assert_eq!(versions("https://example.invalid/x", 10, 1, &AtomicBool::new(false)), Err(SHUT.into()));
-        assert!(ASKED.load(Relaxed) >= 7);
+        assert_eq!(release_file("https://example.invalid/x", 10, &AtomicBool::new(false), &|_| ()), Err(SHUT.into()));
+        assert_eq!(reopen(Path::new("/x"), "rustyoffice", &[], None), Err(SHUT.into()));
+        assert!(ASKED.load(Relaxed) >= 9);
+    }
+
+    #[test]
+    fn what_github_does_not_give() {
+        use ::spellcheck::install::{Failed, Why};
+        let say = |why| of_github(Failed { why, text: "x".into() }).text;
+        assert!(say(Why::Unreached).contains("GitHub") && say(Why::Busy).contains("más tarde") && say(Why::Missing).contains("todavía"));
+        assert_eq!(say(Why::Other), "x");
     }
 
     /// Nobody goes round the door: the calls that reach outside are only in this file.
@@ -121,7 +174,7 @@ mod tests {
         for p in v.iter().filter(|p| **p != src.join("outside.rs")) {
             let s = std::fs::read_to_string(p).unwrap();
             for (i, l) in s.lines().enumerate().filter(|(_, l)| !l.trim_start().starts_with("//")) {
-                if ["rfd::", "use rfd", "platform::open_external", "platform::compose_mail", "install::curl", "curl_cancellable", "curl_direct"].iter().any(|k| l.contains(k)) {
+                if ["rfd::", "use rfd", "platform::open_external", "platform::compose_mail", "install::curl", "curl_cancellable", "curl_direct", "curl_sent"].iter().any(|k| l.contains(k)) {
                     wrong.push(format!("{}:{}: {}", p.display(), i + 1, l.trim()));
                 }
             }

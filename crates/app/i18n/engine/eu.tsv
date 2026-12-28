@@ -1451,3 +1451,5 @@ el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	sinadura-
 el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	sinadura-eremuak ziurtagiri jakin batzuk bakarrik onartzen ditu, eta ezin da ziurtatu hau haietako bat denik
 el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	sinadura-eremuak hainbat lauki ditu, eta RustyOfficek ez daki sinatzen
 ese campo de firma ya no está o ya está firmado	sinadura-eremu hori ez dago jada, edo sinatuta dago
+el servidor no admite más descargas por ahora: inténtalo más tarde	zerbitzariak ez du oraingoz deskarga gehiago onartzen: saiatu geroago
+la descarga lleva a un servidor que no es de GitHub	deskargak GitHubena ez den zerbitzari batera darama

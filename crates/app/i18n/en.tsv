@@ -6643,3 +6643,31 @@ Descarga el paquete de la web e instálalo con: {}	Download the package from the
 La respuesta de GitHub no se entiende	The answer from GitHub is not understood
 No hay conexión con GitHub	There is no connection to GitHub
 No se sabe qué versión es esta	It is not known which version this is
+Cerrar y volver a abrir	Close and Reopen
+Instalar	Install
+El archivo todavía no está en GitHub. Inténtalo más tarde.	The file is not on GitHub yet. Try again later.
+GitHub no admite más consultas desde esta red por ahora. Inténtalo más tarde.	GitHub accepts no more requests from this network for now. Try again later.
+Versión nueva: {}	New version: {}
+¿Buscar versiones nuevas?	Look for new versions?
+Descargando RustyOffice {}…	Downloading RustyOffice {}…
+El paquete para este sistema todavía no está subido. Se volverá a mirar mañana.	The package for this system has not been uploaded yet. It will be looked for again tomorrow.
+Es un momento. Tus documentos siguen abiertos.	Just a moment. Your documents stay open.
+Instalando RustyOffice {}…	Installing RustyOffice {}…
+La versión anterior queda en {}	The previous version is kept in {}
+La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.	The version you had is still in place. You can download the new one from the web.
+No se encuentra el programa instalado	The installed program cannot be found
+No se ha podido instalar	Could not install
+RustyOffice {} está instalado	RustyOffice {} is installed
+Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado.	It will be used the next time you open it. Before closing you are asked about anything not saved.
+{} de {} MB	{} of {} MB
+Esta instalación no se actualiza desde aquí	This installation is not updated from here
+La descarga está dañada o cambiada	The download is damaged or has been changed
+La versión nueva no arranca en este sistema	The new version does not start on this system
+No es más nueva que la que está instalada	It is not newer than the installed one
+No hay permiso para escribir donde está instalado	There is no permission to write where it is installed
+No se han podido poner los archivos de la versión nueva	The files of the new version could not be put in place
+Ya se está instalando una versión nueva	A new version is already being installed
+La firma de la versión no es válida	The signature of the version is not valid
+La lista de la versión no tiene este paquete	The list of the version does not have this package
+No se puede volver a abrir solo. Ciérralo y ábrelo tú.	It cannot open again by itself. Close it and open it yourself.
+La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.	The version you had could not go back to its place. It is whole in {}. You can use it from there or download the new one from the website.

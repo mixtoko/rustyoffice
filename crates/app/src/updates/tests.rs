@@ -1,5 +1,5 @@
 use super::*;
-use ::spellcheck::install::Failed;
+use ::spellcheck::install::{Failed, Why};
 
 const T: u64 = 1_800_000_000;
 fn v(s: &str) -> Version {
@@ -44,8 +44,11 @@ fn what_fails_is_not_repeated() {
     }
     // Without a connection, the next day.
     let t = T + 9 * WEEK;
-    assert_eq!(p.weekly("0.1.0-beta", t, || Err(Failed { unreached: true, text: "x".into() })), None);
-    assert_eq!(p.weekly("0.1.0-beta", t + DAY - 1, never), None);
+    for (i, why) in [Why::Unreached, Why::Busy].into_iter().enumerate() {
+        assert_eq!(p.weekly("0.1.0-beta", t + i as u64 * DAY, || Err(Failed { why, text: "x".into() })), None);
+        assert_eq!(p.weekly("0.1.0-beta", t + (i as u64 + 1) * DAY - 1, never), None);
+    }
+    let t = t + DAY;
     assert_eq!(p.weekly("0.1.0-beta", t + DAY, || answer("0.2.0-beta", "")).as_deref(), Some("0.2.0-beta"));
     // Where nothing can be written, it would be asked every time: it is not.
     let f = p.0.join("versiones");
@@ -77,7 +80,7 @@ fn by_hand_it_is_always_said() {
     assert_eq!((f.version.to_string().as_str(), f.urgent, f.news.as_slice()), ("0.2.0-beta", true, ["One".to_string(), "Two = 2".into()].as_slice()));
     assert_eq!(Memory::read(&m.path).found(), Some(f));
     assert_eq!(m.by_hand(&own, T, || answer("0.1.0-beta", "")), Ok(None));
-    assert_eq!(m.by_hand(&own, T, || Err(Failed { unreached: true, text: "x".into() })), Err("No hay conexión con GitHub".into()));
+    assert_eq!(m.by_hand(&own, T, || Err(Failed { why: Why::Unreached, text: "x".into() })), Err("x".into()));
     assert_eq!(m.by_hand(&own, T, || Err("cancelado".into())), Err("cancelado".into()));
 }
 #[test]
@@ -92,4 +95,68 @@ fn until_it_is_answered_there_is_no_question() {
     assert_eq!(at_start(), Start::Nothing);
     assert_eq!(weekly(), None);
     assert_eq!(by_hand(&AtomicBool::new(false)), Err(crate::outside::SHUT.into()));
+}
+/// What a package measures goes with the version.
+#[test]
+fn the_size_is_kept() {
+    let mut m = Memory { path: PathBuf::new(), kept: Settings::default() };
+    for (size, waiting) in [(Some(7), false), (None, true), (None, false)] {
+        let f = Found { size, waiting, ..example(false).unwrap() };
+        m.keep(Some(&f));
+        assert_eq!(m.found().as_ref(), Some(&f));
+        assert_eq!(can_install(&f), size.is_some());
+    }
+}
+/// One whose files are still being sent: it is said, and looked at again the next day.
+#[test]
+fn a_version_without_its_package_yet() {
+    let p = Place::new("versions-waiting");
+    let mut m = Memory::read(&p.0.join("versiones"));
+    let own = v("0.1.0-beta");
+    let mut f = Found { waiting: true, ..example(false).unwrap() };
+    assert!(!can_install(&f) && details(&f).iter().any(|l| l.contains("todavía")));
+    m.tomorrow(T);
+    m.keep(Some(&f));
+    assert!(!m.due(T + DAY - 1) && m.due(T + DAY));
+    m.save();
+    assert!(p.weekly("0.1.0-beta", T, never).is_some());
+    // The next day it has it, and it is a week again.
+    f = m.weekly(&own, T + DAY, || answer("9.0.0", "a")).unwrap();
+    assert!(!f.waiting && !m.due(T + 8 * DAY - 1));
+}
+#[test]
+fn only_one_says_it() {
+    let d = testdir::TempDir::new("versions-sign");
+    let f = d.join("state/x");
+    let first = says(&f).unwrap();
+    assert!(says(&f).is_none());
+    drop(first);
+    assert!(says(&f).is_some());
+    // In the tests nobody looks.
+    look_quietly(|_| panic!());
+}
+
+/// What an AppImage that unpacks itself is given to open again.
+#[cfg(unix)]
+#[test]
+fn a_folder_that_is_only_ours() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = testdir::TempDir::new("own-folder");
+    let f = d.join("state/appimage");
+    assert_eq!(own_folder(&f), Some(f.clone()));
+    assert_eq!(std::fs::metadata(&f).unwrap().permissions().mode() & 0o777, 0o700);
+    assert_eq!(own_folder(&f), Some(f.clone()), "and the next time");
+    std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o770)).unwrap();
+    assert_eq!(own_folder(&f), None, "somebody else could write there");
+    std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let link = d.join("link");
+    std::os::unix::fs::symlink(&f, &link).unwrap();
+    assert_eq!(own_folder(&link), None);
+    std::fs::write(d.join("file"), "").unwrap();
+    assert_eq!(own_folder(&d.join("file")), None);
+    // Of somebody else.
+    // SAFETY: it only says who we are.
+    if unsafe { libc::geteuid() } != 0 {
+        assert_eq!(own_folder(Path::new("/root")), None);
+    }
 }

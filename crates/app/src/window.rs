@@ -72,6 +72,8 @@ pub trait Screen {
     }
     /// The user wants to quit: what was answered another time does not count.
     fn forget_answers(&mut self) {}
+    /// Its first picture is on the screen.
+    fn shown(&mut self) {}
     /// It closes, and the program goes on without it.
     fn close_down(&mut self) {}
     /// A window more, with this number.
@@ -264,7 +266,8 @@ impl Screen for App {
         App::check(self)
     }
     fn move_to(&mut self, x: f32, y: f32) -> (bool, Cursor) {
-        App::move_to(self, x, y)
+        let r = App::move_to(self, x, y);
+        (self.updates_sign_due() || r.0, r.1)
     }
     fn press(&mut self, x: f32, y: f32, m: Mods, times: u32) -> Option<WindowCommand> {
         App::press(self, x, y, m, times)
@@ -310,6 +313,9 @@ impl Screen for App {
     }
     fn forget_answers(&mut self) {
         App::forget_answers(self)
+    }
+    fn shown(&mut self) {
+        self.look_for_updates_quietly();
     }
     fn close_down(&mut self) {
         App::close_down(self);

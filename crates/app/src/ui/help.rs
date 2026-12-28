@@ -18,6 +18,11 @@ pub(super) enum Ay {
     UpdatesStop,
     UpdatesWeb,
     UpdatesSkip,
+    UpdatesInstall,
+    UpdatesReopen,
+    UpdatesSign,
+    UpdatesLater,
+    UpdatesAnswer(bool),
     Warning(Piece),
 }
 
@@ -82,6 +87,11 @@ impl App {
             Ay::UpdatesStop => self.updates_stop(),
             Ay::UpdatesWeb => return self.updates_page(),
             Ay::UpdatesSkip => self.updates_skip(),
+            Ay::UpdatesInstall => self.updates_install(),
+            Ay::UpdatesSign => self.updates_sign_pressed(),
+            Ay::UpdatesLater => crate::updates::later(),
+            Ay::UpdatesAnswer(on) => self.updates_answer(on),
+            Ay::UpdatesReopen => return self.updates_reopen(),
             Ay::Warning(p) if self.offer.is_some() => self.offer_answered(p),
             Ay::Warning(p) => {
                 // Any answer hides it for this session.

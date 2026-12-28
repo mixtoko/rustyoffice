@@ -241,6 +241,10 @@ pub enum Event {
     Printer(print::Warning),
     /// Which newer version there is, or why it is not known.
     Versions(Box<crate::updates::Answer>),
+    /// How far one that is being installed has got.
+    Updating(crate::updates::install::Step),
+    /// There is a newer version, or it is time to ask whether to look for them: a sign in the status bar.
+    Sign(crate::updates::Sign),
     /// Which recent files are still in place, for the launcher.
     Exist(Vec<bool>),
     /// xdg-activation token of whoever asked to open something here.
@@ -1639,6 +1643,8 @@ impl App {
             Event::Styles(l) => self.styles_read(l),
             Event::Printer(a) => return self.print_notice(a),
             Event::Versions(a) => self.versions_event(*a),
+            Event::Updating(s) => self.updating_event(s),
+            Event::Sign(s) => self.updates_sign(s),
             Event::Solver(n, m) => self.solver_event(n, m),
             Event::Apart(n) => self.apart_event(n),
             Event::Books(m) => self.books_event(m),
@@ -2121,6 +2127,7 @@ impl App {
         }
         right -= 10.;
         right -= self.paint_extend(o, right, y, t);
+        right -= self.paint_updates_sign(o, right, y, t);
         let words = self.writer_count();
         let count = words.as_ref().map(|c| format!("     {c}")).unwrap_or_default();
         let word = match self.view() {

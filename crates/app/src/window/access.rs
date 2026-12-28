@@ -10,6 +10,7 @@ impl<P: Screen> Frame<P> {
     pub(super) fn access_frame(&mut self) {
         if self.access_later {
             self.access_later = false;
+            self.app.shown();
             if let Some((w, _)) = &self.window {
                 self.access = crate::a11y::after_first_frame(w, &self.sender);
             }

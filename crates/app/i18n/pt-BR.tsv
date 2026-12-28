@@ -2602,3 +2602,20 @@ Descarga el paquete de la web e instálalo con: {}	Baixe o pacote da Web e insta
 La respuesta de GitHub no se entiende	Não foi possível entender a resposta do GitHub
 No hay conexión con GitHub	Não há conexão com o GitHub
 No se sabe qué versión es esta	Não se sabe qual é esta versão
+Cerrar y volver a abrir	Fechar e abrir de novo
+El archivo todavía no está en GitHub. Inténtalo más tarde.	O arquivo ainda não está no GitHub. Tente mais tarde.
+GitHub no admite más consultas desde esta red por ahora. Inténtalo más tarde.	Por enquanto o GitHub não aceita mais consultas desta rede. Tente mais tarde.
+Descargando RustyOffice {}…	Baixando o RustyOffice {}…
+El paquete para este sistema todavía no está subido. Se volverá a mirar mañana.	O pacote para este sistema ainda não foi enviado. Amanhã será verificado de novo.
+Es un momento. Tus documentos siguen abiertos.	É só um momento. Seus documentos continuam abertos.
+Instalando RustyOffice {}…	Instalando o RustyOffice {}…
+La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.	A versão que você tinha continua no lugar. Você pode baixar a nova da Web.
+No se encuentra el programa instalado	O programa instalado não foi encontrado
+Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado.	Será usada na próxima vez que você abrir. Antes de fechar, pergunta-se sobre o que não estiver salvo.
+Esta instalación no se actualiza desde aquí	Esta instalação não é atualizada daqui
+La descarga está dañada o cambiada	O download está danificado ou alterado
+La versión nueva no arranca en este sistema	A nova versão não inicia neste sistema
+No se han podido poner los archivos de la versión nueva	Não foi possível colocar os arquivos da nova versão
+Ya se está instalando una versión nueva	Uma nova versão já está sendo instalada
+No se puede volver a abrir solo. Ciérralo y ábrelo tú.	Não é possível abrir de novo sozinho. Feche-o e abra-o você.
+La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.	A versão que você tinha não pôde voltar ao lugar. Ela está inteira em {}. Você pode usá-la dali ou baixar a nova do site.

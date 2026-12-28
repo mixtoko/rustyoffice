@@ -6577,3 +6577,31 @@ Descarga el paquete de la web e instálalo con: {}	Pobierz pakiet z sieci i zain
 La respuesta de GitHub no se entiende	Odpowiedź GitHuba jest niezrozumiała
 No hay conexión con GitHub	Brak połączenia z GitHubem
 No se sabe qué versión es esta	Nie wiadomo, która to wersja
+Cerrar y volver a abrir	Zamknij i otwórz ponownie
+Instalar	Zainstaluj
+El archivo todavía no está en GitHub. Inténtalo más tarde.	Pliku nie ma jeszcze na GitHubie. Spróbuj później.
+GitHub no admite más consultas desde esta red por ahora. Inténtalo más tarde.	GitHub nie przyjmuje na razie więcej zapytań z tej sieci. Spróbuj później.
+Versión nueva: {}	Nowa wersja: {}
+¿Buscar versiones nuevas?	Szukać nowych wersji?
+Descargando RustyOffice {}…	Pobieranie RustyOffice {}…
+El paquete para este sistema todavía no está subido. Se volverá a mirar mañana.	Pakiet dla tego systemu nie został jeszcze przesłany. Jutro nastąpi ponowne sprawdzenie.
+Es un momento. Tus documentos siguen abiertos.	To potrwa chwilę. Twoje dokumenty pozostają otwarte.
+Instalando RustyOffice {}…	Instalowanie RustyOffice {}…
+La versión anterior queda en {}	Poprzednia wersja pozostaje w {}
+La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.	Dotychczasowa wersja jest nadal na miejscu. Nową możesz pobrać z sieci.
+No se encuentra el programa instalado	Nie znaleziono zainstalowanego programu
+No se ha podido instalar	Nie udało się zainstalować
+RustyOffice {} está instalado	RustyOffice {} jest zainstalowany
+Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado.	Zostanie użyta przy następnym otwarciu. Przed zamknięciem pojawi się pytanie o niezapisane zmiany.
+{} de {} MB	{} z {} MB
+Esta instalación no se actualiza desde aquí	Tej instalacji nie aktualizuje się stąd
+La descarga está dañada o cambiada	Pobrany plik jest uszkodzony lub zmieniony
+La versión nueva no arranca en este sistema	Nowa wersja nie uruchamia się w tym systemie
+No es más nueva que la que está instalada	Nie jest nowsza od zainstalowanej
+No hay permiso para escribir donde está instalado	Brak uprawnień do zapisu w miejscu instalacji
+No se han podido poner los archivos de la versión nueva	Nie udało się umieścić plików nowej wersji
+Ya se está instalando una versión nueva	Nowa wersja jest już instalowana
+La firma de la versión no es válida	Podpis wersji jest nieprawidłowy
+La lista de la versión no tiene este paquete	Lista wersji nie zawiera tego pakietu
+No se puede volver a abrir solo. Ciérralo y ábrelo tú.	Nie może otworzyć się ponownie sam. Zamknij go i otwórz.
+La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.	Poprzednia wersja nie mogła wrócić na swoje miejsce. Jest cała w {}. Możesz jej stamtąd używać albo pobrać nową ze strony.
