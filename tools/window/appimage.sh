@@ -358,7 +358,8 @@ sleep 1
 socket=rusty-appimage-test
 outputs=()
 both_outputs() {
-    mapfile -t outputs < <(xdotool search --onlyvisible --name 'Weston Compositor' 2>/dev/null | sort -n)
+    # In the order of its settings, as it says them itself.
+    mapfile -t outputs < <(sed -n 's/.* x11 output .*, window id \([0-9]*\)$/\1/p' "$log")
     [ ${#outputs[@]} -eq 2 ]
 }
 start_weston() {
@@ -376,7 +377,8 @@ I
     timeout -k 5 1700 weston --backend=x11 --renderer=pixman --shell=kiosk --config="$run/weston.ini" --socket="$socket" --output-count=2 --idle-time=0 >&3 2>&3 3>&- &
     weston=$!
     if ! until_so 20 test -S "$XDG_RUNTIME_DIR/$socket" || ! until_so 20 both_outputs; then
-        echo "weston did not start, or not with its two outputs" >&2
+        echo "weston did not start, or not with its two outputs: ${outputs[*]:-none}" >&2
+        ls -la "$XDG_RUNTIME_DIR" >&2
         cat "$log" >&2
         exit 1
     fi
