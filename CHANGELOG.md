@@ -10,7 +10,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: a formula that fills several cells and calls a function that does not exist fills the same cells in a workbook with names or a filter, and one that reads the cells it fills is still 0 when it is opened again.
 - RustyCalc: a workbook can be saved with a formula that fills several cells, calls a function that does not exist and reads another formula that has no room (`#SPILL!`).
 - RustyCalc: AutoSum with a whole row selected near the end of the sheet no longer stops the program for more than a minute.
-- RustyCalc: a workbook can be saved with a formula that reads a whole column whose first cell is a text or an error (`=A:A*2` with a heading), after writing further down in the sheet.
 - RustyCalc: a formula that fills several cells and calls a function that RustyCalc does not have keeps, on opening the file, the values it had in all of them. When it read another formula with an error, only the first was left, and one written here as `=IFERROR(A1:A3*NOBODY(1),0)` could not be saved.
 - RustyCalc: when saving a CSV to which sheets have been added, it is said which one is saved.
 - RustyWriter, RustyImpress and RustyDraw: *Linked Charts* is in the ribbon tab of a chart. In a narrow window it was only in a menu inside another.
@@ -77,6 +76,7 @@ The first beta. What was planned for 1.0.0 is in; from here on, the work is on f
 - RustyWriter: in ODT and RTF, the letters of a drop cap followed by another drop cap no longer end up in the same paragraph as the ones after them.
 - RustyCalc: in ODS, a function that does not exist keeps the letters it was typed with, instead of coming back in upper case.
 - RustyCalc: a formula that fills several cells and calls a function that does not exist can be saved, and without room for them it still says so when it is opened again.
+- **RustyCalc: a workbook can be saved with a formula that reads a whole column whose first cell is a text or an error (`=A:A*2` with a heading), after writing further down in the sheet.** The check before saving failed.
 - **RustyCalc: a workbook with a formula that fills several cells and calls a function that does not exist, such as a misspelt name, can be saved.** The check before saving failed and nothing was written until the formula was changed. Without room for its cells, it still says so when it is opened again.
 - **RustyWriter: dragging the line between two table columns that are both very narrow no longer closes the program.** They keep the width they have.
 - RustyWriter: an arrow key does not close the program if the text has changed and its cursor was left inside an accented letter.
