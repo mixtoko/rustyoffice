@@ -3444,6 +3444,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	La password non vien
 Para firmarlo tal como está: Firmar PDF existente…	Per firmarlo così com'è: Firma PDF esistente…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Sono le firme del file PDF originale: ciò che si modifica qui viene salvato come disegno, senza di esse.
 Acciones o JavaScript que se ejecutan al abrirlo	Azioni o JavaScript eseguiti all'apertura
+Páginas u otras partes que no se han leído aquí	Pagine o altre parti che qui non sono state lette
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Oggetti nascosti, che altri programmi mostrerebbero se l'indice del file si danneggiasse
 Anotaciones que otros programas dibujan sobre las páginas	Annotazioni che altri programmi disegnano sulle pagine
 Antes de firmar el PDF	Prima di firmare il PDF

@@ -3381,6 +3381,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	Hasło nie jest zapi
 Para firmarlo tal como está: Firmar PDF existente…	Aby podpisać go w obecnej postaci: Podpisz istniejący PDF…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	To podpisy oryginalnego pliku PDF: wprowadzone tu zmiany są zapisywane jako rysunek, bez podpisów.
 Acciones o JavaScript que se ejecutan al abrirlo	Akcje lub kod JavaScript uruchamiane przy otwieraniu
+Páginas u otras partes que no se han leído aquí	Strony lub inne części, których tutaj nie odczytano
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Ukryte obiekty, które inne programy pokazałyby w razie uszkodzenia indeksu pliku
 Anotaciones que otros programas dibujan sobre las páginas	Adnotacje, które inne programy rysują na stronach
 Antes de firmar el PDF	Przed podpisaniem pliku PDF

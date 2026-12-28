@@ -1302,6 +1302,8 @@ fn generation(data: &[u8], off: usize) -> Option<u32> {
 /// drawing: signing it signs those too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Unseen {
+    /// Pages or annotations beyond those that are read: there may be anything in them.
+    NotRead,
     /// Annotations with an appearance of their own, drawn over the pages; not the boxes of a
     /// form that show, for sure, what their field says (`forms::agreed`).
     Annotations,
@@ -1324,9 +1326,14 @@ pub fn unseen(b: &[u8], password: Option<&str>) -> Result<Vec<Unseen>, Error> {
 /// The same, knowing the numbers of the signatures that hold: their boxes are what they signed,
 /// and are drawn here.
 pub fn unseen_besides(b: &[u8], password: Option<&str>, hold: &[u32]) -> Result<Vec<Unseen>, Error> {
-    let f = File::open(b.to_vec(), password)?;
+    let mut doc = crate::Document { file: File::open(b.to_vec(), password)?, pages: vec![], pages_cut: false };
+    doc.collect_pages();
+    let f = &doc.file;
     let cat = f.catalog();
     let mut found = HashSet::new();
+    if doc.pages_cut {
+        found.insert(Unseen::NotRead);
+    }
     if cat.get(b"OCProperties").is_some() {
         found.insert(Unseen::Layers);
     }
@@ -1338,34 +1345,49 @@ pub fn unseen_besides(b: &[u8], password: Option<&str>, hold: &[u32]) -> Result<
         found.insert(Unseen::Xfa);
     }
     let mut stack: Vec<Obj> = cat.get(b"Pages").cloned().into_iter().collect();
-    // Nodes, lists and annotations, each looked at once.
+    // Nodes, lists and annotations, each looked at once as what it is: the same object can be several things.
     let mut seen = HashSet::new();
-    let mut first = |x: &Obj| ref_num(Some(x)).is_none_or(|n| seen.insert(n));
+    let mut first = |what: u8, x: &Obj| ref_num(Some(x)).is_none_or(|n| seen.insert((what, n)));
+    const NODE: u8 = 0;
+    const KIDS: u8 = 1;
+    const LIST: u8 = 2;
+    const NOTE: u8 = 3;
     let mut visits = 0;
     // The boxes of the form that show what their field says, once one is found.
     let agreed = OnceCell::new();
     while let Some(x) = stack.pop() {
         visits += 1;
         if visits > MAX_COMPARED {
+            found.insert(Unseen::NotRead);
             break;
         }
-        if !first(&x) {
+        if !first(NODE, &x) {
             continue;
         }
         let x = f.resolve(&x);
         let Some(d) = x.as_dict() else { continue };
-        if let Some(k) = d.get(b"Kids") {
-            if first(k) {
-                stack.extend(f.resolve(k).as_array().unwrap_or_default().iter().take(MAX_COMPARED).cloned());
+        // A node may say that it is a page and have both: what a reader does with it is not known.
+        if let Some(k) = d.get(b"Kids").filter(|k| first(KIDS, k)) {
+            let k = f.resolve(k);
+            let k = k.as_array().unwrap_or_default();
+            if k.len() > MAX_COMPARED {
+                found.insert(Unseen::NotRead);
             }
-            continue;
+            stack.extend(k.iter().take(MAX_COMPARED).cloned());
         }
         if d.get(b"AA").is_some() {
             found.insert(Unseen::Actions);
         }
-        let Some(annots) = d.get(b"Annots").filter(|a| first(a)) else { continue };
-        for a in f.resolve(annots).as_array().unwrap_or_default().iter().take(MAX_COMPARED) {
-            if !first(a) {
+        let Some(annots) = d.get(b"Annots").filter(|a| first(LIST, a)) else { continue };
+        let annots = f.resolve(annots);
+        let annots = annots.as_array().unwrap_or_default();
+        // All of them count together, or many pages with a long list each would take forever.
+        visits += annots.len();
+        if visits > MAX_COMPARED {
+            found.insert(Unseen::NotRead);
+        }
+        for a in annots.iter().take(MAX_COMPARED) {
+            if !first(NOTE, a) {
                 continue;
             }
             let n = ref_num(Some(a));
@@ -1390,10 +1412,10 @@ pub fn unseen_besides(b: &[u8], password: Option<&str>, hold: &[u32]) -> Result<
         }
     }
     let budget = Budget::new(MAX_COMPARISON);
-    if Places::find(f.data(), &budget).and_then(|p| p.agree(&f, &budget)).is_err() {
+    if Places::find(f.data(), &budget).and_then(|p| p.agree(f, &budget)).is_err() {
         found.insert(Unseen::Leftovers);
     }
-    Ok([Unseen::Annotations, Unseen::Layers, Unseen::Xfa, Unseen::Actions, Unseen::Leftovers].into_iter().filter(|u| found.contains(u)).collect())
+    Ok([Unseen::NotRead, Unseen::Annotations, Unseen::Layers, Unseen::Xfa, Unseen::Actions, Unseen::Leftovers].into_iter().filter(|u| found.contains(u)).collect())
 }
 
 /// What a new signature dictionary says, besides the signature itself.

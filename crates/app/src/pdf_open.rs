@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 
 /// Most pages a drawing takes (as many as the slide engine reads).
-const MAX_PAGES: usize = 5000;
+pub const MAX_PAGES: usize = 5000;
 
 type Stamp = (Option<std::time::SystemTime>, u64);
 struct Last {
