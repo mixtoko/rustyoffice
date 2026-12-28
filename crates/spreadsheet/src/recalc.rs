@@ -686,13 +686,13 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
 }
 /// A dynamic array that calls a function that does not exist, if its error is only that: the cells
 /// it takes are known all the same, and whether they are free. A file has `#VALUE!` for `#SPILL!`
-/// and `#CALC!`; any other error in it stays.
+/// and `#CALC!`; any other error in it stays, unless it is the one it gives.
 fn array_of_names(l: &Workbook, p: Pos, own: Range, n: &Node, bad: &Maps) -> Option<((u32, u32), Vec<Value>)> {
     use crate::eval::{CALC, NAME, SPILL, VALUE};
     let h = &*l.sheets[p.0];
     let e = n.e.as_ref()?;
     let Value::Error(is) = crate::eval::cell_value(l, h, p.1, p.2) else { return None };
-    if h.no_value.contains(&(p.1, p.2)) || ![NAME, VALUE, SPILL, CALC].contains(&is) {
+    if h.no_value.contains(&(p.1, p.2)) {
         return None;
     }
     crate::functions::unknown_function(&h.formula(p.1, p.2)?, &|n| l.defined(n))?;
@@ -706,8 +706,10 @@ fn array_of_names(l: &Workbook, p: Pos, own: Range, n: &Node, bad: &Maps) -> Opt
     let to = Range { f0: p.1, c0: p.2, f1: p.1.saturating_add(size.0 - 1), c1: p.2.saturating_add(size.1 - 1) };
     let first = v.first()?;
     let so = match is {
-        VALUE => *first == Value::Error(CALC) || !to.is_single() && !fits(h, own, to),
-        _ => true,
+        VALUE => [CALC, VALUE].map(Value::Error).contains(first) || !to.is_single() && !fits(h, own, to),
+        NAME | SPILL | CALC => true,
+        // What it reads may have another error before.
+        _ => *first == Value::Error(is),
     };
     so.then_some((size, v))
 }
