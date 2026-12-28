@@ -796,6 +796,11 @@ impl Day {
                 }
             }
             same(&what, &before, &after);
+        } else if self.main.extension().is_some_and(|e| e == "ods") {
+            // An error that is only the value of a cell can only be a formula in ODF.
+            let only_error = |s: &String| s.split_once(' ').is_some_and(|(at, f)| at.split_once(',').is_some_and(|(r, c)| r.parse::<u32>().is_ok() && c.parse::<u32>().is_ok()) && (f == "NA()" || f.starts_with('#') && !f.contains(['(', ' ', '*', ','])));
+            let rest = |v: Vec<String>| v.into_iter().filter(|s| !only_error(s)).collect::<Vec<_>>();
+            same(&what, &rest(before), &rest(after));
         } else {
             same(&what, &before, &after);
         }
