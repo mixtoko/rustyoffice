@@ -334,7 +334,7 @@ impl L<'_, '_> {
             // Our own files said it so before.
             self.doc.grid_in_tables |= setting(super::model::GRID_IN_TABLES) == Some(1);
             self.doc.no_shrink = setting("compatibilityMode").is_none_or(|m| m < 15) || setting("shrinkJustifiedSpaces") == Some(0);
-            self.doc.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(r.0)? != 0))).collect();
+            self.doc.rules = super::model::RULES.iter().map(|r| r.0).chain([super::model::NO_PRINTER]).filter_map(|k| Some((k, setting(k)? != 0))).collect();
             self.doc.endnotes_apart = setting("endnotesApart") == Some(1);
             super::references::docx_note_numbers(&s, &mut self.doc);
             self.merge_source(&s);

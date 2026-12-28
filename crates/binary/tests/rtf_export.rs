@@ -225,3 +225,12 @@ fn endnotes_stay_after_the_text() {
         assert!(b.part("endnotes").contains("said"));
     }
 }
+
+/// An A1 is larger than the largest page of Word.
+#[test]
+fn a_poster_keeps_its_size() {
+    let r = binary::rtf::to_docx(br"{\rtf1\ansi\paperw33680\paperh47690 a\par}").unwrap();
+    let mut q = ooxml::Package::from_bytes(r.bytes).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+    assert!(x.contains("<w:pgSz w:w=\"33680\" w:h=\"47690\""), "{x}");
+}

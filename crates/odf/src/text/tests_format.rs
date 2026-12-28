@@ -1,5 +1,5 @@
 //! Format of letters and lists through ODT.
-use super::tests::well_formed;
+use super::tests::{odt, well_formed};
 use super::*;
 use document::edit::{CharFormat, Editor, TextPos};
 use document::Underline;
@@ -231,4 +231,26 @@ fn frames_with_the_style_of_all_and_colored_rows() {
     }
     assert_eq!(cells, [Some(0xDDDDFF), Some(0xFF0000), None, None]);
     assert_eq!(boxes, [(true, Some(0xEEEEEE)), (false, None)]);
+}
+
+/// The lines of a text saved here end in LibreOffice where they did: not measured for the printer,
+/// unless the text asked for it.
+#[test]
+fn letters_are_not_measured_for_the_printer() {
+    let of = |b: &[u8]| {
+        let s = String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part("settings.xml").unwrap().to_vec()).unwrap();
+        assert_eq!(s.matches("PrinterIndependentLayout").count(), 1, "{s}");
+        s.split("\"PrinterIndependentLayout\" config:type=\"string\">").nth(1).unwrap().split('<').next().unwrap().to_string()
+    };
+    let text = odt("", "", "<text:p>a</text:p>", "");
+    for (said, wanted) in [(None, "high-resolution"), (Some("high-resolution"), "high-resolution"), (Some("disabled"), "disabled")] {
+        let mut q = ooxml::Package::from_bytes(text.clone()).unwrap();
+        let said = said.map(|s| format!("<config:config-item config:name=\"PrinterIndependentLayout\" config:type=\"string\">{s}</config:config-item>")).unwrap_or_default();
+        q.set("settings.xml", format!("<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"TabOverflow\" config:type=\"boolean\">true</config:config-item>{said}</config:config-item-set></office:settings></office:document-settings>").into_bytes());
+        let mut b = q.write().unwrap();
+        for _ in 0..2 {
+            b = from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes;
+            assert_eq!(of(&b), wanted);
+        }
+    }
 }

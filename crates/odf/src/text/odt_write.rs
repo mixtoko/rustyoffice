@@ -244,13 +244,15 @@ fn settings(d: &Doc, marks: bool) -> String {
         put("EmbedFonts", true);
     }
     if !d.rules.is_empty() {
-        d.rules.iter().for_each(|(k, v)| put(k, *v || marks && *k == super::marks::RULE));
+        d.rules.iter().filter(|r| r.0 != super::model::NO_PRINTER).for_each(|(k, v)| put(k, *v || marks && *k == super::marks::RULE));
         if marks && !d.rules.iter().any(|r| r.0 == super::marks::RULE) {
             put(super::marks::RULE, true);
         }
     } else {
         super::model::RULES.iter().for_each(|r| put(r.0, if r.0 == "ContinuousEndnotes" && d.endnotes_apart { false } else if d.add_spacing { r.2 || marks && r.0 == super::marks::RULE } else { r.1 }));
     }
+    let printer = d.rules.contains(&(super::model::NO_PRINTER, false));
+    let _ = write!(o, "<config:config-item config:name=\"{}\" config:type=\"string\">{}</config:config-item>", super::model::NO_PRINTER, if printer { "disabled" } else { "high-resolution" });
     o
 }
 

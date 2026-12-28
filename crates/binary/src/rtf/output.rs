@@ -383,7 +383,8 @@ impl Reader<'_> {
                 let _ = write!(o, "<w:{tag}Reference w:type=\"{kind}\" r:id=\"{id}\"/>");
             }
         }
-        let page = |v: i32| v.clamp(144, 31_680);
+        // Word stops at 22 inches. The posters of LibreOffice, from A2 on, do not.
+        let page = |v: i32| v.clamp(144, 100_000);
         let margin = |v: i32| v.clamp(-31_680, 31_680);
         let _ = write!(o, "<w:type w:val=\"{}\"/><w:pgSz w:w=\"{}\" w:h=\"{}\"{}/>", s.start, page(s.width), page(s.height), if s.landscape { " w:orient=\"landscape\"" } else { "" });
         let _ = write!(

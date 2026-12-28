@@ -160,6 +160,9 @@ fn compatibility(d: &mut Doc, settings: &[u8]) {
     if !d.rules.is_empty() && d.rules.iter().all(|r| r.0 != "MsWordCompGridMetrics") {
         d.rules.push(("MsWordCompGridMetrics", !d.add_spacing));
     }
+    if !d.rules.is_empty() && item(settings, super::model::NO_PRINTER).is_some_and(|v| v.trim() == "disabled") {
+        d.rules.push((super::model::NO_PRINTER, false));
+    }
     d.grid_in_tables = setting(settings, super::model::GRID_IN_TABLES).unwrap_or(true);
     d.no_expand_break = setting(settings, "DoNotJustifyLinesWithManualBreak").unwrap_or(false);
     // Not said: as in LibreOffice's own texts, unless it is one from Word.
