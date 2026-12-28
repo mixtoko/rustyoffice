@@ -299,7 +299,9 @@ impl Typist {
 #[track_caller]
 fn same(what: &str, before: &[String], after: &[String]) {
     if let Some((i, (a, b))) = before.iter().zip(after).enumerate().find(|(_, (a, b))| a != b) {
-        panic!("{what}: line {i} was {a:?} and is {b:?}");
+        // With what is around it, to find it in the document.
+        let near = |v: &[String]| v[i.saturating_sub(12)..v.len().min(i + 12)].join(" / ");
+        panic!("{what}: line {i} was {a:?} and is {b:?}\nwas: {}\nis:  {}", near(before), near(after));
     }
     if before.len() != after.len() {
         panic!("{what}: there were {} lines and there are {}", before.len(), after.len());
@@ -418,6 +420,8 @@ impl Desk {
                 }
             }
             Some(WindowCommand::Paste) => self.app.paste_from(&mut self.clipboard),
+            // Nobody gives a name.
+            Some(WindowCommand::SaveAs { .. }) => self.app.wants_pdf = false,
             _ => {}
         }
     }

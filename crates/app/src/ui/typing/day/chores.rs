@@ -60,7 +60,7 @@ impl Typist {
         others.sort_unstable();
         let mut d = self.open(&main);
         d.app.start_recovery_with(crate::recovery::Store::new(dir.join("recovery")));
-        let mut y = Day { d, px: vec![], r: Dice(0x9E37_79B9_7F4A_7C15.into()), dir: dir.into(), main, others, pictures: vec![], menu: vec![], n: 0, did: String::new(), large: true };
+        let mut y = Day { d, px: vec![], r: Dice(0x9E37_79B9_7F4A_7C15.into()), dir: dir.into(), main, others, pictures: vec![], menu: vec![], n: 0, did: String::new(), doing: "", large: true };
         y.quiet();
         y.look(w);
         for n in 1..=c.times {

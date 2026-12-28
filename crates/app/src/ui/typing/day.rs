@@ -84,10 +84,20 @@ struct Day {
     n: usize,
     /// What the last step did, to tell it if it fails.
     did: String,
+    /// And which one it was.
+    doing: &'static str,
     /// The document was given: it is not cut down to a size.
     large: bool,
 }
 type Do = fn(&mut Day);
+/// If something goes wrong, what was being done.
+impl Drop for Day {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            eprintln!("in step {}, {}: {}", self.n, self.doing, self.did);
+        }
+    }
+}
 
 const COMMON: &[(usize, &str, Do)] = &[
     (30, "type", Day::sentence),
@@ -149,7 +159,7 @@ impl Typist {
         let mut d = self.open(&main);
         d.app.start_recovery_with(crate::recovery::Store::new(dir.join("recovery")));
         let menu = menus::every(d.app.menus_kind()).into_iter().filter(|(_, a)| !NOT_CHOSEN.iter().any(|x| format!("{a:?})").contains(x))).collect();
-        let mut y = Day { d, px: vec![], r: Dice((p.seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1).into()), dir: dir.into(), main, others, pictures, menu, n: 0, did: String::new(), large: p.file.is_some() };
+        let mut y = Day { d, px: vec![], r: Dice((p.seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1).into()), dir: dir.into(), main, others, pictures, menu, n: 0, did: String::new(), doing: "", large: p.file.is_some() };
         let own = match kind {
             "docx" => TEXT,
             "xlsx" | "csv" => CELLS_DO,
@@ -180,6 +190,7 @@ impl Typist {
             let mut k = y.r.below(total);
             let (_, name, f) = *all.iter().find(|x| if k < x.0 { true } else { k -= x.0; false }).unwrap_or(&all[0]);
             y.did.clear();
+            y.doing = name;
             w.begin();
             f(&mut y);
             y.paint();
@@ -728,7 +739,12 @@ impl Day {
         self.save();
         self.quiet();
         assert!(!self.d.app.tabs[0].is_modified(), "step {}: it is not saved: {:?}", self.n, self.d.app.tabs[0].note);
-        let before = self.all_said();
+        let mut before = self.all_said();
+        // Of a book, a CSV keeps the sheet in view; the program says so before saving.
+        if let (true, Some(v)) = (self.is_text_file(), self.d.app.sheet_view()) {
+            before = before.split_off(v.idx * CELLS.0 as usize);
+            before.truncate(CELLS.0 as usize);
+        }
         self.close_this();
         self.d.app.open(self.main.clone());
         self.d.app.accept_csv();
