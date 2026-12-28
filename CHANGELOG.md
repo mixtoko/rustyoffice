@@ -7,6 +7,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - RustyCalc: a function that does not exist and is given a range, `=IFERROR(SUMM(A1:A2),7)`, gives the same in every workbook. In one without names or filters the whole formula was `#NAME?`, and it could be something else when the file was opened again. What such a function is given is no longer looked at: `=SUMM(1/0)` is `#NAME?`.
 - RustyCalc: `=SUM(A:A 3:3)`, what a column and a row share, can be typed in that order too, and is worked out in the files that have it.
+- OpenDocument: a small file with a chart that says to repeat its rows, in a hundred series, takes less than half the memory.
 
 ### Added
 - Whoever opens documents without going through the launcher sees a small sign in the status bar when there is a new version. It never appears while you write nor in a slide show.
