@@ -3,7 +3,7 @@
 //! look, each one goes as a file that says which one it is; in the package that comes out, the file
 //! goes away and its place names the address again.
 use crate::allowance;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read, Write};
 use std::sync::LazyLock;
 
@@ -13,6 +13,12 @@ const MAX_LENGTH: usize = 4096;
 /// After the address of a picture that should be inside of the package and is not.
 const MISSING: &str = ooxml::outside::MISSING;
 
+/// Said of the background of the header of a sheet.
+const LOGO: &str = "La imagen enlazada de un encabezado o pie de página se pierde al guardar.";
+/// For that background, if it could not be read.
+pub(crate) fn logo() {
+    allowance::say(LOGO);
+}
 /// Said of an object that is in another file.
 const OBJECT: &str = "Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.";
 /// Said of a picture that the document has and also names.
@@ -88,10 +94,12 @@ pub(crate) fn of_odf(href: &str) -> Option<Stand> {
     if !well_said(h) {
         return None;
     }
-    // The package counts as a folder: what is beside it is one step up.
+    // The package counts as a folder: what is beside it is one step up. A flat one is not a folder.
     stand(match h.strip_prefix("../") {
-        Some(f) => f.into(),
+        Some(f) if !allowance::is_flat() => f.into(),
+        Some(_) => h.into(),
         None if h.starts_with(['/', '\\']) || h.contains(':') => h.into(),
+        None if allowance::is_flat() => h.into(),
         None => format!("{h}{MISSING}"),
     })
 }
@@ -157,11 +165,8 @@ pub(crate) fn settle(b: Vec<u8>) -> Result<Vec<u8>, String> {
                 continue;
             }
             new.insert(n.clone(), rels);
-            if let Some(mut x) = text(part)? {
-                for i in ids {
-                    x = x.replace(&format!(" r:embed=\"{i}\""), &format!(" r:link=\"{i}\""));
-                }
-                new.insert(part.into(), x);
+            if let Some(x) = text(part)? {
+                new.insert(part.into(), as_links(&x, &ids));
             }
         }
     }
@@ -184,8 +189,20 @@ pub(crate) fn settle(b: Vec<u8>) -> Result<Vec<u8>, String> {
     }
     Ok(w.finish().map_err(|e| bad(&e))?.into_inner())
 }
+/// A part of OOXML where these relationships are no longer of something inside.
+fn as_links(x: &str, ids: &HashSet<String>) -> String {
+    let mut o = String::with_capacity(x.len());
+    let mut rest = x;
+    while let Some((a, b)) = rest.split_once(" r:embed=\"") {
+        o.push_str(a);
+        o.push_str(if b.split('"').next().is_some_and(|i| ids.contains(i)) { " r:link=\"" } else { " r:embed=\"" });
+        rest = b;
+    }
+    o + rest
+}
 /// Each address of the package, in a part of an ODF.
 fn renamed(x: &str, found: &HashMap<String, &str>, names: &[String]) -> String {
+    let names: HashSet<&str> = names.iter().map(|n| &**n).collect();
     let mut o = String::with_capacity(x.len());
     let mut rest = x;
     const HREF: &str = "xlink:href=\"";
@@ -197,7 +214,7 @@ fn renamed(x: &str, found: &HashMap<String, &str>, names: &[String]) -> String {
             Some(l) => {
                 let mut to = to_odf(l);
                 // One that is not there cannot take the name of another that now is.
-                while names.contains(&to) && !found.contains_key(&to) {
+                while names.contains(&*to) && !found.contains_key(&to) {
                     let (folder, file) = to.rsplit_once('/').unwrap_or(("Pictures", &to));
                     to = format!("{folder}/missing-{file}");
                 }
@@ -221,8 +238,8 @@ fn without_entries(x: &str, found: &HashMap<String, &str>) -> String {
     o + rest
 }
 /// The relationships of a part in `folder`, with the addresses, and which ones have them.
-fn external(x: &str, folder: &str, found: &HashMap<String, &str>) -> (String, Vec<String>) {
-    let (mut o, mut ids) = (String::with_capacity(x.len()), vec![]);
+fn external(x: &str, folder: &str, found: &HashMap<String, &str>) -> (String, HashSet<String>) {
+    let (mut o, mut ids) = (String::with_capacity(x.len()), HashSet::new());
     let mut rest = x;
     while let Some(i) = rest.find("<Relationship ") {
         let end = rest[i..].find('>').map_or(rest.len(), |e| i + e + 1);
@@ -233,7 +250,7 @@ fn external(x: &str, folder: &str, found: &HashMap<String, &str>) -> (String, Ve
         match (to, attr("Id")) {
             (Some((t, l)), Some(id)) => {
                 o.push_str(&r.replacen(&format!(" Target=\"{t}\""), &format!(" Target=\"{}\" TargetMode=\"External\"", ooxml::tree::escape(l)), 1));
-                ids.push(id.to_string());
+                ids.insert(id.to_string());
             }
             _ => o.push_str(r),
         }

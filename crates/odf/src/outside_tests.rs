@@ -134,6 +134,26 @@ fn only_in_a_conversion() {
     let b = crate::text::to_rtf(&crate::text::to_docx(&odt("", "", &format!("<text:p>{}</text:p>", frame(WEB, "")), "")).unwrap().bytes, &mut |_, _| None).unwrap();
     assert_eq!(b.warnings, ["Alguna imagen no se pudo guardar en RTF."]);
 }
+/// A flat one is not a folder, and what is beside it is there.
+#[test]
+fn of_a_flat_one() {
+    let q = odt("", "", &format!("<text:p>{}{}{}</text:p>", frame(WEB, ""), frame("photos/b.png", ""), frame("../c.png", "")), "");
+    let x = part(&q, "content.xml").replace("office:document-content", "office:document");
+    let docx = crate::text::to_docx(x.as_bytes()).unwrap();
+    let to: Vec<String> = external(&docx.bytes, "word/document.xml").into_iter().map(|r| r.0).collect();
+    assert_eq!(to, ["../c.png", "https://example.invalid/a%20b.png?x=1&y=2", "photos/b.png"]);
+}
+/// Many different ones take their time, and no more.
+#[test]
+fn many_addresses() {
+    let t = testdir::CpuTimer::start();
+    let long = "a".repeat(4000);
+    let body: String = (0..20_000).map(|i| format!("<draw:frame text:anchor-type=\"as-char\"><draw:image xlink:href=\"../{long}{i}\"/></draw:frame>")).collect();
+    let c = crate::text::to_docx(&odt("", "", &format!("<text:p>{body}</text:p>"), "")).unwrap();
+    assert!(part(&c.bytes, "word/_rels/document.xml.rels").matches("External").count() > 1000);
+    crate::text::from_docx(&c.bytes).unwrap();
+    assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+}
 /// What cannot be said there is told.
 #[test]
 fn what_is_lost_is_said() {

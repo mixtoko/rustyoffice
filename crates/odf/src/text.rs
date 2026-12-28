@@ -89,7 +89,7 @@ pub(crate) use odt_read::{base64, clip_of, extension};
 
 /// ODT (or its template, or a `.fodt`) to DOCX, in memory.
 pub fn to_docx(odf: &[u8]) -> ConvResult {
-    crate::allowance::whole(|| to_docx_inside(odf))
+    crate::allowance::whole_of(odf, || to_docx_inside(odf))
 }
 fn to_docx_inside(odf: &[u8]) -> ConvResult {
     let doc = odt_read::read(odf)?;
@@ -99,7 +99,7 @@ fn to_docx_inside(odf: &[u8]) -> ConvResult {
 
 /// The same for a DOCX that goes as it is to other programs, inside another file.
 pub(crate) fn to_docx_for_others(odf: &[u8]) -> ConvResult {
-    crate::allowance::whole(|| to_docx_for_others_inside(odf))
+    crate::allowance::whole_of(odf, || to_docx_for_others_inside(odf))
 }
 fn to_docx_for_others_inside(odf: &[u8]) -> ConvResult {
     let doc = odt_read::read(odf)?;

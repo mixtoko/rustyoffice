@@ -59,7 +59,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **Pictures that are linked and not inside the file, from the web or from another file, are no longer lost when an ODT, ODP, ODG or ODS is saved**, nor when it is converted to DOCX, XLSX or PPTX and back. They keep their address, size, place, cut, name and alternative text, also those of a bullet, a background or the filling of a shape, and videos and sounds. A box in their place says where they are, on the page and in the PDF. RustyOffice still never goes to look for them. A picture that is missing from the file keeps its name too.
 - RustyCalc: a linked picture can be copied and cut.
-- Saving says that an object linked to another file loses its link, and that a picture behind a paragraph, a table or a box of an ODT is lost.
+- Saving says that an object linked to another file loses its link, and that the picture behind a paragraph, a table or a box of an ODT, or the linked one of the header of an ODS, is lost.
 - **RustyWriter: a section in columns that takes whole pages, or the whole document, keeps its columns when an ODT is saved.** They were left in one if the page itself had none, as LibreOffice writes them.
 - **RustyWriter: an RTF with a page larger than 55.9 cm, such as an A2 or an A1 poster, keeps its size.** It shrank to that, and was saved so.
 - **RustyWriter: LibreOffice ends the lines of an ODT saved here where it did before**, and so its pages. It measured the letters for the printer, because the file did not say otherwise.

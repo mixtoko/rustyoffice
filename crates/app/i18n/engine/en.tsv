@@ -1462,3 +1462,4 @@ Ese campo no filtra la tabla dinámica	That field does not filter the pivot tabl
 Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Objects linked to another file are left as their picture: saving loses which file they point to.
 OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument does not keep the address of pictures that are also inside the document.
 Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Background pictures of paragraphs, tables and boxes are not shown, and are lost when saving.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	The linked picture of a header or footer is lost when saving.

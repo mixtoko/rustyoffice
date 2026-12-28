@@ -33,9 +33,12 @@ pub fn read<'a>(layouts: impl Iterator<Item = (&'a String, &'a Node)>, q: &mut P
     for (name, d) in layouts {
         let mut one = |k: &str| -> Option<Logo> {
             let b = d.child(k)?.child("header-footer-properties")?.child("background-image")?;
-            let path = b.attr("href").map(|h| h.trim_start_matches("./").to_string()).filter(|h| !h.is_empty() && !h.contains(':'))?;
+            let path = b.attr("href").map(|h| h.trim_start_matches("./").to_string()).filter(|h| !h.is_empty())?;
             if !known.contains_key(&path) && known.len() < MAX {
                 let bytes = q.part(&path).ok();
+                if bytes.is_none() {
+                    crate::outside::logo();
+                }
                 let found = bytes.and_then(|bytes| {
                     let size = seen(&bytes)?;
                     let ok = |v: f64| v > 0. && v <= header_pictures::MAX_SIDE as f64;

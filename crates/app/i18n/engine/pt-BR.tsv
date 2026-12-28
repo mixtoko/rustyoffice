@@ -797,3 +797,4 @@ el recuadro, junto con los de las otras firmas, taparía más de un cuarto de un
 Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Os objetos vinculados a outro arquivo ficam apenas como imagem: ao salvar perde-se para qual arquivo apontam.
 OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	O OpenDocument não guarda o endereço das imagens que também estão dentro do documento.
 Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	As imagens de fundo de parágrafos, tabelas e caixas não são exibidas e são perdidas ao salvar.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	A imagem vinculada de um cabeçalho ou rodapé é perdida ao salvar.

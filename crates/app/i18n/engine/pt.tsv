@@ -1461,3 +1461,4 @@ Ese campo no filtra la tabla dinámica	Esse campo não filtra a tabela dinâmica
 Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Os objetos ligados a outro ficheiro ficam apenas como imagem: ao guardar perde-se para que ficheiro apontam.
 OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	O OpenDocument não guarda o endereço das imagens que também estão dentro do documento.
 Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	As imagens de fundo de parágrafos, tabelas e caixas não são mostradas e perdem-se ao guardar.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	A imagem ligada de um cabeçalho ou rodapé perde-se ao guardar.

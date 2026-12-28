@@ -91,7 +91,7 @@ const MAX_XML: u64 = 256 << 20;
 
 /// ODP (or its template) to PPTX, in memory.
 pub fn to_pptx(odf: &[u8]) -> ConvResult {
-    crate::allowance::whole(|| to_pptx_inside(odf))
+    crate::allowance::whole_of(odf, || to_pptx_inside(odf))
 }
 fn to_pptx_inside(odf: &[u8]) -> ConvResult {
     if is_flat(odf) {
@@ -195,7 +195,7 @@ const MAX_FLAT: usize = 512 << 20;
 const MAX_BINARIES: usize = 256 << 20;
 
 /// Is it XML and not a ZIP? A flat ODF starts with `<` (or the byte order mark and `<`).
-fn is_flat(b: &[u8]) -> bool {
+pub(crate) fn is_flat(b: &[u8]) -> bool {
     let b = b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(b);
     b.iter().find(|c| !c.is_ascii_whitespace()) == Some(&b'<')
 }

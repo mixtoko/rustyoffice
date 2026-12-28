@@ -1441,3 +1441,4 @@ Ese campo no filtra la tabla dinámica	Eremu horrek ez du taula dinamikoa iragaz
 Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Beste fitxategi bati estekatutako objektuak beren irudian geratzen dira: gordetzean galdu egiten da zein fitxategitara zuzentzen duten.
 OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument-ek ez du gordetzen dokumentuaren barruan ere dauden irudien helbidea.
 Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Paragrafoen, taulen eta koadroen atzeko planoko irudiak ez dira ikusten, eta gordetzean galdu egiten dira.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	Goiburuko edo oineko irudi estekatua galdu egiten da gordetzean.
