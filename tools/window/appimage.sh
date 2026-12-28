@@ -50,6 +50,15 @@ stop() {
         wait "$p" 2>/dev/null || true
     done
 }
+# Whether everything started has ended, and not by a fault of its own. A shell says it without failing.
+ends_well() {
+    local p r
+    for p in "${pids[@]}"; do
+        r=0
+        wait "$p" || r=$?
+        case $r in 0 | 143) ;; *) echo "    process $p ended with $r"; return 1 ;; esac
+    done
+}
 # Whatever a case left, so that the next one starts clean.
 clean() {
     local p m
@@ -192,10 +201,11 @@ start() {
     fi
     pids+=($!)
 }
-# The process of a component.
+# The process of a component: not the one that unpacked it, which says the same and waits for it.
 program() {
     local p
     for p in $(ours); do
+        [ "$(readlink "/proc/$p/exe" 2>/dev/null || true)" != "$app" ] || continue
         if [[ "$({ tr '\0' ' ' <"/proc/$p/cmdline"; } 2>/dev/null || true)" == *"--component $1 "* ]]; then
             echo "$p"
             return
@@ -260,6 +270,7 @@ the_end() {
     check "it closes" close "$1"
     check "its window goes away" until_so 10 not is_there "$1"
     check "nothing is left running or mounted" until_so 10 nothing_left
+    check "and it ends well" ends_well
     clean
 }
 only_one() {
@@ -334,6 +345,7 @@ not_saved() {
         check "it is told to end" kill -TERM "$(program rustywriter || echo none)"
         check "its window goes away" until_so 10 not is_there rustywriter
         check "nothing is left running or mounted" until_so 20 nothing_left
+        check "and it ends well" ends_well
         check "the document is as it was" cmp "$run/before.docx" "$docs/first.docx"
         check "there is a copy with what was typed" copied 'never saved'
     else
@@ -357,7 +369,8 @@ sleep 1
 socket=rusty-appimage-test
 outputs=()
 both_outputs() {
-    mapfile -t outputs < <(xdotool search --onlyvisible --name 'Weston Compositor' 2>/dev/null | sort -n)
+    # In the order of its settings, as it says them itself.
+    mapfile -t outputs < <(sed -n 's/.* x11 output .*, window id \([0-9]*\)$/\1/p' "$log")
     [ ${#outputs[@]} -eq 2 ]
 }
 start_weston() {
@@ -372,10 +385,11 @@ name=X2
 mode=800x700
 app-ids=rustycalc
 I
-    timeout -k 5 1700 weston --backend=x11 --renderer=pixman --shell=kiosk --config="$run/weston.ini" --socket="$socket" --idle-time=0 >&3 2>&3 3>&- &
+    timeout -k 5 1700 weston --backend=x11 --renderer=pixman --shell=kiosk --config="$run/weston.ini" --socket="$socket" --output-count=2 --idle-time=0 >&3 2>&3 3>&- &
     weston=$!
     if ! until_so 20 test -S "$XDG_RUNTIME_DIR/$socket" || ! until_so 20 both_outputs; then
-        echo "weston did not start, or not with its two outputs" >&2
+        echo "weston did not start, or not with its two outputs: ${outputs[*]:-none}" >&2
+        ls -la "$XDG_RUNTIME_DIR" >&2
         cat "$log" >&2
         exit 1
     fi
