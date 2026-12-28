@@ -409,7 +409,8 @@ fn jobs(b: &mut Bench, file: PathBuf) -> Vec<Job> {
     let charts = b.app.charts_of(&all, &mut MOST_READ.clone());
     let target = all[0].1.target.clone();
     // As the application gives it: on a Mac the folder of what is temporary is behind a link.
-    let file = file.parent().unwrap().canonicalize().unwrap().join(file.file_name().unwrap());
+    // On Windows the real path begins with `\\?\`, which the application never gives.
+    let file = if cfg!(windows) { file } else { file.parent().unwrap().canonicalize().unwrap().join(file.file_name().unwrap()) };
     vec![Job { target, file, new: None, charts: all.into_iter().zip(charts).map(|((at, l), g)| (at, l.part, g.unwrap())).collect() }]
 }
 #[test]
