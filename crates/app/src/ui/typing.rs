@@ -749,7 +749,6 @@ mod tests {
             run(s);
         }
     }
-    /// Each kind of array, with something that does not exist, over cells with something and with room or without it.
     /// Rows put through an array whose first cell has an error.
     #[test]
     fn rows_through_an_array_with_an_error() {
@@ -772,6 +771,7 @@ mod tests {
         d.paint(&mut px);
         assert_eq!(seen(&mut d), was + 1);
     }
+    /// Each kind of array, with something that does not exist, over cells with something and with room or without it.
     #[test]
     fn arrays_with_what_does_not_exist() {
         for ext in ["xlsx", "ods"] {

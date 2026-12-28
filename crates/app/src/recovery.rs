@@ -579,7 +579,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
-    /// Two start at once and are offered the same copy: one has it, and whatever the other does nothing is lost.
     /// The copy there was stays if another one cannot be made.
     #[test]
     fn a_copy_that_fails_leaves_the_one_before() {
@@ -593,6 +592,7 @@ mod tests {
         let v = Store::new(d).orphans();
         assert_eq!(Store::read(&v[0]).unwrap(), b"good");
     }
+    /// Two start at once and are offered the same copy: one has it, and whatever the other does nothing is lost.
     #[test]
     fn only_one_has_it() {
         for discards in [false, true] {

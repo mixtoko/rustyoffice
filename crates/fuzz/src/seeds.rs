@@ -2132,6 +2132,21 @@ fn broken_signatures(odt: &[u8]) -> Vec<Vec<u8>> {
 mod tests {
     use super::*;
 
+    /// A picture whose address names nothing goes on as it was: nobody has lost it.
+    #[test]
+    fn a_picture_without_a_name() {
+        let o = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";
+        for name in ["Pictures/", "Pictures/a.png", "Pictures//a.png"] {
+            let odt = z(&[
+                ("mimetype", "application/vnd.oasis.opendocument.text".into()),
+                ("content.xml", format!("{X}<office:document-content {o} office:version=\"1.3\"><office:body><office:text><text:p><draw:frame text:anchor-type=\"as-char\" svg:width=\"3cm\" svg:height=\"2cm\"><draw:image xlink:href=\"{name}\"/></draw:frame></text:p></office:text></office:body></office:document-content>")),
+            ]);
+            assert!(crate::targets::Runner::default().run(crate::targets::Target::from_name("odf").unwrap(), &odt), "{name}");
+            let again = odf::text::from_docx(&odf::text::to_docx(&odt).unwrap().bytes).unwrap().bytes;
+            let content = ooxml::Package::from_bytes(again).unwrap().part("content.xml").unwrap();
+            assert!(String::from_utf8(content).unwrap().contains(&format!("xlink:href=\"{name}\"")), "{name}");
+        }
+    }
     /// The writers give up quietly on what they cannot do: each seed has what it is for.
     #[test]
     fn seeds_have_what_they_are_for() {

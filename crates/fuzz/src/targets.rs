@@ -569,10 +569,12 @@ fn but_missing(office: &[u8], v: &mut Vec<String>) {
     if v.is_empty() {
         return;
     }
-    let rels: Vec<String> = testdir::package::parts(office).unwrap_or_default().into_iter().filter(|p| p.0.ends_with(".rels")).map(|p| String::from_utf8_lossy(&p.1).into_owned()).collect();
+    let rels = testdir::package::parts(office).unwrap_or_default().into_iter().filter(|p| p.0.ends_with(".rels"));
+    // As the check says them: `Pictures/`, that names nothing, is `Pictures` there.
+    let missing: std::collections::HashSet<String> = rels.filter_map(|p| ooxml::xml::Node::read(&p.1).ok()).flat_map(|n| n.children).filter_map(|r| Some(ooxml::resolve("", r.attr("Target")?.strip_suffix(ooxml::outside::MISSING)?))).collect();
     v.retain(|p| {
         let name = p.split_once(": ").and_then(|p| p.1.strip_suffix(" is not there"));
-        name.is_none_or(|n| !rels.iter().any(|r| r.contains(&format!("\"{}{}\"", ooxml::tree::escape(n), ooxml::outside::MISSING))))
+        name.is_none_or(|n| !missing.contains(n))
     });
 }
 fn sound(b: &[u8]) -> bool {
