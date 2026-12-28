@@ -60,7 +60,10 @@ pub fn join_drop_caps(v: &mut Vec<Block>) {
     let mut i = 0;
     while i + 1 < v.len() {
         let frame = matches!(&v[i], Block::P(p) if p.pp.drop_cap.is_some_and(|d| d.letters == 0));
-        if !frame || !matches!(&v[i + 1], Block::P(_)) {
+        // Followed by the letters of another, this one has no text to go with: together, one
+        // paragraph would be read where there were two.
+        let another = matches!((&v[i], &v[i + 1]), (Block::P(f), Block::P(p)) if p.pp.drop_cap.is_some_and(|d| d.letters == 0) && !f.text().is_empty());
+        if !frame || another || !matches!(&v[i + 1], Block::P(_)) {
             if let Block::P(p) = &mut v[i] {
                 p.pp.drop_cap = p.pp.drop_cap.filter(|d| d.letters > 0);
             }

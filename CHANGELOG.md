@@ -58,6 +58,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- RustyWriter: in ODT and RTF, the letters of a drop cap followed by another drop cap no longer end up in the same paragraph as the ones after them.
 - **RustyWriter: dragging the line between two table columns that are both very narrow no longer closes the program.** They keep the width they have.
 - RustyWriter: an arrow key does not close the program if the text has changed and its cursor was left inside an accented letter.
 - **RustyWriter: the numbers of a list no longer jump because the header has items of the same list**, after a section break and when saving as ODT: the header counts by itself.
