@@ -40,6 +40,8 @@ enum FieldKind {
 }
 struct Field {
     instr: String,
+    /// Its mark says that it does not change.
+    locked: bool,
     /// Already past the separator: what follows is the result.
     result: bool,
     kind: FieldKind,
@@ -501,7 +503,7 @@ impl DocReader<'_> {
                 FieldKind::Pages => self.put(&mut chunks, &c, RunContent::PageCount, 0, false),
                 FieldKind::Live => {
                     if let Some(k) = k {
-                        self.put(&mut chunks, &c, live_field(&k.instr, k.cache), 0, false)
+                        self.put(&mut chunks, &c, live_field(&k.instr, k.locked, k.cache), 0, false)
                     }
                 }
                 FieldKind::Other => {}
@@ -594,7 +596,7 @@ impl DocReader<'_> {
                             c.change = x.child("del").map(|m| Arc::new(revision(m, RevisionKind::Deleted)));
                             let what = match t {
                                 FieldKind::Page => RunContent::PageNum,
-                                FieldKind::Live => live_field(&i, x.children.iter().flat_map(|m| m.all_items("r")).flat_map(|r| r.all_items("delText")).map(|t| t.text.as_str()).collect()),
+                                FieldKind::Live => live_field(&i, crate::fields::locked(x.attr("fldLock")), x.children.iter().flat_map(|m| m.all_items("r")).flat_map(|r| r.all_items("delText")).map(|t| t.text.as_str()).collect()),
                                 _ => RunContent::PageCount,
                             };
                             self.put(v, &c.into(), RunContent::Gone(what.into()), 0, false);
@@ -611,7 +613,7 @@ impl DocReader<'_> {
                             let said = new.filter(|_| x.all_items("r").next().is_none()).unwrap_or(x);
                             let k = match t {
                                 FieldKind::Page => RunContent::PageNum,
-                                FieldKind::Live => live_field(&i, said.all_items("r").flat_map(|r| r.all_items("t")).map(|t| t.text.as_str()).collect()),
+                                FieldKind::Live => live_field(&i, crate::fields::locked(x.attr("fldLock")), said.all_items("r").flat_map(|r| r.all_items("t")).map(|t| t.text.as_str()).collect()),
                                 _ => RunContent::PageCount,
                             };
                             let id = said.all_items("r").flat_map(|r| &r.children).find(|t| t.is("t")).map_or(0, |t| t.id);
@@ -680,7 +682,7 @@ impl DocReader<'_> {
                 }
                 "fldChar" => match x.attr("fldCharType") {
                     Some("begin") if self.fields.len() < 100 => {
-                        self.fields.push(Field { instr: String::new(), result: false, kind: FieldKind::Other, link: None, control: x.child("ffData").and_then(control), form: if x.child("ffData").is_some() { x.id } else { 0 }, cache: String::new() })
+                        self.fields.push(Field { instr: String::new(), locked: crate::fields::locked(x.attr("fldLock")), result: false, kind: FieldKind::Other, link: None, control: x.child("ffData").and_then(control), form: if x.child("ffData").is_some() { x.id } else { 0 }, cache: String::new() })
                     }
                     Some("separate") => {
                         if let Some(k) = self.fields.last_mut() {
@@ -698,7 +700,7 @@ impl DocReader<'_> {
                                     let what = match k_of {
                                         FieldKind::Page => RunContent::PageNum,
                                         FieldKind::Pages => RunContent::PageCount,
-                                        FieldKind::Live => live_field(&k.instr, k.cache),
+                                        FieldKind::Live => live_field(&k.instr, k.locked, k.cache),
                                         FieldKind::Other => continue,
                                     };
                                     if inside {
@@ -708,7 +710,7 @@ impl DocReader<'_> {
                                 // Its end stands for all of it (`shown_field`).
                                 FieldKind::Page if inside => self.put(v, c, RunContent::PageNum, x.id, false),
                                 FieldKind::Pages if inside => self.put(v, c, RunContent::PageCount, x.id, false),
-                                FieldKind::Live if inside => self.put(v, c, live_field(&k.instr, k.cache), x.id, false),
+                                FieldKind::Live if inside => self.put(v, c, live_field(&k.instr, k.locked, k.cache), x.id, false),
                                 FieldKind::Other if inside => {
                                     if let Some(t) = k.control {
                                         let outer = std::mem::replace(&mut self.form, k.form);
@@ -1900,8 +1902,9 @@ fn field_kind(i: &str) -> FieldKind {
     }
 }
 /// A field that shows its value of now, with the result the file had.
-fn live_field(instr: &str, cache: String) -> RunContent {
+fn live_field(instr: &str, locked: bool, cache: String) -> RunContent {
     match crate::fields::parse(instr) {
+        Some(_) if locked && !cache.trim().is_empty() => RunContent::Field(Arc::new(crate::fields::Field { kind: crate::fields::LiveField::Locked, cached: cache, case: None })),
         Some(kind) => RunContent::Field(Arc::new(crate::fields::Field { kind, cached: cache, case: crate::fields::case_of(instr) })),
         None => RunContent::Text(cache),
     }

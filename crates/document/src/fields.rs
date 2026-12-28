@@ -26,6 +26,8 @@ pub enum LiveField {
     PageAt { after: i64, format: Option<&'static str> },
     /// How many pages there are, in a format of its own.
     PageTotal(&'static str),
+    /// One that is locked (`fldLock`), such as the date of a letter: it says what it said.
+    Locked,
 }
 impl LiveField {
     /// The one of an OpenDocument field (`odf`, `odf_fields`).
@@ -170,6 +172,11 @@ impl FieldData {
     }
 }
 
+/// Whether the mark a field begins with, or the field, says that it does not change.
+pub fn locked(value: Option<&str>) -> bool {
+    value.is_some_and(|l| !matches!(l, "0" | "false" | "off"))
+}
+
 /// The live field of an instruction (`DATE \@ "dd/MM/yyyy"`), if it is one.
 pub fn parse(instr: &str) -> Option<LiveField> {
     let t = instr.trim();
@@ -254,7 +261,7 @@ impl Field {
                 Some(p) => p.rsplit(['/', '\\']).next().unwrap_or(p).to_string(),
                 None => self.cached.clone(),
             },
-            LiveField::StyleRef(_) | LiveField::PageAt { .. } | LiveField::PageTotal(_) => return self.cached.clone(),
+            LiveField::StyleRef(_) | LiveField::PageAt { .. } | LiveField::PageTotal(_) | LiveField::Locked => return self.cached.clone(),
             LiveField::Property(n) => d.property(n, &self.cached, language).unwrap_or_else(|| self.cached.clone()),
             LiveField::Variable { name, formatted } => match custom::find(&d.custom.variables, name) {
                 // Written in its format, which changing the value takes away.

@@ -146,6 +146,8 @@ struct Pointed {
     p: u32,
     text: String,
     paragraphs: usize,
+    /// Where it is itself, which may be a paragraph of a box in `p`.
+    own: u32,
     /// The note whose reference is inside.
     note: Option<(bool, String)>,
 }
@@ -154,12 +156,13 @@ impl Pointed {
         self.note.is_none() && self.text.trim().is_empty()
     }
 }
-/// Each element inside of one, and whether it is struck out.
-fn not_struck(e: &Elem, struck: bool, f: &mut impl FnMut(&Elem, bool)) {
+/// Each element inside of one, the paragraph it is in and whether it is struck out.
+fn not_struck(e: &Elem, p: u32, struck: bool, f: &mut impl FnMut(&Elem, u32, bool)) {
+    let p = if e.is("p") { e.id } else { p };
     for x in e.elems() {
         let struck = struck || resolve::deletes(x);
-        f(x, struck);
-        not_struck(x, struck, f);
+        f(x, p, struck);
+        not_struck(x, p, struck, f);
     }
 }
 
@@ -350,7 +353,7 @@ impl Editor {
                 }
             }
             open.retain(|(_, n)| m.get(n).is_some_and(|z| z.paragraphs < MAX_SPAN));
-            not_struck(x, false, &mut |y, struck| match y.local() {
+            not_struck(x, x.id, false, &mut |y, own, struck| match y.local() {
                 "bookmarkStart" => {
                     let n = y.attr("name").unwrap_or_default().to_lowercase();
                     let other = anchors::moved_name(&n).filter(|k| wanted.contains(k.1));
@@ -361,7 +364,7 @@ impl Editor {
                                 *last = (k, n.clone());
                             }
                         }
-                        m.insert(n.clone(), Pointed { p: x.id, ..Default::default() });
+                        m.insert(n.clone(), Pointed { p: x.id, own, ..Default::default() });
                         open.push((y.attr("id").unwrap_or_default(), n));
                     }
                 }
@@ -557,7 +560,7 @@ impl Editor {
             });
         }
         let mut known = self.pointed(&wanted);
-        known.retain(|_, z| to.contains(&z.p));
+        known.retain(|_, z| to.contains(&z.p) || to.contains(&z.own));
         if known.is_empty() {
             return Ok(());
         }
@@ -576,7 +579,7 @@ impl Editor {
             let i = instruction(&x, &c);
             // Asked also for one that is locked, which stays as it is: it counts for those after it.
             let v = value(self, &i).filter(|v| {
-                if c.begin.and_then(|b| x.find(b)).and_then(|b| b.attr("fldLock")).is_some_and(|l| !matches!(&*l, "0" | "false" | "off")) {
+                if crate::fields::locked(c.begin.and_then(|b| x.find(b)).and_then(|b| b.attr("fldLock")).as_deref()) {
                     return false;
                 }
                 let mut old = String::new();
@@ -644,8 +647,10 @@ impl Editor {
     /// the indexes there are. A single undo step.
     pub fn update_all(&mut self, sel: Selection, page: &dyn Fn(u32) -> Option<usize>) -> R<(Selection, Updated)> {
         self.as_one(|e| {
-            let (s, mut done) = e.update_references(sel, page)?;
-            let mut s = s;
+            // First what others may repeat: a heading, or a text with a bookmark.
+            let (s, n) = e.update_data_fields(sel)?;
+            let (mut s, mut done) = e.update_references(s, page)?;
+            done.fields += n;
             let (z, n) = e.update_citations(s)?;
             s = e.valid(z);
             done.fields += n;
