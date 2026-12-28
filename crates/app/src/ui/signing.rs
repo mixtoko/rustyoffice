@@ -756,10 +756,15 @@ impl App {
         if pdf && confirmed != Some(p.id) {
             // What other readers show and is not drawn here: looked for in the background.
             let (em, id, path, key) = (self.sender.clone(), p.id, p.path.clone(), p.password.clone());
+            let left_out = p.warnings.iter().any(|w| w == pdf_import::TOO_MUCH);
             std::thread::spawn(move || {
                 let found = std::panic::catch_unwind(|| {
                     let (b, key) = (std::fs::read(&path).ok()?, key.as_ref().map(|k| k.password.as_str()));
-                    let unseen = signatures::pades::unseen(&b, key, signatures::date::now()).ok()?;
+                    let mut unseen = signatures::pades::unseen(&b, key, signatures::date::now()).ok()?;
+                    let not_read = pdf_import::signed::Unseen::NotRead;
+                    if !unseen.contains(&not_read) && (left_out || pdf_import::Document::open(b.clone(), key).ok()?.page_count() > crate::pdf_open::MAX_PAGES) {
+                        unseen.insert(0, not_read);
+                    }
                     Some((unseen, pdf_import::signed::empty(&b, key).ok()?))
                 });
                 let found = found.unwrap_or_default();
@@ -783,6 +788,7 @@ impl App {
         let mut lines: Vec<&'static str> = found
             .iter()
             .map(|u| match u {
+                Unseen::NotRead => "Páginas u otras partes que no se han leído aquí",
                 Unseen::Annotations => "Anotaciones que otros programas dibujan sobre las páginas",
                 Unseen::Layers => "Capas que otros programas pueden mostrar u ocultar",
                 Unseen::Xfa => "Un formulario XFA, que algunos programas muestran en lugar de las páginas",
@@ -1421,18 +1427,7 @@ mod tests {
         assert_eq!(verify_pdf(&p).worst(), Some(Status::Valid));
     }
 
-    #[test]
-    fn what_other_readers_show_is_told_before_signing_a_pdf() {
-        let d = testdir::TempDir::new("pdf-anotado");
-        let p = d.path().join("anotado.pdf");
-        let objs = [
-            "<</Type/Catalog/Pages 2 0 R>>",
-            "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>",
-            "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Annots[5 0 R]>>",
-            "<</Length 10>>\nstream\n0 0 m 9 9 l\nendstream",
-            "<</Type/Annot/Subtype/Stamp/Rect[300 600 500 650]/AP<</N 6 0 R>>>>",
-            "<</Type/XObject/Subtype/Form/BBox[0 0 200 50]/Length 0>>\nstream\n\nendstream",
-        ];
+    fn pdf_of(objs: &[&str]) -> Vec<u8> {
         let mut b = b"%PDF-1.7\n".to_vec();
         let mut offs = vec![];
         for (i, o) in objs.iter().enumerate() {
@@ -1445,7 +1440,38 @@ mod tests {
             b.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
         }
         b.extend_from_slice(format!("trailer\n<</Size {}/Root 1 0 R>>\nstartxref\n{x}\n%%EOF\n", objs.len() + 1).as_bytes());
-        std::fs::write(&p, b).unwrap();
+        b
+    }
+    /// A page put behind more entries than are read is not shown here, and others do show it.
+    #[test]
+    fn pages_that_are_not_read_are_told_before_signing() {
+        let d = testdir::TempDir::new("pdf-escondida");
+        let p = d.path().join("contrato.pdf");
+        let page = "<</Type/Page/Parent 2 0 R/Contents 4 0 R>>";
+        let pages = format!("<</Type/Pages/Kids[3 0 R {} 5 0 R]/Count 2/MediaBox[0 0 612 792]>>", "null ".repeat(20_000));
+        std::fs::write(&p, pdf_of(&["<</Type/Catalog/Pages 2 0 R>>", &pages, page, "<</Length 10>>\nstream\n0 0 m 9 9 l\nendstream", page])).unwrap();
+        let mut b = Bench::new();
+        open(&mut b, &p);
+        // Reading it already says so, and signing it says it again.
+        assert!(b.app.tabs[0].warnings.iter().any(|w| w == pdf_import::TOO_MUCH), "{:?}", b.app.tabs[0].warnings);
+        assert!(b.app.make(Action::Signing(Op::Sign)).is_none());
+        b.wait_for(|e| matches!(e, Event::Signatures(_, Message::Inspected(Some((f, _)))) if f == &[pdf_import::signed::Unseen::NotRead]));
+        assert!(b.app.dialog.is_some(), "{:?}", b.app.tabs[0].note);
+    }
+
+    #[test]
+    fn what_other_readers_show_is_told_before_signing_a_pdf() {
+        let d = testdir::TempDir::new("pdf-anotado");
+        let p = d.path().join("anotado.pdf");
+        let objs = [
+            "<</Type/Catalog/Pages 2 0 R>>",
+            "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>",
+            "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Annots[5 0 R]>>",
+            "<</Length 10>>\nstream\n0 0 m 9 9 l\nendstream",
+            "<</Type/Annot/Subtype/Stamp/Rect[300 600 500 650]/AP<</N 6 0 R>>>>",
+            "<</Type/XObject/Subtype/Form/BBox[0 0 200 50]/Length 0>>\nstream\n\nendstream",
+        ];
+        std::fs::write(&p, pdf_of(&objs)).unwrap();
         let mut bench = Bench::new();
         open(&mut bench, &p);
         assert!(bench.app.make(Action::Signing(Op::Sign)).is_none());

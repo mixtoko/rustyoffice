@@ -3381,6 +3381,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	Pasahitza ez da gord
 Para firmarlo tal como está: Firmar PDF existente…	Dagoen bezala sinatzeko: Sinatu lehendik dagoen PDFa…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Jatorrizko PDF fitxategiaren sinadurak dira: hemen aldatzen dena marrazki gisa gordetzen da, sinadurarik gabe.
 Acciones o JavaScript que se ejecutan al abrirlo	Irekitzean exekutatzen diren ekintzak edo JavaScript kodea
+Páginas u otras partes que no se han leído aquí	Hemen irakurri ez diren orriak edo beste zati batzuk
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Ezkutuko objektuak, fitxategiaren aurkibidea hondatuko balitz beste programa batzuek erakutsiko lituzketenak
 Anotaciones que otros programas dibujan sobre las páginas	Beste programa batzuek orrien gainean marrazten dituzten oharpenak
 Antes de firmar el PDF	PDFa sinatu aurretik

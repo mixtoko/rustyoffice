@@ -3444,6 +3444,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	The password is not 
 Para firmarlo tal como está: Firmar PDF existente…	To sign it as it is: Sign Existing PDF…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	These are the signatures of the original PDF file: whatever is changed here is saved as a drawing, without them.
 Acciones o JavaScript que se ejecutan al abrirlo	Actions or JavaScript run when it opens
+Páginas u otras partes que no se han leído aquí	Pages or other parts that were not read here
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Hidden objects, which other programs would show if the index of the file were damaged
 Anotaciones que otros programas dibujan sobre las páginas	Annotations other programs draw over the pages
 Antes de firmar el PDF	Before Signing the PDF

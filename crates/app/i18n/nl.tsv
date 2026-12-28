@@ -3381,6 +3381,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	Het wachtwoord wordt
 Para firmarlo tal como está: Firmar PDF existente…	Om te ondertekenen zoals het is: Bestaande PDF ondertekenen…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Dit zijn de handtekeningen van het oorspronkelijke PDF-bestand: wat u hier wijzigt, wordt als tekening opgeslagen, zonder handtekeningen.
 Acciones o JavaScript que se ejecutan al abrirlo	Acties of JavaScript die bij het openen worden uitgevoerd
+Páginas u otras partes que no se han leído aquí	Pagina's of andere delen die hier niet zijn gelezen
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Verborgen objecten, die andere programma's zouden tonen als de index van het bestand beschadigd raakt
 Anotaciones que otros programas dibujan sobre las páginas	Aantekeningen die andere programma's over de pagina's tekenen
 Antes de firmar el PDF	Voordat u de PDF ondertekent

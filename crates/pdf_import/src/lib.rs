@@ -39,6 +39,8 @@ pub use file::MAX_FILE;
 
 /// Most pages read.
 const MAX_PAGES: usize = 20_000;
+/// Streams that the content of a page is made of.
+const MAX_CONTENTS: usize = 10_000;
 /// Bytes of the content of a page that are the same stream once more.
 const MAX_AGAIN: usize = 16 << 20;
 /// Longest side of a page of a drawing, in points (56 inches, what the slide engine takes).
@@ -188,7 +190,9 @@ impl Document {
                 let at = if let Obj::Ref(n, g) = node { Some((n, g)) } else { None };
                 pages.push(PageRef { at, resources: res, contents: d.get(b"Contents").cloned(), annots: d.get(b"Annots").cloned(), bbox, rotate: rotate.rem_euclid(360) / 90 * 90 });
             } else if let Some(k) = kids.as_ref().and_then(|k| k.as_array()) {
-                for kid in k.iter().rev().take(MAX_PAGES) {
+                // Of those that do not fit, the last ones are left out, as when there are too many pages.
+                cut |= k.len() > MAX_PAGES;
+                for kid in k.iter().take(MAX_PAGES).rev() {
                     stack.push((kid.clone(), (res.clone(), media, crop, rotate), depth + 1));
                 }
             }
@@ -241,7 +245,10 @@ impl Document {
         } else {
             let mut seen = std::collections::HashSet::new();
             let mut again = 0;
-            for c in contents.iter().take(10_000) {
+            if contents.len() > MAX_CONTENTS {
+                it.warnings.push("too much work");
+            }
+            for c in contents.iter().take(MAX_CONTENTS) {
                 if let Some(b) = f.decode_shared(c) {
                     if matches!(c, Obj::Ref(n, _) if !seen.insert(*n)) {
                         again += b.len();
@@ -285,7 +292,8 @@ pub struct Converted {
 const MAX_NODES: usize = 3_000_000;
 /// Most bytes of drawing XML of a whole document (the editor reads it all at once).
 const MAX_XML: usize = 96 << 20;
-const TOO_MUCH: &str = "el PDF es demasiado grande o complejo: se ha dejado fuera una parte";
+/// What `convert` says when it could not read all of it.
+pub const TOO_MUCH: &str = "el PDF es demasiado grande o complejo: se ha dejado fuera una parte";
 
 /// Pages `pages` of the document as an ODG drawing.
 pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) -> Converted {
