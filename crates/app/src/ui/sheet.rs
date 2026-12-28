@@ -1253,10 +1253,11 @@ impl App {
 }
 
 /// The numbers before a place of a column or of a row, up to it: the blank cells between them and the
-/// place are skipped. After a subtotal only what it does not add yet, and right after one, the subtotals.
-fn numbers_before<'a>(to: u32, cell: impl Fn(u32) -> Option<&'a ::spreadsheet::Cell>, subtotal: impl Fn(u32) -> bool) -> Option<Vec<(u32, u32)>> {
+/// place are skipped, at once those after `used`, where the sheet has no more. After a subtotal only what it does
+/// not add yet, and right after one, the subtotals.
+fn numbers_before<'a>(to: u32, used: u32, cell: impl Fn(u32) -> Option<&'a ::spreadsheet::Cell>, subtotal: impl Fn(u32) -> bool) -> Option<Vec<(u32, u32)>> {
     let kind = |k: u32| cell(k).map_or(Kind::Blank, |x| x.kind);
-    let mut e = to;
+    let mut e = to.min(used);
     while e > 0 && kind(e - 1) == Kind::Blank {
         e -= 1;
     }
@@ -1281,12 +1282,12 @@ fn numbers_before<'a>(to: u32, cell: impl Fn(u32) -> Option<&'a ::spreadsheet::C
 }
 /// The numbers over a cell that its total takes.
 fn above(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Option<Vec<Range>> {
-    let v = numbers_before(f, |k| h.cell(k, c), |k| subtotal(h, k, c, false))?;
+    let v = numbers_before(f, h.used.0, |k| h.cell(k, c), |k| subtotal(h, k, c, false))?;
     Some(v.into_iter().map(|(a, b)| Range { f0: a, c0: c, f1: b, c1: c }).collect())
 }
 /// The numbers on the left of a cell that its total takes.
 fn beside(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Option<Vec<Range>> {
-    let v = numbers_before(c, |k| h.cell(f, k), |k| subtotal(h, f, k, true))?;
+    let v = numbers_before(c, h.used.1, |k| h.cell(f, k), |k| subtotal(h, f, k, true))?;
     Some(v.into_iter().map(|(a, b)| Range { f0: f, c0: a, f1: f, c1: b }).collect())
 }
 /// The totals of a selection that is all blank: each row adds what it has on its left, or each column

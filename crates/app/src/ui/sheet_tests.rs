@@ -1033,3 +1033,17 @@ fn a_csv_with_more_sheets_says_which_one_is_saved() {
     b.app.reply(Action::KeepCsv);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "x;b\n1;2\n");
 }
+
+/// A whole row selected at the end of the sheet: the million blank rows over it are not looked at for each column.
+#[test]
+fn a_sum_at_the_end_of_the_sheet_does_not_take_long() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.enter("3");
+    b.enter("4");
+    let t = testdir::CpuTimer::start();
+    b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A1048575:XFC1048575").unwrap());
+    b.app.make(Action::Sum);
+    assert!(t.elapsed().as_secs() < 5);
+    assert_eq!(b.value("A1048575"), "7");
+}
