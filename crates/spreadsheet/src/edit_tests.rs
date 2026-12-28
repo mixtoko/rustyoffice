@@ -1387,3 +1387,18 @@ fn an_error_of_a_file_that_cannot_be_worked_out_stays() {
         assert!(l2.sheets[0].no_value.is_empty());
     }
 }
+
+/// Nobody can type `1:1A1`, but a file that brings it opens, and is saved as it was.
+#[test]
+fn a_file_with_stuck_references_stays_as_it_was() {
+    let mut q = crate::blank::template("Hoja1");
+    let was = r#"<c r="A2"><f>SUM(1:1A1)</f><v>7</v></c><c r="B2"><f>INDEX(A1:B1,1,1)A1</f><v>7</v></c>"#;
+    let s = format!(r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><v>7</v></c></row><row r="2">{was}</row></sheetData></worksheet>"#);
+    q.set("xl/worksheets/sheet1.xml", s.into());
+    let (mut l, mut e) = open(&q.write().unwrap());
+    assert_eq!((ve(&l, 0, "A2"), f(&l, 0, "A2")), ("7".into(), "SUM(1:1A1)".into()));
+    assert!(e.write(&mut l, 0, vec![(3, 0, "=SUM(1:1A1)".into())]).is_err());
+    put(&mut e, &mut l, &[("C5", "=1+1")]);
+    let s = String::from_utf8(Package::from_bytes(e.bytes(&l).unwrap()).unwrap().part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    assert!(s.contains("<f>SUM(1:1A1)</f>") && s.contains("<f>INDEX(A1:B1,1,1)A1</f>"), "{s}");
+}
