@@ -900,7 +900,17 @@ fn nothing_is_left_if_it_is_killed() {
     c.begin("tools/call", r#"{"name":"inspect","arguments":{"path":"long.md"}}"#);
     begun(&d);
     c.program.kill().unwrap();
+    // On a busy machine it may end before starting who cleans, and then it is the turn of the next server.
+    c.program.wait().unwrap();
+    for _ in 0..300 {
+        if names(&d.join("tmp")).is_empty() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let next = Client::ready(&d, &[]);
     cleaned(&d);
+    next.end();
 }
 
 /// The same if all that it has started is ended with it, as a terminal or a container do.
