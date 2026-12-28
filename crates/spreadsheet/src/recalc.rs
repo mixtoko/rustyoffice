@@ -382,6 +382,9 @@ struct Run {
     changed: Vec<(usize, Range)>,
     /// How the results of `changed` were, if they are not wanted one by one in `photos`.
     were: Option<Vec<Were>>,
+    /// Arrays that have other values in the cells they had. Whoever reads them is computed again, but they
+    /// leave no room for the ones that wait for it.
+    same_cells: Vec<(usize, Range)>,
 }
 /// The result of an array on its way to its cells. No values: it cannot be computed.
 struct Laid {
@@ -434,7 +437,7 @@ pub(crate) fn complete_apart(l: &mut Workbook, what: &[Pos], graph: Option<&Grap
 fn rounds(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, run: &mut Run) -> Vec<Pos> {
     let mut deltas = pass(l, what, run);
     let mut more: Vec<Pos> = vec![];
-    if !deltas.is_empty() {
+    if !deltas.is_empty() || !run.same_cells.is_empty() {
         // Whoever reads the cells that an array takes or leaves, and the arrays waiting for them.
         let own = if graph.is_none() { Some(Graph::new(l)) } else { None };
         let graph = graph.or(own.as_ref());
@@ -443,6 +446,7 @@ fn rounds(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, run: &mut Run) 
         let mut last = false;
         for k in 0.. {
             let free = waiting(l, &deltas);
+            deltas.append(&mut run.same_cells);
             deltas.extend(free.iter().map(|p| (p.0, Range::single(p.1, p.2))));
             let mut next = graph.map(|g| g.reach(l, &deltas, false)).unwrap_or_default();
             next.extend(free);
@@ -457,7 +461,7 @@ fn rounds(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, run: &mut Run) 
             }
             deltas = pass(l, &next, run);
             more.extend(next);
-            if deltas.is_empty() || last {
+            if deltas.is_empty() && run.same_cells.is_empty() || last {
                 break;
             }
         }
@@ -815,7 +819,7 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
             }
             // Those that read it have been computed before.
             if several && changed && !moved {
-                deltas.push((i, a.range));
+                run.same_cells.push((i, a.range));
             }
         }
         h.set_many(items);

@@ -13,6 +13,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: a formula that fills several cells and calls a function that RustyCalc does not have keeps, on opening the file, the values it had in all of them. When it read another formula with an error, only the first was left, and one written here as `=IFERROR(A1:A3*NOBODY(1),0)` could not be saved.
 - RustyCalc: `FILTER` with an error as its condition gives that error, and not `#VALUE!`.
 - RustyCalc: a workbook with thousands of sheets with threaded comments opens in a moment, instead of taking longer and longer with each one.
+- RustyCalc: filling a whole column with a formula that fills several cells takes a quarter less time and memory.
 - RustyCalc: when saving a CSV to which sheets have been added, it is said which one is saved.
 - RustyWriter, RustyImpress and RustyDraw: *Linked Charts* is in the ribbon tab of a chart. In a narrow window it was only in a menu inside another.
 - RustyWriter: a search with the cursor in a header or a footer begins there, and not in the text of the page.
