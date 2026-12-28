@@ -185,6 +185,8 @@ struct ReadState<'a> {
     pictures: &'a std::cell::RefCell<Pictures>,
     /// The pivot tables already read, by their part.
     pivots: &'a std::cell::RefCell<std::collections::HashMap<String, PivotPart>>,
+    /// Who wrote the comments with answers, read once for all its sheets.
+    people: &'a std::cell::OnceCell<ooxml::remarks::People>,
     /// Some formula of the sheet has no result in the file.
     bare: std::cell::Cell<bool>,
     /// Cells that still fit in the workbook.
@@ -661,10 +663,10 @@ impl ReadState<'_> {
         if !parts.is_empty() {
             parts.light_sort();
             parts.dedup();
-            let people = crate::threads::people(p);
+            let people = self.people.get_or_init(|| crate::threads::people(p));
             for t in parts {
                 if let Ok(n) = p.xml(t) {
-                    crate::threads::read(&n, &people, &mut h.threads);
+                    crate::threads::read(&n, people, &mut h.threads);
                 }
             }
             h.comments.extend(h.threads.iter().map(|(q, t)| (*q, t.shown())));
@@ -1446,13 +1448,13 @@ impl Workbook {
         order.swap(0, l.active);
         let mut repeats = ooxml::Repeats::default();
         let (diagrams, logos) = <(_, std::cell::RefCell<ooxml::header_pictures::Known>)>::default();
-        let pivots = Default::default();
+        let (pivots, people) = Default::default();
         let left = std::cell::Cell::new(ooxml::MAX_CELLS);
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, in_cells: &l.pictures, retry: Default::default(), bare: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots, left: &left };
+            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, in_cells: &l.pictures, retry: Default::default(), bare: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots, people: &people, left: &left };
             let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h, kept.sheets.remove(part)) };
             h.truncated = r.is_err();
             if let Some(k) = h.warnings.iter().position(|a| a == crate::DAMAGED) {

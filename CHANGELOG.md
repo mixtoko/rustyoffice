@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: `FILTER` with an error as its condition gives that error, and not `#VALUE!`.
+- RustyCalc: a workbook with thousands of sheets with threaded comments opens in a moment, instead of taking longer and longer with each one.
+- RustyCalc: filling a whole column with a formula that fills several cells takes a quarter less time and memory.
+- RustyCalc: a formula that fills several cells and reads a whole column (`=A:A*2`) gets longer or shorter as soon as the sheet does, and not the next time it is computed.
 - RustyCalc: two references with nothing between them (`=1:1A1`) are not taken when typed, as in Excel and LibreOffice. A file that has them opens and is saved as before.
 - The server for AI agents answers a message that is too long with the `id` of its request, so that who sent it knows which one failed.
 - RustyCalc: a formula that fills several cells and calls a function that does not exist fills the same cells in a workbook with names or a filter, and one that reads the cells it fills is still 0 when it is opened again.

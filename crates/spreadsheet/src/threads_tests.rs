@@ -260,3 +260,30 @@ fn without_personal_data() {
         assert!(!t.contains("Ana") && !t.contains("Luis"), "{n}");
     }
 }
+/// Who wrote them is read once, and not again with the list of all the sheets for each one of them.
+#[test]
+fn a_workbook_with_thousands_of_sheets() {
+    let (l, mut e) = given();
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap().to_vec()).unwrap();
+    let (sheet, own) = (text(&mut q, "xl/worksheets/sheet1.xml"), text(&mut q, "xl/worksheets/_rels/sheet1.xml.rels"));
+    let (mut list, mut rels, mut types) = (String::new(), String::new(), String::new());
+    for k in 2..=2500 {
+        q.set(&format!("xl/worksheets/sheet{k}.xml"), sheet.clone().into_bytes());
+        q.set(&format!("xl/worksheets/_rels/sheet{k}.xml.rels"), own.clone().into_bytes());
+        list += &format!("<sheet name=\"S{k}\" sheetId=\"{}\" r:id=\"many{k}\"/>", k + 1000);
+        rels += &format!("<Relationship Id=\"many{k}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{k}.xml\"/>");
+        types += &format!("<Override PartName=\"/xl/worksheets/sheet{k}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>");
+    }
+    for (n, end, more) in [("xl/workbook.xml", "</sheets>", list), ("xl/_rels/workbook.xml.rels", "</Relationships>", rels), ("[Content_Types].xml", "</Types>", types)] {
+        let t = text(&mut q, n).replace(end, &(more + end));
+        q.set(n, t.into_bytes());
+    }
+    let b = q.write().unwrap();
+    let t = testdir::CpuTimer::start();
+    let l = Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+    let t = t.elapsed();
+    assert_eq!(l.sheets.len(), 2500);
+    assert_eq!(say(&l, 2499, (2, 3)), say(&l, 0, (2, 3)));
+    assert!(t.as_secs() < 3, "{t:?}");
+}

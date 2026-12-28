@@ -911,6 +911,8 @@ impl Editor {
         let (mut changed, mut formulas): (Vec<Pos>, Vec<Pos>) = (vec![], vec![]);
         let mut redo: Vec<Pos> = vec![];
         let mut called = functions::Called::default();
+        let to_the_end = self.arrays_to_the_end(l);
+        let rows = rows_in_use(l, &to_the_end);
         for (i, v) in all {
             let h = Arc::make_mut(&mut l.sheets[i]);
             let arrays = !h.arrays.is_empty() || v.iter().any(|x| x.2.as_ref().is_some_and(|x| x.array != Fills::One));
@@ -1007,6 +1009,10 @@ impl Editor {
             if l.sheets.iter().any(|h| h.arrays.blocked().next().is_some()) {
                 redo.extend(crate::recalc::waiting(l, &v));
             }
+            // One that reads whole columns goes as far as there is something anywhere.
+            if rows != rows_in_use(l, &to_the_end) {
+                redo.extend(to_the_end.into_iter().filter(|p| l.sheets[p.0].arrays.at(p.1, p.2).is_some_and(|a| a.is_dynamic())));
+            }
             v.extend(redo.iter().map(|p| (p.0, Range::single(p.1, p.2))));
             self.graph.as_ref().map(|g| g.reach(l, &v, true)).unwrap_or_default()
         };
@@ -1025,6 +1031,13 @@ impl Editor {
             note_written(&mut self.wrote, &photos);
         }
         Ok(photos)
+    }
+    /// The dynamic arrays that read whole columns, or what does.
+    fn arrays_to_the_end(&self, l: &Workbook) -> Vec<Pos> {
+        let Some(g) = self.graph.as_ref().filter(|_| l.sheets.iter().any(|h| !h.arrays.is_empty())) else { return vec![] };
+        let end = Range { f0: MAX_ROWS - 1, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
+        let ends: Vec<_> = (0..l.sheets.len()).map(|i| (i, end)).collect();
+        g.reach(l, &ends, false).into_iter().filter(|p| l.sheets[p.0].arrays.at(p.1, p.2).is_some_and(|a| a.is_dynamic())).collect()
     }
     /// Computes and records for saving whatever changes.
     pub(crate) fn recompute(&mut self, l: &mut Workbook, what: &[Pos], photos: &mut Vec<Snapshot>) {
@@ -2590,6 +2603,11 @@ fn arrays_astray(x: &Sheet, y: &Sheet) -> HashSet<(u32, u32)> {
     of(x, y, &mut v);
     of(y, x, &mut v);
     v
+}
+
+/// How many rows have something in the longest sheet, if there are arrays that want to know.
+fn rows_in_use(l: &Workbook, arrays: &[Pos]) -> Option<u32> {
+    (!arrays.is_empty()).then(|| l.sheets.iter().map(|h| h.rows_in_use()).max().unwrap_or(0))
 }
 
 /// First difference between what is visible and what has been saved.
