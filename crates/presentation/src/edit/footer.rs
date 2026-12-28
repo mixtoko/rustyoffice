@@ -21,6 +21,8 @@ pub struct Footer {
 }
 
 const FOOTER_TYPES: [&str; 3] = ["dt", "ftr", "sldNum"];
+/// What goes after `hf`, in a layout and in a master.
+const AFTER_HF: [&str; 9] = ["cSld", "clrMap", "clrMapOvr", "sldLayoutIdLst", "transition", "timing", "hf", "txStyles", "extLst"];
 
 /// Placeholder type of a shape of the tree, if it is one.
 fn ph_type(f: &Elem) -> Option<String> {
@@ -30,28 +32,81 @@ fn ph_type(f: &Elem) -> Option<String> {
 impl Editor {
     /// The footer of slide `i` as it is now.
     pub fn footer(&mut self, i: usize) -> Footer {
-        let mut p = Footer::default();
-        let Ok(x) = self.xml(i) else { return p };
-        for f in tree_of(&x.0.root).into_iter().flat_map(|t| t.elems()) {
-            match ph_type(f).as_deref() {
-                Some("sldNum") => p.number = true,
-                Some("ftr") => p.text = Some(with_tokens(f)),
-                Some("dt") => {
-                    let mut auto = None;
-                    f.walk(&mut |e| {
-                        if let Some(k) = e.attr("type").filter(|_| e.is("fld")).and_then(|t| Some(t.strip_prefix("datetime")?.parse().ok().filter(|k| (1..=13).contains(k)).unwrap_or(1))) {
-                            auto = Some(k);
-                        }
-                    });
-                    p.date = Some(auto.map_or_else(|| FooterDate::Fixed(text_of(f)), FooterDate::Auto));
-                }
-                _ => {}
+        self.xml(i).map_or_else(|_| Footer::default(), |x| read(&x.0.root))
+    }
+    /// Whether there is nothing but title slides.
+    fn only_title_slides(&mut self) -> bool {
+        (0..self.num()).all(|i| self.is_title_slide(i))
+    }
+    /// The layouts that are not of a title slide and have places for a footer.
+    fn footed_layouts(&mut self) -> Vec<usize> {
+        self.ensure_masters();
+        let title: Vec<String> = self.layouts.iter().filter(|d| d.bookmarks.iter().any(|m| m.0 == "ctrTitle")).map(|d| d.part.clone()).collect();
+        let infos = self.state.infos.clone();
+        let all = infos.iter().enumerate().filter(|(_, x)| x.class == MasterKind::Layout && !title.contains(&x.part)).map(|(k, x)| (k, x.master));
+        let mut v: Vec<usize> = vec![];
+        for (k, master) in all {
+            let has = [Some(k), self.was_odf().then_some(master)].into_iter().flatten().find(|k| !self.foots_in(*k).is_empty());
+            v.extend(has.filter(|k| !v.contains(k)));
+        }
+        v
+    }
+    /// Whether it was an ODP: its places for the footer are in the masters, as its layouts are made
+    /// up and have none.
+    fn was_odf(&self) -> bool {
+        self.pres.root.child("extLst").is_some_and(|l| l.elems().any(|e| e.attr("uri").as_deref() == Some("urn:rustyoffice:was-odf")))
+    }
+    /// The footer asked for the slides to come when there were only title slides, which do not
+    /// show it: the layouts keep it, as in PowerPoint, or the masters if it was an ODP.
+    pub fn footer_to_come(&mut self) -> Footer {
+        if !self.only_title_slides() {
+            return Footer::default();
+        }
+        // An ODP has a master for the title slide too, which may say nothing.
+        for k in self.footed_layouts() {
+            if let Some(f) = self.xml(MASTER + k).ok().and_then(|x| asked_for(&x.0.root)) {
+                return f;
             }
         }
-        p
+        Footer::default()
+    }
+    fn keep_footer_to_come(&mut self, p: &Footer) -> R<()> {
+        if *p == self.footer_to_come() {
+            return Ok(());
+        }
+        let shown = crate::TOKENS.map(|(_, kind)| if p.text.is_some() { self.name_shown(0, kind) } else { String::new() });
+        let layouts = self.footed_layouts();
+        self.make(None, |e| {
+            for k in layouts {
+                let x = e.touch(MASTER + k)?;
+                let pp = x.0.root.prefix().to_string();
+                let pa = prefix(&mut x.0.root, A, "a");
+                // A place with nothing to say keeps a space, for its letters.
+                let date = p.date.as_ref().map_or_else(|| run(&pa, " "), |d| date_xml(&pa, d));
+                let text = p.text.as_deref().filter(|s| !s.is_empty()).map_or_else(|| run(&pa, " "), |s| text_xml(&pa, s, &shown));
+                for (kind, body) in [("dt", date), ("ftr", text)] {
+                    let new = x.0.from_text(&format!("<{pp}:sp><{pp}:txBody><{pa}:bodyPr/><{pa}:p>{body}</{pa}:p></{pp}:txBody></{pp}:sp>"));
+                    let was = tree_mut(&mut x.0.root).and_then(|t| t.elems_mut().find(|f| ph_type(f).as_deref() == Some(kind)));
+                    if let Some(was) = was {
+                        say(was, new);
+                    }
+                }
+                x.0.root.remove("hf");
+                if *p != Footer::default() {
+                    let mut hf = x.0.new(&format!("{pp}:hf"));
+                    for (k, on) in [("sldNum", p.number), ("hdr", false), ("ftr", p.text.is_some()), ("dt", p.date.is_some())] {
+                        if !on {
+                            hf.set_attr(k, "0");
+                        }
+                    }
+                    ooxml::tree::insert(&mut x.0.root, hf, &AFTER_HF);
+                }
+            }
+            Ok(())
+        })
     }
     /// The footer a slide put after another one should have: that of the slide before or, if that
-    /// is the title slide, of the one that comes next.
+    /// is the title slide, of the one that comes next or the one asked for those to come.
     pub(super) fn footer_around(&mut self, before: Option<usize>) -> Footer {
         let at = before.map_or(0, |b| b);
         for i in [Some(at), before.map(|b| b + 1)].into_iter().flatten().filter(|i| *i < self.num()).collect::<Vec<_>>() {
@@ -60,17 +115,21 @@ impl Editor {
                 return f;
             }
             if !self.is_title_slide(i) {
-                break;
+                return Footer::default();
             }
         }
-        Footer::default()
+        self.footer_to_come()
     }
     /// Puts it on the new slide `i`, as far as its layout has places for it.
     pub(super) fn follow_footer(&mut self, i: usize, mut f: Footer) -> R<()> {
         if f == Footer::default() || self.is_title_slide(i) {
             return Ok(());
         }
-        let has = self.footer_idx(i);
+        let mut has = self.footer_idx(i);
+        if has.is_empty() && self.was_odf() {
+            let master = self.info_of(i).and_then(|k| self.state.infos.get(k)).map(|m| m.master);
+            has = master.map_or(vec![], |k| self.foots_in(k));
+        }
         let place = |k: &str| has.iter().any(|x| x.0 == k);
         f.number &= place("sldNum");
         f.date = f.date.filter(|_| place("dt"));
@@ -85,13 +144,16 @@ impl Editor {
     /// Puts the footer on the slides listed (all in one undo step). With `skip_title_slide`, title
     /// slides get none.
     pub fn set_footer(&mut self, slides: &[usize], p: &Footer, skip_title_slide: bool) -> R<()> {
-        let lang = crate::text_language();
         if self.state.generation > 0 {
             self.synchronize();
         }
         let n = self.num();
         let slides: Vec<usize> = slides.iter().copied().filter(|i| *i < n).collect();
+        let to_come = slides.len() == n && self.only_title_slides();
         self.group(|e| {
+            if to_come {
+                e.keep_footer_to_come(if skip_title_slide { p } else { &Footer { date: None, number: false, text: None } })?;
+            }
             for i in slides {
                 let shown = crate::TOKENS.map(|(_, kind)| if p.text.is_some() { e.name_shown(i, kind) } else { String::new() });
                 let footer = if skip_title_slide && e.is_title_slide(i) { Footer::default() } else { p.clone() };
@@ -134,24 +196,16 @@ impl Editor {
                         };
                         format!("<{pp}:sp><{pp}:nvSpPr><{pp}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{pp}:cNvSpPr><{pa}:spLocks noGrp=\"1\"/></{pp}:cNvSpPr><{pp}:nvPr><{pp}:ph type=\"{kind}\" sz=\"{size}\"{idx}/></{pp}:nvPr></{pp}:nvSpPr>{place}<{pp}:txBody>{body_pr}{style}<{pa}:p>{body}</{pa}:p></{pp}:txBody></{pp}:sp>")
                     };
-                    let r = |s: &str| format!("<{pa}:r><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::tree::escape(s));
                     if let Some(f) = &footer.date {
-                        let c = match f {
-                            FooterDate::Auto(k) => format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2C}}\" type=\"datetime{}\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:fld>", k.clamp(&1, &13), ooxml::tree::escape(&date_shown(*k))),
-                            FooterDate::Fixed(s) => r(s),
-                        };
-                        new_items.push(ph("dt", ooxml::word("Fecha"), n, c));
+                        new_items.push(ph("dt", ooxml::word("Fecha"), n, date_xml(&pa, f)));
                         n += 1;
                     }
                     if let Some(s) = footer.text.as_deref().filter(|s| !s.is_empty()) {
-                        let body: String = pieces(s).iter().map(|x| match x {
-                            Ok(t) => r(t),
-                            Err(k) => format!("<{pa}:fld id=\"{}\" type=\"{}\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:fld>", IDS[*k], crate::TOKENS[*k].1, ooxml::tree::escape(&shown[*k])),
-                        }).collect();
-                        new_items.push(ph("ftr", ooxml::word("Pie de página"), n, body));
+                        new_items.push(ph("ftr", ooxml::word("Pie de página"), n, text_xml(&pa, s, &shown)));
                         n += 1;
                     }
                     if footer.number {
+                        let lang = crate::text_language();
                         new_items.push(ph("sldNum", ooxml::word("Número de diapositiva"), n, format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}\" type=\"slidenum\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>‹#›</{pa}:t></{pa}:fld>")));
                     }
                     for s in new_items {
@@ -207,6 +261,54 @@ impl Editor {
         let all = [("dt", at(0.07, 0.22), "l"), ("ftr", at(0.33, 0.34), "ctr"), ("sldNum", at(0.71, 0.22), "r")];
         all.into_iter().filter(|a| !layout.iter().chain(&master).any(|x| x.0 == a.0)).collect()
     }
+}
+
+/// The footer a layout or a master has for the slides to come.
+fn asked_for(root: &Elem) -> Option<Footer> {
+    let hf = root.child("hf")?;
+    let on = |k: &str| !matches!(hf.attr(k).as_deref(), Some("0" | "false"));
+    let f = read(root);
+    Some(Footer { date: f.date.filter(|d| on("dt") && !matches!(d, FooterDate::Fixed(s) if s.trim().is_empty())), number: f.number && on("sldNum"), text: f.text.filter(|s| on("ftr") && !s.trim().is_empty()) })
+}
+/// The footer that a slide or a layout has.
+fn read(root: &Elem) -> Footer {
+    let mut p = Footer::default();
+    for f in tree_of(root).into_iter().flat_map(|t| t.elems()) {
+        match ph_type(f).as_deref() {
+            Some("sldNum") => p.number = true,
+            Some("ftr") => p.text = Some(with_tokens(f)),
+            Some("dt") => {
+                let mut auto = None;
+                f.walk(&mut |e| {
+                    if let Some(k) = e.attr("type").filter(|_| e.is("fld")).and_then(|t| Some(t.strip_prefix("datetime")?.parse().ok().filter(|k| (1..=13).contains(k)).unwrap_or(1))) {
+                        auto = Some(k);
+                    }
+                });
+                p.date = Some(auto.map_or_else(|| FooterDate::Fixed(text_of(f)), FooterDate::Auto));
+            }
+            _ => {}
+        }
+    }
+    p
+}
+fn run(pa: &str, s: &str) -> String {
+    format!("<{pa}:r><{pa}:rPr lang=\"{}\"/><{pa}:t>{}</{pa}:t></{pa}:r>", crate::text_language(), ooxml::tree::escape(s))
+}
+fn field(pa: &str, id: &str, kind: &str, shown: &str) -> String {
+    format!("<{pa}:fld id=\"{id}\" type=\"{kind}\"><{pa}:rPr lang=\"{}\"/><{pa}:t>{}</{pa}:t></{pa}:fld>", crate::text_language(), ooxml::tree::escape(shown))
+}
+fn date_xml(pa: &str, d: &FooterDate) -> String {
+    match d {
+        FooterDate::Auto(k) => field(pa, "{B6F15528-21DE-4FAA-801E-634DDDAF4B2C}", &format!("datetime{}", k.clamp(&1, &13)), &date_shown(*k)),
+        FooterDate::Fixed(s) => run(pa, s),
+    }
+}
+/// The text of a footer, its fields with what they show.
+fn text_xml(pa: &str, s: &str, shown: &[String; 3]) -> String {
+    pieces(s).iter().map(|x| match x {
+        Ok(t) => run(pa, t),
+        Err(k) => field(pa, IDS[*k], crate::TOKENS[*k].1, &shown[*k]),
+    }).collect()
 }
 
 /// Gives a footer the text of another one, with the letters and the alignment it had.

@@ -2,6 +2,8 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	koppelingen bijwerken;koppelingen naar bestanden bewerken
+Shared(CutOut)	vrijstaand maken; transparante achtergrond; achtergrond wissen; object uitknippen
 Letters(Brush)	opmaak kopiëren; kwast; opmaak klonen
 PasteValues	waarden plakken; transponeren; plakopties
 Print	afdrukvoorbeeld; printer; selectie afdrukken; dubbelzijdig afdrukken
@@ -35,6 +37,7 @@ Theme	donkere modus; lichte modus; zwart thema
 Shared(FullScreen)	werkbalken verbergen; lint verbergen
 Ribbon(Use(true))	interface met tabbladen; lint weergeven
 Help(Guide)	handleiding; gebruikershandleiding; zelfstudie
+Help(Agents)	mcp; kunstmatige intelligentie; assistent; copilot; chatgpt; claude
 Help(About)	versie; productinformatie
 Image	afbeelding invoegen; afbeelding uit bestand; afbeeldingen
 Signing(ExportSigned)	digitale handtekening; document ondertekenen; certificaat
@@ -44,6 +47,14 @@ Signing(ExportSigned)	digitale handtekening; document ondertekenen; certificaat
 Size(-1)	lettertype verkleinen
 Size(1)	lettertype vergroten
 =calc
+Shared(Pencil(Hold(Pencil)))	ondertekenen; handgeschreven handtekening; inkt; vrije vorm; lijn uit de vrije hand
+Shared(Pencil(Hold(Marker)))	markeerstift
+Dialog(Calc(More(FormulaBar)))	formulebalk verbergen; invoerregel
+Dialog(Calc(More(UsualWidth)))	standaardkolombreedte
+Dialog(Calc(More(Census)))	cellen tellen; bladstatistieken
+Data(FilterPages)	rapportfilterpagina’s weergeven; een blad per waarde
+Dialog(Calc(More(Handy(EmptyRows))))	lege rijen wissen
+Dialog(Calc(More(Handy(Trim))))	spaties wissen
 Dialog(Calc(More(Quick(Merge { rows: true }))))	samenvoegen per rij; cellen horizontaal samenvoegen
 Habit(PasteOnly(0))	waarden plakken; plakken zonder formules
 Indent(1)	inspringing vergroten; inspringen
@@ -93,7 +104,7 @@ Data(Refresh)	draaitabel vernieuwen; vernieuwen
 Sum	autosom; automatische som; totaal
 Dialog(Calc(Cells(Formulas)))	formules weergeven; formules tonen
 Dialog(Calc(Cells(Recalculate)))	nu berekenen; opnieuw berekenen
-Dialog(Calc(Cells(Calculation)))	handmatig berekenen; iteratieve berekening; kringverwijzing; iteraties
+Dialog(Calc(Cells(Calculation)))	handmatig berekenen; iteratieve berekening; kringverwijzing; iteraties; berekeningsopties
 Dialog(Calc(More(Special)))	speciaal selecteren; lege cellen; zichtbare cellen
 Dialog(Calc(More(Clear)))	alles wissen; opmaak wissen; opmerkingen wissen; inhoud verwijderen
 Dialog(Calc(Cells(Series)))	reeks doorvoeren; automatisch doorvoeren; rijen nummeren
@@ -125,7 +136,18 @@ Columns(-1)	kolom verwijderen
 ExportPdf	omzetten naar pdf
 Password(SaveAs)	wachtwoord instellen
 Habit(PasteOnly(5))	cellen koppelen
+Find	zoeken en selecteren
+Dialog(Calc(More(Theme)))	thema's
+Dialog(Open(Books))	koppelingen bewerken
+Data(Behind)	andere gegevensbron
+ObjectsPane(Toggle)	selectiedeelvenster; navigator; object verbergen
 =writer
+Shared(Pencil(Hold(Pencil)))	ondertekenen; handgeschreven handtekening; inkt; vrije vorm; lijn uit de vrije hand
+Shared(Pencil(Hold(Marker)))	markeerstift
+WriterLayout(More(Lines(Cut)))	alinea's samenvoegen; regeleinden verwijderen
+WriterLayout(More(Lines(One)))	regels verbinden
+WriterLayout(More(Lines(Blank)))	lege alinea's verwijderen
+WriterLayout(Blank)	witruimte verbergen
 MenuColor(true)	markeren; markeringsstift; tekstmarkeringskleur
 Writer(Paragraph)	inspringing; verkeerd-om inspringen; eerste regel inspringen; afstand; bij volgende alinea houden
 LineSpacingMenu	dubbele regelafstand; regel- en alinea-afstand; enkele regelafstand
@@ -140,7 +162,7 @@ Writer(Note(false))	voetnoot
 Writer(Track)	wijzigingen bijhouden; revisies
 Writer(Compare(Combine))	documenten samenvoegen; revisies combineren
 WriterLayout(Protect)	bewerken beperken; alleen-lezen
-MailMerge(Open)	afdruk samenvoegen; standaardbrieven; verzendlijsten
+MailMerge(Open)	afdruk samenvoegen; standaardbrieven; verzendlijsten; afdruk samenvoegen starten
 WriterLayout(PageFormat)	pagina-instelling; pagina-opmaakprofiel; papierformaat
 WriterLayout(PageNumbers)	nummering beginnen bij; Romeinse cijfers
 Ribbon(Part(Turned))	liggend; staand; afdrukstand; liggende pagina
@@ -163,7 +185,6 @@ WriterLayout(TextToTable)	tekst naar tabel converteren
 WriterLayout(WrapMenu)	tekstterugloop; voor tekst; achter tekst; in tekstregel
 StylesMenu	stijlengalerie; kop 1
 Letters(Caps)	hoofdlettergebruik; hoofdletters
-PasteValues	plakken speciaal
 Dialog(Open(Envelope))	enveloppen
 WriterLayout(UpdateAll)	veld bijwerken; velden bijwerken; inhoudsopgave bijwerken
 Ribbon(Part(Paper))	paginaformaat; papierformaat
@@ -178,11 +199,25 @@ TableCells(false, false)	nieuwe rij; rij toevoegen
 WriterLayout(TableBorders)	geen randen; randen verwijderen
 Equation	vierkantswortel
 WriterLayout(Crop)	foto bijsnijden
-WriterLayout(Tool(FitColumns))	automatisch aanpassen
+WriterLayout(Tool(FitColumns))	automatisch aanpassen; autoaanpassen aan inhoud
 WriterLayout(TableFormula)	som; optellen
 WriterLayout(ShadeMenu)	celkleur
+WriterLayout(WebView)	weblay-out
+Shared(Zoom(Set(Pages(2))))	meerdere pagina's
+WriterLayout(More(FitWindow))	autoaanpassen aan venster
+WriterLayout(More(ShadeMenu))	arcering
+WriterLayout(Styles)	stijlen beheren
+Lists(Chapters)	hoofdstuknummering
+ObjectsPane(Toggle)	selectiedeelvenster; navigator; object verbergen
+MailMerge(Find)	adres zoeken; record zoeken
+MailMerge(Shade)	samenvoegvelden markeren; veldarcering
+Shared(Object(Picture))	plakken speciaal; bitmap
 =impress
-Ribbon(Part(Slides(Show(0))))	presentatorweergave; twee schermen; presentatormodus
+Impress(Tone(Grey))	grijswaarden; weergeven in grijstinten
+Impress(Tone(BlackWhite))	zuiver zwart-wit
+Shared(File(NotesToText(true)))	hand-outs maken
+Shared(File(NotesToText(false)))	notities exporteren
+Ribbon(Part(Slides(Show(0))))	presentatorweergave; twee schermen; presentatormodus; weergave voor presentator
 Print	hand-outs; notities afdrukken; dia's per pagina; hand-outs afdrukken; meerdere dia's per pagina
 Shared(ToDiagram)	converteren naar smartart
 Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding; achtergrond wijzigen
@@ -192,7 +227,7 @@ Impress(Master(Colors))	varianten; themakleuren; themalettertypen
 Impress(Extra(Obj(Object(Pane))))	selectiedeelvenster; navigator; object verbergen
 Impress(Extra(Obj(Object(Properties))))	vorm opmaken; vormeffecten; schaduw; weerspiegeling; gloed; alternatieve tekst; hoogte en breedte
 Impress(Extra(Obj(Object(Style))))	vormstijlen; snelle stijlen
-Shared(Recolor)	achtergrond verwijderen; doorzichtige kleur instellen
+Shared(Recolor)	doorzichtige kleur instellen; artistieke effecten; correcties
 Shared(File(Lighter))	afbeeldingen comprimeren; bestandsgrootte verkleinen
 Impress(Extra(Obj(Deck(Import))))	dia's opnieuw gebruiken; dia's uit bestand invoegen; presentaties samenvoegen
 Impress(Extra(Obj(ClickAction)))	actieknoppen; interactie; koppeling naar een dia
@@ -226,7 +261,7 @@ Impress(Mode(2))	model; diamodel
 Impress(Mode(1))	dia's sorteren
 Ribbon(Part(Slides(Show(3))))	herhalen; doorlopend afspelen
 Impress(LayoutMenu)	indeling wijzigen
-Impress(AnimationMenu)	animeren; ingangseffect
+Impress(AnimationMenu)	animeren; ingangseffect; animatie kopiëren/plakken
 ~Desvanecer	vervagen
 ~Transformación	morph
 Impress(Extra(Obj(Deck(Shapes))))	ster; hart; tekstballon
@@ -257,14 +292,21 @@ Impress(Extra(Obj(Object(Dropper(Fill)))))	kleur kiezen; kleur overnemen; kleurk
 Impress(Extra(Obj(Deck(Zoom))))	zoom; miniatuur van dia
 Impress(Extra(Obj(Deck(SummaryZoom))))	inhoudsopgave met miniaturen; samenvattingszoom
 Impress(Extra(Obj(Deck(SectionZoom))))	miniatuur van sectie
+Impress(Extra(Obj(Deck(Album))))	fotoalbum
+Impress(TransitionAll)	op alles toepassen
+Letters(Dialog)	tekenafstand
+Impress(Extra(InWindow))	leesweergave
+Impress(Extra(MediaOptions))	video bijsnijden
 =draw
+Impress(Tone(Grey))	grijswaarden; weergeven in grijstinten
+Impress(Tone(BlackWhite))	zuiver zwart-wit
 Shared(ToDiagram)	converteren naar smartart
 Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding; achtergrond wijzigen
 Impress(Master(Colors))	varianten; themakleuren; themalettertypen
 Impress(Extra(Obj(Object(Pane))))	selectiedeelvenster; navigator; object verbergen
 Impress(Extra(Obj(Object(Properties))))	vorm opmaken; vormeffecten; schaduw; weerspiegeling; gloed; alternatieve tekst; hoogte en breedte
 Impress(Extra(Obj(Object(Style))))	vormstijlen; snelle stijlen
-Shared(Recolor)	achtergrond verwijderen; doorzichtige kleur instellen
+Shared(Recolor)	doorzichtige kleur instellen
 Shared(File(Lighter))	afbeeldingen comprimeren; bestandsgrootte verkleinen
 Impress(Extra(Obj(ClickAction)))	actieknoppen; interactie; koppeling naar een dia
 Impress(Extra(InsertMedia))	video invoegen; muziek invoegen; geluid; film; muziek toevoegen; achtergrondmuziek

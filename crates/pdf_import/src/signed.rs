@@ -6,20 +6,30 @@
 //! signatures and the objects compared are bounded, and nothing panics. The cryptography is
 //! not here (crate `signatures`): this module only knows the PDF.
 use crate::file::{Entry, File};
-use crate::object::{Dict, Lexer, Obj, Tok};
+use crate::object::{Dict, Lexer, Obj, Stream, Tok};
 use crate::rebuilt::Places;
 use crate::update::{self, Budget, Updates, Why};
-use crate::write::{dict_of, name, put, Objects, Update};
-use crate::Error;
+use crate::write::{dict_of, name, Update};
+use crate::{Document, Error};
+use ooxml::light_sort::LightSort as _;
 use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+
+#[path = "signed_empty.rs"]
+mod empty_fields;
+pub use empty_fields::{empty, Empty};
+use empty_fields::Target;
 
 /// Largest signature (`/Contents`, decoded) read.
 pub const MAX_CONTENTS: usize = 1 << 20;
 /// Field dictionaries visited, at most, and how deep the field tree may go.
 const MAX_VISITS: usize = 1 << 16;
 const MAX_DEPTH: usize = 16;
+/// The boxes added over a signed page take, together, no more than one part in these of what is
+/// seen of it: eleven of 180 by 60 points in an A4 or a Letter.
+const MOST_OF_PAGE: f64 = 4.;
+const COVERED: &str = "the boxes of the signatures added take too much of a page";
 /// Signature fields kept.
 pub const MAX_FIELDS: usize = 64;
 /// Objects compared between a signed revision and the file, at most.
@@ -32,6 +42,8 @@ const MAX_COMPARISON: u64 = 60_000_000;
 pub struct Field {
     /// Full name of the field (`/T` of it and its parents).
     pub name: String,
+    /// The number of the signature dictionary, if it is an object of its own.
+    pub object: Option<u32>,
     pub filter: Vec<u8>,
     pub sub_filter: Vec<u8>,
     pub byte_range: Vec<i64>,
@@ -57,7 +69,6 @@ pub struct Field {
 #[derive(Debug, Default)]
 pub struct Signed {
     pub fields: Vec<Field>,
-    /// The file is encrypted: what its dictionaries say cannot be trusted to be read right.
     pub encrypted: bool,
 }
 
@@ -131,8 +142,9 @@ fn locks(f: &File, o: &Obj) -> bool {
     })
 }
 
-/// Reads the signature dictionary whose entries start at `pos` of the file's data.
-fn signature(f: &File, pos: usize, shift: usize, field: &mut Field) {
+/// Reads the signature dictionary whose entries start at `pos` of the file's data. `clear`: the
+/// same dictionary with its strings decrypted, if the file is encrypted.
+fn signature(f: &File, pos: usize, shift: usize, clear: Option<&Dict>, field: &mut Field) {
     let data = f.data();
     let Some(e) = entries(data, pos) else {
         field.problem = Some("the signature dictionary cannot be read".into());
@@ -156,11 +168,16 @@ fn signature(f: &File, pos: usize, shift: usize, field: &mut Field) {
         _ => vec![],
     };
     field.locks |= res(b"Reference").is_some_and(|o| locks(f, &o));
-    let s = |k: &[u8]| res(k).and_then(|o| o.as_str().map(text));
+    // What it says of itself is encrypted as the rest, but for the signature.
+    let said = |k: &[u8]| match clear {
+        Some(d) => d.get(k).map(|x| f.resolve(x).clone()),
+        None => res(k),
+    };
+    let s = |k: &[u8]| said(k).and_then(|o| o.as_str().map(text));
     field.reason = s(b"Reason");
     field.location = s(b"Location");
     field.signer = s(b"Name");
-    field.time = res(b"M").and_then(|o| o.as_str().map(|x| x[..x.len().min(64)].to_vec()));
+    field.time = said(b"M").and_then(|o| o.as_str().map(|x| x[..x.len().min(64)].to_vec()));
     match get(b"Contents") {
         Some((_, Obj::Str(c), a, z)) if data.get(*a) == Some(&b'<') && data.get(z - 1) == Some(&b'>') => {
             if c.len() > MAX_CONTENTS {
@@ -181,9 +198,9 @@ fn signature(f: &File, pos: usize, shift: usize, field: &mut Field) {
 }
 
 /// The signature fields of a PDF and their signature dictionaries.
-pub fn fields(b: &[u8]) -> Result<Signed, Error> {
+pub fn fields(b: &[u8], password: Option<&str>) -> Result<Signed, Error> {
     let shift = header(b);
-    let f = File::open(b.to_vec(), None)?;
+    let f = File::open(b.to_vec(), password)?;
     let mut out = Signed { encrypted: f.encrypted(), fields: vec![] };
     let cat = f.catalog();
     let Some(form) = cat.get(b"AcroForm").map(|a| f.resolve(a)) else { return Ok(out) };
@@ -242,8 +259,10 @@ pub fn fields(b: &[u8]) -> Result<Signed, Error> {
                 if !values.insert(*n) {
                     continue;
                 }
+                field.object = Some(*n);
+                let clear = f.encrypted().then(|| f.get(*n)).flatten();
                 match f.offset(*n).and_then(|off| object_body(f.data(), off, *n)) {
-                    Some(p) => signature(&f, p, shift, &mut field),
+                    Some(p) => signature(&f, p, shift, clear.as_deref().and_then(Obj::as_dict), &mut field),
                     None if f.compressed(*n) => field.problem = Some("the signature dictionary is in an object stream".into()),
                     None => {
                         if f.get(*n).is_none() {
@@ -253,7 +272,7 @@ pub fn fields(b: &[u8]) -> Result<Signed, Error> {
                     }
                 }
             }
-            Obj::Dict(_) => {
+            Obj::Dict(clear) => {
                 // Inside the field: found through the field's own entries.
                 let at = match &node {
                     Obj::Ref(n, _) => f.offset(*n).and_then(|off| object_body(f.data(), off, *n)),
@@ -261,14 +280,11 @@ pub fn fields(b: &[u8]) -> Result<Signed, Error> {
                 };
                 let inner = at.and_then(|p| entries(f.data(), p)).and_then(|e| e.into_iter().find(|x| x.0 == b"V").map(|x| x.2));
                 match inner {
-                    Some(p) => signature(&f, p, shift, &mut field),
+                    Some(p) => signature(&f, p, shift, f.encrypted().then_some(clear), &mut field),
                     None => field.problem = Some("the signature dictionary cannot be found".into()),
                 }
             }
             _ => continue,
-        }
-        if out.encrypted && field.problem.is_none() {
-            field.problem = Some("encrypted PDF".into());
         }
         out.fields.push(field);
     }
@@ -284,6 +300,9 @@ pub enum After {
     Signatures,
     /// Metadata or other things that do not change the pages were added.
     Other,
+    /// Signatures with a box that is seen over a page: the numbers of their dictionaries. It is
+    /// only what it seems if all of those signatures hold.
+    Boxes(Vec<u32>),
     /// What was signed has changed (the text says what, in English), or it cannot be told.
     Changed(String),
 }
@@ -294,10 +313,15 @@ impl After {
             After::Nothing => 0,
             After::Signatures => 1,
             After::Other => 2,
-            After::Changed(_) => 3,
+            After::Boxes(_) => 3,
+            After::Changed(_) => 4,
         }
     }
     fn join(&mut self, o: After) {
+        if let (After::Boxes(a), After::Boxes(b)) = (&mut *self, &o) {
+            a.extend(b);
+            return;
+        }
         if o.rank() > self.rank() {
             *self = o;
         }
@@ -456,6 +480,28 @@ fn hidden(d: &Dict) -> bool {
     matches!(d.get(b"F"), Some(Obj::Int(f @ 0..=1023)) if f & 2 != 0)
 }
 
+/// The flags of an annotation that is always seen where its rectangle says: printed, read only
+/// and locked. The others may hide it, or show it with another size.
+fn plain_flags(d: &Dict) -> bool {
+    const FLAGS: i64 = 4 | 64 | 128 | 512;
+    d.get(b"F").is_none_or(|f| matches!(f, Obj::Int(f) if f & !FLAGS == 0))
+}
+
+/// A rectangle, from its bottom left corner to the top right one.
+fn rect(f: &File, r: Option<&Obj>) -> Option<[f64; 4]> {
+    let r = f.resolve(r?);
+    let r = r.as_array().filter(|a| a.len() == 4)?;
+    let mut n = [0.; 4];
+    for (n, x) in n.iter_mut().zip(r) {
+        *n = x.as_f64().filter(|x| x.is_finite())?;
+    }
+    Some([n[0].min(n[2]), n[1].min(n[3]), n[0].max(n[2]), n[1].max(n[3])])
+}
+
+fn area(r: [f64; 4]) -> f64 {
+    (r[2] - r[0]) * (r[3] - r[1])
+}
+
 /// A rectangle with no area.
 fn zero_area(r: Option<&Obj>) -> bool {
     let Some(v) = r.and_then(Obj::as_array) else { return false };
@@ -543,6 +589,8 @@ struct Judge<'a> {
     unsigned: HashSet<u32>,
     /// The fields of the file as it is now.
     now: Fields<'a>,
+    /// The boxes that are seen of the signatures added: the page each says and its area.
+    boxes: RefCell<HashMap<u32, (u32, f64)>>,
 }
 
 impl Judge<'_> {
@@ -583,30 +631,98 @@ impl Judge<'_> {
         let Some(s) = n.as_stream() else { return false };
         s.raw.is_empty() && s.dict.0.iter().all(|(k, _)| matches!(k.as_slice(), b"Type" | b"Subtype" | b"FormType" | b"BBox" | b"Matrix" | b"Length"))
     }
-    /// The dictionary of a signature made in the same update as object `k`.
-    fn made_with(&self, v: Option<&Obj>, k: u32) -> bool {
-        let Some(Obj::Ref(s, _)) = v else { return false };
+    /// The number of the dictionary of a signature made in the same update as object `k`.
+    fn made_with(&self, v: Option<&Obj>, k: u32) -> Option<u32> {
+        let Some(Obj::Ref(s, _)) = v else { return None };
         let section = |n: &u32| self.updates.numbers.get(n).map(|x| x.0);
-        self.is_new(*s) && section(s).is_some() && section(s) == section(&k) && self.new.get(*s).as_deref().and_then(plain_dict).is_some_and(|d| matches!(name_of(d, b"Type"), Some(b"Sig" | b"DocTimeStamp")))
+        let good = self.is_new(*s) && section(s).is_some() && section(s) == section(&k) && self.new.get(*s).as_deref().and_then(plain_dict).is_some_and(|d| matches!(name_of(d, b"Type"), Some(b"Sig" | b"DocTimeStamp")));
+        good.then_some(*s)
     }
-    /// A widget added to a page: only an invisible one of a signature made in the same update.
+    /// Widget `k`, which is seen, is only what its rectangle says, on the page it says: it is kept
+    /// to be measured with the others (`covered`).
+    fn plain_box(&self, k: u32, d: &Dict) -> bool {
+        let (Some(p), Some(r)) = (ref_num(d.get(b"P")).filter(|p| self.pages.contains(p)), rect(self.new, d.get(b"Rect"))) else { return false };
+        self.boxes.borrow_mut().insert(k, (p, area(r)));
+        plain_flags(d)
+    }
+    /// The boxes added take together a small part of what is seen of each page, and each is
+    /// once in the list of its page and in no other: larger, or somewhere else, they would be
+    /// another page over the signed one.
+    fn covered(&self) -> Result<(), Why> {
+        const NO: &str = "the box of a signature is not on the page it says";
+        let boxes = self.boxes.borrow();
+        if boxes.is_empty() {
+            return Ok(());
+        }
+        let mut found = HashSet::new();
+        for p in &self.pages {
+            self.budget.spend(1)?;
+            let page = self.new.get(*p);
+            let Some(list) = page.as_deref().and_then(plain_dict).and_then(|d| d.get(b"Annots")) else { continue };
+            let list = self.new.resolve(list);
+            let list = list.as_array().unwrap_or_default();
+            self.budget.spend(list.len())?;
+            let mut taken = 0.;
+            for (k, (at, area)) in list.iter().filter_map(|x| ref_num(Some(x))).filter_map(|k| Some((k, boxes.get(&k)?))) {
+                if at != p || !found.insert(k) {
+                    return no(NO);
+                }
+                taken += area;
+            }
+            // All of each box counts, also what is out of the page: nobody draws one there.
+            if taken > 0. && !self.seen_area(*p)?.is_some_and(|a| taken * MOST_OF_PAGE <= a) {
+                return no(COVERED);
+            }
+        }
+        if found.len() < boxes.len() {
+            return no(NO);
+        }
+        Ok(())
+    }
+    /// The area that is seen of a page of the signed revision: its `/CropBox` in its `/MediaBox`,
+    /// its own or of the nodes above it.
+    fn seen_area(&self, page: u32) -> Result<Option<f64>, Why> {
+        let (mut media, mut crop) = (None, None);
+        let mut next = Some(page);
+        for _ in 0..64 {
+            self.budget.spend(1)?;
+            let Some(o) = next.and_then(|n| self.old.get(n)) else { break };
+            let Some(d) = plain_dict(&o) else { break };
+            for (k, found) in [(&b"MediaBox"[..], &mut media), (b"CropBox", &mut crop)] {
+                if let (None, Some(x)) = (&found, d.get(k)) {
+                    *found = Some(rect(self.old, Some(x)));
+                }
+            }
+            next = ref_num(d.get(b"Parent"));
+        }
+        let Some(Some(m)) = media else { return Ok(None) };
+        let Some(c) = crop.unwrap_or(Some(m)) else { return Ok(None) };
+        let (w, h) = (m[2].min(c[2]) - m[0].max(c[0]), m[3].min(c[3]) - m[1].max(c[1]));
+        Ok((w > 0. && h > 0.).then_some(w * h))
+    }
+    /// A widget added to a page: only one of a signature made in the same update, invisible or
+    /// a box that takes a part of the page.
     fn widget(&self, x: &Obj) -> Verdict {
         const NO: &str = "an annotation was added that other readers may show over the page";
         self.budget.spend(1)?;
         let Some(k) = ref_num(Some(x)).filter(|k| self.is_new(*k)) else { return no(NO) };
         let o = self.new.get(k);
         let Some(d) = o.as_deref().and_then(plain_dict) else { return no(NO) };
-        if name_of(d, b"Subtype") != Some(b"Widget") || !self.now.signature(d)? || !(hidden(d) || zero_area(d.get(b"Rect")) && bare(d) && self.blank(self.new, d)) || self.acts(d)? {
+        if name_of(d, b"Subtype") != Some(b"Widget") || !self.now.signature(d)? || self.acts(d)? {
+            return no(NO);
+        }
+        let unseen = hidden(d) || zero_area(d.get(b"Rect")) && bare(d) && self.blank(self.new, d);
+        if !unseen && !self.plain_box(k, d) {
             return no(NO);
         }
         let signed = match d.get(b"V") {
             Some(v) => self.made_with(Some(v), k),
-            None => d.get(b"Parent").is_some_and(|p| self.made_with(self.new.resolve(p).as_dict().and_then(|p| p.get(b"V")), k)),
+            None => d.get(b"Parent").and_then(|p| self.made_with(self.new.resolve(p).as_dict().and_then(|p| p.get(b"V")), k)),
         };
-        if signed {
-            Ok(After::Signatures)
-        } else {
-            no(NO)
+        match signed {
+            Some(_) if unseen => Ok(After::Signatures),
+            Some(s) => Ok(After::Boxes(vec![s])),
+            None => no(NO),
         }
     }
     /// It runs something (`/A`, `/AA`), itself or a field above it.
@@ -719,15 +835,19 @@ impl Judge<'_> {
         self.list(od.get(b"Annots"), wd.get(b"Annots"), &|j, x| j.widget(x), "the annotations of a page")
     }
     /// A signature field of the form that is signed now: only its value may change, and get an
-    /// appearance that draws nothing if it has no area.
+    /// appearance, which draws nothing if it has no area and is a box that is seen if it has.
     fn signed_field(&self, n: u32, od: &Dict, w: &Obj) -> Verdict {
         let Some(wd) = plain_dict(w) else { return no("a signature field was replaced") };
         let blank = zero_area(od.get(b"Rect")) && bare(od) && self.blank(self.old, od) && self.blank(self.new, wd);
-        let keys: &[&[u8]] = if blank { &[b"V", b"AP"] } else { &[b"V"] };
-        if !same_except(od, wd, keys, &[b"Rect"]) || !self.made_with(wd.get(b"V"), n) {
-            return no("a signature field was changed");
+        let Some(s) = self.made_with(wd.get(b"V"), n) else { return no("a signature field was changed") };
+        let same = |keys: &[&[u8]]| same_except(od, wd, keys, &[b"Rect"]);
+        if same(if blank { &[b"V", b"AP"] } else { &[b"V"] }) {
+            Ok(After::Signatures)
+        } else if !zero_area(od.get(b"Rect")) && !hidden(od) && same(&[b"V", b"AP", b"M"]) {
+            Ok(After::Boxes(vec![s]))
+        } else {
+            no("a signature field was changed")
         }
-        Ok(After::Signatures)
     }
     /// Object `n` of the signed revision, `o`, now `w`.
     fn old(&self, n: u32, o: &Obj, w: &Obj) -> Verdict {
@@ -878,6 +998,7 @@ fn unsigned(f: &File, list: Option<&Obj>, budget: &Budget) -> Result<HashSet<u32
 /// work for all its signatures together is bounded: past it, what cannot be told is a change.
 pub struct Revisions<'a> {
     b: &'a [u8],
+    password: Option<&'a str>,
     file: OnceCell<Option<File>>,
     /// The objects in it, listed or not.
     places: OnceCell<Result<Places, Why>>,
@@ -887,13 +1008,13 @@ pub struct Revisions<'a> {
 }
 
 /// What the file has after the revision that ends at `end`: see `Revisions::after`.
-pub fn after(b: &[u8], end: usize) -> After {
-    Revisions::new(b).after(end)
+pub fn after(b: &[u8], password: Option<&str>, end: usize) -> After {
+    Revisions::new(b, password).after(end)
 }
 
 impl<'a> Revisions<'a> {
-    pub fn new(b: &'a [u8]) -> Revisions<'a> {
-        Revisions { b, file: OnceCell::new(), places: OnceCell::new(), agrees: OnceCell::new(), budget: Budget::new(MAX_COMPARISON) }
+    pub fn new(b: &'a [u8], password: Option<&'a str>) -> Revisions<'a> {
+        Revisions { b, password, file: OnceCell::new(), places: OnceCell::new(), agrees: OnceCell::new(), budget: Budget::new(MAX_COMPARISON) }
     }
 
     /// What the file has after the revision that ends at `end` (where a signature's byte range
@@ -906,7 +1027,7 @@ impl<'a> Revisions<'a> {
     /// Opens a revision to be compared.
     fn open(&self, b: &[u8]) -> Result<File, Why> {
         self.budget.spend(b.len() / 64)?;
-        let Ok(f) = File::open(b.to_vec(), None) else { return no("the file cannot be read") };
+        let Ok(f) = File::open(b.to_vec(), self.password) else { return no("the file cannot be read") };
         if f.rebuilt {
             return no("the cross-reference of the file is broken");
         }
@@ -968,6 +1089,7 @@ impl<'a> Revisions<'a> {
             return no("the signed revision has objects out of its size");
         }
         self.places(old, new, updates)?;
+        self.sealed(old, new, updates)?;
         let mut r = self.judge(old, new, updates)?;
         if [old, new].iter().any(|f| f.exhausted.get() || f.lossy.get()) {
             return no("part of the file could not be read");
@@ -1011,6 +1133,28 @@ impl<'a> Revisions<'a> {
             };
             if new.listed(*n) && (was != Some(*g) || own != Some(*g)) {
                 return no(format!("object {n} has another generation"));
+            }
+        }
+        Ok(())
+    }
+
+    /// What the updates of an encrypted file have is decrypted by everybody to the same: with the
+    /// same key, and nothing in it is broken. What is broken is read here as well as can be.
+    fn sealed(&self, old: &File, new: &File, updates: &Updates) -> Result<(), Why> {
+        if !old.encrypted() && !new.encrypted() {
+            return Ok(());
+        }
+        if old.encrypted() != new.encrypted() || old.trailer.get(b"ID") != new.trailer.get(b"ID") || !new.told() {
+            return no("the encryption of the file was changed");
+        }
+        for n in updates.numbers.keys().filter(|n| new.listed(**n)) {
+            self.budget.spend(4)?;
+            // The cross-reference streams are not encrypted.
+            if new.offset(*n).is_some_and(|o| new.chain.contains(&o)) {
+                continue;
+            }
+            if !new.faithful(*n) || !new.whole_stream(*n) {
+                return no(format!("object {n} is not well encrypted"));
             }
         }
         Ok(())
@@ -1090,6 +1234,7 @@ impl<'a> Revisions<'a> {
             annots,
             unsigned: unsigned(old, fields, budget)?,
             now: Fields { f: new, budget, signature: Default::default() },
+            boxes: Default::default(),
         };
         let size = old.trailer.get(b"Size").and_then(Obj::as_i64).unwrap_or(0).clamp(0, u32::MAX as i64) as u32;
         let new_xrefs: HashSet<usize> = new.chain.iter().copied().collect();
@@ -1129,6 +1274,7 @@ impl<'a> Revisions<'a> {
                 }
             }
         }
+        j.covered()?;
         // New objects that nothing points to: not shown, but there. Only new objects are
         // followed: what they point to in the signed revision is as it was.
         if !added.is_empty() {
@@ -1171,8 +1317,14 @@ pub enum Unseen {
 }
 
 /// What is in the PDF that is not drawn here (see `Unseen`), in that order, each once.
-pub fn unseen(b: &[u8]) -> Vec<Unseen> {
-    let Ok(f) = File::open(b.to_vec(), None) else { return vec![] };
+pub fn unseen(b: &[u8], password: Option<&str>) -> Result<Vec<Unseen>, Error> {
+    unseen_besides(b, password, &[])
+}
+
+/// The same, knowing the numbers of the signatures that hold: their boxes are what they signed,
+/// and are drawn here.
+pub fn unseen_besides(b: &[u8], password: Option<&str>, hold: &[u32]) -> Result<Vec<Unseen>, Error> {
+    let f = File::open(b.to_vec(), password)?;
     let cat = f.catalog();
     let mut found = HashSet::new();
     if cat.get(b"OCProperties").is_some() {
@@ -1223,7 +1375,13 @@ pub fn unseen(b: &[u8]) -> Vec<Unseen> {
             // comments have nothing to show.
             let plain = a.get(b"AP").is_none() && matches!(name_of(a, b"Subtype"), Some(b"Link" | b"Popup"));
             let told = || name_of(a, b"Subtype") == Some(b"Widget") && n.is_some_and(|n| agreed.get_or_init(|| crate::forms::agreed(b)).contains(&n));
-            if !plain && !hidden(a) && !zero_area(a.get(b"Rect")) && !found.contains(&Unseen::Annotations) && !told() {
+            let ours = || {
+                let of = |d: &Dict| ref_num(d.get(b"V"));
+                let v = of(a).or_else(|| a.get(b"Parent").and_then(|p| f.resolve(p).as_dict().and_then(of)));
+                let look = a.get(b"AP").and_then(|x| f.resolve(x).as_dict().and_then(|x| x.get(b"N")).map(|n| f.resolve(n).as_stream().is_some()));
+                name_of(a, b"Subtype") == Some(b"Widget") && plain_flags(a) && look == Some(true) && v.is_some_and(|v| hold.contains(&v))
+            };
+            if !plain && !hidden(a) && !zero_area(a.get(b"Rect")) && !found.contains(&Unseen::Annotations) && !told() && !ours() {
                 found.insert(Unseen::Annotations);
             }
             if a.get(b"AA").is_some() {
@@ -1235,7 +1393,7 @@ pub fn unseen(b: &[u8]) -> Vec<Unseen> {
     if Places::find(f.data(), &budget).and_then(|p| p.agree(&f, &budget)).is_err() {
         found.insert(Unseen::Leftovers);
     }
-    [Unseen::Annotations, Unseen::Layers, Unseen::Xfa, Unseen::Actions, Unseen::Leftovers].into_iter().filter(|u| found.contains(u)).collect()
+    Ok([Unseen::Annotations, Unseen::Layers, Unseen::Xfa, Unseen::Actions, Unseen::Leftovers].into_iter().filter(|u| found.contains(u)).collect())
 }
 
 /// What a new signature dictionary says, besides the signature itself.
@@ -1248,7 +1406,56 @@ pub struct New {
     pub signer: Option<String>,
     /// Bytes reserved for the signature.
     pub reserve: usize,
+    /// Sign this field of the form (`Empty::object`), in its box and where it is, instead of a
+    /// new one. Of a `Look` only its drawing counts then.
+    pub field: Option<u32>,
+    /// The hash (`SHA256`) and the certificate (DER) it is going to be signed with, as a field may
+    /// admit only some.
+    pub hash: String,
+    pub certificate: Vec<u8>,
 }
+
+/// The box of a signature, which is seen on a page.
+pub struct Look<'a> {
+    /// The page, from zero.
+    pub page: usize,
+    /// Left, top, right and bottom of the box in the page as it is seen, from 0 to 1.
+    pub place: [f64; 4],
+    /// Draws it, given its width and its height in points.
+    pub draw: &'a dyn Fn(f64, f64) -> Option<Drawing>,
+}
+
+/// What is in a box.
+#[derive(Clone, Debug, Default)]
+pub struct Drawing {
+    /// Operators of a PDF, in points from the bottom left corner. The picture is `/Im0`, of side 1.
+    pub content: String,
+    pub picture: Option<Picture>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Picture {
+    pub width: u32,
+    pub height: u32,
+    /// Three bytes each pixel, row by row from the top.
+    pub rgb: Vec<u8>,
+    /// How opaque each pixel is, if not all of them are.
+    pub alpha: Option<Vec<u8>>,
+}
+
+/// The sides of a box, in points: at least, so that something is read in it.
+pub const LEAST_SIDE: f64 = 8.;
+
+/// Why a PDF that is well written is not signed.
+pub const FORBIDDEN: &str = "los permisos del PDF no dejan firmarlo";
+pub const LOCKED: &str = "firmarlo cambiaría lo que cubren las firmas anteriores";
+pub const TOO_MUCH: &str = "el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él";
+
+/// All that may be said of why one is not, in the words of the interface.
+pub const REASONS: [&str; 11] = {
+    use empty_fields::*;
+    [FORBIDDEN, LOCKED, TOO_MUCH, READ_ONLY, SEVERAL, CERTIFIES, TIMESTAMP, OTHER_KIND, OTHER_CERTIFICATE, OTHER_REASON, GONE]
+};
 
 /// A PDF with a signature dictionary whose `/Contents` is still zeros.
 pub struct Prepared {
@@ -1277,31 +1484,41 @@ impl Prepared {
     }
 }
 
-/// A text string: as it is if it is plain ASCII, else UTF-16BE.
-fn text_string(s: &str) -> Vec<u8> {
+/// The bytes of a text string: as it is if it is plain ASCII, else UTF-16BE with its mark.
+fn text_bytes(s: &str) -> Vec<u8> {
     let s: String = s.chars().filter(|c| !c.is_control()).take(500).collect();
     if s.is_ascii() {
-        let mut o = b"(".to_vec();
-        for c in s.bytes() {
+        return s.into_bytes();
+    }
+    [0xFE, 0xFF].into_iter().chain(s.encode_utf16().flat_map(u16::to_be_bytes)).collect()
+}
+
+/// The same, written: between parentheses if it is plain ASCII, else in hexadecimal.
+fn text_string(s: &str) -> Vec<u8> {
+    let b = text_bytes(s);
+    let mut o = vec![];
+    if b.is_ascii() {
+        o.push(b'(');
+        for c in b {
             if matches!(c, b'(' | b')' | b'\\') {
                 o.push(b'\\');
             }
             o.push(c);
         }
         o.push(b')');
-        return o;
+    } else {
+        o.push(b'<');
+        for c in b {
+            o.extend_from_slice(format!("{c:02X}").as_bytes());
+        }
+        o.push(b'>');
     }
-    let mut o = b"<FEFF".to_vec();
-    for u in s.encode_utf16() {
-        o.extend_from_slice(format!("{u:04X}").as_bytes());
-    }
-    o.push(b'>');
     o
 }
 
 /// Adds `item` to the array at key `k` of `d`: in the array object it points to (rewritten),
 /// or in `d` itself (which the caller rewrites).
-fn append(f: &File, objs: &mut Objects, d: &mut Dict, k: &[u8], item: Obj) -> Result<(), Error> {
+fn append(f: &File, up: &mut Update, d: &mut Dict, k: &[u8], item: Obj) -> Result<(), Error> {
     match d.get(k).cloned() {
         Some(Obj::Ref(n, g)) => {
             let mut a = match f.get(n).as_deref() {
@@ -1309,7 +1526,7 @@ fn append(f: &File, objs: &mut Objects, d: &mut Dict, k: &[u8], item: Obj) -> Re
                 _ => return Err(Error::Damaged("a list of the document is missing".into())),
             };
             a.push(item);
-            put(objs, n, g, &Obj::Array(a))
+            up.set(n, g, &Obj::Array(a))
         }
         Some(Obj::Array(mut a)) => {
             a.push(item);
@@ -1323,30 +1540,21 @@ fn append(f: &File, objs: &mut Objects, d: &mut Dict, k: &[u8], item: Obj) -> Re
     }
 }
 
-/// The first page, by reference.
-fn first_page(f: &File, cat: &Dict) -> Result<(u32, u16), Error> {
-    let mut node = cat.get(b"Pages").cloned();
-    for _ in 0..64 {
-        let Some(Obj::Ref(n, g)) = node else { break };
-        let d = dict_of(f, n)?;
-        match d.get(b"Kids").map(|k| f.resolve(k).clone()) {
-            Some(Obj::Array(k)) if name_of(&d, b"Type") != Some(b"Page") => node = k.first().cloned(),
-            _ => return Ok((n, g)),
-        }
-    }
-    Err(Error::Damaged("no tiene páginas".into()))
+/// Something written here as PDF.
+fn made(s: &str) -> Result<Obj, Error> {
+    crate::object::parse(s.as_bytes()).ok_or_else(|| Error::Damaged("the signature".into()))
 }
 
 /// Puts the widget in the structure tree of a tagged PDF (PDF/UA): a `Form` element with the
 /// widget, its `/StructParent` and the entry of the parent tree. `None` (untagged, or a tree
 /// this does not know how to extend): the widget goes without it.
-fn tag(f: &File, objs: &mut Objects, cat: &Dict, widget: u32, (page, page_gen): (u32, u16), elem: u32) -> Result<Option<i64>, Error> {
+fn tag(f: &File, up: &mut Update, cat: &Dict, widget: u32, (page, page_gen): (u32, u16), elem: u32, alt: &str) -> Result<Option<i64>, Error> {
     let Some(Obj::Ref(sn, sg)) = cat.get(b"StructTreeRoot").cloned() else { return Ok(None) };
     let mut root = dict_of(f, sn)?;
     let Some(Obj::Ref(pn, pg)) = root.get(b"ParentTree").cloned() else { return Ok(None) };
     let mut tree = dict_of(f, pn)?;
     let Some(Obj::Array(mut nums)) = tree.get(b"Nums").cloned() else { return Ok(None) };
-    let used = nums.iter().step_by(2).filter_map(Obj::as_i64).max().map_or(0, |m| m + 1);
+    let used = nums.iter().step_by(2).filter_map(Obj::as_i64).max().map_or(0, |m| m.saturating_add(1));
     let key = root.get(b"ParentTreeNextKey").and_then(Obj::as_i64).unwrap_or(0).max(used);
     let e = Obj::Ref(elem, 0);
     let parent = match root.get(b"K").cloned() {
@@ -1359,7 +1567,7 @@ fn tag(f: &File, objs: &mut Objects, cat: &Dict, widget: u32, (page, page_gen): 
             };
             k.push(e.clone());
             d.insert(b"K", Obj::Array(k));
-            put(objs, dn, dg, &Obj::Dict(d))?;
+            up.set(dn, dg, &Obj::Dict(d))?;
             (dn, dg)
         }
         Some(Obj::Array(mut a)) => {
@@ -1372,94 +1580,248 @@ fn tag(f: &File, objs: &mut Objects, cat: &Dict, widget: u32, (page, page_gen): 
     nums.push(Obj::Int(key));
     nums.push(e);
     tree.insert(b"Nums", Obj::Array(nums));
-    put(objs, pn, pg, &Obj::Dict(tree))?;
-    root.insert(b"ParentTreeNextKey", Obj::Int(key + 1));
-    put(objs, sn, sg, &Obj::Dict(root))?;
+    up.set(pn, pg, &Obj::Dict(tree))?;
+    root.insert(b"ParentTreeNextKey", Obj::Int(key.saturating_add(1)));
+    up.set(sn, sg, &Obj::Dict(root))?;
     let (pa, pg) = parent;
-    let s = format!("<</Type/StructElem/S/Form/P {pa} {pg} R/Pg {page} {page_gen} R/K<</Type/OBJR/Obj {widget} 0 R/Pg {page} {page_gen} R>>/Alt(Digital signature)>>");
-    objs.insert(elem, (0, s.into_bytes()));
+    let mut s = made(&format!("<</Type/StructElem/S/Form/P {pa} {pg} R/Pg {page} {page_gen} R/K<</Type/OBJR/Obj {widget} 0 R/Pg {page} {page_gen} R>>>>"))?;
+    if let Obj::Dict(d) = &mut s {
+        d.insert(b"Alt", Obj::Str(text_bytes(alt)));
+    }
+    up.set(elem, 0, &s)?;
     Ok(Some(key))
 }
 
-/// The PDF in `b` with an incremental update that adds an invisible signature field signed by
-/// a signature that is still to be made: hash `Prepared::ranges` and give the result to
-/// `Prepared::finish`.
-pub fn prepare(b: &[u8], n: &New) -> Result<Prepared, Error> {
+/// A stream with its data compressed, unless it is short.
+fn packed(dict: &str, data: &[u8]) -> Result<Obj, Error> {
+    use std::io::Write as _;
+    let Obj::Dict(mut dict) = made(dict)? else { return Err(Error::Damaged("the signature".into())) };
+    let raw = if data.len() < 64 {
+        data.to_vec()
+    } else {
+        let mut z = flate2::write::ZlibEncoder::new(vec![], flate2::Compression::default());
+        let r = z.write_all(data).and_then(|()| z.finish()).map_err(|_| Error::TooLarge)?;
+        dict.insert(b"Filter", Obj::Name(b"FlateDecode".to_vec()));
+        r
+    };
+    dict.insert(b"Length", Obj::Int(raw.len() as i64));
+    Ok(Obj::Stream(Rc::new(Stream { dict, raw })))
+}
+
+/// The appearance of the box, with its picture, and its rectangle in the space of the page.
+fn drawn(up: &mut Update, ap: u32, bbox: [f64; 4], rotate: i64, look: &Look) -> Result<[f64; 4], Error> {
+    let [x0, y0, x1, y1] = bbox;
+    let (pw, ph) = if rotate % 180 == 0 { (x1 - x0, y1 - y0) } else { (y1 - y0, x1 - x0) };
+    let [l, t, r, b] = look.place;
+    if !look.place.iter().all(|v| (0. ..=1.).contains(v)) || (r - l) * pw < LEAST_SIDE || (b - t) * ph < LEAST_SIDE {
+        return Err(Error::Unsupported("the box of the signature is too small, or out of the page".into()));
+    }
+    // Two decimals, so that all the numbers say the same.
+    let round = |v: f64| (v * 100.).round() / 100.;
+    let (l, t, r, b) = (l * pw, t * ph, r * pw, b * ph);
+    let (w, h) = (round(r - l), round(b - t));
+    let at = match rotate {
+        90 => [x0 + t, y0 + l, x0 + b, y0 + r],
+        180 => [x1 - r, y0 + t, x1 - l, y0 + b],
+        270 => [x1 - b, y1 - r, x1 - t, y1 - l],
+        _ => [x0 + l, y1 - b, x0 + r, y1 - t],
+    }
+    .map(round);
+    appearance(up, ap, (w, h), rotate, look)?;
+    Ok(at)
+}
+
+/// The same for a box whose sides, as it is seen, are known.
+fn appearance(up: &mut Update, ap: u32, (w, h): (f64, f64), rotate: i64, look: &Look) -> Result<(), Error> {
+    // Upright as the page is seen.
+    let matrix = match rotate {
+        90 => format!("0 1 -1 0 {h} 0"),
+        180 => format!("-1 0 0 -1 {w} {h}"),
+        270 => format!("0 -1 1 0 0 {w}"),
+        _ => "1 0 0 1 0 0".into(),
+    };
+    let d = (look.draw)(w, h).ok_or_else(|| Error::Unsupported("the box of the signature cannot be drawn".into()))?;
+    let mut resources = String::new();
+    if let Some(p) = &d.picture {
+        let n = p.width as usize * p.height as usize;
+        if n == 0 || p.rgb.len() != 3 * n || p.alpha.as_ref().is_some_and(|a| a.len() != n) {
+            return Err(Error::Damaged("the picture of the signature".into()));
+        }
+        let head = format!("/Type/XObject/Subtype/Image/Width {}/Height {}/BitsPerComponent 8", p.width, p.height);
+        let mask = match &p.alpha {
+            Some(a) => format!("/SMask {} 0 R", up.add_sealed(&packed(&format!("<<{head}/ColorSpace/DeviceGray>>"), a)?)?),
+            None => String::new(),
+        };
+        let im = up.add_sealed(&packed(&format!("<<{head}/ColorSpace/DeviceRGB{mask}>>"), &p.rgb)?)?;
+        resources = format!("/XObject<</Im0 {im} 0 R>>");
+    }
+    up.set(ap, 0, &packed(&format!("<</Type/XObject/Subtype/Form/BBox[0 0 {w} {h}]/Matrix[{matrix}]/Resources<<{resources}>>>>"), d.content.as_bytes())?)
+}
+
+/// Signs a field that was waiting for it: it gets its value and what is seen in its box, and
+/// nothing else of it changes. Whether something is seen.
+fn fill(f: &File, up: &mut Update, t: &Target, (sig, ap): (u32, u32), look: Option<&Look>) -> Result<bool, Error> {
+    let generation = |n: u32| f.offset(n).and_then(|o| generation(f.data(), o)).and_then(|g| u16::try_from(g).ok()).unwrap_or(0);
+    let look = look.filter(|_| t.said.place.is_some());
+    let mut d = dict_of(f, t.widget)?;
+    match look {
+        Some(l) => {
+            let round = |v: f64| (v * 100.).round() / 100.;
+            let (a, b) = (round(t.rect[2] - t.rect[0]), round(t.rect[3] - t.rect[1]));
+            appearance(up, ap, if t.rotate % 180 == 0 { (a, b) } else { (b, a) }, t.rotate, l)?;
+            d.insert(b"AP", made(&format!("<</N {ap} 0 R>>"))?);
+        }
+        // Nothing else has been added yet.
+        None => up.next = ap,
+    }
+    let v = Obj::Ref(sig, 0);
+    if t.widget == t.said.object {
+        d.insert(b"V", v);
+    } else {
+        let mut field = dict_of(f, t.said.object)?;
+        field.insert(b"V", v);
+        up.set(t.said.object, generation(t.said.object), &Obj::Dict(field))?;
+    }
+    up.set(t.widget, generation(t.widget), &Obj::Dict(d))?;
+    Ok(look.is_some())
+}
+
+/// The PDF in `b` with an incremental update that adds a signature field signed by a signature
+/// that is still to be made: hash `Prepared::ranges` and give the result to `Prepared::finish`.
+/// The field is a box on a page if it has a `look`, or one the form had (`New::field`). What is added to an encrypted file is
+/// encrypted as the rest: nothing of it is written in the clear.
+pub fn prepare(b: &[u8], password: Option<&str>, n: &New, look: Option<&Look>) -> Result<Prepared, Error> {
     if !b.starts_with(b"%PDF-") {
         return Err(Error::Unsupported("hay datos antes del principio del PDF".into()));
     }
-    let f = File::open(b.to_vec(), None)?;
-    if f.encrypted() {
-        return Err(Error::Unsupported("un PDF cifrado no se puede firmar todavía".into()));
+    let doc = Document::open(b.to_vec(), password)?;
+    let f = &doc.file;
+    if !f.may_sign() {
+        return Err(Error::Unsupported(FORBIDDEN.into()));
     }
-    let mut up = Update::new(b, &f)?;
+    let mut up = Update::new(b, f)?;
     let (size, (rn, rg)) = (up.next, up.root);
-    let mut objs = Objects::new();
-    let (widget, sig, ap) = (size, size + 1, size + 2);
-    let mut next = size + 3;
-    let mut cat = dict_of(&f, rn)?;
+    // A field that is there needs no other.
+    let (widget, sig, ap) = if n.field.is_some() { (size, size, size + 1) } else { (size, size + 1, size + 2) };
+    up.next = ap + 1;
+    let mut cat = dict_of(f, rn)?;
     // The form: its own object, inside the catalog, or new.
     let mut form_ref = None;
     let mut form = match cat.get(b"AcroForm").cloned() {
         Some(Obj::Ref(an, ag)) => {
             form_ref = Some((an, ag));
-            dict_of(&f, an)?
+            dict_of(f, an)?
         }
         Some(Obj::Dict(d)) => d,
         _ => Dict::default(),
     };
-    let taken: HashSet<String> = match form.get(b"Fields").map(|x| f.resolve(x).clone()) {
-        Some(Obj::Array(a)) => a.iter().take(MAX_VISITS).filter_map(|x| f.resolve(x).as_dict().and_then(|d| d.get(b"T")).map(|t| text(f.resolve(t).as_str().unwrap_or_default()))).collect(),
-        _ => HashSet::new(),
-    };
-    let field_name = (1..).map(|i| format!("Signature{i}")).find(|s| !taken.contains(s)).unwrap_or_default();
-    append(&f, &mut objs, &mut form, b"Fields", Obj::Ref(widget, 0))?;
-    let flags = form.get(b"SigFlags").and_then(Obj::as_i64).unwrap_or(0);
-    form.insert(b"SigFlags", Obj::Int(flags | 3));
-    match form_ref {
-        Some((an, ag)) => put(&mut objs, an, ag, &Obj::Dict(form))?,
-        None => cat.insert(b"AcroForm", Obj::Dict(form)),
-    }
-    let (pn, pg) = first_page(&f, &cat)?;
-    let mut page = dict_of(&f, pn)?;
-    append(&f, &mut objs, &mut page, b"Annots", Obj::Ref(widget, 0))?;
-    // The structure is something earlier signatures cover: only the first widget goes in it.
-    let signed = fields(b)?.fields;
-    let elem = (signed.is_empty() && cat.get(b"StructTreeRoot").is_some()).then(|| {
-        next += 1;
-        next - 1
-    });
-    let key = match elem {
-        Some(e) => tag(&f, &mut objs, &cat, widget, (pn, pg), e)?,
+    let signed = fields(b, password)?.fields;
+    let target = match n.field {
+        Some(k) => Some(empty_fields::targets(&doc, Some(k)).pop().ok_or_else(|| Error::Unsupported(empty_fields::GONE.into()))?),
         None => None,
     };
-    if key.is_some() {
-        page.insert(b"Tabs", Obj::Name(b"S".to_vec()));
-    } else if let Some(e) = elem {
-        // Not used after all: a free number would be a hole, so it is an empty object.
-        objs.insert(e, (0, b"null".to_vec()));
+    let mut kind = n.sub_filter.clone();
+    let mut reference = None;
+    let seen_box;
+    if let Some(t) = &target {
+        kind = t.kind(n)?;
+        if empty_fields::locked_by(f, &signed, &t.said.name) {
+            return Err(Error::Unsupported(LOCKED.into()));
+        }
+        reference = t.reference((rn, rg), f)?;
+        seen_box = fill(f, &mut up, t, (sig, ap), look)?;
+        let flags = form.get(b"SigFlags").and_then(Obj::as_i64).unwrap_or(0);
+        if flags & 3 != 3 {
+            form.insert(b"SigFlags", Obj::Int(flags | 3));
+            match form_ref {
+                Some((an, ag)) => up.set(an, ag, &Obj::Dict(form))?,
+                None => {
+                    cat.insert(b"AcroForm", Obj::Dict(form));
+                    up.set(rn, rg, &Obj::Dict(cat))?;
+                }
+            }
+        }
+    } else {
+        seen_box = look.is_some();
+        let taken: HashSet<String> = match form.get(b"Fields").map(|x| f.resolve(x).clone()) {
+            Some(Obj::Array(a)) => a.iter().take(MAX_VISITS).filter_map(|x| f.resolve(x).as_dict().and_then(|d| d.get(b"T")).map(|t| text(f.resolve(t).as_str().unwrap_or_default()))).collect(),
+            _ => HashSet::new(),
+        };
+        let field_name = (1..).map(|i| format!("Signature{i}")).find(|s| !taken.contains(s)).unwrap_or_default();
+        append(f, &mut up, &mut form, b"Fields", Obj::Ref(widget, 0))?;
+        let flags = form.get(b"SigFlags").and_then(Obj::as_i64).unwrap_or(0);
+        form.insert(b"SigFlags", Obj::Int(flags | 3));
+        match form_ref {
+            Some((an, ag)) => up.set(an, ag, &Obj::Dict(form))?,
+            None => cat.insert(b"AcroForm", Obj::Dict(form)),
+        }
+        let place = look.map_or(0, |l| l.page);
+        let on = doc.pages.get(place).ok_or_else(|| Error::Unsupported("the page of the signature is not there".into()))?;
+        let (pn, pg) = on.at.ok_or_else(|| Error::Damaged("no tiene páginas".into()))?;
+        let mut page = dict_of(f, pn)?;
+        append(f, &mut up, &mut page, b"Annots", Obj::Ref(widget, 0))?;
+        let alt = match n.signer.as_deref().filter(|_| look.is_some()) {
+            Some(who) => format!("Digital signature: {who}"),
+            None => "Digital signature".into(),
+        };
+        // The structure is something earlier signatures cover: only the first widget goes in it.
+        let elem = (signed.is_empty() && cat.get(b"StructTreeRoot").is_some()).then(|| {
+            up.next += 1;
+            up.next - 1
+        });
+        let key = match elem {
+            Some(e) => tag(f, &mut up, &cat, widget, (pn, pg), e, &alt)?,
+            None => None,
+        };
+        if key.is_some() {
+            page.insert(b"Tabs", Obj::Name(b"S".to_vec()));
+        } else if let Some(e) = elem {
+            // Not used after all: a free number would be a hole, so it is an empty object.
+            up.set(e, 0, &Obj::Null)?;
+        }
+        up.set(pn, pg, &Obj::Dict(page))?;
+        up.set(rn, rg, &Obj::Dict(cat))?;
+        let rect = match look {
+            Some(l) => drawn(&mut up, ap, on.bbox, on.rotate, l)?,
+            None => {
+                up.set(ap, 0, &packed("<</Type/XObject/Subtype/Form/BBox[0 0 0 0]>>", b"")?)?;
+                [0.; 4]
+            }
+        };
+        let Obj::Dict(mut w) = made(&format!("<</Type/Annot/Subtype/Widget/FT/Sig/V {sig} 0 R/F 132/P {pn} {pg} R/AP<</N {ap} 0 R>>>>"))? else { return Err(Error::Damaged("the signature".into())) };
+        w.insert(b"T", Obj::Str(text_bytes(&field_name)));
+        w.insert(b"TU", Obj::Str(text_bytes(&alt)));
+        w.insert(b"Rect", Obj::Array(rect.iter().map(|v| if v.fract() == 0. { Obj::Int(*v as i64) } else { Obj::Real(*v) }).collect()));
+        if let Some(k) = key {
+            w.insert(b"StructParent", Obj::Int(k));
+        }
+        up.set(widget, 0, &Obj::Dict(w))?;
     }
-    put(&mut objs, pn, pg, &Obj::Dict(page))?;
-    put(&mut objs, rn, rg, &Obj::Dict(cat))?;
-    let mut w = format!("<</Type/Annot/Subtype/Widget/FT/Sig/T{}/TU(Digital signature)/V {sig} 0 R/Rect[0 0 0 0]/F 132/P {pn} {pg} R/AP<</N {ap} 0 R>>", String::from_utf8_lossy(&text_string(&field_name)));
-    if let Some(k) = key {
-        let _ = std::fmt::Write::write_fmt(&mut w, format_args!("/StructParent {k}"));
-    }
-    w.push_str(">>");
-    objs.insert(widget, (0, w.into_bytes()));
-    objs.insert(ap, (0, b"<</Type/XObject/Subtype/Form/BBox[0 0 0 0]/Length 0>>stream\n\nendstream".to_vec()));
-    // The signature dictionary: written last so that its place is known.
+    // The signature dictionary: written by hand, so that the place of the signature is known.
+    // Its strings are encrypted as any other, but for the signature itself.
+    let string = |s: &str| -> Result<Vec<u8>, Error> {
+        if !f.encrypted() {
+            return Ok(text_string(s));
+        }
+        let mut v = vec![];
+        crate::write::write(&f.seal(&Obj::Str(text_bytes(s)), sig, 0)?, &mut v)?;
+        Ok(v)
+    };
     let mut s = b"<</Type/Sig/Filter/Adobe.PPKLite/SubFilter".to_vec();
-    name(n.sub_filter.as_bytes(), &mut s);
+    name(kind.as_bytes(), &mut s);
     s.extend_from_slice(b"/M");
-    s.extend_from_slice(&text_string(&n.time));
+    s.extend_from_slice(&string(&n.time)?);
     if let Some(x) = n.signer.as_deref().filter(|x| !x.trim().is_empty()) {
         s.extend_from_slice(b"/Name");
-        s.extend_from_slice(&text_string(x));
+        s.extend_from_slice(&string(x)?);
     }
     if let Some(x) = n.reason.as_deref().filter(|x| !x.trim().is_empty()) {
         s.extend_from_slice(b"/Reason");
-        s.extend_from_slice(&text_string(x));
+        s.extend_from_slice(&string(x)?);
+    }
+    if let Some(r) = reference {
+        s.extend_from_slice(b"/Reference");
+        crate::write::write(&if f.encrypted() { f.seal(&r, sig, 0)? } else { r }, &mut s)?;
     }
     const WIDTH: usize = 32;
     s.extend_from_slice(b"/ByteRange[0 ");
@@ -1471,9 +1833,7 @@ pub fn prepare(b: &[u8], n: &New) -> Result<Prepared, Error> {
     s.resize(s.len() + 2 * n.reserve.max(64), b'0');
     s.push(b'>');
     s.extend_from_slice(b">>");
-    objs.insert(sig, (0, s));
-    up.objs = objs;
-    up.next = next;
+    up.set_written(sig, 0, s);
     let (mut out, offsets) = up.finish(&n.time)?;
     // Past `N 0 obj` and its line end.
     let sig_at = offsets.get(&sig).map_or(0, |o| o.0) + format!("{sig} 0 obj\n").len();
@@ -1486,8 +1846,38 @@ pub fn prepare(b: &[u8], n: &New) -> Result<Prepared, Error> {
     out[range_pos..range_pos + numbers.len()].copy_from_slice(numbers.as_bytes());
     // Earlier signatures must see this update as one more signature, and nothing else: a
     // document whose form is also something the pages draw, for one, cannot be signed so.
-    if signed.iter().any(|f| f.locks) || !signed.is_empty() && after(&out, b.len()) != After::Signatures {
-        return Err(Error::Unsupported("firmarlo cambiaría lo que cubren las firmas anteriores".into()));
+    let expected = if seen_box { After::Boxes(vec![sig]) } else { After::Signatures };
+    let seen = |a: After| match a {
+        // Once from the page and again from the form.
+        After::Boxes(mut v) => {
+            v.dedup();
+            After::Boxes(v)
+        }
+        a => a,
+    };
+    if signed.iter().any(|f| f.locks) {
+        return Err(Error::Unsupported(LOCKED.into()));
+    }
+    if !signed.is_empty() {
+        match seen(after(&out, password, b.len())) {
+            a if a == expected => {}
+            After::Changed(w) if w == COVERED => return Err(Error::Unsupported(TOO_MUCH.into())),
+            _ => return Err(Error::Unsupported(LOCKED.into())),
+        }
+    }
+    // Each earlier signature sees all the boxes added after it: together they may be too much.
+    if seen_box && signed.len() > 1 {
+        let mut ends: Vec<usize> = signed.iter().filter_map(|f| usize::try_from(f.byte_range.get(2)?.checked_add(*f.byte_range.get(3)?)?).ok()).filter(|e| *e < b.len()).collect();
+        ends.light_sort();
+        let (was, is) = (Revisions::new(b, password), Revisions::new(&out, password));
+        for end in ends {
+            match (was.after(end), is.after(end)) {
+                // It did not hold before either.
+                (After::Changed(_), _) => {}
+                (_, After::Changed(w)) => return Err(Error::Unsupported(if w == COVERED { TOO_MUCH } else { LOCKED }.into())),
+                _ => {}
+            }
+        }
     }
     Ok(Prepared { bytes: out, hex })
 }

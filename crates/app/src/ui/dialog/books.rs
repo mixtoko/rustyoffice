@@ -15,6 +15,8 @@ const MAX_FILE: u64 = 200 << 20;
 /// Workbooks that are read in one go.
 const MAX_AT_ONCE: usize = 200;
 
+/// What is said of the books when all have been read, and if all went well.
+struct Finished(String, bool);
 /// One of the workbooks asked for: its number, where it was looked for when it is a new source,
 /// what the link says, and what came out.
 pub struct Read {
@@ -49,7 +51,7 @@ pub(in super::super) struct Books {
 }
 
 /// The workbook a link leads to, with the values it was saved with.
-fn load(target: &str, base: Option<&Path>) -> Result<Workbook, String> {
+pub(in super::super) fn load(target: &str, base: Option<&Path>) -> Result<Workbook, String> {
     let tr = |s: &str| crate::lang::tr(s).to_string();
     let f = file_link::check(target, base).map_err(|e| tr(e.message()))?;
     let kind = crate::ui::class(&f);
@@ -136,7 +138,7 @@ impl Content for Links {
             (Act::Button(SOURCE), Some(k)) if app.can_edit() => (app.books.ask, app.books.asking) = (Some(k), true),
             (Act::Button(BREAK), Some(k)) => match app.dialog_edit(|e, v| e.break_book(&mut v.workbook, k)) {
                 Ok(n) => {
-                    d.note = Some(if n == 1 { crate::lang::tr("1 fórmula convertida en valor").to_string() } else { trf!("{} fórmulas convertidas en valores", n) });
+                    d.say(if n == 1 { crate::lang::tr("1 fórmula convertida en valor").to_string() } else { trf!("{} fórmulas convertidas en valores", n) });
                     if let Some(v) = app.sheet_view() {
                         self.reread(&v.workbook);
                     }
@@ -157,9 +159,9 @@ impl Content for Links {
             Err(x) => x,
         };
         // The job has finished, with what went wrong.
-        if let Ok(t) = x.downcast::<String>() {
+        if let Ok(r) = x.downcast::<Finished>() {
             self.working = false;
-            d.note = Some(*t);
+            d.tell(r.0, r.1);
             if let Some(v) = app.sheet_view() {
                 self.reread(&v.workbook);
             }
@@ -280,7 +282,7 @@ impl App {
             };
             if let Some(i) = at {
                 self.tabs[i].note = Some(t.clone());
-                self.give_dialog(tab, Box::new(t));
+                self.give_dialog(tab, Box::new(Finished(t, failed.is_empty())));
             }
             return;
         };

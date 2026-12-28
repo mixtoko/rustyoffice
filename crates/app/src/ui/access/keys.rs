@@ -43,7 +43,7 @@ impl App {
         }
         let top = TAB_HEIGHT + BAR_HEIGHT;
         let format_end = top + self.format_height();
-        let formula_end = if matches!(self.view(), Some(View::Sheet(_))) { format_end + FORMULA_HEIGHT } else { format_end };
+        let formula_end = format_end + self.formula_height();
         let whole = self.whole();
         let footer = whole[1] + whole[3] + SCROLLBAR_WIDTH;
         let (y0, y1) = match p {

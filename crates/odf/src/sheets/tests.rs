@@ -861,7 +861,7 @@ fn password_protection() {
     assert!(!c.contains("abc"));
 }
 
-/// An Excel sheet with the new password (SHA-512) cannot carry it to ODS: a warning is given.
+/// The new password of Excel (SHA-512) has no place in ODF: it is kept for this program, and it is said.
 #[test]
 fn excel_protection_to_ods() {
     let mut q = spreadsheet::blank::template("H");
@@ -875,6 +875,32 @@ fn excel_protection_to_ods() {
     q.set("xl/worksheets/sheet1.xml", s2.into_bytes());
     let o = from_xlsx(&q.write().unwrap()).unwrap();
     assert_eq!(o.warnings.len(), 1);
+    // A real one, of the sheet and of the structure of the workbook.
+    let key = |k: &str, workbook| ooxml::key::Keys::new_items(k, false).attributes(workbook).iter().map(|(n, v)| format!(" {n}=\"{v}\"")).collect::<String>();
+    let s3 = s.replace("<sheetData/>", &format!("<sheetData/><sheetProtection{} sheet=\"1\" sort=\"0\"/>", key("de hoja", false)));
+    q.set("xl/worksheets/sheet1.xml", s3.into_bytes());
+    let w = String::from_utf8(q.part("xl/workbook.xml").unwrap().to_vec()).unwrap();
+    q.set("xl/workbook.xml", w.replace("<sheets>", &format!("<workbookProtection{} lockStructure=\"1\"/><sheets>", key("de libro", true))).into_bytes());
+    let mut b = q.write().unwrap();
+    for _ in 0..2 {
+        let o = from_xlsx(&b).unwrap();
+        assert_eq!(o.warnings.len(), 2, "{:?}", o.warnings);
+        let c = String::from_utf8(Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap().to_vec()).unwrap();
+        // Protected for anybody, and nothing that would seem a password of theirs.
+        assert!(c.contains(" table:protected=\"true\" ro:excel-key=\"SHA-512 100000 ") && c.contains(" table:structure-protected=\"true\" ro:excel-key=") && !c.contains("protection-key"), "{c}");
+        b = to_xlsx(&o.bytes).unwrap().bytes;
+        let l = workbook(&b);
+        assert!(l.structure && l.sheets[0].protected);
+        assert_eq!(["de hoja", "de libro", ""].map(|k| l.sheets[0].keys.opener(k)), [Some(true), Some(false), Some(false)]);
+        assert_eq!(["de hoja", "de libro"].map(|k| l.workbook_keys.opener(k)), [Some(false), Some(true)]);
+    }
+    // What is not one is none, and the sheet stays protected.
+    let o = from_xlsx(&b).unwrap();
+    let mut q = Package::from_bytes(o.bytes).unwrap();
+    let c = String::from_utf8(q.part("content.xml").unwrap().to_vec()).unwrap();
+    q.set("content.xml", c.replace("SHA-512 100000 ", "SHA-512 -1 ").into_bytes());
+    let l = workbook(&to_xlsx(&q.write().unwrap()).unwrap().bytes);
+    assert!(l.sheets[0].protected && !l.sheets[0].keys.any());
 }
 
 #[test]
@@ -1155,6 +1181,22 @@ fn the_usual_width_is_not_by_hand() {
         let mut q = Package::from_bytes(ods(&auto, body, "", "")).unwrap();
         q.set("meta.xml", b"<office:document-meta><meta:generator>RustyOffice/0.11.0</meta:generator></office:document-meta>".to_vec());
         assert!(!workbook(&to_xlsx(&q.write().unwrap()).unwrap().bytes).sheets[0].holds_width(1), "{cm}");
+    }
+}
+
+/// The one that is given to all the columns without one of their own.
+#[test]
+fn another_usual_width_round_trip() {
+    let x = to_xlsx(&ods(AUTO, BODY, "", "")).unwrap();
+    let mut l = workbook(&x.bytes);
+    let mut e = spreadsheet::edit::Editor::new(x.bytes, false).unwrap();
+    e.widths_of(&mut l, 0, &[(5, 6, 90.)]).unwrap();
+    e.usual_width(&mut l, 0, 130.).unwrap();
+    let saved = e.bytes(&l).unwrap();
+    let back = workbook(&to_xlsx(&from_xlsx(&saved).unwrap().bytes).unwrap().bytes);
+    for l in [&workbook(&saved), &back] {
+        assert!([(5, 90.), (12, 130.), (400, 130.)].iter().all(|(c, w)| (l.sheets[0].width.size(*c) - w).abs() < 1.5), "{:?}", [5, 12, 400].map(|c| l.sheets[0].width.size(c)));
+        assert!(!l.sheets[0].holds_width(12) && (l.sheets[0].width.default - 130.).abs() < 1.5);
     }
 }
 
@@ -1715,4 +1757,53 @@ fn the_looks_of_shapes_go_to_ods() {
         assert_eq!((d.children[0].attr("val"), d.children[0].child("alpha").unwrap().attr("val")), (Some("102030"), Some("40000")));
         back = to_xlsx(&from_xlsx(&back).unwrap().bytes).unwrap().bytes;
     }
+}
+
+/// A function that nobody knows is as it was written, and the known ones are in upper case.
+#[test]
+fn an_unknown_function_keeps_its_letters() {
+    use super::formulas::{to_excel, to_odf};
+    for f in ["SUMteh(TEH10:C61)", "sumthe(1)+SUM(A1)", "Año.x(1)"] {
+        assert_eq!(to_excel(&to_odf(f, 0, 0).unwrap()).unwrap(), f);
+    }
+    assert_eq!(to_excel("of:=sum([.A1];Bin2Dec(1))").unwrap(), "SUM(A1,BIN2DEC(1))");
+    assert_eq!(to_excel("of:=com.microsoft.xlookup(1)+legacy.chidist(1;2)+unichar(1)").unwrap(), "_xlfn.XLOOKUP(1)+CHIDIST(1,2)+_xlfn.UNICHAR(1)");
+    for x in spreadsheet::catalog::every() {
+        assert_eq!(to_excel(&format!("of:={}(1)", x.english.to_lowercase())).unwrap(), to_excel(&format!("of:={}(1)", x.english)).unwrap());
+    }
+}
+
+/// An array that calls a function that nobody knows, with room or without it.
+#[test]
+fn an_array_of_an_unknown_function_keeps_its_error() {
+    use spreadsheet::{edit::Editor, Workbook};
+    let b = spreadsheet::blank::template("Uno").write().unwrap();
+    let open = |b: &[u8]| Workbook::from_package(&mut ooxml::Package::from_bytes(b.to_vec()).unwrap(), &mut |_| {}).unwrap();
+    let mut bad = vec![];
+    for lang in [ooxml::regional::Regional::EnUs, ooxml::regional::Regional::EsEs] {
+        ooxml::regional::with_regional(lang, || {
+            for t in ["=xSUM(1)", "=SEQUENCE(3)", "=SEQUENCE(3)^xSUM(1)", "=xSUM(SEQUENCE(3))", "=SEQUENCE(3)^SUM(xSUM())", "=xSUM(1)^SEQUENCE(3)", "=SEQUENCE(3)&xSUM(1)"] {
+                for taken in [None, Some(1), Some(2)] {
+                    let mut l = open(&b);
+                    let mut e = Editor::new(b.clone(), false).unwrap();
+                    if let Some(r) = taken {
+                        e.write(&mut l, 0, vec![(r, 0, "x".into())]).unwrap();
+                    }
+                    e.write(&mut l, 0, vec![(0, 0, t.into())]).unwrap();
+                    let see = |l: &Workbook| (0..4).map(|f| format!("{} {:?}", l.visible(&l.sheets[0], f, 0), l.sheets[0].formula(f, 0).map(|x| x.to_string()))).collect::<Vec<_>>();
+                    let was = see(&l);
+                    let x = match e.bytes(&l) {
+                        Ok(x) => x,
+                        Err(x) => { bad.push(format!("{t} {taken:?}: {was:?} {x}")); continue }
+                    };
+                    let again = see(&open(&x));
+                    if again != was { bad.push(format!("{t} {taken:?} xlsx: {was:?} {again:?}")); }
+                    let ods = super::from_xlsx(&x).unwrap().bytes;
+                    let again = see(&open(&super::to_xlsx(&ods).unwrap().bytes));
+                    if again != was { bad.push(format!("{t} {taken:?} ods: {was:?} {again:?}")); }
+                }
+            }
+        });
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

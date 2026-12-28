@@ -1,4 +1,43 @@
+= writer calc impress draw
+* Abrir e guardar | ficheiro, formato, extensão, docx, xlsx, pptx, odt
+Para mudar o nome, a pasta ou o formato:
+* Anular um erro | voltar atrás, refazer
+Se anulou de mais:
+* Recuperar o que não foi guardado | falha, corte de energia, cópia de recuperação, gravação automática
+Se o programa ou o computador parar de repente, o programa oferece o que não estava guardado quando o voltar a abrir.
+Em {} escolhe-se de quanto em quanto tempo é feita a cópia.
+* Imprimir | impressora, cópias, páginas, frente e verso, pré-visualização
+Escolha as páginas e veja ao lado como vão ficar.
+* Usar os atalhos do Microsoft Office | teclas, teclado, Word, Excel, PowerPoint
+Em {} escolha Microsoft Office.
+Para os ver todos:
+* Mudar o idioma ou o tamanho do programa | português, menus maiores, letra pequena, ampliar
+Estão em {} e {}.
+Para ver maior só o documento:
+= writer calc impress
+* Começar com um modelo | carta, currículo, fatura, orçamento
+Para guardar o seu:
 = writer
+* Mudar a letra | tipo de letra, tamanho, cor, negrito, itálico
+Selecione o texto ou, se for todo:
+Para que os documentos novos comecem com outra, escolha-a em {}.
+* Fazer uma lista | marcas, numeração, travessões, níveis
+Escreva um hífen ou 1. e um espaço no início da linha.
+Enter acrescenta a entrada seguinte, e outro Enter sem escrever nada termina a lista.
+Tab desce um nível e Shift+Tab sobe.
+Se o texto já lá está, selecione-o.
+* Pôr uma imagem | foto, logótipo, tamanho
+Clique nela e arraste um canto para mudar o tamanho.
+* Pôr uma tabela | grelha, acrescentar linhas, colunas
+Tab vai para a célula seguinte e, na última, acrescenta uma linha.
+Para acrescentar várias no meio:
+* Mudar as margens ou o papel | A4, carta, tamanho da página, orientação
+* Afastar as linhas ou os parágrafos | espaçamento entre linhas, espaço duplo, avanço
+Ponha o cursor no parágrafo, ou selecione vários.
+Para o espaço antes e depois e os avanços:
+* Começar noutra página | quebra de página, página nova
+* Contar as palavras | contagem, caracteres, quantas páginas
+As do documento estão sempre na barra de baixo. Para as de uma parte, selecione-a.
 * Pôr um papel timbrado | cabeçalho, logótipo
 Escreva o nome e a morada.
 Se for só para a primeira página, assinale {}.
@@ -52,6 +91,31 @@ Se já estiver colado, selecione-o.
 Selecione os dados e escolha {}.
 No mesmo menu, escolha {}.
 = calc
+* Escrever uma fórmula | somar, subtrair, multiplicar, dividir, $
+Escreva = e a conta, como =B2*C2, e prima Enter.
+Em vez de escrever o nome de uma célula, pode clicar nela.
+F4 fixa-a ($B$2): não muda ao copiar a fórmula.
+* Somar uma coluna | soma, total, soma automática, média
+Vá para a célula por baixo dos números.
+Para a ver sem a escrever, selecione os números: está na barra de baixo.
+* Repetir uma fórmula ou continuar uma série | preencher, arrastar, copiar para baixo, meses, datas
+Escreva a primeira, ou as duas primeiras de uma série, e selecione-as.
+Arraste o quadradinho do canto, ou faça duplo clique nele para chegar até ao fim da lista.
+* Mostrar euros, percentagens ou datas | formato numérico, moeda, casas decimais, milhares
+Selecione as células.
+Para ver mais ou menos algarismos:
+* Mudar a largura de uma coluna | ajustar, ###, altura da linha
+Arraste a borda direita da sua letra, ou faça duplo clique nela para a ajustar ao que tem.
+Para dar uma medida exata:
+* Inserir ou eliminar linhas e colunas | acrescentar, tirar, apagar
+Selecione tantas quantas quiser acrescentar ou tirar.
+* Trabalhar com várias folhas | separadores, mudar o nome, outra folha
+Faça duplo clique no seu separador para mudar o nome.
+Para usar numa fórmula uma célula de outra folha, escreva =, vá a essa folha e clique nela.
+* Abrir o que dá o banco ou outro programa | CSV, separador, ponto e vírgula, acentos
+Abra o ficheiro .csv.
+Se as colunas, as datas ou os acentos saírem mal, mude-o na faixa por cima da folha.
+Um .csv não guarda cores nem fórmulas: para as conservar, escolha outro formato.
 * Fixar a linha de títulos | fixar painéis, congelar
 Para fixar mais, vá para a primeira célula que se move.
 * Imprimir numa página | ajustar, escala, reduzir
@@ -97,6 +161,14 @@ Em {}, desmarque {}.
 Arraste uma moldura à volta deles.
 Para ficarem sempre juntos:
 = impress
+* Acrescentar diapositivos | diapositivo novo, duplicar, esquema
+Para mudar o lugar do título e do conteúdo:
+Para partir de um que já existe:
+* Apresentar | ecrã inteiro, projetor, passar diapositivos
+Enter ou um clique avança, Backspace recua e Esc termina.
+Um número e Enter vão para esse diapositivo.
+* Pôr uma imagem | foto, logótipo, recortar
+Para tirar o que sobra, selecione-a.
 * Escrever notas para quem apresenta | notas do orador, página de notas
 Escreva por baixo do diapositivo.
 Para as imprimir, escolha {} em {}.
@@ -131,6 +203,10 @@ Para ter várias versões da mesma:
 * Mudar a ordem | mover diapositivos, vista geral
 Arraste-os para o seu lugar.
 = draw
+* Desenhar uma forma | retângulo, elipse, seta, cor, contorno
+Escolha uma e arraste na página.
+Com Shift sai um quadrado ou um círculo.
+Para o contorno:
 * Unir duas formas com uma linha | conector, organograma, fluxograma
 Arraste de uma forma para a outra: a linha segue-as quando se movem.
 * Preencher um PDF | formulário

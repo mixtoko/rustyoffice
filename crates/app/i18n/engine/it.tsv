@@ -199,7 +199,6 @@ no es un documento de Word	non è un documento Word
 contenido demasiado anidado, no visible	contenuto troppo annidato, non mostrato
 contenido incrustado no visible	contenuto incorporato non mostrato
 campo sin cerrar: puede faltar o sobrar texto	campo non chiuso: potrebbe mancare o avanzare del testo
-imagen externa no descargada	immagine esterna non scaricata
 objeto incrustado no visible	oggetto incorporato non mostrato
 forma antigua no visible	vecchia forma non mostrata
 control de cambios mostrado como aceptado	modifiche registrate mostrate come accettate
@@ -259,8 +258,8 @@ no es un libro de Excel	non è una cartella di lavoro Excel
 el libro no tiene hojas	la cartella di lavoro non ha fogli
 No se pudo crear el ODS: {}	Impossibile creare l'ODS: {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Alcune formule non possono essere salvate in ODS ({}): viene salvato il loro valore.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Una password di protezione di Excel non può essere salvata in ODS: la struttura della cartella resta protetta senza password.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Una password di protezione di Excel non può essere salvata in ODS: il foglio resta protetto senza password.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	La password con cui Excel protegge la struttura della cartella viene chiesta solo da RustyOffice: negli altri programmi resta protetta, ma la protezione si può togliere senza di essa.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	La password di un foglio protetto in Excel viene chiesta solo da RustyOffice: negli altri programmi il foglio resta protetto, ma la protezione si può togliere senza di essa.
 Algún nombre definido no se pudo traducir.	Un nome definito non è stato convertito.
 Las hojas de gráfico y de macros no se guardan en ODS.	I fogli grafico e macro non vengono salvati in ODS.
 Las tablas de Excel se guardan como rangos normales.	Le tabelle di Excel vengono salvate come intervalli normali.
@@ -288,7 +287,6 @@ algunas animaciones se cambian por la más parecida	alcune animazioni vengono so
 hay demasiadas formas en una diapositiva	ci sono troppe forme in una diapositiva
 los objetos 3D no se convierten	gli oggetti 3D non vengono convertiti
 los controles no se convierten	i controlli non vengono convertiti
-las imágenes enlazadas fuera del archivo no se convierten	le immagini collegate fuori dal file non vengono convertite
 los objetos y vídeos sin imagen de muestra no se convierten	gli oggetti e i video senza immagine di anteprima non vengono convertiti
 El archivo no es una presentación de PowerPoint.	Il file non è una presentazione PowerPoint.
 alguna diapositiva está dañada y sale vacía	una diapositiva è danneggiata e risulta vuota
@@ -872,6 +870,7 @@ la tabla de referencias cruzadas está rota	la tabella dei riferimenti incrociat
 no hay tabla de referencias cruzadas	non c'è una tabella dei riferimenti incrociati
 un PDF cifrado no se puede firmar todavía	un PDF cifrato non può ancora essere firmato
 firmarlo cambiaría lo que cubren las firmas anteriores	firmarlo cambierebbe ciò che coprono le firme precedenti
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	il riquadro, insieme a quelli delle altre firme, coprirebbe più di un quarto di una pagina già firmata: riducilo, mettilo in un'altra pagina o firma senza
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	È l'intestazione di una tabella: scrivi un nome di colonna
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Il nome di una tabella inizia con una lettera o «_» e contiene solo lettere, numeri, «_» e punti
@@ -997,7 +996,7 @@ ese título no puede cambiar más de nivel	quel titolo non può cambiare ulterio
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	le celle unite, le regole di convalida e i formati condizionali non vengono salvati
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	questo file è stato scritto da una versione precedente e altri programmi non lo aprono: salvalo per ripararlo
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	questo file è stato scritto da una versione precedente e altri programmi potrebbero non aprirlo: salvalo per ripararlo
-los gráficos y las tablas de un grupo girado se quedan derechos	i grafici e le tabelle di un gruppo ruotato restano dritti
+otros programas verán derechas las tablas giradas	altri programmi mostreranno diritte le tabelle ruotate
 los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	i testi Fontwork restano con un solo colore e senza lo sfondo né il bordo del loro riquadro
 el gráfico copiado no se entiende	il grafico copiato non è leggibile
 algunas anotaciones del PDF no se entienden y no se muestran	alcune annotazioni del PDF non sono comprese e non vengono mostrate
@@ -1383,7 +1382,7 @@ Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Trop
 Esa celda ya tiene un comentario	Quella cella ha già un commento
 Escribe algo en el comentario	Scrivi qualcosa nel commento
 Ese comentario ya tiene demasiadas respuestas	Quel commento ha già troppe risposte
-las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	le risposte ai commenti vengono salvate come commenti separati, uno dopo l'altro
+otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro	altri programmi mostreranno le risposte ai commenti come commenti separati, uno dopo l’altro
 ese comentario no se puede resolver	quel commento non si può risolvere
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	quel commento è legato a un oggetto o a un testo della diapositiva: non si può spostare
 alguna imagen recortada que rellena una forma se ve entera	un'immagine ritagliata che riempie una forma si vede intera
@@ -1448,3 +1447,26 @@ los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vu
 Zoom de resumen	Zoom riepilogo
 Zoom de sección	Zoom sezione
 Dentro del archivo había otros que este programa no conoce, y no se han conservado.	Nel file ce n'erano altri che questo programma non conosce e che non sono stati conservati.
+esas notas tienen algo que no se puede llevar	quelle note hanno qualcosa che non si può trasferire
+no hay notas al final	non ci sono note di chiusura
+no hay notas al pie	non ci sono note a piè di pagina
+Elige una celda de los datos, debajo de su título	Scegli una cella dei dati, sotto il titolo
+los permisos del PDF no dejan firmarlo	i permessi del PDF non consentono di firmarlo
+Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	I collegamenti dei grafici alla loro cartella vengono salvati, ma gli altri programmi non li vedono: solo il grafico con i dati che ha.
+Selecciona las líneas que quieres unir	Seleziona le righe da unire
+Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Le immagini e le caselle di testo nascoste vengono salvate così in ODT, ma LibreOffice le mostra.
+no hay nada dibujado	non c’è nulla di disegnato
+El ancho tiene que estar entre 1 y 1790 píxeles	La larghezza deve essere compresa tra 1 e 1790 pixel
+Ese campo no filtra la tabla dinámica	Quel campo non filtra la tabella pivot
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Gli oggetti collegati a un altro file restano come immagine: salvando si perde a quale file puntano.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument non conserva l'indirizzo delle immagini che sono anche dentro il documento.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Le immagini di sfondo di paragrafi, tabelle e riquadri non vengono mostrate e si perdono salvando.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	L'immagine collegata di un'intestazione o di un piè di pagina si perde salvando.
+el campo de firma es de solo lectura	il campo firma è di sola lettura
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	il campo firma richiede di certificare il documento, cosa che RustyOffice non sa fare
+el campo de firma exige otro motivo	il campo firma richiede un altro motivo
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	il campo firma richiede una marca temporale, che RustyOffice non sa aggiungere
+el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	il campo firma richiede un tipo di firma che RustyOffice non sa fare
+el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	il campo firma ammette solo certi certificati, e non si può garantire che questo sia uno di essi
+el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	il campo firma ha più riquadri, e RustyOffice non sa firmarlo
+ese campo de firma ya no está o ya está firmado	quel campo firma non c’è più o è già firmato

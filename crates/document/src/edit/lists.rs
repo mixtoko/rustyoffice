@@ -371,24 +371,205 @@ impl Editor {
         self.step(sel, false, |e| {
             for p in v {
                 let level = e.paragraph(p).and_then(|x| x.prop.num).filter(|n| n.0 > 0).map_or(0, |n| n.1);
-                let (pp, i, mut x) = e.place(p)?;
-                if x.child("pPr").is_none() {
-                    let q = e.e("pPr", &[]);
-                    x.children.insert(0, Child::E(q));
-                }
-                let mut k = e.e("numPr", &[]);
-                let l = e.e("ilvl", &[("val", &level.to_string())]);
-                let m = e.e("numId", &[("val", &num.to_string())]);
-                k.children = vec![Child::E(l), Child::E(m)];
-                let Some(q) = x.child_mut("pPr") else { continue };
-                q.remove("numPr");
-                q.remove("ind");
-                if let Some(s) = &style {
-                    s.put(e, q, true);
-                }
-                insert(q, k, PPR_ORDER);
-                e.set_paragraph(pp, i, x);
+                e.put_in_list(p, num, level as usize, &style)?;
             }
+            e.pending.all = true;
+            Ok(sel)
+        })
+    }
+
+    fn put_in_list(&mut self, p: u32, num: i64, level: usize, style: &Option<ListStyle>) -> R<()> {
+        let (pp, i, mut x) = self.place(p)?;
+        if x.child("pPr").is_none() {
+            let q = self.e("pPr", &[]);
+            x.children.insert(0, Child::E(q));
+        }
+        let mut k = self.e("numPr", &[]);
+        let l = self.e("ilvl", &[("val", &level.to_string())]);
+        let m = self.e("numId", &[("val", &num.to_string())]);
+        k.children = vec![Child::E(l), Child::E(m)];
+        if let Some(q) = x.child_mut("pPr") {
+            q.remove("numPr");
+            q.remove("ind");
+            if let Some(s) = style {
+                s.put(self, q, true);
+            }
+            insert(q, k, PPR_ORDER);
+            self.set_paragraph(pp, i, x);
+        }
+        Ok(())
+    }
+    /// The list, and its level, whose next number is what has been typed at the start of a
+    /// paragraph: "4)" when the last item of one above is "3)".
+    pub fn list_that_goes_on(&mut self, p: u32, typed: &str) -> Option<(i64, usize)> {
+        // Only what can be a number of a list: the whole document is not gone through for nothing.
+        if typed.chars().count() > 8 || !typed.ends_with(['.', ')']) || !typed.contains(char::is_alphanumeric) {
+            return None;
+        }
+        let k = *self.order.get(&p)?;
+        let mut seen: Vec<(i64, i64)> = vec![];
+        let mut last: Vec<(i64, i64, String)> = vec![];
+        for q in self.ids[..k].iter().rev() {
+            let Some(x) = self.paragraph(*q) else { continue };
+            let Some((num, level)) = x.prop.num.filter(|n| n.0 > 0).map(|n| (n.0, n.1 as i64)) else { continue };
+            // The last item of each level of each list.
+            if seen.contains(&(num, level)) {
+                continue;
+            }
+            // Those further up are not what is being gone on with.
+            if seen.len() == 32 {
+                break;
+            }
+            seen.push((num, level));
+            if let Some(m) = &x.mark {
+                last.push((num, level, m.text.trim().to_string()));
+            }
+        }
+        if last.is_empty() {
+            return None;
+        }
+        let (_, a) = self.numbering_tree().ok()?;
+        last.into_iter().find_map(|(num, level, mark)| {
+            let (x, n) = abstract_of(&a, num)?;
+            let l = read_levels(x, Some(n)).into_iter().nth(level as usize)?;
+            let own = format!("%{}", level + 1);
+            // With the number of another level ("2.1") it would have to be known where that one goes.
+            if l.format == "bullet" || l.text.matches('%').count() != 1 || !l.text.contains(&own) {
+                return None;
+            }
+            let shown = |n: i64| l.text.replace(&own, &crate::number(n, &l.format)).trim() == typed;
+            let n = (1..=999).find(|n| shown(*n))?;
+            (l.text.replace(&own, &crate::number(n - 1, &l.format)).trim() == mark).then_some((num, level as usize))
+        })
+    }
+    /// Whether a paragraph is an item of a list that is not of headings, and of bullets or of numbers.
+    fn item(&mut self, p: u32) -> Option<(i64, usize, bool)> {
+        let x = self.paragraph(p).filter(|x| x.prop.outline.is_none())?;
+        let (num, level) = x.prop.num.filter(|n| n.0 > 0)?;
+        let (levels, l) = self.list_levels(p)?;
+        let f = &levels.get(l)?.format;
+        (f != "none").then_some((num, level, f == "bullet"))
+    }
+    /// Another document, as `insert_document`; if it goes beside a list and what touches it are items of the same
+    /// kind, they are more items of that list.
+    pub fn insert_document_in_list(&mut self, sel: Selection, p: crate::compare::Patch) -> R<Selection> {
+        let before: HashSet<u32> = self.ids.iter().copied().collect();
+        self.as_one(|e| {
+            let s = e.insert_document(sel, p)?;
+            let new: Vec<u32> = e.ids.iter().copied().filter(|i| !before.contains(i)).collect();
+            e.lists_of_their_own(s, &new)?;
+            e.join_beside(s, &new)
+        })
+    }
+    /// The numbered lists of some new paragraphs that are, for being equal, one of those there were: they would
+    /// go on with its numbers from wherever they are.
+    fn lists_of_their_own(&mut self, sel: Selection, new: &[u32]) -> R<()> {
+        let num = |e: &Self, p: &u32| e.paragraph(*p).and_then(|x| x.prop.num).map_or(0, |n| n.0);
+        let mut there: HashSet<i64> = self.ids.iter().filter(|p| !new.contains(p)).map(|p| num(self, p)).collect();
+        there.remove(&0);
+        for p in new {
+            let n = num(self, p);
+            if !there.contains(&n) || self.item(*p).is_none_or(|x| x.2) {
+                continue;
+            }
+            let (part, mut a) = self.numbering_tree()?;
+            let Some((abs, _)) = abstract_of(&a, n) else { continue };
+            let (id, start) = (abs.attr("abstractNumId").unwrap_or_default(), read_levels(abs, None).first().map_or(1, |l| l.start));
+            let own = ooxml::parts::free_number(a.root.elems().filter(|x| x.is("num")).filter_map(|x| x.attr("numId")?.parse().ok()), 1, i32::MAX as i64);
+            let x = a.from_text(&format!("<w:num xmlns:w=\"{W}\" w:numId=\"{own}\"><w:abstractNumId w:val=\"{id}\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"{start}\"/></w:lvlOverride></w:num>"));
+            insert(&mut a.root, x, &["numPicBullet", "abstractNum", "num", "numIdMacAtCleanup"]);
+            let its: Vec<u32> = new.iter().copied().filter(|q| num(self, q) == n).collect();
+            self.pending.all = true;
+            self.step(sel, false, |e| {
+                e.q.set(&part, a.write());
+                for q in its {
+                    let (pp, i, mut x) = e.place(q)?;
+                    if let Some(k) = x.child_mut("pPr").and_then(|q| q.child_mut("numPr")).and_then(|k| k.child_mut("numId")) {
+                        k.set_attr(&format!("{}:val", e.pre), &own.to_string());
+                    }
+                    e.set_paragraph(pp, i, x);
+                }
+                Ok(sel)
+            })?;
+        }
+        Ok(())
+    }
+    /// Those of some new items in a row that touch a list of their kind go on with it, and look as its paragraph
+    /// beside them.
+    pub fn join_beside(&mut self, sel: Selection, v: &[u32]) -> R<Selection> {
+        let (Some(first), Some(last)) = (v.first(), v.last()) else { return Ok(sel) };
+        for (end, d) in [(*first, -1), (*last, 1)] {
+            let Some(like) = self.neighbor(end, d) else { continue };
+            let (Some((num, base, bullets)), Ok((parent, _, x))) = (self.item(like), self.place(like)) else { continue };
+            let Some((levels, _)) = self.list_levels(like) else { continue };
+            let q = x.child("pPr").cloned();
+            let mut all: Vec<u32> = v.to_vec();
+            if d > 0 {
+                all.reverse();
+            }
+            let mut own = vec![];
+            for p in all {
+                let Some((n, level, b)) = self.item(p) else { break };
+                if n == num || self.place(p)?.0 != parent || level == 0 && b != bullets {
+                    break;
+                }
+                // One of below goes too, if the list has what is wanted of it there.
+                if levels.get(base + level).is_some_and(|l| l.format != "none" && (l.format == "bullet") == b) {
+                    own.push((p, level));
+                }
+            }
+            if own.is_empty() {
+                continue;
+            }
+            return self.step(sel, false, |e| {
+                for (p, level) in own {
+                    e.look_as_item(p, q.as_ref(), num, base, level)?;
+                }
+                Ok(sel)
+            });
+        }
+        Ok(sel)
+    }
+    /// The properties of an item of a list for another paragraph, `below` levels under it. Its mark, its section
+    /// and where the pages begin are its own.
+    fn look_as_item(&mut self, p: u32, like: Option<&Elem>, num: i64, base: usize, below: usize) -> R<()> {
+        let (pp, i, mut x) = self.place(p)?;
+        let old = x.child("pPr").cloned().unwrap_or_else(|| self.e("pPr", &[]));
+        let mut q = match like {
+            Some(q) => self.tree.copy(q),
+            None => self.e("pPr", &[]),
+        };
+        for n in ["rPr", "sectPr", "pPrChange", "pageBreakBefore", "framePr"] {
+            q.remove(n);
+        }
+        if below > 0 {
+            q.remove("ind");
+            q.remove("numPr");
+            let mut k = self.e("numPr", &[]);
+            let l = self.e("ilvl", &[("val", &(base + below).to_string())]);
+            let m = self.e("numId", &[("val", &num.to_string())]);
+            k.children = vec![Child::E(l), Child::E(m)];
+            insert(&mut q, k, PPR_ORDER);
+        }
+        for n in ["rPr", "sectPr", "pPrChange"] {
+            if let Some(y) = old.child(n) {
+                insert(&mut q, y.clone(), PPR_ORDER);
+            }
+        }
+        if self.doc.track_changes && !self.is_new(&x) {
+            self.note_format(&mut q, old);
+        }
+        x.remove("pPr");
+        x.children.insert(0, Child::E(q));
+        self.set_paragraph(pp, i, x);
+        Ok(())
+    }
+    /// The paragraph becomes one more item of a list that there is above.
+    pub fn go_on_with_list(&mut self, sel: Selection, (num, level): (i64, usize)) -> R<Selection> {
+        let p = sel.1.p;
+        let style = self.list_style(Some(p), true)?;
+        self.step(sel, false, |e| {
+            e.put_in_list(p, num, level, &style)?;
             e.pending.all = true;
             Ok(sel)
         })

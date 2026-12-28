@@ -199,7 +199,6 @@ no es un documento de Word	no és un document de Word
 contenido demasiado anidado, no visible	contingut massa imbricat, no es veu
 contenido incrustado no visible	contingut incrustat que no es veu
 campo sin cerrar: puede faltar o sobrar texto	camp sense tancar: pot faltar o sobrar text
-imagen externa no descargada	imatge externa no descarregada
 objeto incrustado no visible	objecte incrustat que no es veu
 forma antigua no visible	forma antiga que no es veu
 control de cambios mostrado como aceptado	control de canvis mostrat com a acceptat
@@ -259,8 +258,8 @@ no es un libro de Excel	no és un llibre d'Excel
 el libro no tiene hojas	el llibre no té fulls
 No se pudo crear el ODS: {}	No s'ha pogut crear l'ODS: {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Hi ha fórmules que no es poden guardar en ODS ({}): es guarda el seu valor.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Una contrasenya de protecció d'Excel no es pot guardar en ODS: l'estructura del llibre queda protegida sense contrasenya.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Una contrasenya de protecció d'Excel no es pot guardar en ODS: el full queda protegit sense contrasenya.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	La contrasenya amb què Excel protegeix l'estructura del llibre només la demana RustyOffice: en altres programes continua protegida, però es pot desprotegir sense ella.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	La contrasenya d'un full protegit a Excel només la demana RustyOffice: en altres programes el full continua protegit, però es pot desprotegir sense ella.
 Algún nombre definido no se pudo traducir.	Algun nom definit no s'ha pogut convertir.
 Las hojas de gráfico y de macros no se guardan en ODS.	Els fulls de diagrama i de macros no es guarden en ODS.
 Las tablas de Excel se guardan como rangos normales.	Les taules d'Excel es guarden com a intervals normals.
@@ -288,7 +287,6 @@ algunas animaciones se cambian por la más parecida	algunes animacions es canvie
 hay demasiadas formas en una diapositiva	hi ha massa formes en una diapositiva
 los objetos 3D no se convierten	els objectes 3D no es converteixen
 los controles no se convierten	els controls no es converteixen
-las imágenes enlazadas fuera del archivo no se convierten	les imatges enllaçades fora del fitxer no es converteixen
 los objetos y vídeos sin imagen de muestra no se convierten	els objectes i vídeos sense imatge de mostra no es converteixen
 El archivo no es una presentación de PowerPoint.	El fitxer no és una presentació de PowerPoint.
 alguna diapositiva está dañada y sale vacía	alguna diapositiva està malmesa i ix buida
@@ -872,6 +870,7 @@ la tabla de referencias cruzadas está rota	la taula de referències creuades es
 no hay tabla de referencias cruzadas	no hi ha taula de referències creuades
 un PDF cifrado no se puede firmar todavía	un PDF xifrat encara no es pot signar
 firmarlo cambiaría lo que cubren las firmas anteriores	signar-lo canviaria el que cobreixen les signatures anteriors
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	el requadre, juntament amb els de les altres signatures, taparia més d'un quart d'una pàgina ja signada: fes-lo més petit, posa'l en una altra pàgina o signa sense ell
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	És la capçalera d'una taula: escriu un nom de columna
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	El nom d'una taula comença per una lletra o «_» i només porta lletres, números, «_» i punts
@@ -997,7 +996,7 @@ ese título no puede cambiar más de nivel	aquest títol no pot canviar més de 
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	les cel·les combinades, les regles de validació i els formats condicionals no es desen
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	aquest fitxer el va escriure una versió anterior i altres programes no l'obrin: guarda'l per a reparar-lo
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	aquest fitxer el va escriure una versió anterior i pot ser que altres programes no l'òbriguen: guarda'l per a reparar-lo
-los gráficos y las tablas de un grupo girado se quedan derechos	els gràfics i les taules d'un grup girat es queden drets
+otros programas verán derechas las tablas giradas	altres programes veuran dretes les taules girades
 los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	els rètols de Fontwork es queden amb un sol color i sense el fons ni la vora del seu requadre
 el gráfico copiado no se entiende	el gràfic copiat no es pot llegir
 algunas anotaciones del PDF no se entienden y no se muestran	algunes anotacions del PDF no s'entenen i no es mostren
@@ -1383,7 +1382,7 @@ Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Mass
 Esa celda ya tiene un comentario	Aquesta cel·la ja té un comentari
 Escribe algo en el comentario	Escriviu alguna cosa al comentari
 Ese comentario ya tiene demasiadas respuestas	Aquest comentari ja té massa respostes
-las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	les respostes als comentaris es guarden com a comentaris separats, l'un darrere l'altre
+otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro	altres programes veuran les respostes als comentaris com a comentaris solts, un darrere l’altre
 ese comentario no se puede resolver	aquest comentari no es pot resoldre
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	aquest comentari va amb un objecte o un text de la diapositiva: no es pot moure
 alguna imagen recortada que rellena una forma se ve entera	alguna imatge retallada que emplena una forma es veu sencera
@@ -1448,3 +1447,26 @@ los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vu
 Zoom de resumen	Zoom de resum
 Zoom de sección	Zoom de secció
 Dentro del archivo había otros que este programa no conoce, y no se han conservado.	Dins del fitxer n'hi havia d'altres que aquest programa no coneix, i no s'han conservat.
+esas notas tienen algo que no se puede llevar	aquestes notes tenen alguna cosa que no es pot dur
+no hay notas al final	no hi ha notes finals
+no hay notas al pie	no hi ha notes al peu
+Elige una celda de los datos, debajo de su título	Trieu una cel·la de les dades, sota el títol
+los permisos del PDF no dejan firmarlo	els permisos del PDF no deixen signar-lo
+Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Els enllaços dels gràfics amb el seu llibre es desen, però altres programes no els veuen: només el gràfic amb les dades que té.
+Selecciona las líneas que quieres unir	Selecciona les línies que vols unir
+Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Les imatges i els quadres de text amagats es desen així en ODT, però LibreOffice els mostra.
+no hay nada dibujado	no hi ha res dibuixat
+El ancho tiene que estar entre 1 y 1790 píxeles	L’amplada ha d’estar entre 1 i 1790 píxels
+Ese campo no filtra la tabla dinámica	Aquest camp no filtra la taula dinàmica
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Els objectes enllaçats a un altre fitxer es queden en la seua imatge: en guardar es perd a quin fitxer apunten.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument no guarda l'adreça de les imatges que també són dins del document.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Les imatges de fons de paràgrafs, taules i quadres no es veuen, i es perden en guardar.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	La imatge enllaçada d'una capçalera o un peu de pàgina es perd en guardar.
+el campo de firma es de solo lectura	el camp de signatura és de només lectura
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	el camp de signatura exigeix certificar el document, i RustyOffice no ho sap fer
+el campo de firma exige otro motivo	el camp de signatura exigeix un altre motiu
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	el camp de signatura exigeix un segell de temps, i RustyOffice no el sap posar
+el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	el camp de signatura exigeix un tipus de signatura que RustyOffice no sap fer
+el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	el camp de signatura només admet certs certificats, i no es pot assegurar que aquest en sigui un
+el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	el camp de signatura té diversos requadres, i RustyOffice no el sap signar
+ese campo de firma ya no está o ya está firmado	aquest camp de signatura ja no hi és o ja està signat

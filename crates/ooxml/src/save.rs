@@ -131,9 +131,9 @@ fn name_it(_: &File, _: &Path) -> std::io::Result<()> {
     Err(std::io::ErrorKind::Unsupported.into())
 }
 
-/// What the one that was there has besides its content: group, permissions, access lists and tags. Some
-/// disks do not have them, or do not let.
-fn keep(target: &Path, was: &Metadata, f: &File) {
+/// Gives `f`, which is going to be in the place of `target`, what that one has besides its content: group,
+/// permissions, access lists and tags. Some disks do not have them, or do not let.
+pub fn keep(target: &Path, was: &Metadata, f: &File) {
     #[cfg(unix)]
     {
         use std::os::{fd::AsRawFd, unix::fs::MetadataExt};
@@ -146,6 +146,78 @@ fn keep(target: &Path, was: &Metadata, f: &File) {
     #[cfg(target_os = "linux")]
     attributes(target, f);
     let _ = target;
+}
+/// The marks of a file that somebody has sent or that has been downloaded.
+#[cfg(unix)]
+pub type Origin = Vec<(&'static std::ffi::CStr, Vec<u8>)>;
+/// Those that a file has. They have a limit, for they are a few letters.
+#[cfg(unix)]
+pub fn origin_of(f: &File) -> Origin {
+    use std::os::fd::AsRawFd;
+    let one = |name: &'static std::ffi::CStr| {
+        let mut b = vec![0u8; 16 << 10];
+        // SAFETY: a file that is open, a name that ends in zero, and it writes at most the length it is given.
+        #[cfg(target_os = "linux")]
+        let n = unsafe { libc::fgetxattr(f.as_raw_fd(), name.as_ptr(), b.as_mut_ptr().cast(), b.len()) };
+        // SAFETY: the same.
+        #[cfg(target_os = "macos")]
+        let n = unsafe { libc::fgetxattr(f.as_raw_fd(), name.as_ptr(), b.as_mut_ptr().cast(), b.len(), 0, 0) };
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        let n = {
+            let _ = f.as_raw_fd();
+            -1isize
+        };
+        b.truncate(usize::try_from(n).ok()?);
+        Some((name, b))
+    };
+    [c"com.apple.quarantine", c"user.xdg.origin.url", c"user.xdg.referrer.url"].into_iter().filter_map(one).collect()
+}
+/// Puts them in another file, which has been made of that one. There are disks without them.
+#[cfg(unix)]
+pub fn mark_origin(f: &File, o: &Origin) {
+    use std::os::fd::AsRawFd;
+    for (name, b) in o {
+        // SAFETY: a file that is open, a name that ends in zero, and it reads the length that `b` has.
+        #[cfg(target_os = "linux")]
+        unsafe { libc::fsetxattr(f.as_raw_fd(), name.as_ptr(), b.as_ptr().cast(), b.len(), 0) };
+        // SAFETY: the same.
+        #[cfg(target_os = "macos")]
+        unsafe { libc::fsetxattr(f.as_raw_fd(), name.as_ptr(), b.as_ptr().cast(), b.len(), 0, 0) };
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        let _ = (f.as_raw_fd(), name, b);
+    }
+}
+/// Gives `to`, which is going to be in the place of `from`, the mark of having been downloaded and the other
+/// tags and access lists that a Mac keeps. Without the mark, a document that somebody sent would be opened as
+/// one of the user. On Linux `keep` already does it.
+#[cfg(unix)]
+pub fn keep_origin(from: &File, to: &File) {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::fd::AsRawFd;
+        extern "C" {
+            fn fcopyfile(from: i32, to: i32, state: *mut std::ffi::c_void, flags: u32) -> i32;
+        }
+        const ACCESS_LISTS: u32 = 1;
+        const MOST: usize = 1 << 20;
+        let (from, to) = (from.as_raw_fd(), to.as_raw_fd());
+        // SAFETY: two files that are open, and no state.
+        unsafe { fcopyfile(from, to, std::ptr::null_mut(), ACCESS_LISTS) };
+        let mut names = vec![0u8; 64 << 10];
+        // SAFETY: it writes at most what it is told that there is room for.
+        let n = unsafe { libc::flistxattr(from, names.as_mut_ptr().cast(), names.len(), 0) };
+        let mut value = vec![0u8; MOST];
+        for name in names[..n.max(0) as usize].split_inclusive(|b| *b == 0).filter(|n| n.ends_with(b"\0")) {
+            // SAFETY: the name ends in zero, and it reads and writes within `value`.
+            unsafe {
+                let n = libc::fgetxattr(from, name.as_ptr().cast(), value.as_mut_ptr().cast(), value.len(), 0, 0);
+                if n >= 0 {
+                    libc::fsetxattr(to, name.as_ptr().cast(), value.as_ptr().cast(), n as usize, 0, 0);
+                }
+            }
+        }
+    }
+    let _ = (from, to);
 }
 #[cfg(target_os = "linux")]
 fn attributes(target: &Path, f: &File) {
@@ -202,6 +274,25 @@ mod tests {
         }
         assert_eq!(fits("ñandú", ".bak"), "ñandú.bak");
         assert!(fits(&"ñ".repeat(200), ".bak").len() <= LONGEST);
+    }
+    /// A file shared with others of a group is still theirs once saved.
+    #[cfg(unix)]
+    #[test]
+    fn it_stays_with_its_group() {
+        use std::os::unix::fs::{chown, MetadataExt, PermissionsExt};
+        let d = testdir::TempDir::new("save-group");
+        let p = d.join("a.odt");
+        std::fs::write(&p, "old").unwrap();
+        let own = p.metadata().unwrap().gid();
+        let mut all = [0; 64];
+        // SAFETY: it writes at most as many as it is told that there is room for.
+        let n = unsafe { libc::getgroups(all.len() as i32, all.as_mut_ptr()) }.max(0) as usize;
+        // Whoever is in no other group has nothing to try.
+        let Some(other) = all[..n].iter().copied().find(|g| *g != own && chown(&p, None, Some(*g)).is_ok()) else { return };
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o664)).unwrap();
+        save_atomic(&p, b"new").unwrap();
+        let m = p.metadata().unwrap();
+        assert_eq!((m.gid(), m.mode() & 0o777, std::fs::read(&p).unwrap()), (other, 0o664, b"new".to_vec()));
     }
     #[test]
     fn what_was_left_is_removed() {

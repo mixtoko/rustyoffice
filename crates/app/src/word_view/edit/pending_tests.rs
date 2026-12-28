@@ -502,3 +502,86 @@ fn headers_that_arrive_to_fewer_pages() {
     v.finish_with(Some(&mut f));
     assert!(shown(&v.pages) == shown(&w.pages));
 }
+
+/// Notes put, written in, undone and put again with the rest on its way: the cursor goes to the note,
+/// though it is far away, without waiting for the pages between, and everything ends as if it had waited.
+#[test]
+fn notes_do_not_wait_for_the_rest() {
+    let mut f = Fonts::default();
+    let mut e = Editor::new(long()).unwrap();
+    let all: Vec<u32> = e.doc.sections[0].blocks.iter().filter_map(|b| if let document::Block::Paragraph(p) = b { Some(p.id) } else { None }).collect();
+    for (i, p) in all.iter().step_by(45).enumerate() {
+        let c = TextPos { p: *p, i: 0 };
+        let s = e.insert_note((c, c), i % 4 != 0).unwrap();
+        e.write(s, &"what the note says ".repeat(30), &[]).unwrap();
+    }
+    let b = e.bytes().unwrap();
+    let (mut v, mut w) = (view(&b, &mut f), view(&b, &mut f));
+    let (tx, rx) = mpsc::channel();
+    v.wake_with(|| move || tx.send(()).unwrap_or_default());
+    let mut waited = 0;
+    for (k, end) in [true, true, false, true].into_iter().enumerate() {
+        let s = place(&w, [30, 12, 20, 40][k]);
+        for v in [&mut v, &mut w] {
+            v.finish_layout();
+            v.set_sel((s, s));
+            v.edit(&mut f, |e, s| e.insert_note(s, end)).unwrap();
+        }
+        waited += v.in_background() as usize;
+        for c in "xxzyxe".chars() {
+            assert_eq!(v.selection().ok(), w.selection().ok(), "{k} {c}");
+            for v in [&mut v, &mut w] {
+                match c {
+                    'z' | 'y' => _ = v.undo(&mut f, c == 'y'),
+                    'e' => v.edit(&mut f, |e, s| e.split(s)).unwrap(),
+                    _ => v.write(&mut f, "x").unwrap(),
+                }
+            }
+            if !v.in_background() {
+                assert!(shown(&v.pages) == shown(&w.pages), "{k} {c}");
+            }
+        }
+        if k % 2 == 0 && v.in_background() {
+            receive(&mut v, &rx, &mut f);
+        }
+        v.finish_layout();
+        while rx.try_recv().is_ok() {}
+        assert!(shown(&v.pages) == shown(&w.pages), "{k}");
+        assert!(v.cursor() == w.cursor(), "{k}");
+    }
+    assert!(waited > 2, "{waited}");
+    assert!(v.bytes().unwrap() == w.bytes().unwrap());
+}
+
+/// A change of the whole document that also changes the text where the cursor is, out of sight: the cursor
+/// is in that text as it is now, and the arrows and what is typed go where they have to.
+#[test]
+fn the_cursor_out_of_sight_goes_on_in_its_text() {
+    let b = long();
+    let mut f = Fonts::default();
+    for (accept, keys) in [(false, "<x"), (false, ">x"), (false, "S<"), (false, "bx"), (true, "<x"), (false, "x")] {
+        let (mut v, mut w) = (view(&b, &mut f), view(&b, &mut f));
+        v.wake_with(|| || ());
+        let s = place(&w, w.pages.len() - 5);
+        for v in [&mut v, &mut w] {
+            v.set_sel((s, s));
+            v.editing.as_mut().unwrap().ed.doc.track_changes = true;
+            v.write(&mut f, "aüñç漢字").unwrap();
+            v.editing.as_mut().unwrap().ed.doc.track_changes = false;
+            v.finish_layout();
+            v.move_cursor(Key::Left, false, false);
+            v.scroll_to(true, 0.);
+            v.edit_background(&mut f, |e, s| e.resolve_all_changes(s, accept)).unwrap();
+            for c in keys.chars() {
+                match c {
+                    '<' | '>' | 'S' => _ = v.move_cursor(if c == '>' { Key::Right } else { Key::Left }, c == 'S', false),
+                    'b' => v.edit(&mut f, |e, s| e.delete_forward(s.1, -1, false)).unwrap(),
+                    _ => v.write(&mut f, "x").unwrap(),
+                }
+            }
+        }
+        v.finish_layout();
+        assert_eq!(v.selection().ok(), w.selection().ok(), "{accept} {keys}");
+        assert!(shown(&v.pages) == shown(&w.pages), "{accept} {keys}");
+    }
+}

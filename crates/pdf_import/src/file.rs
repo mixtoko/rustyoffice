@@ -517,7 +517,8 @@ fn trailer_part(d: Dict) -> Dict {
         let told = p.is_some() && !guessed.get();
         drop(e);
         let tried = match Decryptor::open(&h, "") {
-            Ok(x) => Ok(x),
+            // Anyone opens it, but that of the owner gives more rights.
+            Ok(x) => Ok(password.filter(|p| !p.is_empty() && !x.owner).and_then(|p| Decryptor::open(&h, p).ok()).filter(|k| k.owner).unwrap_or(x)),
             Err(encryption::Error::WrongPassword) => match password {
                 Some(p) if !p.is_empty() => Decryptor::open(&h, p).map_err(|e| match e {
                     encryption::Error::WrongPassword => Error::Password(true),
@@ -572,6 +573,10 @@ fn trailer_part(d: Dict) -> Dict {
     /// Whether the permissions of an encrypted file let its form be filled in.
     pub fn may_fill(&self) -> bool {
         self.crypt.as_ref().is_none_or(|c| self.crypt_told && c.may_fill())
+    }
+    /// Whether the permissions of an encrypted file let a signature be added to it.
+    pub fn may_sign(&self) -> bool {
+        self.crypt.as_ref().is_none_or(|c| self.crypt_told && c.may_sign())
     }
     /// Whether it is the object that says how the file is encrypted.
     pub fn is_encrypt(&self, n: u32) -> bool {
@@ -703,6 +708,23 @@ fn trailer_part(d: Dict) -> Dict {
     fn decrypt_strings_dict(&self, d: &mut Dict, n: u32, g: u16) {
         for (_, v) in d.0.iter_mut() {
             self.decrypt_strings(v, n, g, 1);
+        }
+    }
+    /// Whether how the file is encrypted is said, and it is one of the known ways.
+    pub(crate) fn told(&self) -> bool {
+        self.crypt_told
+    }
+    /// Whether the data of object `n`, if it is a stream, can be decrypted whole.
+    pub(crate) fn whole_stream(&self, n: u32) -> bool {
+        let (Some(c), Some(off)) = (&self.crypt, self.offset(n)) else { return true };
+        let mut l = Lexer::new(&self.data, off);
+        let g = match (l.token(), l.token()) {
+            (_, Some(Tok::Obj(Obj::Int(g)))) => g.clamp(0, 65535) as u16,
+            _ => 0,
+        };
+        match self.object_at(off, n, false) {
+            Some(Obj::Stream(s)) => !filter_is_identity_crypt(&s.dict) && c.is_whole(n, g, &s.raw, false),
+            o => o.is_some(),
         }
     }
     /// Whether every string of an object, as it is in the file, can be decrypted whole.

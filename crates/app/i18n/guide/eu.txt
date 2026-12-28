@@ -1,4 +1,43 @@
+= writer calc impress draw
+* Ireki eta gorde | fitxategia, formatua, luzapena, docx, xlsx, pptx, odt
+Izena, karpeta edo formatua aldatzeko:
+* Akats bat desegin | atzera egin, berregin
+Gehiegi desegin baduzu:
+* Gorde gabekoa berreskuratu | ustekabeko itxiera, argindar-etena, berreskuratze-kopia, gordetze automatikoa
+Programa edo ordenagailua bat-batean ixten bada, berriro irekitzean gorde gabe zegoena eskaintzen dizu.
+{} aukeran, kopia zenbatean behin egiten den hautatzen da.
+* Inprimatu | inprimagailua, kopiak, orriak, bi aldeak, aurrebista
+Hautatu zein orri eta ikusi alboan nola geratuko diren.
+* Microsoft Office-ren lasterbideak erabili | teklak, teklatua, Word, Excel, PowerPoint
+{} aukeran, hautatu Microsoft Office.
+Denak ikusteko:
+* Programaren hizkuntza edo tamaina aldatu | euskara, menu handiagoak, letra txikia, handitu
+{} eta {} aukeretan daude.
+Dokumentua bakarrik handiago ikusteko:
+= writer calc impress
+* Txantiloi batekin hasi | gutuna, curriculuma, faktura, aurrekontua, eredua
+Zurea gordetzeko:
 = writer
+* Letra aldatu | letra-tipoa, tamaina, kolorea, lodia, etzana
+Hautatu testua edo, dena bada:
+Dokumentu berriak beste batekin has daitezen, hautatu {} aukeran.
+* Zerrenda bat egin | buletak, zenbakitzea, marratxoak, mailak
+Idatzi marratxo bat edo 1. eta zuriune bat lerroaren hasieran.
+Sartu teklak hurrengo sarrera jartzen du, eta berriro sakatzeak, ezer idatzi gabe, zerrenda amaitzen du.
+Tab teklak maila bat jaisten du, eta Maius+Tab teklek igo.
+Testua badago jada, hautatu.
+* Irudi bat jarri | argazkia, logotipoa, tamaina
+Egin klik eta arrastatu izkina bat tamaina aldatzeko.
+* Taula bat jarri | sareta, errenkadak gehitu, zutabeak
+Tab teklak hurrengo gelaxkara eramaten du eta, azkenekoan, errenkada bat gehitzen du.
+Erdian batzuk gehitzeko:
+* Marjinak edo papera aldatu | A4, gutuna, orriaren tamaina, orientazioa
+* Lerroak edo paragrafoak bereizi | lerroartea, tarte bikoitza, paragrafoen arteko tartea, koska
+Jarri kurtsorea paragrafoan, edo hautatu batzuk.
+Aurreko eta ondorengo tarterako eta kosketarako:
+* Beste orri batean hasi | orri-jauzia, orri berria
+* Hitzak zenbatu | hitz-kopurua, karaktereak, zenbat orri
+Dokumentukoak beheko barran daude beti. Zati batekoetarako, hautatu zatia.
 * Idazpuru bat jarri | goiburua, logotipoa
 Idatzi izena eta helbidea.
 Lehen orrirako bakarrik bada, markatu {}.
@@ -52,6 +91,31 @@ Itsatsita badago, hautatu.
 Hautatu datua eta aukeratu {}.
 Menu berean, aukeratu {}.
 = calc
+* Formula bat idatzi | batu, kendu, biderkatu, zatitu, $
+Idatzi = eta eragiketa, adibidez =B2*C2, eta sakatu Sartu.
+Gelaxka baten izena idatzi beharrean, klik egin dezakezu gainean.
+F4 teklak finko uzten du ($B$2): ez da aldatzen formula kopiatzean.
+* Zutabe bat batu | batura, guztira, batura automatikoa, batezbestekoa
+Joan zenbakien azpiko gelaxkara.
+Idatzi gabe ikusteko, hautatu zenbakiak: beheko barran agertzen da.
+* Formula bat errepikatu edo serie bat jarraitu | bete, arrastatu, behera kopiatu, hilabeteak, datak
+Idatzi lehenengoa, edo serie bateko lehen biak, eta hautatu.
+Arrastatu izkinako laukitxoa, edo egin klik bikoitza zerrendaren amaieraraino iristeko.
+* Euroak, ehunekoak edo datak jarri | zenbaki-formatua, moneta, hamartarrak, milakoak
+Hautatu gelaxkak.
+Zifra gehiago edo gutxiago ikusteko:
+* Zutabe baten zabalera aldatu | doitu, ###, errenkadaren altuera
+Arrastatu bere letraren eskuineko ertza, edo egin klik bikoitza duenera doitzeko.
+Neurri zehatza emateko:
+* Errenkadak eta zutabeak txertatu edo ezabatu | gehitu, kendu
+Hautatu gehitu edo kendu nahi dituzun adina.
+* Orri batzuekin lan egin | fitxak, izena aldatu, beste orri bat
+Egin klik bikoitza bere fitxan izena aldatzeko.
+Formula batean beste orri bateko gelaxka erabiltzeko, idatzi =, joan orri horretara eta egin klik gelaxkan.
+* Bankuak edo beste programa batek ematen duena ireki | CSV, bereizlea, puntu eta koma, azentuak
+Ireki .csv fitxategia.
+Zutabeak, datak edo azentuak gaizki badaude, aldatu orriaren gaineko bandan.
+.csv batek ez ditu koloreak eta formulak gordetzen: mantentzeko, hautatu beste formatu bat.
 * Izenburuen errenkada finkatu | izoztu panelak, immobilizatu
 Gehiago finkatzeko, joan mugitzen den lehen gelaxkara.
 * Orri bakarrean inprimatu | doitu, eskala, txikitu
@@ -97,6 +161,14 @@ Hautatu alda daitezkeen gelaxkak.
 Arrastatu lauki bat haien inguruan.
 Beti elkarrekin joan daitezen:
 = impress
+* Diapositibak gehitu | diapositiba berria, bikoiztu, diseinua
+Titulua eta edukia non doazen aldatzeko:
+Badagoen batetik abiatzeko:
+* Aurkeztu | pantaila osoa, proiektorea, diapositibak pasatu
+Sartu teklak edo klik batek aurrera egiten du, Atzera-teklak atzera eta Esc teklak amaitzen du.
+Zenbaki batek eta Sartu teklak diapositiba horretara eramaten dute.
+* Irudi bat jarri | argazkia, logotipoa, moztu
+Soberan dagoena kentzeko, hautatu.
 * Aurkezlearentzako oharrak idatzi | hizlariaren oharrak, oharren orria
 Idatzi diapositibaren azpian.
 Inprimatzeko, aukeratu {} hemen: {}.
@@ -131,6 +203,10 @@ Beraren hainbat bertsio izateko:
 * Ordena aldatu | diapositibak mugitu, ikuspegi orokorra
 Arrastatu beren lekura.
 = draw
+* Forma bat marraztu | laukizuzena, elipsea, gezia, kolorea, ertza
+Hautatu bat eta arrastatu orrian.
+Maius teklarekin karratua edo zirkulua ateratzen da.
+Ertzerako:
 * Bi forma lerro batez lotu | konektorea, organigrama, fluxu-diagrama
 Arrastatu forma batetik bestera: lerroak jarraitu egiten die mugitzean.
 * PDF bat bete | inprimakia

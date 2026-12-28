@@ -20,6 +20,7 @@ fn stretches(p: &Paragraph, f: &Format) -> Vec<(u32, u32)> {
     v
 }
 /// The look replaced text gets: that of the letters, and the style of their paragraph.
+#[derive(Default)]
 pub(super) struct Look {
     letters: Vec<CharFormat>,
     style: Option<String>,
@@ -40,6 +41,33 @@ impl Editor {
             }
         });
         m
+    }
+    /// How the text at the start of a selection looks, to look for all that is like it: its letters and
+    /// the style of its paragraph.
+    pub fn format_like(&self, sel: Selection) -> Option<Format> {
+        let p = self.paragraph(sel.0.p)?;
+        let mut f = Format { style: Some(p.prop.style.clone()), ..Default::default() };
+        let mut at = 0;
+        let mut look = None;
+        for t in &p.chunks {
+            let RunContent::Text(s) = &t.content else {
+                at += 1;
+                continue;
+            };
+            // The cursor after a letter writes like it.
+            if look.is_none() || at < sel.0.i || at == sel.0.i && sel.0 != sel.1 {
+                look = Some(&t.prop);
+            }
+            at += s.len() as u32;
+        }
+        if let Some(c) = look {
+            f.font = Some(c.font.to_string());
+            f.size = Some(c.size);
+            (f.bold, f.italic) = (Some(c.bold), Some(c.italic));
+            (f.underline, f.strike) = (Some(c.underline.is_some()), Some(c.strike || c.double_strike));
+            f.color = Some(c.color.unwrap_or(0));
+        }
+        Some(f)
     }
     /// With nothing written to look for, every stretch with the format: to be left as it is, or
     /// replaced. A picture or a field is not text to replace.
@@ -425,6 +453,24 @@ mod tests {
         assert_eq!(e.within().unwrap()[&p][0], (0, 14));
         assert_eq!(e.replace("gato", "", None, (place(0), place(0))).unwrap().0, 3);
         assert_eq!(e.within().unwrap()[&p][0], (0, 14));
+    }
+    #[test]
+    fn text_like_the_one_here() {
+        let mut e = Editor::blank();
+        let s = e.start();
+        e.write((s, s), "un gato y otro gato", &[]).unwrap();
+        let p = e.start().p;
+        let at = |i| TextPos { p, i };
+        for (a, b) in [(3, 7), (15, 19)] {
+            e.format_value((at(a), at(b)), &[CharFormat::Bold(true)]).unwrap();
+        }
+        // Chosen, or with the cursor after one of its letters.
+        for s in [(at(3), at(7)), (at(5), at(5)), (at(7), at(7))] {
+            let f = e.format_like(s).unwrap();
+            assert_eq!(e.format_ranges(&f)[&p], [(3, 7), (15, 19)], "{s:?}");
+        }
+        let f = e.format_like((at(7), at(9))).unwrap();
+        assert_eq!(e.format_ranges(&f)[&p], [(0, 3), (7, 15)]);
     }
     #[test]
     fn replaces_the_look() {

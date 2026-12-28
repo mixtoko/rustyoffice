@@ -5,6 +5,8 @@ use super::*;
 use search::{covers, join, Pattern, PARAGRAPH};
 use std::ops::Range;
 
+pub(super) mod tidy;
+
 struct Line {
     p: u32,
     /// Its place among the children of what holds it.
@@ -286,10 +288,15 @@ impl Editor {
     /// Replaces what [`Self::find_across`] finds, all of it or what begins at `only`.
     pub(super) fn replace_across(&mut self, pattern: &Pattern, by: &str, only: Option<TextPos>, sel: Selection) -> R<(usize, Selection)> {
         let look = self.new_look()?;
+        let looks = self.looks();
+        self.rewrite_lines(sel, only, (by.is_empty(), pattern.blank()), look, &|e, s| e.hits(s, pattern, by, looks.as_ref()))
+    }
+    /// Does in each story what `find` says of it. `bare`: nothing is put in place of anything, so that with a
+    /// look only that changes. `blank`: whole paragraphs go.
+    fn rewrite_lines(&mut self, sel: Selection, only: Option<TextPos>, (bare, blank): (bool, bool), look: find_format::Look, find: &dyn Fn(&Editor, &Story) -> Vec<Hit>) -> R<(usize, Selection)> {
         let mut n = 0;
         let s = self.step(sel, false, |e| {
-            let looks = e.looks();
-            let only_look = by.is_empty() && !look.is_empty();
+            let only_look = bare && !look.is_empty();
             let mut end = sel.1;
             // From the last one to the first: several may be in the same place.
             for s in e.text_stories().into_iter().rev() {
@@ -298,7 +305,7 @@ impl Editor {
                 if this == Some(None) {
                     continue;
                 }
-                let mut hits = e.hits(&s, pattern, by, looks.as_ref());
+                let mut hits = find(e, &s);
                 if let Some(Some((k, i))) = this {
                     hits.retain(|h| h.a == s.lines[k].start + i);
                 }
@@ -316,7 +323,7 @@ impl Editor {
                     n += hits.len();
                     Plan { changes: s.lines.iter().map(|_| vec![]).collect(), joined: vec![false; s.lines.len()], done: 0 }
                 } else {
-                    Plan::of(&s, hits, pattern.blank())
+                    Plan::of(&s, hits, blank)
                 };
                 n += plan.done;
                 for k in looked.keys().filter(|k| plan.changes[**k].is_empty() && !plan.joined[**k] && (**k == 0 || !plan.joined[**k - 1])) {

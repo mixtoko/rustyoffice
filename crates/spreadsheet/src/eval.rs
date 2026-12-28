@@ -91,6 +91,8 @@ pub struct Count {
     most: Cell<u64>,
     /// The result cannot be trusted: the formula has to be shown.
     doubtful: Cell<bool>,
+    /// A function that does not exist is `#NAME?`, whoever wrote it.
+    pub(crate) only_names: Cell<bool>,
     depth: Cell<u32>,
     /// LAMBDA calls one inside another, and where the stack was at the first one.
     calls: Cell<(u32, usize)>,
@@ -102,7 +104,7 @@ pub struct Count {
 const MAX_CELLS: u64 = 5_000_000;
 impl Default for Count {
     fn default() -> Count {
-        Count { cells: Cell::new(0), most: Cell::new(MAX_CELLS), doubtful: Cell::new(false), depth: Cell::new(0), calls: Cell::new((0, 0)), endless: Cell::new(false), is_missing: Cell::new(None) }
+        Count { cells: Cell::new(0), most: Cell::new(MAX_CELLS), doubtful: Cell::new(false), only_names: Cell::new(false), depth: Cell::new(0), calls: Cell::new((0, 0)), endless: Cell::new(false), is_missing: Cell::new(None) }
     }
 }
 impl Count {
@@ -112,18 +114,29 @@ impl Count {
     }
 }
 
-/// What finding out where the link of a formula leads can cost with the pointer over it, and when it is followed.
+/// What finding out where the link of a formula leads can cost each time the pointer reaches it, and once it rests
+/// there or the link is followed.
 pub const LINK_OVER: u64 = 20_000;
 pub const LINK_FOLLOWED: u64 = 1_000_000;
 /// Where a cell with `=HYPERLINK(…)` leads: its first argument, if it is something that a link may be. Nothing if
 /// knowing it costs more than `most`: a file can say anything there, and it is asked for while the pointer moves.
 pub fn formula_link(l: &Workbook, h: &Sheet, f: u32, c: u32, most: u64) -> Option<crate::Link> {
+    link_or_cost(l, h, f, c, most).unwrap_or(None)
+}
+/// The same, or an error if it is not known for now, above all because it costs more.
+pub fn link_or_cost(l: &Workbook, h: &Sheet, f: u32, c: u32, most: u64) -> Result<Option<crate::Link>, TooMuch> {
+    let x = Ctx::limited(l, h, (f, c), most);
+    let link = link_with(&x, l, h, f, c);
+    if x.count.doubtful.get() { Err(TooMuch) } else { Ok(link) }
+}
+#[derive(Debug, PartialEq)]
+pub struct TooMuch;
+fn link_with(x: &Ctx, l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<crate::Link> {
     let t = h.formula(f, c).filter(|t| t.get(..10).is_some_and(|x| x.eq_ignore_ascii_case("HYPERLINK(")))?;
     let Expr::F(n, a) = crate::parse::compile_cell(&t)? else { return None };
     if n != "HYPERLINK" {
         return None;
     }
-    let x = Ctx::limited(l, h, (f, c), most);
     let Txt(to) = x.eval(a.first()?) else { return None };
     if x.count.doubtful.get() || x.count.endless.get() {
         return None;
@@ -443,7 +456,8 @@ impl<'a> Ctx<'a> {
     }
     /// A function that nobody knows: unless it was misspelt here, it may be of another program.
     fn unknown_call(&self, n: &str) {
-        if !self.workbook.misspelt.has(&n.to_uppercase()) {
+        let u = n.to_uppercase();
+        if !(self.workbook.misspelt.has(&u) || self.count.only_names.get() && crate::catalog::by_en_name(&u).is_none()) {
             self.doubt();
         }
     }

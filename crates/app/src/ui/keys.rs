@@ -112,6 +112,7 @@ const fn heading(n: u8) -> Action {
 
 /// Those that people bring from other suites: each only where the language leaves its key free,
 /// so that none takes a key from LibreOffice's.
+const OBJECTS_PANE: Action = Action::ObjectsPane(super::objects_pane::Pane::Toggle);
 pub(super) const TABLE: Action = Action::Data(data::DataAction::Tool(data_tools::Tool::Table(0)));
 const FLASH: Action = calc_more::order(calc_more::More::FlashFill);
 const TABLES: &[Entry] = &[
@@ -388,6 +389,8 @@ const COMMON: &[Entry] = &[
     Entry(Slides, "Mayús+Alt+Fin", object(OpO::Deck(DeckCmd::MoveTo(false))), "Mover la diapositiva al final"),
     Entry(Slides, "Ctrl+Mayús+R", Action::Impress(Im::Drawing(OpD::Tool(DrawCmd::Rulers))), "Reglas"),
     Entry(Slides, "Ctrl+F5", object(OpO::Object(ObjectCmd::Properties)), "Panel de propiedades"),
+    Entry(Writer, "Alt+F10", OBJECTS_PANE, "Panel de objetos"),
+    Entry(Sheet, "Alt+F10", OBJECTS_PANE, "Panel de objetos"),
     Entry(Slides, "Alt+F10", object(OpO::Object(ObjectCmd::Pane)), "Panel de objetos"),
     Entry(Slides, "Alt+=", ELSEWHERE, "Ecuación"),
     Entry(Slides, "Ctrl+M", ELSEWHERE, "Diapositiva nueva"),
@@ -524,6 +527,13 @@ fn lists(l: Lang, set: Set) -> [&'static [Entry]; 6] {
         Set::Microsoft => [MICROSOFT, MICROSOFT_ENGLISH, a, b, c, COMMON],
         _ => [a, b, c, &[], &[], COMMON],
     }
+}
+/// Every combination that does something in some program, with any of the sets, as it is shown.
+#[cfg(test)]
+pub(super) fn all_shown() -> Vec<String> {
+    let l = crate::lang::lang();
+    let of_tables = Set::ALL.into_iter().flat_map(|b| with_tables(lists(l, b))).chain(RIBBON).map(|e| e.1);
+    of_tables.chain(SAME.iter().map(|x| x.1)).map(|k| crate::lang::shortcut(k).into_owned()).collect()
 }
 /// Whether both work in some place.
 fn meet(a: At, b: At) -> bool {
@@ -741,6 +751,13 @@ impl App {
         // These are of when Office had no others: nobody looks for them.
         const OLD: [&str; 4] = ["Mayús+F12", "Ctrl+F12", "Ctrl+Mayús+F12", "Ctrl+F2"];
         if OLD.contains(&first) { all().find(|k| !OLD.contains(k)).unwrap_or(first) } else { first }
+    }
+    /// Every combination of an action that works.
+    #[cfg(test)]
+    pub(super) fn all_keys_of(&self, a: Action) -> Vec<String> {
+        let of = |at: At, keys: &str| SAME.contains(&(at, keys, a));
+        let works = |e: &Entry| self.shortcuts().find(|x| x.1 == e.1).is_some_and(|x| gives(&x, a, &of));
+        self.shortcuts().filter(|e| gives(e, a, &of) && works(e)).map(|e| crate::lang::shortcut(e.1).into_owned()).collect()
     }
     /// The one a menu entry shows: the real one, whatever it was written with.
     pub(super) fn shown_keys(&self, a: Option<Action>, written: &'static str) -> &'static str {

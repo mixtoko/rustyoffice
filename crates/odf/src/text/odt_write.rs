@@ -18,7 +18,7 @@ const SEPARATOR: &str = "<style:column-sep style:width=\"0.5pt\" style:color=\"#
 /// Around a number that Word writes between dashes.
 pub(super) const DASHES: (&str, &str) = ("- ", " -");
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-const NAMESPACES: &str = "xmlns:script=\"urn:oasis:names:tc:opendocument:xmlns:script:1.0\" xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooow=\"http://openoffice.org/2004/writer\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
+const NAMESPACES: &str = "xmlns:script=\"urn:oasis:names:tc:opendocument:xmlns:script:1.0\" xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooow=\"http://openoffice.org/2004/writer\" xmlns:drawooo=\"http://openoffice.org/2010/draw\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
 
 fn change_info(author: &str, date: &str) -> String {
     let (date, note) = super::model::date_and_note(date);
@@ -244,13 +244,15 @@ fn settings(d: &Doc, marks: bool) -> String {
         put("EmbedFonts", true);
     }
     if !d.rules.is_empty() {
-        d.rules.iter().for_each(|(k, v)| put(k, *v || marks && *k == super::marks::RULE));
+        d.rules.iter().filter(|r| r.0 != super::model::NO_PRINTER).for_each(|(k, v)| put(k, *v || marks && *k == super::marks::RULE));
         if marks && !d.rules.iter().any(|r| r.0 == super::marks::RULE) {
             put(super::marks::RULE, true);
         }
     } else {
         super::model::RULES.iter().for_each(|r| put(r.0, if r.0 == "ContinuousEndnotes" && d.endnotes_apart { false } else if d.add_spacing { r.2 || marks && r.0 == super::marks::RULE } else { r.1 }));
     }
+    let printer = d.rules.contains(&(super::model::NO_PRINTER, false));
+    let _ = write!(o, "<config:config-item config:name=\"{}\" config:type=\"string\">{}</config:config-item>", super::model::NO_PRINTER, if printer { "disabled" } else { "high-resolution" });
     o
 }
 
@@ -343,7 +345,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let sections_only = !d.endnotes_apart && d.sections.iter().any(|s| s.page.columns > 1) && has_endnotes(d);
     // Those notes need something under the last columns, and these even: it closed or lost lines.
     let ends = sections_only && d.sections.last().is_some_and(|s| s.page.columns > 1);
-    let part_of_page = |i: usize| d.sections[i].page.columns > 1 && (sections_only || d.sections[i].continuous || d.sections.get(i + 1).is_some_and(|n| n.continuous));
+    // Neither do those of a section that took whole pages: the layout of the page never had them.
+    let of_section: Vec<bool> = d.sections.iter().map(|s| s.page.columns > 1 && s.page.layout.as_ref().is_some_and(|l| l.columns() != s.page.columns && l.holds(d, &s.page))).collect();
+    let part_of_page = |i: usize| d.sections[i].page.columns > 1 && (sections_only || of_section[i] || d.sections[i].continuous || d.sections.get(i + 1).is_some_and(|n| n.continuous));
     let page_of = |i: usize| {
         let mut p = d.sections[i].page.clone();
         if part_of_page(i) {
@@ -351,6 +355,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         }
         if p.columns <= 1 {
             p.column_gap = Page::default().column_gap;
+        }
+        if of_section[i] {
+            super::page_layout::seen_now(d, &mut p);
         }
         p
     };
@@ -1089,7 +1096,7 @@ impl OdtWriter<'_> {
         for (k, b) in bs.iter().enumerate() {
             let followed = super::deletions::insertion_goes_on(bs, k);
             let of_style = match b {
-                Block::P(p) if p.list.is_none() => p.style.as_deref().or(self.standard.as_deref()).and_then(|s| self.style_lists.get(s)).cloned(),
+                Block::P(p) if p.list.is_none() => p.style.as_deref().or(self.standard.as_deref()).and_then(|s| self.style_lists.get(s)).map(|l| p.counted.as_ref().filter(|c| c.list == l.list).unwrap_or(l).clone()),
                 _ => None,
             };
             let en = match b {
@@ -1200,7 +1207,11 @@ impl OdtWriter<'_> {
             let _ = write!(self.around.0, "<text:change-start text:change-id=\"ct{n}\"/>");
             self.around.1 = format!("<text:change-end text:change-id=\"ct{n}\"/>");
         }
+        // What comes after a page break is still the same paragraph, with one number.
+        let rest = (n > 1 && p.list.is_none() && p.style.as_ref().is_some_and(|s| self.in_lists.contains(s)))
+            .then(|| Paragraph { list: Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true }), ..p.clone() });
         for (k, (before, ins, after)) in chunks.into_iter().enumerate() {
+            let p = rest.as_ref().filter(|_| k > 0).unwrap_or(p);
             let mut pp = p.pp.clone();
             let before = before.or(self.brk.take());
             if before == Some(Break::Page) {
@@ -1216,10 +1227,16 @@ impl OdtWriter<'_> {
     }
 
     /// The name of the style of a paragraph that looks so: `own`, always an automatic one.
+    /// The name of a style, if there is one like that for paragraphs, or for letters. Letters with the
+    /// style of a paragraph have none in Word, and here it would be one that is not there.
+    fn name_of(&self, id: &str, paragraph: bool) -> Option<String> {
+        let other = self.by_id.get(id).is_some_and(|s| (s.kind == StyleKind::Paragraph) != paragraph);
+        (!other && self.names.contains_key(id)).then(|| self.name(id))
+    }
     fn look_name(&mut self, style: &Option<String>, pp: &PropP, list: Option<&ListRef>, own: bool) -> String {
         let mut pp = pp.clone();
         self.indents.paragraph(self.d, &mut pp, style.as_deref().or(self.standard.as_deref()), list);
-        let style = style.as_deref().filter(|s| self.names.contains_key(*s)).map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
+        let style = style.as_deref().and_then(|s| self.name_of(s, true)).unwrap_or_else(|| "Standard".into());
         let ((a, h), tp) = (self.para_props(&pp, None), super::typography::odt_hyphens(&pp));
         if !own && a.is_empty() && h.is_empty() && tp.is_empty() {
             return style;
@@ -1231,7 +1248,7 @@ impl OdtWriter<'_> {
     fn single_para(&mut self, p: &Paragraph, pp: &PropP, ins: &[Ins], o: &mut String, column: bool) {
         let ends_followed = std::mem::take(&mut self.followed);
         // A style that is not there (that of our comments, in a document without one) is the normal one, as in Word.
-        let style = p.style.as_deref().filter(|s| self.names.contains_key(*s)).map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
+        let style = p.style.as_deref().and_then(|s| self.name_of(s, true)).unwrap_or_else(|| "Standard".into());
         let master_page = self.master_page.take();
         let empty = !ins.iter().any(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Field { .. }));
         // A column break takes the place of the page break: the attribute can only appear once.
@@ -1376,7 +1393,7 @@ impl OdtWriter<'_> {
     }
     /// LibreOffice only takes for a phonetic guide the styles with a name.
     fn ruby_style(&mut self, r: &super::ruby::Ruby) -> String {
-        let parent = r.style.as_deref().filter(|s| self.names.contains_key(*s)).map(|s| self.name(s));
+        let parent = r.style.as_deref().and_then(|s| self.name_of(s, false));
         let name = if r.pc.empty() {
             parent
         } else {
@@ -1396,7 +1413,7 @@ impl OdtWriter<'_> {
         format!("Ruby{}", taken + k + 1)
     }
     fn text_style_name(&mut self, style: Option<&str>, pc: &PropC) -> Option<String> {
-        let parent = style.filter(|s| self.names.contains_key(*s)).map(|s| self.name(s));
+        let parent = style.and_then(|s| self.name_of(s, false));
         if pc.empty() {
             return parent;
         }

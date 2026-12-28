@@ -44,9 +44,12 @@ pub enum Target {
     /// Files of every kind opened by the whole app and written in other formats, PDF too (`convert.rs`).
     #[cfg(feature = "typing")]
     Convert,
+    /// Messages to the server for agents, with a folder of documents (`mcp.rs`).
+    #[cfg(feature = "typing")]
+    Mcp,
 }
 
-pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Embedded, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing, #[cfg(feature = "typing")] Target::Convert];
+pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Embedded, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing, #[cfg(feature = "typing")] Target::Convert, #[cfg(feature = "typing")] Target::Mcp];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -70,6 +73,8 @@ impl Target {
             Target::Typing => "typing",
             #[cfg(feature = "typing")]
             Target::Convert => "convert",
+            #[cfg(feature = "typing")]
+            Target::Mcp => "mcp",
         }
     }
     pub fn from_name(n: &str) -> Option<Target> {
@@ -110,6 +115,8 @@ impl Target {
             Target::Typing => crate::typing::seeds(),
             #[cfg(feature = "typing")]
             Target::Convert => crate::convert::seeds(),
+            #[cfg(feature = "typing")]
+            Target::Mcp => crate::mcp::seeds(),
         }
     }
     /// Values the format gives meaning to, for the XML mutator.
@@ -117,6 +124,8 @@ impl Target {
         match self {
             #[cfg(feature = "typing")]
             Target::Typing => &[],
+            #[cfg(feature = "typing")]
+            Target::Mcp => crate::mcp::WORDS,
             #[cfg(feature = "typing")]
             Target::Convert => &[
                 "0", "-1", "1", "4294967295", "1e308", "NaN", "", "rId1", "p:fade", "p:push", "p14:dur", "advTm", "advClick", "fast", "slow", "l", "r", "u", "d", "in", "out", "horz", "vert", "indefinite", "PT0S", "PT99999999S", "-5pt", "0cm", "1e308cm", "A1", "A1:XFD1048576",
@@ -468,6 +477,13 @@ impl Target {
                 let t = r.pick(self.dict()).as_bytes();
                 b.splice(at..cut, t.iter().copied());
             }
+            #[cfg(feature = "typing")]
+            Target::Mcp if k < 8 => {
+                let at = r.below(b.len() + 1);
+                let cut = (at + r.below(12)).min(b.len());
+                let t = r.pick(self.dict()).as_bytes();
+                b.splice(at..cut, t.iter().copied());
+            }
             Target::Clipboard if b.starts_with(b"<") && k < 7 => mutate::xml(r, b, self.dict()),
             Target::Clipboard if b.starts_with(mutate::CLIPPED) => mutate::clipped(r, b, other, self.dict()),
             _ if zip => mutate::zip_package(r, b, other, self.dict()),
@@ -531,8 +547,24 @@ const MAX_EACH: usize = 16;
 #[track_caller]
 pub(crate) fn whole(what: &str, from: Option<&[u8]>, b: &[u8]) {
     if from.is_none_or(sound) {
-        testdir::package::check(what, b);
+        let mut v = testdir::package::problems(b);
+        if let Some(f) = from {
+            but_missing(f, &mut v);
+        }
+        assert!(v.is_empty(), "{what}: other programs may not open it\n  {}", v.join("\n  "));
     }
+}
+/// A picture that an ODF named without having it goes through an OOXML as a link that says so, and goes back
+/// as it was: other programs leave its place empty.
+fn but_missing(office: &[u8], v: &mut Vec<String>) {
+    if v.is_empty() {
+        return;
+    }
+    let rels: Vec<String> = testdir::package::parts(office).unwrap_or_default().into_iter().filter(|p| p.0.ends_with(".rels")).map(|p| String::from_utf8_lossy(&p.1).into_owned()).collect();
+    v.retain(|p| {
+        let name = p.split_once(": ").and_then(|p| p.1.strip_suffix(" is not there"));
+        name.is_none_or(|n| !rels.iter().any(|r| r.contains(&format!("\"{}{}\"", ooxml::tree::escape(n), ooxml::outside::MISSING))))
+    });
 }
 fn sound(b: &[u8]) -> bool {
     let inside = |v: Vec<(String, Vec<u8>)>| v.iter().all(|(_, d)| !d.starts_with(b"PK") || testdir::package::problems(d).is_empty());
@@ -795,6 +827,8 @@ impl Runner {
             Target::Typing => self.typing(b),
             #[cfg(feature = "typing")]
             Target::Convert => crate::convert::run(b, &self.home.get_or_insert_with(Home::new).0),
+            #[cfg(feature = "typing")]
+            Target::Mcp => crate::mcp::run(b, &self.home.get_or_insert_with(Home::new).0),
         }
     }
 
@@ -831,6 +865,9 @@ impl Runner {
             in_a_sheet(LooseShape { xml: s.xml, references: pictures.chain(links).chain(charts).collect(), size: (s.size.0 as f64, s.size.1 as f64) });
         }
         if let Some(c) = ClippedChart::read(b) {
+            if let Some((target, xml)) = ClippedChart::link(b) {
+                linked_everywhere(b, &target, &xml);
+            }
             chart_everywhere(&c);
         }
         ok
@@ -1115,8 +1152,32 @@ fn signatures(b: &[u8]) -> bool {
         let start = std::time::Instant::now();
         let r = signatures::verify(b, Some(&seeds::signature_roots()), now);
         // What is asked before signing it, and the update that is to be signed.
-        let _ = pdf_import::signed::unseen(b);
-        let _ = pdf_import::signed::prepare(b, &pdf_import::signed::New { reserve: 64, ..Default::default() });
+        let _ = signatures::pades::unseen(b, None, now);
+        let new = || pdf_import::signed::New { reserve: 64, ..Default::default() };
+        let _ = pdf_import::signed::prepare(b, None, &new(), None);
+        let draw = |w: f64, h: f64| Some(pdf_import::signed::Drawing { content: format!("0 0 {w} {h} re f"), picture: None });
+        let look = pdf_import::signed::Look { page: 0, place: [0.1, 0.1, 0.4, 0.2], draw: &draw };
+        if let Ok(p) = pdf_import::signed::prepare(b, None, &new(), Some(&look)) {
+            let out = p.finish(&[0x30, 0]).expect("room for a signature");
+            assert!(out.starts_with(b), "signing a PDF changes what it was");
+            if let Err(e) = pdf_import::check_signed(b, &out, None) {
+                panic!("signing a PDF: {e}");
+            }
+        }
+        // Those of its fields that wait for it.
+        for e in pdf_import::signed::empty(b, None).unwrap_or_default().iter().take(4) {
+            assert!(e.place.is_none_or(|[l, t, r, b]| 0. <= l && l < r && r <= 1. && 0. <= t && t < b && b <= 1.), "the box of a field out of its page");
+            let new = pdf_import::signed::New { field: Some(e.object), reason: e.reasons.first().cloned(), hash: "SHA256".into(), ..new() };
+            if let Ok(p) = pdf_import::signed::prepare(b, None, &new, Some(&look)) {
+                assert!(e.problem.is_none(), "a field that asks for what cannot be done was signed");
+                let out = p.finish(&[0x30, 0]).expect("room for a signature");
+                assert!(out.starts_with(b), "signing a field of a PDF changes what it was");
+                if let Err(e) = pdf_import::check_signed(b, &out, None) {
+                    panic!("signing a field of a PDF: {e}");
+                }
+                assert!(pdf_import::signed::empty(&out, None).is_ok_and(|v| v.iter().all(|x| x.object != e.object)), "a field that was signed is still to be signed");
+            }
+        }
         assert!(start.elapsed().as_secs() < 10, "the signatures of a PDF take too long");
         return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
     }
@@ -1169,6 +1230,29 @@ fn shapes_in_a_document(pptx: &[u8]) {
     }
 }
 
+/// A chart linked to a workbook, that is not read: in a document and on a slide, saved as ODF and back.
+fn linked_everywhere(b: &[u8], target: &str, xml: &[u8]) {
+    let mut e = presentation::edit::Editor::blank();
+    if e.paste_linked_chart(0, b).is_ok() {
+        let b = e.bytes().expect("what was pasted is saved");
+        whole("linked chart on a slide", None, &b);
+        if let Ok(c) = odf::slides::from_pptx(&b) {
+            whole("linked chart in an ODP", None, &c.bytes);
+            let _ = odf::slides::to_pptx(&c.bytes);
+        }
+    }
+    let mut e = document::edit::Editor::blank();
+    let s = e.start();
+    if e.paste_linked_chart((s, s), xml, target, (300., 200.), None).is_ok() {
+        assert!(e.linked_charts().iter().all(|l| l.1.target == target));
+        let b = e.bytes().expect("what was pasted is saved");
+        whole("linked chart in a document", None, &b);
+        if let Ok(c) = odf::text::from_docx(&b) {
+            whole("linked chart in an ODT", None, &c.bytes);
+            let _ = odf::text::to_docx(&c.bytes);
+        }
+    }
+}
 /// The chart that arrived, in a sheet and in a document.
 fn chart_everywhere(c: &presentation::edit::ClippedChart) {
     let mut q = spreadsheet::blank::template("A");
@@ -1215,6 +1299,16 @@ fn picture(b: &[u8]) -> bool {
         let changes = [Some(0xFF0000), None].map(|to| render::recolor::Change { from: 0x203040, tolerance: 30, to });
         if let Ok(Some((b, _))) = render::recolor::replace(b, &changes) {
             assert_eq!(image_read::dimensions(&b), Some((w, h)), "other colours, the same size");
+        }
+        if w as u64 * h as u64 <= 200_000 {
+            if let Ok(mut p) = render::cut_out::Photo::open(b, [0.1, 0., 0.2, 0.3], (90., 60.), &Default::default()) {
+                p.cut().mark(&[[0.2, 0.2], [0.6, 0.7]], 0.02, true);
+                p.cut().mark(&[[0.9, 0.1]], 0.05, false);
+                assert!(p.seen(true).is_some());
+                if let Some(b) = p.done() {
+                    assert_eq!(image_read::dimensions(&b), Some(p.size()), "without its background, the size that was said");
+                }
+            }
         }
         // Cropped in a slide, and then in a lighter copy.
         let mut e = presentation::edit::Editor::blank();
@@ -1335,6 +1429,7 @@ fn odf(b: &[u8]) -> bool {
                 let known = testdir::package::parts(b).is_ok();
                 v.retain(|p| !p.starts_with("Chart ") || said(p).is_none_or(|t| known && !before.contains(&t)));
             }
+            but_missing(&office, &mut v);
             assert!(v.is_empty(), "OOXML of an ODF to ODF: other programs may not open it\n  {}", v.join("\n  "));
         }
         versions(b, &c.bytes);
@@ -1861,7 +1956,12 @@ fn sheets(b: &[u8]) -> bool {
     }
     fronts(&xlsx, &l, good);
     // Each change is written and checked: a few bytes may be a million rows.
-    let small = |mut q: Package| q.part("xl/worksheets/sheet1.xml").is_ok_and(|b| b.len() < 1 << 20).then_some(q);
+    // And a chart of half a MB takes no time by itself, but it does in each of those changes.
+    let small = |mut q: Package| {
+        let charts = q.names().filter(|n| n.starts_with("xl/charts/")).map(str::to_string).collect::<Vec<_>>();
+        let charts = charts.iter().filter_map(|n| Some(q.part(n).ok()?.len())).sum::<usize>();
+        (charts < 1 << 18 && q.part("xl/worksheets/sheet1.xml").is_ok_and(|b| b.len() < 1 << 20)).then_some(q)
+    };
     if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(small).and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
         talked(&mut e, l.clone(), good);
         rows_and_columns(&mut e, l.clone(), good);
@@ -2017,7 +2117,7 @@ fn fill_form(b: &[u8], password: Option<&str>) {
             if let Err(e) = pdf_import::check_kept(b, &out, password) {
                 panic!("filling in a form: {e}");
             }
-            let _ = pdf_import::signed::unseen(&out);
+            let _ = pdf_import::signed::unseen(&out, None);
         }
         // What was filled in can be filled in again.
         assert!(forms::fill(&out, password, &changes, &shapes).is_ok(), "a form that was filled in cannot be again");

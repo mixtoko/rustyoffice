@@ -69,8 +69,7 @@ printf 'Source: %s\n\nPackage: %s\nArchitecture: any\n' "$NAME" "$NAME" > "$T/sh
 DEPENDE=$(cd "$T/shlibs" && dpkg-shlibdeps -O -e "$D/usr/bin/$NAME" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')
 # The libraries in Recommends are loaded at run time, for the window only. GStreamer, if it is
 # there, plays the videos of a slide show inside their slide.
-# Debian versions: `~` sorts before the final release (0.1.0~alpha.1 < 0.1.0).
-DV=${V/-/\~}
+DV=$(version_tilde "$V")
 cat > "$D/DEBIAN/control" <<CONTROL
 Package: $NAME
 Version: $DV
@@ -83,23 +82,21 @@ Suggests: libreoffice-core, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good
 Section: editors
 Priority: optional
 Homepage: https://github.com/mixtoko/rustyoffice
-Description: fast, lightweight office suite (alpha)
+Description: fast, lightweight office suite$(version_mark "$V")
  RustyOffice opens and edits Word, Excel, PowerPoint and OpenDocument files,
  starts in a few dozen milliseconds and uses no CPU while idle. It comes as
- RustyWriter, RustyCalc, RustyImpress, RustyDraw and a launcher. Alpha:
- keep backups.
+ RustyWriter, RustyCalc, RustyImpress, RustyDraw and a launcher.$(version_warning "$V")
 CONTROL
 dpkg-deb --root-owner-group -Zxz --build "$D" "$OUT/${NAME}_${DV}_$DA.deb" >/dev/null
 
 # .rpm: rpmbuild works out the library requirements from the binary.
 R=$T/rpm; mkdir -p "$R"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 layout_tree "$T/rpmtree" /usr /usr/bin/
-RV=${V%%-*}; RR=1; [ "$V" = "$RV" ] || RR="0.${V#*-}"; RR=${RR//-/.}
 cat > "$R/SPECS/$NAME.spec" <<SPEC
 Name: $NAME
-Version: $RV
-Release: $RR
-Summary: Fast, lightweight office suite (alpha)
+Version: $(version_number "$V")
+Release: $(version_rpm_release "$V")
+Summary: Fast, lightweight office suite$(version_mark "$V")
 License: MPL-2.0 AND OFL-1.1
 URL: https://github.com/mixtoko/rustyoffice
 Recommends: xdg-utils
@@ -111,7 +108,7 @@ Suggests: gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugin-liba
 %description
 RustyOffice opens and edits Word, Excel, PowerPoint and OpenDocument files, starts in a
 few dozen milliseconds and uses no CPU while idle. It comes as RustyWriter, RustyCalc,
-RustyImpress, RustyDraw and a launcher. Alpha: keep backups.
+RustyImpress, RustyDraw and a launcher.$(version_warning "$V")
 %install
 cp -a $T/rpmtree/. %{buildroot}/
 %files
@@ -132,7 +129,8 @@ cat > "$A/AppRun" <<'APPRUN'
 # Called through a link named after a component (rustywriter…), open that component.
 HERE=$(dirname "$(readlink -f "$0")")
 n=$(basename "${ARGV0:-rustyoffice}"); n=${n%%.AppImage}; n=${n%%-*}
-case $n in rustywriter|rustycalc|rustyimpress|rustydraw) set -- --component "$n" "$@" ;; esac
+# A server for agents (--mcp) says so in the first place, and has no component.
+[ "${1-}" = --mcp ] || case $n in rustywriter|rustycalc|rustyimpress|rustydraw) set -- --component "$n" "$@" ;; esac
 exec "$HERE/usr/bin/rustyoffice" "$@"
 APPRUN
 chmod 755 "$A/AppRun"

@@ -195,7 +195,6 @@ no es un documento de Word	ez da Word dokumentu bat
 contenido demasiado anidado, no visible	eduki habiaratuegia, ez da ikusten
 contenido incrustado no visible	eduki kapsulatua ez da ikusten
 campo sin cerrar: puede faltar o sobrar texto	itxi gabeko eremua: testua falta edo sobera egon daiteke
-imagen externa no descargada	kanpoko irudia ez da deskargatu
 objeto incrustado no visible	objektu kapsulatua ez da ikusten
 forma antigua no visible	forma zaharra ez da ikusten
 control de cambios mostrado como aceptado	aldaketen jarraipena onartuta bezala erakusten da
@@ -254,8 +253,8 @@ no es un libro de Excel	ez da Excel lan-liburu bat
 el libro no tiene hojas	lan-liburuak ez du orririk
 No se pudo crear el ODS: {}	Ezin izan da ODSa sortu: {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	ODS gisa gorde ezin diren formulak daude ({}): haien balioa gordetzen da.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Excel-en babes-pasahitz bat ezin da ODSn gorde: lan-liburuaren egitura pasahitzik gabe babestuta geratzen da.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Excel-en babes-pasahitz bat ezin da ODSn gorde: orria pasahitzik gabe babestuta geratzen da.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	Excelek lan-liburuaren egitura babesteko erabiltzen duen pasahitza RustyOfficek bakarrik eskatzen du: beste programetan babestuta jarraitzen du, baina babesa pasahitzik gabe ken daiteke.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	Excelen babestutako orri baten pasahitza RustyOfficek bakarrik eskatzen du: beste programetan orriak babestuta jarraitzen du, baina babesa pasahitzik gabe ken daiteke.
 Algún nombre definido no se pudo traducir.	Definitutako izenen bat ezin izan da bihurtu.
 Las hojas de gráfico y de macros no se guardan en ODS.	Diagrama- eta makro-orriak ez dira ODSn gordetzen.
 Las tablas de Excel se guardan como rangos normales.	Excel-en taulak barruti normal gisa gordetzen dira.
@@ -282,7 +281,6 @@ algunas animaciones se cambian por la más parecida	animazio batzuen ordez antze
 hay demasiadas formas en una diapositiva	forma gehiegi daude diapositiba batean
 los objetos 3D no se convierten	3D objektuak ez dira bihurtzen
 los controles no se convierten	kontrolak ez dira bihurtzen
-las imágenes enlazadas fuera del archivo no se convierten	fitxategitik kanpo estekatutako irudiak ez dira bihurtzen
 los objetos y vídeos sin imagen de muestra no se convierten	aurrebista-irudirik gabeko objektuak eta bideoak ez dira bihurtzen
 El archivo no es una presentación de PowerPoint.	Fitxategia ez da PowerPoint aurkezpen bat.
 alguna diapositiva está dañada y sale vacía	diapositibaren bat hondatuta dago eta hutsik ateratzen da
@@ -853,6 +851,7 @@ la tabla de referencias cruzadas está rota	erreferentzia gurutzatuen taula haut
 no hay tabla de referencias cruzadas	ez dago erreferentzia gurutzatuen taularik
 un PDF cifrado no se puede firmar todavía	PDF zifratu bat ezin da oraindik sinatu
 firmarlo cambiaría lo que cubren las firmas anteriores	sinatzeak aurreko sinadurek hartzen dutena aldatuko luke
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	koadroak, beste sinaduretakoekin batera, sinatuta dagoen orri baten laurdena baino gehiago estaliko luke: egin txikiagoa, jarri beste orri batean edo sinatu hura gabe
 Es la cabecera de una tabla: escribe un nombre de columna	Taula baten goiburua da: idatzi zutabe-izen bat
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Taula baten izena letra batekin edo “_” ikurrarekin hasten da, eta letrak, zenbakiak, “_” eta puntuak soilik ditu
 El nuevo rango tiene que tocar la tabla	Barruti berriak taula ukitu behar du
@@ -977,7 +976,7 @@ ese título no puede cambiar más de nivel	izenburu horrek ezin du maila gehiago
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	gelaxka konbinatuak, baliozkotze-arauak eta baldintzazko formatuak ez dira gordetzen
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	fitxategi hau aurreko bertsio batek idatzi zuen eta beste programek ez dute irekitzen: gorde ezazu konpontzeko
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	fitxategi hau aurreko bertsio batek idatzi zuen eta baliteke beste programek ez irekitzea: gorde ezazu konpontzeko
-los gráficos y las tablas de un grupo girado se quedan derechos	biratutako talde bateko grafikoak eta taulak zuzen geratzen dira
+otros programas verán derechas las tablas giradas	beste programa batzuek zuzen erakutsiko dituzte biratutako taulak
 los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	Fontwork errotuluak kolore bakarrarekin geratzen dira, eta beren laukiaren atzealderik eta ertzik gabe
 el gráfico copiado no se entiende	kopiatutako grafikoa ezin da irakurri
 algunas anotaciones del PDF no se entienden y no se muestran	PDFaren ohar batzuk ez dira ulertzen eta ez dira erakusten
@@ -1363,7 +1362,7 @@ Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Gela
 Esa celda ya tiene un comentario	Gelaxka horrek badu iruzkin bat
 Escribe algo en el comentario	Idatzi zerbait iruzkinean
 Ese comentario ya tiene demasiadas respuestas	Iruzkin horrek erantzun gehiegi ditu dagoeneko
-las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	iruzkinen erantzunak iruzkin solte gisa gordetzen dira, bata bestearen atzetik
+otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro	beste programa batzuek iruzkinen erantzunak iruzkin solte gisa erakutsiko dituzte, bata bestearen atzetik
 ese comentario no se puede resolver	iruzkin hori ezin da ebatzi
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	iruzkin hori diapositibako objektu edo testu batekin doa: ezin da mugitu
 alguna imagen recortada que rellena una forma se ve entera	forma bat betetzen duen irudi moztu bat osorik ikusten da
@@ -1428,3 +1427,26 @@ los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vu
 Zoom de resumen	Laburpen-zooma
 Zoom de sección	Atal-zooma
 Dentro del archivo había otros que este programa no conoce, y no se han conservado.	Fitxategiaren barruan programa honek ezagutzen ez dituen beste batzuk zeuden, eta ez dira gorde.
+esas notas tienen algo que no se puede llevar	ohar horiek eraman ezin den zerbait dute
+no hay notas al final	ez dago amaiera-oharrik
+no hay notas al pie	ez dago oin-oharrik
+Elige una celda de los datos, debajo de su título	Aukeratu datuen gelaxka bat, izenburuaren azpian
+los permisos del PDF no dejan firmarlo	PDFaren baimenek ez dute sinatzen uzten
+Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Diagramek beren liburuarekin dituzten estekak gordetzen dira, baina beste programek ez dituzte ikusten: diagrama bakarrik, dituen datuekin.
+Selecciona las líneas que quieres unir	Hautatu elkartu nahi dituzun lerroak
+Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Ezkutuko irudiak eta testu-koadroak hala gordetzen dira ODTn, baina LibreOfficek erakutsi egiten ditu.
+no hay nada dibujado	ez dago ezer marraztuta
+El ancho tiene que estar entre 1 y 1790 píxeles	Zabalerak 1 eta 1790 pixel artekoa izan behar du
+Ese campo no filtra la tabla dinámica	Eremu horrek ez du taula dinamikoa iragazten
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Beste fitxategi bati estekatutako objektuak beren irudian geratzen dira: gordetzean galdu egiten da zein fitxategitara zuzentzen duten.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument-ek ez du gordetzen dokumentuaren barruan ere dauden irudien helbidea.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Paragrafoen, taulen eta koadroen atzeko planoko irudiak ez dira ikusten, eta gordetzean galdu egiten dira.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	Goiburuko edo oineko irudi estekatua galdu egiten da gordetzean.
+el campo de firma es de solo lectura	sinadura-eremua irakurtzeko soilik da
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	sinadura-eremuak dokumentua ziurtatzea eskatzen du, eta RustyOfficek ez daki hori egiten
+el campo de firma exige otro motivo	sinadura-eremuak beste arrazoi bat eskatzen du
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	sinadura-eremuak denbora-zigilua eskatzen du, eta RustyOfficek ez daki jartzen
+el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	sinadura-eremuak RustyOfficek egiten ez dakien sinadura mota bat eskatzen du
+el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	sinadura-eremuak ziurtagiri jakin batzuk bakarrik onartzen ditu, eta ezin da ziurtatu hau haietako bat denik
+el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	sinadura-eremuak hainbat lauki ditu, eta RustyOfficek ez daki sinatzen
+ese campo de firma ya no está o ya está firmado	sinadura-eremu hori ez dago jada, edo sinatuta dago

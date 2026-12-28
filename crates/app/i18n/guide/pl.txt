@@ -1,4 +1,43 @@
+= writer calc impress draw
+* Otwieranie i zapisywanie | plik, format, rozszerzenie, docx, xlsx, pptx, odt
+Aby zmienić nazwę, folder lub format:
+* Cofanie pomyłki | wróć, ponów
+Jeśli cofnięto za dużo:
+* Odzyskiwanie niezapisanych zmian | awaria, brak prądu, kopia odzyskiwania, autozapis
+Jeśli program lub komputer nagle przestanie działać, po ponownym otwarciu program proponuje to, co nie zostało zapisane.
+W polu {} wybiera się, jak często tworzona jest kopia.
+* Drukowanie | drukarka, kopie, strony, dwustronnie, podgląd
+Wybierz strony i zobacz obok, jak będą wyglądać.
+* Skróty klawiszowe Microsoft Office | klawisze, klawiatura, Word, Excel, PowerPoint
+W polu {} wybierz Microsoft Office.
+Aby zobaczyć wszystkie:
+* Zmiana języka lub rozmiaru programu | polski, większe menu, małe litery, powiększ
+Są w polach {} i {}.
+Aby powiększyć tylko dokument:
+= writer calc impress
+* Zaczynanie od szablonu | list, CV, faktura, budżet, wzór
+Aby zapisać własny:
 = writer
+* Zmiana czcionki | krój, rozmiar, kolor, pogrubienie, kursywa
+Zaznacz tekst albo, jeśli chodzi o całość:
+Aby nowe dokumenty zaczynały się od innej, wybierz ją w polu {}.
+* Tworzenie listy | punktory, numerowanie, myślniki, poziomy
+Na początku wiersza wpisz łącznik lub 1. i spację.
+Enter dodaje następną pozycję, a kolejny Enter bez wpisywania czegokolwiek kończy listę.
+Tab obniża poziom, a Shift+Tab podnosi.
+Jeśli tekst już jest, zaznacz go.
+* Wstawianie obrazu | zdjęcie, logo, rozmiar
+Kliknij go i przeciągnij róg, aby zmienić rozmiar.
+* Wstawianie tabeli | siatka, dodawanie wierszy, kolumny
+Tab przechodzi do następnej komórki, a w ostatniej dodaje wiersz.
+Aby dodać kilka w środku:
+* Zmiana marginesów lub papieru | A4, Letter, rozmiar strony, orientacja
+* Odstępy między wierszami lub akapitami | interlinia, podwójny odstęp, wcięcie
+Umieść kursor w akapicie albo zaznacz kilka.
+Odstęp przed i po oraz wcięcia:
+* Rozpoczynanie na nowej stronie | podział strony
+* Liczenie słów | liczba słów, znaki, ile stron
+Liczba słów dokumentu jest zawsze na dolnym pasku. Aby policzyć część, zaznacz ją.
 * Wstaw papier firmowy | nagłówek, logo
 Wpisz nazwę i adres.
 Jeśli ma być tylko na pierwszej stronie, zaznacz {}.
@@ -52,6 +91,31 @@ Jeśli tekst jest już wklejony, zaznacz go.
 Zaznacz dane i wybierz {}.
 W tym samym menu wybierz {}.
 = calc
+* Pisanie formuły | dodawanie, odejmowanie, mnożenie, dzielenie, $
+Wpisz = i działanie, na przykład =B2*C2, i naciśnij Enter.
+Zamiast wpisywać nazwę komórki, możesz ją kliknąć.
+F4 blokuje ją ($B$2): nie zmienia się przy kopiowaniu formuły.
+* Sumowanie kolumny | suma, razem, autosumowanie, średnia
+Przejdź do komórki pod liczbami.
+Aby zobaczyć sumę bez wpisywania, zaznacz liczby: jest na dolnym pasku.
+* Powtarzanie formuły lub kontynuowanie serii | wypełnianie, przeciąganie, kopiowanie w dół, miesiące, daty
+Wpisz pierwszą albo dwie pierwsze z serii i zaznacz je.
+Przeciągnij kwadracik w rogu albo kliknij go dwukrotnie, aby dojść do końca listy.
+* Wyświetlanie waluty, procentów lub dat | format liczb, miejsca dziesiętne, tysiące
+Zaznacz komórki.
+Aby zobaczyć więcej lub mniej cyfr:
+* Zmiana szerokości kolumny | dopasowanie, ###, wysokość wiersza
+Przeciągnij prawą krawędź jej litery albo kliknij ją dwukrotnie, aby dopasować do zawartości.
+Aby podać dokładny wymiar:
+* Wstawianie i usuwanie wierszy i kolumn | dodawanie, kasowanie
+Zaznacz tyle, ile chcesz dodać lub usunąć.
+* Praca z kilkoma arkuszami | karty, zmiana nazwy, inny arkusz
+Kliknij dwukrotnie jego kartę, aby zmienić nazwę.
+Aby użyć w formule komórki z innego arkusza, wpisz =, przejdź do niego i kliknij ją.
+* Otwieranie pliku z banku lub innego programu | CSV, separator, średnik, polskie znaki
+Otwórz plik .csv.
+Jeśli kolumny, daty lub polskie znaki są błędne, zmień to na pasku nad arkuszem.
+Plik .csv nie zachowuje kolorów ani formuł: aby je zachować, wybierz inny format.
 * Zablokuj wiersz nagłówków | zablokuj okienka, zamroź
 Aby zablokować więcej, przejdź do pierwszej komórki, która ma się przesuwać.
 * Wydrukuj na jednej stronie | dopasuj, skala, zmniejsz
@@ -97,6 +161,14 @@ W części {} odznacz {}.
 Przeciągnij ramkę wokół nich.
 Aby zawsze były razem:
 = impress
+* Dodawanie slajdów | nowy slajd, duplikowanie, układ
+Aby zmienić miejsce tytułu i treści:
+Aby zacząć od istniejącego:
+* Prezentowanie | pokaz slajdów, pełny ekran, projektor, następny slajd
+Enter lub kliknięcie przechodzi dalej, Backspace cofa, a Esc kończy.
+Numer i Enter przechodzą do tego slajdu.
+* Wstawianie obrazu | zdjęcie, logo, przycinanie
+Aby usunąć zbędne części, zaznacz go.
 * Napisz notatki dla prowadzącego | notatki prelegenta, strona notatek
 Pisz pod slajdem.
 Aby je wydrukować, wybierz {} w polu {}.
@@ -131,6 +203,10 @@ Aby mieć kilka wersji:
 * Zmień kolejność | przenoszenie slajdów, sortowanie slajdów
 Przeciągnij je na miejsce.
 = draw
+* Rysowanie kształtu | prostokąt, elipsa, strzałka, kolor, obramowanie
+Wybierz jeden i przeciągnij na stronie.
+Z klawiszem Shift wychodzi kwadrat lub koło.
+Obramowanie:
 * Połącz dwa kształty linią | łącznik, schemat organizacyjny, schemat blokowy
 Przeciągnij od jednego kształtu do drugiego: linia podąża za nimi, gdy się przesuwają.
 * Wypełnij PDF | formularz

@@ -1451,7 +1451,10 @@ fn declared(o: &mut String, from: usize, class: Class, letter: Option<String>) {
     };
     if let (Class::Date, Some(a)) = (class, o[from..].find("<text:date")) {
         if let Some(n) = o[from + a..].find("</text:date>") {
-            o.replace_range(from + a..from + a + n + "</text:date>".len(), field);
+            // It has no format of its own in ODF: each slide declares it, and those to come cannot.
+            let format = (1..=13).find(|k| *k != super::dates::DATE && o[from + a..from + a + n].contains(&format!("style:data-style-name=\"{}\"", super::dates::style_name(*k))));
+            let field = format.map_or(field.to_string(), |k| format!("<presentation:date-time ro:date=\"{k}\"/>"));
+            o.replace_range(from + a..from + a + n + "</text:date>".len(), &field);
         }
         return;
     }
@@ -1522,7 +1525,12 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         let pp = super::extras::with_even(if t.vertical { vertical_text(t.upwards) } else { "" }, &f.extras);
         let est = if g.is_empty() && pp.is_empty() && glow.is_empty() { pres } else { ctx.auto.set("presentation", "pr", format!(" style:parent-style-name=\"{pres}\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t)))) };
         let marc = if f.empty { " presentation:placeholder=\"true\"" } else { "" };
-        let _ = write!(o, "<draw:frame{name} presentation:style-name=\"{est}\"{layer}{} presentation:class=\"{}\"{marc} presentation:user-transformed=\"true\">", position(&bbox), odf_class(m.class));
+        let place = match &f.kind {
+            Kind::Table(t) => table_place(t, &f.bbox),
+            Kind::Chart(_) => position(&f.bbox),
+            _ => position(&bbox),
+        };
+        let _ = write!(o, "<draw:frame{name} presentation:style-name=\"{est}\"{layer}{place} presentation:class=\"{}\"{marc} presentation:user-transformed=\"true\">", odf_class(m.class));
         // Images and tables inside a placeholder.
         match &f.kind {
             Kind::Image { middle, .. } => {
@@ -1597,13 +1605,13 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         Kind::Table(t) => {
             let shadow = super::look::Look { shadow: f.look.shadow.clone(), ..Default::default() };
             let est = ctx.graphic(format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}{}/>", super::look::odf_style(&shadow, false), super::look::odf_locks(&f.look)));
-            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>", position(&Rect { rot: 0., h: table_height(t), ..f.bbox }));
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>", table_place(t, &f.bbox));
             table(o, t, &f.extras, ctx);
             let _ = write!(o, "{listener}{description}</draw:frame>");
         }
         Kind::Chart(i) => {
             let est = ctx.graphic(format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}/>", super::look::odf_locks(&f.look)));
-            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{}{listener}{description}</draw:frame>", position(&Rect { rot: 0., ..f.bbox }), super::charts::object(*i));
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{}{listener}{description}</draw:frame>", position(&f.bbox), super::charts::object(*i));
         }
         Kind::Formula(i) => {
             for (none, attribute) in [(f.fill.is_none(), " draw:fill=\"none\""), (f.line.is_none(), " draw:stroke=\"none\"")] {
@@ -1995,6 +2003,17 @@ fn its_geometry(f: &Shape) -> String {
 }
 
 /// That of its rows: LibreOffice would stretch them to fill a taller frame.
+/// Where a table is: upright for all, and how much it is turned.
+fn table_place(t: &Table, b: &Rect) -> String {
+    let h = table_height(t);
+    // It turns over its centre.
+    let y = if b.rot == 0. { b.y } else { b.y.saturating_add((b.h - h) / 2) };
+    let mut s = position(&Rect { rot: 0., y, h, ..*b });
+    if b.rot != 0. {
+        let _ = write!(s, " {}=\"{}\"", super::TURN, b.rot);
+    }
+    s
+}
 fn table_height(t: &Table) -> Emu {
     t.rows.iter().fold(0, |a: Emu, r| a.saturating_add(r.0.max(0)))
 }

@@ -39,6 +39,12 @@ pub(super) enum CalcAct {
 pub(super) struct CalcState {
     /// AutoInput on; read from the preferences the first time.
     autoinput: Option<bool>,
+    /// A row typed below a list goes on with its formats and formulas; read the first time too.
+    pub extends: Option<bool>,
+    /// The formula bar is on; read from the preferences the first time.
+    pub formula_bar: std::cell::Cell<Option<bool>>,
+    /// What is being typed is for many cells at once.
+    pub filling: bool,
     /// Index of the column being typed: tab, sheet, column, row and editor version it is for.
     index: Option<((u64, usize, u32, u32, u64), ColumnIndex)>,
     /// Ctrl was held when the mouse was pressed: the fill handle copies instead of a series.
@@ -68,6 +74,7 @@ pub(super) struct CalcState {
 impl CalcState {
     pub(super) fn forget_settings(&mut self) {
         self.autoinput = None;
+        self.extends = None;
     }
 }
 
@@ -194,6 +201,10 @@ impl App {
             bar::op(mark(on, "Entrada automática"), "", Action::Dialog(Act::Calc(CalcAct::ToggleAutoInput))),
             bar::op(mark(split, "Dividir ventana"), "", Action::Dialog(Act::Calc(CalcAct::Split))),
         ]
+    }
+    /// Whether what is typed now goes on with the list above it.
+    pub(super) fn extends_lists(&mut self) -> bool {
+        !self.calc.filling && *self.calc.extends.get_or_insert_with(|| crate::settings::extends_lists(&crate::settings::current()))
     }
     pub(super) fn autoinput_on(&mut self) -> bool {
         *self.calc.autoinput.get_or_insert_with(autoinput_preference)

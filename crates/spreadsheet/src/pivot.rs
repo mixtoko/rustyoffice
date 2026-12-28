@@ -126,11 +126,33 @@ pub struct Definition {
     pub by_letters: BTreeSet<usize>,
     pub style: crate::pivot_look::PivotStyle,
 }
+/// The titles and the rows of a table, without its line of totals.
+pub(crate) fn rows_of(t: &crate::Table) -> Range {
+    Range { f1: t.range.f1 - u32::from(t.totals).min(t.range.f1 - t.range.f0), ..t.range }
+}
+/// What a pivot table counts when it is made with the cursor in a table: all of it, and nothing around it.
+pub fn source_at(h: &crate::Sheet, r: Range) -> Option<Range> {
+    let t = h.tables.iter().find(|t| t.header && t.range.contains(r.f0, r.c0) && t.range.contains(r.f1, r.c1))?;
+    ((r.f0, r.c0) == (r.f1, r.c1) || r == t.range).then(|| rows_of(t))
+}
 impl Definition {
+    /// The table with the titles of the source, whatever its last row is.
+    fn table<'a>(&self, l: &'a Workbook) -> Option<&'a crate::Table> {
+        let r = self.origin;
+        l.sheets.get(self.sheet)?.tables.iter().find(|t| t.header && (t.range.f0, t.range.c0, t.range.c1) == (r.f0, r.c0, r.c1))
+    }
+    /// Name of the table that is the source, if it is all of one: called by it, it grows with it.
+    pub(crate) fn table_name<'a>(&self, l: &'a Workbook) -> Option<&'a str> {
+        self.table(l).filter(|t| rows_of(t) == self.origin).map(|t| t.name.as_str())
+    }
     /// Rows written just under the source since it was made, which it does not count: with something
     /// where the source has it, up to the first empty one. A line of totals is not one of them.
     pub fn rows_below(&self, l: &Workbook) -> u32 {
         let Some(h) = l.sheets.get(self.sheet) else { return 0 };
+        // A table grows by itself with what is written under it.
+        if let Some(t) = self.table(l) {
+            return rows_of(t).f1.saturating_sub(self.origin.f1);
+        }
         let (r, inside) = (self.origin, |c: &&crate::Cell| (self.origin.c0..=self.origin.c1).contains(&(c.col as u32)));
         let last: Vec<u16> = h.row(r.f1).iter().filter(inside).filter(|c| c.formula).map(|c| c.col).collect();
         let full = |f: &u32| {
@@ -488,6 +510,9 @@ pub fn fields(l: &Workbook, d: &Definition) -> Vec<String> {
     let columns = d.origin.c0..d.origin.c0 + d.width() as u32;
     columns.map(|c| l.visible(h, d.origin.f0, c).trim().to_string()).chain(d.extra.iter().map(|x| x.name.trim().to_string())).collect()
 }
+
+/// Sheets that the values of a filter make, at most.
+pub const MOST_PAGES: usize = 100;
 
 /// The same with the names they have in the table.
 pub fn shown_fields(l: &Workbook, d: &Definition) -> Vec<String> {

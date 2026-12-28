@@ -451,6 +451,27 @@ fn excel_default_password_opens_without_asking() {
     assert!(tab(&b).is_modified(), "{}", note(&b));
 }
 
+/// PowerPoint encrypts a .ppt with a password to modify, with one everybody knows.
+#[test]
+fn an_old_presentation_asks_for_the_password_to_modify() {
+    use encryption::legacy::{writer, DEFAULT_PASSWORD_SLIDES};
+    let ppt = writer::ppt_to_modify(include_bytes!("../../../../binary/tests/fixtures/mixed.ppt"), "clave").unwrap();
+    let d = folder("ppt");
+    for (n, bytes) in [("a.ppt", ppt.clone()), ("b.ppt", writer::protect(&ppt, writer::Scheme::Api(128), DEFAULT_PASSWORD_SLIDES).unwrap())] {
+        let p = d.join(n);
+        std::fs::write(&p, bytes).unwrap();
+        let mut b = Bench::new();
+        open(&mut b, &p);
+        assert!(b.app.is_presentation() && tab(&b).modify.locked && b.app.dialog.is_some() && tab(&b).password.is_none(), "{n}: {}", note(&b));
+        type_in(&mut b, "otra");
+        press(&mut b, Key::Enter);
+        assert!(tab(&b).modify.locked, "{n}");
+        type_in(&mut b, "clave");
+        press(&mut b, Key::Enter);
+        assert!(!tab(&b).modify.locked, "{n}");
+    }
+}
+
 fn wait_disk(b: &mut Bench) {
     b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(std::time::Duration::from_secs(20));
 }

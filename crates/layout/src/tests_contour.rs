@@ -186,3 +186,43 @@ fn many_outlines_do_not_take_long() {
         assert!(t.elapsed() < limit, "wedges, {short}: {:?}", t.elapsed());
     }
 }
+/// A picture in the line, after some words.
+fn with_picture(float: (f32, f32), at: (f32, f32), size: (f32, f32), cell: bool) -> ([f32; 4], [f32; 4], Page) {
+    let anchor = Anchor { h: (RelativeTo::Text, Place::Offset(at.0)), v: (RelativeTo::Text, Place::Offset(at.1)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
+    let object = |s: (f32, f32), anchor| RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), width: s.0, height: s.1, anchor, drawing: stub() }));
+    let mut p = para(1, 2);
+    let prop = p.end.clone();
+    p.chunks.insert(0, Run { prop: prop.clone(), content: object(float, Some(anchor)) });
+    p.chunks.push(Run { prop: prop.clone(), content: object(size, None) });
+    p.chunks.push(Run { prop, content: RunContent::Text(" goes on after it".repeat(40)) });
+    let mut b = vec![Block::Paragraph(p)];
+    if cell {
+        let c = Cell { columns: 1, union: UnionV::No, blocks: b, background: None, borders: Default::default(), margin: [0.; 4], vertical: Vertical::Top, width: Some(400.), turn: 0 };
+        b = vec![Block::Table(Table { grid: vec![400.], rows: vec![Row { cells: vec![c], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Points(400.), fixed_layout: true, space: [0.; 2], float: None, web: None })];
+    }
+    let d = Document { sections: vec![Section { width: 440., height: 2000., margin: [20.; 4], blocks: b, ..Default::default() }], default_tab: 36., ..Default::default() };
+    let g = layout(&d, &mut render::Fonts::default()).remove(0);
+    let of = |floating: bool| g.objects.iter().find(|o| o.floating == floating).unwrap().bbox;
+    (of(true), of(false), g)
+}
+#[test]
+fn a_picture_in_the_line_does_not_go_over_what_floats() {
+    let apart = |a: [f32; 4], b: [f32; 4]| a[0] + a[2] <= b[0] + 0.1 || b[0] + b[2] <= a[0] + 0.1 || a[1] + a[3] <= b[1] + 0.1 || b[1] + b[3] <= a[1] + 0.1;
+    for cell in [false, true] {
+        // It does not fit beside it: under it, from the margin.
+        let (f, i, g) = with_picture((160., 100.), (0., 0.), (300., 50.), cell);
+        assert!((i[0] - 20.).abs() < 0.5 && i[1] >= f[1] + f[3] - 0.1 && i[1] < f[1] + f[3] + 20., "{cell} {f:?} {i:?}");
+        // The words before it stay beside.
+        assert!(g.texts[0].x > 170. && g.texts[0].y < 60.);
+        // It fits, and stays.
+        let (f, i, _) = with_picture((160., 100.), (0., 0.), (200., 50.), cell);
+        assert!(apart(f, i) && i[1] < f[1] + f[3], "{cell} {f:?} {i:?}");
+        // It is taller than a line of text, and what floats begins under that.
+        let (f, i, g) = with_picture((160., 100.), (0., 30.), (100., 90.), cell);
+        assert!(apart(f, i), "{cell} {f:?} {i:?}");
+        assert!(g.texts.iter().all(|t| apart(f, [t.x, t.y + 3., t.w, t.h - 6.])), "{cell}");
+        // Nowhere there is room for it: under it, and it does not loop.
+        let (f, i, _) = with_picture((160., 100.), (0., 0.), (600., 50.), cell);
+        assert!(i[1] >= f[1] + f[3] - 0.1);
+    }
+}

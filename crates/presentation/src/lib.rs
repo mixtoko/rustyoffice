@@ -424,9 +424,9 @@ impl Batch {
             (cx + x * c - y * s, cy + x * s + y * c)
         };
         let bbox = |x: f32, y: f32, w: f32, h: f32| vec![(vec![f((x, y)), f((x + w, y)), f((x + w, y + h)), f((x, y + h))], true)];
-        // A rotated crop does not exist: it is removed.
+        // A rotated crop does not exist: it is removed, unless it is still upright.
         let had = self.cmds.len();
-        self.cmds.retain(|o| !matches!(o, Command::Clip { .. } | Command::EndClip));
+        self.cmds.retain(|o| quarters(degrees) || !matches!(o, Command::Clip { .. } | Command::EndClip));
         // The paragraphs' orders moved: they can no longer be told apart.
         if self.cmds.len() != had {
             self.para_marks.clear();
@@ -450,7 +450,11 @@ impl Batch {
                     g.transform(&f);
                     *o = Command::Figure(Box::new(g));
                 }
-                Command::Clip { .. } | Command::EndClip | Command::ScreenOnly(_) => {}
+                Command::Clip { x, y, w, h } => {
+                    let (a, b) = (f((*x, *y)), f((*x + *w, *y + *h)));
+                    (*x, *y, *w, *h) = (a.0.min(b.0), a.1.min(b.1), (a.0 - b.0).abs(), (a.1 - b.1).abs());
+                }
+                Command::EndClip | Command::ScreenOnly(_) => {}
             }
         }
         // The boxes stay as they are, turned over their own centre.
@@ -469,6 +473,11 @@ impl Batch {
             e.turn = (e.turn + degrees).rem_euclid(360.);
         }
     }
+}
+
+/// Whether what is upright is still so after turning this much.
+fn quarters(degrees: f32) -> bool {
+    (degrees / 90. - (degrees / 90.).round()).abs() < 1e-4
 }
 
 /// Part read, with its relationships.
@@ -590,7 +599,7 @@ impl Engine<'_> {
             if let Some(b) = self.q.linked(&r.target).filter(|b| render::canvas::is_supported_image(b)) {
                 return Some(b);
             }
-            self.warnings.insert("imagen externa no descargada".into());
+            self.warnings.insert(ooxml::outside::warning(&r.target).into());
             return None;
         }
         self.image_part(&r.target)
@@ -818,7 +827,7 @@ impl Slide<'_, '_> {
             }
             "blipFill" => {
                 let b = f.child("blip")?;
-                let data = b.rel("embed").or(b.rel("link")).and_then(|i| self.m.image(rels, i));
+                let data = ooxml::outside::named(b).and_then(|i| self.m.image(rels, i));
                 // Without its PNG, or with one that cannot be shown, the SVG it was made from.
                 let data = data.or_else(|| self.m.image(rels, ooxml::parts::svg_blip(b)?));
                 let Some(mut data) = data else { return Some(None) };
@@ -1120,7 +1129,8 @@ impl Slide<'_, '_> {
             Some(b) => match self.single_fill(b, None, bbox, rels) {
                 Some(None) => {
                     let mut d = vec![];
-                    render::stub(&mut d, self.m.fonts, g.x, g.y, g.w, g.h, ooxml::word("Imagen no compatible"));
+                    let outside = b.child("blip").and_then(ooxml::outside::named).and_then(|i| rels.get(i)).filter(|r| r.external).map(|r| ooxml::outside::label(&r.target));
+                    render::stub(&mut d, self.m.fonts, g.x, g.y, g.w, g.h, outside.as_deref().unwrap_or(ooxml::word("Imagen no compatible")));
                     o.cmds.append(&mut d);
                     return;
                 }
@@ -1471,22 +1481,35 @@ impl Slide<'_, '_> {
     }
     fn frame(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, depth: usize, o: &mut Batch) {
         let Some(g) = s.child("xfrm").and_then(position).map(|g| step.carries(g)) else { return };
-        let Some(d) = s.path(&["graphic", "graphicData"]) else { return };
+        if g.rotation == 0. {
+            self.upright(s, g, rels, step, depth, o);
+            return;
+        }
+        // Those of a page that has been turned: drawn upright, and turned over the centre of what is seen.
+        let mut d = Batch::default();
+        let h = self.upright(s, g, rels, step, depth, &mut d).unwrap_or(g.h);
+        d.rotate(g.x + g.w / 2., g.y + h / 2., g.rotation);
+        o.put(d);
+    }
+    /// What is in a frame, without its turn. Of a table, how tall it is.
+    fn upright(&mut self, s: &Node, g: TextPos, rels: &Arc<Relationships>, step: Step, depth: usize, o: &mut Batch) -> Option<f32> {
+        let d = s.path(&["graphic", "graphicData"])?;
         if let Some(t) = d.child("tbl") {
-            return self.table(t, rels, [g.x, g.y, g.w, g.h], o);
+            return Some(self.table(t, rels, [g.x, g.y, g.w, g.h], o));
         }
         let target = |n: &Node, k: &str| n.rel(k).and_then(|i| rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone());
         if let Some(gr) = d.child("chart").and_then(|c| target(c, "id")).and_then(|p| self.chart(p)) {
             self.m.warnings.extend(gr.warnings.iter().cloned());
             o.cmds.extend(render::charts::draw(&gr, g.x, g.y, g.w, g.h, self.m.fonts));
-            return;
+            return None;
         }
         // SmartArt: PowerPoint saves the finished drawing alongside.
         if let Some(r) = d.child("relIds") {
             let of = |i: &str| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone());
             if let Some(a) = ooxml::smartart::read(r, &mut self.m.diagrams, &mut |p| self.m.q.part(p).ok(), &of, (g.w, g.h)) {
                 let own = a.part.map_or(rels.clone(), |p| Arc::new(self.m.q.relationships(&p)));
-                return self.tree(&a.tree, &own, Step { x: g.x, y: g.y, ..Step::IDENTITY }, true, depth + 1, o);
+                self.tree(&a.tree, &own, Step { x: g.x, y: g.y, ..Step::IDENTITY }, true, depth + 1, o);
+                return None;
             }
         }
         // Embedded object: its image, where the object is. The place it says of its own may not be
@@ -1497,15 +1520,18 @@ impl Slide<'_, '_> {
             if let (Some(x), Some(place)) = (p.children.iter_mut().find(|c| c.is("spPr")).and_then(|c| c.children.iter_mut().find(|c| c.is("xfrm"))), place) {
                 x.children = place.children;
             }
-            return self.shape(&p, rels, step, o);
+            self.shape(&p, rels, step, o);
+            return None;
         }
         if let Some(p) = zoom::picture(s) {
-            return self.shape(&p, rels, step, o);
+            self.shape(&p, rels, step, o);
+            return None;
         }
         if d.find("oleObj").is_none() {
             self.m.warnings.insert("objeto incrustado, no visible".into());
         }
         render::stub(&mut o.cmds, self.m.fonts, g.x, g.y, g.w, g.h, ooxml::word("Objeto no compatible"));
+        None
     }
 }
 
@@ -1566,7 +1592,7 @@ fn turn_recorded(v: &mut [ShapeView], g: TextPos, cmds: &[Command]) {
     let is_crop = |c: &Command| matches!(c, Command::Clip { .. } | Command::EndClip);
     // How many crops there are before each order.
     let mut gone = vec![];
-    if g.rotation != 0. && cmds.iter().any(is_crop) {
+    if !quarters(g.rotation) && cmds.iter().any(is_crop) {
         gone.push(0);
         gone.extend(cmds.iter().scan(0, |n, c| {
             *n += is_crop(c) as usize;

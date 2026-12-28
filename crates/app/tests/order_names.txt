@@ -1,4 +1,5 @@
 Calc >Datos/Agrupar y esquema
+Calc >Datos/Filtrar por esta celda
 Calc >Datos/Tabla dinámica
 Calc >Editar/Comentarios
 Calc >Editar/Control de cambios
@@ -14,6 +15,7 @@ Calc >Herramientas/Idioma
 Calc >Hoja/Columnas
 Calc >Hoja/Filas
 Calc >Hoja/Rellenar celdas
+Calc >Insertar/Dibujar a mano
 Calc >Insertar/Nombres
 Calc >Insertar/Objeto
 Calc >Ver/Interfaz
@@ -44,6 +46,7 @@ Calc Data(DGroups(true))
 Calc Data(DOrder)
 Calc Data(Detail(false))
 Calc Data(Detail(true))
+Calc Data(FilterPages)
 Calc Data(FromFile)
 Calc Data(FromWeb)
 Calc Data(GoalSeek)
@@ -131,12 +134,22 @@ Calc Dialog(Calc(More(Case(Sentence))))
 Calc Dialog(Calc(More(Case(Title))))
 Calc Dialog(Calc(More(Case(Toggle))))
 Calc Dialog(Calc(More(Case(Upper))))
+Calc Dialog(Calc(More(Census)))
 Calc Dialog(Calc(More(Checkboxes(false))))
 Calc Dialog(Calc(More(Checkboxes(true))))
 Calc Dialog(Calc(More(Clear)))
 Calc Dialog(Calc(More(Colors)))
 Calc Dialog(Calc(More(FlashFill)))
+Calc Dialog(Calc(More(FormulaBar)))
 Calc Dialog(Calc(More(FromFile)))
+Calc Dialog(Calc(More(Handy(Cross))))
+Calc Dialog(Calc(More(Handy(EmptyRows))))
+Calc Dialog(Calc(More(Handy(Filter(Background)))))
+Calc Dialog(Calc(More(Handy(Filter(Letters)))))
+Calc Dialog(Calc(More(Handy(Filter(Value)))))
+Calc Dialog(Calc(More(Handy(PastePicture))))
+Calc Dialog(Calc(More(Handy(SheetsMenu))))
+Calc Dialog(Calc(More(Handy(Trim))))
 Calc Dialog(Calc(More(Invalid)))
 Calc Dialog(Calc(More(Names)))
 Calc Dialog(Calc(More(Notes(None))))
@@ -167,6 +180,7 @@ Calc Dialog(Calc(More(Special)))
 Calc Dialog(Calc(More(Theme)))
 Calc Dialog(Calc(More(Titles)))
 Calc Dialog(Calc(More(ToValues)))
+Calc Dialog(Calc(More(UsualWidth)))
 Calc Dialog(Calc(Split))
 Calc Dialog(Calc(ToggleAutoInput))
 Calc Dialog(DoSheet(Area(false)))
@@ -224,6 +238,7 @@ Calc Habit(PasteOnly(3))
 Calc Habit(PasteOnly(4))
 Calc Habit(PasteOnly(5))
 Calc Help(About)
+Calc Help(Agents)
 Calc Help(Guide)
 Calc Herr(Properties)
 Calc Herr(SpecialChars)
@@ -250,6 +265,7 @@ Calc Merge
 Calc MyBars(Open(Quick))
 Calc NewCustom
 Calc NewSheet
+Calc ObjectsPane(Toggle)
 Calc Open
 Calc OpenHeaderFooter(false)
 Calc OpenHeaderFooter(true)
@@ -309,6 +325,7 @@ Calc Rows(2)
 Calc Save
 Calc SaveAs
 Calc Shared(Buttons)
+Calc Shared(CutOut)
 Calc Shared(Diagram)
 Calc Shared(File(CloseAll))
 Calc Shared(File(Lighter))
@@ -328,6 +345,11 @@ Calc Shared(Object(New(Sheet)))
 Calc Shared(Object(New(Slides)))
 Calc Shared(Object(New(Text)))
 Calc Shared(Palette)
+Calc Shared(Pencil(Colors))
+Calc Shared(Pencil(Hold(Eraser)))
+Calc Shared(Pencil(Hold(Marker)))
+Calc Shared(Pencil(Hold(Pencil)))
+Calc Shared(Pencil(Widths))
 Calc Shared(Qr)
 Calc Shared(Recolor)
 Calc Shared(Repeat)
@@ -379,6 +401,7 @@ Draw >Insertar/Dibujar a mano
 Draw >Insertar/Forma
 Draw >Insertar/Líneas
 Draw >Insertar/Objeto
+Draw >Ver/Color o escala de grises
 Draw >Ver/Interfaz
 Draw All
 Draw Bold
@@ -399,6 +422,7 @@ Draw HAlign(1)
 Draw HAlign(2)
 Draw HAlign(3)
 Draw Help(About)
+Draw Help(Agents)
 Draw Help(Guide)
 Draw Herr(Link)
 Draw Herr(Properties)
@@ -521,6 +545,9 @@ Draw Impress(Table(4))
 Draw Impress(Table(5))
 Draw Impress(ToFront(false))
 Draw Impress(ToFront(true))
+Draw Impress(Tone(BlackWhite))
+Draw Impress(Tone(Color))
+Draw Impress(Tone(Grey))
 Draw Impress(Ungroup)
 Draw Italic
 Draw Keys(Change)
@@ -593,6 +620,8 @@ Draw Ribbon(Use(true))
 Draw Save
 Draw SaveAs
 Draw Shared(Buttons)
+Draw Shared(ChartLinks(List))
+Draw Shared(CutOut)
 Draw Shared(Diagram)
 Draw Shared(File(CloseAll))
 Draw Shared(File(Lighter))
@@ -667,6 +696,7 @@ Impress >Insertar/Forma
 Impress >Insertar/Objeto
 Impress >Insertar/Zoom
 Impress >Presentación/Grabar
+Impress >Ver/Color o escala de grises
 Impress >Ver/Interfaz
 Impress All
 Impress Bold
@@ -688,6 +718,7 @@ Impress HAlign(1)
 Impress HAlign(2)
 Impress HAlign(3)
 Impress Help(About)
+Impress Help(Agents)
 Impress Help(Guide)
 Impress Herr(Link)
 Impress Herr(Properties)
@@ -841,6 +872,9 @@ Impress Impress(Table(4))
 Impress Impress(Table(5))
 Impress Impress(ToFront(false))
 Impress Impress(ToFront(true))
+Impress Impress(Tone(BlackWhite))
+Impress Impress(Tone(Color))
+Impress Impress(Tone(Grey))
 Impress Impress(TransitionAll)
 Impress Impress(TransitionMenu)
 Impress Impress(Ungroup)
@@ -934,9 +968,13 @@ Impress Ribbon(Use(true))
 Impress Save
 Impress SaveAs
 Impress Shared(Buttons)
+Impress Shared(ChartLinks(List))
+Impress Shared(CutOut)
 Impress Shared(Diagram)
 Impress Shared(File(CloseAll))
 Impress Shared(File(Lighter))
+Impress Shared(File(NotesToText(false)))
+Impress Shared(File(NotesToText(true)))
 Impress Shared(File(OutlineToText))
 Impress Shared(File(Reload))
 Impress Shared(File(SaveAll))
@@ -992,7 +1030,9 @@ Writer >Editar/Control de cambios
 Writer >Formato/Alinear
 Writer >Formato/Listas
 Writer >Formato/Texto
+Writer >Herramientas/Arreglar las líneas
 Writer >Herramientas/Idioma
+Writer >Insertar/Dibujar a mano
 Writer >Insertar/Objeto
 Writer >Insertar/Salto de sección
 Writer >Tabla/Eliminar
@@ -1025,6 +1065,7 @@ Writer HAlign(2)
 Writer HAlign(3)
 Writer Habit(LastChange)
 Writer Help(About)
+Writer Help(Agents)
 Writer Help(Guide)
 Writer Herr(Properties)
 Writer Herr(SpecialChars)
@@ -1052,13 +1093,16 @@ Writer Lists(Chapters)
 Writer Lists(Custom)
 Writer Lists(Menu)
 Writer Lists(NoNumber)
+Writer MailMerge(Find)
 Writer MailMerge(Open)
+Writer MailMerge(Shade)
 Writer MenuColor(false)
 Writer MenuColor(true)
 Writer MenuSize
 Writer Menus(Quit)
 Writer MyBars(Open(Quick))
 Writer NewCustom
+Writer ObjectsPane(Toggle)
 Writer Open
 Writer OpenHeaderFooter(false)
 Writer OpenHeaderFooter(true)
@@ -1116,6 +1160,8 @@ Writer Save
 Writer SaveAs
 Writer Shared(Aloud(Read))
 Writer Shared(Buttons)
+Writer Shared(ChartLinks(List))
+Writer Shared(CutOut)
 Writer Shared(Diagram)
 Writer Shared(File(CloseAll))
 Writer Shared(File(ExportEpub))
@@ -1141,7 +1187,14 @@ Writer Shared(Object(New(Sheet)))
 Writer Shared(Object(New(Slides)))
 Writer Shared(Object(New(Text)))
 Writer Shared(Object(Paste))
+Writer Shared(Object(Picture))
 Writer Shared(Palette)
+Writer Shared(PasteSpecial(Ask))
+Writer Shared(Pencil(Colors))
+Writer Shared(Pencil(Hold(Eraser)))
+Writer Shared(Pencil(Hold(Marker)))
+Writer Shared(Pencil(Hold(Pencil)))
+Writer Shared(Pencil(Widths))
 Writer Shared(Qr)
 Writer Shared(Reading(Toggle))
 Writer Shared(Recolor)
@@ -1210,6 +1263,7 @@ Writer WriterLayout(AlphabeticalIndex)
 Writer WriterLayout(AltText)
 Writer WriterLayout(AutoText)
 Writer WriterLayout(Bibliography)
+Writer WriterLayout(Blank)
 Writer WriterLayout(Border)
 Writer WriterLayout(CellEdges)
 Writer WriterLayout(CellMargins)
@@ -1246,6 +1300,15 @@ Writer WriterLayout(Legend)
 Writer WriterLayout(LineNumbering)
 Writer WriterLayout(Marks)
 Writer WriterLayout(Merge)
+Writer WriterLayout(More(AlignMenu))
+Writer WriterLayout(More(Alike))
+Writer WriterLayout(More(AllNotes(false)))
+Writer WriterLayout(More(AllNotes(true)))
+Writer WriterLayout(More(FitWindow))
+Writer WriterLayout(More(Lines(Blank)))
+Writer WriterLayout(More(Lines(Cut)))
+Writer WriterLayout(More(Lines(One)))
+Writer WriterLayout(More(ShadeMenu))
 Writer WriterLayout(NamedSections)
 Writer WriterLayout(Navigator)
 Writer WriterLayout(NextZone)

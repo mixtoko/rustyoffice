@@ -3,6 +3,9 @@
 # `-` for what there is not. Those under `all` have to find something in the four programs, whatever it is. Checked by
 # ui/shared/palette.rs, which writes what comes out with ASKED=1.
 =es writer
+cambiar ventanas	Menus(Top(7))
+línea vertical	Shared(Loose(VerticalLine))
+ir al principio del documento	Shared(Loose(Edge(false)))
 insertar fecha	Writer(TextField(2))
 tachar	Strike
 hacer índice	WriterLayout(Contents)
@@ -11,9 +14,10 @@ modo lectura	Shared(Reading(Toggle))
 quitar hipervínculo	Writer(RemoveLink)
 quitar enlace	Writer(RemoveLink)
 duplicar	WriterLayout(Duplicate)
-pegado especial	PasteValues
-pegar especial	PasteValues
+pegado especial	Shared(PasteSpecial(Ask))
+pegar especial	Shared(PasteSpecial(Ask))
 pegar sin formato	PasteValues
+actualizar vínculos	Shared(ChartLinks(List))
 borrar formato	ClearFormat
 limpiar formato directo	ClearFormat
 borrar todo el formato	ClearFormat
@@ -74,7 +78,7 @@ viñetas	ListText(false)
 numeración	ListText(true)
 lista multinivel	Lists(Menu)
 bordes	WriterLayout(TableBorders)
-sombreado	WriterLayout(Fill)
+sombreado	WriterLayout(More(ShadeMenu))
 negrita	Bold
 cursiva	Italic
 subrayado	Underline
@@ -158,6 +162,12 @@ sumar	WriterLayout(TableFormula)
 partir celda	WriterLayout(Divide)
 color de celda	WriterLayout(ShadeMenu)
 =es calc
+borde de celda dibujar	BordersMenu
+seleccionar rango	Dialog(Name(Rect))
+lista de selección	Shared(Loose(CellList))
+insertar fecha actual	Shared(Loose(Today))
+seleccionar todas las hojas	Dialog(Calc(Cells(Group(true))))
+agrupar hojas	Dialog(Calc(Cells(Group(true))))
 separar nombres y apellidos	Dialog(Open(Columns))
 solo lectura	Dialog(Open(Protect(Some(0))))
 checkbox	Dialog(Calc(More(Checkboxes(true))))
@@ -292,7 +302,7 @@ tabla pivote	Data(Pivot)
 pasar a pdf	ExportPdf
 imprimir en una hoja	Ribbon(Part(Fit))
 encajar en una página	Ribbon(Part(Fit))
-insertar fecha	-
+insertar fecha	Shared(Loose(Today))
 convertir en tabla	Data(Tool(Table(0)))
 vincular celdas	Habit(PasteOnly(5))
 media	Ribbon(Part(Total(1)))
@@ -300,12 +310,13 @@ borrar fila	Rows(-1)
 separar columnas	Dialog(Open(Columns))
 alfabético	Sort(false)
 =es impress
+diapositivas desde esquema	Impress(Extra(Obj(Deck(Import))))
 cuadrícula	Impress(Extra(Obj(Snap(Menu))))
 puntero láser	Present
 3d	-
 formato 3d	-
 temas	Impress(Master(Designs))
-quitar fondo	Shared(Recolor)
+quitar fondo	Shared(CutOut)
 nueva diapositiva	Impress(NewSlideMenu)
 diapositiva nueva	Impress(NewSlideMenu)
 duplicar diapositiva	Impress(Duplicate)
@@ -380,7 +391,7 @@ viñetas	ListText(false)
 numeración	ListText(true)
 interlineado	LineSpacingMenu
 columnas	Ribbon(Part(Slides(Columns)))
-dirección del texto	-
+dirección del texto	Impress(Extra(Obj(Object(Properties))))
 color de fuente	MenuColor(false)
 tamaño de fuente	MenuSize
 negrita	Bold
@@ -603,7 +614,7 @@ double column	Writer(ColumnsMenu)
 remove hyperlink	Writer(RemoveLink)
 emoji	Herr(SpecialChars)
 duplicate	WriterLayout(Duplicate)
-paste special	PasteValues
+paste special	Shared(PasteSpecial(Ask))
 clear formatting	ClearFormat
 clear direct formatting	ClearFormat
 envelopes	Dialog(Open(Envelope))
@@ -770,7 +781,7 @@ set password	Password(SaveAs)
 themes	Impress(Master(Designs))
 grid	Impress(Extra(Obj(Snap(Menu))))
 laser pointer	Present
-remove background	Shared(Recolor)
+remove background	Shared(CutOut)
 new slide	Impress(NewSlideMenu)
 duplicate slide	Impress(Duplicate)
 hide slide	Impress(Hide)

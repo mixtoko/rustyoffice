@@ -72,7 +72,7 @@ fn changes_after_signing_are_noticed() {
     let r = verify(&x, None, now());
     assert_eq!(r.worst(), Some(Status::Changed), "{r:?}");
     // The signature itself changed.
-    let f = &signed::fields(&b).unwrap().fields[0];
+    let f = &signed::fields(&b, None).unwrap().fields[0];
     let (a, _) = f.gap.unwrap();
     let mut x = b.clone();
     x[a + 700] = if x[a + 700] == b'0' { b'1' } else { b'0' };
@@ -169,8 +169,8 @@ fn a_signature_taken_out_of_the_document_is_told() {
 /// A signature by `id` that allows what permission `p` says.
 fn certify(b: &[u8], p: u8) -> Vec<u8> {
     let id = identity("ec.p12");
-    let n = signed::New { sub_filter: "ETSI.CAdES.detached".into(), time: date(now(), 0), reason: Some("x".repeat(200)), signer: None, reserve: reserve(&id) };
-    let mut q = signed::prepare(b, &n).unwrap();
+    let n = signed::New { sub_filter: "ETSI.CAdES.detached".into(), time: date(now(), 0), reason: Some("x".repeat(200)), signer: None, reserve: reserve(&id), ..Default::default() };
+    let mut q = signed::prepare(b, None, &n, None).unwrap();
     let from = format!("/Reason({})", "x".repeat(200));
     let to = format!("/Reference[<</Type/SigRef/TransformMethod/DocMDP/TransformParams<</Type/TransformParams/P {p}/V/1.2>>>>]");
     let to = format!("{to:<w$}", w = from.len());
@@ -209,7 +209,7 @@ fn object(b: &[u8], n: u32) -> Vec<u8> {
 #[test]
 fn hostile_pdfs_never_panic() {
     let b = sign(LIBREOFFICE, &identity("ec.p12"), &options()).unwrap();
-    let f = &signed::fields(&b).unwrap().fields[0];
+    let f = &signed::fields(&b, None).unwrap().fields[0];
     let (a, z) = f.gap.unwrap();
     // A byte range that covers part of the signature, or not all of the rest.
     for (from, to) in [(a + 2, z), (a, z - 2), (a - 1, z)] {
@@ -287,4 +287,117 @@ fn poppler_checks_our_signatures() {
             assert!(r.signatures.iter().all(|s| s.status == Status::Valid && s.added != Added::Other), "{:?}", r.signatures.iter().map(|s| (s.status, s.added, s.detail.clone())).collect::<Vec<_>>());
         }
     }
+}
+
+fn drawing(w: f64, h: f64) -> Option<Drawing> {
+    Some(Drawing { content: format!("0 0 {w} {h} re S"), picture: None })
+}
+fn boxed(b: &[u8], place: [f64; 4]) -> Vec<u8> {
+    sign_with(b, None, &identity("user-aes.p12"), &options(), Some(&Look { page: 0, place, draw: &drawing })).unwrap()
+}
+
+#[test]
+fn a_box_over_a_signed_page_needs_a_signature_that_holds() {
+    let one = boxed(LIBREOFFICE, [0.1, 0.1, 0.3, 0.2]);
+    let two = boxed(&one, [0.5, 0.1, 0.7, 0.2]);
+    let three = boxed(&two, [0.5, 0.5, 0.7, 0.6]);
+    let of = |b: &[u8]| verify(b, None, now()).signatures.iter().map(|s| (s.status, s.added)).collect::<Vec<_>>();
+    use Status::{Changed, Valid};
+    assert_eq!(of(&one), [(Valid, Added::Nothing)]);
+    assert_eq!(of(&two), [(Valid, Added::Boxes), (Valid, Added::Nothing)]);
+    assert_eq!(of(&three), [(Valid, Added::Boxes), (Valid, Added::Boxes), (Valid, Added::Nothing)]);
+    // The last one says something else: its box is only a drawing over what was signed.
+    let mut x = three.clone();
+    let (a, z) = signed::fields(&three, None).unwrap().fields[2].gap.unwrap();
+    // The last digits of what is not zeros at the end: the value of the signature.
+    let i = (a..z).rev().find(|i| x[*i].is_ascii_hexdigit() && x[*i] != b'0').unwrap() - 20;
+    x[i] = if x[i] == b'1' { b'2' } else { b'1' };
+    let v = of(&x);
+    assert!(v[0].0 == Changed && v[1].0 == Changed && v[2].0 != Valid, "{v:?}");
+}
+
+#[test]
+fn encrypted_pdfs_are_checked_with_their_password() {
+    let b = include_bytes!("../../pdf_import/tests/fixtures/libreoffice-password.pdf");
+    let id = identity("ec.p12");
+    assert!(sign(b, &id, &options()).is_err());
+    let look = Look { page: 0, place: [0.1, 0.1, 0.3, 0.2], draw: &drawing };
+    let one = sign_with(b, Some("clave"), &id, &options(), Some(&look)).unwrap();
+    let two = sign_with(&one, Some("clave"), &id, &options(), None).unwrap();
+    let r = verify_with(&two, Some("clave"), None, now());
+    assert_eq!(r.signatures.iter().map(|s| (s.status, s.added)).collect::<Vec<_>>(), [(Status::Valid, Added::Signatures), (Status::Valid, Added::Nothing)]);
+    assert_eq!(r.signatures[0].description.as_deref(), Some("Conforme"));
+    // Without it, nothing is said to be right.
+    assert_ne!(verify(&two, None, now()).worst(), Some(Status::Valid));
+    let mut x = two.clone();
+    x[b.len() / 2] ^= 1;
+    assert_ne!(verify_with(&x, Some("clave"), None, now()).worst(), Some(Status::Valid));
+}
+
+#[test]
+fn the_box_of_a_signature_that_holds_is_not_a_warning() {
+    use signed::Unseen::Annotations;
+    let warned = |b: &[u8], p: Option<&str>| unseen(b, p, now()).unwrap().contains(&Annotations);
+    let one = boxed(LIBREOFFICE, [0.1, 0.1, 0.3, 0.2]);
+    let two = boxed(&one, [0.5, 0.1, 0.7, 0.2]);
+    assert!(!warned(LIBREOFFICE, None) && !warned(&one, None) && !warned(&two, None));
+    // Without knowing whether they hold, they are.
+    assert!(signed::unseen(&one, None).unwrap().contains(&Annotations));
+    // The second says something else: neither holds.
+    let mut x = two.clone();
+    let i = x.windows(9).rposition(|w| w == b"/Conforme" || w == b"(Conforme").unwrap() + 2;
+    x[i] = b'0';
+    assert!(warned(&x, None));
+    let sealed = include_bytes!("../../pdf_import/tests/fixtures/libreoffice-password.pdf");
+    let look = Look { page: 0, place: [0.1, 0.1, 0.3, 0.2], draw: &drawing };
+    let b = sign_with(sealed, Some("clave"), &identity("ec.p12"), &options(), Some(&look)).unwrap();
+    assert!(!warned(&b, Some("clave")));
+}
+
+/// A form signed by two, each in the field left for them: the fields stay where they were, both
+/// signatures hold, and poppler finds none left.
+#[test]
+fn the_fields_of_a_form_are_signed_by_two() {
+    let field = |name: &str, x: u32, more: &str| format!("<</Type/Annot/Subtype/Widget/FT/Sig/T({name})/Rect[{x} 80 {} 160]/F 4/P 3 0 R{more}>>", x + 200);
+    let objs = [
+        "<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R 5 0 R]/SigFlags 1>>>>".to_string(),
+        "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 600 800]>>".into(),
+        "<</Type/Page/Parent 2 0 R/Annots[4 0 R 5 0 R]>>".into(),
+        field("one", 60, "/Lock<</Type/SigFieldLock/Action/Include/Fields[(one)]>>"),
+        field("two", 320, "/SV<</Ff 66/SubFilter[/adbe.pkcs7.detached]/DigestMethod[(SHA256)]>>"),
+    ];
+    let form = pdf_import::hostile::assemble(&objs.map(String::into_bytes), "");
+    let look = Look { page: 0, place: [0.; 4], draw: &drawing };
+    let by = |b: &[u8], who: &str, k| sign_field(b, None, &identity(who), &options(), Some(&look), Some(k)).unwrap();
+    let one = by(&form, "user-aes.p12", 4);
+    let two = by(&one, "ec.p12", 5);
+    assert!(two.starts_with(&one) && one.starts_with(&form));
+    let r = verify(&two, Some(&store()), now());
+    assert_eq!(r.signatures.iter().map(|s| (s.status, s.added)).collect::<Vec<_>>(), [(Status::Valid, Added::Boxes), (Status::Valid, Added::Nothing)]);
+    assert!(signed::empty(&two, None).unwrap().is_empty() && signed::empty(&one, None).unwrap().len() == 1);
+    assert!(unseen(&two, None, now()).unwrap().is_empty());
+    if std::process::Command::new("pdfsig").arg("-h").output().is_err() {
+        eprintln!("pdfsig missing: skipped");
+        return;
+    }
+    let d = testdir::TempDir::new("pades-fields");
+    let p = d.path().join("form.pdf");
+    std::fs::write(&p, &two).unwrap();
+    let out = std::process::Command::new("pdfsig").args(["-nocert", p.to_str().unwrap()]).output().unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(text.matches("Signature Validation: Signature is Valid.").count(), 2, "{text}");
+    assert!(text.contains("Signature Field Name: one") && text.contains("Signature Field Name: two") && !text.contains("not signed"), "{text}");
+}
+
+/// Six people sign the same page, each with a box: all of them hold and are told.
+#[test]
+fn several_people_sign_the_same_page() {
+    let mut b = LIBREOFFICE.to_vec();
+    for i in 0..6 {
+        let (x, y) = (0.03 + 0.32 * (i % 3) as f64, 0.7 + 0.1 * (i / 3) as f64);
+        b = boxed(&b, [x, y, x + 180. / 595., y + 60. / 842.]);
+    }
+    let r = verify(&b, None, now());
+    assert!(r.signatures.len() == 6 && r.signatures.iter().all(|s| s.status == Status::Valid), "{r:?}");
+    assert!(r.signatures[..5].iter().all(|s| s.added == Added::Boxes));
 }

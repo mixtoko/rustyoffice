@@ -99,6 +99,42 @@ fn with_a_click_hidden_until_then_and_after() {
     let (seen, ..) = made(&e, &slides(&[0]));
     assert_eq!(seen, [frames(0..2), vec![(3, "400002".into())]].concat());
 }
+/// A group with the film, that takes all of the slide, and a bar on its left half.
+fn in_a_group(e: &mut Editor, what: &str, how: MediaPlay) -> u32 {
+    let film = clip(e, 0, true, what, how);
+    let (w, h) = e.sizes();
+    let bar = e.insert_shape(0, 0, [0., 0., w / 4., h]).unwrap();
+    e.set_fill(0, &[bar], &presentation::FillLook::Solid(0xE0E0E0), 0.).unwrap();
+    e.group_shapes(0, &[(film, [0., 0., w, h]), (bar, [0., 0., w / 4., h])]).unwrap()
+}
+#[test]
+fn a_film_inside_a_group() {
+    let bar = |n: u64| vec![(n, "E0E0E0".to_string())];
+    // As it is, the bar is over its corner; turned round, the film is there.
+    for turned in [false, true] {
+        let mut e = deck();
+        let g = in_a_group(&mut e, "film=100,10,1000 tone=500,1000", auto());
+        let (w, h) = e.sizes();
+        if turned {
+            e.rotate_shapes(0, &[(g, [0., 0., w, h], 180.)]).unwrap();
+        }
+        let (seen, heard, m) = made(&e, &slides(&[0, 1]));
+        assert_eq!((seen, m), ([if turned { frames(0..10) } else { bar(10) }, vec![(5, "802010".into())]].concat(), Made::default()), "{turned}");
+        assert_eq!(heard, [(500, 48_000), (0, 24_000)]);
+    }
+    // Its group comes in with a click, and then the film plays by itself.
+    let mut e = deck();
+    let g = in_a_group(&mut e, "film=100,3,300", MediaPlay { start: MediaStart::Effect(Start::Click), ..Default::default() });
+    let (w, h) = e.sizes();
+    e.rotate_shapes(0, &[(g, [0., 0., w, h], 180.)]).unwrap();
+    e.set_effect(0, &[g], Some((Effect::Appear, false))).unwrap();
+    let n = e.effects(0).len();
+    assert_eq!(n, 2, "{:?}", e.effects(0));
+    let (seen, _, m) = made(&e, &slides(&[0]));
+    assert_eq!(m, Made::default());
+    assert_eq!(seen.iter().map(|s| s.0).sum::<u64>(), 3 + 5 + 5 + 2, "{seen:?}");
+    assert_eq!((&*seen[0].1, &*seen.last().unwrap().1), ("204060", "400002"), "{seen:?}");
+}
 #[test]
 fn a_sound_goes_on_over_the_next_slides() {
     let mut e = deck();

@@ -63,7 +63,13 @@ pub fn clipboard() -> Vec<Vec<u8>> {
     for k in 0..preset::COUNT {
         let g = preset::sample(k, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
         if let Ok((xml, book)) = carry::detached(None, &g, &Default::default()) {
-            v.push(ClippedChart { xml, book, size: (300., 200.), description: Some("x".into()) }.bytes());
+            let mut b = ClippedChart { xml, book, size: (300., 200.), description: Some("x".into()) }.bytes();
+            if k % 3 == 0 {
+                let mut g = g;
+                ooxml::chart::link::name_book(&mut g, "a b.xlsx", "x");
+                ClippedChart::add_link(&mut b, "file:///a%20b.xlsx", &ooxml::chart::link::part(None, &g, &Default::default()));
+            }
+            v.push(b);
         }
     }
     v.push(b"<html xmlns:x='urn:schemas-microsoft-com:office:excel'><head><meta name=ProgId content=Excel.Sheet><style><!--table {mso-x:'\\,';} @page{margin:1in} td, th {font-size:11.0pt; font-family:Calibri; color:windowtext; text-align:general;} .xl65 {font-weight:700; background:yellow; border:.5pt solid windowtext;} td.xl66,.xl67 {border-top:none; border-left:1.0pt dashed red; text-align:right; color:#c00!important;} /* x */ tr.r{background:#ddd}--></style></head><body><table width=192><col width=64 span=2><col style='width:48pt'><!--StartFragment--><tr><td class=xl65 rowspan=2>a</td><td class='xl66 xl67'>1,5</td><td colspan=2>b</td></tr><tr class=r><td class=xl67 style='color:lime;border:2px double'>c</td><td><table><tr><td>d</table></td></tr><!--EndFragment--></table></body></html>".to_vec());
@@ -230,6 +236,7 @@ fn legacy_encrypted() -> Vec<Vec<u8>> {
     for scheme in [Scheme::Xor, Scheme::Binary, Scheme::Api(128)] {
         v.extend([doc, xls, ppt].into_iter().filter_map(|b| protect(b, scheme, PASSWORD)));
     }
+    v.extend(encryption::legacy::writer::ppt_to_modify(ppt, PASSWORD));
     v
 }
 
@@ -1833,6 +1840,20 @@ pub fn signature_document() -> Vec<u8> {
     z.finish().unwrap().into_inner()
 }
 
+/// A PDF with fields to be signed: with a box, apart from it, and with what they ask for.
+fn form_to_sign() -> Vec<u8> {
+    let objs = [
+        "<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R 5 0 R 7 0 R]/SigFlags 1>>>>",
+        "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 600 800]/Rotate 90>>",
+        "<</Type/Page/Parent 2 0 R/Annots[4 0 R 6 0 R 7 0 R]>>",
+        "<</Type/Annot/Subtype/Widget/FT/Sig/T(one)/Rect[60 80 240 160]/F 4/P 3 0 R/SV<</Ff 74/SubFilter[/adbe.pkcs7.detached]/Reasons[(Yes)(No)]/DigestMethod[(SHA256)]>>>>",
+        "<</FT/Sig/T(two)/Kids[6 0 R]/Lock<</Type/SigFieldLock/Action/Include/Fields[(two)]/P 2>>>>",
+        "<</Type/Annot/Subtype/Widget/Parent 5 0 R/Rect[300 80 480 160]/F 4/P 3 0 R>>",
+        "<</Type/Annot/Subtype/Widget/FT/Sig/T(three)/Rect[0 0 0 0]/P 3 0 R/SV<</Cert<</Ff 1/Subject[<00>]>>/MDP<</P 0>>/TimeStamp<</Ff 0>>>>>>",
+    ];
+    pdf_import::hostile::assemble(&objs.map(|s| s.as_bytes().to_vec()), "")
+}
+
 /// Signed ODF and OOXML packages (signed here with the test keys, and one laid out by
 /// LibreOffice), and the test .p12 files of every kind.
 pub fn signatures() -> Vec<Vec<u8>> {
@@ -1856,6 +1877,7 @@ pub fn signatures() -> Vec<Vec<u8>> {
         twice,
         docx,
         signature_data!("libreoffice-xmlsec1.odt").to_vec(),
+        form_to_sign(),
         signature_data!("user-aes.p12").to_vec(),
         signature_data!("user-legacy.p12").to_vec(),
         signature_data!("user-3des-rc2.p12").to_vec(),

@@ -71,7 +71,6 @@ Cerrar	Tanca
 Convirtiendo con LibreOffice…	S'està convertint amb LibreOffice…
 Datos ▾	Dades ▾
 El archivo ha cambiado y no se puede leer: ves la versión anterior	El fitxer ha canviat i no es pot llegir: es mostra la versió anterior
-El archivo no existe.	El fitxer no existeix.
 El archivo tiene algo que RustyOffice no sabe leer.	El fitxer conté alguna cosa que RustyOffice no pot llegir.
 Eliminar hoja	Suprimeix el full
 Este enlace no se abre por seguridad	Per seguretat, aquest enllaç no s'obre
@@ -88,7 +87,6 @@ No hay memoria para abrir el archivo.	No hi ha prou memòria per a obrir el fitx
 No se ha podido abrir	No s'ha pogut obrir
 No se puede leer el archivo: {}	No es pot llegir el fitxer: {}
 No se puede mostrar este archivo.	Aquest fitxer no es pot mostrar.
-No tienes permiso para leer este archivo.	No teniu permís per a llegir aquest fitxer.
 Notas	Notes
 Otro programa ha cambiado el archivo: aquí siguen tus cambios	Un altre programa ha canviat el fitxer: els vostres canvis continuen aquí
 Preparando el PDF…	S'està preparant el PDF…
@@ -96,19 +94,17 @@ Preparando páginas…	S'estan preparant les pàgines…
 Presentar	Inicia la presentació
 Reemplazar	Reemplaça
 Reemplazar por	Reemplaça per
-RustyOffice todavía no tiene vista propia para este formato.	RustyOffice encara no pot mostrar aquest format pel seu compte.
 Se ha cancelado la conversión	S'ha cancel·lat la conversió
 Se ha cancelado la conversión para volver a leer el archivo	S'ha cancel·lat la conversió per a tornar a carregar el fitxer
 Sin resultados	No hi ha resultats
-Sin vista propia	Sense visualitzador propi
 Suelta para abrir	Deixeu anar per a obrir
 Suelta para abrir, o una imagen para insertarla aquí	Deixeu anar per a obrir, o una imatge per a inserir-la ací
 Tema claro	Tema clar
 Tema oscuro	Tema fosc
 Toda la hoja	Tot el full
 Todo	Tot
-Ver con LibreOffice	Obre amb LibreOffice
-Ver con LibreOffice: {}	Obre amb LibreOffice: {}
+Ver con LibreOffice	Mostra amb LibreOffice
+Ver con LibreOffice: {}	Mostra amb LibreOffice: {}
 la fuente {} no está instalada: se usa {}	la lletra tipogràfica {} no està instal·lada: s'utilitza {}
 y {} más	i {} més
 {} de {}	{} de {}
@@ -3427,7 +3423,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	Per signar-lo: Fitxer > Signa di
 RustyOffice no sabe leer ese certificado	RustyOffice no sap llegir aquest certificat
 RustyOffice no sabe firmar este documento	RustyOffice no sap signar aquest document
 Sin firmar: {}	Sense signar: {}
-Un documento con contraseña no se puede firmar todavía	Un document amb contrasenya encara no es pot signar
 Y {} firmas más	I {} signatures més
 Ya se está firmando un documento	Ja s'està signant un document
 alguien sin nombre	algú sense nom
@@ -3448,7 +3443,6 @@ Firmar PDF existente…	Signa un PDF existent…
 La contraseña no se guarda. El PDF se firma al exportarlo.	La contrasenya no es desa. El PDF se signa en exportar-lo.
 Para firmarlo tal como está: Firmar PDF existente…	Per signar-lo tal com és: Signa un PDF existent…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Són les signatures del fitxer PDF original: el que es canviï aquí es desa com a dibuix, sense elles.
-Un PDF con contraseña no se puede firmar todavía	Un PDF amb contrasenya encara no es pot signar
 Acciones o JavaScript que se ejecutan al abrirlo	Accions o JavaScript que s'executen en obrir-lo
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Objectes ocults, que altres programes mostrarien si l'índex del fitxer es malmetera
 Anotaciones que otros programas dibujan sobre las páginas	Anotacions que altres programes dibuixen sobre les pàgines
@@ -3659,8 +3653,9 @@ Has dibujado en una diapositiva durante la presentación.	Has dibuixat en una di
 Has dibujado en {} diapositivas durante la presentación.	Has dibuixat en {} diapositives durant la presentació.
 Los trazos se quedan como líneas que se pueden cambiar.	Els traços queden com a línies que es poden canviar.
 Marcador (Ctrl+I)	Marcador (Ctrl+I)
+Goma de borrar (Ctrl+E)	Goma d’esborrar (Ctrl+E)
 Pluma (Ctrl+P)	Ploma (Ctrl+P)
-Quitar el último trazo (Ctrl+Z)	Treu l'últim traç (Ctrl+Z)
+Deshacer el último trazo (Ctrl+Z)	Desfés l’últim traç (Ctrl+Z)
 ¿Conservar lo dibujado?	Vols conservar el que has dibuixat?
 Dibujar ›	Dibuixa ›
 Ir a la diapositiva {}	Ves a la diapositiva {}
@@ -3889,10 +3884,12 @@ ya existe {}	{} ja existeix
 Marcar	Marca
 No se puede rellenar: {}	No es pot emplenar: {}
 Quien firmó el PDF no permite cambiarlo	Qui va signar el PDF no permet canviar-lo
+Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}	Tipus de lletra que no van al llibre, perquè no ho permeten o per la seva mida: {}
 Rellenar «{}»	Emplena «{}»
 Los permisos del PDF no dejan rellenar el formulario	Els permisos del PDF no deixen emplenar el formulari
 el archivo ha cambiado mientras se rellenaba	el fitxer ha canviat mentre s'emplenava
 «{}» admite {} caracteres como mucho	«{}» admet {} caràcters com a màxim
+«{}» es una fecha: escríbela como {}	«{}» és una data: escriu-la com {}
 * Hay que rellenarlo	* Obligatori
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Aquest formulari calcula o revisa alguns camps amb scripts, que RustyOffice no executa: comproveu aquests valors.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Té camps que no es poden emplenar aquí: es queden com estan.
@@ -4222,13 +4219,7 @@ Usar los controles con el teclado	Fes servir els controls amb el teclat
 vacía: ninguna	buida: cap
 Insertar control	Insereix un control
 Más…	Més…
-Codificación: {}	Codificació: {}
-Fechas: {}	Dates: {}
-Hay fechas que parecen {} y se han quedado como texto	Hi ha dates que semblen {} i s'han quedat com a text
 Lo que has cambiado en la hoja se pierde.	El que has canviat al full es perd.
-Puede haber acentos mal leídos	Pot haver-hi accents mal llegits
-Separador: {}	Separador: {}
-Todo está en una columna: puede que el separador sea otro	Tot és en una columna: potser el separador és un altre
 Volver a leer	Torna a llegir
 ¿Volver a leer «{}»?	Vols tornar a llegir «{}»?
 Hay conceptos repetidos, cada uno en su porción.	Hi ha conceptes repetits, cadascun en la seva porció.
@@ -4573,7 +4564,7 @@ Exacto {} pt	Exacte {} pt
 Mínimo {} pt	Mínim {} pt
 Usuario	Usuari
 Campo	Camp
-Imagen externa	Imatge externa
+Imagen enlazada	Imatge enllaçada
 Imagen {} no compatible	Imatge {} no compatible
 Objeto incrustado	Objecte incrustat
 Escenario	Escenari
@@ -5880,6 +5871,7 @@ Hojas de un libro nuevo	Fulls d'un llibre nou
 La última que se usó	L'última que es va fer servir
 Tamaño de la interfaz	Mida de la interfície
 Carpeta de documentos	Carpeta de documents
+Continuar los formatos y las fórmulas de las listas	Continua els formats i les fórmules de les llistes
 Nombres de función en inglés	Noms de funció en anglès
 Referencias L1C1: filas y columnas con números (R1C1)	Referències L1C1: files i columnes amb números (R1C1)
 PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	El PowerPoint no té sobreratllat i no el mostrarà. En ODP també es veu al LibreOffice.
@@ -6339,7 +6331,7 @@ Dividir en PDF	Divideix en PDF
 Girar la página a la derecha	Gira la pàgina a la dreta
 Girar la página a la izquierda	Gira la pàgina a l'esquerra
 Esto se hace en las páginas de un dibujo	Això es fa a les pàgines d'un dibuix
-Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Pàgina girada. Les taules i els gràfics no es poden girar: s'han quedat drets
+Página girada. Otros programas verán derechas las tablas	Pàgina girada. Altres programes en veuran dretes les taules
 Escribe números de página, como 1-3, 5	Escriviu números de pàgina, com ara 1-3, 5
 Escribe cuántas páginas lleva cada archivo	Escriviu quantes pàgines té cada fitxer
 Salen demasiados archivos: como mucho, {}	Surten massa fitxers: com a màxim, {}
@@ -6389,3 +6381,243 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Els diccionaris de LibreOffice que s’instal·len a «Llengües i diccionaris» porten també els sinònims de la seva llengua.
 Más sinónimos…	Més sinònims…
 No existe la carpeta {}	No existeix la carpeta {}
+Quitar el fondo	Suprimeix el fons
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	Així queda. Si hi ha res que no està bé, tria un pinzell i pinta-ho per damunt.
+Buscando lo que hay delante…	S’està cercant el que hi ha davant…
+Deshacer el trazo	Desfés el traç
+Empezar de nuevo	Torna a començar
+La imagen es demasiado grande para quitarle el fondo	La imatge és massa gran per a suprimir-ne el fons
+Lo que se quita no se guarda: solo vuelve con Deshacer.	El que se suprimeix no es guarda: només torna amb Desfés.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	El que se suprimeix, i també el que està retallat, no es guarda: només torna amb Desfés.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	El que se suprimirà està tenyit. Si hi ha res que no està bé, tria un pinzell i pinta-ho per damunt.
+No queda nada: pinta encima de lo que se conserva.	No queda res: pinta damunt del que es conserva.
+No se ha podido leer la imagen	No s’ha pogut llegir la imatge
+No se quita nada: pinta encima de lo que sobra.	No se suprimeix res: pinta damunt del que sobra.
+Pincel	Pinzell
+Quitando el fondo…	S’està suprimint el fons…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	Es guardarà amb {0} × {1} punts, els que es veuen a la seua mida. Ara en té {2} × {3}.
+Ver cómo queda	Mostra com queda
+Quitar el fondo…	Suprimeix el fons…
+Un gráfico dinámico no puede ir a otra hoja	Un gràfic dinàmic no pot anar a un altre full
+Resaltar la fila y la columna	Ressalta la fila i la columna
+Ajustar la tabla a la página	Ajusta la taula a la pàgina
+Color de fondo del párrafo	Color de fons del paràgraf
+Convertir las notas al final en notas al pie	Converteix les notes finals en notes al peu
+Convertir las notas al pie en notas al final	Converteix les notes al peu en notes finals
+Seleccionar el texto con el mismo formato	Selecciona el text amb el mateix format
+Convertir	Converteix
+Convertir en nota al final	Converteix en nota final
+Convertir en nota al pie	Converteix en nota al peu
+Elige varios objetos, con Mayús y un clic en cada uno	Trieu diversos objectes, amb Maj i un clic a cadascun
+No hay texto así	No hi ha cap text així
+Pon el cursor en una nota	Poseu el cursor en una nota
+Seleccionar todo ({})	Selecciona-ho tot ({})
+{} notas convertidas	{} notes convertides
+Filtrar por esta celda	Filtra per aquesta cel·la
+Por el valor de la celda	Pel valor de la cel·la
+Por el color de la celda	Pel color de la cel·la
+Por el color de la letra	Pel color de la lletra
+Mover a otra hoja	Mou a un altre full
+Como imagen	Com a imatge
+Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notes convertides: {}. Es queden com estaven, per alguna cosa que no es pot dur: {}
+Ocultar el blanco entre páginas	Amaga el blanc entre pàgines
+Se oculta cuando las páginas se ven una debajo de otra	S’amaga quan les pàgines es veuen l’una sota l’altra
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	Després s'hi van afegir altres signatures, amb un requadre dibuixat sobre les pàgines
+No hay ninguna página con ese número	No hi ha cap pàgina amb aquest número
+{}; después se añadió otra firma con un recuadro a la vista	{}; després s'hi va afegir una altra signatura amb un requadre a la vista
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Arrossega sobre la pàgina per dibuixar el requadre, o mou-lo.
+Añadir una imagen…	Afegeix una imatge…
+El recuadro de la firma no tiene nada: elige qué se ve en él	El requadre de la signatura no té res: tria què s'hi veu
+Esa página no se puede mostrar	Aquesta pàgina no es pot mostrar
+Espera a que se vea la página	Espera que es vegi la pàgina
+Fecha: {}	Data: {}
+Mostrar la firma en una página	Mostra la signatura en una pàgina
+Motivo: {}	Motiu: {}
+Preparando la página…	S'està preparant la pàgina…
+Quitar la imagen	Treu la imatge
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOffice no sap llegir aquesta imatge: fes servir una PNG o JPEG
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Canvia-les allà i actualitza l’enllaç. Per escriure-les aquí, trenca’l abans: botó dret al gràfic.
+Los datos están en otro libro: «{}»	Les dades són en un altre llibre: «{}»
+Gráfico con una copia de sus datos	Gràfic amb una còpia de les seves dades
+Gráfico vinculado a su libro	Gràfic enllaçat amb el seu llibre
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Desa abans el llibre del gràfic i torna’l a copiar: l’enllaç porta al seu fitxer
+Gráficos vinculados a otros libros…	Gràfics enllaçats amb altres llibres…
+Gráficos vinculados…	Gràfics enllaçats…
+1 gráfico	1 gràfic
+1 gráfico actualizado	1 gràfic actualitzat
+1 gráfico con sus datos dentro	1 gràfic amb les seves dades a dins
+Actualizar el vínculo…	Actualitza l’enllaç…
+El gráfico no dice de qué celdas son sus datos	El gràfic no diu de quines cel·les són les seves dades
+El gráfico pide demasiadas celdas	El gràfic demana massa cel·les
+El gráfico tiene ahora sus datos dentro	El gràfic té ara les seves dades a dins
+Elige antes un gráfico vinculado a otro libro	Tria abans un gràfic enllaçat amb un altre llibre
+Este documento no tiene gráficos vinculados.	Aquest document no té gràfics enllaçats.
+Gráficos vinculados a otros libros	Gràfics enllaçats amb altres llibres
+Ninguno de esos libros se puede leer: se queda lo que hay	Cap d’aquests llibres no es pot llegir: es queda el que hi ha
+No se puede vincular a ese archivo: tiene que estar en este equipo	No es pot enllaçar amb aquest fitxer: ha de ser en aquest ordinador
+Se queda lo que hay.	Es queda el que hi ha.
+Se van a leer estos archivos de tu equipo:	Es llegiran aquests fitxers del teu ordinador:
+{} gráficos	{} gràfics
+{} gráficos actualizados	{} gràfics actualitzats
+{} gráficos con sus datos dentro	{} gràfics amb les seves dades a dins
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Llibres que no caben a la llista: {}. Per veure’ls, trieu abans un dels seus gràfics.
+Siguen vinculados: {}. Sus datos no caben de una vez	Encara enllaçats: {}. Les seves dades no caben d’una vegada
+Son demasiados datos para actualizarlos de una vez	Són massa dades per actualitzar-les d’una vegada
+Quitar las filas vacías	Suprimeix les files buides
+Quitar los espacios sobrantes	Suprimeix els espais sobrants
+Celdas con espacios de más arregladas: {}	Cel·les amb espais sobrants arreglades: {}
+Filas vacías eliminadas: {}	Files buides suprimides: {}
+No hay espacios que quitar	No hi ha espais per suprimir
+No hay filas vacías que quitar	No hi ha files buides per suprimir
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Es queden les que tenen a sobre una imatge, un comentari o cel·les combinades: {}
+Arreglar las líneas	Arregla les línies
+Unir las líneas cortadas	Uneix les línies tallades
+Unir en un solo párrafo	Uneix en un sol paràgraf
+Quitar las líneas en blanco	Suprimeix les línies en blanc
+Líneas unidas: {}	Línies unides: {}
+Líneas en blanco quitadas: {}	Línies en blanc suprimides: {}
+No hay líneas que unir	No hi ha línies per unir
+No hay líneas en blanco que quitar	No hi ha línies en blanc per suprimir
+Crear un documento con las diapositivas y sus notas	Crea un document amb les diapositives i les seves notes
+Crear un documento solo con las notas	Crea un document només amb les notes
+La presentación no tiene notas	La presentació no té notes
+Ir al principio del documento	Ves al principi del document
+Ir al final del documento	Ves al final del document
+Línea vertical	Línia vertical
+Lo copiado es demasiado largo para una imagen: copia menos	El que heu copiat és massa llarg per a una imatge: copieu-ne menys
+Buscar destinatario	Cerca un destinatari
+Buscar destinatario…	Cerca un destinatari…
+Buscar:	Cerca:
+Buscar…	Cerca…
+Escribe qué quieres buscar	Escriviu què voleu cercar
+Ningún registro tiene «{}»	Cap registre té «{}»
+No hay más registros con «{}»	No hi ha més registres amb «{}»
+«{}» solo está en registros que no has elegido	«{}» només és en registres que no heu seleccionat
+Nombre, dirección…	Nom, adreça…
+Resaltar los campos	Ressalta els camps
+Resaltar los campos de combinación	Ressalta els camps de combinació
+Pegar como imagen	Enganxa com a imatge
+Elige solo un objeto	Trieu només un objecte
+Lo que va en la línea del texto no se puede ocultar: cambia antes su ajuste	El que va en la línia del text no es pot amagar: canvieu-ne abans l'ajust
+Celdas con datos	Cel·les amb dades
+Enlaces	Enllaços
+Esta hoja	Aquest full
+Estadísticas del libro	Estadístiques del llibre
+Estadísticas del libro…	Estadístiques del llibre…
+La tabla dinámica no tiene ningún campo en Filtros	La taula dinàmica no té cap camp a Filtres
+Otros objetos	Altres objectes
+Páginas de filtro de informe	Pàgines de filtre d’informe
+Páginas de filtro de informe…	Pàgines de filtre d’informe…
+Páginas de filtro	Pàgines de filtre
+Se hace una hoja con la tabla para cada valor de este filtro.	Es fa un full amb la taula per a cada valor d’aquest filtre.
+Se han hecho {} hojas	S’han fet {} fulls
+Se han hecho {} hojas: faltan {} valores, que ya no caben	S’han fet {} fulls: falten {} valors, que ja no hi caben
+Tablas dinámicas	Taules dinàmiques
+Ancho predeterminado	Amplada predeterminada
+Ancho predeterminado…	Amplada predeterminada…
+El de las columnas que no tienen uno propio.	La de les columnes que no en tenen una de pròpia.
+Color o escala de grises	Color o escala de grisos
+En blanco y negro	En blanc i negre
+En color	En color
+En escala de grises	En escala de grisos
+Goma de borrar	Goma d’esborrar
+Grosor del lápiz	Gruix del llapis
+Arrastra sobre las líneas dibujadas a mano para borrarlas. Esc lo deja	Arrossega sobre les línies dibuixades a mà per esborrar-les. Esc ho deixa
+Rotulador	Retolador
+el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	el fitxer està malmès: aquí hi ha el que s'ha pogut llegir. L'original no es canvia: desa'l amb un altre nom
+un PDF	un PDF
+un archivo de texto	un fitxer de text
+un dibujo de OpenDocument	un dibuix d'OpenDocument
+un documento RTF	un document RTF
+un documento de Word	un document de Word
+un texto de OpenDocument	un text d'OpenDocument
+una hoja de cálculo de Excel	un full de càlcul d'Excel
+una hoja de cálculo de OpenDocument	un full de càlcul d'OpenDocument
+una imagen	una imatge
+una lista de texto (CSV)	una llista de text (CSV)
+una presentación de OpenDocument	una presentació d'OpenDocument
+una presentación de PowerPoint	una presentació de PowerPoint
+una página web	una pàgina web
+El archivo está dañado y puede faltar algo. Se guarda con otro nombre: el original no se cambia	El fitxer està malmès i hi pot faltar alguna cosa. Es desa amb un altre nom: l'original no es canvia
+Columnas de ancho fijo	Columnes d'amplada fixa
+Columnas separadas por {}	Columnes separades per {}
+Fechas leídas como {}	Dates llegides com a {}
+Hay fechas escritas como {} que no se han reconocido	Hi ha dates escrites com a {} que no s'han reconegut
+Otras opciones…	Altres opcions…
+Puede haber letras con acento mal leídas	Hi pot haver lletres amb accent mal llegides
+Reconocerlas	Reconeix-les
+Separar por los espacios	Separa pels espais
+Separar por {}	Separa per {}
+Todo ha quedado en una sola columna	Tot ha quedat en una sola columna
+punto y coma	punt i coma
+coma	coma
+tabulador	tabulació
+espacio	espai
+día/mes/año	dia/mes/any
+mes/día/año	mes/dia/any
+año/mes/día	any/mes/dia
+¿No se ve bien? Cambiar…	No es veu bé? Canvia…
+No se ha guardado: ese nombre es de otra clase de archivo. Elige otro nombre	No s'ha desat: aquest nom és d'una altra classe de fitxer. Tria un altre nom
+Abrir otro…	Obre'n un altre…
+Abrir «{}»	Obre «{}»
+El archivo está dañado y no se puede leer. Busca una copia anterior, o consíguelo otra vez.	El fitxer està malmès i no es pot llegir. Busca'n una còpia anterior o aconsegueix-lo una altra vegada.
+El archivo está dañado, pero se puede leer una parte. Recupérala y guárdala con otro nombre: el original no se cambia.	El fitxer està malmès, però se'n pot llegir una part. Recupera-la i desa-la amb un altre nom: l'original no es canvia.
+El archivo ocupa {} y es demasiado grande para abrirlo aquí. Si puedes, divídelo en varios.	El fitxer ocupa {} i és massa gran per obrir-lo aquí. Si pots, divideix-lo en diversos.
+Es correo de Outlook, que RustyOffice no abre. Ábrelo con Outlook y guarda aparte lo que lleve adjunto.	És correu d'Outlook, que RustyOffice no obre. Obre'l amb Outlook i desa a part els fitxers adjunts.
+Es solo un enlace a un documento de Google, sin el documento dentro. Ábrelo en el navegador y descárgalo como Word, Excel o PowerPoint.	Només és un enllaç a un document de Google, sense el document a dins. Obre'l al navegador i baixa'l com a Word, Excel o PowerPoint.
+Es un archivo comprimido, no un documento. Descomprímelo y abre lo que lleve dentro.	És un fitxer comprimit, no un document. Descomprimeix-lo i obre el que hi hagi a dins.
+Es un diagrama de Visio, que RustyOffice no abre. En Visio, guárdalo como PDF o SVG.	És un diagrama de Visio, que RustyOffice no obre. A Visio, desa'l com a PDF o SVG.
+Es un documento de Microsoft Works, que RustyOffice no abre. Pide que lo guarden como DOCX, XLSX o RTF.	És un document de Microsoft Works, que RustyOffice no obre. Demana que el desin com a DOCX, XLSX o RTF.
+Es un documento de Pages, de Apple, que RustyOffice no abre. En Pages, expórtalo a Word o a PDF.	És un document de Pages, d'Apple, que RustyOffice no obre. A Pages, exporta'l a Word o a PDF.
+Es un documento de WordPerfect, que RustyOffice no abre. Pide que lo guarden como DOCX o RTF.	És un document de WordPerfect, que RustyOffice no obre. Demana que el desin com a DOCX o RTF.
+Es un libro electrónico, que RustyOffice no abre. Ábrelo con un lector de libros.	És un llibre electrònic, que RustyOffice no obre. Obre'l amb un lector de llibres.
+Es un plano de CAD, que RustyOffice no abre. Pide que lo guarden como PDF o SVG.	És un plànol de CAD, que RustyOffice no obre. Demana que el desin com a PDF o SVG.
+Es un programa, no un documento.	És un programa, no un document.
+Es un proyecto de Microsoft Project, que RustyOffice no abre. En Project, expórtalo a Excel o a PDF.	És un projecte de Microsoft Project, que RustyOffice no obre. A Project, exporta'l a Excel o a PDF.
+Es un vídeo o un sonido, no un documento. Ábrelo con un reproductor.	És un vídeo o un so, no un document. Obre'l amb un reproductor.
+Es una base de datos de Access, que RustyOffice no abre. En Access, exporta a Excel las tablas que necesites.	És una base de dades d'Access, que RustyOffice no obre. A Access, exporta a Excel les taules que necessitis.
+Es una hoja de cálculo de Numbers, de Apple, que RustyOffice no abre. En Numbers, expórtala a Excel.	És un full de càlcul de Numbers, d'Apple, que RustyOffice no obre. A Numbers, exporta'l a Excel.
+Es una imagen de un tipo que RustyOffice no abre. Guárdala como PNG o JPEG desde otro programa.	És una imatge d'un tipus que RustyOffice no obre. Desa-la com a PNG o JPEG des d'un altre programa.
+Es una presentación de Keynote, de Apple, que RustyOffice no abre. En Keynote, expórtala a PowerPoint.	És una presentació de Keynote, d'Apple, que RustyOffice no obre. A Keynote, exporta-la a PowerPoint.
+Es una publicación de Publisher, que RustyOffice no abre. En Publisher, guárdala como PDF.	És una publicació de Publisher, que RustyOffice no obre. A Publisher, desa-la com a PDF.
+Este archivo solo indica que alguien tiene abierto un documento: no lo lleva dentro. Abre el documento, que está o estaba en la misma carpeta.	Aquest fitxer només indica que algú té obert un document: no el porta a dins. Obre el document, que és o era a la mateixa carpeta.
+Este archivo solo indica que alguien tiene abierto «{}»: no lleva el documento dentro.	Aquest fitxer només indica que algú té obert «{}»: no porta el document a dins.
+No se ha podido leer: {}	No s'ha pogut llegir: {}
+No tienes permiso para leer este archivo. Pídeselo a su dueño, o cámbialo en las propiedades del archivo si es tuyo.	No tens permís per llegir aquest fitxer. Demana'l al propietari, o canvia'l a les propietats del fitxer si és teu.
+Recuperar lo que se pueda	Recupera el que es pugui
+Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	Són notes d'OneNote, que RustyOffice no obre. A OneNote, exporta-les a Word o a PDF.
+«{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	«{}» és en realitat {}, i així s'ha obert. Per desar canvis, tria un altre nom
+«{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	«{}» és una pàgina web. Si l'has baixada, pot ser un avís del web i no el fitxer que volies
+Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú	Hi ha files sota les dades d'una taula dinàmica que no es compten: per incloure-les, actualitzeu-la des del seu menú
+{} tablas dinámicas actualizadas	{} taules dinàmiques actualitzades
+Campo «{}»	Camp «{}»
+Campo «{}» (página {})	Camp «{}» (pàgina {})
+El comentario tiene que ser uno de estos: {}	El comentari ha de ser un d’aquests: {}
+Ese campo no admite comentario	Aquest camp no admet comentari
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Aquest camp no té un requadre visible: la signatura no es veurà a la pàgina.
+Firmar en	Signar a
+Pulsa sobre otro campo de la página para firmar en él.	Prem un altre camp de la pàgina per signar-hi.
+Sin recuadro	Sense requadre
+Un recuadro nuevo	Un requadre nou
+sin nombre	sense nom
+Los títulos se repiten desde la primera fila: pon ahí el cursor o elige las filas desde ella	Els títols es repeteixen des de la primera fila: posa-hi el cursor o tria les files des d'ella
+Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Abans, porta RustyOffice a la carpeta Aplicacions i torna a obrir-lo: ara és en un lloc que canvia cada vegada.
+Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Atenció: has triat tota la teva carpeta personal, una que la conté o un disc sencer. L’agent veurà tots els documents que hi hagi. És millor triar-ne una de més petita.
+Añade una carpeta para ver lo que hay que copiar.	Afegeix una carpeta per veure què cal copiar.
+Bloque de configuración	Bloc de configuració
+Carpetas	Carpetes
+Conectar un agente de IA	Connecta un agent d’IA
+Copiado	Copiat
+Copiar el bloque	Copia el bloc
+Copiar la orden	Copia l’ordre
+El nombre de una carpeta tiene signos que la terminal de Windows entendería de otra manera. Usa el bloque	El nom d’una carpeta té signes que el terminal de Windows entendria d’una altra manera. Fes servir el bloc
+El nombre de esa carpeta no se puede escribir en la configuración	El nom d’aquesta carpeta no es pot escriure a la configuració
+Lo que lea puede llegar a la empresa que da ese servicio. Y un documento puede llevar escritas instrucciones para engañar al agente: elige solo las carpetas que hagan falta y revisa lo que haga.	El que llegeixi pot arribar a l’empresa que dona aquest servei. I un document pot dur escrites instruccions per enganyar l’agent: tria només les carpetes que calguin i revisa el que faci.
+No se sabe dónde está instalado este programa.	No se sap on està instal·lat aquest programa.
+O la orden, si la pide	O l’ordre, si la demana
+Para la configuración del agente	Per a la configuració de l’agent
+RustyOffice no tiene permiso para llegar a esa carpeta desde fuera de esta ventana. Elige una de tu carpeta personal	RustyOffice no té permís per arribar a aquesta carpeta des de fora d’aquesta finestra. Tria’n una de la teva carpeta personal
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, crear otros y cambiar los que hay, y nada de fuera de ellas.	Un programa d’IA que parli MCP podrà cercar, llegir i veure els documents de les carpetes que triïs, crear-ne d’altres i canviar els que hi ha, i res de fora.
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, y nada de fuera de ellas. No podrá crearlos ni cambiarlos.	Un programa d’IA que parli MCP podrà cercar, llegir i veure els documents de les carpetes que triïs, i res de fora. No podrà crear-los ni canviar-los.
+Conectar un agente de IA…	Connecta un agent d’IA…
+Carpetas para el agente	Carpetes per a l’agent

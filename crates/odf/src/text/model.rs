@@ -694,6 +694,8 @@ pub struct Chart {
     pub book: Option<Vec<u8>>,
     /// What it is, if it is one of Office 2016.
     pub modern: Option<Box<crate::chart::ModernPart>>,
+    /// The workbook outside the document that has its data.
+    pub link: Option<String>,
     pub width: f32,
     pub height: f32,
     pub anchor: Option<Anchor>,
@@ -701,7 +703,7 @@ pub struct Chart {
 }
 impl From<crate::slides::model::ChartPart> for Chart {
     fn from(c: crate::slides::model::ChartPart) -> Chart {
-        Chart { xml: c.xml, styles: c.styles, book: c.book, modern: c.modern, ..Default::default() }
+        Chart { xml: c.xml, styles: c.styles, book: c.book, modern: c.modern, link: c.link, ..Default::default() }
     }
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -925,6 +927,8 @@ pub struct Paragraph {
     /// Formatting of the end-of-paragraph mark.
     pub pc: PropC,
     pub list: Option<ListRef>,
+    /// Where the number that its style gives is counted, if that is known: `list` is not said.
+    pub counted: Option<ListRef>,
     pub ins: Vec<Ins>,
     pub before: Option<Box<ParagraphChange>>,
     /// Tracked change of its end.
@@ -1624,6 +1628,9 @@ pub fn pt(v: f32) -> String {
 /// By it LibreOffice measures the indents of a paragraph with borders to its text, as Word, and not to
 /// the border, as ODF does and we write them.
 pub const TO_THE_TEXT: &str = "InvertBorderSpacing";
+/// Without it LibreOffice measures the letters for its printer, and the lines end elsewhere. It writes it
+/// in all of its texts, and only one that asks for the printer says `disabled`: a rule that is false.
+pub const NO_PRINTER: &str = "PrinterIndependentLayout";
 /// Whether the grid of the page is that of its tables too (`Doc::grid_in_tables`).
 pub const GRID_IN_TABLES: &str = "AdjustTableLineHeightsToGridHeight";
 /// Settings of an ODT that change how it is laid out, with what LibreOffice gives them in a text

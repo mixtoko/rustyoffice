@@ -68,7 +68,6 @@ Cerrar	Sluiten
 Convirtiendo con LibreOffice…	Converteren met LibreOffice…
 Datos ▾	Gegevens ▾
 El archivo ha cambiado y no se puede leer: ves la versión anterior	Het bestand is gewijzigd en kan niet worden gelezen: u ziet de vorige versie
-El archivo no existe.	Het bestand bestaat niet.
 El archivo tiene algo que RustyOffice no sabe leer.	Het bestand bevat iets wat RustyOffice niet kan lezen.
 Eliminar hoja	Werkblad verwijderen
 Este enlace no se abre por seguridad	Deze koppeling wordt om veiligheidsredenen niet geopend
@@ -85,7 +84,6 @@ No hay memoria para abrir el archivo.	Onvoldoende geheugen om het bestand te ope
 No se ha podido abrir	Kan niet openen
 No se puede leer el archivo: {}	Kan het bestand niet lezen: {}
 No se puede mostrar este archivo.	Dit bestand kan niet worden weergegeven.
-No tienes permiso para leer este archivo.	U hebt geen toestemming om dit bestand te lezen.
 Notas	Notities
 Otro programa ha cambiado el archivo: aquí siguen tus cambios	Een ander programma heeft het bestand gewijzigd: uw wijzigingen staan er nog
 Preparando el PDF…	PDF voorbereiden…
@@ -93,19 +91,17 @@ Preparando páginas…	Pagina's voorbereiden…
 Presentar	Presenteren
 Reemplazar	Vervangen
 Reemplazar por	Vervangen door
-RustyOffice todavía no tiene vista propia para este formato.	RustyOffice kan deze indeling nog niet zelf weergeven.
 Se ha cancelado la conversión	De conversie is geannuleerd
 Se ha cancelado la conversión para volver a leer el archivo	De conversie is geannuleerd om het bestand opnieuw te laden
 Sin resultados	Geen resultaten
-Sin vista propia	Geen eigen weergave
 Suelta para abrir	Zet neer om te openen
 Suelta para abrir, o una imagen para insertarla aquí	Zet neer om te openen, of een afbeelding om die hier in te voegen
 Tema claro	Licht thema
 Tema oscuro	Donker thema
 Toda la hoja	Hele werkblad
 Todo	Alles
-Ver con LibreOffice	Openen met LibreOffice
-Ver con LibreOffice: {}	Openen met LibreOffice: {}
+Ver con LibreOffice	Bekijken met LibreOffice
+Ver con LibreOffice: {}	Bekijken met LibreOffice: {}
 la fuente {} no está instalada: se usa {}	het lettertype {} is niet geïnstalleerd: {} wordt gebruikt
 y {} más	en nog {}
 {} de {}	{} van {}
@@ -3365,7 +3361,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	Om te ondertekenen: Bestand > Di
 RustyOffice no sabe leer ese certificado	RustyOffice kan dat certificaat niet lezen
 RustyOffice no sabe firmar este documento	RustyOffice kan dit document niet ondertekenen
 Sin firmar: {}	Niet ondertekend: {}
-Un documento con contraseña no se puede firmar todavía	Een document met een wachtwoord kan nog niet worden ondertekend
 Y {} firmas más	En nog {} handtekeningen
 Ya se está firmando un documento	Er wordt al een document ondertekend
 alguien sin nombre	iemand zonder naam
@@ -3385,7 +3380,6 @@ Firmar PDF existente…	Bestaande PDF ondertekenen…
 La contraseña no se guarda. El PDF se firma al exportarlo.	Het wachtwoord wordt niet bewaard. De PDF wordt bij het exporteren ondertekend.
 Para firmarlo tal como está: Firmar PDF existente…	Om te ondertekenen zoals het is: Bestaande PDF ondertekenen…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Dit zijn de handtekeningen van het oorspronkelijke PDF-bestand: wat u hier wijzigt, wordt als tekening opgeslagen, zonder handtekeningen.
-Un PDF con contraseña no se puede firmar todavía	Een PDF met een wachtwoord kan nog niet worden ondertekend
 Acciones o JavaScript que se ejecutan al abrirlo	Acties of JavaScript die bij het openen worden uitgevoerd
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Verborgen objecten, die andere programma's zouden tonen als de index van het bestand beschadigd raakt
 Anotaciones que otros programas dibujan sobre las páginas	Aantekeningen die andere programma's over de pagina's tekenen
@@ -3595,8 +3589,9 @@ Has dibujado en una diapositiva durante la presentación.	U hebt tijdens de pres
 Has dibujado en {} diapositivas durante la presentación.	U hebt tijdens de presentatie op {} dia's getekend.
 Los trazos se quedan como líneas que se pueden cambiar.	De penstreken blijven behouden als lijnen die u kunt wijzigen.
 Marcador (Ctrl+I)	Markeerstift (Ctrl+I)
+Goma de borrar (Ctrl+E)	Gum (Ctrl+E)
 Pluma (Ctrl+P)	Pen (Ctrl+P)
-Quitar el último trazo (Ctrl+Z)	Laatste penstreek verwijderen (Ctrl+Z)
+Deshacer el último trazo (Ctrl+Z)	Laatste penstreek ongedaan maken (Ctrl+Z)
 ¿Conservar lo dibujado?	Tekeningen behouden?
 Dibujar ›	Tekenen ›
 Ir a la diapositiva {}	Ga naar dia {}
@@ -3825,10 +3820,12 @@ ya existe {}	{} bestaat al
 Marcar	Selecteren
 No se puede rellenar: {}	Kan niet worden ingevuld: {}
 Quien firmó el PDF no permite cambiarlo	Degene die de PDF heeft ondertekend, staat geen wijzigingen toe
+Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}	Lettertypen die niet in het boek zitten, omdat ze dat niet toestaan of te groot zijn: {}
 Rellenar «{}»	“{}” invullen
 Los permisos del PDF no dejan rellenar el formulario	De machtigingen van de PDF staan het invullen van het formulier niet toe
 el archivo ha cambiado mientras se rellenaba	het bestand is gewijzigd tijdens het invullen
 «{}» admite {} caracteres como mucho	“{}” staat maximaal {} tekens toe
+«{}» es una fecha: escríbela como {}	„{}” is een datum: schrijf die als {}
 * Hay que rellenarlo	* Verplicht
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Dit formulier berekent of controleert sommige velden met scripts, die RustyOffice niet uitvoert: controleer die waarden zelf.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Er zijn velden die hier niet kunnen worden ingevuld: die blijven zoals ze zijn.
@@ -4158,13 +4155,7 @@ Usar los controles con el teclado	Besturingselementen met het toetsenbord gebrui
 vacía: ninguna	leeg: geen
 Insertar control	Besturingselement invoegen
 Más…	Meer…
-Codificación: {}	Codering: {}
-Fechas: {}	Datums: {}
-Hay fechas que parecen {} y se han quedado como texto	Sommige datums lijken {} en zijn tekst gebleven
 Lo que has cambiado en la hoja se pierde.	Wat je in het blad hebt gewijzigd, gaat verloren.
-Puede haber acentos mal leídos	Sommige accenten zijn mogelijk verkeerd gelezen
-Separador: {}	Scheidingsteken: {}
-Todo está en una columna: puede que el separador sea otro	Alles staat in één kolom: het scheidingsteken is misschien een ander
 Volver a leer	Opnieuw lezen
 ¿Volver a leer «{}»?	‘{}’ opnieuw lezen?
 Hay conceptos repetidos, cada uno en su porción.	Er zijn herhaalde categorieën, elk met een eigen punt.
@@ -4509,7 +4500,7 @@ Exacto {} pt	Exact {} pt
 Mínimo {} pt	Minstens {} pt
 Usuario	Gebruiker
 Campo	Veld
-Imagen externa	Gekoppelde afbeelding
+Imagen enlazada	Gekoppelde afbeelding
 Imagen {} no compatible	Niet-ondersteunde afbeelding ({})
 Objeto incrustado	Ingesloten object
 Escenario	Scenario
@@ -5816,6 +5807,7 @@ Hojas de un libro nuevo	Bladen in een nieuwe werkmap
 La última que se usó	De laatst gebruikte
 Tamaño de la interfaz	Grootte van de interface
 Carpeta de documentos	Documentenmap
+Continuar los formatos y las fórmulas de las listas	Opmaak en formules van lijsten voortzetten
 Nombres de función en inglés	Functienamen in het Engels
 Referencias L1C1: filas y columnas con números (R1C1)	R1K1-verwijzingen: rijen en kolommen met nummers (R1C1)
 PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	PowerPoint kent geen bovenstreping en laat die niet zien. In ODP toont LibreOffice die ook.
@@ -6275,7 +6267,7 @@ Dividir en PDF	Splitsen in pdf's
 Girar la página a la derecha	Pagina rechtsom draaien
 Girar la página a la izquierda	Pagina linksom draaien
 Esto se hace en las páginas de un dibujo	Dit kan op de pagina's van een tekening
-Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Pagina gedraaid. Tabellen en grafieken kunnen niet worden gedraaid: ze blijven rechtop
+Página girada. Otros programas verán derechas las tablas	Pagina gedraaid. Andere programma’s tonen de tabellen rechtop
 Escribe números de página, como 1-3, 5	Typ paginanummers, zoals 1-3, 5
 Escribe cuántas páginas lleva cada archivo	Typ hoeveel pagina's elk bestand krijgt
 Salen demasiados archivos: como mucho, {}	Te veel bestanden: hoogstens {}
@@ -6325,3 +6317,243 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	De woordenboeken van LibreOffice die u bij ‘Talen en woordenboeken’ installeert, bevatten ook de synoniemen van hun taal.
 Más sinónimos…	Meer synoniemen…
 No existe la carpeta {}	De map {} bestaat niet
+Quitar el fondo	Achtergrond verwijderen
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	Zo komt het eruit te zien. Als er iets niet klopt, kies dan een kwast en verf eroverheen.
+Buscando lo que hay delante…	Zoeken naar wat er op de voorgrond staat…
+Deshacer el trazo	Streek ongedaan maken
+Empezar de nuevo	Opnieuw beginnen
+La imagen es demasiado grande para quitarle el fondo	De afbeelding is te groot om de achtergrond te verwijderen
+Lo que se quita no se guarda: solo vuelve con Deshacer.	Wat wordt verwijderd, wordt niet bewaard: alleen Ongedaan maken brengt het terug.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	Wat wordt verwijderd, en ook wat is bijgesneden, wordt niet bewaard: alleen Ongedaan maken brengt het terug.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	Wat wordt verwijderd, is gekleurd. Als er iets niet klopt, kies dan een kwast en verf eroverheen.
+No queda nada: pinta encima de lo que se conserva.	Er blijft niets over: verf over wat moet blijven.
+No se ha podido leer la imagen	De afbeelding kan niet worden gelezen
+No se quita nada: pinta encima de lo que sobra.	Er wordt niets verwijderd: verf over wat weg moet.
+Pincel	Kwast
+Quitando el fondo…	Achtergrond verwijderen…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	De afbeelding wordt opgeslagen met {0} × {1} pixels, zoveel als op dit formaat te zien zijn. Nu zijn het er {2} × {3}.
+Ver cómo queda	Resultaat tonen
+Quitar el fondo…	Achtergrond verwijderen…
+Un gráfico dinámico no puede ir a otra hoja	Een draaidiagram kan niet naar een ander blad
+Resaltar la fila y la columna	Rij en kolom markeren
+Ajustar la tabla a la página	Tabel aan pagina aanpassen
+Color de fondo del párrafo	Achtergrondkleur van alinea
+Convertir las notas al final en notas al pie	Eindnoten omzetten in voetnoten
+Convertir las notas al pie en notas al final	Voetnoten omzetten in eindnoten
+Seleccionar el texto con el mismo formato	Tekst met dezelfde opmaak selecteren
+Convertir	Omzetten
+Convertir en nota al final	Omzetten in eindnoot
+Convertir en nota al pie	Omzetten in voetnoot
+Elige varios objetos, con Mayús y un clic en cada uno	Kies meerdere objecten, met Shift en een klik op elk
+No hay texto así	Er is geen tekst zoals deze
+Pon el cursor en una nota	Plaats de cursor in een noot
+Seleccionar todo ({})	Alles selecteren ({})
+{} notas convertidas	{} noten omgezet
+Filtrar por esta celda	Filteren op deze cel
+Por el valor de la celda	Op waarde van de cel
+Por el color de la celda	Op kleur van de cel
+Por el color de la letra	Op tekstkleur
+Mover a otra hoja	Naar een ander blad verplaatsen
+Como imagen	Als afbeelding
+Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Noten omgezet: {}. Gebleven zoals ze waren, door iets dat niet kan worden meegenomen: {}
+Ocultar el blanco entre páginas	Witruimte tussen pagina's verbergen
+Se oculta cuando las páginas se ven una debajo de otra	Die wordt verborgen als de pagina's onder elkaar staan
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	Later zijn andere handtekeningen toegevoegd, met een kader op de pagina's
+No hay ninguna página con ese número	Er is geen pagina met dat nummer
+{}; después se añadió otra firma con un recuadro a la vista	{}; later is een andere handtekening met een zichtbaar kader toegevoegd
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Sleep over de pagina om het kader te tekenen, of verplaats het.
+Añadir una imagen…	Afbeelding toevoegen…
+El recuadro de la firma no tiene nada: elige qué se ve en él	Het kader van de handtekening is leeg: kies wat erin te zien is
+Esa página no se puede mostrar	Die pagina kan niet worden getoond
+Espera a que se vea la página	Wacht tot de pagina te zien is
+Fecha: {}	Datum: {}
+Mostrar la firma en una página	Handtekening op een pagina tonen
+Motivo: {}	Reden: {}
+Preparando la página…	Pagina voorbereiden…
+Quitar la imagen	Afbeelding verwijderen
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOffice kan die afbeelding niet lezen: gebruik een PNG of JPEG
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Wijzig ze daar en werk de koppeling bij. Om ze hier te typen, verbreekt u die eerst: rechtsklik op de grafiek.
+Los datos están en otro libro: «{}»	De gegevens staan in een andere werkmap: “{}”
+Gráfico con una copia de sus datos	Grafiek met een kopie van de gegevens
+Gráfico vinculado a su libro	Grafiek gekoppeld aan de werkmap
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Sla eerst de werkmap van de grafiek op en kopieer hem opnieuw: de koppeling leidt naar dat bestand
+Gráficos vinculados a otros libros…	Aan werkmappen gekoppelde grafieken…
+Gráficos vinculados…	Gekoppelde grafieken…
+1 gráfico	1 grafiek
+1 gráfico actualizado	1 grafiek bijgewerkt
+1 gráfico con sus datos dentro	1 grafiek met de gegevens erin
+Actualizar el vínculo…	Koppeling bijwerken…
+El gráfico no dice de qué celdas son sus datos	De grafiek zegt niet uit welke cellen de gegevens komen
+El gráfico pide demasiadas celdas	De grafiek vraagt om te veel cellen
+El gráfico tiene ahora sus datos dentro	De grafiek heeft de gegevens nu zelf
+Elige antes un gráfico vinculado a otro libro	Kies eerst een grafiek die aan een andere werkmap is gekoppeld
+Este documento no tiene gráficos vinculados.	Dit document heeft geen gekoppelde grafieken.
+Gráficos vinculados a otros libros	Aan werkmappen gekoppelde grafieken
+Ninguno de esos libros se puede leer: se queda lo que hay	Geen van die werkmappen kan worden gelezen: alles blijft zoals het is
+No se puede vincular a ese archivo: tiene que estar en este equipo	Dat bestand kan niet worden gekoppeld: het moet op deze computer staan
+Se queda lo que hay.	Alles blijft zoals het is.
+Se van a leer estos archivos de tu equipo:	Deze bestanden van uw computer worden gelezen:
+{} gráficos	{} grafieken
+{} gráficos actualizados	{} grafieken bijgewerkt
+{} gráficos con sus datos dentro	{} grafieken met de gegevens erin
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Werkmappen die niet in de lijst passen: {}. Kies eerst een van hun grafieken om ze te zien.
+Siguen vinculados: {}. Sus datos no caben de una vez	Nog gekoppeld: {}. Hun gegevens passen niet in één keer
+Son demasiados datos para actualizarlos de una vez	Het zijn te veel gegevens om in één keer bij te werken
+Quitar las filas vacías	Lege rijen verwijderen
+Quitar los espacios sobrantes	Overbodige spaties verwijderen
+Celdas con espacios de más arregladas: {}	Cellen met overbodige spaties hersteld: {}
+Filas vacías eliminadas: {}	Lege rijen verwijderd: {}
+No hay espacios que quitar	Er zijn geen overbodige spaties
+No hay filas vacías que quitar	Er zijn geen lege rijen
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Rijen met een afbeelding, een opmerking of samengevoegde cellen blijven staan: {}
+Arreglar las líneas	Regels opschonen
+Unir las líneas cortadas	Afgebroken regels samenvoegen
+Unir en un solo párrafo	Samenvoegen tot één alinea
+Quitar las líneas en blanco	Lege regels verwijderen
+Líneas unidas: {}	Samengevoegde regels: {}
+Líneas en blanco quitadas: {}	Lege regels verwijderd: {}
+No hay líneas que unir	Er zijn geen regels om samen te voegen
+No hay líneas en blanco que quitar	Er zijn geen lege regels
+Crear un documento con las diapositivas y sus notas	Document maken met de dia’s en hun notities
+Crear un documento solo con las notas	Document maken met alleen de notities
+La presentación no tiene notas	De presentatie heeft geen notities
+Ir al principio del documento	Naar begin van document
+Ir al final del documento	Naar einde van document
+Línea vertical	Verticale lijn
+Lo copiado es demasiado largo para una imagen: copia menos	Het gekopieerde is te lang voor een afbeelding: kopieer minder
+Buscar destinatario	Geadresseerde zoeken
+Buscar destinatario…	Geadresseerde zoeken…
+Buscar:	Zoeken:
+Buscar…	Zoeken…
+Escribe qué quieres buscar	Typ wat u wilt zoeken
+Ningún registro tiene «{}»	Geen enkel record bevat ‘{}’
+No hay más registros con «{}»	Geen andere records met ‘{}’
+«{}» solo está en registros que no has elegido	‘{}’ staat alleen in records die niet zijn geselecteerd
+Nombre, dirección…	Naam, adres…
+Resaltar los campos	Velden markeren
+Resaltar los campos de combinación	Samenvoegvelden markeren
+Pegar como imagen	Plakken als afbeelding
+Elige solo un objeto	Selecteer slechts één object
+Lo que va en la línea del texto no se puede ocultar: cambia antes su ajuste	Wat in de tekstregel staat, kan niet worden verborgen: wijzig eerst de tekstterugloop
+Celdas con datos	Cellen met gegevens
+Enlaces	Koppelingen
+Esta hoja	Dit blad
+Estadísticas del libro	Werkmapstatistieken
+Estadísticas del libro…	Werkmapstatistieken…
+La tabla dinámica no tiene ningún campo en Filtros	De draaitabel heeft geen veld in Filters
+Otros objetos	Andere objecten
+Páginas de filtro de informe	Rapportfilterpagina’s
+Páginas de filtro de informe…	Rapportfilterpagina’s…
+Páginas de filtro	Filterpagina’s
+Se hace una hoja con la tabla para cada valor de este filtro.	Voor elke waarde van dit filter wordt een blad met de tabel gemaakt.
+Se han hecho {} hojas	Gemaakte bladen: {}
+Se han hecho {} hojas: faltan {} valores, que ya no caben	Gemaakte bladen: {}. Waarden die niet meer pasten: {}
+Tablas dinámicas	Draaitabellen
+Ancho predeterminado	Standaardbreedte
+Ancho predeterminado…	Standaardbreedte…
+El de las columnas que no tienen uno propio.	Die van de kolommen zonder eigen breedte.
+Color o escala de grises	Kleur of grijstinten
+En blanco y negro	Zwart-wit
+En color	In kleur
+En escala de grises	In grijstinten
+Goma de borrar	Gum
+Grosor del lápiz	Potlooddikte
+Arrastra sobre las líneas dibujadas a mano para borrarlas. Esc lo deja	Sleep over de met de hand getekende lijnen om ze te wissen. Esc stopt
+Rotulador	Markeerstift
+el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	het bestand is beschadigd: dit is wat gelezen kon worden. Het origineel wordt niet gewijzigd: sla het op onder een andere naam
+un PDF	een pdf
+un archivo de texto	een tekstbestand
+un dibujo de OpenDocument	een OpenDocument-tekening
+un documento RTF	een RTF-document
+un documento de Word	een Word-document
+un texto de OpenDocument	een OpenDocument-tekst
+una hoja de cálculo de Excel	een Excel-werkblad
+una hoja de cálculo de OpenDocument	een OpenDocument-werkblad
+una imagen	een afbeelding
+una lista de texto (CSV)	een tekstlijst (CSV)
+una presentación de OpenDocument	een OpenDocument-presentatie
+una presentación de PowerPoint	een PowerPoint-presentatie
+una página web	een webpagina
+El archivo está dañado y puede faltar algo. Se guarda con otro nombre: el original no se cambia	Het bestand is beschadigd en er kan iets ontbreken. Het wordt onder een andere naam opgeslagen: het origineel wordt niet gewijzigd
+Columnas de ancho fijo	Kolommen met vaste breedte
+Columnas separadas por {}	Kolommen gescheiden door {}
+Fechas leídas como {}	Datums gelezen als {}
+Hay fechas escritas como {} que no se han reconocido	Er zijn datums geschreven als {} die niet zijn herkend
+Otras opciones…	Andere opties…
+Puede haber letras con acento mal leídas	Sommige letters met accenten zijn misschien verkeerd gelezen
+Reconocerlas	Herkennen
+Separar por los espacios	Splitsen op de spaties
+Separar por {}	Splitsen op {}
+Todo ha quedado en una sola columna	Alles staat in één kolom
+punto y coma	puntkomma
+coma	komma
+tabulador	tab
+espacio	spatie
+día/mes/año	dag/maand/jaar
+mes/día/año	maand/dag/jaar
+año/mes/día	jaar/maand/dag
+¿No se ve bien? Cambiar…	Ziet het er niet goed uit? Wijzigen…
+No se ha guardado: ese nombre es de otra clase de archivo. Elige otro nombre	Niet opgeslagen: die naam hoort bij een ander soort bestand. Kies een andere naam
+Abrir otro…	Een ander openen…
+Abrir «{}»	‘{}’ openen
+El archivo está dañado y no se puede leer. Busca una copia anterior, o consíguelo otra vez.	Het bestand is beschadigd en kan niet worden gelezen. Zoek een eerdere kopie of vraag het opnieuw op.
+El archivo está dañado, pero se puede leer una parte. Recupérala y guárdala con otro nombre: el original no se cambia.	Het bestand is beschadigd, maar een deel is leesbaar. Herstel dat en sla het op onder een andere naam: het origineel wordt niet gewijzigd.
+El archivo ocupa {} y es demasiado grande para abrirlo aquí. Si puedes, divídelo en varios.	Het bestand is {} en te groot om hier te openen. Splits het zo mogelijk in meerdere bestanden.
+Es correo de Outlook, que RustyOffice no abre. Ábrelo con Outlook y guarda aparte lo que lleve adjunto.	Dit is Outlook-mail, die RustyOffice niet opent. Open het met Outlook en sla de bijlagen apart op.
+Es solo un enlace a un documento de Google, sin el documento dentro. Ábrelo en el navegador y descárgalo como Word, Excel o PowerPoint.	Dit is alleen een koppeling naar een Google-document, zonder het document zelf. Open het in de browser en download het als Word, Excel of PowerPoint.
+Es un archivo comprimido, no un documento. Descomprímelo y abre lo que lleve dentro.	Dit is een gecomprimeerd bestand, geen document. Pak het uit en open wat erin zit.
+Es un diagrama de Visio, que RustyOffice no abre. En Visio, guárdalo como PDF o SVG.	Dit is een Visio-diagram, dat RustyOffice niet opent. Sla het in Visio op als pdf of SVG.
+Es un documento de Microsoft Works, que RustyOffice no abre. Pide que lo guarden como DOCX, XLSX o RTF.	Dit is een Microsoft Works-document, dat RustyOffice niet opent. Vraag of het als DOCX, XLSX of RTF kan worden opgeslagen.
+Es un documento de Pages, de Apple, que RustyOffice no abre. En Pages, expórtalo a Word o a PDF.	Dit is een document van Apple Pages, dat RustyOffice niet opent. Exporteer het in Pages naar Word of pdf.
+Es un documento de WordPerfect, que RustyOffice no abre. Pide que lo guarden como DOCX o RTF.	Dit is een WordPerfect-document, dat RustyOffice niet opent. Vraag of het als DOCX of RTF kan worden opgeslagen.
+Es un libro electrónico, que RustyOffice no abre. Ábrelo con un lector de libros.	Dit is een e-book, dat RustyOffice niet opent. Open het met een e-reader.
+Es un plano de CAD, que RustyOffice no abre. Pide que lo guarden como PDF o SVG.	Dit is een CAD-tekening, die RustyOffice niet opent. Vraag of die als pdf of SVG kan worden opgeslagen.
+Es un programa, no un documento.	Dit is een programma, geen document.
+Es un proyecto de Microsoft Project, que RustyOffice no abre. En Project, expórtalo a Excel o a PDF.	Dit is een project van Microsoft Project, dat RustyOffice niet opent. Exporteer het in Project naar Excel of pdf.
+Es un vídeo o un sonido, no un documento. Ábrelo con un reproductor.	Dit is een video of geluid, geen document. Open het met een mediaspeler.
+Es una base de datos de Access, que RustyOffice no abre. En Access, exporta a Excel las tablas que necesites.	Dit is een Access-database, die RustyOffice niet opent. Exporteer in Access de tabellen die je nodig hebt naar Excel.
+Es una hoja de cálculo de Numbers, de Apple, que RustyOffice no abre. En Numbers, expórtala a Excel.	Dit is een spreadsheet van Apple Numbers, die RustyOffice niet opent. Exporteer die in Numbers naar Excel.
+Es una imagen de un tipo que RustyOffice no abre. Guárdala como PNG o JPEG desde otro programa.	Dit is een afbeelding van een type dat RustyOffice niet opent. Sla die met een ander programma op als PNG of JPEG.
+Es una presentación de Keynote, de Apple, que RustyOffice no abre. En Keynote, expórtala a PowerPoint.	Dit is een presentatie van Apple Keynote, die RustyOffice niet opent. Exporteer die in Keynote naar PowerPoint.
+Es una publicación de Publisher, que RustyOffice no abre. En Publisher, guárdala como PDF.	Dit is een Publisher-publicatie, die RustyOffice niet opent. Sla die in Publisher op als pdf.
+Este archivo solo indica que alguien tiene abierto un documento: no lo lleva dentro. Abre el documento, que está o estaba en la misma carpeta.	Dit bestand geeft alleen aan dat iemand een document open heeft: het document zit er niet in. Open het document, dat in dezelfde map staat of stond.
+Este archivo solo indica que alguien tiene abierto «{}»: no lleva el documento dentro.	Dit bestand geeft alleen aan dat iemand ‘{}’ open heeft: het document zit er niet in.
+No se ha podido leer: {}	Kon niet worden gelezen: {}
+No tienes permiso para leer este archivo. Pídeselo a su dueño, o cámbialo en las propiedades del archivo si es tuyo.	Je hebt geen toestemming om dit bestand te lezen. Vraag die aan de eigenaar, of wijzig die in de eigenschappen als het bestand van jou is.
+Recuperar lo que se pueda	Herstellen wat kan
+Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	Dit zijn OneNote-notities, die RustyOffice niet opent. Exporteer ze in OneNote naar Word of pdf.
+«{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	‘{}’ is eigenlijk {} en is zo geopend. Kies een andere naam om wijzigingen op te slaan
+«{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	‘{}’ is een webpagina. Als je die hebt gedownload, kan het een melding van de website zijn en niet het bestand dat je wilde
+Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú	Er staan rijen onder de gegevens van een draaitabel die niet worden meegeteld: vernieuw de tabel via het menu om ze op te nemen
+{} tablas dinámicas actualizadas	{} draaitabellen vernieuwd
+Campo «{}»	Veld ‘{}’
+Campo «{}» (página {})	Veld ‘{}’ (pagina {})
+El comentario tiene que ser uno de estos: {}	De opmerking moet een van deze zijn: {}
+Ese campo no admite comentario	Dat veld staat geen opmerking toe
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Dat veld heeft geen zichtbaar kader: de handtekening is niet te zien op de pagina.
+Firmar en	Ondertekenen in
+Pulsa sobre otro campo de la página para firmar en él.	Klik op een ander veld op de pagina om daarin te ondertekenen.
+Sin recuadro	Geen kader
+Un recuadro nuevo	Een nieuw kader
+sin nombre	zonder naam
+Los títulos se repiten desde la primera fila: pon ahí el cursor o elige las filas desde ella	Titels worden herhaald vanaf de eerste rij: plaats de cursor daar of kies de rijen vanaf die rij
+Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Verplaats RustyOffice eerst naar de map Programma’s en open het opnieuw: het staat nu op een plek die elke keer verandert.
+Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Let op: u hebt uw hele persoonlijke map gekozen, een map die deze bevat of een hele schijf. De agent ziet alle documenten daarin. Kies liever een kleinere map.
+Añade una carpeta para ver lo que hay que copiar.	Voeg een map toe om te zien wat u moet kopiëren.
+Bloque de configuración	Configuratieblok
+Carpetas	Mappen
+Conectar un agente de IA	Een AI-agent verbinden
+Copiado	Gekopieerd
+Copiar el bloque	Blok kopiëren
+Copiar la orden	Opdracht kopiëren
+El nombre de una carpeta tiene signos que la terminal de Windows entendería de otra manera. Usa el bloque	De naam van een map bevat tekens die de Windows-terminal anders zou opvatten. Gebruik het blok
+El nombre de esa carpeta no se puede escribir en la configuración	De naam van die map kan niet in de configuratie worden geschreven
+Lo que lea puede llegar a la empresa que da ese servicio. Y un documento puede llevar escritas instrucciones para engañar al agente: elige solo las carpetas que hagan falta y revisa lo que haga.	Wat hij leest, kan terechtkomen bij het bedrijf dat die dienst levert. En een document kan instructies bevatten die bedoeld zijn om de agent te misleiden: kies alleen de mappen die nodig zijn en controleer wat hij doet.
+No se sabe dónde está instalado este programa.	Het is niet bekend waar dit programma is geïnstalleerd.
+O la orden, si la pide	Of de opdracht, als daarom wordt gevraagd
+Para la configuración del agente	Voor de configuratie van de agent
+RustyOffice no tiene permiso para llegar a esa carpeta desde fuera de esta ventana. Elige una de tu carpeta personal	RustyOffice heeft geen toestemming om die map buiten dit venster te bereiken. Kies er een in uw persoonlijke map
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, crear otros y cambiar los que hay, y nada de fuera de ellas.	Een AI-programma dat MCP spreekt, kan de documenten in de gekozen mappen doorzoeken, lezen en bekijken, nieuwe maken en bestaande wijzigen, en niets daarbuiten.
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, y nada de fuera de ellas. No podrá crearlos ni cambiarlos.	Een AI-programma dat MCP spreekt, kan de documenten in de gekozen mappen doorzoeken, lezen en bekijken, en niets daarbuiten. Het kan ze niet maken of wijzigen.
+Conectar un agente de IA…	Een AI-agent verbinden…
+Carpetas para el agente	Mappen voor de agent

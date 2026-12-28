@@ -19,6 +19,22 @@ pub(crate) struct Preview {
     gone: Vec<(usize, usize)>,
     /// The record shown, and the next ones for `NEXT` fields.
     rows: Vec<usize>,
+    /// Where the values are in the text that is seen.
+    places: Places,
+}
+pub(crate) type Places = HashMap<u32, Vec<(u32, u32)>>;
+/// Where each value goes once it is in the place of its field.
+fn places(c: &HashMap<u32, Vec<(u32, u32, String)>>) -> Places {
+    c.iter().map(|(p, v)| {
+        let mut moved = 0i64;
+        let at = |(a, b, s): &(u32, u32, String)| {
+            let long = s.bytes().filter(|c| *c != b'\r').count() as i64;
+            let from = *a as i64 + moved;
+            moved += long - (*b as i64 - *a as i64);
+            (from.max(0) as u32, (from + long).max(0) as u32)
+        };
+        (*p, v.iter().map(at).collect())
+    }).collect()
 }
 
 /// Replacements for one record (or several, with `NEXT`), by paragraph.
@@ -46,6 +62,7 @@ impl WordView {
             }
             p.rows = rows.to_vec();
             let c = changes(&p.fields, d, rows);
+            p.places = places(&c);
             let mut page_list = std::mem::take(&mut self.pages);
             let gone = empty_ones(&p.doc, &p.gone, &p.blocks, &c);
             let mut all = gone != p.gone;
@@ -109,7 +126,7 @@ impl WordView {
         let sel = self.sel.take();
         self.set_pages(page_list);
         (self.x, self.y) = (x, y);
-        self.preview = Some(Box::new(Preview { originals, sel, look, doc, checkpoints, fields, blocks, gone, rows }));
+        self.preview = Some(Box::new(Preview { originals, sel, look, doc, checkpoints, fields, blocks, gone, rows, places: places(&c) }));
         Ok(())
     }
     /// Back to the document as is, with the cursor where it was.
@@ -122,6 +139,16 @@ impl WordView {
     }
     pub(super) fn preview_look(&self) -> Option<Appearance> {
         self.preview.as_ref().map(|p| Appearance::clone(&p.look))
+    }
+    pub(in crate::word_view) fn preview_places(&self) -> Option<&Places> {
+        self.preview.as_ref().map(|p| &p.places)
+    }
+    /// The merge fields are seen with a background, or not.
+    pub fn shade_merge(&mut self) {
+        self.merge_shades = if self.merge_shades.is_some() { None } else { Some(Default::default()) };
+    }
+    pub fn shades_merge(&self) -> bool {
+        self.merge_shades.is_some()
     }
     /// Record shown, if previewing.
     pub fn preview_row(&self) -> Option<usize> {

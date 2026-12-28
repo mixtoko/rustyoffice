@@ -3,12 +3,14 @@
 mod blocks;
 mod mail;
 mod threads;
+use super::dialog::form::{Form, Item};
 use super::*;
 use document::merge::{Data, Origin};
 pub(crate) use threads::dialog;
 
 const WIDTH: f32 = 330.;
 const ROW_H: f32 = 22.;
+const SOUGHT: u8 = 1;
 
 /// Panel commands.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -32,6 +34,10 @@ pub enum Oc {
     All(bool),
     Preview,
     Record(i8),
+    /// Asks for a text and shows the next record that has it.
+    Find,
+    /// The fields are seen with a background, on screen only.
+    Shade,
     Generate(What),
     NameMenu,
     FieldName(u16),
@@ -100,11 +106,15 @@ pub(super) struct Panel {
     from: usize,
     /// Index in `selected` of the previewed record.
     record: usize,
+    /// The last recipient that was looked for.
+    sought: String,
     field_name: usize,
     /// What was last asked for the e-mail drafts.
     mail: Option<mail::Mail>,
     work: Option<Job>,
     note: Option<String>,
+    /// What was asked for before the data were there: it is done when they are.
+    waiting: Option<Oc>,
     list: Rect,
     /// The document that is being made is to be printed.
     print: bool,
@@ -129,10 +139,12 @@ impl Panel {
             selected: vec![],
             from: 0,
             record: 0,
+            sought: String::new(),
             field_name: 0,
             mail: None,
             work: None,
             note: None,
+            waiting: None,
             list: [0.; 4],
             print: false,
         }
@@ -287,6 +299,32 @@ impl App {
                 }
                 self.on_records_changed();
             }
+            Oc::Find => {
+                if !self.merge_here() {
+                    let asks = self.open_merge();
+                    if asks.is_some() || !self.merge_here() {
+                        return asks;
+                    }
+                }
+                match self.merge.as_ref().map(|p| (p.data.is_some(), p.loading, p.sought.clone())) {
+                    Some((true, _, sought)) => {
+                        let mut f = Form::new("Buscar destinatario", vec![Item::Text(SOUGHT, "Buscar:", 230., "Nombre, dirección…")], Box::new(|app, v| app.find_recipient(v.text(SOUGHT))));
+                        (f.width, f.labels, f.button) = (380., 90., Some("Buscar siguiente"));
+                        self.open_dialog(Box::new(f), vec![(SOUGHT, sought)], SOUGHT);
+                    }
+                    Some((_, false, _)) => self.merge_note("Primero elige los datos"),
+                    _ => {}
+                }
+            }
+            Oc::Shade => {
+                if let Err(e) = self.prepare_word() {
+                    self.notify(e);
+                    return None;
+                }
+                if let Some(v) = self.vw_layout() {
+                    v.shade_merge();
+                }
+            }
             Oc::Generate(q) => return self.request_merge(q),
             Oc::Cancel => {
                 if let Some(t) = self.merge.as_ref().and_then(|p| p.work.as_ref()) {
@@ -295,6 +333,19 @@ impl App {
             }
         }
         None
+    }
+    /// What the ribbon asks for. The document may know its data, but they are not read until they are
+    /// needed: it is done as soon as they are.
+    pub(super) fn merge_with_data(&mut self, o: Oc) -> Option<WindowCommand> {
+        if self.merge_origin().is_some() {
+            return self.merge_cmd(o);
+        }
+        let r = self.merge_cmd(Oc::Open);
+        let tab = self.tabs.get(self.current).map(|p| p.id);
+        if let Some(p) = self.merge.as_mut().filter(|p| p.loading && Some(p.tab) == tab) {
+            p.waiting = Some(o);
+        }
+        r
     }
     fn open_merge(&mut self) -> Option<WindowCommand> {
         if !matches!(self.view(), Some(View::Word(v)) if v.slides.is_none()) {
@@ -378,6 +429,35 @@ impl App {
         if self.merge_view(id).is_some_and(|v| v.preview_row().is_some()) {
             self.show_merge_record();
         }
+    }
+    /// The next chosen record with that text in any of its fields, from the one that is seen on, and
+    /// after the last one, from the first.
+    fn find_recipient(&mut self, sought: &str) -> Result<(), String> {
+        let Some((id, d)) = self.merge.as_ref().and_then(|p| Some((p.tab, p.data.clone()?))) else { return Err("Primero elige los datos".into()) };
+        let needle = sought.to_lowercase();
+        if needle.is_empty() {
+            return Err("Escribe qué quieres buscar".into());
+        }
+        let seen = self.merge_view(id).is_some_and(|v| v.preview_row().is_some());
+        let Some(p) = self.merge.as_mut() else { return Ok(()) };
+        p.sought = sought.to_string();
+        let has = |f: usize| (0..d.fields.len()).any(|c| d.cell(f, c).to_lowercase().contains(&needle));
+        let n = p.selected.len();
+        let from = p.record + usize::from(seen);
+        let Some(k) = (0..n).map(|i| (from + i) % n).find(|k| has(p.selected[*k] as usize)) else {
+            let out = (0..d.rows()).any(has);
+            return Err(if out { trf!("«{}» solo está en registros que no has elegido", sought) } else { trf!("Ningún registro tiene «{}»", sought) });
+        };
+        let only = seen && k == p.record;
+        p.record = k;
+        p.note = None;
+        self.merge_cmd(Oc::Record(0));
+        if only {
+            self.merge_note(trf!("No hay más registros con «{}»", sought));
+        } else if !seen {
+            self.merge_cmd(Oc::Preview);
+        }
+        Ok(())
     }
     fn show_merge_record(&mut self) {
         let Some(p) = &self.merge else { return };
@@ -477,6 +557,7 @@ impl App {
             Message::Data { tab, num, r } => {
                 let p = self.merge.as_mut().filter(|p| p.tab == tab && p.num == num)?;
                 p.loading = false;
+                let waiting = p.waiting.take();
                 match r {
                     Ok(c) => {
                         p.marked = vec![true; c.data.rows()];
@@ -497,6 +578,10 @@ impl App {
                         }
                         if preview {
                             self.show_merge_record();
+                        }
+                        // Not if another document is being seen by now.
+                        if let Some(o) = waiting.filter(|_| self.merge_origin().is_some()) {
+                            return self.merge_cmd(o);
                         }
                     }
                     Err(e) => p.note = Some(e),
@@ -727,7 +812,7 @@ impl App {
         y += 30.;
         // Fixed at the bottom: preview and generate, and what there is to say.
         let foot = self.merge_foot(note, wi);
-        let bottom = 182. + if work.is_some() { 28. } else { 0. } + foot.len() as f32 * 18. + if foot.is_empty() { 0. } else { 4. };
+        let bottom = 210. + if work.is_some() { 28. } else { 0. } + foot.len() as f32 * 18. + if foot.is_empty() { 0. } else { 4. };
         // Three rows at least, if that only leaves out the last two lines.
         let end = y0 + height - bottom;
         let list_end = end.max((y + 3. * ROW_H + 28.).min(end + 62.)).max(y + ROW_H + 28.);
@@ -781,6 +866,13 @@ impl App {
             self.label(o, &s, xi + wi - b - 6. - sw, y + 12., SIZE, t.text, false);
             self.button(o, "‹", xi + wi - b - 12. - sw - 24., y, 24., Action::MailMerge(Oc::Record(-1)), t);
         }
+        y += 28.;
+        let shaded = self.merge_view(self.merge.as_ref().map_or(0, |p| p.tab)).is_some_and(|v| v.shades_merge());
+        self.paint_check(o, [xi, y + 5., 14., 14.], shaded, t);
+        self.label(o, "Resaltar los campos", xi + 20., y + 12., SIZE, t.text, false);
+        let bw = self.width("Buscar…", SIZE, false) + 20.;
+        self.areas.push(([xi - 4., y, (wi - bw).max(20.), 24.], Action::MailMerge(Oc::Shade)));
+        self.button(o, "Buscar…", xi + wi - bw, y, 24., Action::MailMerge(Oc::Find), t);
         y += 32.;
         // Generate.
         section(self, o, "Generar", y);

@@ -1,6 +1,6 @@
 //! EPUB 3: reflowable XHTML split at the main headings (or page breaks), a navigation
 //! document with the headings, a style sheet made from the paragraph styles, the images with
-//! their alternative text and the notes at the end of each chapter, with a link back.
+//! their alternative text, the equations in MathML and the notes at the end of each chapter, with a link back.
 use crate::carried::Piece;
 use crate::export::escape;
 use crate::*;
@@ -28,6 +28,19 @@ pub struct EpubOptions {
     /// Seconds since 1970 (UTC), for the date and the modification time.
     pub modified: u64,
 }
+
+/// A font for the letters of a name, to go in the book.
+pub struct BookFont {
+    pub data: Vec<u8>,
+    /// What the letters of the file are: a font with no bold of its own is told as it is, and the
+    /// reader makes it thicker.
+    pub bold: bool,
+    pub italic: bool,
+    /// It has all the weights.
+    pub weights: bool,
+}
+/// A name of a font, and whether it is wanted in bold and italic.
+type Wanted = (String, bool, bool);
 
 struct Chapter {
     body: String,
@@ -58,6 +71,8 @@ struct Writer<'a> {
     depth: usize,
     /// Notes already written, so that a note that refers to itself stops.
     in_note: bool,
+    /// The fonts something is written with.
+    fonts: std::collections::BTreeSet<Wanted>,
 }
 
 /// Image format by its first bytes.
@@ -88,9 +103,13 @@ fn class_name(style: &str) -> String {
     let s: String = style.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
     if s.is_empty() { "Normal".into() } else { s }
 }
+/// The name of a font, without what has a meaning in a style sheet.
+fn bare(f: &str) -> String {
+    f.replace(|c: char| matches!(c, '"' | '\'' | '&' | '\\' | ';' | '{' | '}' | '<' | '>') || c.is_control(), "")
+}
 /// Font family list, with a generic fallback.
 fn family(f: &str) -> String {
-    let f = f.replace(['"', '\'', '&', '\\', ';', '{', '}', '<', '>'], "");
+    let f = bare(f);
     let generic = if ["Times", "Georgia", "Cambria", "Serif", "Garamond", "Book"].iter().any(|k| f.contains(k)) { "serif" } else if f.contains("Mono") || f.contains("Courier") { "monospace" } else { "sans-serif" };
     // Single quotes: it also goes in a `style` attribute.
     format!("'{f}', {generic}")
@@ -169,6 +188,9 @@ impl Writer<'_> {
         let mut r = format!("font-family: {}; font-size: {};", family(&c.font), pt(c.size));
         if c.bold {
             r += " font-weight: bold;";
+        } else if p.prop.outline.is_some() {
+            // Those of a book are bold if nobody says so.
+            r += " font-weight: normal;";
         }
         if c.italic {
             r += " font-style: italic;";
@@ -286,7 +308,7 @@ impl Writer<'_> {
                     format!("<a epub:type=\"noteref\" role=\"doc-noteref\" href=\"#note-{i}\" id=\"ref-{i}\"><sup>{mark}</sup></a>")
                 }
                 RunContent::Field(f) => escape(&f.cached),
-                RunContent::Equation(e) => escape(&e.text()),
+                RunContent::Equation(e) => equations::mathml::write_in_book(e),
                 RunContent::Object(o) => {
                     let mut s = String::new();
                     self.object(o, &mut s);
@@ -294,6 +316,9 @@ impl Writer<'_> {
                 }
                 _ => continue,
             };
+            if !x.trim().is_empty() && !matches!(t.content, RunContent::Equation(_) | RunContent::LineBreak) {
+                self.fonts.insert((t.prop.font.to_string(), t.prop.bold, t.prop.italic));
+            }
             let mut e = t.prop.link.as_deref().filter(|d| {
                 let l = d.trim().to_ascii_lowercase();
                 l.starts_with("http://") || l.starts_with("https://") || l.starts_with("mailto:")
@@ -590,15 +615,20 @@ fn page(title: &str, lang: &str, body: &str, kind: &str) -> String {
     )
 }
 
-/// The document as an EPUB 3 book.
+/// The document as an EPUB 3 book, without fonts.
 pub fn write(d: &Document, op: &EpubOptions) -> Result<Vec<u8>, String> {
+    write_with(d, op, &mut |_, _, _| None)
+}
+/// The document as an EPUB 3 book. `font` gives those that go in it, by their name and whether
+/// they are wanted in bold and italic.
+pub fn write_with(d: &Document, op: &EpubOptions, font: &mut dyn FnMut(&str, bool, bool) -> Option<BookFont>) -> Result<Vec<u8>, String> {
     let joined = crate::typography::without_drop_caps(d);
     let d = joined.as_ref().unwrap_or(d);
     let title = [op.title.trim(), d.field_data.title.trim()].into_iter().find(|t| !t.is_empty()).unwrap_or("Documento").to_string();
     let author = [op.author.trim(), d.field_data.author.trim()].into_iter().find(|t| !t.is_empty() && !op.nobody).unwrap_or("").to_string();
     let lang = lang::main_language(d).unwrap_or_else(|| if op.lang.trim().is_empty() { "es-ES".into() } else { op.lang.trim().to_string() });
     let text_width = d.sections.first().map_or(0., |s| s.width - s.margin[1] - s.margin[3]);
-    let mut w = Writer { d, chapters: vec![], images: vec![], by_data: HashMap::new(), classes: BTreeMap::new(), by_style: HashMap::new(), toc: vec![], break_pending: false, text_width, depth: 0, in_note: false };
+    let mut w = Writer { d, chapters: vec![], images: vec![], by_data: HashMap::new(), classes: BTreeMap::new(), by_style: HashMap::new(), toc: vec![], break_pending: false, text_width, depth: 0, in_note: false, fonts: Default::default() };
     // The cover: an image at the very start.
     let mut cover = None;
     if op.cover {
@@ -640,7 +670,9 @@ pub fn write(d: &Document, op: &EpubOptions) -> Result<Vec<u8>, String> {
         let t = if c.title.is_empty() { title.clone() } else { c.title.clone() };
         let body = format!("{}{notes}", c.body);
         files.push((format!("EPUB/{}", names[k]), page(&t, &lang, &body, "").into_bytes(), true));
-        let _ = writeln!(manifest, "<item id=\"c{}\" href=\"{}\" media-type=\"application/xhtml+xml\"/>", k + 1, names[k]);
+        // What is written has no other `<`.
+        let math = if body.contains("<math ") { " properties=\"mathml\"" } else { "" };
+        let _ = writeln!(manifest, "<item id=\"c{}\" href=\"{}\" media-type=\"application/xhtml+xml\"{math}/>", k + 1, names[k]);
         let _ = writeln!(spine, "<itemref idref=\"c{}\"/>", k + 1);
     }
     // Navigation: the headings of levels 1 to 3, nested; without them, the chapters.
@@ -682,7 +714,28 @@ pub fn write(d: &Document, op: &EpubOptions) -> Result<Vec<u8>, String> {
     let nav = format!("<nav epub:type=\"toc\" id=\"toc\" role=\"doc-toc\">\n<h1>{}</h1>\n{nav_items}</nav>\n<nav epub:type=\"landmarks\" hidden=\"hidden\">\n<ol>\n{landmarks}</ol>\n</nav>\n", escape(&title));
     files.push(("EPUB/nav.xhtml".into(), page(&title, &lang, &nav, "").into_bytes(), true));
     manifest += "<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>\n<item id=\"css\" href=\"style.css\" media-type=\"text/css\"/>\n";
-    let mut css = String::from("body { margin: 0 5%; }\nimg { max-width: 100%; height: auto; }\ntable { border-collapse: collapse; margin: 0.5em 0; }\ntd, th { border: 1px solid #999; padding: 0.2em 0.4em; vertical-align: top; }\nth { font-weight: bold; }\n.cover { text-align: center; }\n.cover img { max-height: 95vh; }\n.frame { display: block; }\n.note-mark { margin: 0; font-size: smaller; }\naside { font-size: smaller; margin: 0.5em 0; }\nh1, h2, h3, h4, h5, h6 { page-break-after: avoid; }\n");
+    let mut css = String::new();
+    // Each file once, though it goes by several names, and each kind of a name once.
+    let mut fonts: Vec<(String, Vec<u8>)> = vec![];
+    let mut told = std::collections::BTreeSet::new();
+    for (name, bold, italic) in &w.fonts {
+        let Some(f) = font(name, *bold, *italic) else { continue };
+        let family = bare(name);
+        if family.trim().is_empty() || !told.insert((family.clone(), f.weights || f.bold, f.italic)) {
+            continue;
+        }
+        let i = fonts.iter().position(|x| x.1 == f.data).unwrap_or_else(|| {
+            let (media, ext) = if f.data.starts_with(b"OTTO") { ("font/otf", "otf") } else { ("font/ttf", "ttf") };
+            let n = fonts.len() + 1;
+            let _ = writeln!(manifest, "<item id=\"font{n}\" href=\"fonts/font{n}.{ext}\" media-type=\"{media}\"/>");
+            fonts.push((format!("fonts/font{n}.{ext}"), f.data));
+            n - 1
+        });
+        let weight = if f.weights { "100 900" } else if f.bold { "bold" } else { "normal" };
+        let _ = writeln!(css, "@font-face {{ font-family: '{family}'; font-weight: {weight}; font-style: {}; src: url({}); }}", if f.italic { "italic" } else { "normal" }, fonts[i].0);
+    }
+    files.extend(fonts.into_iter().map(|(n, b)| (format!("EPUB/{n}"), b, true)));
+    css.push_str("body { margin: 0 5%; }\nimg { max-width: 100%; height: auto; }\ntable { border-collapse: collapse; margin: 0.5em 0; }\ntd, th { border: 1px solid #999; padding: 0.2em 0.4em; vertical-align: top; }\nth { font-weight: bold; }\n.cover { text-align: center; }\n.cover img { max-height: 95vh; }\n.frame { display: block; }\n.note-mark { margin: 0; font-size: smaller; }\naside { font-size: smaller; margin: 0.5em 0; }\nh1, h2, h3, h4, h5, h6 { page-break-after: avoid; }\n");
     for (k, r) in &w.classes {
         let _ = writeln!(css, ".{k} {{ {r} }}");
     }

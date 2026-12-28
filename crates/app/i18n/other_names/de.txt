@@ -2,6 +2,8 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	verknüpfungen aktualisieren;verknüpfungen mit dateien bearbeiten
+Shared(CutOut)	freistellen; bild freistellen; transparenter hintergrund; hintergrund löschen
 Letters(Brush)	format übertragen; pinsel; format kopieren
 PasteValues	inhalte einfügen; werte einfügen; transponieren; einfügeoptionen
 Print	seitenansicht; druckvorschau; drucker; auswahl drucken; beidseitig drucken
@@ -35,6 +37,7 @@ Theme	dunkler modus; heller modus; schwarzes design
 Shared(FullScreen)	symbolleisten ausblenden; menüband ausblenden
 Ribbon(Use(true))	oberfläche in registern; menüband anzeigen
 Help(Guide)	handbuch; bedienungsanleitung; tutorial
+Help(Agents)	mcp; künstliche intelligenz; assistent; copilot; chatgpt; claude
 Help(About)	version; produktinformationen
 Image	bild einfügen; bild aus datei; bilder; grafik einfügen
 Signing(ExportSigned)	digitale signatur; dokument signieren; zertifikat
@@ -44,6 +47,14 @@ Signing(ExportSigned)	digitale signatur; dokument signieren; zertifikat
 Size(-1)	schrift verkleinern
 Size(1)	schrift vergrößern
 =calc
+Shared(Pencil(Hold(Pencil)))	unterschreiben; handschriftliche Unterschrift; Freihand; Freihandlinie; Stift
+Shared(Pencil(Hold(Marker)))	Textmarker; Leuchtstift
+Dialog(Calc(More(FormulaBar)))	Formelleiste ausblenden; Eingabezeile; Bearbeitungsleiste
+Dialog(Calc(More(UsualWidth)))	Standardbreite der Spalten; Spaltenbreite für alle
+Dialog(Calc(More(Census)))	Zellen zählen; Tabellenstatistik; Statistik
+Data(FilterPages)	Berichtsfilterseiten anzeigen; ein Blatt pro Wert
+Dialog(Calc(More(Handy(EmptyRows))))	leerzeilen löschen
+Dialog(Calc(More(Handy(Trim))))	leerzeichen entfernen; glätten
 Dialog(Calc(More(Quick(Merge { rows: true }))))	verbinden über; zeilenweise verbinden
 Habit(PasteOnly(0))	werte einfügen; ohne formeln einfügen
 Indent(1)	einzug vergrößern; einzug erhöhen
@@ -65,7 +76,7 @@ Ribbon(Part(Fit))	an format anpassen; auf eine seite; alle spalten auf einer sei
 Ribbon(Part(Turned))	querformat; hochformat; seitenausrichtung
 Data(Tool(BreakView))	umbruchvorschau; seitenumbruchvorschau
 Dialog(Open(Format))	einzug; einzug vergrößern; textausrichtung; text drehen; benutzerdefiniertes zahlenformat; tausendertrennzeichen
-FormatMenu	währungsformat; datumsformat; textformat; buchhaltungsformat; eurozeichen; euro
+FormatMenu	währungsformat; datumsformat; textformat; buchhaltungsformat; eurozeichen; euro; buchhaltungszahlenformat
 Dialog(Open(Conditional))	regeln verwalten; manager für regeln zur bedingten formatierung; bedingte formatierung verwalten
 Ribbon(Part(Rules))	regeln zum hervorheben von zellen; datenbalken; farbskalen; symbolsätze; doppelte werte; duplikate hervorheben; ampeln; farben nach wert
 Data(Tool(Table(0)))	tabelle erstellen; als tabelle formatieren; intelligente tabelle; datenbankbereich; in tabelle umwandeln
@@ -93,7 +104,7 @@ Data(Refresh)	pivottable aktualisieren; daten aktualisieren
 Sum	autosumme; summe automatisch; gesamtsumme
 Dialog(Calc(Cells(Formulas)))	formeln anzeigen; formeln einblenden
 Dialog(Calc(Cells(Recalculate)))	neu berechnen; jetzt berechnen
-Dialog(Calc(Cells(Calculation)))	manuelle berechnung; iterative berechnung; zirkelbezug; iterationen
+Dialog(Calc(Cells(Calculation)))	manuelle berechnung; iterative berechnung; zirkelbezug; iterationen; berechnungsoptionen
 Dialog(Calc(More(Special)))	gehe zu; inhalte auswählen; leere zellen; sichtbare zellen
 Dialog(Calc(More(Clear)))	alles löschen; formate löschen; kommentare löschen; inhalte löschen
 Dialog(Calc(Cells(Series)))	datenreihe ausfüllen; reihe ausfüllen; ausfüllen; zeilen nummerieren
@@ -125,7 +136,18 @@ Columns(-1)	spalte entfernen
 ExportPdf	in pdf umwandeln
 Password(SaveAs)	kennwort festlegen
 Habit(PasteOnly(5))	zellen verknüpfen
+Find	suchen und auswählen
+Dialog(Calc(More(Theme)))	designs
+Dialog(Open(Books))	verknüpfungen bearbeiten
+Data(Behind)	datenquelle ändern
+ObjectsPane(Toggle)	auswahlbereich; navigator; objekt ausblenden
 =writer
+Shared(Pencil(Hold(Pencil)))	unterschreiben; handschriftliche Unterschrift; Freihand; Freihandlinie; Stift
+Shared(Pencil(Hold(Marker)))	Textmarker; Leuchtstift
+WriterLayout(More(Lines(Cut)))	absätze zusammenführen; zeilenumbrüche entfernen
+WriterLayout(More(Lines(One)))	zeilen verbinden
+WriterLayout(More(Lines(Blank)))	leere absätze löschen
+WriterLayout(Blank)	leerraum ausblenden; leerraum einblenden
 MenuColor(true)	Texthervorhebungsfarbe; hervorheben; Textmarker
 Writer(Paragraph)	Einzug; hängender Einzug; Erstzeileneinzug; Abstand; Zeilenabstandsoptionen; nicht vom nächsten Absatz trennen
 LineSpacingMenu	doppelter Zeilenabstand; Zeilen- und Absatzabstand; einzeilig
@@ -140,7 +162,7 @@ Writer(Note(false))	Fußnote; Fußnote einfügen
 Writer(Track)	Änderungen nachverfolgen; Überarbeiten; Änderungen aufzeichnen
 Writer(Compare(Combine))	Dokumente zusammenführen; Überarbeitungen kombinieren
 WriterLayout(Protect)	Bearbeitung einschränken; schreibgeschützt
-MailMerge(Open)	Seriendruck; Serienbrief; Sendungen; Briefe
+MailMerge(Open)	Seriendruck; Serienbrief; Sendungen; Briefe; seriendruck starten
 WriterLayout(PageFormat)	Seite einrichten; Seitenvorlage; Bundsteg; Papierformat
 WriterLayout(PageNumbers)	Seitennummerierung beginnen bei; römische Zahlen
 Ribbon(Part(Turned))	Querformat; Hochformat; Ausrichtung; seite im querformat
@@ -163,7 +185,6 @@ WriterLayout(TextToTable)	Text in Tabelle umwandeln
 WriterLayout(WrapMenu)	Zeilenumbruch; vor den Text; hinter den Text; mit Text in Zeile; Umlauf
 StylesMenu	Formatvorlagen; Überschrift 1
 Letters(Caps)	Groß-/Kleinschreibung; Großbuchstaben
-PasteValues	inhalte einfügen
 Dialog(Open(Envelope))	umschläge; briefumschlag
 WriterLayout(UpdateAll)	feld aktualisieren; felder aktualisieren; inhaltsverzeichnis aktualisieren
 Ribbon(Part(Paper))	papierformat; seitengröße; seitenformat
@@ -178,10 +199,24 @@ TableCells(false, false)	neue zeile
 WriterLayout(TableBorders)	ohne rahmen; rahmen entfernen
 Equation	quadratwurzel
 WriterLayout(Crop)	foto zuschneiden
-WriterLayout(Tool(FitColumns))	automatisch anpassen
+WriterLayout(Tool(FitColumns))	automatisch anpassen; inhalt automatisch anpassen
 WriterLayout(TableFormula)	summe
 WriterLayout(ShadeMenu)	zellenfarbe
+WriterLayout(WebView)	weblayout
+Shared(Zoom(Set(Pages(2))))	mehrere seiten
+WriterLayout(More(FitWindow))	fenster automatisch anpassen
+WriterLayout(More(ShadeMenu))	schattierung
+WriterLayout(Styles)	formatvorlagen verwalten
+Lists(Chapters)	kapitelnummerierung
+ObjectsPane(Toggle)	auswahlbereich; navigator; objekt ausblenden
+MailMerge(Find)	empfänger suchen; datensatz suchen; eintrag suchen
+MailMerge(Shade)	feldschattierungen; seriendruckfelder hervorheben
+Shared(Object(Picture))	inhalte einfügen; als bitmap einfügen
 =impress
+Impress(Tone(Grey))	Graustufenansicht; Graustufen
+Impress(Tone(BlackWhite))	Schwarzweißansicht; reines Schwarzweiß
+Shared(File(NotesToText(true)))	handzettel erstellen
+Shared(File(NotesToText(false)))	notizen exportieren
 Ribbon(Part(Slides(Show(0))))	referentenansicht; zwei bildschirme; referentenmodus
 Print	handzettel; notizen drucken; folien pro seite; handzettel drucken; mehrere folien pro seite
 Shared(ToDiagram)	in smartart konvertieren
@@ -192,7 +227,7 @@ Impress(Master(Colors))	varianten; designfarben; designschriftarten
 Impress(Extra(Obj(Object(Pane))))	auswahlbereich; navigator; objekt ausblenden
 Impress(Extra(Obj(Object(Properties))))	form formatieren; formeffekte; schatten; spiegelung; leuchten; alternativtext; höhe und breite
 Impress(Extra(Obj(Object(Style))))	formenarten; schnellformatvorlagen
-Shared(Recolor)	freistellen; hintergrund entfernen; transparente farbe bestimmen
+Shared(Recolor)	transparente farbe bestimmen; künstlerische effekte; korrekturen
 Shared(File(Lighter))	bilder komprimieren; dateigröße verringern; präsentation verkleinern
 Impress(Extra(Obj(Deck(Import))))	folien wiederverwenden; folien aus datei einfügen; präsentationen zusammenführen
 Impress(Extra(Obj(ClickAction)))	interaktive schaltflächen; interaktion; link zu einer folie
@@ -226,7 +261,7 @@ Impress(Mode(2))	master; masterfolie
 Impress(Mode(1))	folien sortieren
 Ribbon(Part(Slides(Show(3))))	endlosschleife; endlos wiederholen; schleife
 Impress(LayoutMenu)	layout ändern
-Impress(AnimationMenu)	animieren; eingangseffekt
+Impress(AnimationMenu)	animieren; eingangseffekt; animation übertragen
 ~Desvanecer	überblenden
 ~Transformación	morphen
 Impress(Extra(Obj(Deck(Shapes))))	stern; herz; sprechblase
@@ -257,14 +292,21 @@ Impress(Extra(Obj(Object(Dropper(Fill)))))	farbpipette; farbe aufnehmen; farbaus
 Impress(Extra(Obj(Deck(Zoom))))	zoom; folienminiatur
 Impress(Extra(Obj(Deck(SummaryZoom))))	übersicht mit miniaturen; inhaltsfolie
 Impress(Extra(Obj(Deck(SectionZoom))))	abschnittsminiatur
+Impress(Extra(Obj(Deck(Album))))	fotoalbum
+Impress(TransitionAll)	für alle übernehmen; auf alle anwenden
+Letters(Dialog)	zeichenabstand
+Impress(Extra(InWindow))	leseansicht
+Impress(Extra(MediaOptions))	video kürzen
 =draw
+Impress(Tone(Grey))	Graustufenansicht; Graustufen
+Impress(Tone(BlackWhite))	Schwarzweißansicht; reines Schwarzweiß
 Shared(ToDiagram)	in smartart konvertieren
 Impress(Master(BackgroundMenu))	hintergrund formatieren; hintergrundformate; hintergrundfarbe; hintergrundbild; hintergrund ändern
 Impress(Master(Colors))	varianten; designfarben; designschriftarten
 Impress(Extra(Obj(Object(Pane))))	auswahlbereich; navigator; objekt ausblenden
 Impress(Extra(Obj(Object(Properties))))	form formatieren; formeffekte; schatten; spiegelung; leuchten; alternativtext; höhe und breite
 Impress(Extra(Obj(Object(Style))))	formenarten; schnellformatvorlagen
-Shared(Recolor)	freistellen; hintergrund entfernen; transparente farbe bestimmen
+Shared(Recolor)	transparente farbe bestimmen
 Shared(File(Lighter))	bilder komprimieren; dateigröße verringern; präsentation verkleinern
 Impress(Extra(Obj(ClickAction)))	interaktive schaltflächen; interaktion; link zu einer folie
 Impress(Extra(InsertMedia))	video einfügen; musik einfügen; sound; film; hintergrundmusik

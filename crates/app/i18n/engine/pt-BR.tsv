@@ -82,7 +82,6 @@ el resultado sería demasiado grande: elige menos registros	o resultado seria gr
 contenido demasiado anidado, no visible	conteúdo aninhado demais, não exibido
 contenido incrustado no visible	conteúdo incorporado não exibido
 campo sin cerrar: puede faltar o sobrar texto	campo não fechado: pode faltar ou sobrar texto
-imagen externa no descargada	imagem externa não baixada
 objeto incrustado no visible	objeto incorporado não exibido
 forma antigua no visible	forma antiga não exibida
 control de cambios mostrado como aceptado	controle de alterações exibido como aceito
@@ -116,8 +115,8 @@ La hoja de cálculo no tiene ninguna hoja.	O arquivo não tem nenhuma planilha.
 no es un libro de Excel	não é uma pasta de trabalho do Excel
 el libro no tiene hojas	a pasta de trabalho não tem planilhas
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Há fórmulas que não podem ser salvas em ODS ({}): o seu valor é salvo.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Uma senha de proteção do Excel não pode ser salva em ODS: a estrutura da pasta de trabalho fica protegida sem senha.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Uma senha de proteção do Excel não pode ser salva em ODS: a planilha fica protegida sem senha.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	A senha com que o Excel protege a estrutura da pasta de trabalho só é pedida pelo RustyOffice: em outros programas ela continua protegida, mas pode ser desprotegida sem a senha.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	A senha de uma planilha protegida no Excel só é pedida pelo RustyOffice: em outros programas a planilha continua protegida, mas pode ser desprotegida sem ela.
 Las hojas de gráfico y de macros no se guardan en ODS.	As planilhas de gráfico e de macros não são salvas em ODS.
 Las tablas de Excel se guardan como rangos normales.	As tabelas do Excel são salvas como intervalos normais.
 Las tablas de datos de Excel se guardan como valores.	As tabelas de dados do Excel são salvas como valores.
@@ -136,7 +135,6 @@ la forma «{}» se ve como un rectángulo	a forma «{}» é exibida como um ret�
 solo se convierten las primeras 5000 diapositivas	só são convertidos os primeiros 5000 slides
 hay demasiadas formas en una diapositiva	há formas demais em um slide
 los controles no se convierten	os controles não são convertidos
-las imágenes enlazadas fuera del archivo no se convierten	as imagens vinculadas fora do arquivo não são convertidas
 los objetos y vídeos sin imagen de muestra no se convierten	os objetos e vídeos sem imagem de visualização não são convertidos
 El archivo no es una presentación de PowerPoint.	O arquivo não é uma apresentação do PowerPoint.
 alguna diapositiva está dañada y sale vacía	algum slide está danificado e fica vazio
@@ -479,7 +477,7 @@ los permisos del PDF no dejan rellenar el formulario	as permissões do PDF não 
 el cifrado del PDF no se puede escribir	a criptografia do PDF não pode ser gravada
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	este arquivo foi escrito por uma versão anterior e outros programas não o abrem: salve-o para repará-lo
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	este arquivo foi escrito por uma versão anterior e talvez outros programas não o abram: salve-o para repará-lo
-los gráficos y las tablas de un grupo girado se quedan derechos	os gráficos e as tabelas de um grupo girado ficam retos
+otros programas verán derechas las tablas giradas	outros programas mostrarão retas as tabelas giradas
 los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	os textos do Fontwork ficam com uma só cor e sem o fundo nem a borda da sua caixa
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As linhas do tempo precisam de uma pasta que conte as datas desde 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Uma linha do tempo precisa de um campo que só tenha datas
@@ -727,7 +725,7 @@ Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Inte
 Esa celda ya tiene un comentario	Essa célula já tem um comentário
 Escribe algo en el comentario	Escreva algo no comentário
 Ese comentario ya tiene demasiadas respuestas	Esse comentário já tem respostas demais
-las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	as respostas aos comentários são salvas como comentários separados, um após o outro
+otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro	outros programas mostrarão as respostas aos comentários como comentários avulsos, um após o outro
 ese comentario no se puede resolver	esse comentário não pode ser resolvido
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	esse comentário pertence a um objeto ou texto do slide: não pode ser movido
 alguna imagen recortada que rellena una forma se ve entera	alguma imagem recortada que preenche uma forma aparece inteira
@@ -790,3 +788,17 @@ algunos formatos de los párrafos, las tablas y las letras no se guardan: sangr�
 los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven	os zooms são salvos como imagens com link: na apresentação não se aproximam nem voltam
 Zoom de sección	Zoom de seção
 Dentro del archivo había otros que este programa no conoce, y no se han conservado.	Dentro do arquivo havia outros que este programa não conhece e que não foram mantidos.
+no hay notas al final	não há notas de fim
+Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	As imagens e caixas de texto ocultas são salvas assim em ODT, mas o LibreOffice as mostra.
+los permisos del PDF no dejan firmarlo	as permissões do PDF não permitem assiná-lo
+Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Os vínculos dos gráficos com sua pasta são salvos, mas outros programas não os veem: só o gráfico com os dados que tem.
+El ancho tiene que estar entre 1 y 1790 píxeles	A largura deve estar entre 1 e 1790 pixels
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	a caixa, com as das outras assinaturas, cobriria mais de um quarto de uma página já assinada: diminua-a, coloque-a em outra página ou assine sem ela
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Os objetos vinculados a outro arquivo ficam apenas como imagem: ao salvar perde-se para qual arquivo apontam.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	O OpenDocument não guarda o endereço das imagens que também estão dentro do documento.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	As imagens de fundo de parágrafos, tabelas e caixas não são exibidas e são perdidas ao salvar.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	A imagem vinculada de um cabeçalho ou rodapé é perdida ao salvar.
+el campo de firma es de solo lectura	o campo de assinatura é somente leitura
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	o campo de assinatura exige certificar o documento, e o RustyOffice não sabe fazer isso
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	o campo de assinatura exige um carimbo de tempo, e o RustyOffice não sabe adicioná-lo
+ese campo de firma ya no está o ya está firmado	esse campo de assinatura não está mais lá ou já está assinado

@@ -16,7 +16,7 @@ pub(super) struct Help {
     /// Text for which the list was closed with Esc: it does not come back until it changes.
     closed: Option<String>,
     /// Typing happens in the formula bar and not in the cell.
-    bar: bool,
+    pub(super) bar: bool,
 }
 
 const MAX: usize = 8;

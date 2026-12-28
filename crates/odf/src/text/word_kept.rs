@@ -227,7 +227,9 @@ fn own(n: &str) -> bool {
     n != "xmlns" && plain(n) || ["w:", "w14:", "w15:", "ro:"].iter().any(|p| n.strip_prefix(p).is_some_and(plain))
 }
 fn attributes<'e>(o: &mut String, a: impl Iterator<Item = &'e (String, String)>) {
-    for (n, v) in a.filter(|(n, v)| own(n) && v.len() <= MAX_VALUE).take(40) {
+    // A damaged file may say one twice, and what is written has to open.
+    let mut said = std::collections::HashSet::new();
+    for (n, v) in a.filter(|(n, v)| own(n) && v.len() <= MAX_VALUE).take(40).filter(|(n, _)| said.insert(n.as_str())) {
         let _ = write!(o, " {n}=\"{}\"", xml_escape(v));
     }
 }
@@ -674,6 +676,10 @@ pub fn frame_look_to_odf(w: &WordKept, o: &mut String) {
         }
     }
 }
+/// Something that is there and is not seen.
+pub fn is_hidden(w: &WordKept) -> bool {
+    matches!(w.get(FRAMED, "hidden"), Some("1" | "true"))
+}
 /// The title of a frame.
 pub fn title(w: &WordKept) -> Option<String> {
     w.get(FRAMED, "title").map(|t| ooxml::xml::unescape(t.as_bytes()).into_owned())
@@ -693,6 +699,9 @@ pub fn frame_to_odf(w: &WordKept, o: &mut String) {
             let _ = write!(o, " style:rel-{n}=\"{}%\"", v / 1000);
         }
     }
+    if is_hidden(w) {
+        o.push_str(" drawooo:display=\"none\"");
+    }
     o.push_str(&w.attr());
 }
 /// `own` is the frame, and `look` what its styles say.
@@ -707,6 +716,9 @@ pub fn frame_from_odf(own: &E, look: &E) -> WordKept {
     }
     if look.attr("loext:decorative") == Some("true") {
         say("decorative", "1");
+    }
+    if own.attr("drawooo:display").or(own.attr("draw:display")) == Some("none") {
+        say("hidden", "1");
     }
     if let Some(t) = own.attr("svg:title").filter(|t| !t.is_empty()) {
         say("title", &t.chars().take(MAX_TITLE).collect::<String>());

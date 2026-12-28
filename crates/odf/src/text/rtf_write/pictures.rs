@@ -43,7 +43,7 @@ impl RtfWriter<'_> {
     /// `\pict` of a picture of the document, at that size in points.
     pub(super) fn pict(&mut self, middle: usize, w: f32, h: f32, properties: &str) -> Option<String> {
         let d = self.d;
-        let p = self.pictures.entry(middle).or_insert_with(|| d.media.get(middle).and_then(|m| read(&m.1)));
+        let p = self.pictures.entry(middle).or_insert_with(|| d.media.get(middle).and_then(|m| read(&m.1).filter(|_| !crate::outside::is(&m.1))));
         let Some(p) = p else {
             self.warn("Alguna imagen no se pudo guardar en RTF.");
             return None;
@@ -77,7 +77,7 @@ impl RtfWriter<'_> {
             return;
         };
         let Some(p) = self.pict(im.middle, im.width, im.height, "") else { return };
-        let more = format!("{}{}{washout}", shapes::property("shapeType", 75), shapes::raw("pib", &p));
+        let more = format!("{}{}{}{washout}", shapes::unseen(&im.kept.word), shapes::property("shapeType", 75), shapes::raw("pib", &p));
         self.shape(a, (im.width, im.height), "", &im.description, &more, None);
     }
 }

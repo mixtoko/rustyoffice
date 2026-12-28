@@ -153,6 +153,7 @@ impl Typist {
         d.save(&path);
         d.paint(&mut self.px);
         let before = d.said();
+        let chosen = Some(d.reading()).filter(|x| *x != read);
         self.breaks = ext == "odt" && d.breaks();
         self.fonts = std::mem::take(&mut d.app.fonts);
         drop(d);
@@ -160,7 +161,9 @@ impl Typist {
         let mut d = self.open(&path);
         d.paint(&mut self.px);
         let after = d.said();
-        if matches!(ext, "csv" | "tsv") {
+        if matches!(ext, "csv" | "tsv") && chosen.is_some_and(|x| x != d.reading()) {
+            // The file does not say how somebody chose to read it: opened again, it is guessed.
+        } else if matches!(ext, "csv" | "tsv") {
             // A CSV does not say what is a number: `2.5` typed as text is read as one, and shown
             // with the comma of the language. And one with many digits is written whole, though
             // the cell shows it rounded.
@@ -207,7 +210,8 @@ impl Typist {
             let cells = matches!(kind, "xlsx" | "csv" | "tsv");
             let formula = |v: Vec<String>| if cells { v.iter().map(|s| s.split('\t').map(one).collect::<Vec<_>>().join("\t")).collect() } else { v };
             // What follows a lost reference with nothing between them was never a formula: it may be read as one.
-            let never = |s: &str| s.starts_with('=') && s.contains("REF!'");
+            // Nor a word stuck to a column in brackets: the names around it may come back in English.
+            let never = |s: &str| s.starts_with('=') && (s.contains("REF!'") || s.split(']').skip(1).any(|x| x.starts_with(char::is_alphabetic)));
             let after: Vec<String> = after.iter().enumerate().map(|(i, r)| {
                 let was: Vec<&str> = before.get(i).map_or(vec![], |b| b.split('\t').collect());
                 r.split('\t').enumerate().map(|(k, c)| was.get(k).filter(|w| cells && never(w)).copied().unwrap_or(c)).collect::<Vec<_>>().join("\t")
@@ -299,7 +303,9 @@ impl Typist {
 #[track_caller]
 fn same(what: &str, before: &[String], after: &[String]) {
     if let Some((i, (a, b))) = before.iter().zip(after).enumerate().find(|(_, (a, b))| a != b) {
-        panic!("{what}: line {i} was {a:?} and is {b:?}");
+        // With what is around it, to find it in the document.
+        let near = |v: &[String]| v[i.saturating_sub(12)..v.len().min(i + 12)].join(" / ");
+        panic!("{what}: line {i} was {a:?} and is {b:?}\nwas: {}\nis:  {}", near(before), near(after));
     }
     if before.len() != after.len() {
         panic!("{what}: there were {} lines and there are {}", before.len(), after.len());
@@ -418,6 +424,8 @@ impl Desk {
                 }
             }
             Some(WindowCommand::Paste) => self.app.paste_from(&mut self.clipboard),
+            // Nobody gives a name.
+            Some(WindowCommand::SaveAs { .. }) => self.app.wants_pdf = false,
             _ => {}
         }
     }
@@ -553,7 +561,7 @@ impl Desk {
     fn said(&mut self) -> Vec<String> {
         // During a show the shapes known are not those of the slide asked for.
         self.app.end_show();
-        let _ = match self.app.view() {
+        let loaded = match self.app.view() {
             Some(View::Word(_)) => self.app.load_word(),
             Some(View::Slides(_)) => self.app.load_slides(),
             _ => Ok(()),
@@ -561,7 +569,7 @@ impl Desk {
         let current = self.app.current;
         match self.app.tabs.get_mut(current).map(|t| &mut t.view) {
             Some(View::Word(v)) => {
-                let Some(d) = v.document() else { panic!("the document cannot be edited") };
+                let Some(d) = v.document() else { panic!("the document cannot be edited: {loaded:?}, {:?}", self.app.tabs[current].warnings) };
                 let (t, _) = document::plain::from_document(d, document::plain::Format::Text, None, "");
                 // A page break (`\f`) is not text in ODF, but something of the paragraph after it:
                 // there may be an empty one more, or less.
@@ -584,7 +592,7 @@ impl Desk {
                 let Some(View::Slides(v)) = self.app.tabs.get_mut(current).map(|t| &mut t.view) else { return vec![] };
                 let bodies: Vec<u32> = v.shapes().iter().flat_map(|f| f.text.iter().chain(f.cells.iter().map(|c| &c.text))).map(|t| t.body).filter(|b| *b != 0).collect();
                 let i = v.current;
-                let Some(e) = v.editor.as_mut() else { panic!("the slides cannot be edited") };
+                let Some(e) = v.editor.as_mut() else { panic!("the slides cannot be edited: {loaded:?}") };
                 // Of the others only that they are there: the shapes known are those in view.
                 let mut o = vec![format!("{} slides", e.num())];
                 if i == 0 {

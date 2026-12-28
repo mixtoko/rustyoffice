@@ -64,6 +64,8 @@ pub(super) struct Pref {
     new_sheets: u32,
     english: bool,
     r1c1: bool,
+    /// A row typed below a list goes on with it.
+    extend: bool,
     /// 0 light, 1 dark, 2 the desktop's.
     theme: u8,
     contrast: bool,
@@ -183,6 +185,7 @@ impl App {
             new_sheets: a.new_sheets(),
             english: a.value(settings::ENGLISH) == Some("si"),
             r1c1: a.value(settings::REFERENCES) == Some("r1c1"),
+            extend: settings::extends_lists(&a),
             theme,
             contrast: super::tools::contrast::height(),
             ribbon: ribbon::on(),
@@ -284,6 +287,7 @@ impl App {
             Op::PrefDocuments(_) => p.documents = None,
             Op::PrefEnglish => p.english = !p.english,
             Op::PrefR1c1 => p.r1c1 = !p.r1c1,
+            Op::PrefExtend => p.extend = !p.extend,
             Op::PrefNewSheets(n) => p.new_sheets = n as u32,
             Op::PrefsCheck => p.check = !p.check,
             Op::PrefsCapitals => p.extra.capitals = !p.extra.capitals,
@@ -350,7 +354,7 @@ impl App {
             a.set("recuperacion_minutos", p.minutes.to_string());
             a.set("guardar_automaticamente", if p.auto { "si" } else { "no" });
             // As from the factory is not written down.
-            for (key, on, value) in [("copia_al_guardar", p.backup, "si"), (settings::PRIVATE, p.private, "si"), (settings::ENGLISH, p.english, "si"), (settings::REFERENCES, p.r1c1, "r1c1"), (ribbon::mini_bar::KEY, !p.mini, "no")] {
+            for (key, on, value) in [("copia_al_guardar", p.backup, "si"), (settings::PRIVATE, p.private, "si"), (settings::ENGLISH, p.english, "si"), (settings::REFERENCES, p.r1c1, "r1c1"), (settings::EXTEND, !p.extend, "no"), (ribbon::mini_bar::KEY, !p.mini, "no")] {
                 if on {
                     a.set(key, value);
                 } else {
@@ -414,6 +418,7 @@ impl App {
         measures::forget();
         self.key_set.set(Some(p.keys));
         self.enter_goes.set(Some(p.enter));
+        self.calc.extends = Some(p.extend);
         super::tools::contrast::set(p.contrast);
         self.change_interface(p.ribbon);
         // The interface speaks the new language from the next frame (RUSTYOFFICE_LANG still wins).
@@ -473,7 +478,7 @@ impl App {
             (p.name.clone(), p.minutes, p.auto, p.theme, p.lang.clone(), p.units, p.font.clone(), p.size, p.check, p.autocorrect, p.regional);
         let (contrast, ribbon, backup, private, odf) = (p.contrast, p.ribbon, p.backup, p.private, p.odf);
         let (ui_scale, documents, new_sheets) = (p.scale, documents_text(p.documents.as_deref()), p.new_sheets);
-        let (english, r1c1, mini) = (p.english, p.r1c1, p.mini);
+        let (english, r1c1, extend, mini) = (p.english, p.r1c1, p.extend, p.mini);
         let (ui_lang, enter, extra, tab) = (p.ui_lang, p.enter, p.extra, p.tab);
         let whose = p.keys.name(p.keys_lang());
         // The same size for all the tabs: the label column fits the longest one (German ones run long).
@@ -609,7 +614,7 @@ impl App {
                 self.dropdown(o, enter_text(enter), xc, y, 220., Action::Common(Op::MenuEnter), t);
                 let y = row(1., Some("Listas para rellenar"), self, o);
                 self.dialog_button(o, "Editar las listas…", xc, y - 1., false, Action::Common(Op::PrefsLists), t);
-                for (s, on, a) in [("Nombres de función en inglés", english, Op::PrefEnglish), (R1C1, r1c1, Op::PrefR1c1)] {
+                for (s, on, a) in [("Continuar los formatos y las fórmulas de las listas", extend, Op::PrefExtend), ("Nombres de función en inglés", english, Op::PrefEnglish), (R1C1, r1c1, Op::PrefR1c1)] {
                     let y = row(0.8, None, self, o);
                     self.dialog_check(o, s, xc, y, on, Action::Common(a), t);
                 }
@@ -706,9 +711,9 @@ mod tests {
     /// All that the dialog shows. A new option does not compile until it is here.
     fn shown(b: &Bench) -> Vec<(&'static str, String)> {
         let Some(Dialog::Preferences(p)) = &b.app.common.dialog else { panic!() };
-        let Pref { name, minutes, auto, backup, private, odf, scale, documents, new_sheets, english, r1c1, theme, contrast, ribbon, keys, lang, langs: _, units, enter, font, size, check, extra, autocorrect, mini, regional, ui_lang, ui_lang_before: _, tab: _, scroll: _ } = &**p;
+        let Pref { name, minutes, auto, backup, private, odf, scale, documents, new_sheets, english, r1c1, extend, theme, contrast, ribbon, keys, lang, langs: _, units, enter, font, size, check, extra, autocorrect, mini, regional, ui_lang, ui_lang_before: _, tab: _, scroll: _ } = &**p;
         macro_rules! all { ($($k:ident)*) => { vec![("name", name.text.clone()), $((stringify!($k), format!("{:?}", $k))),*] } }
-        all!(minutes auto backup private odf scale documents new_sheets english r1c1 theme contrast ribbon keys lang units enter font size check extra autocorrect mini regional ui_lang)
+        all!(minutes auto backup private odf scale documents new_sheets english r1c1 extend theme contrast ribbon keys lang units enter font size check extra autocorrect mini regional ui_lang)
     }
     /// Another start of the program, with what there is in the disk, and the dialog open.
     fn started() -> Bench {
@@ -740,6 +745,7 @@ mod tests {
             ("new_sheets", Box::new(|a| a.change_preference(Op::PrefNewSheets(3)))),
             ("english", Box::new(|a| a.change_preference(Op::PrefEnglish))),
             ("r1c1", Box::new(|a| a.change_preference(Op::PrefR1c1))),
+            ("extend", Box::new(|a| a.change_preference(Op::PrefExtend))),
             ("theme", Box::new(|a| a.change_preference(Op::PrefsTheme(1)))),
             ("contrast", Box::new(|a| a.change_preference(Op::PrefsContrast))),
             ("ribbon", Box::new(|a| a.change_preference(Op::PrefsRibbon(true)))),
@@ -815,7 +821,7 @@ mod tests {
             Op::PrefsTheme(0), Op::PrefsTheme(1), Op::PrefsTheme(2), Op::PrefsContrast, Op::PrefsRibbon(false), Op::PrefsRibbon(true), Op::MenuScale,
             Op::LangMenu, Op::PrefsCheck, Op::PrefsCapitals, Op::PrefsNumbers, Op::PrefsAutocorrect, Op::PrefsMini,
             Op::FontMenu, Op::MenuSize, Op::MenuFormat(0), Op::MenuFormat(1), Op::MenuFormat(2), Op::MenuNewSheets,
-            Op::MenuEnter, Op::PrefsLists, Op::PrefEnglish, Op::PrefR1c1,
+            Op::MenuEnter, Op::PrefsLists, Op::PrefEnglish, Op::PrefR1c1, Op::PrefExtend,
         ];
         for o in &all {
             assert_eq!(seen.iter().filter(|x| *x == o).count(), 1, "{o:?}");

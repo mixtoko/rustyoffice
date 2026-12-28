@@ -33,7 +33,7 @@ impl Stale {
         let rows = k.rows.keys().next().zip(k.rows.keys().next_back()).map(|(a, b)| Range { f0: *a, f1: *b, c0: 0, c1: MAX_COLS - 1 });
         let cols = k.cols.iter().map(|c| Range { f0: 0, f1: MAX_ROWS - 1, c0: c.0, c1: c.1 });
         // A filter or the height of the rows that say nothing hide any of them.
-        let any = (k.filter || k.outline || k.default_height || k.rest || k.all).then_some(Range { f0: 0, f1: MAX_ROWS - 1, c0: 0, c1: MAX_COLS - 1 });
+        let any = (k.filter || k.outline || k.default_height || k.default_width || k.rest || k.all).then_some(Range { f0: 0, f1: MAX_ROWS - 1, c0: 0, c1: MAX_COLS - 1 });
         let cells = k.cells.bounds();
         let was = self.sheets.get(part).copied();
         let sum = cells.into_iter().chain(cols).chain(rows).chain(any).chain(was).reduce(|a, b| Range { f0: a.f0.min(b.f0), f1: a.f1.max(b.f1), c0: a.c0.min(b.c0), c1: a.c1.max(b.c1) });
@@ -143,6 +143,14 @@ pub(crate) fn fill_bare(q: &mut ooxml::Package, l: &Workbook) {
     }
 }
 
+/// A chart part with what its cells have now.
+pub(crate) fn with_values(l: &Workbook, b: Vec<u8>) -> Vec<u8> {
+    let Ok(mut t) = Tree::read(&b) else { return b };
+    let mut root = std::mem::replace(&mut t.root, Elem::new(0, ""));
+    let changed = each(&mut root, "", l, (false, false), &mut t, &mut MOST_IN_ALL.clone());
+    t.root = root;
+    if changed { t.write() } else { b }
+}
 /// If it is ours, also how their numbers are written is that of the cells.
 fn each(e: &mut Elem, parent: &str, l: &Workbook, how: (bool, bool), t: &mut Tree, left: &mut u64) -> bool {
     if ["strRef", "numRef", "multiLvlStrRef", "datalabelsRange"].iter().any(|k| e.is(k)) {

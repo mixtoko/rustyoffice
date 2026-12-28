@@ -68,7 +68,6 @@ Cerrar	Itxi
 Convirtiendo con LibreOffice…	LibreOffice bidez bihurtzen…
 Datos ▾	Datuak ▾
 El archivo ha cambiado y no se puede leer: ves la versión anterior	Fitxategia aldatu da eta ezin da irakurri: aurreko bertsioa ikusten ari zara
-El archivo no existe.	Fitxategia ez da existitzen.
 El archivo tiene algo que RustyOffice no sabe leer.	Fitxategiak RustyOffice-k irakurtzen ez dakien zerbait dauka.
 Eliminar hoja	Ezabatu orria
 Este enlace no se abre por seguridad	Esteka hau ez da irekitzen, segurtasunagatik
@@ -85,7 +84,6 @@ No hay memoria para abrir el archivo.	Ez dago nahikoa memoriarik fitxategia irek
 No se ha podido abrir	Ezin izan da ireki
 No se puede leer el archivo: {}	Ezin da fitxategia irakurri: {}
 No se puede mostrar este archivo.	Ezin da fitxategi hau erakutsi.
-No tienes permiso para leer este archivo.	Ez duzu fitxategi hau irakurtzeko baimenik.
 Notas	Oharrak
 Otro programa ha cambiado el archivo: aquí siguen tus cambios	Beste programa batek fitxategia aldatu du: zure aldaketek hemen jarraitzen dute
 Preparando el PDF…	PDFa prestatzen…
@@ -93,11 +91,9 @@ Preparando páginas…	Orriak prestatzen…
 Presentar	Aurkeztu
 Reemplazar	Ordeztu
 Reemplazar por	Ordeztu honekin
-RustyOffice todavía no tiene vista propia para este formato.	RustyOffice-k oraindik ez du formatu honetarako ikuspegi propiorik.
 Se ha cancelado la conversión	Bihurketa bertan behera utzi da
 Se ha cancelado la conversión para volver a leer el archivo	Bihurketa bertan behera utzi da fitxategia berriro irakurtzeko
 Sin resultados	Emaitzarik ez
-Sin vista propia	Ikuspegi propiorik ez
 Suelta para abrir	Jaregin irekitzeko
 Suelta para abrir, o una imagen para insertarla aquí	Jaregin irekitzeko, edo irudi bat hemen txertatzeko
 Tema claro	Gai argia
@@ -3365,7 +3361,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	Sinatzeko: Fitxategia > Sinatu d
 RustyOffice no sabe leer ese certificado	RustyOffice-k ez daki ziurtagiri hori irakurtzen
 RustyOffice no sabe firmar este documento	RustyOffice-k ez daki dokumentu hau sinatzen
 Sin firmar: {}	Sinatu gabe: {}
-Un documento con contraseña no se puede firmar todavía	Pasahitza duen dokumentu bat ezin da oraindik sinatu
 Y {} firmas más	Eta beste {} sinadura
 Ya se está firmando un documento	Dagoeneko dokumentu bat sinatzen ari da
 alguien sin nombre	izenik gabeko norbait
@@ -3385,7 +3380,6 @@ Firmar PDF existente…	Sinatu lehendik dagoen PDFa…
 La contraseña no se guarda. El PDF se firma al exportarlo.	Pasahitza ez da gordetzen. PDFa esportatzean sinatzen da.
 Para firmarlo tal como está: Firmar PDF existente…	Dagoen bezala sinatzeko: Sinatu lehendik dagoen PDFa…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Jatorrizko PDF fitxategiaren sinadurak dira: hemen aldatzen dena marrazki gisa gordetzen da, sinadurarik gabe.
-Un PDF con contraseña no se puede firmar todavía	Pasahitza duen PDF bat ezin da oraindik sinatu
 Acciones o JavaScript que se ejecutan al abrirlo	Irekitzean exekutatzen diren ekintzak edo JavaScript kodea
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Ezkutuko objektuak, fitxategiaren aurkibidea hondatuko balitz beste programa batzuek erakutsiko lituzketenak
 Anotaciones que otros programas dibujan sobre las páginas	Beste programa batzuek orrien gainean marrazten dituzten oharpenak
@@ -3595,8 +3589,9 @@ Has dibujado en una diapositiva durante la presentación.	Diapositiba batean mar
 Has dibujado en {} diapositivas durante la presentación.	{} diapositibatan marraztu duzu aurkezpenean zehar.
 Los trazos se quedan como líneas que se pueden cambiar.	Trazuak alda daitezkeen marra gisa geratzen dira.
 Marcador (Ctrl+I)	Markatzailea (Ctrl+I)
+Goma de borrar (Ctrl+E)	Borragoma (Ctrl+E)
 Pluma (Ctrl+P)	Luma (Ctrl+P)
-Quitar el último trazo (Ctrl+Z)	Kendu azken trazua (Ctrl+Z)
+Deshacer el último trazo (Ctrl+Z)	Desegin azken trazua (Ctrl+Z)
 ¿Conservar lo dibujado?	Marraztutakoa mantendu?
 Dibujar ›	Marraztu ›
 Ir a la diapositiva {}	Joan {}. diapositibara
@@ -3825,10 +3820,12 @@ ya existe {}	{} badago lehendik
 Marcar	Markatu
 No se puede rellenar: {}	Ezin da bete: {}
 Quien firmó el PDF no permite cambiarlo	PDFa sinatu zuenak ez du aldatzen uzten
+Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}	Liburuan sartzen ez diren letra-tipoak, baimenik ez dutelako edo handiegiak direlako: {}
 Rellenar «{}»	Bete “{}”
 Los permisos del PDF no dejan rellenar el formulario	PDFaren baimenek ez dute inprimakia betetzen uzten
 el archivo ha cambiado mientras se rellenaba	fitxategia aldatu egin da betetzen ari zinela
 «{}» admite {} caracteres como mucho	“{}” eremuak {} karaktere onartzen ditu gehienez
+«{}» es una fecha: escríbela como {}	«{}» data bat da: idatzi honela: {}
 * Hay que rellenarlo	* Nahitaezkoa
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Inprimaki honek script bidez kalkulatzen edo egiaztatzen ditu eremu batzuk, eta RustyOfficek ez ditu exekutatzen: egiaztatu zuk balio horiek.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Hemen bete ezin diren eremuak ditu: dauden bezala geratzen dira.
@@ -4158,13 +4155,7 @@ Usar los controles con el teclado	Erabili kontrolak teklatuarekin
 vacía: ninguna	hutsik: bat ere ez
 Insertar control	Txertatu kontrola
 Más…	Gehiago…
-Codificación: {}	Kodeketa: {}
-Fechas: {}	Datak: {}
-Hay fechas que parecen {} y se han quedado como texto	Badira {} diruditen datak, eta testu gisa geratu dira
 Lo que has cambiado en la hoja se pierde.	Orrian aldatu duzuna galduko da.
-Puede haber acentos mal leídos	Baliteke azentu batzuk gaizki irakurri izana
-Separador: {}	Bereizlea: {}
-Todo está en una columna: puede que el separador sea otro	Dena zutabe bakarrean dago: agian bereizlea beste bat da
 Volver a leer	Irakurri berriro
 ¿Volver a leer «{}»?	«{}» berriro irakurri?
 Hay conceptos repetidos, cada uno en su porción.	Kontzeptu errepikatuak daude, bakoitza bere zatian.
@@ -4509,7 +4500,7 @@ Exacto {} pt	Zehatz {} pt
 Mínimo {} pt	Gutxienez {} pt
 Usuario	Erabiltzailea
 Campo	Eremua
-Imagen externa	Kanpoko irudia
+Imagen enlazada	Estekatutako irudia
 Imagen {} no compatible	{} irudi bateraezina
 Objeto incrustado	Objektu kapsulatua
 Escenario	Agertokia
@@ -5816,6 +5807,7 @@ Hojas de un libro nuevo	Liburu berri baten orriak
 La última que se usó	Erabilitako azkena
 Tamaño de la interfaz	Interfazearen tamaina
 Carpeta de documentos	Dokumentuen karpeta
+Continuar los formatos y las fórmulas de las listas	Jarraitu zerrenden formatuak eta formulak
 Nombres de función en inglés	Funtzio-izenak ingelesez
 Referencias L1C1: filas y columnas con números (R1C1)	R1C1 erreferentziak: errenkadak eta zutabeak zenbakiekin
 PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	PowerPoint-ek ez du gainmarrarik eta ez du erakutsiko. ODPn LibreOffice-n ere ikusten da.
@@ -6275,7 +6267,7 @@ Dividir en PDF	Zatitu PDFtan
 Girar la página a la derecha	Biratu orria eskuinera
 Girar la página a la izquierda	Biratu orria ezkerrera
 Esto se hace en las páginas de un dibujo	Hau marrazki baten orrietan egiten da
-Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Orria biratu da. Taulak eta diagramak ezin dira biratu: zutik geratu dira
+Página girada. Otros programas verán derechas las tablas	Orria biratuta. Beste programa batzuek zuzen erakutsiko dituzte taulak
 Escribe números de página, como 1-3, 5	Idatzi orri-zenbakiak, adibidez 1-3, 5
 Escribe cuántas páginas lleva cada archivo	Idatzi zenbat orri dituen fitxategi bakoitzak
 Salen demasiados archivos: como mucho, {}	Fitxategi gehiegi: gehienez {}
@@ -6325,3 +6317,243 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	«Hizkuntzak eta hiztegiak» atalean instalatzen diren LibreOffice-ren hiztegiek beren hizkuntzako sinonimoak ere badakartzate.
 Más sinónimos…	Sinonimo gehiago…
 No existe la carpeta {}	{} karpeta ez da existitzen
+Quitar el fondo	Kendu atzeko planoa
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	Honela geratuko da. Zerbait gaizki badago, aukeratu pintzel bat eta margotu gainetik.
+Buscando lo que hay delante…	Aurrean dagoena bilatzen…
+Deshacer el trazo	Desegin marra
+Empezar de nuevo	Hasi berriro
+La imagen es demasiado grande para quitarle el fondo	Irudia handiegia da atzeko planoa kentzeko
+Lo que se quita no se guarda: solo vuelve con Deshacer.	Kentzen dena ez da gordetzen: Desegin aginduarekin bakarrik itzultzen da.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	Kentzen dena, eta moztuta dagoena ere bai, ez da gordetzen: Desegin aginduarekin bakarrik itzultzen da.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	Kenduko dena tindatuta dago. Zerbait gaizki badago, aukeratu pintzel bat eta margotu gainetik.
+No queda nada: pinta encima de lo que se conserva.	Ez da ezer geratzen: margotu gorde nahi denaren gainetik.
+No se ha podido leer la imagen	Ezin izan da irudia irakurri
+No se quita nada: pinta encima de lo que sobra.	Ez da ezer kentzen: margotu soberan dagoenaren gainetik.
+Pincel	Pintzela
+Quitando el fondo…	Atzeko planoa kentzen…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	{0} × {1} puntuarekin gordeko da, bere tamainan ikusten direnekin. Orain {2} × {3} ditu.
+Ver cómo queda	Ikusi nola geratzen den
+Quitar el fondo…	Kendu atzeko planoa…
+Un gráfico dinámico no puede ir a otra hoja	Diagrama dinamiko bat ezin da beste orri batera joan
+Resaltar la fila y la columna	Nabarmendu errenkada eta zutabea
+Ajustar la tabla a la página	Doitu taula orrira
+Color de fondo del párrafo	Paragrafoaren atzeko planoaren kolorea
+Convertir las notas al final en notas al pie	Bihurtu amaiera-oharrak oin-ohar
+Convertir las notas al pie en notas al final	Bihurtu oin-oharrak amaiera-ohar
+Seleccionar el texto con el mismo formato	Hautatu formatu bera duen testua
+Convertir	Bihurtu
+Convertir en nota al final	Bihurtu amaiera-ohar
+Convertir en nota al pie	Bihurtu oin-ohar
+Elige varios objetos, con Mayús y un clic en cada uno	Aukeratu hainbat objektu: Maius eta klik bakoitzean
+No hay texto así	Ez dago horrelako testurik
+Pon el cursor en una nota	Jarri kurtsorea ohar batean
+Seleccionar todo ({})	Hautatu dena ({})
+{} notas convertidas	{} ohar bihurtuta
+Filtrar por esta celda	Iragazi gelaxka honen arabera
+Por el valor de la celda	Gelaxkaren balioaren arabera
+Por el color de la celda	Gelaxkaren kolorearen arabera
+Por el color de la letra	Letra-kolorearen arabera
+Mover a otra hoja	Eraman beste orri batera
+Como imagen	Irudi gisa
+Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Bihurtutako oharrak: {}. Zeuden bezala geratu dira, eraman ezin den zerbaitengatik: {}
+Ocultar el blanco entre páginas	Ezkutatu orrien arteko zuriunea
+Se oculta cuando las páginas se ven una debajo de otra	Orriak bata bestearen azpian ikusten direnean ezkutatzen da
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	Geroago beste sinadura batzuk gehitu ziren, orrien gainean marraztutako lauki batekin
+No hay ninguna página con ese número	Ez dago zenbaki hori duen orririk
+{}; después se añadió otra firma con un recuadro a la vista	{}; geroago lauki ikusgai bat duen beste sinadura bat gehitu zen
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Arrastatu orriaren gainean laukia marrazteko, edo mugitu.
+Añadir una imagen…	Gehitu irudi bat…
+El recuadro de la firma no tiene nada: elige qué se ve en él	Sinaduraren laukia hutsik dago: aukeratu zer ikusten den bertan
+Esa página no se puede mostrar	Orri hori ezin da erakutsi
+Espera a que se vea la página	Itxaron orria ikusi arte
+Fecha: {}	Data: {}
+Mostrar la firma en una página	Erakutsi sinadura orri batean
+Motivo: {}	Arrazoia: {}
+Preparando la página…	Orria prestatzen…
+Quitar la imagen	Kendu irudia
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOfficek ezin du irudi hori irakurri: erabili PNG edo JPEG bat
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Aldatu han eta eguneratu esteka. Hemen idazteko, hautsi lehenago: eskuineko botoia diagraman.
+Los datos están en otro libro: «{}»	Datuak beste liburu batean daude: «{}»
+Gráfico con una copia de sus datos	Diagrama, bere datuen kopiarekin
+Gráfico vinculado a su libro	Bere liburuari estekatutako diagrama
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Gorde lehenago diagramaren liburua eta kopiatu berriro: estekak haren fitxategira eramaten du
+Gráficos vinculados a otros libros…	Beste liburuei estekatutako diagramak…
+Gráficos vinculados…	Estekatutako diagramak…
+1 gráfico	Diagrama 1
+1 gráfico actualizado	Diagrama 1 eguneratuta
+1 gráfico con sus datos dentro	Diagrama 1, bere datuak barruan dituela
+Actualizar el vínculo…	Eguneratu esteka…
+El gráfico no dice de qué celdas son sus datos	Diagramak ez du esaten bere datuak zein gelaxkatakoak diren
+El gráfico pide demasiadas celdas	Diagramak gelaxka gehiegi eskatzen ditu
+El gráfico tiene ahora sus datos dentro	Diagramak orain barruan ditu bere datuak
+Elige antes un gráfico vinculado a otro libro	Aukeratu lehenago beste liburu bati estekatutako diagrama bat
+Este documento no tiene gráficos vinculados.	Dokumentu honek ez du estekatutako diagramarik.
+Gráficos vinculados a otros libros	Beste liburuei estekatutako diagramak
+Ninguno de esos libros se puede leer: se queda lo que hay	Liburu horietako bat ere ezin da irakurri: dagoena geratzen da
+No se puede vincular a ese archivo: tiene que estar en este equipo	Ezin da fitxategi horri estekatu: ordenagailu honetan egon behar du
+Se queda lo que hay.	Dagoena geratzen da.
+Se van a leer estos archivos de tu equipo:	Zure ordenagailuko fitxategi hauek irakurriko dira:
+{} gráficos	{} diagrama
+{} gráficos actualizados	{} diagrama eguneratuta
+{} gráficos con sus datos dentro	{} diagrama, beren datuak barruan dituztela
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Zerrendan sartzen ez diren liburuak: {}. Ikusteko, aukeratu lehenik haien diagrametako bat.
+Siguen vinculados: {}. Sus datos no caben de una vez	Oraindik estekatuta: {}. Haien datuak ez dira batera sartzen
+Son demasiados datos para actualizarlos de una vez	Datu gehiegi dira batera eguneratzeko
+Quitar las filas vacías	Kendu errenkada hutsak
+Quitar los espacios sobrantes	Kendu soberako zuriuneak
+Celdas con espacios de más arregladas: {}	Soberako zuriuneak zituzten gelaxka konponduak: {}
+Filas vacías eliminadas: {}	Kendutako errenkada hutsak: {}
+No hay espacios que quitar	Ez dago kentzeko zuriunerik
+No hay filas vacías que quitar	Ez dago kentzeko errenkada hutsik
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Gainean irudi bat, iruzkin bat edo gelaxka batuak dituztenak geratzen dira: {}
+Arreglar las líneas	Konpondu lerroak
+Unir las líneas cortadas	Elkartu moztutako lerroak
+Unir en un solo párrafo	Elkartu paragrafo bakar batean
+Quitar las líneas en blanco	Kendu lerro zuriak
+Líneas unidas: {}	Elkartutako lerroak: {}
+Líneas en blanco quitadas: {}	Kendutako lerro zuriak: {}
+No hay líneas que unir	Ez dago elkartzeko lerrorik
+No hay líneas en blanco que quitar	Ez dago kentzeko lerro zuririk
+Crear un documento con las diapositivas y sus notas	Sortu dokumentu bat diapositibekin eta haien oharrekin
+Crear un documento solo con las notas	Sortu dokumentu bat oharrekin bakarrik
+La presentación no tiene notas	Aurkezpenak ez du oharrik
+Ir al principio del documento	Joan dokumentuaren hasierara
+Ir al final del documento	Joan dokumentuaren amaierara
+Línea vertical	Lerro bertikala
+Lo copiado es demasiado largo para una imagen: copia menos	Kopiatutakoa luzeegia da irudi baterako: kopiatu gutxiago
+Buscar destinatario	Bilatu hartzailea
+Buscar destinatario…	Bilatu hartzailea…
+Buscar:	Bilatu:
+Buscar…	Bilatu…
+Escribe qué quieres buscar	Idatzi zer bilatu nahi duzun
+Ningún registro tiene «{}»	Ez dago «{}» duen erregistrorik
+No hay más registros con «{}»	Ez dago «{}» duen erregistro gehiagorik
+«{}» solo está en registros que no has elegido	«{}» hautatu ez dituzun erregistroetan bakarrik dago
+Nombre, dirección…	Izena, helbidea…
+Resaltar los campos	Nabarmendu eremuak
+Resaltar los campos de combinación	Nabarmendu konbinazio-eremuak
+Pegar como imagen	Itsatsi irudi gisa
+Elige solo un objeto	Hautatu objektu bakarra
+Lo que va en la línea del texto no se puede ocultar: cambia antes su ajuste	Testuaren lerroan dagoena ezin da ezkutatu: aldatu lehenik doikuntza
+Celdas con datos	Datuak dituzten gelaxkak
+Enlaces	Estekak
+Esta hoja	Orri hau
+Estadísticas del libro	Liburuaren estatistikak
+Estadísticas del libro…	Liburuaren estatistikak…
+La tabla dinámica no tiene ningún campo en Filtros	Taula dinamikoak ez du eremurik Iragazkiak atalean
+Otros objetos	Beste objektuak
+Páginas de filtro de informe	Txosten-iragazkiaren orriak
+Páginas de filtro de informe…	Txosten-iragazkiaren orriak…
+Páginas de filtro	Iragazki-orriak
+Se hace una hoja con la tabla para cada valor de este filtro.	Iragazki honen balio bakoitzeko orri bat egiten da taularekin.
+Se han hecho {} hojas	{} orri egin dira
+Se han hecho {} hojas: faltan {} valores, que ya no caben	{} orri egin dira: {} balio falta dira, ez baitira sartzen
+Tablas dinámicas	Taula dinamikoak
+Ancho predeterminado	Zabalera lehenetsia
+Ancho predeterminado…	Zabalera lehenetsia…
+El de las columnas que no tienen uno propio.	Berezko zabalerarik ez duten zutabeena.
+Color o escala de grises	Kolorea edo gris-eskala
+En blanco y negro	Zuri-beltzean
+En color	Koloretan
+En escala de grises	Gris-eskalan
+Goma de borrar	Borragoma
+Grosor del lápiz	Arkatzaren lodiera
+Arrastra sobre las líneas dibujadas a mano para borrarlas. Esc lo deja	Arrastatu eskuz marraztutako lerroen gainetik ezabatzeko. Esc-ek uzten du
+Rotulador	Errotuladorea
+el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	fitxategia hondatuta dago: hemen dago irakurri ahal izan dena. Jatorrizkoa ez da aldatzen: gorde beste izen batekin
+un PDF	PDF bat
+un archivo de texto	testu-fitxategi bat
+un dibujo de OpenDocument	OpenDocument marrazki bat
+un documento RTF	RTF dokumentu bat
+un documento de Word	Word dokumentu bat
+un texto de OpenDocument	OpenDocument testu bat
+una hoja de cálculo de Excel	Excel kalkulu-orri bat
+una hoja de cálculo de OpenDocument	OpenDocument kalkulu-orri bat
+una imagen	irudi bat
+una lista de texto (CSV)	testu-zerrenda bat (CSV)
+una presentación de OpenDocument	OpenDocument aurkezpen bat
+una presentación de PowerPoint	PowerPoint aurkezpen bat
+una página web	web-orri bat
+El archivo está dañado y puede faltar algo. Se guarda con otro nombre: el original no se cambia	Fitxategia hondatuta dago eta zerbait falta daiteke. Beste izen batekin gordetzen da: jatorrizkoa ez da aldatzen
+Columnas de ancho fijo	Zabalera finkoko zutabeak
+Columnas separadas por {}	Zutabeen bereizlea: {}
+Fechas leídas como {}	Datak honela irakurrita: {}
+Hay fechas escritas como {} que no se han reconocido	Badira {} gisa idatzitako datak, ezagutu ez direnak
+Otras opciones…	Beste aukera batzuk…
+Puede haber letras con acento mal leídas	Baliteke azentudun letra batzuk gaizki irakurrita egotea
+Reconocerlas	Ezagutu
+Separar por los espacios	Bereizi zuriuneetan
+Separar por {}	Bereizi honekin: {}
+Todo ha quedado en una sola columna	Dena zutabe bakar batean geratu da
+punto y coma	puntu eta koma
+coma	koma
+tabulador	tabuladorea
+espacio	zuriunea
+día/mes/año	eguna/hilabetea/urtea
+mes/día/año	hilabetea/eguna/urtea
+año/mes/día	urtea/hilabetea/eguna
+¿No se ve bien? Cambiar…	Ez da ondo ikusten? Aldatu…
+No se ha guardado: ese nombre es de otra clase de archivo. Elige otro nombre	Ez da gorde: izen hori beste fitxategi mota batena da. Aukeratu beste izen bat
+Abrir otro…	Ireki beste bat…
+Abrir «{}»	Ireki «{}»
+El archivo está dañado y no se puede leer. Busca una copia anterior, o consíguelo otra vez.	Fitxategia hondatuta dago eta ezin da irakurri. Bilatu aurreko kopia bat, edo lortu berriro.
+El archivo está dañado, pero se puede leer una parte. Recupérala y guárdala con otro nombre: el original no se cambia.	Fitxategia hondatuta dago, baina zati bat irakur daiteke. Berreskuratu eta gorde beste izen batekin: jatorrizkoa ez da aldatzen.
+El archivo ocupa {} y es demasiado grande para abrirlo aquí. Si puedes, divídelo en varios.	Fitxategiak {} hartzen ditu eta handiegia da hemen irekitzeko. Ahal baduzu, zatitu hainbatetan.
+Es correo de Outlook, que RustyOffice no abre. Ábrelo con Outlook y guarda aparte lo que lleve adjunto.	Outlook-eko posta da, eta RustyOffice-k ez du irekitzen. Ireki Outlook-ekin eta gorde eranskinak bereiz.
+Es solo un enlace a un documento de Google, sin el documento dentro. Ábrelo en el navegador y descárgalo como Word, Excel o PowerPoint.	Google dokumentu baterako esteka baino ez da, dokumentua barruan izan gabe. Ireki nabigatzailean eta deskargatu Word, Excel edo PowerPoint gisa.
+Es un archivo comprimido, no un documento. Descomprímelo y abre lo que lleve dentro.	Fitxategi konprimitu bat da, ez dokumentu bat. Deskonprimitu eta ireki barruan duena.
+Es un diagrama de Visio, que RustyOffice no abre. En Visio, guárdalo como PDF o SVG.	Visio diagrama bat da, eta RustyOffice-k ez du irekitzen. Visio-n, gorde PDF edo SVG gisa.
+Es un documento de Microsoft Works, que RustyOffice no abre. Pide que lo guarden como DOCX, XLSX o RTF.	Microsoft Works dokumentu bat da, eta RustyOffice-k ez du irekitzen. Eskatu DOCX, XLSX edo RTF gisa gordetzeko.
+Es un documento de Pages, de Apple, que RustyOffice no abre. En Pages, expórtalo a Word o a PDF.	Apple-ren Pages dokumentu bat da, eta RustyOffice-k ez du irekitzen. Pages-en, esportatu Word-era edo PDFra.
+Es un documento de WordPerfect, que RustyOffice no abre. Pide que lo guarden como DOCX o RTF.	WordPerfect dokumentu bat da, eta RustyOffice-k ez du irekitzen. Eskatu DOCX edo RTF gisa gordetzeko.
+Es un libro electrónico, que RustyOffice no abre. Ábrelo con un lector de libros.	Liburu elektroniko bat da, eta RustyOffice-k ez du irekitzen. Ireki liburu-irakurgailu batekin.
+Es un plano de CAD, que RustyOffice no abre. Pide que lo guarden como PDF o SVG.	CAD plano bat da, eta RustyOffice-k ez du irekitzen. Eskatu PDF edo SVG gisa gordetzeko.
+Es un programa, no un documento.	Programa bat da, ez dokumentu bat.
+Es un proyecto de Microsoft Project, que RustyOffice no abre. En Project, expórtalo a Excel o a PDF.	Microsoft Project proiektu bat da, eta RustyOffice-k ez du irekitzen. Project-en, esportatu Excel-era edo PDFra.
+Es un vídeo o un sonido, no un documento. Ábrelo con un reproductor.	Bideo edo soinu bat da, ez dokumentu bat. Ireki erreproduzigailu batekin.
+Es una base de datos de Access, que RustyOffice no abre. En Access, exporta a Excel las tablas que necesites.	Access datu-base bat da, eta RustyOffice-k ez du irekitzen. Access-en, esportatu Excel-era behar dituzun taulak.
+Es una hoja de cálculo de Numbers, de Apple, que RustyOffice no abre. En Numbers, expórtala a Excel.	Apple-ren Numbers kalkulu-orri bat da, eta RustyOffice-k ez du irekitzen. Numbers-en, esportatu Excel-era.
+Es una imagen de un tipo que RustyOffice no abre. Guárdala como PNG o JPEG desde otro programa.	RustyOffice-k irekitzen ez duen motako irudi bat da. Gorde PNG edo JPEG gisa beste programa batetik.
+Es una presentación de Keynote, de Apple, que RustyOffice no abre. En Keynote, expórtala a PowerPoint.	Apple-ren Keynote aurkezpen bat da, eta RustyOffice-k ez du irekitzen. Keynote-n, esportatu PowerPoint-era.
+Es una publicación de Publisher, que RustyOffice no abre. En Publisher, guárdala como PDF.	Publisher argitalpen bat da, eta RustyOffice-k ez du irekitzen. Publisher-en, gorde PDF gisa.
+Este archivo solo indica que alguien tiene abierto un documento: no lo lleva dentro. Abre el documento, que está o estaba en la misma carpeta.	Fitxategi honek norbaitek dokumentu bat irekita duela adierazten du soilik: ez du barruan. Ireki dokumentua; karpeta berean dago edo zegoen.
+Este archivo solo indica que alguien tiene abierto «{}»: no lleva el documento dentro.	Fitxategi honek norbaitek «{}» irekita duela adierazten du soilik: ez du dokumentua barruan.
+No se ha podido leer: {}	Ezin izan da irakurri: {}
+No tienes permiso para leer este archivo. Pídeselo a su dueño, o cámbialo en las propiedades del archivo si es tuyo.	Ez duzu fitxategi hau irakurtzeko baimenik. Eskatu jabeari, edo aldatu fitxategiaren propietateetan zurea bada.
+Recuperar lo que se pueda	Berreskuratu ahal dena
+Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	OneNote oharrak dira, eta RustyOffice-k ez ditu irekitzen. OneNote-n, esportatu Word-era edo PDFra.
+«{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	«{}» berez {} da, eta horrela ireki da. Aldaketak gordetzeko, aukeratu beste izen bat
+«{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	«{}» web-orri bat da. Deskargatu baduzu, baliteke webguneko ohar bat izatea, eta ez nahi zenuen fitxategia
+Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú	Taula dinamiko baten datuen azpian zenbatzen ez diren errenkadak daude: sartzeko, freskatu taula bere menutik
+{} tablas dinámicas actualizadas	{} taula dinamiko freskatu dira
+Campo «{}»	«{}» eremua
+Campo «{}» (página {})	«{}» eremua ({}. orria)
+El comentario tiene que ser uno de estos: {}	Iruzkinak hauetako bat izan behar du: {}
+Ese campo no admite comentario	Eremu horrek ez du iruzkinik onartzen
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Eremu horrek ez du lauki ikusgairik: sinadura ez da orrian ikusiko.
+Firmar en	Sinatu hemen
+Pulsa sobre otro campo de la página para firmar en él.	Egin klik orriko beste eremu batean bertan sinatzeko.
+Sin recuadro	Laukirik gabe
+Un recuadro nuevo	Lauki berri bat
+sin nombre	izenik gabe
+Los títulos se repiten desde la primera fila: pon ahí el cursor o elige las filas desde ella	Izenburuak lehen errenkadatik errepikatzen dira: jarri kurtsorea han edo hautatu errenkadak hortik hasita
+Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Lehenik, eraman RustyOffice Aplikazioak karpetara eta ireki berriro: orain aldiro aldatzen den leku batean dago.
+Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Kontuz: zure karpeta pertsonal osoa, hura barruan duen bat edo disko oso bat aukeratu duzu. Agenteak barruko dokumentu guztiak ikusiko ditu. Hobe da txikiago bat aukeratzea.
+Añade una carpeta para ver lo que hay que copiar.	Gehitu karpeta bat zer kopiatu behar den ikusteko.
+Bloque de configuración	Konfigurazio-blokea
+Carpetas	Karpetak
+Conectar un agente de IA	Konektatu AA agente bat
+Copiado	Kopiatuta
+Copiar el bloque	Kopiatu blokea
+Copiar la orden	Kopiatu agindua
+El nombre de una carpeta tiene signos que la terminal de Windows entendería de otra manera. Usa el bloque	Karpeta baten izenak Windowsen terminalak beste era batera ulertuko lituzkeen zeinuak ditu. Erabili blokea
+El nombre de esa carpeta no se puede escribir en la configuración	Karpeta horren izena ezin da konfigurazioan idatzi
+Lo que lea puede llegar a la empresa que da ese servicio. Y un documento puede llevar escritas instrucciones para engañar al agente: elige solo las carpetas que hagan falta y revisa lo que haga.	Irakurtzen duena zerbitzua ematen duen enpresara irits daiteke. Eta dokumentu batek agentea engainatzeko argibideak eduki ditzake: aukeratu behar diren karpetak bakarrik eta berrikusi egiten duena.
+No se sabe dónde está instalado este programa.	Ez dakigu non dagoen instalatuta programa hau.
+O la orden, si la pide	Edo agindua, eskatzen badu
+Para la configuración del agente	Agentearen konfiguraziorako
+RustyOffice no tiene permiso para llegar a esa carpeta desde fuera de esta ventana. Elige una de tu carpeta personal	RustyOfficek ez du baimenik karpeta horretara leiho honetatik kanpo iristeko. Aukeratu zure karpeta pertsonaleko bat
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, crear otros y cambiar los que hay, y nada de fuera de ellas.	MCP darabilen AA programa batek aukeratutako karpetetako dokumentuak bilatu, irakurri eta ikusi, beste batzuk sortu eta daudenak aldatu ahal izango ditu, eta kanpoko ezer ez.
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, y nada de fuera de ellas. No podrá crearlos ni cambiarlos.	MCP darabilen AA programa batek aukeratutako karpetetako dokumentuak bilatu, irakurri eta ikusi ahal izango ditu, eta kanpoko ezer ez. Ezingo ditu sortu edo aldatu.
+Conectar un agente de IA…	Konektatu AA agente bat…
+Carpetas para el agente	Agentearentzako karpetak

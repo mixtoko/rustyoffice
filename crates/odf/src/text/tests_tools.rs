@@ -207,6 +207,79 @@ fn lists_that_go_on_after_another_of_their_style() {
     }
 }
 
+/// A page break in the middle of a numbered heading, or of an item: it has one number, not two.
+#[test]
+fn a_page_break_inside_what_has_a_number() {
+    let styles = "<w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:pPr><w:numPr><w:numId w:val=\"1\"/></w:numPr><w:outlineLvl w:val=\"0\"/></w:pPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Step\"><w:name w:val=\"Step\"/><w:pPr><w:numPr><w:numId w:val=\"1\"/></w:numPr></w:pPr></w:style>";
+    let p = |pp: &str, broken: bool| format!("<w:p><w:pPr>{pp}</w:pPr><w:r><w:t>a</w:t></w:r>{}</w:p>", if broken { "<w:r><w:br w:type=\"page\"/><w:t>b</w:t></w:r>" } else { "" });
+    for pp in ["<w:pStyle w:val=\"Heading1\"/>", "<w:pStyle w:val=\"Step\"/>", "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>"] {
+        let mut b = super::tests_roundtrip::docx(&[p(pp, false), p(pp, true), p(pp, false)].concat(), styles, "", "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>", "");
+        for round in 0..3 {
+            let e = document::edit::Editor::new(b.clone()).unwrap();
+            let mut marks = vec![];
+            document::paragraphs(&e.doc.sections[0].blocks, &mut |p| marks.extend(p.mark.as_ref().map(|m| m.text.to_string()).filter(|m| !m.trim().is_empty())));
+            assert_eq!(marks, ["1.", "2.", "3."], "{pp} {round}");
+            b = to_docx(&from_docx(&b).unwrap().bytes).unwrap().bytes;
+        }
+    }
+}
+
+/// Headings with the number of their style, among others that say it themselves: one count, and those
+/// that start again do so there.
+#[test]
+fn numbers_of_the_style_and_of_the_paragraph_are_one_count() {
+    let numbers = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num><w:num w:numId=\"2\"><w:abstractNumId w:val=\"0\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride></w:num>";
+    let style = |id: &str, more: &str| format!("<w:style w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{id}\"/>{more}</w:style>");
+    let step = style("Step", "<w:pPr><w:numPr><w:numId w:val=\"1\"/></w:numPr></w:pPr>") + &style("Child", "<w:basedOn w:val=\"Step\"/>");
+    let p = |c: char| match c {
+        's' => "<w:p><w:pPr><w:pStyle w:val=\"Step\"/></w:pPr><w:r><w:t>a</w:t></w:r></w:p>".to_string(),
+        'c' => "<w:p><w:pPr><w:pStyle w:val=\"Child\"/></w:pPr><w:r><w:t>a</w:t></w:r></w:p>".to_string(),
+        n => format!("<w:p><w:pPr><w:pStyle w:val=\"Step\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"{n}\"/></w:numPr></w:pPr><w:r><w:t>a</w:t></w:r></w:p>"),
+    };
+    for (body, want) in [("s11s1", "1. 2. 3. 4. 5."), ("s2", "1. 1."), ("ss2sc", "1. 2. 1. 2. 3."), ("c1s2", "1. 2. 3. 1."), ("12s", "1. 1. 2.")] {
+        let mut b = super::tests_roundtrip::docx(&body.chars().map(p).collect::<String>(), &step, "", numbers, "");
+        let rtf = String::from_utf8(to_rtf(&b, &mut |_, _| None).unwrap().bytes).unwrap();
+        let said: Vec<_> = rtf.split("{\\listtext ").skip(1).map(|x| x.split('\\').next().unwrap()).collect();
+        assert_eq!(said.join(" "), want, "{body} {rtf}");
+        for round in 0..3 {
+            let e = document::edit::Editor::new(b.clone()).unwrap();
+            let mut v = vec![];
+            document::paragraphs(&e.doc.sections[0].blocks, &mut |p| v.extend(p.mark.as_ref().map(|m| m.text.to_string())));
+            assert_eq!(v.join(" "), want, "{body} {round}");
+            b = to_docx(&from_docx(&b).unwrap().bytes).unwrap().bytes;
+        }
+    }
+}
+
+/// A header with the list of the text: each one counts by itself, there and back.
+#[test]
+fn lists_of_a_header_count_apart() {
+    let item = |n: u32| format!("<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"{n}\"/></w:numPr></w:pPr><w:r><w:t>a</w:t></w:r></w:p>");
+    let numbers = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num><w:num w:numId=\"2\"><w:abstractNumId w:val=\"0\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride></w:num>";
+    let b = super::tests_roundtrip::docx(&(item(1).repeat(2) + &item(2).repeat(2)), "", "", numbers, "");
+    let mut e = document::edit::Editor::new(b).unwrap();
+    let s = (e.start(), e.start());
+    e.set_header_text(s, false, &document::edit::HeaderText { zones: ["Report".into(), String::new(), String::new()], more: false }).unwrap();
+    let b = e.bytes().unwrap();
+    let mut q = ooxml::Package::from_bytes(b.clone()).unwrap();
+    let name = q.names().find(|n| n.starts_with("word/") && part(&b, n).contains("Report")).unwrap().to_string();
+    let x = part(&b, &name);
+    let end = x.rfind("</").unwrap();
+    q.set(&name, format!("{}{}{}", &x[..end], item(1).repeat(2) + &item(2), &x[end..]).into_bytes());
+    let mut b = q.write().unwrap();
+    for round in 0..3 {
+        let e = document::edit::Editor::new(b.clone()).unwrap();
+        let marks = |b: &[document::Block]| {
+            let mut v = vec![];
+            document::paragraphs(b, &mut |p| v.extend(p.mark.as_ref().map(|m| m.text.to_string())));
+            v.join(" ")
+        };
+        let s = &e.doc.sections[0];
+        assert_eq!((marks(&s.blocks), marks(s.headers[0].as_ref().unwrap())), ("1. 2. 1. 2.".into(), "1. 2. 1.".into()), "{round}");
+        b = to_docx(&from_docx(&b).unwrap().bytes).unwrap().bytes;
+    }
+}
+
 /// Numbers with more zeros: Word has no name for them.
 #[test]
 fn lists_with_two_or_more_zeros() {

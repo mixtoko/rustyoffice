@@ -71,7 +71,6 @@ Cerrar	Schließen
 Convirtiendo con LibreOffice…	Konvertierung mit LibreOffice…
 Datos ▾	Daten ▾
 El archivo ha cambiado y no se puede leer: ves la versión anterior	Die Datei hat sich geändert und kann nicht gelesen werden: Sie sehen die vorherige Version
-El archivo no existe.	Die Datei existiert nicht.
 El archivo tiene algo que RustyOffice no sabe leer.	Die Datei enthält etwas, das RustyOffice nicht lesen kann.
 Eliminar hoja	Tabelle löschen
 Este enlace no se abre por seguridad	Dieser Link wird aus Sicherheitsgründen nicht geöffnet
@@ -88,7 +87,6 @@ No hay memoria para abrir el archivo.	Nicht genügend Speicher, um die Datei zu 
 No se ha podido abrir	Konnte nicht geöffnet werden
 No se puede leer el archivo: {}	Die Datei kann nicht gelesen werden: {}
 No se puede mostrar este archivo.	Diese Datei kann nicht angezeigt werden.
-No tienes permiso para leer este archivo.	Sie haben keine Berechtigung, diese Datei zu lesen.
 Notas	Notizen
 Otro programa ha cambiado el archivo: aquí siguen tus cambios	Ein anderes Programm hat die Datei geändert: Ihre Änderungen sind noch hier
 Preparando el PDF…	PDF wird vorbereitet…
@@ -96,19 +94,17 @@ Preparando páginas…	Seiten werden vorbereitet…
 Presentar	Präsentation starten
 Reemplazar	Ersetzen
 Reemplazar por	Ersetzen durch
-RustyOffice todavía no tiene vista propia para este formato.	RustyOffice kann dieses Format noch nicht selbst anzeigen.
 Se ha cancelado la conversión	Die Konvertierung wurde abgebrochen
 Se ha cancelado la conversión para volver a leer el archivo	Die Konvertierung wurde abgebrochen, um die Datei neu zu laden
 Sin resultados	Keine Ergebnisse
-Sin vista propia	Kein eigener Betrachter
 Suelta para abrir	Zum Öffnen loslassen
 Suelta para abrir, o una imagen para insertarla aquí	Zum Öffnen loslassen, oder ein Bild, um es hier einzufügen
 Tema claro	Helles Design
 Tema oscuro	Dunkles Design
 Toda la hoja	Gesamte Tabelle
 Todo	Alle
-Ver con LibreOffice	In LibreOffice öffnen
-Ver con LibreOffice: {}	In LibreOffice öffnen: {}
+Ver con LibreOffice	Mit LibreOffice ansehen
+Ver con LibreOffice: {}	Mit LibreOffice ansehen: {}
 la fuente {} no está instalada: se usa {}	die Schriftart {} ist nicht installiert: {} wird verwendet
 y {} más	und {} weitere
 {} de {}	{} von {}
@@ -3427,7 +3423,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	Zum Signieren: Datei > Digital s
 RustyOffice no sabe leer ese certificado	RustyOffice kann dieses Zertifikat nicht lesen
 RustyOffice no sabe firmar este documento	RustyOffice kann dieses Dokument nicht signieren
 Sin firmar: {}	Nicht signiert: {}
-Un documento con contraseña no se puede firmar todavía	Ein kennwortgeschütztes Dokument kann noch nicht signiert werden
 Y {} firmas más	Und {} weitere Signaturen
 Ya se está firmando un documento	Es wird bereits ein Dokument signiert
 alguien sin nombre	jemand ohne Namen
@@ -3448,7 +3443,6 @@ Firmar PDF existente…	Vorhandenes PDF signieren…
 La contraseña no se guarda. El PDF se firma al exportarlo.	Das Passwort wird nicht gespeichert. Das PDF wird beim Exportieren signiert.
 Para firmarlo tal como está: Firmar PDF existente…	Um es so zu signieren, wie es ist: Vorhandenes PDF signieren…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Dies sind die Signaturen der ursprünglichen PDF-Datei: Was hier geändert wird, wird als Zeichnung gespeichert, ohne sie.
-Un PDF con contraseña no se puede firmar todavía	Ein passwortgeschütztes PDF kann noch nicht signiert werden
 Acciones o JavaScript que se ejecutan al abrirlo	Aktionen oder JavaScript, die beim Öffnen ausgeführt werden
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Verborgene Objekte, die andere Programme anzeigen würden, wenn der Index der Datei beschädigt würde
 Anotaciones que otros programas dibujan sobre las páginas	Anmerkungen, die andere Programme über die Seiten zeichnen
@@ -3659,8 +3653,9 @@ Has dibujado en una diapositiva durante la presentación.	Sie haben während der
 Has dibujado en {} diapositivas durante la presentación.	Sie haben während der Präsentation auf {} Folien gezeichnet.
 Los trazos se quedan como líneas que se pueden cambiar.	Die Striche bleiben als bearbeitbare Linien.
 Marcador (Ctrl+I)	Textmarker (Strg+I)
+Goma de borrar (Ctrl+E)	Radierer (Strg+E)
 Pluma (Ctrl+P)	Stift (Strg+P)
-Quitar el último trazo (Ctrl+Z)	Letzten Strich entfernen (Strg+Z)
+Deshacer el último trazo (Ctrl+Z)	Letzten Strich rückgängig machen (Strg+Z)
 ¿Conservar lo dibujado?	Zeichnungen behalten?
 Dibujar ›	Zeichnen ›
 Ir a la diapositiva {}	Gehe zu Folie {}
@@ -3889,10 +3884,12 @@ ya existe {}	{} existiert bereits
 Marcar	Markieren
 No se puede rellenar: {}	Kann nicht ausgefüllt werden: {}
 Quien firmó el PDF no permite cambiarlo	Wer das PDF signiert hat, erlaubt keine Änderungen
+Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}	Schriften, die nicht im Buch sind, weil sie es nicht erlauben oder zu groß sind: {}
 Rellenar «{}»	„{}“ ausfüllen
 Los permisos del PDF no dejan rellenar el formulario	Die Berechtigungen des PDF lassen das Ausfüllen des Formulars nicht zu
 el archivo ha cambiado mientras se rellenaba	die Datei hat sich beim Ausfüllen geändert
 «{}» admite {} caracteres como mucho	„{}“ erlaubt höchstens {} Zeichen
+«{}» es una fecha: escríbela como {}	„{}“ ist ein Datum: schreiben Sie es wie {}
 * Hay que rellenarlo	* Pflichtfeld
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Dieses Formular berechnet oder prüft einige Felder mit Skripten, die RustyOffice nicht ausführt: Prüfen Sie diese Werte selbst.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Es hat Felder, die hier nicht ausgefüllt werden können: Sie bleiben, wie sie sind.
@@ -4222,13 +4219,7 @@ Usar los controles con el teclado	Steuerelemente mit der Tastatur bedienen
 vacía: ninguna	leer: keine
 Insertar control	Steuerelement einfügen
 Más…	Mehr…
-Codificación: {}	Kodierung: {}
-Fechas: {}	Datumsangaben: {}
-Hay fechas que parecen {} y se han quedado como texto	Einige Datumsangaben sehen nach {} aus und blieben Text
 Lo que has cambiado en la hoja se pierde.	Ihre Änderungen am Blatt gehen verloren.
-Puede haber acentos mal leídos	Umlaute und Akzente sind möglicherweise falsch gelesen
-Separador: {}	Trennzeichen: {}
-Todo está en una columna: puede que el separador sea otro	Alles steht in einer Spalte: Vielleicht ist das Trennzeichen ein anderes
 Volver a leer	Neu einlesen
 ¿Volver a leer «{}»?	„{}“ neu einlesen?
 Hay conceptos repetidos, cada uno en su porción.	Kategorien wiederholen sich, jede mit eigenem Segment.
@@ -4573,7 +4564,7 @@ Exacto {} pt	Genau {} pt
 Mínimo {} pt	Mindestens {} pt
 Usuario	Benutzer
 Campo	Feld
-Imagen externa	Verknüpftes Bild
+Imagen enlazada	Verknüpftes Bild
 Imagen {} no compatible	Nicht unterstütztes Bild ({})
 Objeto incrustado	Eingebettetes Objekt
 Escenario	Szenario
@@ -5880,6 +5871,7 @@ Hojas de un libro nuevo	Blätter in neuer Arbeitsmappe
 La última que se usó	Der zuletzt verwendete
 Tamaño de la interfaz	Größe der Oberfläche
 Carpeta de documentos	Dokumentenordner
+Continuar los formatos y las fórmulas de las listas	Formate und Formeln von Listen fortsetzen
 Nombres de función en inglés	Funktionsnamen auf Englisch
 Referencias L1C1: filas y columnas con números (R1C1)	Z1S1-Bezüge: Zeilen und Spalten mit Zahlen (R1C1)
 PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	PowerPoint kennt keine Überstreichung und zeigt sie nicht an. In ODP zeigt sie auch LibreOffice.
@@ -6339,7 +6331,7 @@ Dividir en PDF	In PDF aufteilen
 Girar la página a la derecha	Seite nach rechts drehen
 Girar la página a la izquierda	Seite nach links drehen
 Esto se hace en las páginas de un dibujo	Das geht auf den Seiten einer Zeichnung
-Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Seite gedreht. Tabellen und Diagramme lassen sich nicht drehen: Sie bleiben aufrecht
+Página girada. Otros programas verán derechas las tablas	Seite gedreht. Andere Programme zeigen ihre Tabellen aufrecht
 Escribe números de página, como 1-3, 5	Seitenzahlen eingeben, z. B. 1-3, 5
 Escribe cuántas páginas lleva cada archivo	Eingeben, wie viele Seiten jede Datei hat
 Salen demasiados archivos: como mucho, {}	Zu viele Dateien: höchstens {}
@@ -6389,3 +6381,243 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Die LibreOffice-Wörterbücher, die unter „Sprachen und Wörterbücher“ installiert werden, enthalten auch die Synonyme ihrer Sprache.
 Más sinónimos…	Weitere Synonyme…
 No existe la carpeta {}	Der Ordner {} existiert nicht
+Quitar el fondo	Hintergrund entfernen
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	So sieht es aus. Wenn etwas nicht stimmt, wählen Sie einen Pinsel und malen Sie darüber.
+Buscando lo que hay delante…	Der Vordergrund wird gesucht …
+Deshacer el trazo	Strich rückgängig machen
+Empezar de nuevo	Neu beginnen
+La imagen es demasiado grande para quitarle el fondo	Das Bild ist zu groß, um seinen Hintergrund zu entfernen
+Lo que se quita no se guarda: solo vuelve con Deshacer.	Was entfernt wird, wird nicht aufbewahrt: Nur Rückgängig bringt es zurück.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	Was entfernt wird, auch das Zugeschnittene, wird nicht aufbewahrt: Nur Rückgängig bringt es zurück.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	Was entfernt wird, ist eingefärbt. Wenn etwas nicht stimmt, wählen Sie einen Pinsel und malen Sie darüber.
+No queda nada: pinta encima de lo que se conserva.	Es bleibt nichts übrig: Malen Sie über das, was bleiben soll.
+No se ha podido leer la imagen	Das Bild konnte nicht gelesen werden
+No se quita nada: pinta encima de lo que sobra.	Es wird nichts entfernt: Malen Sie über das, was weg soll.
+Pincel	Pinsel
+Quitando el fondo…	Der Hintergrund wird entfernt …
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	Es wird mit {0} × {1} Pixeln gespeichert, so vielen, wie in seiner Größe zu sehen sind. Jetzt hat es {2} × {3}.
+Ver cómo queda	Ergebnis anzeigen
+Quitar el fondo…	Hintergrund entfernen…
+Un gráfico dinámico no puede ir a otra hoja	Ein PivotChart kann nicht in ein anderes Blatt verschoben werden
+Resaltar la fila y la columna	Zeile und Spalte hervorheben
+Ajustar la tabla a la página	Tabelle an Seite anpassen
+Color de fondo del párrafo	Absatzschattierung
+Convertir las notas al final en notas al pie	Endnoten in Fußnoten umwandeln
+Convertir las notas al pie en notas al final	Fußnoten in Endnoten umwandeln
+Seleccionar el texto con el mismo formato	Text mit ähnlicher Formatierung markieren
+Convertir	Umwandeln
+Convertir en nota al final	In Endnote umwandeln
+Convertir en nota al pie	In Fußnote umwandeln
+Elige varios objetos, con Mayús y un clic en cada uno	Wählen Sie mehrere Objekte aus: Umschalttaste und Klick auf jedes
+No hay texto así	Es gibt keinen solchen Text
+Pon el cursor en una nota	Setzen Sie den Cursor in eine Fuß- oder Endnote
+Seleccionar todo ({})	Alles auswählen ({})
+{} notas convertidas	{} Noten umgewandelt
+Filtrar por esta celda	Nach dieser Zelle filtern
+Por el valor de la celda	Nach Zellwert
+Por el color de la celda	Nach Zellfarbe
+Por el color de la letra	Nach Schriftfarbe
+Mover a otra hoja	In ein anderes Blatt verschieben
+Como imagen	Als Bild
+Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Umgewandelte Noten: {}. Unverändert geblieben, weil etwas nicht übernommen werden kann: {}
+Ocultar el blanco entre páginas	Leerraum zwischen den Seiten ausblenden
+Se oculta cuando las páginas se ven una debajo de otra	Er wird ausgeblendet, wenn die Seiten untereinander angezeigt werden
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	Später wurden weitere Signaturen hinzugefügt, mit einem Feld auf den Seiten
+No hay ninguna página con ese número	Es gibt keine Seite mit dieser Nummer
+{}; después se añadió otra firma con un recuadro a la vista	{}; später wurde eine weitere Signatur mit sichtbarem Feld hinzugefügt
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Ziehen Sie auf der Seite, um das Feld zu zeichnen, oder verschieben Sie es.
+Añadir una imagen…	Bild hinzufügen…
+El recuadro de la firma no tiene nada: elige qué se ve en él	Das Feld der Signatur ist leer: Wählen Sie, was darin zu sehen ist
+Esa página no se puede mostrar	Diese Seite kann nicht angezeigt werden
+Espera a que se vea la página	Warten Sie, bis die Seite zu sehen ist
+Fecha: {}	Datum: {}
+Mostrar la firma en una página	Signatur auf einer Seite anzeigen
+Motivo: {}	Grund: {}
+Preparando la página…	Seite wird vorbereitet…
+Quitar la imagen	Bild entfernen
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOffice kann dieses Bild nicht lesen: Verwenden Sie PNG oder JPEG
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Ändern Sie sie dort und aktualisieren Sie die Verknüpfung. Um sie hier einzugeben, lösen Sie sie zuerst: Rechtsklick auf das Diagramm.
+Los datos están en otro libro: «{}»	Die Daten sind in einer anderen Arbeitsmappe: „{}“
+Gráfico con una copia de sus datos	Diagramm mit einer Kopie seiner Daten
+Gráfico vinculado a su libro	Diagramm mit Verknüpfung zu seiner Arbeitsmappe
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Speichern Sie zuerst die Arbeitsmappe des Diagramms und kopieren Sie es erneut: Die Verknüpfung führt zu ihrer Datei
+Gráficos vinculados a otros libros…	Mit Arbeitsmappen verknüpfte Diagramme…
+Gráficos vinculados…	Verknüpfte Diagramme…
+1 gráfico	1 Diagramm
+1 gráfico actualizado	1 Diagramm aktualisiert
+1 gráfico con sus datos dentro	1 Diagramm mit seinen Daten im Dokument
+Actualizar el vínculo…	Verknüpfung aktualisieren…
+El gráfico no dice de qué celdas son sus datos	Das Diagramm gibt nicht an, aus welchen Zellen seine Daten stammen
+El gráfico pide demasiadas celdas	Das Diagramm verlangt zu viele Zellen
+El gráfico tiene ahora sus datos dentro	Das Diagramm enthält jetzt seine Daten
+Elige antes un gráfico vinculado a otro libro	Wählen Sie zuerst ein mit einer anderen Arbeitsmappe verknüpftes Diagramm
+Este documento no tiene gráficos vinculados.	Dieses Dokument hat keine verknüpften Diagramme.
+Gráficos vinculados a otros libros	Mit Arbeitsmappen verknüpfte Diagramme
+Ninguno de esos libros se puede leer: se queda lo que hay	Keine dieser Arbeitsmappen kann gelesen werden: Alles bleibt, wie es ist
+No se puede vincular a ese archivo: tiene que estar en este equipo	Mit dieser Datei kann nicht verknüpft werden: Sie muss auf diesem Computer sein
+Se queda lo que hay.	Alles bleibt, wie es ist.
+Se van a leer estos archivos de tu equipo:	Diese Dateien Ihres Computers werden gelesen:
+{} gráficos	{} Diagramme
+{} gráficos actualizados	{} Diagramme aktualisiert
+{} gráficos con sus datos dentro	{} Diagramme mit ihren Daten im Dokument
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Arbeitsmappen, die nicht in die Liste passen: {}. Wählen Sie zuerst eines ihrer Diagramme aus, um sie zu sehen.
+Siguen vinculados: {}. Sus datos no caben de una vez	Noch verknüpft: {}. Ihre Daten passen nicht auf einmal
+Son demasiados datos para actualizarlos de una vez	Das sind zu viele Daten, um sie auf einmal zu aktualisieren
+Quitar las filas vacías	Leere Zeilen entfernen
+Quitar los espacios sobrantes	Überflüssige Leerzeichen entfernen
+Celdas con espacios de más arregladas: {}	Zellen mit überflüssigen Leerzeichen bereinigt: {}
+Filas vacías eliminadas: {}	Leere Zeilen entfernt: {}
+No hay espacios que quitar	Es gibt keine überflüssigen Leerzeichen
+No hay filas vacías que quitar	Es gibt keine leeren Zeilen
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Zeilen mit einem Bild, einem Kommentar oder verbundenen Zellen bleiben: {}
+Arreglar las líneas	Zeilen aufräumen
+Unir las líneas cortadas	Umbrochene Zeilen zusammenfügen
+Unir en un solo párrafo	Zu einem Absatz zusammenfügen
+Quitar las líneas en blanco	Leere Zeilen entfernen
+Líneas unidas: {}	Zusammengefügte Zeilen: {}
+Líneas en blanco quitadas: {}	Leere Zeilen entfernt: {}
+No hay líneas que unir	Es gibt keine Zeilen zum Zusammenfügen
+No hay líneas en blanco que quitar	Es gibt keine leeren Zeilen
+Crear un documento con las diapositivas y sus notas	Dokument mit den Folien und ihren Notizen erstellen
+Crear un documento solo con las notas	Dokument nur mit den Notizen erstellen
+La presentación no tiene notas	Die Präsentation hat keine Notizen
+Ir al principio del documento	Zum Anfang des Dokuments
+Ir al final del documento	Zum Ende des Dokuments
+Línea vertical	Vertikale Linie
+Lo copiado es demasiado largo para una imagen: copia menos	Das Kopierte ist zu lang für ein Bild: Kopieren Sie weniger
+Buscar destinatario	Empfänger suchen
+Buscar destinatario…	Empfänger suchen…
+Buscar:	Suchen:
+Buscar…	Suchen…
+Escribe qué quieres buscar	Geben Sie ein, was Sie suchen
+Ningún registro tiene «{}»	Kein Datensatz enthält „{}“
+No hay más registros con «{}»	Keine weiteren Datensätze mit „{}“
+«{}» solo está en registros que no has elegido	„{}“ kommt nur in nicht ausgewählten Datensätzen vor
+Nombre, dirección…	Name, Adresse…
+Resaltar los campos	Felder hervorheben
+Resaltar los campos de combinación	Seriendruckfelder hervorheben
+Pegar como imagen	Als Bild einfügen
+Elige solo un objeto	Wählen Sie nur ein Objekt aus
+Lo que va en la línea del texto no se puede ocultar: cambia antes su ajuste	Was in der Textzeile steht, kann nicht ausgeblendet werden: Ändern Sie zuerst den Umbruch
+Celdas con datos	Zellen mit Daten
+Enlaces	Links
+Esta hoja	Dieses Blatt
+Estadísticas del libro	Arbeitsmappenstatistik
+Estadísticas del libro…	Arbeitsmappenstatistik…
+La tabla dinámica no tiene ningún campo en Filtros	Die Pivot-Tabelle hat kein Feld unter Filter
+Otros objetos	Andere Objekte
+Páginas de filtro de informe	Berichtsfilterseiten
+Páginas de filtro de informe…	Berichtsfilterseiten…
+Páginas de filtro	Filterseiten
+Se hace una hoja con la tabla para cada valor de este filtro.	Für jeden Wert dieses Filters wird ein Blatt mit der Tabelle erstellt.
+Se han hecho {} hojas	Erstellte Blätter: {}
+Se han hecho {} hojas: faltan {} valores, que ya no caben	Erstellte Blätter: {}. Nicht mehr aufgenommene Werte: {}
+Tablas dinámicas	Pivot-Tabellen
+Ancho predeterminado	Standardbreite
+Ancho predeterminado…	Standardbreite…
+El de las columnas que no tienen uno propio.	Die der Spalten ohne eigene Breite.
+Color o escala de grises	Farbe oder Graustufen
+En blanco y negro	Schwarzweiß
+En color	In Farbe
+En escala de grises	In Graustufen
+Goma de borrar	Radierer
+Grosor del lápiz	Stiftbreite
+Arrastra sobre las líneas dibujadas a mano para borrarlas. Esc lo deja	Über die von Hand gezeichneten Linien ziehen, um sie zu löschen. Esc beendet
+Rotulador	Textmarker
+el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	die Datei ist beschädigt: hier ist, was gelesen werden konnte. Das Original wird nicht geändert: Speichern Sie sie unter einem anderen Namen
+un PDF	eine PDF-Datei
+un archivo de texto	eine Textdatei
+un dibujo de OpenDocument	eine OpenDocument-Zeichnung
+un documento RTF	ein RTF-Dokument
+un documento de Word	ein Word-Dokument
+un texto de OpenDocument	ein OpenDocument-Text
+una hoja de cálculo de Excel	eine Excel-Tabelle
+una hoja de cálculo de OpenDocument	eine OpenDocument-Tabelle
+una imagen	ein Bild
+una lista de texto (CSV)	eine Textliste (CSV)
+una presentación de OpenDocument	eine OpenDocument-Präsentation
+una presentación de PowerPoint	eine PowerPoint-Präsentation
+una página web	eine Webseite
+El archivo está dañado y puede faltar algo. Se guarda con otro nombre: el original no se cambia	Die Datei ist beschädigt und es kann etwas fehlen. Sie wird unter einem anderen Namen gespeichert: Das Original wird nicht geändert
+Columnas de ancho fijo	Spalten mit fester Breite
+Columnas separadas por {}	Spalten getrennt durch {}
+Fechas leídas como {}	Datumsangaben gelesen als {}
+Hay fechas escritas como {} que no se han reconocido	Es gibt Datumsangaben im Format {}, die nicht erkannt wurden
+Otras opciones…	Weitere Optionen…
+Puede haber letras con acento mal leídas	Buchstaben mit Akzent oder Umlaute können falsch gelesen sein
+Reconocerlas	Erkennen
+Separar por los espacios	An den Leerzeichen trennen
+Separar por {}	Trennen durch {}
+Todo ha quedado en una sola columna	Alles steht in einer einzigen Spalte
+punto y coma	Semikolon
+coma	Komma
+tabulador	Tabulator
+espacio	Leerzeichen
+día/mes/año	Tag/Monat/Jahr
+mes/día/año	Monat/Tag/Jahr
+año/mes/día	Jahr/Monat/Tag
+¿No se ve bien? Cambiar…	Sieht es falsch aus? Ändern…
+No se ha guardado: ese nombre es de otra clase de archivo. Elige otro nombre	Nicht gespeichert: Dieser Name gehört zu einer anderen Art von Datei. Wählen Sie einen anderen Namen
+Abrir otro…	Andere öffnen…
+Abrir «{}»	„{}“ öffnen
+El archivo está dañado y no se puede leer. Busca una copia anterior, o consíguelo otra vez.	Die Datei ist beschädigt und kann nicht gelesen werden. Suchen Sie eine frühere Kopie oder besorgen Sie sie erneut.
+El archivo está dañado, pero se puede leer una parte. Recupérala y guárdala con otro nombre: el original no se cambia.	Die Datei ist beschädigt, aber ein Teil ist lesbar. Stellen Sie ihn wieder her und speichern Sie ihn unter einem anderen Namen: Das Original wird nicht geändert.
+El archivo ocupa {} y es demasiado grande para abrirlo aquí. Si puedes, divídelo en varios.	Die Datei ist {} groß und damit zu groß, um sie hier zu öffnen. Teilen Sie sie wenn möglich in mehrere auf.
+Es correo de Outlook, que RustyOffice no abre. Ábrelo con Outlook y guarda aparte lo que lleve adjunto.	Das ist eine Outlook-Mail, die RustyOffice nicht öffnet. Öffnen Sie sie mit Outlook und speichern Sie die Anhänge separat.
+Es solo un enlace a un documento de Google, sin el documento dentro. Ábrelo en el navegador y descárgalo como Word, Excel o PowerPoint.	Das ist nur ein Link zu einem Google-Dokument, ohne das Dokument selbst. Öffnen Sie es im Browser und laden Sie es als Word, Excel oder PowerPoint herunter.
+Es un archivo comprimido, no un documento. Descomprímelo y abre lo que lleve dentro.	Das ist ein komprimiertes Archiv, kein Dokument. Entpacken Sie es und öffnen Sie, was darin ist.
+Es un diagrama de Visio, que RustyOffice no abre. En Visio, guárdalo como PDF o SVG.	Das ist ein Visio-Diagramm, das RustyOffice nicht öffnet. Speichern Sie es in Visio als PDF oder SVG.
+Es un documento de Microsoft Works, que RustyOffice no abre. Pide que lo guarden como DOCX, XLSX o RTF.	Das ist ein Microsoft-Works-Dokument, das RustyOffice nicht öffnet. Bitten Sie darum, es als DOCX, XLSX oder RTF zu speichern.
+Es un documento de Pages, de Apple, que RustyOffice no abre. En Pages, expórtalo a Word o a PDF.	Das ist ein Dokument von Apple Pages, das RustyOffice nicht öffnet. Exportieren Sie es in Pages als Word oder PDF.
+Es un documento de WordPerfect, que RustyOffice no abre. Pide que lo guarden como DOCX o RTF.	Das ist ein WordPerfect-Dokument, das RustyOffice nicht öffnet. Bitten Sie darum, es als DOCX oder RTF zu speichern.
+Es un libro electrónico, que RustyOffice no abre. Ábrelo con un lector de libros.	Das ist ein E-Book, das RustyOffice nicht öffnet. Öffnen Sie es mit einem E-Book-Reader.
+Es un plano de CAD, que RustyOffice no abre. Pide que lo guarden como PDF o SVG.	Das ist eine CAD-Zeichnung, die RustyOffice nicht öffnet. Bitten Sie darum, sie als PDF oder SVG zu speichern.
+Es un programa, no un documento.	Das ist ein Programm, kein Dokument.
+Es un proyecto de Microsoft Project, que RustyOffice no abre. En Project, expórtalo a Excel o a PDF.	Das ist ein Projekt von Microsoft Project, das RustyOffice nicht öffnet. Exportieren Sie es in Project als Excel oder PDF.
+Es un vídeo o un sonido, no un documento. Ábrelo con un reproductor.	Das ist ein Video oder eine Tonaufnahme, kein Dokument. Öffnen Sie es mit einem Mediaplayer.
+Es una base de datos de Access, que RustyOffice no abre. En Access, exporta a Excel las tablas que necesites.	Das ist eine Access-Datenbank, die RustyOffice nicht öffnet. Exportieren Sie in Access die benötigten Tabellen nach Excel.
+Es una hoja de cálculo de Numbers, de Apple, que RustyOffice no abre. En Numbers, expórtala a Excel.	Das ist eine Tabelle von Apple Numbers, die RustyOffice nicht öffnet. Exportieren Sie sie in Numbers als Excel.
+Es una imagen de un tipo que RustyOffice no abre. Guárdala como PNG o JPEG desde otro programa.	Das ist ein Bild in einem Format, das RustyOffice nicht öffnet. Speichern Sie es mit einem anderen Programm als PNG oder JPEG.
+Es una presentación de Keynote, de Apple, que RustyOffice no abre. En Keynote, expórtala a PowerPoint.	Das ist eine Präsentation von Apple Keynote, die RustyOffice nicht öffnet. Exportieren Sie sie in Keynote als PowerPoint.
+Es una publicación de Publisher, que RustyOffice no abre. En Publisher, guárdala como PDF.	Das ist eine Publisher-Publikation, die RustyOffice nicht öffnet. Speichern Sie sie in Publisher als PDF.
+Este archivo solo indica que alguien tiene abierto un documento: no lo lleva dentro. Abre el documento, que está o estaba en la misma carpeta.	Diese Datei zeigt nur an, dass jemand ein Dokument geöffnet hat: Sie enthält es nicht. Öffnen Sie das Dokument, das im selben Ordner liegt oder lag.
+Este archivo solo indica que alguien tiene abierto «{}»: no lleva el documento dentro.	Diese Datei zeigt nur an, dass jemand „{}“ geöffnet hat: Sie enthält das Dokument nicht.
+No se ha podido leer: {}	Konnte nicht gelesen werden: {}
+No tienes permiso para leer este archivo. Pídeselo a su dueño, o cámbialo en las propiedades del archivo si es tuyo.	Sie haben keine Berechtigung, diese Datei zu lesen. Bitten Sie den Besitzer darum oder ändern Sie sie in den Eigenschaften der Datei, wenn sie Ihnen gehört.
+Recuperar lo que se pueda	Lesbares wiederherstellen
+Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	Das sind OneNote-Notizen, die RustyOffice nicht öffnet. Exportieren Sie sie in OneNote als Word oder PDF.
+«{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	„{}“ ist in Wirklichkeit {} und wurde so geöffnet. Wählen Sie einen anderen Namen, um Änderungen zu speichern
+«{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	„{}“ ist eine Webseite. Wenn Sie sie heruntergeladen haben, ist es vielleicht ein Hinweis der Website und nicht die gewünschte Datei
+Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú	Unter den Daten einer Pivot-Tabelle stehen Zeilen, die nicht mitgezählt werden: Um sie aufzunehmen, aktualisieren Sie sie über ihr Menü
+{} tablas dinámicas actualizadas	{} Pivot-Tabellen aktualisiert
+Campo «{}»	Feld „{}“
+Campo «{}» (página {})	Feld „{}“ (Seite {})
+El comentario tiene que ser uno de estos: {}	Der Kommentar muss einer von diesen sein: {}
+Ese campo no admite comentario	Dieses Feld lässt keinen Kommentar zu
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Dieses Feld ist nicht sichtbar: Die Signatur wird auf der Seite nicht zu sehen sein.
+Firmar en	Signieren in
+Pulsa sobre otro campo de la página para firmar en él.	Klicken Sie auf ein anderes Feld der Seite, um darin zu signieren.
+Sin recuadro	Ohne sichtbares Feld
+Un recuadro nuevo	Ein neues Feld
+sin nombre	ohne Namen
+Los títulos se repiten desde la primera fila: pon ahí el cursor o elige las filas desde ella	Überschriften wiederholen sich ab der ersten Zeile: Setzen Sie den Cursor dorthin oder wählen Sie die Zeilen ab dieser aus
+Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Verschieben Sie RustyOffice zuerst in den Ordner „Programme“ und öffnen Sie es erneut: Es liegt jetzt an einem Ort, der sich jedes Mal ändert.
+Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Achtung: Sie haben Ihren gesamten persönlichen Ordner, einen übergeordneten Ordner oder ein ganzes Laufwerk gewählt. Der Agent sieht alle Dokumente darin. Besser ist ein kleinerer Ordner.
+Añade una carpeta para ver lo que hay que copiar.	Fügen Sie einen Ordner hinzu, um zu sehen, was zu kopieren ist.
+Bloque de configuración	Konfigurationsblock
+Carpetas	Ordner
+Conectar un agente de IA	KI-Agenten verbinden
+Copiado	Kopiert
+Copiar el bloque	Block kopieren
+Copiar la orden	Befehl kopieren
+El nombre de una carpeta tiene signos que la terminal de Windows entendería de otra manera. Usa el bloque	Der Name eines Ordners enthält Zeichen, die das Windows-Terminal anders verstehen würde. Verwenden Sie den Block
+El nombre de esa carpeta no se puede escribir en la configuración	Der Name dieses Ordners lässt sich nicht in die Konfiguration schreiben
+Lo que lea puede llegar a la empresa que da ese servicio. Y un documento puede llevar escritas instrucciones para engañar al agente: elige solo las carpetas que hagan falta y revisa lo que haga.	Was er liest, kann an das Unternehmen gelangen, das den Dienst anbietet. Außerdem kann ein Dokument Anweisungen enthalten, die den Agenten täuschen sollen: Wählen Sie nur die nötigen Ordner und prüfen Sie, was er tut.
+No se sabe dónde está instalado este programa.	Es ist nicht bekannt, wo dieses Programm installiert ist.
+O la orden, si la pide	Oder der Befehl, falls er verlangt wird
+Para la configuración del agente	Für die Konfiguration des Agenten
+RustyOffice no tiene permiso para llegar a esa carpeta desde fuera de esta ventana. Elige una de tu carpeta personal	RustyOffice darf außerhalb dieses Fensters nicht auf diesen Ordner zugreifen. Wählen Sie einen in Ihrem persönlichen Ordner
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, crear otros y cambiar los que hay, y nada de fuera de ellas.	Ein KI-Programm, das MCP spricht, kann die Dokumente in den gewählten Ordnern durchsuchen, lesen und ansehen, neue erstellen und vorhandene ändern, aber nichts außerhalb davon.
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, y nada de fuera de ellas. No podrá crearlos ni cambiarlos.	Ein KI-Programm, das MCP spricht, kann die Dokumente in den gewählten Ordnern durchsuchen, lesen und ansehen, aber nichts außerhalb davon. Erstellen oder ändern kann es sie nicht.
+Conectar un agente de IA…	KI-Agenten verbinden…
+Carpetas para el agente	Ordner für den Agenten

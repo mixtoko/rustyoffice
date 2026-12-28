@@ -442,7 +442,7 @@ impl Editor {
         let mut s = Slicer { source, caption: caption.into(), time: time.then(Default::default), ..Slicer::named(&name) };
         (s.cache, s.part, s.cache_part) = (cache, part, cache_part);
         let h = Arc::make_mut(&mut l.sheets[i]);
-        h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Slicer(Arc::new(s)), n, art: false });
+        h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Slicer(Arc::new(s)), n, art: false, hidden: false });
         Ok(h.objects.len() - 1)
     }
     /// Its place in the drawing. Programs that do not know slicers show a box with its name.
@@ -715,7 +715,15 @@ impl Editor {
             a.root.set_attr("refreshOnLoad", "1");
             // Its source may have more rows than before.
             if let Some(s) = a.root.child_mut("cacheSource").and_then(|s| s.child_mut("worksheetSource")).filter(|s| s.attr("ref").is_some()) {
-                s.set_attr("ref", &d.origin.a1());
+                let was = s.attr("ref").and_then(|r| crate::Range::read(&r));
+                match d.table_name(l).filter(|_| was != Some(d.origin)) {
+                    Some(n) => {
+                        s.remove_attr("ref");
+                        s.remove_attr("sheet");
+                        s.set_attr("name", n);
+                    }
+                    None => s.set_attr("ref", &d.origin.a1()),
+                }
             }
             let (mut out, mut grown) = (Shared::new(), false);
             let mut lists: BTreeMap<usize, Vec<Item>> = BTreeMap::new();

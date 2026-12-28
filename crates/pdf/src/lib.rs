@@ -615,12 +615,15 @@ impl State<'_> {
                 links += &options::note(c, h, drawn);
             }
         }
-        // Form fields; not in an archive, whose fonts must all be embedded.
-        if self.note_drawing.is_none() {
-            for f in self.op.forms.iter().filter(|f| f.page == num) {
-                let helv = *self.helv.get_or_insert_with(|| forms::helvetica(&mut self.w));
+        // Form fields, if there is a font to type in them.
+        if self.op.forms.iter().any(|f| f.page == num) {
+            let op: &Options = self.op;
+            let helv = self.typed_in();
+            for (f, helv) in op.forms.iter().filter(|f| f.page == num).filter_map(|f| Some((f, helv?))) {
                 let id = self.w.reserve();
-                let mut d = forms::widget(&mut self.w, f, h, self.pages[num].0, helv);
+                let f = &self.fitted(f);
+                let other = self.other_letters(f);
+                let mut d = forms::widget(&mut self.w, f, h, self.pages[num].0, helv, other, self.note_drawing.is_some());
                 if let Some(t) = &mut tagger {
                     let up = t.node_of_paragraph(f.paragraph).unwrap_or(0);
                     let node = t.element(Role::Form, up);

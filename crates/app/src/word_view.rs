@@ -2,7 +2,9 @@
 mod edit;
 pub mod access;
 pub(crate) mod aloud;
+mod blank;
 pub mod more;
+mod book_fonts;
 mod cells;
 mod drop;
 mod margin;
@@ -22,7 +24,7 @@ pub mod habits;
 mod zoom;
 pub use zoom::{Fit, MAX_COLUMNS};
 pub use panes::Panes;
-pub use edit::{ColumnBorder, Gap, NavChanges, ObjectView, Operation, TableBox};
+pub use edit::{lines_of, ColumnBorder, Line, Gap, NavChanges, ObjectView, Operation, TableBox};
 pub use ruler::RuledPage;
 use ooxml::light_sort::LightSort as _;
 use crate::{Rect, Theme};
@@ -90,6 +92,8 @@ pub struct WordView {
     pub cell_edges: bool,
     /// What the zoom follows, and pages in a row (0 or 1: one under another).
     shades: forms::Shades,
+    /// The same for the merge fields, when they are to be seen.
+    merge_shades: Option<Box<forms::Shades>>,
     fit: Option<Fit>,
     cols: u8,
     cells: cells::Cells,
@@ -112,6 +116,11 @@ pub struct WordView {
     /// Being read page by page, and how it was before.
     reading: Option<Box<reading::Reading>>,
     seen: screen::Seen,
+    /// The blank between the pages is not to be seen: its margins above and below.
+    pub no_blank: bool,
+    /// The mouse is choosing: nothing moves below it.
+    pub held: bool,
+    blank: blank::Blank,
     aloud: aloud::Aloud,
     /// A selection that was begun in the left margin.
     margin: Option<margin::Chosen>,
@@ -168,6 +177,9 @@ impl WordView {
     fn measure_port(&mut self) {
         self.cap.clear();
         let mut y = 0f64;
+        if self.measure_blank() {
+            return;
+        }
         for row in self.pages.chunks(self.columns()) {
             self.cap.resize(self.cap.len() + row.len(), y);
             y += row.iter().map(|g| g.height).fold(0., f32::max) as f64;
@@ -195,15 +207,19 @@ impl WordView {
             self.x = 0.;
         }
     }
-    /// Top edge of the page in logical pixels from the start.
+    /// Top edge of the page in logical pixels from the start, whether or not it is seen.
     fn top(&self, i: usize) -> f64 {
+        self.starts(i) - self.blank.over(i) as f64 * self.k() as f64
+    }
+    /// Where what is seen of the page begins.
+    fn starts(&self, i: usize) -> f64 {
         self.cap.get(i).copied().unwrap_or(0.) * self.k() as f64 + self.gaps(self.row(i))
     }
     fn page_at(&self, y: f64) -> usize {
         let (mut a, mut b) = (0, self.pages.len());
         while a + 1 < b {
             let m = (a + b) / 2;
-            if self.top(m) <= y {
+            if self.starts(m) <= y {
                 a = m
             } else {
                 b = m
@@ -234,6 +250,14 @@ impl WordView {
             self.x = p
         }
     }
+    /// What part of the document is seen, to see it again after a change.
+    pub fn seen_from(&self) -> (f64, f64) {
+        (self.x, self.y)
+    }
+    pub fn see_from(&mut self, (x, y): (f64, f64)) {
+        self.scroll_to(false, x);
+        self.scroll_to(true, y);
+    }
     pub fn shift(&mut self, dx: f64, dy: f64) {
         self.scroll_to(false, self.x + dx);
         self.scroll_to(true, self.y + dy);
@@ -242,7 +266,7 @@ impl WordView {
         self.shift(0., d * self.area[3] as f64 * 0.9);
     }
     pub fn go_to_page(&mut self, i: usize) {
-        self.scroll_to(true, self.top(i.min(self.pages.len().saturating_sub(1))) - FIGURE_SPACE as f64);
+        self.scroll_to(true, self.starts(i.min(self.pages.len().saturating_sub(1))) - FIGURE_SPACE as f64);
     }
     pub(crate) fn origin(&self, i: usize) -> (f32, f32) {
         let w = self.pages[i].width * self.k();
@@ -265,6 +289,7 @@ impl WordView {
             self.fit_width();
             self.touched = false;
         }
+        self.follow_blank();
         self.shift(0., 0.);
         let [ax, ay, aw, ah] = area;
         l.push_clip(ax * e, ay * e, aw * e, ah * e);
@@ -276,17 +301,19 @@ impl WordView {
         let cells = self.chosen_cells();
         while i < self.pages.len() {
             let (x, y) = self.origin(i);
-            if y > ay + ah {
+            let g = &self.pages[i];
+            let [from, h] = self.blank.seen(i, g.height).map(|v| v * k);
+            if y + from > ay + ah {
                 break;
             }
-            let g = &self.pages[i];
-            let (w, h) = (g.width * k, g.height * k);
+            let w = g.width * k;
             let (dx, dy) = ((x * e).round(), (y * e).round());
+            let sy = if from == 0. { dy } else { ((y + from) * e).round() };
             if !self.laid_as_web() {
-                l.rect(dx - 1., dy - 1., w * e + 2., h * e + 2., t.sheet_border);
-                l.rect(dx, dy, w * e, h * e, 0xFFFFFF);
+                l.rect(dx - 1., sy - 1., w * e + 2., h * e + 2., t.sheet_border);
+                l.rect(dx, sy, w * e, h * e, 0xFFFFFF);
             }
-            l.push_clip(dx, dy, w * e, h * e);
+            l.push_clip(dx, sy, w * e, h * e);
             if self.cell_edges {
                 // Below everything: a line of the document covers them.
                 let seen = ((ay - y) / k, (ay + ah - y) / k);

@@ -71,7 +71,6 @@ Cerrar	Fechar
 Convirtiendo con LibreOffice…	A converter com o LibreOffice…
 Datos ▾	Dados ▾
 El archivo ha cambiado y no se puede leer: ves la versión anterior	O ficheiro foi alterado e não pode ser lido: está a ver a versão anterior
-El archivo no existe.	O ficheiro não existe.
 El archivo tiene algo que RustyOffice no sabe leer.	O ficheiro contém algo que o RustyOffice não consegue ler.
 Eliminar hoja	Eliminar folha
 Este enlace no se abre por seguridad	Esta ligação não é aberta por motivos de segurança
@@ -88,7 +87,6 @@ No hay memoria para abrir el archivo.	Não há memória suficiente para abrir o 
 No se ha podido abrir	Não foi possível abrir
 No se puede leer el archivo: {}	Não é possível ler o ficheiro: {}
 No se puede mostrar este archivo.	Este ficheiro não pode ser mostrado.
-No tienes permiso para leer este archivo.	Não tem permissão para ler este ficheiro.
 Notas	Notas
 Otro programa ha cambiado el archivo: aquí siguen tus cambios	Outro programa alterou o ficheiro: as suas alterações continuam aqui
 Preparando el PDF…	A preparar o PDF…
@@ -96,19 +94,17 @@ Preparando páginas…	A preparar as páginas…
 Presentar	Iniciar apresentação
 Reemplazar	Substituir
 Reemplazar por	Substituir por
-RustyOffice todavía no tiene vista propia para este formato.	O RustyOffice ainda não consegue mostrar este formato por si próprio.
 Se ha cancelado la conversión	A conversão foi cancelada
 Se ha cancelado la conversión para volver a leer el archivo	A conversão foi cancelada para voltar a ler o ficheiro
 Sin resultados	Sem resultados
-Sin vista propia	Sem visualizador próprio
 Suelta para abrir	Largue para abrir
 Suelta para abrir, o una imagen para insertarla aquí	Largue para abrir, ou uma imagem para a inserir aqui
 Tema claro	Tema claro
 Tema oscuro	Tema escuro
 Toda la hoja	Toda a folha
 Todo	Tudo
-Ver con LibreOffice	Abrir no LibreOffice
-Ver con LibreOffice: {}	Abrir no LibreOffice: {}
+Ver con LibreOffice	Ver com o LibreOffice
+Ver con LibreOffice: {}	Ver com o LibreOffice: {}
 la fuente {} no está instalada: se usa {}	o tipo de letra {} não está instalado: a usar {}
 y {} más	e mais {}
 {} de {}	{} de {}
@@ -3427,7 +3423,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	Para o assinar: Ficheiro > Assin
 RustyOffice no sabe leer ese certificado	O RustyOffice não sabe ler esse certificado
 RustyOffice no sabe firmar este documento	O RustyOffice não sabe assinar este documento
 Sin firmar: {}	Não assinado: {}
-Un documento con contraseña no se puede firmar todavía	Um documento com palavra-passe ainda não pode ser assinado
 Y {} firmas más	E mais {} assinaturas
 Ya se está firmando un documento	Já se está a assinar um documento
 alguien sin nombre	alguém sem nome
@@ -3448,7 +3443,6 @@ Firmar PDF existente…	Assinar PDF existente…
 La contraseña no se guarda. El PDF se firma al exportarlo.	A palavra-passe não é guardada. O PDF é assinado ao exportá-lo.
 Para firmarlo tal como está: Firmar PDF existente…	Para o assinar tal como está: Assinar PDF existente…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	São as assinaturas do ficheiro PDF original: o que for alterado aqui é guardado como desenho, sem elas.
-Un PDF con contraseña no se puede firmar todavía	Um PDF com palavra-passe ainda não pode ser assinado
 Acciones o JavaScript que se ejecutan al abrirlo	Ações ou JavaScript executados ao abri-lo
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Objetos ocultos, que outros programas mostrariam se o índice do ficheiro se danificasse
 Anotaciones que otros programas dibujan sobre las páginas	Anotações que outros programas desenham sobre as páginas
@@ -3659,8 +3653,9 @@ Has dibujado en una diapositiva durante la presentación.	Desenhou num diapositi
 Has dibujado en {} diapositivas durante la presentación.	Desenhou em {} diapositivos durante a apresentação.
 Los trazos se quedan como líneas que se pueden cambiar.	Os traços ficam como linhas que se podem alterar.
 Marcador (Ctrl+I)	Marcador (Ctrl+I)
+Goma de borrar (Ctrl+E)	Borracha (Ctrl+E)
 Pluma (Ctrl+P)	Caneta (Ctrl+P)
-Quitar el último trazo (Ctrl+Z)	Remover o último traço (Ctrl+Z)
+Deshacer el último trazo (Ctrl+Z)	Anular o último traço (Ctrl+Z)
 ¿Conservar lo dibujado?	Manter o que desenhou?
 Dibujar ›	Desenhar ›
 Ir a la diapositiva {}	Ir para o diapositivo {}
@@ -3889,10 +3884,12 @@ ya existe {}	{} já existe
 Marcar	Marcar
 No se puede rellenar: {}	Não é possível preencher: {}
 Quien firmó el PDF no permite cambiarlo	Quem assinou o PDF não permite alterá-lo
+Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}	Tipos de letra que não vão no livro, porque não o permitem ou pelo tamanho: {}
 Rellenar «{}»	Preencher «{}»
 Los permisos del PDF no dejan rellenar el formulario	As permissões do PDF não deixam preencher o formulário
 el archivo ha cambiado mientras se rellenaba	o ficheiro mudou enquanto era preenchido
 «{}» admite {} caracteres como mucho	«{}» aceita no máximo {} caracteres
+«{}» es una fecha: escríbela como {}	«{}» é uma data: escreva-a como {}
 * Hay que rellenarlo	* Obrigatório
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Este formulário calcula ou verifica alguns campos com scripts, que o RustyOffice não executa: verifique esses valores.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Tem campos que não podem ser preenchidos aqui: ficam como estão.
@@ -4222,13 +4219,7 @@ Usar los controles con el teclado	Usar os controlos com o teclado
 vacía: ninguna	vazia: nenhuma
 Insertar control	Inserir controlo
 Más…	Mais…
-Codificación: {}	Codificação: {}
-Fechas: {}	Datas: {}
-Hay fechas que parecen {} y se han quedado como texto	Há datas que parecem {} e ficaram como texto
 Lo que has cambiado en la hoja se pierde.	O que alterou na folha perde-se.
-Puede haber acentos mal leídos	Pode haver acentos mal lidos
-Separador: {}	Separador: {}
-Todo está en una columna: puede que el separador sea otro	Está tudo numa coluna: o separador pode ser outro
 Volver a leer	Ler novamente
 ¿Volver a leer «{}»?	Ler novamente «{}»?
 Hay conceptos repetidos, cada uno en su porción.	Há categorias repetidas, cada uma na sua fatia.
@@ -4573,7 +4564,7 @@ Exacto {} pt	Exatamente {} pt
 Mínimo {} pt	Pelo menos {} pt
 Usuario	Utilizador
 Campo	Campo
-Imagen externa	Imagem ligada
+Imagen enlazada	Imagem ligada
 Imagen {} no compatible	Imagem {} não suportada
 Objeto incrustado	Objeto incorporado
 Escenario	Cenário
@@ -5880,6 +5871,7 @@ Hojas de un libro nuevo	Folhas de um livro novo
 La última que se usó	A última usada
 Tamaño de la interfaz	Tamanho da interface
 Carpeta de documentos	Pasta de documentos
+Continuar los formatos y las fórmulas de las listas	Continuar os formatos e as fórmulas das listas
 Nombres de función en inglés	Nomes de funções em inglês
 Referencias L1C1: filas y columnas con números (R1C1)	Referências L1C1: linhas e colunas com números (R1C1)
 PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	O PowerPoint não tem linha por cima e não a mostrará. Em ODP vê-se também no LibreOffice.
@@ -6339,7 +6331,7 @@ Dividir en PDF	Dividir em PDF
 Girar la página a la derecha	Rodar a página para a direita
 Girar la página a la izquierda	Rodar a página para a esquerda
 Esto se hace en las páginas de un dibujo	Isto faz-se nas páginas de um desenho
-Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Página rodada. As tabelas e os gráficos não podem ser rodados: ficaram direitos
+Página girada. Otros programas verán derechas las tablas	Página rodada. Outros programas mostrarão as tabelas direitas
 Escribe números de página, como 1-3, 5	Escreva números de página, como 1-3, 5
 Escribe cuántas páginas lleva cada archivo	Escreva quantas páginas leva cada ficheiro
 Salen demasiados archivos: como mucho, {}	São demasiados ficheiros: no máximo, {}
@@ -6389,3 +6381,243 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Os dicionários do LibreOffice que se instalam em «Idiomas e dicionários» trazem também os sinónimos da sua língua.
 Más sinónimos…	Mais sinónimos…
 No existe la carpeta {}	A pasta {} não existe
+Quitar el fondo	Remover o fundo
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	É assim que fica. Se algo não estiver bem, escolha um pincel e pinte por cima.
+Buscando lo que hay delante…	A procurar o que está à frente…
+Deshacer el trazo	Anular o traço
+Empezar de nuevo	Começar de novo
+La imagen es demasiado grande para quitarle el fondo	A imagem é demasiado grande para lhe remover o fundo
+Lo que se quita no se guarda: solo vuelve con Deshacer.	O que é removido não é guardado: só volta com Anular.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	O que é removido, e também o que está recortado, não é guardado: só volta com Anular.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	O que vai ser removido está tingido. Se algo não estiver bem, escolha um pincel e pinte por cima.
+No queda nada: pinta encima de lo que se conserva.	Não resta nada: pinte por cima do que se conserva.
+No se ha podido leer la imagen	Não foi possível ler a imagem
+No se quita nada: pinta encima de lo que sobra.	Não se remove nada: pinte por cima do que está a mais.
+Pincel	Pincel
+Quitando el fondo…	A remover o fundo…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	Será guardada com {0} × {1} pontos, os que se veem no seu tamanho. Agora tem {2} × {3}.
+Ver cómo queda	Ver como fica
+Quitar el fondo…	Remover o fundo…
+Un gráfico dinámico no puede ir a otra hoja	Um gráfico dinâmico não pode ir para outra folha
+Resaltar la fila y la columna	Realçar a linha e a coluna
+Ajustar la tabla a la página	Ajustar a tabela à página
+Color de fondo del párrafo	Cor de fundo do parágrafo
+Convertir las notas al final en notas al pie	Converter as notas finais em notas de rodapé
+Convertir las notas al pie en notas al final	Converter as notas de rodapé em notas finais
+Seleccionar el texto con el mismo formato	Selecionar o texto com o mesmo formato
+Convertir	Converter
+Convertir en nota al final	Converter em nota final
+Convertir en nota al pie	Converter em nota de rodapé
+Elige varios objetos, con Mayús y un clic en cada uno	Escolha vários objetos, com Shift e um clique em cada um
+No hay texto así	Não há texto assim
+Pon el cursor en una nota	Coloque o cursor numa nota
+Seleccionar todo ({})	Selecionar tudo ({})
+{} notas convertidas	{} notas convertidas
+Filtrar por esta celda	Filtrar por esta célula
+Por el valor de la celda	Pelo valor da célula
+Por el color de la celda	Pela cor da célula
+Por el color de la letra	Pela cor do tipo de letra
+Mover a otra hoja	Mover para outra folha
+Como imagen	Como imagem
+Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notas convertidas: {}. Ficam como estavam, por algo que não se pode levar: {}
+Ocultar el blanco entre páginas	Ocultar o espaço em branco entre páginas
+Se oculta cuando las páginas se ven una debajo de otra	Oculta-se quando as páginas são vistas uma por baixo da outra
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	Depois foram acrescentadas outras assinaturas, com uma caixa desenhada sobre as páginas
+No hay ninguna página con ese número	Não há nenhuma página com esse número
+{}; después se añadió otra firma con un recuadro a la vista	{}; depois foi acrescentada outra assinatura com uma caixa visível
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Arraste sobre a página para desenhar a caixa, ou mova-a.
+Añadir una imagen…	Adicionar uma imagem…
+El recuadro de la firma no tiene nada: elige qué se ve en él	A caixa da assinatura está vazia: escolha o que se vê nela
+Esa página no se puede mostrar	Não é possível mostrar essa página
+Espera a que se vea la página	Aguarde até a página aparecer
+Fecha: {}	Data: {}
+Mostrar la firma en una página	Mostrar a assinatura numa página
+Motivo: {}	Motivo: {}
+Preparando la página…	A preparar a página…
+Quitar la imagen	Remover a imagem
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	O RustyOffice não consegue ler essa imagem: use uma PNG ou JPEG
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Altere-os lá e atualize a ligação. Para os escrever aqui, quebre-a antes: botão direito no gráfico.
+Los datos están en otro libro: «{}»	Os dados estão noutro livro: «{}»
+Gráfico con una copia de sus datos	Gráfico com uma cópia dos seus dados
+Gráfico vinculado a su libro	Gráfico ligado ao seu livro
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Guarde antes o livro do gráfico e volte a copiá-lo: a ligação leva ao seu ficheiro
+Gráficos vinculados a otros libros…	Gráficos ligados a outros livros…
+Gráficos vinculados…	Gráficos ligados…
+1 gráfico	1 gráfico
+1 gráfico actualizado	1 gráfico atualizado
+1 gráfico con sus datos dentro	1 gráfico com os seus dados dentro
+Actualizar el vínculo…	Atualizar a ligação…
+El gráfico no dice de qué celdas son sus datos	O gráfico não diz de que células são os seus dados
+El gráfico pide demasiadas celdas	O gráfico pede demasiadas células
+El gráfico tiene ahora sus datos dentro	O gráfico tem agora os seus dados dentro
+Elige antes un gráfico vinculado a otro libro	Escolha antes um gráfico ligado a outro livro
+Este documento no tiene gráficos vinculados.	Este documento não tem gráficos ligados.
+Gráficos vinculados a otros libros	Gráficos ligados a outros livros
+Ninguno de esos libros se puede leer: se queda lo que hay	Nenhum desses livros se pode ler: fica o que há
+No se puede vincular a ese archivo: tiene que estar en este equipo	Não é possível ligar a esse ficheiro: tem de estar neste computador
+Se queda lo que hay.	Fica o que há.
+Se van a leer estos archivos de tu equipo:	Vão ser lidos estes ficheiros do seu computador:
+{} gráficos	{} gráficos
+{} gráficos actualizados	{} gráficos atualizados
+{} gráficos con sus datos dentro	{} gráficos com os seus dados dentro
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Livros que não cabem na lista: {}. Para os ver, escolha primeiro um dos seus gráficos.
+Siguen vinculados: {}. Sus datos no caben de una vez	Continuam ligados: {}. Os seus dados não cabem de uma só vez
+Son demasiados datos para actualizarlos de una vez	São demasiados dados para os atualizar de uma só vez
+Quitar las filas vacías	Remover as linhas vazias
+Quitar los espacios sobrantes	Remover os espaços a mais
+Celdas con espacios de más arregladas: {}	Células com espaços a mais corrigidas: {}
+Filas vacías eliminadas: {}	Linhas vazias removidas: {}
+No hay espacios que quitar	Não há espaços a remover
+No hay filas vacías que quitar	Não há linhas vazias a remover
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Ficam as que têm por cima uma imagem, um comentário ou células unidas: {}
+Arreglar las líneas	Arranjar as linhas
+Unir las líneas cortadas	Unir as linhas cortadas
+Unir en un solo párrafo	Unir num só parágrafo
+Quitar las líneas en blanco	Remover as linhas em branco
+Líneas unidas: {}	Linhas unidas: {}
+Líneas en blanco quitadas: {}	Linhas em branco removidas: {}
+No hay líneas que unir	Não há linhas a unir
+No hay líneas en blanco que quitar	Não há linhas em branco a remover
+Crear un documento con las diapositivas y sus notas	Criar um documento com os diapositivos e as suas notas
+Crear un documento solo con las notas	Criar um documento só com as notas
+La presentación no tiene notas	A apresentação não tem notas
+Ir al principio del documento	Ir para o início do documento
+Ir al final del documento	Ir para o fim do documento
+Línea vertical	Linha vertical
+Lo copiado es demasiado largo para una imagen: copia menos	O que foi copiado é demasiado longo para uma imagem: copie menos
+Buscar destinatario	Localizar destinatário
+Buscar destinatario…	Localizar destinatário…
+Buscar:	Localizar:
+Buscar…	Localizar…
+Escribe qué quieres buscar	Escreva o que quer localizar
+Ningún registro tiene «{}»	Nenhum registo tem «{}»
+No hay más registros con «{}»	Não há mais registos com «{}»
+«{}» solo está en registros que no has elegido	«{}» só está em registos que não selecionou
+Nombre, dirección…	Nome, morada…
+Resaltar los campos	Realçar os campos
+Resaltar los campos de combinación	Realçar os campos de intercalação
+Pegar como imagen	Colar como imagem
+Elige solo un objeto	Selecione apenas um objeto
+Lo que va en la línea del texto no se puede ocultar: cambia antes su ajuste	O que está em linha com o texto não pode ser ocultado: altere primeiro a moldagem
+Celdas con datos	Células com dados
+Enlaces	Ligações
+Esta hoja	Esta folha
+Estadísticas del libro	Estatísticas do livro
+Estadísticas del libro…	Estatísticas do livro…
+La tabla dinámica no tiene ningún campo en Filtros	A tabela dinâmica não tem nenhum campo em Filtros
+Otros objetos	Outros objetos
+Páginas de filtro de informe	Páginas de filtro de relatório
+Páginas de filtro de informe…	Páginas de filtro de relatório…
+Páginas de filtro	Páginas de filtro
+Se hace una hoja con la tabla para cada valor de este filtro.	É criada uma folha com a tabela para cada valor deste filtro.
+Se han hecho {} hojas	Folhas criadas: {}
+Se han hecho {} hojas: faltan {} valores, que ya no caben	Folhas criadas: {}. Valores de fora por já não caberem: {}
+Tablas dinámicas	Tabelas dinâmicas
+Ancho predeterminado	Largura predefinida
+Ancho predeterminado…	Largura predefinida…
+El de las columnas que no tienen uno propio.	A das colunas que não têm uma própria.
+Color o escala de grises	Cor ou escala de cinzentos
+En blanco y negro	A preto e branco
+En color	A cores
+En escala de grises	Em escala de cinzentos
+Goma de borrar	Borracha
+Grosor del lápiz	Espessura do lápis
+Arrastra sobre las líneas dibujadas a mano para borrarlas. Esc lo deja	Arraste sobre as linhas desenhadas à mão para as apagar. Esc termina
+Rotulador	Marcador fluorescente
+el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	o ficheiro está danificado: aqui está o que foi possível ler. O original não é alterado: guarde-o com outro nome
+un PDF	um PDF
+un archivo de texto	um ficheiro de texto
+un dibujo de OpenDocument	um desenho OpenDocument
+un documento RTF	um documento RTF
+un documento de Word	um documento do Word
+un texto de OpenDocument	um texto OpenDocument
+una hoja de cálculo de Excel	uma folha de cálculo do Excel
+una hoja de cálculo de OpenDocument	uma folha de cálculo OpenDocument
+una imagen	uma imagem
+una lista de texto (CSV)	uma lista de texto (CSV)
+una presentación de OpenDocument	uma apresentação OpenDocument
+una presentación de PowerPoint	uma apresentação do PowerPoint
+una página web	uma página web
+El archivo está dañado y puede faltar algo. Se guarda con otro nombre: el original no se cambia	O ficheiro está danificado e pode faltar alguma coisa. É guardado com outro nome: o original não é alterado
+Columnas de ancho fijo	Colunas de largura fixa
+Columnas separadas por {}	Colunas separadas por {}
+Fechas leídas como {}	Datas lidas como {}
+Hay fechas escritas como {} que no se han reconocido	Há datas escritas como {} que não foram reconhecidas
+Otras opciones…	Outras opções…
+Puede haber letras con acento mal leídas	Pode haver letras com acento mal lidas
+Reconocerlas	Reconhecê-las
+Separar por los espacios	Separar pelos espaços
+Separar por {}	Separar por {}
+Todo ha quedado en una sola columna	Ficou tudo numa só coluna
+punto y coma	ponto e vírgula
+coma	vírgula
+tabulador	tabulação
+espacio	espaço
+día/mes/año	dia/mês/ano
+mes/día/año	mês/dia/ano
+año/mes/día	ano/mês/dia
+¿No se ve bien? Cambiar…	Não se vê bem? Alterar…
+No se ha guardado: ese nombre es de otra clase de archivo. Elige otro nombre	Não foi guardado: esse nome é de outro tipo de ficheiro. Escolha outro nome
+Abrir otro…	Abrir outro…
+Abrir «{}»	Abrir «{}»
+El archivo está dañado y no se puede leer. Busca una copia anterior, o consíguelo otra vez.	O ficheiro está danificado e não se consegue ler. Procure uma cópia anterior ou obtenha-o de novo.
+El archivo está dañado, pero se puede leer una parte. Recupérala y guárdala con otro nombre: el original no se cambia.	O ficheiro está danificado, mas consegue-se ler uma parte. Recupere-a e guarde-a com outro nome: o original não é alterado.
+El archivo ocupa {} y es demasiado grande para abrirlo aquí. Si puedes, divídelo en varios.	O ficheiro ocupa {} e é demasiado grande para se abrir aqui. Se puder, divida-o em vários.
+Es correo de Outlook, que RustyOffice no abre. Ábrelo con Outlook y guarda aparte lo que lleve adjunto.	É correio do Outlook, que o RustyOffice não abre. Abra-o com o Outlook e guarde os anexos à parte.
+Es solo un enlace a un documento de Google, sin el documento dentro. Ábrelo en el navegador y descárgalo como Word, Excel o PowerPoint.	É só uma ligação a um documento do Google, sem o documento lá dentro. Abra-o no navegador e transfira-o como Word, Excel ou PowerPoint.
+Es un archivo comprimido, no un documento. Descomprímelo y abre lo que lleve dentro.	É um ficheiro comprimido, não um documento. Descomprima-o e abra o que tiver dentro.
+Es un diagrama de Visio, que RustyOffice no abre. En Visio, guárdalo como PDF o SVG.	É um diagrama do Visio, que o RustyOffice não abre. No Visio, guarde-o como PDF ou SVG.
+Es un documento de Microsoft Works, que RustyOffice no abre. Pide que lo guarden como DOCX, XLSX o RTF.	É um documento do Microsoft Works, que o RustyOffice não abre. Peça que o guardem como DOCX, XLSX ou RTF.
+Es un documento de Pages, de Apple, que RustyOffice no abre. En Pages, expórtalo a Word o a PDF.	É um documento do Pages, da Apple, que o RustyOffice não abre. No Pages, exporte-o para Word ou PDF.
+Es un documento de WordPerfect, que RustyOffice no abre. Pide que lo guarden como DOCX o RTF.	É um documento do WordPerfect, que o RustyOffice não abre. Peça que o guardem como DOCX ou RTF.
+Es un libro electrónico, que RustyOffice no abre. Ábrelo con un lector de libros.	É um livro eletrónico, que o RustyOffice não abre. Abra-o com um leitor de livros.
+Es un plano de CAD, que RustyOffice no abre. Pide que lo guarden como PDF o SVG.	É um desenho de CAD, que o RustyOffice não abre. Peça que o guardem como PDF ou SVG.
+Es un programa, no un documento.	É um programa, não um documento.
+Es un proyecto de Microsoft Project, que RustyOffice no abre. En Project, expórtalo a Excel o a PDF.	É um projeto do Microsoft Project, que o RustyOffice não abre. No Project, exporte-o para Excel ou PDF.
+Es un vídeo o un sonido, no un documento. Ábrelo con un reproductor.	É um vídeo ou um som, não um documento. Abra-o com um leitor multimédia.
+Es una base de datos de Access, que RustyOffice no abre. En Access, exporta a Excel las tablas que necesites.	É uma base de dados do Access, que o RustyOffice não abre. No Access, exporte para Excel as tabelas de que precisar.
+Es una hoja de cálculo de Numbers, de Apple, que RustyOffice no abre. En Numbers, expórtala a Excel.	É uma folha de cálculo do Numbers, da Apple, que o RustyOffice não abre. No Numbers, exporte-a para Excel.
+Es una imagen de un tipo que RustyOffice no abre. Guárdala como PNG o JPEG desde otro programa.	É uma imagem de um tipo que o RustyOffice não abre. Guarde-a como PNG ou JPEG noutro programa.
+Es una presentación de Keynote, de Apple, que RustyOffice no abre. En Keynote, expórtala a PowerPoint.	É uma apresentação do Keynote, da Apple, que o RustyOffice não abre. No Keynote, exporte-a para PowerPoint.
+Es una publicación de Publisher, que RustyOffice no abre. En Publisher, guárdala como PDF.	É uma publicação do Publisher, que o RustyOffice não abre. No Publisher, guarde-a como PDF.
+Este archivo solo indica que alguien tiene abierto un documento: no lo lleva dentro. Abre el documento, que está o estaba en la misma carpeta.	Este ficheiro só indica que alguém tem um documento aberto: não o tem dentro. Abra o documento, que está ou estava na mesma pasta.
+Este archivo solo indica que alguien tiene abierto «{}»: no lleva el documento dentro.	Este ficheiro só indica que alguém tem «{}» aberto: não tem o documento dentro.
+No se ha podido leer: {}	Não foi possível lê-lo: {}
+No tienes permiso para leer este archivo. Pídeselo a su dueño, o cámbialo en las propiedades del archivo si es tuyo.	Não tem permissão para ler este ficheiro. Peça-a ao dono ou, se for seu, altere-a nas propriedades do ficheiro.
+Recuperar lo que se pueda	Recuperar o que for possível
+Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	São notas do OneNote, que o RustyOffice não abre. No OneNote, exporte-as para Word ou PDF.
+«{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	«{}» é na realidade {}, e assim foi aberto. Para guardar alterações, escolha outro nome
+«{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	«{}» é uma página web. Se a transferiu, pode ser um aviso do site e não o ficheiro que queria
+Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú	Há linhas abaixo dos dados de uma tabela dinâmica que não são contadas: para as incluir, atualize-a no seu menu
+{} tablas dinámicas actualizadas	{} tabelas dinâmicas atualizadas
+Campo «{}»	Campo «{}»
+Campo «{}» (página {})	Campo «{}» (página {})
+El comentario tiene que ser uno de estos: {}	O comentário tem de ser um destes: {}
+Ese campo no admite comentario	Esse campo não admite comentário
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Esse campo não tem uma caixa visível: a assinatura não se verá na página.
+Firmar en	Assinar em
+Pulsa sobre otro campo de la página para firmar en él.	Clique noutro campo da página para assinar nele.
+Sin recuadro	Sem caixa
+Un recuadro nuevo	Uma caixa nova
+sin nombre	sem nome
+Los títulos se repiten desde la primera fila: pon ahí el cursor o elige las filas desde ella	Os títulos repetem-se a partir da primeira linha: coloque aí o cursor ou escolha as linhas a partir dela
+Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Primeiro, mova o RustyOffice para a pasta Aplicações e volte a abri-lo: está agora num local que muda de cada vez.
+Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Atenção: escolheu toda a sua pasta pessoal, uma que a contém ou um disco inteiro. O agente verá todos os documentos que lá estiverem. É melhor escolher uma mais pequena.
+Añade una carpeta para ver lo que hay que copiar.	Adicione uma pasta para ver o que há a copiar.
+Bloque de configuración	Bloco de configuração
+Carpetas	Pastas
+Conectar un agente de IA	Ligar um agente de IA
+Copiado	Copiado
+Copiar el bloque	Copiar o bloco
+Copiar la orden	Copiar o comando
+El nombre de una carpeta tiene signos que la terminal de Windows entendería de otra manera. Usa el bloque	O nome de uma pasta tem sinais que o terminal do Windows entenderia de outra forma. Use o bloco
+El nombre de esa carpeta no se puede escribir en la configuración	O nome dessa pasta não pode ser escrito na configuração
+Lo que lea puede llegar a la empresa que da ese servicio. Y un documento puede llevar escritas instrucciones para engañar al agente: elige solo las carpetas que hagan falta y revisa lo que haga.	O que ler pode chegar à empresa que presta esse serviço. E um documento pode conter instruções escritas para enganar o agente: escolha apenas as pastas necessárias e verifique o que ele faz.
+No se sabe dónde está instalado este programa.	Não se sabe onde este programa está instalado.
+O la orden, si la pide	Ou o comando, se o pedir
+Para la configuración del agente	Para a configuração do agente
+RustyOffice no tiene permiso para llegar a esa carpeta desde fuera de esta ventana. Elige una de tu carpeta personal	O RustyOffice não tem permissão para aceder a essa pasta fora desta janela. Escolha uma na sua pasta pessoal
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, crear otros y cambiar los que hay, y nada de fuera de ellas.	Um programa de IA que fale MCP poderá procurar, ler e ver os documentos das pastas que escolher, criar outros e alterar os existentes, e nada fora delas.
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, y nada de fuera de ellas. No podrá crearlos ni cambiarlos.	Um programa de IA que fale MCP poderá procurar, ler e ver os documentos das pastas que escolher, e nada fora delas. Não poderá criá-los nem alterá-los.
+Conectar un agente de IA…	Ligar um agente de IA…
+Carpetas para el agente	Pastas para o agente

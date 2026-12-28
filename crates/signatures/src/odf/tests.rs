@@ -206,3 +206,22 @@ fn files_are_probed_by_their_entries() {
     assert!(crate::file_is_signed(&signed));
     assert!(!crate::file_is_signed(&plain) && !crate::file_is_signed(&d.path().join("none")));
 }
+
+/// Both ways of encrypting: what is signed is the package as it is, and none of it is left out.
+#[test]
+fn encrypted_packages_are_signed_as_they_are() {
+    use encryption::odf::{decrypt, encrypt_with_cost, Scheme};
+    for (scheme, part) in [(Scheme::PerEntry, "content.xml"), (Scheme::WholePackage, "encrypted-package")] {
+        let sealed = encrypt_with_cost(&odt(), "clave", scheme, 1000, (1, 64, 1)).unwrap();
+        let b = sign(&sealed, &identity("user-aes.p12"), &Options { now: now(), ..Default::default() }).unwrap();
+        let s = verify(&b, None, now()).signatures.remove(0);
+        assert!(s.status == Status::Valid && s.uncovered.is_empty(), "{s:?}");
+        assert!(decrypt(&b, "clave").unwrap().scheme == scheme && decrypt(&b, "otra").is_err());
+        let mut data = unzip(&b).into_iter().find(|p| p.0 == part).unwrap().1;
+        data[20] ^= 1;
+        assert_eq!(verify(&replace(&b, part, Some(&data)), None, now()).signatures[0].status, Status::Changed);
+        // Another key derivation, or an entry in the clear.
+        let m = String::from_utf8(unzip(&b).into_iter().find(|p| p.0 == "META-INF/manifest.xml").unwrap().1).unwrap();
+        assert_eq!(verify(&replace(&b, "META-INF/manifest.xml", Some(m.replace("key-size=\"32\"", "key-size=\"16\"").as_bytes())), None, now()).signatures[0].status, Status::Changed);
+    }
+}

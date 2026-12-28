@@ -128,6 +128,8 @@ pub enum FilesFor {
     Styles,
     /// A document to put inside this one.
     Object,
+    /// The folders for an agent.
+    Agents,
     /// The folder for the PDF files a drawing is split into.
     Parts,
 }
@@ -440,6 +442,10 @@ impl App {
         if what == FilesFor::Documents {
             return files.first().map_or((), |f| self.documents_chosen(f));
         }
+        // Its dialog may have no document behind.
+        if what == FilesFor::Agents {
+            return self.give_dialog(id, Box::new(files));
+        }
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
         if what == FilesFor::Styles {
@@ -461,7 +467,7 @@ impl App {
             return;
         }
         match what {
-            FilesFor::Sheets | FilesFor::Data | FilesFor::Documents => {}
+            FilesFor::Sheets | FilesFor::Data | FilesFor::Documents | FilesFor::Agents => {}
             FilesFor::Link | FilesFor::Gallery => self.give_dialog(id, Box::new(files[0].clone())),
             FilesFor::Styles | FilesFor::Object => {}
             FilesFor::Parts => self.write_parts(id, files.into_iter().next().unwrap_or_default()),

@@ -135,6 +135,9 @@ fn what_libreoffice_writes_of_a_clip_is_read() {
 fn a_clip_inside_a_group_goes_both_ways() {
     let mut e = Editor::new(with_video()).unwrap();
     let film = e.media(0)[0].clone();
+    // How it plays goes with it.
+    let how = presentation::edit::MediaPlay { start: presentation::edit::MediaStart::Auto, looping: true, ..Default::default() };
+    e.set_media_play(0, film.shape, &how).unwrap();
     let s = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
     e.group_shapes(0, &[(film.shape, film.bbox), (s, [10., 10., 50., 50.])]).unwrap();
     let odp = from_pptx(&e.bytes().unwrap()).unwrap();
@@ -143,6 +146,7 @@ fn a_clip_inside_a_group_goes_both_ways() {
     assert!(c.len() == 1 && c[0].video, "{c:?}");
     assert!(c[0].bbox.iter().zip(film.bbox).all(|(a, b)| (a - b).abs() < 0.5), "{:?}", c[0].bbox);
     assert_eq!(f.media_bytes(&c[0].part).unwrap(), VIDEO);
+    assert_eq!(f.media_play(0, c[0].shape), how);
 }
 
 /// What is left out of a film, how it fades, its bookmarks and its subtitles.
@@ -263,9 +267,9 @@ fn a_clip_without_its_picture_has_a_card() {
         assert_eq!((c.len(), e.media_bytes(&c[0].part).unwrap()), (1, VIDEO.to_vec()), "{what}");
     }
 }
-/// One that is not in the file keeps its place, and it is told that it does not come.
+/// One that is not in the file keeps its place and its address.
 #[test]
-fn a_clip_out_of_the_file_is_told() {
+fn a_clip_out_of_the_file_is_named() {
     let out = |s: String| {
         let from = s.find("<draw:plugin").unwrap();
         let h = from + s[from..].find("xlink:href=\"").unwrap() + 12;
@@ -274,9 +278,10 @@ fn a_clip_out_of_the_file_is_told() {
     };
     for odp in [changed(&|s| without_image(out(s)), &|_| false), changed(&out, &|_| false)] {
         let back = to_pptx(&odp).unwrap();
-        assert!(back.warnings.iter().any(|w| w.contains("enlazados fuera")), "{:?}", back.warnings);
         let x = super::super::drawing_tests::part(&back.bytes, "ppt/slides/slide1.xml");
-        assert!(x.contains("<p:pic>") && !x.contains("videoFile"), "{x}");
+        assert!(x.contains("<p:pic>") && x.contains("<a:videoFile r:link="), "{x}");
+        let again = super::super::drawing_tests::part(&from_pptx(&back.bytes).unwrap().bytes, "content.xml");
+        assert!(again.contains("<draw:plugin xlink:href=\"file:///films/a.mp4\""), "{again}");
     }
 }
 #[test]

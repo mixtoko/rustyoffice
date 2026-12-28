@@ -4,10 +4,9 @@
 use super::super::writer_layout::PANEL_WIDTH;
 use super::stroke::{draw_export, draw_image};
 use super::*;
-use presentation::edit::{AnimationCopy, Object, ObjectKind};
+use crate::ui::objects_pane::{Doing, Row};
+use presentation::edit::{AnimationCopy, Object};
 use std::rc::Rc;
-
-const HEIGHT: f32 = 28.;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum ObjectCmd {
@@ -189,6 +188,9 @@ impl App {
 
     /// Before laying out the window: the list takes its room from the slide.
     pub(in crate::ui) fn reserve_objects(&mut self) {
+        if self.reserve_objects_pane() {
+            return;
+        }
         if self.has_object_pane() && self.content[2] > PANEL_WIDTH + 200. {
             self.content[2] -= PANEL_WIDTH;
         }
@@ -198,7 +200,7 @@ impl App {
         let c = self.content;
         let r = [c[0] + c[2] + SCROLLBAR_WIDTH, c[1], PANEL_WIDTH, c[3] + 200.];
         if !self.has_object_pane() || !inside(r, self.mouse.0, self.mouse.1) {
-            return self.side_wheel(dy);
+            return self.objects_pane_wheel(dy) || self.side_wheel(dy);
         }
         let n = self.wheel.rows(("objects", 0), dy, 3);
         if let Some(v) = self.slides() {
@@ -210,85 +212,23 @@ impl App {
     pub(in crate::ui) fn paint_objects(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let c = self.content;
         if !self.has_object_pane() || c[0] + c[2] + SCROLLBAR_WIDTH >= aw - 1. {
+            self.paint_objects_pane(o, aw, ah, t);
             return self.paint_side(o, aw, ah, t);
         }
         let c = [c[0] + c[2] + SCROLLBAR_WIDTH, c[1], PANEL_WIDTH, (ah - FOOTER_HEIGHT - c[1]).max(1.)];
         self.side_header(o, c, "Objetos", object(ObjectCmd::Nothing), object(ObjectCmd::Pane), t);
         let _ = self.load_slides();
-        let x = c[0] + 6.;
-        let mut y = c[1] + 34.;
-        let half = (c[2] - 18.) / 2.;
-        let buttons = |s: &mut App, o: &mut Vec<Command>, v: [(&str, Action); 2], y: f32| {
-            for (k, (label, a)) in v.into_iter().enumerate() {
-                s.button(o, label, x + k as f32 * (half + 6.), y, 26., a, t);
-            }
-        };
-        buttons(self, o, [(super::super::menus::named("panel::Adelante"), objects::obj(objects::OpO::Step(true))), (super::super::menus::named("panel::Atrás"), objects::obj(objects::OpO::Step(false)))], y);
-        y += 30.;
-        buttons(self, o, [("Mostrar todo", object(ObjectCmd::All(true))), ("Ocultar todo", object(ObjectCmd::All(false)))], y);
-        y += 34.;
-        let list = self.listed();
-        if list.is_empty() {
-            self.raw_clipped(o, crate::lang::tr("Aquí no hay objetos"), x + 6., y + 12., c[2] - 24., 12., t.muted);
-            return;
-        }
+        let step = |up| objects::obj(objects::OpO::Step(up));
+        let buttons = [(super::super::menus::named("panel::Adelante"), step(true)), (super::super::menus::named("panel::Atrás"), step(false)), ("Mostrar todo", object(ObjectCmd::All(true))), ("Ocultar todo", object(ObjectCmd::All(false)))];
+        let y = self.pane_buttons(o, c, &buttons, t);
+        let rows: Vec<Row> = self.listed().iter().map(|x| Row { what: x.clone(), floats: true, behind: false }).collect();
         let chosen = self.affected();
-        let fit = ((c[1] + c[3] - y) / HEIGHT).floor().max(1.) as usize;
-        let Some(v) = self.slides() else { return };
-        let from = v.extra.objects.from.min(list.len().saturating_sub(fit));
-        v.extra.objects.from = from;
-        for x in list.iter().skip(from).take(fit) {
-            let r = [c[0] + 2., y, c[2] - 4., HEIGHT];
-            let on = chosen.contains(&x.id);
-            if on || inside(r, self.mouse.0, self.mouse.1) {
-                o.push(Command::Rect { x: r[0], y: r[1], w: r[2], h: r[3], color: if on { t.active_header } else { t.over } });
-            }
-            self.areas.push((r, object(ObjectCmd::Pick(x.id))));
-            let color = if x.hidden { t.muted } else { t.text };
-            let said = if x.name.is_empty() { crate::lang::tr(kind_name(x.kind)) } else { &x.name };
-            let room = c[2] - 50.;
-            let wide = if x.text.is_empty() { room } else { room * 0.5 - 6. };
-            self.raw_clipped(o, said, r[0] + 10., y + HEIGHT / 2., wide, 13., color);
-            if !x.text.is_empty() {
-                self.raw_clipped(o, &x.text, r[0] + 10. + room * 0.5, y + HEIGHT / 2., room * 0.5, 12., t.muted);
-            }
-            let q = [c[0] + c[2] - 30., y + 3., 24., 22.];
-            if inside(q, self.mouse.0, self.mouse.1) {
-                o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
-            }
-            eye(o, q[0] + 12., q[1] + 11., !x.hidden, color);
-            self.areas.push((q, object(ObjectCmd::Eye(x.id))));
-            y += HEIGHT;
+        let Some(from) = self.slides().map(|v| v.extra.objects.from) else { return };
+        let from = self.paint_object_rows(o, c, y, &rows, &chosen, Doing { from, pick: |id| object(ObjectCmd::Pick(id)), eye: |id| object(ObjectCmd::Eye(id)) }, t);
+        if let Some(v) = self.slides() {
+            v.extra.objects.from = from;
         }
     }
-}
-/// What an object without a name is called in the list.
-fn kind_name(k: ObjectKind) -> &'static str {
-    match k {
-        ObjectKind::Text => "Cuadro de texto",
-        ObjectKind::Shape => "Forma",
-        ObjectKind::Line => "Línea",
-        ObjectKind::Picture => "Imagen",
-        ObjectKind::Table => "Tabla",
-        ObjectKind::Chart => "Gráfico",
-        ObjectKind::Group => "Grupo",
-        ObjectKind::Other => "Objeto",
-    }
-}
-/// An eye, crossed out when what it stands for is hidden.
-fn eye(o: &mut Vec<Command>, x: f32, y: f32, open: bool, color: u32) {
-    let mut line = |x0: f32, y0: f32, x1: f32, y1: f32| o.push(Command::Line { x0: x + x0, y0: y + y0, x1: x + x1, y1: y + y1, thickness: 1.2, color, dash: render::Dash::Solid });
-    let lid: Vec<(f32, f32)> = (0..=8).map(|k| (k as f32 - 4.) * 1.8).map(|a| (a, 4.5 * (1. - (a / 7.2) * (a / 7.2)))).collect();
-    for p in lid.windows(2) {
-        line(p[0].0, p[0].1, p[1].0, p[1].1);
-        line(p[0].0, -p[0].1, p[1].0, -p[1].1);
-    }
-    if !open {
-        line(-6., 6., 6., -6.);
-        return;
-    }
-    let ring: Vec<(f32, f32)> = (0..=8).map(|k| (k as f32 * std::f32::consts::FRAC_PI_4).sin_cos()).map(|(s, c)| (1.8 * c, 1.8 * s)).collect();
-    ring.windows(2).for_each(|p| line(p[0].0, p[0].1, p[1].0, p[1].1));
 }
 
 #[cfg(test)]

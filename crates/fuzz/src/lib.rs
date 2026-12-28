@@ -6,6 +6,8 @@
 pub mod cfb;
 #[cfg(feature = "typing")]
 pub mod convert;
+#[cfg(feature = "typing")]
+pub mod mcp;
 pub mod mutate;
 pub mod redact;
 pub mod rng;
@@ -161,12 +163,12 @@ mod tests {
         struct Nobody;
         impl rustyoffice::typing::Watch for Nobody {
             fn begin(&mut self) {}
-            fn end(&mut self, _: &str) {}
+            fn end(&mut self, _: &str, _: &str) {}
             fn look(&mut self, _: usize, _: &str) {}
         }
         for ext in ["docx", "odt", "rtf", "xlsx", "ods", "csv", "tsv", "pptx", "odp", "odg"] {
             let home = crate::targets::Home::new();
-            let p = rustyoffice::typing::Plan { ext: ext.into(), seed: 5, steps: 60, every: 20, menus: false, reopen: true, only: None };
+            let p = rustyoffice::typing::Plan { ext: ext.into(), seed: 5, steps: 60, every: 20, menus: false, reopen: true, only: None, minutes: None, file: None };
             rustyoffice::typing::Typist::default().day(&p, &home.0, &mut Nobody);
             let _ = std::fs::remove_dir_all(&home.0);
         }
@@ -175,6 +177,11 @@ mod tests {
     #[test]
     fn convert() {
         quick(Target::Convert, 60);
+    }
+    #[cfg(feature = "typing")]
+    #[test]
+    fn mcp() {
+        quick(Target::Mcp, 300);
     }
     #[test]
     fn signatures() {

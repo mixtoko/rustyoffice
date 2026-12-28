@@ -17,6 +17,7 @@ mod transition_options;
 pub(super) mod at_hand;
 mod sections;
 mod sorter;
+pub(super) mod tone;
 pub(super) mod deck;
 pub(super) mod previews;
 pub(super) mod object_pane;
@@ -61,7 +62,7 @@ pub(super) mod layout_menu;
 mod hit;
 mod mouse;
 mod svg;
-mod stroke;
+pub(super) mod stroke;
 mod swap_font;
 pub(super) mod clip;
 pub(super) mod paste_special;
@@ -148,6 +149,8 @@ pub(super) enum Op {
     ViewMenu,
     /// Normal view, slide sorter or master.
     Mode(u8),
+    /// The slides in their colours, in greys or in black and white: only how they are seen.
+    Tone(tone::Tone),
     /// Table rows and columns: above, below, remove row; left, right, remove column.
     Table(u8),
     ExportPng,
@@ -224,7 +227,12 @@ impl SlidesView {
     /// The thumbnail of a page, which is made again if it lacks something.
     fn keep_thumbnail(&mut self, key: u64, p: &Page, (w, h): (usize, usize), painter: &mut Painter) {
         painter.unfinished = false;
-        self.thumbnails.insert(key, Map::from_page(p, w, h, 0xFFFFFF, painter));
+        let seen = self.toned(&p.commands, (p.width, p.height)).map(|commands| Page { width: p.width, height: p.height, commands, ..Default::default() });
+        let mut m = Map::from_page(seen.as_ref().unwrap_or(p), w, h, 0xFFFFFF, painter);
+        if self.extra.tone != tone::Tone::Color {
+            render::canvas::greyscale(&mut m.px);
+        }
+        self.thumbnails.insert(key, m);
         if painter.unfinished {
             self.unfinished.push(key);
         }
@@ -1641,7 +1649,8 @@ impl App {
         }
         if !o.is_empty() {
             if self.chosen_chart() {
-                o.splice(0..0, [super::dialog::edit_chart(), super::save_picture::chart_entry()]);
+                let links = self.chart_link_choices();
+                o.splice(0..0, [super::dialog::edit_chart(), super::save_picture::chart_entry()].into_iter().chain(links));
             }
             o.splice(0..0, self.diagram_choice());
             o.splice(0..0, self.object_choices());

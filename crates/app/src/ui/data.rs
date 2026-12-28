@@ -35,6 +35,8 @@ pub(super) enum DataAction {
     DFormula(bool),
     /// The layout and the style of a pivot table.
     DDesign,
+    /// A sheet with the table for each value of one of its filters.
+    FilterPages,
     // Outline.
     Group(bool),
     Ungroup(bool),
@@ -75,6 +77,8 @@ pub(super) enum DataAction {
     /// Reading it in another way, from the band over the sheet; the second one, knowing what is lost.
     CsvChange,
     CsvReread,
+    /// As it seems that it should have been read.
+    CsvAsSuggested,
     /// The rows that do not fit in a sheet: in others, or left out.
     CsvFit(bool),
     CsvBandClosed,
@@ -135,6 +139,7 @@ impl App {
             DataAction::DFormula(true) => self.pivot_formula(),
             DataAction::DFormula(false) => self.drop_formula(),
             DataAction::DDesign => self.open_pivot_design(),
+            DataAction::FilterPages => self.open_filter_pages(),
             DataAction::Group(f) => self.group(f, true),
             DataAction::Ungroup(f) => self.group(f, false),
             DataAction::Detail(show) => self.detail(show),
@@ -152,6 +157,7 @@ impl App {
             DataAction::CsvOutput => self.output_options(),
             DataAction::CsvChange => self.change_csv(),
             DataAction::CsvReread => self.reread_csv(),
+            DataAction::CsvAsSuggested => self.csv_as_suggested(),
             DataAction::CsvFit(sheets) => self.fit_csv(sheets),
             DataAction::CsvBandClosed => self.close_csv_band(),
             DataAction::Advised => self.open_advised_charts(),
@@ -165,7 +171,7 @@ impl App {
         None
     }
     fn belongs_to_panel(&self, a: DataAction) -> bool {
-        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RefreshWith(_) | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::AutoOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::FromFile | DataAction::FromWeb | DataAction::RefreshAll(_) | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvFit(_) | DataAction::CsvBandClosed | DataAction::Advised | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
+        !matches!(a, DataAction::Pivot | DataAction::FilterPages | DataAction::Refresh | DataAction::RefreshWith(_) | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::AutoOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::FromFile | DataAction::FromWeb | DataAction::RefreshAll(_) | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvFit(_) | DataAction::CsvBandClosed | DataAction::Advised | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
     }
     /// Id of the visible tab: a panel belongs to one tab.
     pub(super) fn current_tab(&self) -> u64 {

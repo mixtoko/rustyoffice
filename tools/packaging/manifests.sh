@@ -8,6 +8,7 @@
 #   files from next to them instead of the release URL, so CI can build those packages before
 #   the release exists (flatpak.sh, snap.sh and arch.sh copy the files there).
 set -euo pipefail
+. "$(dirname "$(realpath "$0")")/version.sh"
 V=${1:?version}; D=${2:?dist dir}; O=${3:?out dir}; LOCAL=${4:-}
 URL=https://github.com/mixtoko/rustyoffice/releases/download/v$V
 suma() { sha256sum "$D/$1" | cut -d' ' -f1; }
@@ -23,12 +24,11 @@ fuente_flatpak() {
 DESC="Fast, lightweight office suite for Word, Excel and PowerPoint files"
 
 # Arch Linux: rustyoffice-bin, from the portable builds. The same PKGBUILD is the AUR
-# draft and, with --local, what arch.sh builds the .pkg.tar.zst from. pkgver cannot have
-# `-`, and `0.1.0alpha.1` sorts before `0.1.0` in pacman, as it should.
+# draft and, with --local, what arch.sh builds the .pkg.tar.zst from.
 # Checksum of a .tar.gz, or SKIP when this run does not have it (--local, one arch).
 suma_o_skip() { if [ -e "$D/$1" ]; then suma "$1"; else echo SKIP; fi; }
 pkgbuild() {
-local PV=${V/-/}; PV=${PV//-/_}
+local PV; PV=$(version_pacman "$V")
 local SX=rustyoffice-\$_ver-linux-x86_64.tar.gz SA=rustyoffice-\$_ver-linux-aarch64.tar.gz
 [ -n "$LOCAL" ] || { SX=$URL/$SX; SA=$URL/$SA; }
 cat > "$O/aur/PKGBUILD" <<PKG
@@ -124,7 +124,7 @@ summary: $DESC
 description: |
   RustyOffice opens and edits Word, Excel, PowerPoint and OpenDocument files, starts in a
   few dozen milliseconds and uses no CPU while idle. It comes as RustyWriter, RustyCalc,
-  RustyImpress, RustyDraw and a launcher. It is an alpha: keep backups.
+  RustyImpress, RustyDraw and a launcher.$(version_warning "$V")
 license: MPL-2.0
 website: https://github.com/mixtoko/rustyoffice
 issues: https://github.com/mixtoko/rustyoffice/issues
@@ -199,7 +199,7 @@ YML
 
 # The AUR also wants the PKGBUILD's data in this other form (makepkg --printsrcinfo).
 srcinfo() {
-  local PV=${V/-/}; PV=${PV//-/_}
+  local PV; PV=$(version_pacman "$V")
   (
     # shellcheck disable=SC1091 # generated above
     . "$O/aur/PKGBUILD"

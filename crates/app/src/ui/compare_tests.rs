@@ -62,7 +62,7 @@ fn compare_with_other_formats() {
         assert!(!b.app.tabs[b.app.current].is_modified());
     }
     // Not a text document, or not there: it is said, and nothing changes.
-    for (name, data) in [("no.csv", Some("a;b")), ("roto.docx", Some("nada")), ("falta.docx", None)] {
+    for (name, data) in [("no.csv", Some("a;b")), ("roto.docx", Some("\u{1}\u{2}\u{3}")), ("falta.docx", None)] {
         let r = dir.join(name);
         if let Some(d) = data {
             std::fs::write(&r, d).unwrap();

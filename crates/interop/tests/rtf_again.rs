@@ -6,6 +6,19 @@ fn docx(rtf: &[u8]) -> Vec<u8> {
 fn rtf(docx: &[u8]) -> Vec<u8> {
     odf::text::to_rtf(docx, &mut |_, _| None).unwrap().bytes
 }
+fn docx_of(body: &str) -> Vec<u8> {
+    let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+    let (a, b) = (x.find("<w:body>").unwrap() + 8, x.rfind("<w:sectPr").unwrap());
+    q.set("word/document.xml", format!("{}{body}{}", &x[..a], &x[b..]).into_bytes());
+    q.write().unwrap()
+}
+/// The words of each line, as the document is seen.
+fn said(docx: &[u8]) -> Vec<String> {
+    let d = document::Document::from_package(&mut ooxml::Package::from_bytes(docx.to_vec()).unwrap()).unwrap();
+    let t = document::plain::from_document(&d, document::plain::Format::Text, None, "").0;
+    String::from_utf8_lossy(&t).split_whitespace().map(str::to_string).collect()
+}
 /// The paragraph styles it has.
 fn styles(rtf: &[u8]) -> usize {
     String::from_utf8_lossy(rtf).lines().filter(|l| l.starts_with("{\\s")).count()
@@ -46,4 +59,41 @@ fn tables_stay_in_their_place() {
     let one = docx(&rtf(&first));
     assert_eq!(places(&one), was);
     assert_eq!(places(&docx(&rtf(&one))), was);
+}
+
+/// The letters of a drop cap are a paragraph of their own in Word: what follows them is not always
+/// the text they are of.
+#[test]
+fn the_letters_of_a_drop_cap_go_only_with_their_text() {
+    let cap = |t: &str| format!("<w:p><w:pPr><w:keepNext/><w:framePr w:dropCap=\"drop\" w:lines=\"3\" w:hSpace=\"80\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/></w:pPr><w:r><w:rPr><w:sz w:val=\"100\"/></w:rPr><w:t xml:space=\"preserve\">{t}</w:t></w:r></w:p>");
+    let p = |t: &str| format!("<w:p><w:r><w:t xml:space=\"preserve\">{t}</w:t></w:r></w:p>");
+    let ends = |x: String| x.replace("<w:p><w:r>", "<w:p><w:pPr><w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/></w:sectPr></w:pPr><w:r>");
+    let bodies = [
+        ("one", cap("O") + &p("nce")),
+        ("two caps", cap("3") + &cap("B") + &p("A") + &p("last")),
+        ("three caps", cap("a") + &cap("bc") + &cap("d") + &p("e") + &p("last")),
+        ("cap and empty", cap("a") + &p("") + &p("south")),
+        ("cap then empty cap", cap("a") + &cap("") + &p("south")),
+        ("empty cap then cap", cap("") + &cap("a") + &p("south")),
+        ("empty cap", cap("") + &p("south") + &p("x")),
+        ("cap at the end", p("x") + &cap("a")),
+        ("cap and table", cap("a") + &format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc><w:tcPr/>{}</w:tc></w:tr></w:tbl>", p("cell")) + &p("last")),
+        ("caps in a cell", format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc><w:tcPr/>{}</w:tc></w:tr></w:tbl>", cap("a") + &p("south")) + &p("last")),
+        ("cap and section end", cap("a") + &ends(p("south")) + &p("last")),
+        ("cap with spaces", cap("a ") + &p("south") + &p("last")),
+        ("cap and page break", cap("a") + "<w:p><w:r><w:br w:type=\"page\"/><w:t>south</w:t></w:r></w:p>" + &p("last")),
+        ("page break in cap", cap("a").replace("</w:r></w:p>", "<w:br w:type=\"page\"/></w:r></w:p>") + &p("south") + &p("last")),
+        ("cap and break before", cap("a") + &p("south").replace("<w:p>", "<w:p><w:pPr><w:pageBreakBefore/></w:pPr>") + &p("last")),
+    ];
+    let mut bad = vec![];
+    for (name, body) in bodies {
+        let first = docx_of(&body);
+        for (how, again) in [("rtf", docx(&rtf(&first))), ("odt", odf::text::to_docx(&odf::text::from_docx(&first).unwrap().bytes).unwrap().bytes)] {
+            let (a, b) = (said(&first), said(&again));
+            if a != b {
+                bad.push(format!("{name}, {how}: {a:?} is now {b:?}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

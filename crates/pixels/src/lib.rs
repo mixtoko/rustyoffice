@@ -2,11 +2,12 @@
 //! is built for speed and has almost nothing else, and none of what it offers is generic: generic code
 //! is built where it is used, with the settings of that crate.
 pub mod blur;
+pub mod cut_out;
 pub mod film;
 mod resize;
 pub mod sprite;
 mod write;
-pub use resize::resized;
+pub use resize::{resized, resized_rgba};
 pub use write::{fast_png, jpeg, jpeg_of, png, png_of, png_with};
 
 /// 0xRRGGBB.
@@ -296,6 +297,16 @@ impl<'a> Canvas<'a> {
         }
         for y in c.y0..c.y1 {
             self.row(y, c.x0, c.x1).fill(color);
+        }
+    }
+    /// What is already there, in shades of grey.
+    pub fn grey(&mut self, x: f32, y: f32, w: f32, h: f32) {
+        let c = self.clip.cut(Rect { x0: red(x), y0: red(y), x1: red(x + w), y1: red(y + h) });
+        if c.is_blank() {
+            return;
+        }
+        for y in c.y0..c.y1 {
+            greyscale(self.row(y, c.x0, c.x1));
         }
     }
     pub fn overlay(&mut self, x: f32, y: f32, w: f32, h: f32, color: Color, alpha: f32) {

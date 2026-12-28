@@ -162,6 +162,10 @@ pub trait Screen {
     fn next_tick(&self) -> Option<Instant> {
         None
     }
+    /// What had to wait until the pointer stayed where it is; the pointer that applies, if it was so.
+    fn rested(&mut self) -> Option<Cursor> {
+        None
+    }
     /// The show and the console are to swap screens.
     fn take_change(&mut self) -> bool {
         false
@@ -393,6 +397,9 @@ impl Screen for App {
     fn next_tick(&self) -> Option<Instant> {
         App::next_tick(self)
     }
+    fn rested(&mut self) -> Option<Cursor> {
+        App::rested(self)
+    }
     fn take_change(&mut self) -> bool {
         App::take_change(self)
     }
@@ -600,6 +607,23 @@ impl<P: Screen> Frame<P> {
             a.set_fullscreen(Some(Fullscreen::Borderless(Some(m1))));
         }
     }
+    fn shape_cursor(&mut self, c: Cursor) {
+        let c = match c {
+            Cursor::Arrow => CursorIcon::Default,
+            Cursor::Hand => CursorIcon::Pointer,
+            Cursor::Text => CursorIcon::Text,
+            Cursor::Cell => CursorIcon::Cell,
+            Cursor::ColResize => CursorIcon::ColResize,
+            Cursor::RowResize => CursorIcon::RowResize,
+            Cursor::Crosshair => CursorIcon::Crosshair,
+        };
+        if c != self.cursor {
+            self.cursor = c;
+            if let Some((w, _)) = &self.window {
+                w.set_cursor(c);
+            }
+        }
+    }
     /// Shows or hides the pointer over the show as the app asks.
     fn set_cursor(&mut self) {
         let o = self.app.cursor_hidden();
@@ -695,6 +719,7 @@ impl<P: Screen> Frame<P> {
                         crate::ui::FilesFor::Documents => crate::settings::documents().map_or(d.clone(), |f| d.set_directory(f)).set_title(crate::lang::tr("Carpeta de documentos")).pick_folder().map(|f| vec![f]),
                         crate::ui::FilesFor::Parts => d.set_title(crate::lang::tr("Carpeta para los PDF")).pick_folder().map(|f| vec![f]),
                         crate::ui::FilesFor::Gallery => d.set_title(crate::lang::tr("Elegir una carpeta para la galería")).pick_folder().map(|f| vec![f]),
+                        crate::ui::FilesFor::Agents => d.set_title(crate::lang::tr("Carpetas para el agente")).pick_folders(),
                         crate::ui::FilesFor::Album => d.set_title(crate::lang::tr("Álbum de fotos")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_files(),
                     };
                     if let Some(r) = r {
@@ -919,6 +944,9 @@ impl<P: Screen> Frame<P> {
     }
     /// The time it had asked for has come.
     fn wake(&mut self) {
+        if let Some(c) = self.app.rested() {
+            self.shape_cursor(c);
+        }
         self.set_cursor();
         // Also the show on its own screen: a slide may go on by itself.
         self.redraw();
@@ -978,21 +1006,7 @@ impl<P: Screen> Frame<P> {
             WindowEvent::CursorMoved { position: p, .. } => {
                 self.mouse = (p.x as f32 / scale, p.y as f32 / scale);
                 let (paints, c) = self.app.move_to(self.mouse.0, self.mouse.1);
-                let c = match c {
-                    Cursor::Arrow => CursorIcon::Default,
-                    Cursor::Hand => CursorIcon::Pointer,
-                    Cursor::Text => CursorIcon::Text,
-                    Cursor::Cell => CursorIcon::Cell,
-                    Cursor::ColResize => CursorIcon::ColResize,
-                    Cursor::RowResize => CursorIcon::RowResize,
-                    Cursor::Crosshair => CursorIcon::Crosshair,
-                };
-                if c != self.cursor {
-                    self.cursor = c;
-                    if let Some((w, _)) = &self.window {
-                        w.set_cursor(c);
-                    }
-                }
+                self.shape_cursor(c);
                 if paints {
                     self.redraw();
                 }

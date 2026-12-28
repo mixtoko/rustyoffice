@@ -180,7 +180,7 @@ fn whole(file: &str) -> bool {
 }
 /// The address of a file in ODF, where the document counts as a folder: what is beside it is
 /// one step up.
-fn odf_file(file: &str) -> String {
+pub(crate) fn odf_file(file: &str) -> String {
     let f = file.trim().replace('\\', "/").replace(' ', "%20");
     match (whole(&f), f.as_bytes().get(1) == Some(&b':')) {
         (_, true) => format!("file:///{f}"),

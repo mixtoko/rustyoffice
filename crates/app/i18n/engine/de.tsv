@@ -199,7 +199,6 @@ no es un documento de Word	kein Word-Dokument
 contenido demasiado anidado, no visible	Inhalt zu tief verschachtelt, nicht angezeigt
 contenido incrustado no visible	eingebetteter Inhalt nicht angezeigt
 campo sin cerrar: puede faltar o sobrar texto	nicht geschlossenes Feld: Text kann fehlen oder überzählig sein
-imagen externa no descargada	externes Bild nicht heruntergeladen
 objeto incrustado no visible	eingebettetes Objekt nicht angezeigt
 forma antigua no visible	alte Form nicht angezeigt
 control de cambios mostrado como aceptado	Änderungsverfolgung als angenommen angezeigt
@@ -259,8 +258,8 @@ no es un libro de Excel	keine Excel-Arbeitsmappe
 el libro no tiene hojas	die Arbeitsmappe enthält keine Tabellen
 No se pudo crear el ODS: {}	Die ODS-Datei konnte nicht erstellt werden: {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Einige Formeln lassen sich nicht in ODS speichern ({}): Ihr Wert wird gespeichert.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Ein Excel-Schutzkennwort lässt sich nicht in ODS speichern: Die Struktur der Arbeitsmappe bleibt ohne Kennwort geschützt.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Ein Excel-Schutzkennwort lässt sich nicht in ODS speichern: Das Blatt bleibt ohne Kennwort geschützt.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	Nach dem Kennwort, mit dem Excel die Struktur der Arbeitsmappe schützt, fragt nur RustyOffice: In anderen Programmen bleibt sie geschützt, der Schutz lässt sich aber ohne Kennwort aufheben.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	Nach dem Kennwort eines in Excel geschützten Blatts fragt nur RustyOffice: In anderen Programmen bleibt das Blatt geschützt, der Schutz lässt sich aber ohne Kennwort aufheben.
 Algún nombre definido no se pudo traducir.	Ein definierter Name konnte nicht umgewandelt werden.
 Las hojas de gráfico y de macros no se guardan en ODS.	Diagramm- und Makroblätter werden nicht in ODS gespeichert.
 Las tablas de Excel se guardan como rangos normales.	Excel-Tabellen werden als einfache Bereiche gespeichert.
@@ -288,7 +287,6 @@ algunas animaciones se cambian por la más parecida	einige Animationen werden du
 hay demasiadas formas en una diapositiva	auf einer Folie gibt es zu viele Formen
 los objetos 3D no se convierten	3D-Objekte werden nicht umgewandelt
 los controles no se convierten	Steuerelemente werden nicht umgewandelt
-las imágenes enlazadas fuera del archivo no se convierten	außerhalb der Datei verknüpfte Bilder werden nicht umgewandelt
 los objetos y vídeos sin imagen de muestra no se convierten	Objekte und Videos ohne Vorschaubild werden nicht umgewandelt
 El archivo no es una presentación de PowerPoint.	Die Datei ist keine PowerPoint-Präsentation.
 alguna diapositiva está dañada y sale vacía	eine Folie ist beschädigt und bleibt leer
@@ -872,6 +870,7 @@ la tabla de referencias cruzadas está rota	die Querverweistabelle ist beschädi
 no hay tabla de referencias cruzadas	es gibt keine Querverweistabelle
 un PDF cifrado no se puede firmar todavía	ein verschlüsseltes PDF kann noch nicht signiert werden
 firmarlo cambiaría lo que cubren las firmas anteriores	das Signieren würde ändern, was die früheren Signaturen abdecken
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	das Feld würde zusammen mit denen der anderen Signaturen mehr als ein Viertel einer bereits signierten Seite verdecken: verkleinern Sie es, setzen Sie es auf eine andere Seite oder signieren Sie ohne
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	Das ist die Kopfzeile einer Tabelle: Geben Sie einen Spaltennamen ein
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Ein Tabellenname beginnt mit einem Buchstaben oder „_“ und enthält nur Buchstaben, Ziffern, „_“ und Punkte
@@ -997,7 +996,7 @@ ese título no puede cambiar más de nivel	diese Überschrift kann ihre Ebene ni
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	verbundene Zellen, Gültigkeitsregeln und bedingte Formate werden nicht gespeichert
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	diese Datei wurde von einer früheren Version geschrieben und andere Programme öffnen sie nicht: Speichere sie, um sie zu reparieren
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	diese Datei wurde von einer früheren Version geschrieben und andere Programme öffnen sie möglicherweise nicht: Speichere sie, um sie zu reparieren
-los gráficos y las tablas de un grupo girado se quedan derechos	Diagramme und Tabellen einer gedrehten Gruppe bleiben ungedreht
+otros programas verán derechas las tablas giradas	andere Programme zeigen die gedrehten Tabellen aufrecht
 los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	Fontwork-Texte behalten nur eine Farbe und verlieren den Hintergrund und den Rand ihres Rahmens
 el gráfico copiado no se entiende	das kopierte Diagramm ist nicht lesbar
 algunas anotaciones del PDF no se entienden y no se muestran	einige Anmerkungen des PDF werden nicht verstanden und nicht angezeigt
@@ -1383,7 +1382,7 @@ Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Zu v
 Esa celda ya tiene un comentario	Diese Zelle hat bereits einen Kommentar
 Escribe algo en el comentario	Schreiben Sie etwas in den Kommentar
 Ese comentario ya tiene demasiadas respuestas	Dieser Kommentar hat bereits zu viele Antworten
-las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	Antworten auf Kommentare werden als einzelne Kommentare nacheinander gespeichert
+otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro	andere Programme zeigen die Antworten auf Kommentare als einzelne Kommentare, einen nach dem anderen
 ese comentario no se puede resolver	dieser Kommentar kann nicht als erledigt markiert werden
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	dieser Kommentar gehört zu einem Objekt oder Text der Folie: er kann nicht verschoben werden
 alguna imagen recortada que rellena una forma se ve entera	ein zugeschnittenes Bild, das eine Form füllt, ist ganz zu sehen
@@ -1448,3 +1447,26 @@ los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vu
 Zoom de resumen	Zusammenfassungszoom
 Zoom de sección	Abschnittszoom
 Dentro del archivo había otros que este programa no conoce, y no se han conservado.	In der Datei waren andere enthalten, die dieses Programm nicht kennt; sie wurden nicht beibehalten.
+esas notas tienen algo que no se puede llevar	diese Noten enthalten etwas, das nicht übernommen werden kann
+no hay notas al final	es gibt keine Endnoten
+no hay notas al pie	es gibt keine Fußnoten
+Elige una celda de los datos, debajo de su título	Wählen Sie eine Zelle der Daten unter ihrer Überschrift
+los permisos del PDF no dejan firmarlo	die Berechtigungen der PDF erlauben das Signieren nicht
+Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Die Verknüpfungen der Diagramme mit ihrer Arbeitsmappe werden gespeichert, aber andere Programme sehen sie nicht: nur das Diagramm mit den Daten, die es hat.
+Selecciona las líneas que quieres unir	Wählen Sie die Zeilen aus, die zusammengefügt werden sollen
+Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Ausgeblendete Bilder und Textfelder werden so in ODT gespeichert, aber LibreOffice zeigt sie an.
+no hay nada dibujado	es ist nichts gezeichnet
+El ancho tiene que estar entre 1 y 1790 píxeles	Die Breite muss zwischen 1 und 1790 Pixeln liegen
+Ese campo no filtra la tabla dinámica	Dieses Feld filtert die Pivot-Tabelle nicht
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Mit einer anderen Datei verknüpfte Objekte bleiben nur als Bild erhalten: Beim Speichern geht verloren, auf welche Datei sie verweisen.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument speichert die Adresse von Bildern nicht, die auch im Dokument enthalten sind.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Hintergrundbilder von Absätzen, Tabellen und Rahmen werden nicht angezeigt und gehen beim Speichern verloren.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	Das verknüpfte Bild einer Kopf- oder Fußzeile geht beim Speichern verloren.
+el campo de firma es de solo lectura	das Signaturfeld ist schreibgeschützt
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	das Signaturfeld verlangt, das Dokument zu zertifizieren, was RustyOffice nicht kann
+el campo de firma exige otro motivo	das Signaturfeld verlangt einen anderen Grund
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	das Signaturfeld verlangt einen Zeitstempel, den RustyOffice nicht hinzufügen kann
+el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	das Signaturfeld verlangt eine Art von Signatur, die RustyOffice nicht erstellen kann
+el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	das Signaturfeld lässt nur bestimmte Zertifikate zu, und es ist nicht sicher, dass dieses dazugehört
+el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	das Signaturfeld ist mehrfach auf den Seiten vorhanden, und RustyOffice kann es nicht signieren
+ese campo de firma ya no está o ya está firmado	dieses Signaturfeld ist nicht mehr da oder schon signiert

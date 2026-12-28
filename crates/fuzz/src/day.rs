@@ -1,8 +1,13 @@
-//! `day KIND [--seed S] [--steps N] [--every N] [--menus] [--reopen] [--only STEP,…] [--where] [--profile]`: a whole day
+//! `day KIND [--seed S] [--steps N] [--every N] [--menus] [--reopen] [--only STEP,…] [--minutes N [--each N]] [--in FILE] [--slow MS] [--where] [--profile]`: a whole day
 //! with the program open (`rustyoffice::typing::Plan`), without a window, and what it uses all
 //! along: heap, memory of the process, threads, open files, and instructions of each kind of step.
 //!
 //! `day KIND --chore NAME [--in FILE_OR_FOLDER] [--steps N]` does only one thing, again and again.
+//!
+//! With `--minutes` it lasts that long, and each so many minutes the document is changed by the first
+//! one, so that what is held can be compared. Each look says too the milliseconds of processor that
+//! half of the steps took, 95 of each 100 and the slowest one, and the longest wait by the clock;
+//! `--slow` tells each step that takes more than so many.
 //!
 //! `--where` says, at the end, which code asked for the memory held after the first look, with the
 //! document open and closed; `--profile`, where the time goes. Both give addresses, for `addr2line`. Linux only.
@@ -207,8 +212,13 @@ mod linux {
         /// Of each kind of step since the last look: how many, and instructions.
         steps: BTreeMap<String, (u64, u64)>,
         first: BTreeMap<String, f64>,
+        /// Milliseconds of each step: of this thread's processor, and by the clock.
+        took: BTreeMap<String, Vec<(f64, f64)>>,
+        started: (f64, std::time::Instant),
         who: bool,
         looks: usize,
+        /// Steps that take more milliseconds than these are told.
+        slow: f64,
         last: usize,
     }
     impl Seen {
@@ -228,12 +238,28 @@ mod linux {
         let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
         s.lines().find_map(|l| l.strip_prefix(what)?.trim_start_matches(':').split_whitespace().next()?.parse().ok()).unwrap_or(0)
     }
+    /// Milliseconds of processor of this thread.
+    fn thread_ms() -> f64 {
+        extern "C" {
+            fn clock_gettime(which: i32, t: *mut [i64; 2]) -> i32;
+        }
+        let mut t = [0i64; 2];
+        // SAFETY: CLOCK_THREAD_CPUTIME_ID, and room for its seconds and nanoseconds.
+        unsafe { clock_gettime(3, &raw mut t) };
+        t[0] as f64 * 1e3 + t[1] as f64 / 1e6
+    }
     impl Watch for Seen {
         fn begin(&mut self) {
+            self.started = (thread_ms(), std::time::Instant::now());
             self.began = self.count();
         }
-        fn end(&mut self, what: &str) {
+        fn end(&mut self, what: &str, did: &str) {
             let n = self.count() - self.began;
+            let ms = thread_ms() - self.started.0;
+            if ms > self.slow {
+                println!("  SLOW {ms:.0} ms {what}: {did}");
+            }
+            self.took.entry(what.into()).or_default().push((ms, self.started.1.elapsed().as_secs_f64() * 1e3));
             let x = self.steps.entry(what.into()).or_default();
             (x.0, x.1) = (x.0 + 1, x.1 + n);
         }
@@ -247,6 +273,16 @@ mod linux {
                 line += &format!(" {k} {each:.1}{}", if each > first * 1.5 { "!" } else { "" });
             }
             println!("        {line}");
+            let mut line = String::new();
+            for (k, mut v) in std::mem::take(&mut self.took) {
+                let slowest = v.iter().map(|x| x.1).fold(0., f64::max);
+                v.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let at = |p: usize| v[(v.len() * p / 100).min(v.len() - 1)].0;
+                line += &format!(" {k} {:.0}/{:.0}/{:.0}({slowest:.0})x{}", at(50), at(95), at(100), v.len());
+            }
+            if !line.is_empty() {
+                println!("     ms {line}");
+            }
             self.looks += 1;
             if self.who && step == self.last && has != "closed" {
                 print!("{}", who("OPEN"));
@@ -259,19 +295,24 @@ mod linux {
     }
 
     pub fn main() {
+        extern "C" {
+            fn mallopt(what: i32, n: i32) -> i32;
+        }
+        // SAFETY: there are no other threads yet. M_ARENA_MAX, as in the program: otherwise it holds more.
+        unsafe { mallopt(-8, 2) };
         let a: Vec<String> = std::env::args().skip(1).collect();
         let at = |k: &str| a.iter().position(|x| x == k);
         let number = |k: &str, d: usize| at(k).and_then(|i| a.get(i + 1)?.parse().ok()).unwrap_or(d);
         let Some(ext) = a.first().filter(|k| ["docx", "odt", "rtf", "xlsx", "ods", "csv", "tsv", "pptx", "odp", "odg"].contains(&k.as_str())) else {
-            eprintln!("usage: day docx|odt|rtf|xlsx|ods|csv|tsv|pptx|odp|odg [--seed S] [--steps N] [--every N] [--menus] [--reopen] [--only STEP,...] [--where] [--profile]");
+            eprintln!("usage: day docx|odt|rtf|xlsx|ods|csv|tsv|pptx|odp|odg [--seed S] [--steps N] [--every N] [--menus] [--reopen] [--only STEP,...] [--minutes N [--each N]] [--in FILE] [--slow MS] [--where] [--profile]");
             std::process::exit(2);
         };
         let steps = number("--steps", 5000);
-        let p = Plan { ext: ext.clone(), seed: number("--seed", 1) as u64, steps, every: number("--every", (steps / 20).max(1)), menus: at("--menus").is_some(), reopen: at("--reopen").is_some(), only: at("--only").and_then(|i| a.get(i + 1).cloned()) };
+        let p = Plan { ext: ext.clone(), seed: number("--seed", 1) as u64, steps, every: number("--every", (steps / 20).max(1)), menus: at("--menus").is_some(), reopen: at("--reopen").is_some(), only: at("--only").and_then(|i| a.get(i + 1).cloned()), minutes: at("--minutes").map(|_| (number("--minutes", 60), number("--each", 5))), file: at("--in").and_then(|i| a.get(i + 1)).map(Into::into) };
         let home = Home::new();
         let dir = home.0.join("documents");
         std::fs::create_dir_all(&dir).expect("a folder for the documents");
-        let mut w = Seen { counters: counters(), began: 0, steps: BTreeMap::new(), first: BTreeMap::new(), who: at("--where").is_some(), looks: 0, last: steps };
+        let mut w = Seen { counters: counters(), began: 0, steps: BTreeMap::new(), first: BTreeMap::new(), took: BTreeMap::new(), started: (0., std::time::Instant::now()), who: at("--where").is_some(), looks: 0, slow: at("--slow").map_or(f64::INFINITY, |_| number("--slow", 100) as f64), last: steps };
         let mut t = Typist::default();
         let profile = at("--profile").is_some();
         if profile {

@@ -162,7 +162,7 @@ impl WordCounts {
         if !matches!(c, Change::Nothing | Change::Comments | Change::Story) {
             self.cells = None;
         }
-        match c {
+        match c.in_text() {
             Change::Nothing | Change::Comments | Change::Story => {}
             Change::Paragraph(s, b) => {
                 let Some(block) = d.sections.get(s).and_then(|x| x.blocks.get(b)) else {
@@ -199,7 +199,7 @@ impl WordCounts {
                     _ => self.total = None,
                 }
             }
-            Change::Block(..) | Change::Join(..) | Change::All => self.total = None,
+            Change::Block(..) | Change::Join(..) | Change::Notes(..) | Change::End { .. } | Change::All => self.total = None,
         }
     }
     /// What was written is in the same table as the last time: only the cells with another text are
@@ -341,7 +341,7 @@ impl WordView {
         let (s, lost) = match ext {
             "txt" => document::export::text(&e.doc),
             "md" => return Some(Ok(document::plain::from_document(&e.doc, document::plain::Format::Markdown, None, t))),
-            "epub" => return Some(document::epub::write(&e.doc, &epub_options(&e.doc, t)).map(|b| (b, vec![]))),
+            "epub" => return Some(super::book_fonts::epub(&e.doc, &epub_options(&e.doc, t))),
             _ => document::export::page(&e.doc, t),
         };
         Some(Ok((s.into_bytes(), lost)))

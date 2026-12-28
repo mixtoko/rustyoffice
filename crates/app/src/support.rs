@@ -70,9 +70,8 @@ pub fn dont_show_again() {
     }
 }
 fn save_banner_off(p: &Path) {
-    let old = std::fs::read_to_string(p).unwrap_or_default();
-    let _ = p.parent().map(std::fs::create_dir_all);
-    let _ = std::fs::write(p, replace_setting(&old, |l| l == BANNER_OFF, BANNER_OFF));
+    let Ok(old) = crate::settings::kept_text(p, 64 << 10) else { return };
+    let _ = crate::settings::write_atomic(p, replace_setting(&old, |l| l == BANNER_OFF, BANNER_OFF).as_bytes());
 }
 
 // ---------- Banner ----------

@@ -95,7 +95,7 @@ fn lines_of(e: &mut ::presentation::edit::Editor) -> Vec<Lines> {
     v
 }
 /// The name of a tab as the name of a file, without its extension.
-fn file_name(title: &str) -> String {
+pub(super) fn file_name(title: &str) -> String {
     let base = title.rsplit_once('.').filter(|x| !x.0.is_empty() && x.1.len() <= 5 && !x.1.contains(' ')).map_or(title, |x| x.0);
     let s: String = base.chars().map(|c| if c.is_control() || "/\\:*?\"<>|".contains(c) { ' ' } else { c }).take(80).collect();
     let s = s.trim_matches(|c: char| c == '.' || c.is_whitespace()).to_string();
@@ -135,8 +135,11 @@ impl App {
         self.send_new(r, "docx");
     }
     /// Opens it as a new file in the program it belongs to.
-    fn send_new(&mut self, bytes: Result<Vec<u8>, String>, ext: &str) {
+    pub(super) fn send_new(&mut self, bytes: Result<Vec<u8>, String>, ext: &str) {
         let name = self.tabs.get(self.current).map(|p| file_name(&p.title)).unwrap_or_default();
+        self.send_named(bytes, &name, ext);
+    }
+    pub(super) fn send_named(&mut self, bytes: Result<Vec<u8>, String>, name: &str, ext: &str) {
         match bytes.and_then(|b| templates::to_template(b, ext)).and_then(|(b, ext)| super::impress::media_file::write_to_send(&format!("{name}.{ext}"), &b)) {
             Ok(f) => self.open(f),
             Err(e) => self.notify(e),

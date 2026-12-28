@@ -29,6 +29,15 @@ impl Hash {
             Hash::Sha512 => 64,
         }
     }
+    pub fn name(self) -> &'static str {
+        match self {
+            Hash::Sha1 => "SHA1",
+            Hash::Sha224 => "SHA224",
+            Hash::Sha256 => "SHA256",
+            Hash::Sha384 => "SHA384",
+            Hash::Sha512 => "SHA512",
+        }
+    }
     pub fn hasher(self) -> Hasher {
         Hasher(match self {
             Hash::Sha1 => H::Sha1(sha1::Sha1::new()),

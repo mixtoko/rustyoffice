@@ -236,6 +236,33 @@ fn a_whole_document() {
     assert_eq!(lines(&e).len(), 2);
     Editor::new(e.bytes().unwrap()).unwrap();
 }
+/// One that goes in while the changes are noted down is a change more: it can be taken out again.
+#[test]
+fn a_whole_document_as_a_change() {
+    let bytes = editor_with(&paragraphs(&["one", "two"])).bytes().unwrap();
+    for (accept, says) in [(true, vec!["ab", "one", "two", "c"]), (false, vec!["ab", "c"])] {
+        let mut e = editor_with(&paragraphs(&["ab", "c"]));
+        e.doc.track_changes = true;
+        let p = TextPos { p: at(&e, "ab").p, i: 2 };
+        let q = ooxml::Package::from_bytes(bytes.clone()).unwrap();
+        let new = run(e.snapshot(), q, Task::Insert).unwrap();
+        e.insert_document((p, p), new).unwrap();
+        assert_eq!(lines(&e), ["ab", "one", "two", "c"]);
+        let s = (e.start(), e.start());
+        e.resolve_all_changes(s, accept).unwrap();
+        assert_eq!(lines(&e), says);
+        assert_eq!(lines(&Editor::new(e.bytes().unwrap()).unwrap()), says);
+    }
+}
+#[test]
+fn styles_by_name() {
+    let mut e = editor_with(&paragraphs(&["a"]));
+    let s = (e.start(), e.start());
+    let id = e.style_called("heading 1").unwrap();
+    e.paragraphs_with(s, &ParaFormat::Style(id)).unwrap();
+    assert!(e.style_called("Heading 1").is_some_and(|i| !i.starts_with('+')));
+    assert_eq!(e.style_called("nothing like it"), None);
+}
 #[test]
 fn text_taken_elsewhere() {
     let mut e = editor_with(&paragraphs(&["uno dos tres", "cuatro", "cinco"]));
@@ -265,4 +292,71 @@ fn text_taken_elsewhere() {
     e.move_text(s(p, 0, 7), t(p, 3), false).unwrap();
     assert_eq!(lines(&e), before);
     assert!(!e.undo(false).is_some());
+}
+fn marks(e: &Editor) -> Vec<(String, String)> {
+    let mut v = vec![];
+    for s in &e.doc.sections {
+        crate::paragraphs(&s.blocks, &mut |p| v.push((p.list_mark().map_or(String::new(), |m| m.text.trim().into()), p.text())));
+    }
+    v
+}
+/// Items that go beside a list are of it, with its look; those that do not touch it have their own numbers.
+#[test]
+fn items_beside_a_list_go_on_with_it() {
+    let with = |texts: &[&str], items: std::ops::Range<usize>, numbers: bool| {
+        let mut e = editor_with(&paragraphs(texts));
+        let s = (at(&e, texts[items.start]), at(&e, texts[items.end - 1]));
+        e.paragraphs_with(s, &ParaFormat::List(Some(numbers))).unwrap();
+        e
+    };
+    let put = |e: &mut Editor, after: &str, texts: &[&str], numbers: bool| {
+        let b = with(texts, 0..texts.len(), numbers).bytes().unwrap();
+        let new = run(e.snapshot(), ooxml::Package::from_bytes(b).unwrap(), Task::Insert).unwrap();
+        let p = at(e, after).p;
+        let i = e.len(p);
+        e.insert_document_in_list((TextPos { p, i }, TextPos { p, i }), new).unwrap();
+    };
+    let said = |e: &Editor| marks(e).iter().map(|x| format!("{}{}", x.0, x.1)).collect::<Vec<_>>().join(" ");
+    for tracked in [false, true] {
+        let mut e = with(&["a", "b", "c", "d", "e"], 1..3, true);
+        let s = (at(&e, "b"), at(&e, "c"));
+        e.paragraphs_with(s, &ParaFormat::Align(crate::Align::Justified)).unwrap();
+        e.doc.track_changes = tracked;
+        let before = said(&e);
+        assert_eq!(before, "a 1.b 2.c d e");
+        put(&mut e, "b", &["x", "y"], true);
+        assert_eq!(said(&e), "a 1.b 2.x 3.y 4.c d e");
+        // From before its first one too.
+        put(&mut e, "a", &["z"], true);
+        assert_eq!(said(&e), "a 1.z 2.b 3.x 4.y 5.c d e");
+        for t in ["x", "z"] {
+            let p = at(&e, t).p;
+            assert!(matches!(e.paragraph(p).unwrap().prop.align, crate::Align::Justified));
+        }
+        // Not touching it, and of another kind.
+        put(&mut e, "d", &["n", "m"], true);
+        put(&mut e, "c", &["k"], false);
+        assert_eq!(said(&e), "a 1.z 2.b 3.x 4.y 5.c •k d 1.n 2.m e");
+        let mut again = Editor::new(e.bytes().unwrap()).unwrap();
+        assert_eq!(said(&again), said(&e));
+        // One step each.
+        for _ in 0..4 {
+            e.undo(false);
+        }
+        assert_eq!(said(&e), before);
+        if tracked {
+            let s = (again.start(), again.start());
+            again.resolve_all_changes(s, false).unwrap();
+            assert_eq!(said(&again), before);
+        }
+    }
+    // Those that were there and are made items.
+    let mut e = with(&["a", "b", "c", "d"], 1..3, true);
+    let p = at(&e, "d");
+    e.paragraphs_with((p, p), &ParaFormat::List(Some(true))).unwrap();
+    let p = at(&e, "a");
+    e.paragraphs_with((p, p), &ParaFormat::List(Some(true))).unwrap();
+    assert_eq!(said(&e), "1.a 1.b 2.c 3.d");
+    e.join_beside((p, p), &[p.p]).unwrap();
+    assert_eq!(said(&e), "1.a 2.b 3.c 4.d");
 }

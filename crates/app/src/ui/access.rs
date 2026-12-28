@@ -330,6 +330,7 @@ fn shown_only(a: Action, r: Rect, notes: &Notes, texts: &[usize]) -> String {
         Action::PrintDialog(print::Press::Nearer) => "Ampliar",
         Action::Picker(picker::Op::Spectrum) => "Color",
         // The cross of a panel does what its order does.
+        Action::ObjectsPane(super::objects_pane::Pane::Toggle) => "Cerrar",
         Action::Spell(_) | Action::WriterLayout(_) => "Cerrar",
         a => match format!("{a:?}") {
             a if a.contains("Eye(") => "Mostrar u ocultar",
@@ -427,7 +428,7 @@ impl App {
     fn access_base(&mut self, b: &mut Builder, notes: &Notes, l: &Layer, ah: f32) -> (Vec<NodeId>, Option<NodeId>) {
         let top = TAB_HEIGHT + BAR_HEIGHT;
         let format_end = top + self.format_height();
-        let formula_end = if matches!(self.view(), Some(View::Sheet(_))) { format_end + FORMULA_HEIGHT } else { format_end };
+        let formula_end = format_end + self.formula_height();
         let footer = if self.tabs.is_empty() { ah + 1. } else { ah - FOOTER_HEIGHT };
         // Which group each area and text goes to, by where it is.
         let group = |r: Rect| {
@@ -458,7 +459,7 @@ impl App {
             }
             seen.push(a);
             let Some(id) = self.access_area(b, notes, (&l.texts, &l.texts), &mut used_texts, r, a) else { continue };
-            if pane.is_some_and(|p| p.1 == a) || self.side_has(a) {
+            if pane.is_some_and(|p| p.1 == a) || self.side_has(a) || self.trouble_has(a) {
                 focus = Some(id);
             }
             self.access_side(b, notes, &l.texts, r, a);
@@ -773,7 +774,7 @@ impl App {
             (false, false) => format!("{tip}: {text}"),
         };
         let name = match a {
-            Action::Color(_, Some(k)) | Action::Dialog(dialog::Act::Color(_, Some(k))) | Action::WriterLayout(writer_layout::Am::Shade(Some(k)) | writer_layout::Am::Color(_, Some(k)) | writer_layout::Am::PageColor(Some(k))) | Action::Impress(impress::Op::Outline(Some(k))) => picker::theme_name(k).unwrap_or_else(|| picker::color_text(k)),
+            Action::Color(_, Some(k)) | Action::Dialog(dialog::Act::Color(_, Some(k))) | Action::WriterLayout(writer_layout::Am::Shade(Some(k)) | writer_layout::Am::Color(_, Some(k)) | writer_layout::Am::PageColor(Some(k)) | writer_layout::Am::More(writer_layout::more_tools::More::Shade(Some(k)))) | Action::Impress(impress::Op::Outline(Some(k))) => picker::theme_name(k).unwrap_or_else(|| picker::color_text(k)),
             Action::Table(f, c) => format!("{f} × {c}"),
             _ => name,
         };

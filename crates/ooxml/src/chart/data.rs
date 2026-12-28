@@ -54,6 +54,16 @@ fn text_or_number(s: &str) -> Value {
     if s.is_empty() { Value::Blank } else { Value::Text(s.into()) }
 }
 
+/// What the table of a chart takes with its copies: its cells, that are as many in each column as in the longest one,
+/// and one more for every 32 bytes of the names, that all the series get.
+pub fn size(g: &Chart) -> u64 {
+    let series = g.series().count() as u64;
+    let rows = g.series().map(|s| s.values.len().max(s.categories.len())).max().unwrap_or(0).min(MAX_ROWS) as u64 + 1;
+    let named = g.series().find(|s| s.categories.iter().any(|c| !c.is_empty()));
+    let columns = 2 * series + 1 + named.map_or(0, |s| s.levels.len() as u64);
+    let letters: usize = named.map_or(0, |s| s.levels.iter().chain([&s.categories]).flatten().map(String::len).sum());
+    rows * columns + letters as u64 * series / 32
+}
 /// The table of a chart: the categories and then a column for each series.
 pub fn table(g: &Chart) -> Table {
     let xy = g.groups.iter().any(|q| q.kind.is_xy());

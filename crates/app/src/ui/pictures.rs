@@ -6,7 +6,7 @@ use super::*;
 pub(crate) const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff", "svg"];
 const MAX_FILE: u64 = 50 << 20;
 
-pub(super) struct Picture {
+pub(crate) struct Picture {
     pub bytes: Vec<u8>,
     pub svg: Option<Vec<u8>>,
     pub ext: &'static str,
@@ -41,7 +41,7 @@ pub(super) fn plain_image(path: &Path) -> Result<(Vec<u8>, u32, u32, &'static st
 }
 pub(super) fn from_file(path: &Path, f: &mut Fonts) -> Result<Picture, String> {
     let b = read(path)?;
-    if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg")) {
+    if crate::formats::extension(path) == "svg" {
         return catch_unwind(AssertUnwindSafe(|| from_svg(b, f))).unwrap_or_else(|_| Err("el SVG está dañado".into()));
     }
     let (bytes, w, h, ext) = image(b)?;
@@ -75,7 +75,7 @@ fn page_for((w, h): (f32, f32)) -> ([f32; 2], [f32; 4]) {
 }
 /// By its name: what `open_picture` takes.
 pub(crate) fn is_picture(path: &Path) -> bool {
-    path.extension().is_some_and(|e| IMAGE_EXTENSIONS.iter().any(|x| e.eq_ignore_ascii_case(x)))
+    IMAGE_EXTENSIONS.contains(&crate::formats::extension(path).as_str())
 }
 
 impl App {
@@ -85,14 +85,15 @@ impl App {
         if !is_picture(path) || !path.is_file() {
             return false;
         }
-        let svg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
+        let svg = crate::formats::extension(path) == "svg";
         let p = from_file(path, &mut self.fonts).and_then(|p| if !svg && render::image_size(&p.bytes).is_some_and(|(w, h, _)| w as u64 * h as u64 > render::canvas::MAX_PIXELS) { Err("la imagen es demasiado grande".into()) } else { Ok(p) });
         let p = match p {
             Ok(p) => p,
             Err(e) => {
                 if self.tabs.is_empty() {
                     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    self.add_tab(name, View::Error(e));
+                    self.add_tab(name, View::Error(e.clone()));
+                    self.picture_failed(path, e);
                 } else {
                     self.notify(trf!("No se ha abierto: {}", crate::lang::tr(&e)));
                 }
@@ -119,6 +120,9 @@ impl App {
             self.import_svg(path);
         } else if let Some(n) = p.note {
             self.notify(n);
+        }
+        if let Some(e) = crate::misnamed::really(path) {
+            self.notify(trouble::other_kind(path, e));
         }
         true
     }

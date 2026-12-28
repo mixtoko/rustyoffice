@@ -4,10 +4,15 @@
 //! file, can be signed as it is on disk, and any document can be exported as a signed PDF.
 use super::dialog::{Content, Control, Dialog};
 use super::file::Prompt;
+use super::signing_box::{self, Placed, Stamp};
 use super::{bar, stamp, Action, App, Event, EventSender, View, WindowCommand};
+use crate::encrypted::Protection;
+use ::signatures::pades::Empty;
 use ::signatures::{Added, Report, Signature, Status, Trust};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 /// The only thing about signing that is remembered: where the certificate is.
@@ -50,9 +55,14 @@ pub enum Message {
     /// Where the signed PDF goes (`None`: nowhere, it was cancelled).
     Target(Option<PathBuf>),
     /// The key to sign the PDF being exported with, who it is, the certificate and the comment.
-    Identity(Box<::signatures::pkcs12::Identity>, PathBuf, String),
-    /// What the PDF to be signed has that is not drawn here (`None`: it could not be read).
-    Inspected(Option<Vec<pdf_import::signed::Unseen>>),
+    Identity(Box<::signatures::pkcs12::Identity>, PathBuf, String, Option<Stamp>),
+    /// The page the box of the signature goes on, to be seen in the dialog.
+    Page(Option<signing_box::Seen>),
+    /// Choose a picture for that box.
+    Picture,
+    /// What the PDF to be signed has that is not drawn here, and its fields that wait to be signed
+    /// (`None`: it could not be read).
+    Inspected(Option<(Vec<pdf_import::signed::Unseen>, Vec<Empty>)>),
     /// Sign the PDF even so, as was asked.
     SignAnyway,
 }
@@ -71,11 +81,15 @@ pub(super) struct State {
     /// The PDF of this tab is to be signed when it is exported.
     export: Option<u64>,
     /// The export that waits for the certificate to sign it.
-    job: Option<(u64, super::paper::Job)>,
+    pub(super) job: Option<(u64, super::paper::Job)>,
     /// Exports being signed, to say so when they are done.
     exporting: HashSet<u64>,
     /// The PDF of this tab may be signed: what it has that is not drawn here was told.
     confirmed: Option<u64>,
+    /// The fields of the PDF of this tab that wait to be signed.
+    pub(super) fields: Option<(u64, Vec<Empty>)>,
+    /// What was chosen for the box of the signature being made.
+    pub(super) placed: Option<Rc<RefCell<Placed>>>,
 }
 
 /// What is known of the signatures of a tab that goes to another window.
@@ -136,6 +150,8 @@ pub(super) fn probe(id: u64, path: &Path, em: &EventSender, closed: &AtomicBool)
         guarded(|| verify_pdf(path))
     } else if signable(path) && is_package(path) {
         guarded(|| if ::signatures::file_is_signed(path) { verify_file(path) } else { Report::default() })
+    } else if signable(path) && is_compound(path) {
+        guarded(|| verify_sealed(path))
     } else {
         Report::default()
     };
@@ -153,7 +169,7 @@ fn verify_pdf(path: &Path) -> Report {
         Err(e) => return Report { problem: Some(e.to_string()), pdf: true, ..Default::default() },
     }
     match std::fs::read(path) {
-        Ok(b) => ::signatures::pades::verify(&b, ::signatures::trust::system(), ::signatures::date::now()),
+        Ok(b) => ::signatures::pades::verify_with(&b, crate::encrypted::known(path).as_ref().map(|k| k.password.as_str()), ::signatures::trust::system(), ::signatures::date::now()),
         Err(e) => Report { problem: Some(e.to_string()), pdf: true, ..Default::default() },
     }
 }
@@ -190,10 +206,32 @@ fn guarded(f: impl FnOnce() -> Report) -> Report {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|_| Report { problem: Some(String::new()), ..Default::default() })
 }
 
-fn is_package(path: &Path) -> bool {
+fn starts_with(path: &Path, magic: [u8; 4]) -> bool {
     use std::io::Read;
     let mut b = [0; 4];
-    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut b)).is_ok() && &b == b"PK\x03\x04"
+    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut b)).is_ok() && b == magic
+}
+fn is_package(path: &Path) -> bool {
+    starts_with(path, *b"PK\x03\x04")
+}
+/// What a package of Office with a password is.
+fn is_compound(path: &Path) -> bool {
+    starts_with(path, [0xD0, 0xCF, 0x11, 0xE0])
+}
+/// The signatures inside an encrypted package of Office, opened in memory with the password it was
+/// read with.
+fn verify_sealed(path: &Path) -> Report {
+    let unread = || Report { problem: Some(String::new()), ..Default::default() };
+    match std::fs::metadata(path) {
+        Ok(m) if m.len() <= MAX_DOCUMENT => {}
+        _ => return unread(),
+    }
+    let Ok(b) = std::fs::read(path) else { return unread() };
+    match crate::encrypted::open_office_with(&b, crate::encrypted::known(path).as_ref()) {
+        Some(Ok((b, _))) if ::signatures::is_signed(&b) => ::signatures::verify(&b, ::signatures::trust::system(), ::signatures::date::now()),
+        // Not one that is open here any more, or unsigned.
+        _ => Report::default(),
+    }
 }
 
 /// The formats whose signatures are read, made and removed here: packages, by their extension.
@@ -233,6 +271,7 @@ fn certificate_command(id: u64) -> WindowCommand {
 /// What could not be signed, in words for the bar.
 fn failed(e: ::signatures::Error) -> String {
     let s = match e {
+        ::signatures::Error::Unsupported(s) if pdf_import::signed::REASONS.contains(&s.as_str()) => return crate::lang::message(&s).into_owned(),
         ::signatures::Error::Unsupported(_) => "RustyOffice no sabe firmar este documento",
         _ => "el documento está dañado",
     };
@@ -272,11 +311,17 @@ pub(super) fn summary(r: &Report) -> String {
     if r.worst() == Some(Status::Valid) && r.signatures.iter().any(|s| s.added == Added::Other) {
         return trf!("{}; después se añadió algo al PDF", s);
     }
+    if r.worst() == Some(Status::Valid) && r.signatures.iter().any(|s| s.added == Added::Boxes) {
+        return trf!("{}; después se añadió otra firma con un recuadro a la vista", s);
+    }
     s
 }
 
 /// A signature that an update took out of the document: it is told, not taken as unsigned.
 const REMOVED: &str = "El PDF tiene restos de una firma que ya no está en el documento";
+
+/// Something drawn over what was signed, by someone else whose signature holds.
+const BOXES: &str = "Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas";
 
 fn verdict(r: &Report) -> String {
     if r.removed {
@@ -402,6 +447,9 @@ impl Content for Signatures {
             if s.added == Added::Signatures {
                 v.push(vec![Control::Muted("Después se añadieron otras firmas".into())]);
             }
+            if s.added == Added::Boxes {
+                v.push(vec![Control::Muted(BOXES.into())]);
+            }
         }
         if r.signatures.len() > MAX_SHOWN {
             v.push(vec![Control::Muted(match r.signatures.len() - MAX_SHOWN {
@@ -453,6 +501,9 @@ struct Sign {
     certificate: PathBuf,
     /// For the PDF being exported, not for the file of the tab.
     export: bool,
+    /// A PDF is signed, and may have a box.
+    pdf: bool,
+    placed: Rc<RefCell<Placed>>,
 }
 impl Content for Sign {
     fn title(&self) -> String {
@@ -463,30 +514,54 @@ impl Content for Sign {
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let name = self.certificate.file_name().unwrap_or_default().to_string_lossy();
-        vec![
+        let mut v = vec![
             vec![Control::Muted(trf!("Certificado: {}", short(&name)))],
             vec![Control::Label("Contraseña".into()), Control::Key { id: PASSWORD, width: 300. }],
             vec![Control::Label("Comentario".into()), Control::TextField { id: COMMENT, width: 300. }],
             vec![Control::Muted(if self.export { "La contraseña no se guarda. El PDF se firma al exportarlo.".into() } else { "La contraseña no se guarda. El documento se guarda firmado en su sitio.".into() })],
-        ]
+        ];
+        if self.pdf {
+            v.extend(self.placed.borrow().rows());
+        }
+        v
+    }
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: super::dialog::Act) {
+        if self.pdf && app.signing_touch(&self.placed, d, a) {
+            // Choosing a file is a window of the system.
+            (app.sender)(Event::Signatures(self.id, Message::Picture));
+        }
+    }
+    fn on_typed(&mut self, app: &mut App, d: &mut Dialog, id: u8) {
+        if id == signing_box::PAGE {
+            app.signing_typed(&self.placed, d);
+        }
     }
     fn button(&self) -> Option<&'static str> {
         Some("Firmar")
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let comment = d.text(COMMENT).trim().to_string();
+        self.placed.borrow_mut().comment.clone_from(&comment);
+        if self.pdf && signing_box::wrong_page(&self.placed.borrow(), d) {
+            return Err("No hay ninguna página con ese número".into());
+        }
+        if let Some(e) = self.placed.borrow().missing(&comment).filter(|_| self.pdf) {
+            return Err(e);
+        }
+        let (look, field) = if self.pdf { (self.placed.borrow().stamp()?, self.placed.borrow().object()) } else { (None, None) };
         let pw = super::password::take(d, PASSWORD);
         let b = match std::fs::metadata(&self.certificate) {
             Ok(m) if m.len() <= MAX_CERTIFICATE => std::fs::read(&self.certificate).map_err(|e| e.to_string())?,
             Ok(_) => return Err("Ese archivo no es un certificado".into()),
             Err(e) => return Err(e.to_string()),
         };
-        let comment = d.text(COMMENT).trim().to_string();
         if self.export {
+            app.signing_closed(&self.placed);
             app.signing.signing = Some(self.id);
             let (em, tab, certificate) = (app.sender.clone(), self.id, self.certificate.clone());
             std::thread::spawn(move || {
                 let (em2, certificate2) = (em.clone(), certificate.clone());
-                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || open_for_export(b, pw, comment, em, tab, certificate))).is_err() {
+                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || open_for_export(b, pw, comment, look, em, tab, certificate))).is_err() {
                     em2(Event::Signatures(tab, Message::Signed(Err(crate::lang::tr("RustyOffice no sabe leer ese certificado").to_string()), String::new(), certificate2)));
                 }
             });
@@ -496,7 +571,8 @@ impl Content for Sign {
         if stamp(&p.path) != p.stamp {
             return Err("El archivo ha cambiado: vuelve a abrirlo antes de firmarlo".into());
         }
-        let path = p.path.clone();
+        let (path, key) = (p.path.clone(), p.password.clone());
+        app.signing_closed(&self.placed);
         app.signing.signing = Some(self.id);
         if let Some(p) = app.tabs.iter_mut().find(|p| p.id == self.id) {
             p.note = Some("Firmando el documento…".into());
@@ -506,20 +582,33 @@ impl Content for Sign {
         std::thread::spawn(move || {
             // Whatever happens in there, the tab must hear back, or signing stays taken.
             let (em2, certificate2) = (em.clone(), certificate.clone());
-            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || sign_in_thread(b, pw, comment, path, em, tab, certificate))).is_err() {
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || sign_in_thread(b, pw, What { comment, look, field, path, key }, em, tab, certificate))).is_err() {
                 em2(Event::Signatures(tab, Message::Signed(Err(crate::lang::tr("RustyOffice no sabe leer ese certificado").to_string()), String::new(), certificate2)));
             }
         });
         Ok(())
     }
-    fn cancel(&mut self, _: &mut App, d: &mut Dialog) {
+    fn cancel(&mut self, app: &mut App, d: &mut Dialog) {
         super::password::wipe(d);
+        app.signing_closed(&self.placed);
+        app.signing.placed = None;
     }
+}
+
+/// What is signed in another thread, and how.
+struct What {
+    comment: String,
+    look: Option<Stamp>,
+    /// The field of the PDF that is signed, if it is not a new one.
+    field: Option<u32>,
+    path: PathBuf,
+    /// The password of the document.
+    key: Option<Protection>,
 }
 
 /// Opens the certificate for an export: the key goes back to the window, to sign the PDF in the
 /// thread of the export.
-fn open_for_export(b: Vec<u8>, pw: encryption::Password, comment: String, em: EventSender, tab: u64, certificate: PathBuf) {
+fn open_for_export(b: Vec<u8>, pw: encryption::Password, comment: String, look: Option<Stamp>, em: EventSender, tab: u64, certificate: PathBuf) {
     let id = match ::signatures::pkcs12::open(&b, pw.as_str()) {
         Ok(id) => id,
         Err(::signatures::Error::WrongPassword) => return em(Event::Signatures(tab, Message::WrongPassword(certificate))),
@@ -529,10 +618,10 @@ fn open_for_export(b: Vec<u8>, pw: encryption::Password, comment: String, em: Ev
     if !id.cert.valid_at(::signatures::date::now()) {
         return em(Event::Signatures(tab, Message::Signed(Err(crate::lang::tr("el certificado ha caducado o aún no es válido").to_string()), String::new(), certificate)));
     }
-    em(Event::Signatures(tab, Message::Identity(Box::new(id), certificate, comment)));
+    em(Event::Signatures(tab, Message::Identity(Box::new(id), certificate, comment, look)));
 }
 
-fn sign_in_thread(b: Vec<u8>, pw: encryption::Password, comment: String, path: PathBuf, em: EventSender, tab: u64, certificate: PathBuf) {
+fn sign_in_thread(b: Vec<u8>, pw: encryption::Password, w: What, em: EventSender, tab: u64, certificate: PathBuf) {
     let id = match ::signatures::pkcs12::open(&b, pw.as_str()) {
         Ok(id) => id,
         Err(::signatures::Error::WrongPassword) => return em(Event::Signatures(tab, Message::WrongPassword(certificate))),
@@ -542,14 +631,43 @@ fn sign_in_thread(b: Vec<u8>, pw: encryption::Password, comment: String, path: P
     let now = ::signatures::date::now();
     let signer = id.cert.subject.display();
     let r = if id.cert.valid_at(now) {
-        let o = ::signatures::odf::Options { description: (!comment.is_empty()).then_some(comment), now, utc_offset: ooxml::local_utc_offset(now) };
-        std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| ::signatures::sign(&b, &id, &o).map_err(failed))
+        std::fs::read(&w.path).map_err(|e| e.to_string()).and_then(|b| signed(b, &w, &id, now))
     } else {
         Err(crate::lang::tr("el certificado ha caducado o aún no es válido").to_string())
     };
     // The key goes as soon as it is not needed.
     drop(id);
     em(Event::Signatures(tab, Message::Signed(r, signer, certificate)));
+}
+
+/// The options for the comment typed, at this moment.
+fn options(comment: &str, now: i64) -> ::signatures::odf::Options {
+    ::signatures::odf::Options { description: (!comment.is_empty()).then(|| comment.to_string()), now, utc_offset: ooxml::local_utc_offset(now) }
+}
+
+/// A PDF signed, with its box if it has one, and with its password if it is encrypted.
+fn signed_pdf(b: &[u8], password: Option<&str>, id: &::signatures::pkcs12::Identity, comment: &str, (look, field): (Option<&Stamp>, Option<u32>), now: i64) -> Result<Vec<u8>, String> {
+    let signer = id.cert.subject.display();
+    let draw = |w: f64, h: f64| look.and_then(|s| s.draw((w, h), &signer, &when(now, false), comment));
+    let look = look.map(|s| ::signatures::pades::Look { page: s.page, place: s.place, draw: &draw });
+    ::signatures::pades::sign_field(b, password, id, &options(comment, now), look.as_ref(), field).map_err(failed)
+}
+
+/// The document signed. One with a password goes on having it, and nothing of it in the clear leaves
+/// the memory: a package of Office is signed inside what is encrypted, as Office does, and one of
+/// OpenDocument as it is, encrypted, as LibreOffice does.
+fn signed(b: Vec<u8>, w: &What, id: &::signatures::pkcs12::Identity, now: i64) -> Result<Vec<u8>, String> {
+    if ::signatures::pades::is_pdf(&b) {
+        return signed_pdf(&b, w.key.as_ref().map(|k| k.password.as_str()), id, &w.comment, (w.look.as_ref(), w.field), now);
+    }
+    let o = options(&w.comment, now);
+    match crate::encrypted::open_office_with(&b, w.key.as_ref()) {
+        None => ::signatures::sign(&b, id, &o).map_err(failed),
+        Some(r) => {
+            let (plain, key) = r?;
+            crate::encrypted::seal(Some(&key), ::signatures::sign(&plain, id, &o).map_err(failed)?)
+        }
+    }
 }
 
 impl App {
@@ -572,6 +690,11 @@ impl App {
         match o {
             Op::Show => {
                 let p = self.tabs.get(self.current)?;
+                // Not that it has none, before it is known.
+                if self.signing.pending.contains(&p.id) {
+                    self.notify("Espera a que termine de leerse");
+                    return None;
+                }
                 let pdf = crate::formats::pdf(&p.path);
                 let d = Signatures { id: p.id, title: p.title.clone(), report: self.signing.reports.get(&p.id).cloned(), pdf };
                 self.open_dialog(Box::new(d), vec![], 0);
@@ -619,10 +742,6 @@ impl App {
             Some("Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está")
         } else if p.is_modified() {
             Some("Guarda los cambios antes de firmar el documento")
-        } else if p.password.is_some() && pdf {
-            Some("Un PDF con contraseña no se puede firmar todavía")
-        } else if p.password.is_some() {
-            Some("Un documento con contraseña no se puede firmar todavía")
         } else if stamp(&p.path) != p.stamp {
             Some("El archivo ha cambiado: vuelve a abrirlo antes de firmarlo")
         } else if self.signing.signing.is_some() {
@@ -636,9 +755,14 @@ impl App {
         }
         if pdf && confirmed != Some(p.id) {
             // What other readers show and is not drawn here: looked for in the background.
-            let (em, id, path) = (self.sender.clone(), p.id, p.path.clone());
+            let (em, id, path, key) = (self.sender.clone(), p.id, p.path.clone(), p.password.clone());
             std::thread::spawn(move || {
-                let found = std::panic::catch_unwind(|| std::fs::read(&path).ok().map(|b| pdf_import::signed::unseen(&b))).unwrap_or_default();
+                let found = std::panic::catch_unwind(|| {
+                    let (b, key) = (std::fs::read(&path).ok()?, key.as_ref().map(|k| k.password.as_str()));
+                    let unseen = signatures::pades::unseen(&b, key, signatures::date::now()).ok()?;
+                    Some((unseen, pdf_import::signed::empty(&b, key).ok()?))
+                });
+                let found = found.unwrap_or_default();
                 em(Event::Signatures(id, Message::Inspected(found)));
             });
             return None;
@@ -648,13 +772,14 @@ impl App {
 
     /// Asks before signing a PDF with things that are not drawn here, or whose earlier
     /// signatures do not hold.
-    fn inspected(&mut self, i: usize, found: Option<Vec<pdf_import::signed::Unseen>>) -> Option<WindowCommand> {
+    fn inspected(&mut self, i: usize, found: Option<(Vec<pdf_import::signed::Unseen>, Vec<Empty>)>) -> Option<WindowCommand> {
         use pdf_import::signed::Unseen;
-        let Some(found) = found else {
+        let Some((found, fields)) = found else {
             self.tabs[i].note = Some(trf!("No se ha firmado: {}", crate::lang::tr("no se puede leer entero")));
             return None;
         };
         let id = self.tabs[i].id;
+        self.signing.fields = Some((id, fields));
         let mut lines: Vec<&'static str> = found
             .iter()
             .map(|u| match u {
@@ -702,10 +827,6 @@ impl App {
             self.waits_to_be_signed();
             return None;
         };
-        if job.op.lock.is_some() {
-            self.notify("Un PDF con contraseña no se puede firmar todavía");
-            return None;
-        }
         self.signing.job = Some((id, job));
         Some(certificate_command(id))
     }
@@ -716,14 +837,14 @@ impl App {
     }
 
     /// The export goes on, signed with that key.
-    fn export_signed(&mut self, id: u64, key: Box<::signatures::pkcs12::Identity>, certificate: PathBuf, comment: String) {
+    fn export_signed(&mut self, id: u64, key: Box<::signatures::pkcs12::Identity>, certificate: PathBuf, comment: String, look: Option<Stamp>) {
         let Some((_, mut job)) = self.signing.job.take().filter(|j| j.0 == id) else { return };
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         let _ = crate::settings::change(|s| s.set(CERTIFICATE_KEY, certificate.to_string_lossy()));
+        // Whoever makes the PDF is its owner, whatever it lets others do.
+        let lock = job.op.lock.clone();
         job.sign = Some(Box::new(move |b: Vec<u8>| {
-            let now = ::signatures::date::now();
-            let o = ::signatures::odf::Options { description: (!comment.is_empty()).then_some(comment), now, utc_offset: ooxml::local_utc_offset(now) };
-            let r = ::signatures::pades::sign(&b, &key, &o).map_err(failed);
+            let r = signed_pdf(&b, lock.as_ref().map(|k| k.owner()), &key, &comment, (look.as_ref(), None), ::signatures::date::now());
             drop(key);
             r
         }));
@@ -752,9 +873,11 @@ impl App {
                 self.signing.confirmed = Some(id);
                 return self.request_certificate();
             }
-            Message::Identity(key, certificate, comment) => {
-                self.signing.signing = None;
-                self.export_signed(id, key, certificate, comment);
+            Message::Page(s) => self.signing_page(id, s),
+            Message::Picture => return Some(WindowCommand::Image(id)),
+            Message::Identity(key, certificate, comment, look) => {
+                (self.signing.signing, self.signing.placed) = (None, None);
+                self.export_signed(id, key, certificate, comment, look);
                 // The PDF is under way now, unless it could not start.
                 if self.tabs.iter().any(|p| p.id == id && p.conversion.is_none()) {
                     return self.print_ended(id, false);
@@ -767,7 +890,10 @@ impl App {
             Message::Checked(_) => {
                 self.signing.reports.remove(&id);
             }
-            Message::Certificate(c) => self.ask_password(i, c, false),
+            Message::Certificate(c) => {
+                self.signing.placed = None;
+                self.ask_password(i, c, false);
+            }
             Message::WrongPassword(c) => {
                 self.signing.signing = None;
                 self.tabs[i].note = None;
@@ -777,12 +903,12 @@ impl App {
             }
             Message::Signed(Err(e), _, _) if self.signing.job.as_ref().is_some_and(|j| j.0 == id) => {
                 // The certificate of an export could not be used: nothing was exported.
-                (self.signing.job, self.signing.signing) = (None, None);
+                (self.signing.job, self.signing.signing, self.signing.placed) = (None, None, None);
                 self.tabs[i].note = Some(trf!("No se ha exportado: {}", e));
                 return self.print_ended(id, false);
             }
             Message::Signed(r, signer, certificate) => {
-                self.signing.signing = None;
+                (self.signing.signing, self.signing.placed) = (None, None);
                 if r.is_ok() {
                     let _ = crate::settings::change(|s| s.set(CERTIFICATE_KEY, certificate.to_string_lossy()));
                 }
@@ -817,7 +943,15 @@ impl App {
         let id = self.tabs[i].id;
         let export = self.signing.job.as_ref().is_some_and(|j| j.0 == id);
         self.choose(i);
-        self.open_dialog(Box::new(Sign { id, certificate, export }), vec![(PASSWORD, String::new()), (COMMENT, String::new())], PASSWORD);
+        let pdf = export || crate::formats::pdf(&self.tabs[i].path);
+        let placed = self.signing.placed.take().filter(|p| p.borrow().tab == id).unwrap_or_else(|| {
+            let fields = self.signing.fields.take().filter(|f| f.0 == id && !export).map(|f| f.1).unwrap_or_default();
+            Rc::new(RefCell::new(Placed::new(id).with_fields(fields)))
+        });
+        self.signing.placed = Some(placed.clone());
+        let fields = vec![(PASSWORD, String::new()), (COMMENT, placed.borrow().comment.clone()), (signing_box::PAGE, placed.borrow().number())];
+        self.open_dialog(Box::new(Sign { id, certificate, export, pdf, placed: placed.clone() }), fields, PASSWORD);
+        self.signing_again(&placed);
         if let Some(d) = self.dialog.as_mut() {
             super::password::reserve(d);
             if wrong {
@@ -863,14 +997,14 @@ impl App {
         let ext = |x: &Path| x.extension().map(|e| e.to_string_lossy().to_lowercase());
         // A PDF export or a file open in another tab go the usual way.
         let busy = self.wants_pdf || self.in_another_window(path) || self.tabs.iter().enumerate().any(|(j, q)| j != i && q.path == path);
-        if busy || !self.signing.reports.get(&id).is_some_and(Report::is_signed) || p.is_modified() || p.password.is_some() || ext(path) != ext(&p.path) || stamp(&p.path) != p.stamp {
+        if busy || !self.signing.reports.get(&id).is_some_and(Report::is_signed) || p.is_modified() || self.has_pending_password(id) || ext(path) != ext(&p.path) || stamp(&p.path) != p.stamp {
             return None;
         }
         // Its signatures are kept, and with them who it names: that is told, also to the command line.
         self.shared.files.lost.clear();
         let lost = &mut self.shared.files.lost;
         let mut said = |note: String, b: &[u8]| {
-            let told = super::tools::properties::outgoing_file(&p.path, b, None).1;
+            let told = super::tools::properties::outgoing_file(&p.path, b, p.password.as_ref()).1;
             lost.clone_from(&told);
             if told.is_empty() { note } else { format!("{note}. {}", trf!("Puede faltar algo: {}", crate::formats::joined(&told))) }
         };
@@ -890,6 +1024,7 @@ impl App {
             Ok(note) => {
                 crate::recent::record(path);
                 crate::file_lock::let_go(&p.path);
+                crate::encrypted::saved(&p.path, path, p.password.as_ref());
                 (p.path, p.title, p.stamp) = (path.to_path_buf(), name, stamp(path));
                 p.note = Some(note);
             }
@@ -903,6 +1038,10 @@ impl App {
     /// Tabs whose signatures are still being checked (the command line waits for them).
     pub fn signatures_pending(&self) -> bool {
         self.signing.pending.iter().any(|id| self.tabs.iter().any(|p| p.id == *id && !p.is_loading))
+    }
+    /// The first tab is going to be saved without its signatures, and nobody has to be asked.
+    pub(super) fn leave_signatures(&mut self) {
+        self.signing.agreed = self.tabs.first().map(|p| p.id);
     }
     /// What the signatures of the first tab are worth, as the bar says it.
     pub fn signatures_summary(&self) -> Option<String> {
@@ -1333,7 +1472,7 @@ mod tests {
         assert!(b.app.dialog.is_none());
         b.wait_for(|e| matches!(e, Event::Signatures(_, Message::SignPdf)));
         // Nothing to tell about this PDF: the certificate is asked for once it is looked at.
-        b.wait_for(|e| matches!(e, Event::Signatures(_, Message::Inspected(Some(f))) if f.is_empty()));
+        b.wait_for(|e| matches!(e, Event::Signatures(_, Message::Inspected(Some((f, _)))) if f.is_empty()));
         assert!(b.app.dialog.is_none());
         let id = b.app.tabs[0].id;
         let Some(WindowCommand::Certificate { .. }) = b.app.handle_event(Event::Signatures(id, Message::SignAnyway)) else { panic!("asks for a certificate") };

@@ -7,6 +7,9 @@ use render::{Face, Shape, Command, Dash};
 use document::*;
 use std::sync::Arc;
 
+/// Where the bar of a changed line goes, from the edge of the text.
+pub(crate) const BAR: f32 = -10.;
+
 #[derive(Clone, Debug)]
 pub(crate) enum Kind {
     Text(Arc<Shape>),
@@ -453,6 +456,7 @@ impl Engine<'_> {
                         a.note = Some(*i);
                     }
                 }
+                RunContent::Object(o) if matches!(o.drawing, document::Drawing::Hidden) => {}
                 RunContent::Object(o) => {
                     let c = face(self);
                     let o = &self.grown(o);
@@ -1027,7 +1031,7 @@ impl Engine<'_> {
         }
         if changed || p.mark_revision.is_some() && self.doc.show_changes && last {
             // Bar in the margin, like in LibreOffice.
-            let x = if pr.rtl { col_width + 10. } else { -10. };
+            let x = if pr.rtl { col_width + 10. } else { BAR };
             l.d.cmds.push(Command::Line { x0: x, y0: 0., x1: x, y1: height, thickness: 1., color: 0x404040, dash: Dash::Solid });
         }
         if let Some(t) = l.d.texts.last_mut() {

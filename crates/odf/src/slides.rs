@@ -91,7 +91,7 @@ const MAX_XML: u64 = 256 << 20;
 
 /// ODP (or its template) to PPTX, in memory.
 pub fn to_pptx(odf: &[u8]) -> ConvResult {
-    crate::allowance::whole(|| to_pptx_inside(odf))
+    crate::allowance::whole_of(odf, || to_pptx_inside(odf))
 }
 fn to_pptx_inside(odf: &[u8]) -> ConvResult {
     if is_flat(odf) {
@@ -127,8 +127,10 @@ pub fn only_in_slides(w: &str, loses: bool) -> bool {
 /// In ODF the letters of a fontwork are painted with the fill of its shape.
 const ONE_PAINT: &str = "los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro";
 
-/// In ODF neither turns.
-const UPRIGHT: &str = "los gráficos y las tablas de un grupo girado se quedan derechos";
+/// LibreOffice turns their lines and not their text: they are written as upright ones that say their turn.
+const UPRIGHT: &str = "otros programas verán derechas las tablas giradas";
+/// How much a table is turned, in degrees clockwise.
+const TURN: &str = "ro:turn";
 
 /// PPTX to ODP, in memory.
 pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
@@ -193,7 +195,7 @@ const MAX_FLAT: usize = 512 << 20;
 const MAX_BINARIES: usize = 256 << 20;
 
 /// Is it XML and not a ZIP? A flat ODF starts with `<` (or the byte order mark and `<`).
-fn is_flat(b: &[u8]) -> bool {
+pub(crate) fn is_flat(b: &[u8]) -> bool {
     let b = b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(b);
     b.iter().find(|c| !c.is_ascii_whitespace()) == Some(&b'<')
 }
@@ -364,6 +366,13 @@ impl<'b> Zip<'b> {
         }
         Some(name)
     }
+    /// The name of what stands here for something outside of the file, which ends as said.
+    pub fn outside(&mut self, stand: Option<crate::outside::Stand>, ext: &str) -> Option<String> {
+        let (i, b) = stand?;
+        let name = format!("\0outside {i}.{ext}");
+        self.made.entry(name.clone()).or_insert(Made::Whole(b));
+        Some(name)
+    }
     /// What the picture of an object is.
     pub fn stand(&mut self, part: &str) -> Stand {
         if let Some(s) = self.stands.get(part) {
@@ -450,7 +459,7 @@ impl<'b> Zip<'b> {
         Some(v)
     }
     pub fn exists(&self, n: &str) -> bool {
-        self.z.index_for_name(n.trim_start_matches('/')).is_some()
+        self.made.contains_key(n) || self.z.index_for_name(n.trim_start_matches('/')).is_some()
     }
     /// Copies an entry to the output ZIP under another name, without decompressing it.
     pub fn copy(&mut self, n: &str, a: &str, w: &mut zip::ZipWriter<Cursor<Vec<u8>>>) -> bool {

@@ -11,6 +11,9 @@ use crate::{Document, Error};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
+#[path = "dates.rs"]
+mod dates;
+pub use dates::dated;
 #[path = "agreed.rs"]
 mod agreed;
 pub(crate) use agreed::agreed;
@@ -61,6 +64,8 @@ pub struct Field {
     pub value: Value,
     pub required: bool,
     pub read_only: bool,
+    /// It takes a date, written like this (`dd/mm/yyyy`: see `dated`).
+    pub date: Option<String>,
     /// The page of its first box, from 0.
     pub page: usize,
 }
@@ -181,7 +186,8 @@ fn on_state(f: &File, d: &Dict) -> Option<Vec<u8>> {
 const HIDDEN: i64 = 2 | 32;
 
 impl Read {
-    fn new(doc: &Document, b: Option<&[u8]>) -> Read {
+    /// `b`: the file and its password, to know whether whoever signed it lets it be changed.
+    fn new(doc: &Document, b: Option<(&[u8], Option<&str>)>) -> Read {
         let f = &doc.file;
         let mut out = Read { form: Form::default(), found: vec![], every: vec![], acro: Dict::default(), acro_at: None };
         let cat = f.catalog();
@@ -268,11 +274,18 @@ impl Read {
             }
             let shown = |w: &Rc<Node>| get(f, w.dict(), b"F").and_then(|x| x.as_i64()).unwrap_or(0) & HIDDEN == 0;
             let Some(at) = widgets.iter().filter(|w| shown(w)).filter_map(|w| places.get(&w.num)).min().copied() else { continue };
+            let mut date = None;
             if let Some(aa) = n.look(f, b"AA") {
-                out.form.scripts |= aa.get().as_dict().is_some_and(|d| [&b"K"[..], b"F", b"V", b"C"].iter().any(|k| d.get(k).is_some()));
+                let scripts: Vec<&Obj> = aa.get().as_dict().map(|d| [&b"K"[..], b"F", b"V", b"C"].iter().filter_map(|k| d.get(k)).collect()).unwrap_or_default();
+                date = scripts.first().and_then(|a| picture(f, a));
+                // Two that say another thing are not known.
+                if scripts.iter().any(|a| date.is_none() || picture(f, a) != date) {
+                    (date, out.form.scripts) = (None, true);
+                }
             }
             match found(f, n, widgets, at.0, &mut text_left) {
-                Ok(Some(x)) => {
+                Ok(Some(mut x)) => {
+                    x.field.date = date.filter(|_| matches!(x.field.kind, Kind::Text { .. }));
                     order.push(at);
                     out.found.push(x);
                 }
@@ -285,11 +298,20 @@ impl Read {
         both.light_sort_by_key(|x| x.0);
         out.found = both.into_iter().map(|x| x.1).collect();
         out.form.fields = out.found.iter().map(|x| x.field.clone()).collect();
-        if let (true, Some(b)) = (out.form.signed, b) {
-            out.form.locked = crate::signed::fields(b).is_ok_and(|s| s.fields.iter().any(|x| x.locks));
+        if let (true, Some((b, password))) = (out.form.signed, b) {
+            out.form.locked = crate::signed::fields(b, password).map_or(true, |s| s.fields.iter().any(|x| x.locks));
         }
         out
     }
+}
+
+/// The picture of the date that an action asks for or writes, if that is all that it does.
+fn picture(f: &File, action: &Obj) -> Option<String> {
+    let a = f.resolve(action);
+    let a = a.as_dict().filter(|d| d.get(b"S").and_then(Obj::as_name) == Some(b"JavaScript") && d.get(b"Next").is_none())?;
+    let s = f.resolve(a.get(b"JS")?);
+    let s = s.as_str().filter(|s| s.len() < 500)?;
+    dates::picture(&text(s, 500))
 }
 
 /// A field with what it takes and what it has. `Err`: it cannot be filled in here.
@@ -415,7 +437,7 @@ fn found(f: &File, n: Rc<Node>, widgets: Vec<Rc<Node>>, page: usize, left: &mut 
         }
         _ => return Err(()),
     };
-    let field = Field { id: n.num, label: label(f, &n), kind, value, required: bit(1), read_only: bit(0), page };
+    let field = Field { id: n.num, label: label(f, &n), kind, value, required: bit(1), read_only: bit(0), date: None, page };
     Ok(Some(Found { node: n, widgets, states, groups, exports, field }))
 }
 
@@ -434,7 +456,7 @@ impl Document {
 /// The form of a PDF file.
 pub fn read(b: &[u8], password: Option<&str>) -> Result<Form, Error> {
     let doc = Document::open(b.to_vec(), password)?;
-    Ok(Form { forbidden: !doc.may_fill(), ..Read::new(&doc, Some(b)).form })
+    Ok(Form { forbidden: !doc.may_fill(), ..Read::new(&doc, Some((b, password))).form })
 }
 
 /// A text string as the file takes it.
@@ -476,7 +498,7 @@ pub fn fill(b: &[u8], password: Option<&str>, changes: &[(u32, Value)], shapes: 
         return Err(Error::Unsupported("los permisos del PDF no dejan rellenar el formulario".into()));
     }
     let mut up = Update::new(b, f)?;
-    let read = Read::new(&doc, Some(b));
+    let read = Read::new(&doc, Some((b, password)));
     if read.form.locked {
         return Err(Error::Unsupported("quien firmó el PDF no permite cambiarlo".into()));
     }

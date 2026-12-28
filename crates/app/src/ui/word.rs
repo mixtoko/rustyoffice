@@ -43,7 +43,7 @@ impl App {
         let View::Word(v) = &mut p.view else { return };
         let Some(e) = v.editor_mut() else { return };
         let mut now = e.doc.field_data.clone();
-        let path = p.path.to_string_lossy();
+        let path = crate::mcp::shown(&p.path).to_string_lossy();
         now.path = Some(if path.is_empty() { p.title.as_str().into() } else { (&*path).into() });
         match &p.props {
             Some(x) => (now.title, now.subject, now.author) = (x.0.title.clone(), x.0.subject.clone(), x.0.author.clone()),
@@ -108,7 +108,7 @@ impl App {
         // An odd document must not bring the application down.
         let fonts = &mut self.fonts;
         let (em, id) = (self.sender.clone(), p.id);
-        let path: std::sync::Arc<str> = p.path.to_string_lossy().into();
+        let path: std::sync::Arc<str> = crate::mcp::shown(&p.path).to_string_lossy().into();
         let r = b.map_err(|e| e.to_string()).and_then(|b| {
             catch_unwind(AssertUnwindSafe(|| Editor::new(b).map(|mut e| {
                 e.doc.field_data.path = Some(path);

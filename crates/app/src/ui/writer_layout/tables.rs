@@ -25,7 +25,8 @@ pub(super) fn new_widths(borders: &[f32], k: usize, dx: f32) -> Vec<f32> {
     if k == w.len() {
         w[k - 1] = (w[k - 1] + dx).max(MINIMA);
     } else {
-        let d = dx.clamp(MINIMA - w[k - 1], w[k] - MINIMA);
+        // One that is narrower already does not have to grow, but it does not lose any more.
+        let d = dx.clamp((MINIMA - w[k - 1]).min(0.), (w[k] - MINIMA).max(0.));
         w[k - 1] += d;
         w[k] -= d;
     }
@@ -275,5 +276,11 @@ mod tests {
         assert_eq!(new_widths(&b, 1, 500.), [186., 14., 100.]);
         assert_eq!(new_widths(&b, 3, -50.), [100., 100., 50.]);
         assert_eq!(new_widths(&b, 3, -500.), [100., 100., 14.]);
+        // Columns that the file has narrower than that, one or both.
+        let b = [0., 5., 16., 116.];
+        assert_eq!(new_widths(&b, 1, 3.), [5., 11., 100.]);
+        assert_eq!(new_widths(&b, 1, -3.), [5., 11., 100.]);
+        assert_eq!(new_widths(&b, 2, 30.), [5., 41., 70.]);
+        assert_eq!(new_widths(&b, 2, -30.), [5., 11., 100.]);
     }
 }

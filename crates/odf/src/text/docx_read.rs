@@ -66,6 +66,8 @@ struct L<'b, 'p> {
     /// The levels of each numbering that have already been there, and its count.
     started: std::collections::HashSet<(String, u8)>,
     counts: HashMap<u32, [Option<u32>; 9]>,
+    /// The numbering (`w:numId`) and the level that each paragraph style gives, its own or inherited.
+    style_nums: HashMap<String, (String, u8)>,
     next_inst: u32,
     notes: HashMap<String, E>,
     endnotes: HashMap<String, E>,
@@ -153,6 +155,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         begun: Default::default(),
         started: Default::default(),
         counts: Default::default(),
+        style_nums: Default::default(),
         next_inst: 1,
         notes: HashMap::new(),
         endnotes: HashMap::new(),
@@ -334,7 +337,7 @@ impl L<'_, '_> {
             // Our own files said it so before.
             self.doc.grid_in_tables |= setting(super::model::GRID_IN_TABLES) == Some(1);
             self.doc.no_shrink = setting("compatibilityMode").is_none_or(|m| m < 15) || setting("shrinkJustifiedSpaces") == Some(0);
-            self.doc.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(r.0)? != 0))).collect();
+            self.doc.rules = super::model::RULES.iter().map(|r| r.0).chain([super::model::NO_PRINTER]).filter_map(|k| Some((k, setting(k)? != 0))).collect();
             self.doc.endnotes_apart = setting("endnotesApart") == Some(1);
             super::references::docx_note_numbers(&s, &mut self.doc);
             self.merge_source(&s);
@@ -465,7 +468,9 @@ impl L<'_, '_> {
                     return Some((NO_LIST, 0));
                 }
                 let (l, _) = self.nums.get(num)?;
-                Some((*l, val(n, "w:ilvl").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0).min(8)))
+                let level = val(n, "w:ilvl").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0).min(8);
+                self.style_nums.entry(id.to_string()).or_insert((num.to_string(), level));
+                Some((*l, level))
             });
             let pc = e.child("w:rPr").map(|r| self.rp_of(r).1).unwrap_or_default();
             self.doc.styles.push(Style {
@@ -505,6 +510,18 @@ impl L<'_, '_> {
                 self.tabs.insert(s.id.clone(), all);
             }
         }
+        // Those that take their number from another style.
+        let mut inherited = vec![];
+        for s in self.doc.styles.iter().filter(|s| s.kind == StyleKind::Paragraph) {
+            let (mut x, mut depth) = (s, 0);
+            while let Some(p) = x.parent.as_ref().and_then(|p| at.get(p)).filter(|_| x.list.is_none() && depth < 40) {
+                (x, depth) = (&self.doc.styles[*p], depth + 1);
+            }
+            if let Some(n) = self.style_nums.get(&x.id).filter(|_| depth > 0 && x.list.is_some_and(|l| l.0 != NO_LIST)) {
+                inherited.push((s.id.clone(), n.clone()));
+            }
+        }
+        self.style_nums.extend(inherited);
         let levels = self.doc.outlines();
         for s in self.doc.styles.iter().rev().filter(|s| s.kind == StyleKind::Paragraph) {
             for k in [&s.id, &s.name] {
@@ -674,7 +691,7 @@ impl L<'_, '_> {
     fn picture_bullets(&mut self, n: &E) {
         for b in n.children("w:numPicBullet").take(1000) {
             let Some(id) = b.attr("w:numPicBulletId") else { continue };
-            let shape = b.find("v:imagedata").and_then(|i| i.attr("r:id")).or_else(|| b.find("a:blip")?.attr("r:embed"));
+            let shape = b.find("v:imagedata").and_then(|i| i.attr("r:id")).or_else(|| b.find("a:blip").and_then(|b| b.attr("r:embed").or(b.attr("r:link"))));
             let Some(m) = shape.and_then(|r| self.middle(r)) else { continue };
             let of = |s: &str, k: &str| s.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k)).and_then(|x| super::model::length(x.1.trim()));
             let size = b.find("v:shape").and_then(|s| s.attr("style")).and_then(|s| of(s, "width").zip(of(s, "height")));
@@ -814,7 +831,10 @@ impl L<'_, '_> {
         self.unsaid.look(&x);
         let new_items = self.q.relationships(&r);
         let saved_ones = std::mem::replace(&mut self.rels, new_items);
+        // Its lists count by themselves, and those of the text go on as if they were not there.
+        let count = (std::mem::take(&mut self.last_inst), std::mem::take(&mut self.begun), std::mem::take(&mut self.started), std::mem::take(&mut self.counts));
         let b = self.blocks(&x);
+        (self.last_inst, self.begun, self.started, self.counts) = count;
         self.rels = saved_ones;
         self.headers.insert(r, b.clone());
         Some(b)
@@ -1109,6 +1129,11 @@ impl L<'_, '_> {
         self.last_format = None;
         if r.style.is_none() {
             r.style = self.default_style.clone();
+        }
+        if r.list.is_none() {
+            if let Some((num, level)) = r.style.as_ref().and_then(|s| self.style_nums.get(s)).cloned() {
+                r.counted = self.in_list(&num, level);
+            }
         }
         if r.pp.tabs.is_some() {
             let of_style = r.style.as_ref().and_then(|s| self.tabs.get(s)).or(self.doc.default_pp.tabs.as_ref());
@@ -1672,15 +1697,25 @@ impl L<'_, '_> {
     fn middle(&mut self, rid: &str) -> Option<usize> {
         let r = self.rels.get(rid)?;
         if r.external {
-            self.doc.warn("Las imágenes enlazadas fuera del documento no se ven.");
-            return None;
+            let k = format!("\0outside {}", r.target);
+            if let Some(i) = self.media.get(&k) {
+                return Some(*i);
+            }
+            return match crate::outside::of_ooxml(&r.target) {
+                Some(s) => Some(self.add_medium(k, s.1)),
+                None => {
+                    self.doc.warn(ooxml::outside::UNSEEN);
+                    None
+                }
+            };
         }
         let d = r.target.clone();
         self.medium_at(d)
     }
     /// The picture of an `a:blip`, without its transparent colour, which ODT does not know of.
     fn blip(&mut self, b: &E, clear: Option<[u8; 3]>) -> Option<usize> {
-        let id = b.attr("r:embed")?;
+        crate::outside::both(b.attr("r:embed"), b.attr("r:link"));
+        let id = b.attr("r:embed").filter(|i| !i.is_empty()).or(b.attr("r:link"))?;
         let part = self.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone());
         let (Some(c), Some(part)) = (clear, part) else { return self.middle(id) };
         let k = format!("\0{c:02x?} {part}");
@@ -1924,7 +1959,12 @@ impl L<'_, '_> {
         let r = self.rels.get(gd.find("c:chart").or_else(|| gd.find("cx:chart"))?.attr("r:id")?).filter(|r| !r.external)?;
         let path = r.target.clone();
         self.read_theme();
-        super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size)
+        let mut linked = false;
+        let c = super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size, &mut linked);
+        if linked {
+            self.doc.warn(crate::chart::link::UNSEEN);
+        }
+        c
     }
     /// A colour of the theme (`a:solidFill`), as it is seen.
     fn theme_color(&mut self, fill: &E) -> Option<String> {
@@ -1942,7 +1982,9 @@ impl L<'_, '_> {
     /// What an object of OLE has inside.
     fn object(&mut self, x: &E) -> Option<crate::objects::Object> {
         let o = x.find("o:OLEObject").or_else(|| x.find("w:objectEmbed"))?;
-        let r = self.rels.get(o.attr("r:id")?).filter(|r| !r.external)?;
+        let r = self.rels.get(o.attr("r:id")?)?;
+        crate::outside::object_link(r.external);
+        let r = Some(r).filter(|r| !r.external)?;
         let q = &mut self.q;
         self.objects.part(&r.target, || q.part(&r.target).ok(), o.attr("ProgID").or(o.attr("w:progId")).unwrap_or(""))
     }

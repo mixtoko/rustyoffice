@@ -3,6 +3,8 @@
 # a file opened from the desktop with the program already open or dragged to its window, two
 # windows at once, a document sent by mail (to a mail program that only says what it gets), and
 # copying from and to other programs, LibreOffice too. Then it looks at what was left in the files.
+# The last thing is what nobody has saved: the program is told to end, killed or left without its
+# X server with changes in it, and two programs at once are offered the same recovery copy.
 # Every step is tried even if another failed; the failures are listed at the end.
 # It only starts on GitHub Actions, or with --this-machine-is-disposable, although what it opens
 # is on a private Xvfb, with a home, a runtime folder and settings that are deleted at the end.
@@ -139,14 +141,18 @@ make_file() {
 }
 
 # Xvfb takes a free display and writes its number when it is ready.
-timeout -k 5 1500 Xvfb -displayfd 4 -screen 0 1280x800x24 -nolisten tcp 4>"$run/display" >&3 2>&3 3>&- &
-server=$!
-until_so 20 test -s "$run/display" || { echo "Xvfb did not start" >&2; cat "$log" >&2; exit 1; }
-DISPLAY=":$(tr -dc 0-9 <"$run/display")"
-export DISPLAY
-timeout -k 5 1500 openbox --sm-disable >&3 2>&3 3>&- &
-wm=$!
-sleep 1
+start_display() {
+    rm -f "$run/display"
+    timeout -k 5 1700 Xvfb -displayfd 4 -screen 0 1280x800x24 -nolisten tcp 4>"$run/display" >&3 2>&3 3>&- &
+    server=$!
+    until_so 20 test -s "$run/display" || { echo "Xvfb did not start" >&2; cat "$log" >&2; exit 1; }
+    DISPLAY=":$(tr -dc 0-9 <"$run/display")"
+    export DISPLAY
+    timeout -k 5 1700 openbox --sm-disable >&3 2>&3 3>&- &
+    wm=$!
+    sleep 1
+}
+start_display
 make_file first.docx 'Alpha document.'
 make_file second.docx 'Beta document.'
 make_file prices.xlsx 'Item,Price' csv
@@ -326,6 +332,168 @@ kill -KILL -- "-$office" 2>/dev/null || true
 wait "$office" 2>/dev/null || true
 office=
 clean
+
+# --- What nobody has saved. ---
+
+copies=$XDG_STATE_HOME/rustyoffice/recuperacion
+# The program itself, and not the `timeout` it was started with.
+program() { pgrep -P "${pids[${1:--1}]}" 2>/dev/null | head -1; }
+gone() { [ -n "$1" ] && ! kill -0 "$1" 2>/dev/null; }
+# copied N TEXT [EXT]: there are so many copies, each with its data, and in one of them is that text.
+copied() {
+    local ext=${3:-docx} f n=0 found=
+    [ -d "$copies" ] || { [ "$1" -eq 0 ]; return; }
+    for f in "$copies"/*."$ext"; do
+        [ -f "$f" ] && [ -f "${f%."$ext"}.info" ] || continue
+        n=$((n + 1))
+        ! has "$f" "$2" || found=yes
+    done
+    [ "$n" -eq "$1" ] && { [ "$1" -eq 0 ] || [ -n "$found" ]; }
+}
+# What is on the screen is kept when something fails, to know why.
+seen() { timeout 20 import -window root "${WINDOW_PICTURES:-$run}/$1.png" >&3 2>&3 || true; }
+# recovered FILE TEXT: started again, the program offers it, Enter takes it, and saved it is in the file.
+recovered() {
+    start "${3:-rustywriter}" "$docs/second.${1##*.}"
+    until_so 40 some "^second.${1##*.} " || return 1
+    sleep 1
+    seen "offered-$name"
+    front "^second.${1##*.} " || return 1
+    keys Return
+    until_so 20 some "$1 " || { seen "not-recovered-$name"; return 1; }
+    front "$1 " || return 1
+    save "$1" || { seen "not-saved-$name"; return 1; }
+    until_so 20 copied 0 '' "${1##*.}" || { ls -lA "$copies" >&3; return 1; }
+    has "$docs/$1" "$2"
+}
+make_file second.xlsx 'Other,Book' csv
+
+for how in TERM HUP TERM+HUP X; do
+    name=$how
+    echo "Not saved when it ends: $how"
+    make_file first.docx 'Alpha document.'
+    cp "$docs/first.docx" "$run/before.docx"
+    start rustywriter "$docs/first.docx"
+    check "the program opens" until_so 40 some '^first.docx .*RustyWriter$'
+    if front ' .*RustyWriter$'; then
+        keys ctrl+End
+        write " never saved by $how."
+        app=$(program || true)
+        case $how in
+        X)
+            # What is left when the server of the desktop falls.
+            kill -KILL "$(pgrep -P "$server")" 2>/dev/null || true
+            ;;
+        TERM+HUP)
+            kill -TERM "$app" || true
+            kill -HUP "$app" || true
+            ;;
+        *) kill -"$how" "$app" || true ;;
+        esac
+        check "it ends by itself" until_so 25 gone "$app"
+        check "the document is as it was" cmp "$run/before.docx" "$docs/first.docx"
+        check "there is a copy with what was typed" copied 1 "never saved by $how."
+        if [ "$how" = X ]; then
+            stop "$server" "$wm"
+            start_display
+        fi
+        pids=()
+        check "the next time it comes back, and is saved" recovered first.docx "never saved by $how."
+    fi
+    clean
+done
+
+echo "Not saved when it ends: a cell half typed, and another workbook"
+name=cells
+make_file prices.xlsx 'Item,Price' csv
+start rustycalc "$docs/prices.xlsx"
+check "the program opens" until_so 40 some '^prices.xlsx .*RustyCalc$'
+if front ' .*RustyCalc$'; then
+    keys ctrl+Home Down Down Down
+    write 'half-a-cell'
+    app=$(program || true)
+    kill -TERM "$app" || true
+    check "it ends by itself" until_so 25 gone "$app"
+    check "there is a copy with the cell" copied 1 half-a-cell xlsx
+    pids=()
+    check "the next time it comes back, and is saved" recovered prices.xlsx half-a-cell rustycalc
+fi
+clean
+
+echo "Told to end just after saving"
+name=saving
+for wait in 0 .01 .03 .06 .1 .2; do
+    make_file first.docx 'Alpha document.'
+    start rustywriter "$docs/first.docx"
+    until_so 40 some '^first.docx .*RustyWriter$' || true
+    if front ' .*RustyWriter$'; then
+        keys ctrl+End
+        write ' saved-or-copied'
+        app=$(program || true)
+        timeout 10 xdotool key --clearmodifiers ctrl+s || true
+        sleep "$wait"
+        kill -TERM "$app" || true
+        until_so 25 gone "$app" || check "it ends by itself" false
+        whole() { has "$docs/first.docx" 'Alpha document.' && { has "$docs/first.docx" saved-or-copied || copied 1 saved-or-copied; }; }
+        check "after $wait s: in the file or in a copy" whole
+        pids=()
+    else
+        check "after $wait s: the window is there" false
+    fi
+    clean
+done
+
+echo "Killed, with the copy that is made every minute"
+name=killed
+mkdir -p "$XDG_CONFIG_HOME/rustyoffice"
+printf 'recuperacion_minutos=1\n' >"$XDG_CONFIG_HOME/rustyoffice/ajustes"
+make_file first.docx 'Alpha document.'
+start rustywriter "$docs/first.docx"
+check "the program opens" until_so 40 some '^first.docx .*RustyWriter$'
+if front ' .*RustyWriter$'; then
+    keys ctrl+End
+    write ' copied-in-time'
+    check "there is a copy" until_so 100 copied 1 copied-in-time
+    app=$(program || true)
+    kill -KILL "$app" || true
+    until_so 10 gone "$app" || true
+    pids=()
+    # Two that do not know of each other, as in two sandboxes: same copies, different runtime folder.
+    echo "Two programs before the same copy"
+    XDG_RUNTIME_DIR=$run/run-b
+    mkdir -p "$XDG_RUNTIME_DIR"
+    chmod 700 "$XDG_RUNTIME_DIR"
+    make_file third.docx 'Gamma document.'
+    start rustywriter "$docs/third.docx"
+    b=${pids[-1]}
+    XDG_RUNTIME_DIR=$run/run
+    start rustywriter "$docs/second.docx"
+    check "both open" until_so 40 some '^second.docx .*RustyWriter$'
+    check "each in its window" until_so 40 some '^third.docx .*RustyWriter$'
+    sleep 1
+    seen both-offered
+    one=$(windows '^second.docx ' | head -1)
+    two=$(windows '^third.docx ' | head -1)
+    if [ -n "$one" ] && [ -n "$two" ]; then
+        # One after another without waiting for what the first one does.
+        xdotool windowactivate --sync "$one" key Return windowactivate --sync "$two" key Return || true
+        check "one of them has it" until_so 20 some 'first.docx '
+        sleep 2
+        seen both-answered
+        check "and only one" count 'first.docx ' 1
+        check "there is still a copy, and only one" copied 1 copied-in-time
+        if front 'first.docx '; then
+            check "it is saved" save first.docx
+            check "with everything" has "$docs/first.docx" copied-in-time
+            check "and the copy goes away" until_so 20 copied 0 ''
+        fi
+    else
+        check "both windows are there" false
+    fi
+    kill -0 "$b" 2>/dev/null || check "the second one goes on" false
+fi
+clean
+rm -rf "$run/run-b"
 
 if [ ${#failures[@]} -gt 0 ]; then
     echo

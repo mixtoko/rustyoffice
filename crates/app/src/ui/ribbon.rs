@@ -712,7 +712,7 @@ impl App {
         let Some((x, y)) = c else { return };
         // What cannot be seen is not under the mouse.
         let [cx, cy, cw, ch] = self.content;
-        let (x, y) = (x.clamp(cx + 1., cx + cw - 2.), y.clamp(cy + 1., cy + ch - 2.));
+        let (x, y) = (x.clamp(cx + 1., (cx + cw - 2.).max(cx + 1.)), y.clamp(cy + 1., (cy + ch - 2.).max(cy + 1.)));
         if !self.object_menu(x, y) {
             self.content_menu(x, y);
         }

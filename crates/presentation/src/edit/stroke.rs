@@ -547,8 +547,10 @@ impl Editor {
             if t.elems().filter(|f| ids.contains(&f.id)).any(|f| placeholder_of(f).is_some()) {
                 return Err("los marcadores de posición no se pueden agrupar".into());
             }
-            // Effects of shapes inside a group cannot be played.
-            let removed = crate::animation::ids_of(t, &ids);
+            // The effects of what is grouped go, as in PowerPoint, but a clip still plays as it did.
+            let mut removed = crate::animation::ids_of(t, &ids);
+            let clips = super::media::clip_ids(t, &ids);
+            removed.retain(|s| !clips.contains(s));
             // In their stacking order, at the place of the topmost one.
             let pos: Vec<usize> = t.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(f) if ids.contains(&f.id) && matches!(f.local(), "sp" | "cxnSp" | "pic" | "grpSp" | "graphicFrame"))).map(|(k, _)| k).collect();
             if pos.len() < 2 {
@@ -588,6 +590,7 @@ impl Editor {
             let id = group.id;
             let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             t.children.insert(position.min(t.children.len()), Child::E(group));
+            crate::animation::prune_to_playing(&mut x.0.root, &clips);
             crate::animation::prune(&mut x.0.root, &removed);
             Ok(id)
         })

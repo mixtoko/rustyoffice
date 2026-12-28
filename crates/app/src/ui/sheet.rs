@@ -278,10 +278,12 @@ impl App {
             }
             let same = letters.is_none() && c.sheets.iter().all(|i| v.workbook.sheets.get(*i).is_some_and(|h| super::arrays::edited(&v.workbook, h, f, col) == text));
             self.note_cell(&text);
-            if !same && (self.edit_group(|e, l, i| match &letters {
+            let list = !same && self.extends_lists();
+            let write = |e: &mut Editor, l: &mut ::spreadsheet::Workbook, i: usize| match &letters {
                 Some(r) => e.write_rich(l, i, vec![(f, col, r.clone())]),
                 None => e.write_typed(l, i, (f, col), text.clone()),
-            }).is_none() || !self.validate_typed(c.sheet, f, col)) {
+            };
+            if !same && (self.edit_group(|e, l, i| if list { e.write_in_list(l, i, (f, col), &text, |e, l| write(e, l, i)) } else { write(e, l, i) }).is_none() || !self.validate_typed(c.sheet, f, col)) {
                 // Stays open so it can be fixed.
                 if let Some(p) = self.tabs.get_mut(self.current) {
                     p.cell = Some(CellEdit { arrowhead: None, direct: false, ..c });
@@ -554,7 +556,7 @@ impl App {
     pub(super) fn fill_target(&mut self, de: Range, x: f32, y: f32) -> Option<Range> {
         let v = self.sheet_view()?;
         let c = v.cells_area();
-        let (f, c) = match v.place(x.clamp(c[0], c[0] + c[2] - 2.), y.clamp(c[1], c[1] + c[3] - 2.))? {
+        let (f, c) = match v.place(x.clamp(c[0], c[0] + (c[2] - 2.).max(0.)), y.clamp(c[1], c[1] + (c[3] - 2.).max(0.)))? {
             (Some(f), Some(c)) => (f, c),
             _ => return None,
         };
@@ -869,7 +871,7 @@ impl App {
                 // With a single cell, all the data around it.
                 let z = match self.ranges() {
                     v if v.len() > 1 => v,
-                    _ if (r.f0, r.c0) == (r.f1, r.c1) => vec![whole_block(&h, f, c)],
+                    _ if (r.f0, r.c0) == (r.f1, r.c1) => vec![drawn_block(&h, f, c)],
                     _ => vec![r],
                 };
                 let i = self.edit(|e, v| e.insert_chart_of(&mut v.workbook, sheet, &z, kind as usize))?;
@@ -927,7 +929,7 @@ impl App {
     }
     /// Keys specific to a sheet. Returns whether it was one of them.
     pub(super) fn sheet_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
-        let Some((sheet, r, (_, c))) = self.active() else { return false };
+        let Some((_, r, _)) = self.active() else { return false };
         if self.opens_shape_text(k, m, text) || self.objects_key(k, m) || self.control_key(k, m) {
             return true;
         }
@@ -959,11 +961,7 @@ impl App {
                 self.sheet_cmd(Action::Sum);
             }
             Key::Char(';' | ',') if m.ctrl => {
-                // Today's date.
-                let d = ::spreadsheet::eval::today(false) as i64;
-                let today = ooxml::format::format_value(d as f64, ooxml::regional::current().short_date, false).text;
-                let f = r.f0;
-                self.edit(|ed, v| ed.write(&mut v.workbook, sheet, vec![(f, c, today)]));
+                self.write_today();
             }
             Key::Tab if !m.shift && !m.ctrl && !m.alt && self.tab_in_cells() => {}
             Key::Enter | Key::Tab if (r.f0, r.c0) != (r.f1, r.c1) => return false,
@@ -986,6 +984,13 @@ impl App {
             _ => return false,
         }
         true
+    }
+    /// The date of today in the cell.
+    pub(super) fn write_today(&mut self) {
+        let Some((sheet, r, (_, c))) = self.active() else { return };
+        let d = ::spreadsheet::eval::today(false) as i64;
+        let today = ooxml::format::format_value(d as f64, ooxml::regional::current().short_date, false).text;
+        self.edit(|ed, v| ed.write(&mut v.workbook, sheet, vec![(r.f0, c, today)]));
     }
     pub(super) fn type_in_cell(&mut self, s: &str) {
         if let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) {
@@ -1184,6 +1189,7 @@ impl App {
             op(self.sort_name(false), "", Action::Sort(false)),
             op(self.sort_name(true), "", Action::Sort(true)),
             op(if filtered { "Quitar el filtro" } else { "Filtrar" }, "Ctrl+Mayús+L", Action::Filter),
+            Self::filter_like_entry(),
             op("Insertar gráfico…", "", Action::ChartMenu),
             op("Combinar o separar celdas", "", Action::Merge),
             op("Alinear arriba", "", Action::VAlign(0)),
@@ -1438,6 +1444,13 @@ pub(super) fn whole_block(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
         }
     }
     r
+}
+/// The same for a chart: the totals of a table are not one more point.
+pub(super) fn drawn_block(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
+    match h.tables.iter().find(|t| t.totals && t.range.f1 > t.range.f0 && t.range.contains(f, c)) {
+        Some(t) => Range { f1: t.range.f1 - 1, ..t.range },
+        None => whole_block(h, f, c),
+    }
 }
 /// The same without the row of titles, and in a table, only its data.
 fn block(l: &::spreadsheet::Workbook, h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {

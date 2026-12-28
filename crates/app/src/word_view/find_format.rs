@@ -43,6 +43,17 @@ impl WordView {
         });
         ok
     }
+    /// Selects all the text with any of these formats, as if it had been looked for. Returns how much.
+    pub fn select_with(&mut self, v: &[search::Format]) -> usize {
+        let Some(e) = &self.editing else { return 0 };
+        let mut ok = Ranges::new();
+        v.iter().for_each(|f| ok.extend(e.ed.format_ranges(f)));
+        let found = std::mem::take(&mut self.matches);
+        self.find_ranges(&ok);
+        let n = self.select_matches();
+        self.matches = found;
+        n
+    }
     /// Selects everything found, to give it a format or delete it. Returns how many.
     pub fn select_matches(&mut self) -> usize {
         let mut v: Vec<(Pos, Pos)> = vec![];

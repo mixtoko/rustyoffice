@@ -1164,14 +1164,21 @@ impl Pictures {
 }
 /// Bytes of all the pictures of a workbook, each one once.
 const MAX_PICTURES: usize = 1 << 30;
-fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme) -> Content {
+fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme, warnings: &mut Vec<String>) -> Content {
     // Without its PNG, the SVG it was made from.
-    let r = x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b)).or(b.rel("link"))).and_then(|i| rels.get(i));
+    let r = x.find("blip").and_then(|b| b.rel("embed").filter(|i| !i.is_empty()).or(ooxml::parts::svg_blip(b)).or(b.rel("link"))).and_then(|i| rels.get(i));
     let outside = r.filter(|r| r.external).and_then(|r| p.linked(&r.target));
     let camera = crate::cameras::of(x);
+    let unseen = r.filter(|r| r.external && outside.is_none() && camera.is_none());
+    if let Some(r) = unseen {
+        let w = ooxml::outside::warning(&r.target);
+        if !warnings.iter().any(|x| x == w) {
+            warnings.push(w.into());
+        }
+    }
     match r {
-        Some(r) if !r.external || outside.is_some() => {
-            let Some(data) = outside.or_else(|| cache.files.get(p, &r.target)).or_else(|| camera.is_some().then(Default::default)) else { return Content::Other("Imagen dañada".into()) };
+        Some(r) if !r.external || outside.is_some() || unseen.is_some() => {
+            let Some(data) = outside.or_else(|| cache.files.get(p, &r.target).filter(|_| !r.external)).or_else(|| (camera.is_some() || unseen.is_some()).then(Default::default)) else { return Content::Other("Imagen dañada".into()) };
             let fill = x.child("blipFill");
             let frame = x.path(&["spPr", "xfrm"]);
             let over = |k: &str| frame.is_some_and(|f| matches!(f.attr(k), Some("1" | "true")));
@@ -1184,12 +1191,13 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
                 link: crate::ObjectLink::read(x, rels),
                 turn: frame.and_then(|f| f.num::<f32>("rot")).filter(|r| r.is_finite()).map_or(0., |r| (r / 60_000.).rem_euclid(360.)),
                 camera,
+                outside: unseen.map(|r| ooxml::outside::label(&r.target).into()),
                 frame: crate::shapes::Shape::frame(x, theme),
             })
         }
         // It is seen without the picture of the file.
         _ if camera.is_some() => Content::Image(crate::Picture { camera, frame: crate::shapes::Shape::frame(x, theme), ..Default::default() }),
-        _ => Content::Other(ooxml::word("Imagen externa").into()),
+        _ => Content::Other(ooxml::word("Imagen no encontrada").into()),
     }
 }
 /// The chart that a frame shows.
@@ -1210,7 +1218,7 @@ fn member(x: &Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pi
             Content::Other("Objeto no compatible".into())
         });
     }
-    if x.is("pic") { picture(x, p, rels, cache, theme) } else { Content::Shape(crate::shapes::Shape::read(x, theme).linked(x, rels).into()) }
+    if x.is("pic") { picture(x, p, rels, cache, theme, warnings) } else { Content::Shape(crate::shapes::Shape::read(x, theme).linked(x, rels).into()) }
 }
 /// One object of a drawing: `a` is its anchor, and `i` its place in it.
 #[allow(clippy::too_many_arguments)]
@@ -1283,6 +1291,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         }
         _ => return,
     };
+    let hidden = a.find("cNvPr").and_then(|c| c.attr("hidden")).is_some_and(|v| matches!(v, "1" | "true"));
     // One with equations comes with its picture.
     let paired = a.children.iter().find_map(ooxml::math_run::in_pair_node);
     // A slicer; its parts say the rest.
@@ -1294,11 +1303,11 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         let content = Content::Slicer(Arc::new(crate::slicers::Slicer { time, ..crate::slicers::Slicer::named(name) }));
         // It keeps its size when the rows behind it are hidden.
         let [x, y, w, al] = crate::objects::bbox(h, &anchor);
-        h.objects.push(Object { anchor: Anchor::OneCell(crate::objects::point(h, x, y), w, al), content, n: i, art: false });
+        h.objects.push(Object { anchor: Anchor::OneCell(crate::objects::point(h, x, y), w, al), content, n: i, art: false, hidden });
         return;
     }
     let content = if let Some(x) = a.child("pic") {
-        picture(x, p, rels, cache, theme)
+        picture(x, p, rels, cache, theme, &mut h.warnings)
     } else if let Some(x) = a.child("graphicFrame").or_else(|| modern_chart(a)) {
         match chart_in(x, p, rels, cache, theme, &mut h.warnings) {
             Some(g) => g,
@@ -1328,7 +1337,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         h.warnings.push(format!("{} no visible", t.to_lowercase()));
     }
     let art = matches!(content, Content::Group(_)) && a.child("grpSp").or(paired).is_none();
-    h.objects.push(Object { anchor, content, n: i, art });
+    h.objects.push(Object { anchor, content, n: i, art, hidden });
 }
 /// Some of the objects of a drawing, with their place in it.
 pub(crate) fn some_objects(v: &[(usize, &ooxml::xml::Node)], p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sheet) {
@@ -1505,6 +1514,19 @@ impl Workbook {
                 last = l.sheets[f.0].arrays.covering(f.1, f.2).map(|a| (f.0, a.range));
                 if let Some((h, r)) = last {
                     Arc::make_mut(&mut l.sheets[h]).arrays.refresh((r.f0, r.c0));
+                }
+            }
+            // One that was tried again for its error, and what reads it, without a better result: what the file says stays.
+            let mut seen = std::collections::HashSet::new();
+            for f in photos.iter().filter(|f| f.formula.is_some() && seen.insert(f.pos) && !f.no_value) {
+                let ((i, r, c), Some(was)) = (f.pos, f.cell) else { continue };
+                let h = &l.sheets[i];
+                if h.no_value.contains(&(r, c)) && h.shows_its_text(r, c) && h.arrays.covering(r, c).is_none_or(|a| a.range.is_single()) {
+                    let h = Arc::make_mut(&mut l.sheets[i]);
+                    h.no_value.remove(&(r, c));
+                    if let Some(x) = h.cell_mut(r, c) {
+                        (x.kind, x.datum) = (was.kind, was.datum);
+                    }
                 }
             }
             for (h, n) in l.sheets.iter_mut().zip(before).filter(|x| x.1 > 0) {

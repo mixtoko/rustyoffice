@@ -91,6 +91,26 @@ fn over_pages_and_columns() {
     assert!(e.named_sections().is_empty());
 }
 
+/// The header of a page that comes inside a named section is not in it: its control was opened in the
+/// header and closed in the text, and the document was read as damaged, without what followed.
+#[test]
+fn a_header_inside_a_section() {
+    let head = r#"<style:header><text:section text:name="Suya"><text:p>arriba</text:p></text:section></style:header>"#;
+    let masters = MASTER_PAGES.replace("style:page-layout-name=\"pm2\"/>", &format!("style:page-layout-name=\"pm2\">{head}</style:master-page>"));
+    for hidden in ["", r#" text:display="none""#] {
+        let body = format!(r#"<text:p>a</text:p><text:section text:name="Larga"{hidden}><text:p>b</text:p><text:p text:style-name="PO">c</text:p></text:section><text:p>d</text:p>"#);
+        let b = to_docx(&odt("", AUTOS, &body, &masters)).unwrap().bytes;
+        well_formed(&b);
+        let mut e = Editor::new(b).unwrap();
+        assert!(!e.doc.warnings.iter().any(|w| w == crate::CUT), "{:?}", e.doc.warnings);
+        assert_eq!(texts(&e).last().map(String::as_str), Some("d"));
+        let again = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+        assert!(part(&again, "styles.xml").contains("arriba"));
+        let l = content(&again);
+        assert!(section(&l, "Larga").contains(">c<") && !section(&l, "Larga").contains(">d<"), "{l}");
+    }
+}
+
 #[test]
 fn hidden_at_the_start_or_everything() {
     let hidden = r#"<text:section text:name="H" text:display="none"><text:p>nada</text:p></text:section>"#;
@@ -292,4 +312,38 @@ fn every_section_has_its_first_page() {
     // And it stays so after going through a DOCX again.
     let again = from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes;
     assert_eq!(part(&again, "styles.xml").matches("<style:master-page ").count(), part(&b, "styles.xml").matches("<style:master-page ").count());
+}
+
+/// A section in columns that takes whole pages, or all the text, keeps them after an edit: they are not
+/// of the page, whose own layout goes back as it was.
+#[test]
+fn columns_of_whole_pages_are_kept() {
+    let autos = format!("{AUTOS}<style:style style:name=\"PS\" style:family=\"paragraph\" style:master-page-name=\"Standard\"/>");
+    let two = |inside: &str| format!("<text:section text:style-name=\"S2\" text:name=\"Two\">{inside}</text:section>");
+    let page = two("<text:p text:style-name=\"PO\">b</text:p><text:p>c</text:p>");
+    let cases = [
+        ("a page", format!("<text:p>a</text:p>{page}<text:p text:style-name=\"PS\">d</text:p>"), vec![1, 2, 1]),
+        ("the last page", format!("<text:p>a</text:p>{page}"), vec![1, 2]),
+        ("everything", two("<text:p>a</text:p><text:p>b</text:p>"), vec![2]),
+        ("everything on the other page", page, vec![2]),
+    ];
+    for (what, body, wanted) in cases {
+        let mut bytes = odt("", &autos, &body, MASTER_PAGES);
+        for turn in 0..3 {
+            let mut e = Editor::new(to_docx(&bytes).unwrap().bytes).unwrap();
+            let seen: Vec<_> = e.doc.sections.iter().filter(|s| !s.blocks.is_empty() && !texts_of(s).is_empty()).map(|s| s.columns).collect();
+            assert_eq!(seen, wanted, "{what}, turn {turn}");
+            let s = e.start();
+            e.write((s, s), "x", &[]).unwrap();
+            bytes = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+            let (x, styles) = (content(&bytes), part(&bytes, "styles.xml"));
+            assert_eq!((x.matches("fo:column-count=\"2\"").count(), x.matches("<text:section ").count()), (1, 1), "{what}: {x}");
+            assert!(section(&x, "Two").contains("b<") && !styles.contains("<style:columns"), "{what}: {x}\n{styles}");
+        }
+    }
+}
+fn texts_of(s: &document::Section) -> String {
+    let mut o = String::new();
+    document::paragraphs(&s.blocks, &mut |p| o.push_str(&p.text()));
+    o
 }

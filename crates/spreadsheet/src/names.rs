@@ -338,6 +338,34 @@ mod tests {
     use super::*;
     use crate::edit::Editor;
 
+    /// The formula was there before the sheet that it looks for, which goes at the end or between others.
+    #[test]
+    fn a_sheet_that_a_formula_was_waiting_for() {
+        for at_the_end in [true, false] {
+            let mut q = crate::blank::template("Uno");
+            let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+            let mut e = Editor::from_package(q).unwrap();
+            let mut own = 0;
+            if !at_the_end {
+                e.add_sheet(&mut l, 0).unwrap();
+                e.rename(&mut l, 1, "Tres").unwrap();
+                own = 1;
+            }
+            let base = crate::labels::label("Hoja");
+            e.write(&mut l, own, vec![(0, 0, format!("={base}1!B2+1")), (1, 0, "=A1*2".into()), (2, 0, "7".into())]).unwrap();
+            let see = |l: &Workbook, i: usize| (0..3).map(|f| l.visible(&l.sheets[i], f, 0)).collect::<Vec<_>>();
+            let before = see(&l, own);
+            assert!(before[0].starts_with('#'), "{before:?}");
+            assert_eq!(e.add_sheet(&mut l, 0).unwrap(), 1);
+            let own_now = own + own;
+            assert_eq!(see(&l, own_now), ["1", "2", "7"]);
+            e.write(&mut l, 1, vec![(1, 1, "4".into())]).unwrap();
+            assert_eq!(see(&l, own_now), ["5", "10", "7"]);
+            e.undo(&mut l, false).unwrap();
+            e.undo(&mut l, false).unwrap();
+            assert_eq!(see(&l, own), before);
+        }
+    }
     fn workbook() -> (Workbook, Editor) {
         let mut q = crate::blank::template("Hoja1");
         let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();

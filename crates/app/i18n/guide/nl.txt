@@ -1,4 +1,43 @@
+= writer calc impress draw
+* Openen en opslaan | bestand, indeling, extensie, docx, xlsx, pptx, odt
+Om de naam, de map of de indeling te wijzigen:
+* Een fout ongedaan maken | terug, opnieuw
+Als u te ver terug bent gegaan:
+* Terughalen wat niet was opgeslagen | crash, stroomstoring, herstelkopie, automatisch opslaan
+Als het programma of de computer plotseling stopt, biedt het programma bij het opnieuw openen aan wat niet was opgeslagen.
+Bij {} kiest u hoe vaak de kopie wordt gemaakt.
+* Afdrukken | printer, exemplaren, pagina's, dubbelzijdig, voorbeeld
+Kies welke pagina's en bekijk ernaast hoe ze eruit zullen zien.
+* De sneltoetsen van Microsoft Office gebruiken | toetsen, toetsenbord, Word, Excel, PowerPoint
+Kies bij {} Microsoft Office.
+Om ze allemaal te zien:
+* De taal of de grootte van het programma wijzigen | Nederlands, grotere menu's, kleine letters, vergroten
+Ze staan bij {} en {}.
+Om alleen het document groter te zien:
+= writer calc impress
+* Met een sjabloon beginnen | brief, cv, factuur, begroting, model
+Om uw eigen sjabloon op te slaan:
 = writer
+* De letters wijzigen | lettertype, grootte, kleur, vet, cursief
+Selecteer de tekst of, als het alles is:
+Om nieuwe documenten met een ander lettertype te laten beginnen, kiest u het bij {}.
+* Een lijst maken | opsommingstekens, nummering, streepjes, niveaus
+Typ een streepje of 1. en een spatie aan het begin van de regel.
+Enter voegt het volgende item toe; nogmaals Enter zonder iets te typen beëindigt de lijst.
+Tab gaat een niveau omlaag en Shift+Tab omhoog.
+Als de tekst er al is, selecteert u die.
+* Een afbeelding invoegen | foto, logo, grootte
+Klik erop en sleep een hoek om de grootte te wijzigen.
+* Een tabel invoegen | raster, rijen toevoegen, kolommen
+Tab gaat naar de volgende cel en voegt in de laatste een rij toe.
+Om er meerdere tussen te voegen:
+* De marges of het papier wijzigen | A4, letter, paginagrootte, afdrukstand
+* Regels of alinea's uit elkaar zetten | regelafstand, dubbele afstand, alinea-afstand, inspringing
+Zet de cursor in de alinea, of selecteer er meerdere.
+Voor de ruimte ervoor en erna en de inspringingen:
+* Op een nieuwe pagina beginnen | pagina-einde
+* De woorden tellen | aantal woorden, tekens, hoeveel pagina's
+Die van het document staan altijd in de balk onderaan. Voor een deel selecteert u dat.
 * Een briefhoofd maken | koptekst, logo, briefpapier
 Typ de naam en het adres.
 Als het alleen voor de eerste pagina is, vink dan {} aan.
@@ -52,6 +91,31 @@ Als het al geplakt is, selecteer het dan.
 Selecteer het gegeven en kies {}.
 Kies in hetzelfde menu {}.
 = calc
+* Een formule schrijven | optellen, aftrekken, vermenigvuldigen, delen, $
+Typ = en de berekening, zoals =B2*C2, en druk op Enter.
+In plaats van de naam van een cel te typen, kunt u erop klikken.
+F4 zet de cel vast ($B$2): die verandert niet als u de formule kopieert.
+* Een kolom optellen | som, totaal, AutoSom, gemiddelde
+Ga naar de cel onder de getallen.
+Om de som te zien zonder die te schrijven, selecteert u de getallen: ze staat in de balk onderaan.
+* Een formule herhalen of een reeks voortzetten | doorvoeren, slepen, omlaag kopiëren, maanden, datums
+Typ de eerste, of de eerste twee van een reeks, en selecteer ze.
+Sleep het vierkantje in de hoek, of dubbelklik erop om tot het einde van de lijst te gaan.
+* Euro's, percentages of datums tonen | getalnotatie, valuta, decimalen, duizendtallen
+Selecteer de cellen.
+Om meer of minder cijfers te zien:
+* De breedte van een kolom wijzigen | passend maken, ###, rijhoogte
+Sleep de rechterrand van de letter, of dubbelklik erop om de kolom aan de inhoud aan te passen.
+Om een exacte maat op te geven:
+* Rijen en kolommen invoegen of verwijderen | toevoegen, weghalen
+Selecteer er zoveel als u wilt toevoegen of weghalen.
+* Met meerdere werkbladen werken | tabbladen, naam wijzigen, ander blad
+Dubbelklik op het tabblad om de naam te wijzigen.
+Om in een formule een cel van een ander werkblad te gebruiken, typt u =, gaat u naar dat blad en klikt u op de cel.
+* Openen wat een bank of een ander programma levert | CSV, scheidingsteken, puntkomma, accenten
+Open het .csv-bestand.
+Als de kolommen, de datums of de accenten niet kloppen, wijzigt u dat in de strook boven het werkblad.
+Een .csv bewaart geen kleuren of formules: kies een andere indeling om ze te behouden.
 * De rij met koppen vastzetten | titels blokkeren, blokkeren
 Om meer vast te zetten, ga je naar de eerste cel die moet bewegen.
 * Op één pagina afdrukken | passend maken, schaal, verkleinen
@@ -97,6 +161,14 @@ Vink bij {} de optie {} uit.
 Sleep een kader om ze heen.
 Om ze altijd bij elkaar te houden:
 = impress
+* Dia's toevoegen | nieuwe dia, dupliceren, indeling
+Om te wijzigen waar de titel en de inhoud staan:
+Om uit te gaan van een bestaande dia:
+* Presenteren | diavoorstelling, volledig scherm, beamer, volgende dia
+Enter of een klik gaat verder, Backspace gaat terug en Esc stopt.
+Een nummer en Enter gaan naar die dia.
+* Een afbeelding invoegen | foto, logo, bijsnijden
+Om weg te halen wat niet nodig is, selecteert u de afbeelding.
 * Notities voor de spreker schrijven | sprekersnotities, notitiepagina
 Typ onder de dia.
 Om ze af te drukken, kies je {} bij {}.
@@ -131,6 +203,10 @@ Om er meerdere versies van te hebben:
 * De volgorde veranderen | dia's verplaatsen, diasorteerder
 Sleep ze naar hun plaats.
 = draw
+* Een vorm tekenen | rechthoek, ellips, pijl, kleur, rand
+Kies er een en sleep op de pagina.
+Met Shift wordt het een vierkant of een cirkel.
+Voor de rand:
 * Twee vormen met een lijn verbinden | verbinding, organigram, stroomdiagram
 Sleep van de ene vorm naar de andere: de lijn volgt ze als ze bewegen.
 * Een PDF invullen | formulier

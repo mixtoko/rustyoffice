@@ -120,6 +120,12 @@ pub fn is_seen(c: u32, theme: &[u32; 12]) -> bool {
     let is = ooxml::theme::Theme { colors: *theme, ..Default::default() }.again(c);
     [16, 8, 0].iter().all(|k| (is >> k & 0xFF).abs_diff(c >> k & 0xFF) <= 8)
 }
+/// A colour as it was read, without the one of the theme that it says to be when it is seen as another: what LibreOffice
+/// leaves under a colour given by hand is the one of the style behind it.
+pub fn honest(c: u32, theme: Option<&[u32; 12]>) -> u32 {
+    let known = theme.map_or_else(|| is_seen(c, &ooxml::theme::Theme::default().colors), |t| is_seen(c, t));
+    if known { c } else { plain(c) }
+}
 /// The `loext:theme` of a document with these colours.
 pub fn theme(colors: &[u32; 12]) -> String {
     let v: String = NAMES.iter().zip(colors).map(|(n, c)| format!("<loext:color loext:name=\"{n}\" loext:color=\"#{:06x}\"/>", plain(*c))).collect();

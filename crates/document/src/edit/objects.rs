@@ -797,7 +797,12 @@ impl Editor {
     /// Inserts a floating shape or text box next to the cursor.
     pub fn insert_shape(&mut self, sel: Selection, f: &NewShape) -> R<Selection> {
         let n = self.max_docpr() + 1;
-        let (w, h) = (f.width.clamp(4., 2000.), if f.kind == ShapeKind::Line { f.height.abs().min(2000.) } else { f.height.clamp(4., 2000.) });
+        let (w, h) = match f.kind {
+            // Flat or upright, but not a point.
+            ShapeKind::Line if f.height.abs() >= 4. => (f.width.clamp(0., 2000.), f.height.abs().min(2000.)),
+            ShapeKind::Line => (f.width.clamp(4., 2000.), f.height.abs()),
+            _ => (f.width.clamp(4., 2000.), f.height.clamp(4., 2000.)),
+        };
         let flip = if f.kind == ShapeKind::Line && f.height < 0. { " flipV=\"1\"" } else { "" };
         let geo = match f.kind {
             ShapeKind::Rectangle | ShapeKind::TextBox => "rect",
@@ -846,9 +851,29 @@ impl Editor {
         let xml = self.as_usual(xml);
         self.insert_drawing(sel, &xml)
     }
-    /// Room for something put in the line, in points: that of the text of the first section.
-    pub fn room_in_line(&self) -> [f32; 2] {
-        [self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(36.), 600.]
+    /// Puts what was drawn by hand over the text: a line whose box begins at `x` from the edge of the page, or of its cell,
+    /// and at `y` from the top of the paragraph.
+    pub fn insert_ink(&mut self, sel: Selection, s: &ooxml::ink::Stroke, x: f32, y: f32) -> R<Selection> {
+        let s = s.sound().ok_or("no hay nada dibujado")?;
+        let [_, _, w, h] = s.bbox();
+        let (n, edge) = (self.max_docpr() + 1, emu(s.width / 2.));
+        let xml = format!(
+            "<w:drawing xmlns:wp=\"{WP}\" xmlns:a=\"{A}\" xmlns:wps=\"{WPS}\"><wp:anchor distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{}\"><wp:posOffset>{}</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>{}</wp:posOffset></wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"{edge}\" t=\"{edge}\" r=\"{edge}\" b=\"{edge}\"/><wp:wrapNone/><wp:docPr id=\"{n}\" name=\"{} {n}\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"{WPS}\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm>{}<a:noFill/>{}</wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>",
+            251_658_240 + n,
+            self.placed_from(sel.1.p),
+            emu(x.clamp(-2000., 4000.)),
+            emu(y.clamp(-4000., 4000.)),
+            ooxml::word("Línea a mano alzada"),
+            s.geometry(),
+            s.line("a"),
+            cx = emu(w),
+            cy = emu(h),
+        );
+        self.insert_drawing(sel, &xml)
+    }
+    /// Room for something put in the line, in points: that of the text there, of its column or cell if it is in one.
+    pub fn room_in_line(&self, at: TextPos) -> [f32; 2] {
+        [self.text_width(at.p).max(36.), 600.]
     }
     /// Puts a drawing (`a:graphic`) in the line. Its pictures, each with its extension and type,
     /// are named in it with `names` and their number.

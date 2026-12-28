@@ -17,8 +17,9 @@ pub type Parts = HashMap<String, Node>;
 /// What is read when it is not a whole document.
 pub(crate) enum Among<'a> {
     None,
-    /// Some paragraphs alone, with the comments that they are inside of.
-    Alone(Spans, ooxml::vml::Types),
+    /// Some paragraphs alone, with the comments that they are inside of, and which one of those of
+    /// the document each of the ones they name is.
+    Alone(Spans, ooxml::vml::Types, HashMap<String, usize>),
     /// A document inside of another one.
     Within(&'a mut Within),
 }
@@ -897,8 +898,8 @@ impl DocReader<'_> {
             if let Some(data) = self.q.linked(&r.target).filter(|b| compatible(b)) {
                 return Drawing::Image { data, clip: [0.; 4], look: Default::default() };
             }
-            self.warn("imagen externa no descargada");
-            return Drawing::Stub(ooxml::word("Imagen externa").into());
+            self.warn(ooxml::outside::warning(&r.target));
+            return Drawing::Stub(ooxml::outside::label(&r.target).into());
         }
         if !self.images.contains_key(&r.target) {
             let b = self.q.shared(&r.target).ok().filter(|b| compatible(b));
@@ -925,7 +926,7 @@ impl DocReader<'_> {
         let f = n.child("blipFill");
         let blip = f.and_then(|f| f.child("blip"));
         let svg = blip.and_then(ooxml::parts::svg_blip);
-        let Some(id) = blip.and_then(|b| b.rel("embed").or(b.rel("link"))).or(svg) else {
+        let Some(id) = blip.and_then(ooxml::outside::named).or(svg) else {
             return Drawing::Stub(ooxml::word("Imagen").into());
         };
         let mut d = self.image(id);
@@ -1193,7 +1194,11 @@ impl DocReader<'_> {
         let ext = a.child("extent")?;
         let (w, h) = (emu(ext, "cx").clamp(0., 4000.), emu(ext, "cy").clamp(0., 4000.));
         let g = a.path(&["graphic", "graphicData"])?;
-        let drawing = if let Some(p) = g.child("pic") {
+        // As LibreOffice does: one in the line of text is seen all the same.
+        let hidden = anchored && matches!(a.child("docPr").and_then(|p| p.attr("hidden")), Some("1" | "true" | "on"));
+        let drawing = if hidden {
+            Drawing::Hidden
+        } else if let Some(p) = g.child("pic") {
             self.pic(p)
         } else if let Some(s) = g.child("wsp") {
             self.shape(s)
@@ -1220,7 +1225,9 @@ impl DocReader<'_> {
                 };
                 (r, x)
             };
-            let aj = if a.child("wrapTopAndBottom").is_some() {
+            let aj = if hidden {
+                Wrap::Nothing
+            } else if a.child("wrapTopAndBottom").is_some() {
                 Wrap::TopAndBottom
             } else if ["wrapSquare", "wrapTight", "wrapThrough"].iter().any(|k| a.child(k).is_some()) {
                 Wrap::Square
@@ -1243,7 +1250,8 @@ impl DocReader<'_> {
         // degrees each program measures it in its own way.
         let counts = anchor.is_none() && !(45. ..135.).contains(&(drawing.turn() % 180.)) && g.child("pic").is_none_or(|p| p.path(&["spPr", "effectLst"]).is_some_and(|e| !e.children.is_empty()));
         let around = a.child("effectExtent").filter(|_| counts).map_or([0.; 4], |e| ["t", "r", "b", "l"].map(|k| emu(e, k).clamp(0., 500.)));
-        let pr = a.child("docPr");
+        // Nobody is told of what is hidden.
+        let pr = a.child("docPr").filter(|_| !hidden);
         let alt = pr.and_then(|p| p.attr("descr").filter(|s| !s.trim().is_empty()).or_else(|| p.attr("title"))).map(alt_text).unwrap_or_default();
         let map = pr.and_then(ooxml::image_map::ImageMap::read).map(Box::new);
         Some(Object { width: w, height: h, anchor, drawing, alt, around, map })
@@ -1720,7 +1728,10 @@ impl DocReader<'_> {
                             let new_items = self.q.relationships(&r);
                             let ant = std::mem::replace(&mut self.rels, new_items);
                             let fields = std::mem::take(&mut self.fields);
+                            // Its lists are its own: the text goes on counting as if they were not there.
+                            let count = self.n.own_count();
                             let b = self.blocks(&h, &[]);
+                            self.n.count_on(count);
                             self.fields = fields;
                             self.rels = ant;
                             b
@@ -1933,11 +1944,11 @@ impl Document {
         Self::read_inside(q, part, n, images, extra, Among::None)
     }
     pub(crate) fn read_inside(q: &mut Package, part: &str, n: &Node, images: &mut Images, extra: &Parts, among: Among) -> Result<Document, Error> {
-        let (mut spans, mut vml_types, mut within) = (None, Default::default(), None);
+        let (mut spans, mut vml_types, mut named, mut within) = (None, Default::default(), None, None);
         let outer = matches!(among, Among::None);
         match among {
             Among::None => {}
-            Among::Alone(s, t) => (spans, vml_types) = (Some(s), t),
+            Among::Alone(s, t, c) => (spans, vml_types, named) = (Some(s), t, Some(c)),
             Among::Within(w) => within = Some(w),
         }
         let body = n.child("body").filter(|_| n.is("document")).ok_or_else(|| Error::Corrupt("no es un documento de Word".into()))?;
@@ -1979,7 +1990,7 @@ impl Document {
             }
         }
         let xml_of = |q: &mut Package, t: &str| de(t).and_then(|p| extra.get(&p).cloned().or_else(|| q.xml(&p).ok()));
-        let (comments, list) = if within.is_some() { Default::default() } else { read_comments(xml_of(q, "comments"), xml_of(q, "commentsExtended")) };
+        let (comments, list) = if let Some(c) = named { (c, vec![]) } else if within.is_some() { Default::default() } else { read_comments(xml_of(q, "comments"), xml_of(q, "commentsExtended")) };
         if q.names().any(|n| n.ends_with("vbaproject.bin")) {
             warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
         }
@@ -2163,7 +2174,7 @@ impl Document {
             editable: aj.as_deref().and_then(crate::edit::protection_of).is_none_or(|p| matches!(p.allows, ooxml::protection::Allows::Tracked | ooxml::protection::Allows::Forms)),
             style: d.sections.iter_mut().find(|s| !s.blocks.is_empty()).and_then(|s| crate::first_paragraph(&mut s.blocks)).map(|p| crate::edit::shown_style(est.as_deref(), &p.prop.style)).unwrap_or_default(),
             // Not again for what is read inside of an open document.
-            styles: if outer { crate::edit::first_styles(est.as_deref(), &mut l.e, 8) } else { vec![] },
+            styles: if outer && !l.q.unseen { crate::edit::first_styles(est.as_deref(), &mut l.e, 8) } else { vec![] },
         };
         d.warnings = l.warnings.into_iter().collect();
         if l.q.cut {
@@ -2287,6 +2298,22 @@ mod tests {
         crate::all_paragraphs(&d, &mut |p| v.extend(p.chunks.iter().filter_map(|t| match &t.content { RunContent::Text(s) => Some((s.clone(), t.prop.comment.as_ref()?.to_string())), _ => None })));
         v.sort_by(|a, b| a.1.cmp(&b.1));
         assert_eq!(v, [("celda", "0"), ("nota", "1"), ("encabezado", "2")].map(|x| (x.0.to_string(), x.1.to_string())));
+    }
+    /// The numbers of a header are not of the text, that goes on with its own in the next section.
+    #[test]
+    fn lists_of_a_header_count_apart() {
+        let item = |n: u32| format!("<w:p><w:pPr><w:numPr><w:ilvl w:val='0'/><w:numId w:val='{n}'/></w:numPr></w:pPr><w:r><w:t>a</w:t></w:r></w:p>");
+        let section = "<w:sectPr><w:headerReference w:type='default' r:id='header'/></w:sectPr>";
+        let body = format!("{}<w:p><w:pPr>{section}</w:pPr></w:p>{}{}{section}", item(1).repeat(2), item(1), item(2).repeat(2));
+        let numbers = "<w:numbering><w:abstractNum w:abstractNumId='0'><w:lvl w:ilvl='0'><w:start w:val='1'/><w:numFmt w:val='decimal'/><w:lvlText w:val='%1.'/></w:lvl></w:abstractNum><w:num w:numId='1'><w:abstractNumId w:val='0'/></w:num><w:num w:numId='2'><w:abstractNumId w:val='0'/><w:lvlOverride w:ilvl='0'><w:startOverride w:val='1'/></w:lvlOverride></w:num></w:numbering>";
+        let d = doc(&body, &[("header", "h.xml", &format!("<w:hdr>{}{}</w:hdr>", item(1).repeat(3), item(2))), ("numbering", "n.xml", numbers)]);
+        let marks = |b: &[Block]| {
+            let mut v = vec![];
+            crate::paragraphs(b, &mut |p| v.extend(p.mark.as_ref().map(|m| m.text.to_string())));
+            v.join(" ")
+        };
+        assert_eq!(d.sections.iter().map(|s| marks(&s.blocks)).collect::<Vec<_>>(), ["1. 2.", "3. 1. 2."]);
+        assert_eq!(marks(d.sections[1].headers[0].as_ref().unwrap()), "1. 2. 3. 1.");
     }
     /// Made on purpose to take long: the time grows with the file, not with its square.
     #[test]

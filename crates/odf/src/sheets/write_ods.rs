@@ -726,7 +726,7 @@ impl Xlsx {
         if let Some(p) = w.child("workbookProtection").filter(|p| matches!(p.attr("lockStructure"), Some("1" | "true"))) {
             let (k, lost) = super::protection::odf_keys(p, true);
             if lost {
-                self.warning("Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.");
+                self.warning("La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.");
             }
             self.structure = Some(format!(" table:structure-protected=\"true\"{k}"));
         }
@@ -1637,7 +1637,7 @@ impl Xlsx {
             let (k, lost) = super::protection::odf_keys(p, false);
             t.push_str(&k);
             if lost {
-                self.warning("Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.");
+                self.warning("La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.");
             }
         }
         if let Some(z) = area {
@@ -3148,18 +3148,20 @@ impl Xlsx {
                 } else if let Some(pic) = a.find("pic") {
                     let blip = pic.find("blip");
                     let svg = blip.and_then(ooxml::parts::svg_blip).and_then(|i| rels.get(i)).filter(|r| !r.external && *self.vectors.entry(r.target.to_ascii_lowercase()).or_insert_with(|| q.part(&r.target).is_ok_and(|b| render::svg::readable(&b))));
-                    let Some(img) = svg.or(blip.and_then(|b| b.rel("embed")).and_then(|i| rels.get(i))) else { continue };
-                    if img.external {
-                        continue;
-                    }
+                    crate::outside::both(blip.and_then(|b| b.rel("embed")), blip.and_then(|b| b.rel("link")));
+                    let Some(img) = svg.or(blip.and_then(ooxml::outside::named).and_then(|i| rels.get(i))) else { continue };
                     if crate::slides::look::loses(pic) {
                         self.warning(super::effects::SAID);
                     }
                     let look = blip.map(ooxml::picture::Look::of).unwrap_or_default();
                     let (images, known_pictures, clearing) = (&mut self.images, &mut self.known_pictures, &mut self.clearing);
-                    let key = img.target.to_ascii_lowercase() + &look.clear.map_or(String::new(), |c| format!("\0{c:02x?}"));
+                    let key = if img.external { format!("\0outside {}", img.target) } else { img.target.to_ascii_lowercase() } + &look.clear.map_or(String::new(), |c| format!("\0{c:02x?}"));
                     let at = *self.written.entry(key).or_insert_with(|| {
-                        let (mut b, mut ext) = (q.part(&img.target).ok()?, img.target.rsplit('.').next().unwrap_or("png").to_ascii_lowercase());
+                        let (mut b, mut ext) = if img.external {
+                            (crate::outside::of_ooxml(&img.target)?.1, "png".into())
+                        } else {
+                            (q.part(&img.target).ok()?, img.target.rsplit('.').next().unwrap_or("png").to_ascii_lowercase())
+                        };
                         // There the transparent colour of a picture can only be gone already.
                         if let Some(p) = look.clear.and_then(|c| clearing.of(&b, c)) {
                             (b, ext) = (p, "png".into());
@@ -3234,8 +3236,9 @@ impl Xlsx {
                 let description = who.and_then(|w| w.attr("descr")).filter(|d| !d.is_empty()).map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
                 let end = end.filter(|_| turn == 0.).map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                 let frame = format!(
-                    "<draw:frame draw:z-index=\"{count}\" draw:style-name=\"{style}\" draw:name=\"{}\"{named}{own}{end} svg:width=\"{}\" svg:height=\"{}\" {}>{content}{description}</draw:frame>",
+                    "<draw:frame draw:z-index=\"{count}\" draw:style-name=\"{style}\" draw:name=\"{}\"{named}{own}{end}{} svg:width=\"{}\" svg:height=\"{}\" {}>{content}{description}</draw:frame>",
                     escaped(&name),
+                    super::shapes::veiled(who),
                     cm(w),
                     cm(h),
                     super::shapes::spot((x, y), (w, h), turn)
@@ -3248,12 +3251,13 @@ impl Xlsx {
                 }
             }
             if let Some(inside) = together.filter(|g| !g.is_empty()) {
-                let who = |k: &str| a.child("grpSp").and_then(|g| g.child("nvGrpSpPr")?.child("cNvPr")?.attr(k)).filter(|v| !v.is_empty());
+                let names = a.child("grpSp").and_then(|g| g.child("nvGrpSpPr")?.child("cNvPr"));
+                let who = |k: &str| names.and_then(|n| n.attr(k)).filter(|v| !v.is_empty());
                 let name = who("name").unwrap_or("");
                 let description = who("descr").map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
                 let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
-                let g = format!("<draw:g draw:z-index=\"{}\" draw:name=\"{}\"{end}>{description}{inside}</draw:g>", self.placed + self.charts.len() + self.shapes, escaped(name));
-                let g = leading(a.child("grpSp").and_then(|g| g.child("nvGrpSpPr")?.child("cNvPr")), rels, g);
+                let g = format!("<draw:g draw:z-index=\"{}\" draw:name=\"{}\"{end}{}>{description}{inside}</draw:g>", self.placed + self.charts.len() + self.shapes, escaped(name), super::shapes::veiled(names));
+                let g = leading(names, rels, g);
                 match cell {
                     Some(c) => put(frames, c, &g),
                     None => o.push_str(&g),
@@ -3337,7 +3341,7 @@ impl Xlsx {
         self.changes = c;
     }
     fn write(mut self) -> ConvResult {
-        const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:tableooo=\"http://openoffice.org/2009/table\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:css3t=\"http://www.w3.org/TR/css3-text/\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\"";
+        const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:tableooo=\"http://openoffice.org/2009/table\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:css3t=\"http://www.w3.org/TR/css3-text/\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:drawooo=\"http://openoffice.org/2010/draw\"";
         const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         self.write_changes();
         let cells = self.cell_styles_xml();

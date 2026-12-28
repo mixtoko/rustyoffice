@@ -11,35 +11,41 @@
 
 <p align="center">
   <a href="https://github.com/mixtoko/rustyoffice/actions/workflows/ci.yml?query=branch%3Adevelop"><img src="https://github.com/mixtoko/rustyoffice/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI (develop)"></a>
-  <a href="https://github.com/mixtoko/rustyoffice/releases"><img src="https://img.shields.io/github/v/release/mixtoko/rustyoffice?include_prereleases&label=release" alt="Latest release, including pre-releases"></a>
+  <a href="https://github.com/mixtoko/rustyoffice/releases"><img src="docs/images/release.svg" alt="Latest release, including pre-releases"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-blue" alt="License: MPL-2.0"></a>
   <a href="https://ko-fi.com/mixtoko"><img src="https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white" alt="Support on Ko-fi"></a>
 </p>
 
 <p align="center">
-  <a href="#download">Download</a> · <a href="#features">Features</a> · <a href="#languages">Languages</a> · <a href="#why-rustyoffice">Benchmarks</a> · <a href="#build-from-source">Build</a> · <a href="README.es.md">Leer en español</a>
+  <a href="#download">Download</a> · <a href="#features">Features</a> · <a href="#languages">Languages</a> · <a href="#why-rustyoffice">Benchmarks</a> · <a href="docs/guide.md">Guide</a> · <a href="#build-from-source">Build</a> · <a href="README.es.md">Leer en español</a>
 </p>
 
 ![RustyWriter, RustyCalc, RustyImpress and RustyDraw](docs/images/hero.png)
 
-> **Status: alpha.** v0.13.0-alpha is the latest release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
+> **Status: beta.** v0.14.0-beta is the latest release. RustyOffice handles everyday documents, and what was planned for 1.0.0 is in: from here on, the work is on faults. Keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
+
+## In a minute
+- **What it is:** a text processor, a spreadsheet, presentations and drawings in one small program that opens at once. Free software, for Windows, macOS and Linux, without an account and without sending your documents anywhere.
+- **Who it is for:** anyone who opens, writes and prints letters, reports, accounts and slides, also those that come in `.docx`, `.xlsx`, `.pptx` or OpenDocument, and wants it fast or has an old computer.
+- **Who it is not for yet:** those who depend on macros, databases or writing several people at once in the cloud, and those who cannot keep a copy of what matters: it is a beta. [What does not work](#status-and-roadmap).
+- **To start:** get [the package for your system](#download), press F1 for the [guide](docs/guide.md), and if you come from another suite, see [where everything is](docs/coming-from-office.md).
 
 ## The suite
-| App | For | Opens and saves |
-|---|---|---|
-| **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx`, `.txt`, `.md`, `.html` |
-| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.xlsb`, `.csv`, `.tsv`, `.tab` |
-| **RustyImpress** | presentations | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
-| **RustyDraw** | drawings and diagrams | `.odg` (also opens `.otg`, `.fodg` and `.pdf`) |
-| **RustyOffice** | launcher | new document, open, recent files |
+| App | For | Opens and saves | Also opens |
+|---|---|---|---|
+| **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx`, `.dotm`, `.odt`, `.ott`, `.rtf`, `.txt`, `.md`, `.html` | `.doc`, `.dot`, `.fodt`, `.odm` |
+| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.xltm`, `.ods`, `.ots`, `.csv`, `.tsv`, `.tab` | `.xls`, `.xlt`, `.xlsb`, `.fods` |
+| **RustyImpress** | presentations | `.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.potx`, `.potm`, `.odp`, `.otp` | `.ppt`, `.pps`, `.pot`, `.fodp` |
+| **RustyDraw** | drawings and diagrams | `.odg`, `.otg` | `.fodg`, `.pdf` |
+| **RustyOffice** | launcher | new document, open, recent files | |
 
-Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed. Shapes, charts and pivot tables cross between both families, and old `.xls` files bring their pictures, shapes, charts, conditional formatting and validation.
+What is only opened can be edited too: saving it offers the modern format instead of overwriting it. Before writing over an `.rtf`, RustyWriter says what would be lost. OpenDocument and the old Office formats go through an in-memory translation; a file that cannot be translated can be seen with LibreOffice, if it is installed. Shapes, charts and pivot tables cross between both families, and old `.xls` files bring their pictures, shapes, charts, conditional formatting and validation.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="The RustyOffice launcher with recent files"></p>
 
 ## Why RustyOffice
 - **Fast.** A document is on screen in tens of milliseconds, and a 100,000-row spreadsheet in about 0.3 seconds. Only what is visible gets drawn, and nothing runs while you are not doing anything.
-- **Light.** One 48 MB program for the whole suite, a 24 MB download, and tens of megabytes of memory with a document open.
+- **Light.** One 50 MB program for the whole suite, a 25 MB download, and tens of megabytes of memory with a document open.
 - **Safe saving.** Edits are applied to the original file: parts RustyOffice does not understand are copied byte for byte, the new file is read back to check it before it replaces the old one, and the swap is atomic. If another program changed the file in the meantime, RustyOffice asks first.
 - **Your files, as they are.** Word, Excel and PowerPoint formats are the native ones, not an import.
 
@@ -60,10 +66,10 @@ Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.
 | 50 slides with photos (pptx) | **RustyOffice** | **0.01 s** | **0.07 s** | **48 MB** | 0 |
 | | LibreOffice | 1.27 s | 1.47 s | 555 MB | 1 |
 
-| Size | RustyOffice 0.13.0-alpha | LibreOffice 26.8.3 (Arch package) |
+| Size | RustyOffice 0.14.0-beta | LibreOffice 26.8.3 (Arch package) |
 |---|---:|---:|
-| Download | 23.0 MiB (`.tar.gz`) | 148.6 MiB |
-| Installed | 46.2 MiB | 424.5 MiB, plus the system libraries it needs |
+| Download | 23.7 MiB (`.tar.gz`) | 148.6 MiB |
+| Installed | 47.7 MiB | 424.5 MiB, plus the system libraries it needs |
 
 <details>
 <summary>How this was measured</summary>
@@ -145,6 +151,7 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - A **menu bar** in the order of LibreOffice, several windows, and shortcuts you can change.
 - **Recovery copies**, autosave, templates, and find and replace with formats and regular expressions.
 - **Right-to-left text**, Fontwork, SVG, EPUB and RTF export, QR codes.
+- **AI agents**, if you want: a built-in MCP server lets the one you already use read and change the documents of the folders you choose. [How to connect it](docs/mcp.md).
 - **Screen readers**, keyboard access and high contrast themes.
 - **[Twelve interface languages](#languages)**: English, Spanish, French, German, Italian, Portuguese (Portugal and Brazil), Dutch, Polish, Catalan, Galician and Basque.
 
@@ -152,7 +159,7 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 
 **How do I…?** Press F1 in any app, or [read the guide here](docs/guide.md).
 
-**Coming from Microsoft Office or LibreOffice.** The commands are in menus and toolbars, or in a ribbon with tabs laid out as people who come from Microsoft Office know them: *View > Interface*. The keyboard shortcuts of Microsoft Office are one choice away in *Tools > Preferences*. And *Help > Find a Command* (Shift+Esc) understands the names that those programs use: type "Freeze Panes" or "Merge and Center" and it takes you there, in any of the twelve languages.
+**Coming from Microsoft Office or LibreOffice.** The commands are in menus and toolbars, or in a ribbon with tabs laid out as people who come from Microsoft Office know them: *View > Interface*. The keyboard shortcuts of Microsoft Office are one choice away in *Tools > Preferences*. And *Help > Find a Command* (Shift+Esc) understands the names that those programs use: type "Freeze Panes" or "Merge and Center" and it takes you there, in any of the twelve languages. **[Where everything is, and what there is not](docs/coming-from-office.md)**.
 
 ![RustyWriter with the ribbon in place of the menus](docs/images/writer-ribbon.png)
 
@@ -237,13 +244,28 @@ cd rustyoffice
 On Windows and macOS, `cargo build --release -p rustyoffice` builds `target/release/rustyoffice`; the packages are made by `tools/packaging/` (see `.github/workflows/release.yml`).
 
 ## Status and roadmap
-RustyOffice is an alpha: it handles everyday documents, but expect rough edges. Things that do not work yet:
-- Macros are kept when saving (except those of `.xlsb` and the old binary formats), but never run. The "password to modify" of old `.ppt` files is not read.
-- Digital signatures: revocation is not checked (no OCSP or CRL: nothing goes to the network), signatures carry no timestamp (XAdES-T, PAdES-T), signatures added to a PDF are invisible (no signature box on the page), macro signatures are not read, and password-protected documents cannot be signed yet. Signatures with SHA-1 or RSA keys under 2048 bits are shown as valid with a weak algorithm, and certificates not meant for signing documents (such as those of web servers) as not valid. On Windows, certificates are shown as not verified, since the system's roots are not read.
+RustyOffice is a beta: it handles everyday documents, but expect rough edges. What it does not do, with what affects most people first:
+
+**Before relying on it**
+- It has not been tested with Microsoft Office itself: what it writes is checked with LibreOffice. Keep a copy of what matters.
 - OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
-- Windows and macOS builds are new and less tested than Linux.
-- Tagged PDFs only claim PDF/UA when every picture has alternative text, and have not been checked with a PDF/UA validator; slides are tagged as paragraphs in drawing order. PDF forms are left out of PDF/A files (their fonts are not embedded) and dates are plain text fields. EPUB books have no embedded fonts, equations as MathML or charts (only their alternative text).
-- PDF import draws the text with the fonts embedded in the PDF, which usually carry only the letters the document uses: other letters typed into it are drawn with the installed font of that name, or a similar one. Type 3 fonts that say which letters they draw, and those of right-to-left and Indic scripts, are replaced by installed ones. Mesh and function shadings, and patterns repeated hundreds of times, become plain colours; and soft masks of whole groups are ignored.
+- Windows and macOS builds are new and less tested than Linux, and are not signed by a publisher known to the system, so that it warns when installing them.
+
+**What there is not**
+- Macros never run. They are kept when saving in the same family of formats, except those of `.xlsb` and the old binary formats.
+- No databases, no connections to them, and no writing several people at once.
+- In RustyCalc, no chart sheets, no picture behind the cells and no calculated items in pivot tables (calculated fields, yes). Charts on maps and 3D models are not made.
+- [What to do in each case](docs/coming-from-office.md#what-there-is-not).
+
+**PDF and e-books**
+- Opening a PDF draws the text with the fonts embedded in it, which usually carry only the letters the document uses: other letters typed into it are drawn with the installed font of that name, or a similar one. Type 3 fonts that say which letters they draw, and those of right-to-left and Indic scripts, are replaced by installed ones. Mesh and function shadings, and patterns repeated hundreds of times, become plain colours; and soft masks of whole groups are ignored.
+- Tagged PDFs only claim PDF/UA when every picture has alternative text, and have not been checked with a PDF/UA validator; slides are tagged as paragraphs in drawing order. In PDF forms, a date with the month in words, in a language other than English, is a plain text field.
+- EPUB books have no charts, only their alternative text.
+
+**Digital signatures**
+- Revocation is not checked (no OCSP or CRL: nothing goes to the network), signatures carry no timestamp (XAdES-T, PAdES-T), and macro signatures are not read.
+- On Windows, certificates are shown as not verified, since the system's roots are not read.
+- Signatures with SHA-1 or RSA keys under 2048 bits are shown as valid with a weak algorithm, and certificates not meant for signing documents (such as those of web servers) as not valid.
 
 ## Contributing
 Contributions are welcome in English or Spanish: see [CONTRIBUTING.md](CONTRIBUTING.md). Development follows git flow: **pull requests go to `develop`**. Code and comments are in English; interface strings are written in Spanish and translated in `crates/app/i18n/<lang>.tsv` (`tools/i18n_extract.py` lists what each language lacks).

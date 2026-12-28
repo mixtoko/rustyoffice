@@ -29,7 +29,11 @@ impl App {
         self.autocorrect_cell("\n");
         let version = |app: &mut App| app.tabs.get(app.current).and_then(|p| p.editor.as_ref()).map(|e| e.version());
         let before = version(self);
-        if !self.confirm_cell(0, 0) {
+        // The cells below are filled too: there is no list to go on with.
+        self.calc.filling = true;
+        let went = self.confirm_cell(0, 0);
+        self.calc.filling = false;
+        if !went {
             return true;
         }
         // Empty ones are written too.

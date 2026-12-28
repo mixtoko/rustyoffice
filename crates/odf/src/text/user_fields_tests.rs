@@ -231,7 +231,7 @@ fn docx(body: &str, vars: &str) -> Vec<u8> {
 fn hostile_user_fields_of_word() {
     // Fifty thousand names are declared at once.
     let many: String = (0..50_000).map(|i| format!("<w:fldSimple w:instr=\"DOCVARIABLE Nombre{i}\"><w:r><w:t>{i}</w:t></w:r></w:fldSimple>")).collect();
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     let b = from_docx(&docx(&format!("<w:p>{many}</w:p>"), "")).unwrap().bytes;
     assert_eq!(part(&b, "content.xml").matches("<text:user-field-decl ").count(), 50_000);
     assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());

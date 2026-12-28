@@ -92,6 +92,12 @@ impl Editor {
         self.shift_cells(l, i, r, axis, false)
     }
     fn shift_cells(&mut self, l: &mut Workbook, i: usize, r: Range, axis: Axis2, insert: bool) -> R<()> {
+        if !insert || axis != Axis2::Rows {
+            return self.shift_only_cells(l, i, r, axis, insert);
+        }
+        self.with_table_charts(l, i, |s, l| s.shift_only_cells(l, i, r, axis, insert))
+    }
+    fn shift_only_cells(&mut self, l: &mut Workbook, i: usize, r: Range, axis: Axis2, insert: bool) -> R<()> {
         let rows = axis == Axis2::Rows;
         let (en, end, band, max) = if rows { (r.f0, r.f1, (r.c0, r.c1), MAX_ROWS) } else { (r.c0, r.c1, (r.f0, r.f1), MAX_COLS) };
         let k = end - en + 1;
@@ -599,6 +605,33 @@ impl Editor {
             Ok(())
         })
     }
+    /// The width, in pixels, of the columns of a sheet that have none of their own.
+    pub fn usual_width(&mut self, l: &mut Workbook, i: usize, px: f32) -> R<()> {
+        let h = l.sheets.get(i).ok_or("No existe esa hoja")?;
+        crate::protection::allowed(h, crate::protection::Permission::FormatColumns)?;
+        if !(1. ..=1790.).contains(&px) {
+            return Err("El ancho tiene que estar entre 1 y 1790 píxeles".into());
+        }
+        let csv = self.is_csv();
+        let apply = |s: &mut Editor, l: &mut Workbook| {
+            let h = Arc::make_mut(&mut l.sheets[i]);
+            let was = h.width.default as f32;
+            // Those that say the usual one, as LibreOffice does in all of them, or only have a style, change too.
+            let own = h.width.list().filter(|x| (x.2 - was).abs() >= 1. || h.holds_width(x.0)).collect();
+            h.width = crate::Axis::new(px as f64, own);
+            if !csv {
+                s.k[i].default_width = true;
+            }
+        };
+        if csv {
+            apply(self, l);
+            return Ok(());
+        }
+        self.whole(l, (i, Range::single(0, 0)), |s, l| {
+            apply(s, l);
+            Ok(())
+        })
+    }
     /// Widths that follow from the last change: undone with it, without a step of their own.
     pub fn grow_widths(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> R<()> {
         let v: Vec<(u32, u32, f32)> = v.iter().map(|(a, b, w)| (*a, *b, w.clamp(0., 1790.))).collect();
@@ -862,6 +895,33 @@ mod tests {
     }
     fn show(l: &Workbook, a: &str) -> String {
         l.visible(&l.sheets[0], r(a).f0, r(a).c0)
+    }
+    /// Also in a sheet that has columns with a style and no width of their own.
+    #[test]
+    fn the_width_of_the_columns_that_say_nothing() {
+        let cols = "<cols><col min=\"2\" max=\"3\" width=\"20\" customWidth=\"1\"/><col min=\"5\" max=\"5\" width=\"9.140625\" style=\"0\"/></cols>";
+        for before in ["", cols] {
+            let (mut l, mut e) = workbook(&[("A1", "x")], "");
+            if !before.is_empty() {
+                let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+                let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+                q.set("xl/worksheets/sheet1.xml", s.replace("<sheetData>", &format!("{before}<sheetData>")).into_bytes());
+                l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+                e = Editor::from_package(q).unwrap();
+            }
+            let widths = |l: &Workbook| [0, 1, 4, 9].map(|c| l.sheets[0].width.size(c).round());
+            let was = widths(&l);
+            assert!(e.usual_width(&mut l, 0, 0.).is_err());
+            e.usual_width(&mut l, 0, 100.).unwrap();
+            let own = if before.is_empty() { 100. } else { was[1] };
+            assert_eq!(widths(&l), [100., own, 100., 100.]);
+            let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            assert_eq!(widths(&Workbook::from_package(&mut q, &mut |_| {}).unwrap()), [100., own, 100., 100.], "{before}");
+            e.undo(&mut l, false).unwrap();
+            assert_eq!(widths(&l), was);
+            let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            assert_eq!(widths(&Workbook::from_package(&mut q, &mut |_| {}).unwrap()), was);
+        }
     }
     fn formula(l: &Workbook, a: &str) -> String {
         l.sheets[0].formula(r(a).f0, r(a).c0).unwrap_or_default()

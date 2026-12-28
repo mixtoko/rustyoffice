@@ -52,7 +52,13 @@ impl WordView {
     }
     /// Over the page of a row, in logical pixels.
     pub(super) fn gaps(&self, row: usize) -> f64 {
-        if self.laid_as_web() { TOP as f64 } else { FIGURE_SPACE as f64 * (row + 1) as f64 }
+        if self.laid_as_web() {
+            TOP as f64
+        } else if self.blank.is_hidden() {
+            blank::gaps(row)
+        } else {
+            FIGURE_SPACE as f64 * (row + 1) as f64
+        }
     }
     /// Before painting in `width` logical pixels: the pages are made again if they are not as chosen.
     pub fn as_on_screen(&mut self, f: &mut Fonts, width: f32) {

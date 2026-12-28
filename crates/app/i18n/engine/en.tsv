@@ -200,7 +200,6 @@ no es un documento de Word	not a Word document
 contenido demasiado anidado, no visible	content nested too deep, not shown
 contenido incrustado no visible	embedded content not shown
 campo sin cerrar: puede faltar o sobrar texto	unclosed field: text may be missing or extra
-imagen externa no descargada	external picture not downloaded
 objeto incrustado no visible	embedded object not shown
 forma antigua no visible	old shape not shown
 control de cambios mostrado como aceptado	tracked changes shown as accepted
@@ -260,8 +259,8 @@ no es un libro de Excel	not an Excel workbook
 el libro no tiene hojas	the workbook has no sheets
 No se pudo crear el ODS: {}	The ODS could not be created: {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Some formulas cannot be saved in ODS ({}): their value is saved.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	An Excel protection password cannot be saved in ODS: the workbook structure stays protected without a password.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	An Excel protection password cannot be saved in ODS: the sheet stays protected without a password.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	The password with which Excel protects the workbook structure is only asked for by RustyOffice: in other programs it is still protected, but it can be unprotected without it.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	The password of a sheet protected in Excel is only asked for by RustyOffice: in other programs the sheet is still protected, but it can be unprotected without it.
 Algún nombre definido no se pudo traducir.	Some defined name could not be converted.
 Las hojas de gráfico y de macros no se guardan en ODS.	Chart and macro sheets are not saved in ODS.
 Las tablas de Excel se guardan como rangos normales.	Excel tables are saved as plain ranges.
@@ -289,7 +288,6 @@ algunas animaciones se cambian por la más parecida	some animations are replaced
 hay demasiadas formas en una diapositiva	there are too many shapes on a slide
 los objetos 3D no se convierten	3D objects are not converted
 los controles no se convierten	controls are not converted
-las imágenes enlazadas fuera del archivo no se convierten	pictures linked outside the file are not converted
 los objetos y vídeos sin imagen de muestra no se convierten	objects and videos without a preview picture are not converted
 El archivo no es una presentación de PowerPoint.	The file is not a PowerPoint presentation.
 alguna diapositiva está dañada y sale vacía	some slide is damaged and comes out empty
@@ -873,6 +871,7 @@ la tabla de referencias cruzadas está rota	the cross-reference table is broken
 no hay tabla de referencias cruzadas	there is no cross-reference table
 un PDF cifrado no se puede firmar todavía	an encrypted PDF cannot be signed yet
 firmarlo cambiaría lo que cubren las firmas anteriores	signing it would change what the earlier signatures cover
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	the box, with those of the other signatures, would cover more than a quarter of a page that is already signed: make it smaller, put it on another page or sign without it
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	It is the header of a table: type a column name
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	A table name starts with a letter or “_” and only has letters, numbers, “_” and dots
@@ -998,7 +997,7 @@ ese título no puede cambiar más de nivel	that heading cannot change level any 
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	merged cells, validation rules and conditional formats are not saved
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	this file was written by an earlier version and other programs do not open it: save it to repair it
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	this file was written by an earlier version and other programs may not open it: save it to repair it
-los gráficos y las tablas de un grupo girado se quedan derechos	the charts and tables of a rotated group stay upright
+otros programas verán derechas las tablas giradas	other programs will show the turned tables upright
 los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	Fontwork texts keep a single colour, and lose the background and the border of their box
 el gráfico copiado no se entiende	the copied chart cannot be read
 algunas anotaciones del PDF no se entienden y no se muestran	some annotations of the PDF are not understood and are not shown
@@ -1384,7 +1383,7 @@ Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Too 
 Esa celda ya tiene un comentario	That cell already has a comment
 Escribe algo en el comentario	Write something in the comment
 Ese comentario ya tiene demasiadas respuestas	That comment already has too many replies
-las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	replies to comments are saved as separate comments, one after another
+otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro	other programs will show the replies to comments as separate comments, one after another
 ese comentario no se puede resolver	that comment cannot be resolved
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	that comment goes with an object or a text of the slide: it cannot be moved
 alguna imagen recortada que rellena una forma se ve entera	a cropped picture that fills a shape is seen whole
@@ -1449,3 +1448,26 @@ los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vu
 Zoom de resumen	Summary Zoom
 Zoom de sección	Section Zoom
 Dentro del archivo había otros que este programa no conoce, y no se han conservado.	Inside the file there were others that this program does not know, and they have not been kept.
+esas notas tienen algo que no se puede llevar	those notes have something that cannot be carried over
+no hay notas al final	there are no endnotes
+no hay notas al pie	there are no footnotes
+Elige una celda de los datos, debajo de su título	Choose a cell of the data, below its title
+los permisos del PDF no dejan firmarlo	the permissions of the PDF do not allow signing it
+Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	The links of the charts to their workbook are kept, but other programs do not see them: only the chart with the data it has.
+Selecciona las líneas que quieres unir	Select the lines to join
+Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Hidden pictures and text boxes are saved as hidden in ODT, but LibreOffice shows them.
+no hay nada dibujado	nothing is drawn
+El ancho tiene que estar entre 1 y 1790 píxeles	The width must be between 1 and 1790 pixels
+Ese campo no filtra la tabla dinámica	That field does not filter the pivot table
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Objects linked to another file are left as their picture: saving loses which file they point to.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument does not keep the address of pictures that are also inside the document.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Background pictures of paragraphs, tables and boxes are not shown, and are lost when saving.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	The linked picture of a header or footer is lost when saving.
+el campo de firma es de solo lectura	the signature field is read-only
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	the signature field requires certifying the document, which RustyOffice cannot do
+el campo de firma exige otro motivo	the signature field requires another reason
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	the signature field requires a timestamp, which RustyOffice cannot add
+el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	the signature field requires a kind of signature that RustyOffice cannot make
+el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	the signature field only allows certain certificates, and it cannot be told that this is one of them
+el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	the signature field has several boxes, and RustyOffice cannot sign it
+ese campo de firma ya no está o ya está firmado	that signature field is no longer there or is already signed

@@ -227,6 +227,17 @@ impl Draft {
     /// What is to be saved, or what is wrong with it.
     fn check(&mut self, d: &mut Dialog) -> Result<Changes, String> {
         self.take(d);
+        // Dates are written as their field says, as the scripts of the form would do.
+        for (f, v) in self.form.fields.iter().zip(&mut self.values).filter(|(f, v)| f.value != **v) {
+            if let (Some(p), Value::Text(s)) = (&f.date, v) {
+                *s = forms::dated(p, s).unwrap_or_else(|| std::mem::take(s));
+            }
+        }
+        for (k, s) in self.texts() {
+            if d.text(k) != s {
+                d.set(k, &s);
+            }
+        }
         let changes = self.changes();
         if changes.is_empty() {
             return Err("No hay nada que guardar: los campos están como en el PDF".into());
@@ -245,10 +256,14 @@ impl Draft {
     fn changes(&self) -> Changes {
         self.form.fields.iter().zip(&self.values).filter(|(f, v)| f.value != **v).map(|(f, v)| (f.id, v.clone())).collect()
     }
-    /// The first field with a text that is too long, and why.
+    /// The first field with a text that is too long or is not a date, and why.
     fn wrong(&self) -> Option<(usize, String)> {
         self.form.fields.iter().zip(&self.values).enumerate().find_map(|(i, (f, v))| match (&f.kind, v) {
             (Kind::Text { most: Some(m), .. }, Value::Text(s)) if *v != f.value && s.chars().count() > *m => Some((i, trf!("«{}» admite {} caracteres como mucho", f.label, m))),
+            (_, Value::Text(s)) if *v != f.value && !s.trim().is_empty() => {
+                let p = f.date.as_deref().filter(|p| forms::dated(p, s).is_none())?;
+                Some((i, trf!("«{}» es una fecha: escríbela como {}", f.label, forms::dated(p, "2026-12-31")?)))
+            }
             _ => None,
         })
     }
