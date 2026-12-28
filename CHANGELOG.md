@@ -19,6 +19,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter, RustyImpress and RustyDraw: *Linked Charts* is in the ribbon tab of a chart. In a narrow window it was only in a menu inside another.
 - RustyCalc: inserting rows through an array whose first cell shows an error no longer says that the file is damaged and does nothing.
 - RustyCalc: a workbook is saved after inserting or removing rows that an array with an error goes through, when another formula reads that array; before it could be refused, or the file kept the result there was before.
+- RustyCalc: inserting rows or columns computes again what looks for a place in a whole column or row, `=MATCH(3,A:A,0)` or `=INDEX(A:A,3)`: it kept the result there was before. So did `SUMIF` with one cell to sum from and `FORMULATEXT`.
+- RustyCalc: the formulas that read a table, `=SUM(Sales[amount])`, are computed again when the table is given another size, and those of other sheets when its sheet is deleted.
+- RustyCalc: `SHEET` and `SHEETS` are computed again when sheets are added, copied, moved or deleted.
 - RustyWriter: a drop cap in a heading numbered by its style no longer takes a number for itself, which moved those of all the headings after it.
 - RustyWriter: the pictures behind paragraphs, tables and cells of an ODT are no longer lost when it is saved. They are still not shown.
 - RustyImpress and RustyDraw: a change to the letters of a shape made right after another change, before the window was painted, no longer leaves the slide as it was seen before that one.

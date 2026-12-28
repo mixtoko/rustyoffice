@@ -802,8 +802,28 @@ impl Editor {
             if t.totals {
                 s.switch_totals(l, i, k, true)?;
             }
+            s.recompute_readers(l, &t.name);
             Ok(())
         })
+    }
+    /// The formulas that name a table, which has other cells now.
+    fn recompute_readers(&mut self, l: &mut Workbook, table: &str) {
+        let table: crate::structure::Names = [table.to_lowercase()].into();
+        let names = crate::structure::names_that(l, &|t| crate::structure::uses(t, &table));
+        let reads = |t: &str| crate::structure::uses(t, &table) || crate::structure::uses(t, &names);
+        let mut what: Vec<Pos> = vec![];
+        for (j, h) in l.sheets.iter().enumerate() {
+            what.extend(h.formulas.iter().filter(|x| h.formula(x.0, x.1 as u32).is_some_and(|t| reads(&t))).map(|x| (j, x.0, x.1 as u32)));
+        }
+        if what.is_empty() {
+            return;
+        }
+        let g = self.take_graph(l);
+        what.extend(g.affected(l, &what));
+        what.light_sort();
+        what.dedup();
+        self.graph = Some(g);
+        self.recompute(l, &what, &mut vec![]);
     }
 
     /// Turns the table into normal cells: its look stays as cell formats and its formulas get
