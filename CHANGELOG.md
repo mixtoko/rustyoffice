@@ -18,6 +18,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: when saving a CSV to which sheets have been added, it is said which one is saved.
 - RustyWriter, RustyImpress and RustyDraw: *Linked Charts* is in the ribbon tab of a chart. In a narrow window it was only in a menu inside another.
 - RustyWriter: a drop cap in a heading numbered by its style no longer takes a number for itself, which moved those of all the headings after it.
+- RustyWriter: the pictures behind paragraphs, tables and cells of an ODT are no longer lost when it is saved. They are still not shown.
 - RustyWriter: a search with the cursor in a header or a footer begins there, and not in the text of the page.
 
 ## [0.14.0-beta] - 2026-12-28

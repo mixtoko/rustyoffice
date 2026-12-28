@@ -78,6 +78,7 @@ pub static LETTERS: &[Row] = &[
 pub const NO_BREAKS: u8 = 24;
 
 pub static PARAGRAPH: &[Row] = &[
+    (super::behind::ATTR, BEHIND, ""),
     ("fo:text-align", 1, ""),
     ("fo:text-align-last", 1, "start"),
     ("style:justify-single-word", 1, "false"),
@@ -121,6 +122,8 @@ pub static PARAGRAPH: &[Row] = &[
     ("loext:hyphenation-keep-line", 19, "false"),
 ];
 pub const BOX: u8 = 17;
+/// The picture behind it.
+pub const BEHIND: u8 = 40;
 /// In the default style they are options of the whole document (`HyphenSettings`).
 pub const LADDER: u8 = 18;
 
@@ -211,6 +214,7 @@ pub static FRAME: &[Row] = &[
 ];
 /// Of `style:table-properties`.
 pub static TABLE: &[Row] = &[
+    (super::behind::ATTR, BEHIND, ""),
     ("table:align", 1, ""),
     ("style:width", 1, ""),
     ("style:rel-width", 1, ""),
@@ -224,6 +228,7 @@ pub static TABLE: &[Row] = &[
 pub static TABLE_NAME: &[Row] = &[("table:name", 1, ""), ("table:template-name", 2, ""), ("table:protected", 3, "false")];
 /// Of `style:table-cell-properties`.
 pub static CELL: &[Row] = &[
+    (super::behind::ATTR, BEHIND, ""),
     ("fo:border-top", 1, ""),
     ("fo:border-bottom", 1, ""),
     ("fo:border-left", 1, ""),

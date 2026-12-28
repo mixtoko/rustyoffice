@@ -212,6 +212,11 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     for (k, v) in [&mut l.notes, &mut l.endnotes].into_iter().enumerate() {
         l.doc.note_numbers[k].signs = super::references::docx_note_signs(v.values_mut());
     }
+    for r in l.rels.values().filter(|r| !r.external).map(|r| r.target.clone()).collect::<Vec<_>>() {
+        if let Some(m) = super::behind::is(&r).and_then(|_| l.medium_at(r.clone())) {
+            l.doc.behind.push((super::behind::is(&r).unwrap_or_default().to_string(), m));
+        }
+    }
     let mut blocks = vec![];
     let mut headers: [Option<String>; 6] = Default::default();
     for c in body.elems() {

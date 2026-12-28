@@ -709,7 +709,7 @@ impl OdtWriter<'_> {
         });
         ids.get(&(format!("{kind:?}"), super::odt_read::decode(name))).and_then(|id| self.names.get(id))
     }
-    fn para_props(&self, p: &PropP, page_num: Option<u32>) -> (String, String) {
+    fn para_props(&mut self, p: &PropP, page_num: Option<u32>) -> (String, String) {
         let mut a = paragraph_attrs(p, page_num, self.d.no_shrink);
         // The style under it may say something else of its last line.
         if matches!(p.align, Some(Align::Just | Align::JustThai)) && *self.last_lines.get_or_init(|| self.d.styles.iter().any(|s| matches!(s.pp.align, Some(Align::JustAll | Align::JustCenter)))) {
@@ -718,10 +718,15 @@ impl OdtWriter<'_> {
         p.kept.put(super::kept::PARAGRAPH, &mut a);
         a.push_str(&p.word.attr());
         let c = paragraph_children(p);
-        let c = self.with_names(c, CAP_STYLE, StyleKind::Character);
+        let c = self.with_names(c, CAP_STYLE, StyleKind::Character) + &self.behind(&mut a, Some(p.background.as_deref()));
         (a, c)
     }
 
+    /// The element of the picture behind something, that is among its attributes.
+    fn behind(&mut self, attrs: &mut String, color: Option<Option<&str>>) -> String {
+        let Some((m, look)) = super::behind::take(self.d, attrs, color) else { return String::new() };
+        self.media_path(m).map(|p| format!("<style:background-image xlink:href=\"{}\"{look}/>", xml_escape(&p))).unwrap_or_default()
+    }
     /// The gradient behind a paragraph, which LibreOffice has beside its other properties.
     fn shade(&mut self, p: &PropP) -> String {
         match (&p.gradient, &p.background) {
@@ -2113,6 +2118,7 @@ impl OdtWriter<'_> {
         self.next_table += 1;
         let mut props = table_attrs(t);
         t.kept.put(super::kept::TABLE, &mut props);
+        let behind = self.behind(&mut props, None);
         props.push_str(&t.word.attr());
         if let Some((last, others)) = t.rows.split_last() {
             let stays = |f: &Row| !f.cells.is_empty() && f.cells.iter().all(|c| matches!(c.blocks.first(), Some(Block::P(p)) if p.pp.keep_next == Some(true)));
@@ -2134,7 +2140,7 @@ impl OdtWriter<'_> {
             let _ = write!(props, " style:page-number=\"{num}\"");
         }
         let mp = master_page.map(|m| format!(" style:master-page-name=\"{}\"", xml_escape(&m.0))).unwrap_or_default();
-        let st = self.pool().set("table", "Tabla", None, &mp, &format!("<style:table-properties{props}/>"));
+        let st = self.pool().set("table", "Tabla", None, &mp, &format!("<style:table-properties{props}>{behind}</style:table-properties>"));
         let mut called = String::new();
         t.name.put(super::kept::TABLE_NAME, &mut called);
         let own = super::kept::take(&mut called, "table:name").filter(|x| self.tables.insert(x.clone()));
@@ -2227,13 +2233,14 @@ impl OdtWriter<'_> {
                     let _ = write!(cp, " style:vertical-align=\"{v}\"");
                 }
                 c.kept.put(super::kept::CELL, &mut cp);
+                let behind = self.behind(&mut cp, None);
                 cp.push_str(&c.word.attr());
                 let mut own = cell_text(c);
                 c.value.put(super::kept::VALUE, &mut own);
                 super::kept::take(&mut own, "ro:text");
                 let own_format = super::kept::take(&mut own, "ro:format").and_then(|f| self.pool().number(&ooxml::xml::unescape(f.as_bytes())));
                 let format = cell_formula(&c.blocks).and_then(|(f, ..)| number_picture(&f)).and_then(|code| self.pool().number(&code)).or(own_format).map(|n| format!(" style:data-style-name=\"{n}\"")).unwrap_or_default();
-                let st = self.pool().set("table-cell", "TCel", None, &format, &format!("<style:table-cell-properties{cp}/>"));
+                let st = self.pool().set("table-cell", "TCel", None, &format, &format!("<style:table-cell-properties{cp}>{behind}</style:table-cell-properties>"));
                 let value = match cell_formula(&c.blocks).and_then(|(f, t, l)| Some((ooxml::word_fields::word_to_lo(&f, i, pos[i][j], t_rows, ncols)?, t, l))) {
                     Some((f, t, language)) => {
                         // `1.650` is a thousand and more in Spanish.

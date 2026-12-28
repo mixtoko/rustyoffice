@@ -17,6 +17,7 @@ mod header_height;
 mod table_gaps;
 mod indents;
 mod joints;
+mod behind;
 pub(crate) mod kept;
 mod odf_fields;
 mod header_back;
@@ -56,6 +57,9 @@ mod part_columns_tests;
 mod fidelity_tests;
 #[cfg(test)]
 mod kept_tests;
+#[cfg(test)]
+#[path = "text/behind_tests.rs"]
+mod behind_tests;
 #[cfg(test)]
 mod letters_tests;
 #[cfg(test)]

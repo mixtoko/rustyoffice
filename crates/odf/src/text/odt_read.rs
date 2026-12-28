@@ -224,6 +224,8 @@ struct Reader<'a> {
     last: HashMap<usize, u32>,
     next_inst: u32,
     media: HashMap<String, usize>,
+    /// What is kept of the pictures behind (`behind`), by the properties that have them.
+    behind: HashMap<*const E, String>,
     /// Pixels that may still be looked at to find the outline of pictures that do not bring theirs.
     outlined: u64,
     /// Pictures that stand for an object: the one they were, if any, and what they are of.
@@ -378,6 +380,7 @@ impl<'a> Reader<'a> {
             last: HashMap::new(),
             next_inst: 1,
             media: HashMap::new(),
+            behind: HashMap::new(),
             stand_ins: HashMap::new(),
             signatures: Default::default(),
             metafiles: HashMap::new(),
@@ -495,10 +498,8 @@ impl<'a> Reader<'a> {
                 }
             }
         }
+        self.pictures_behind(styles);
         self.read_styles(styles);
-        if [self.content, styles].iter().flat_map(|r| r.elems()).filter(|e| e.is("office:styles") || e.is("office:automatic-styles")).flat_map(|e| e.elems()).any(has_picture_behind) {
-            self.doc.warn(BACKGROUNDS);
-        }
         let meta = self.meta.child("office:meta").unwrap_or(self.meta);
         super::properties::read_meta(self.content, meta, &mut self.doc);
         // Starting page: the one of the first paragraph, the standard one or the first there is.
@@ -979,7 +980,7 @@ impl<'a> Reader<'a> {
         r.rtl = a("style:writing-mode").filter(|w| *w != "page").map(|w| w.starts_with("rl"));
         super::typography::odt_paragraph(p, &mut r);
         r.word = self.word_of(p, word_kept::paragraph_from_odf);
-        r.kept = Kept::new(super::kept::PARAGRAPH, p, &self.telling, || super::odt_write::paragraph_attrs(&super::kept::word_paragraph(&r), None, self.doc.no_shrink));
+        r.kept = Kept::new(super::kept::PARAGRAPH, &self.with_behind(p), &self.telling, || super::odt_write::paragraph_attrs(&super::kept::word_paragraph(&r), None, self.doc.no_shrink));
         if outside {
             r.kept.without(super::kept::BOX);
         }
@@ -2677,6 +2678,34 @@ impl<'a> Reader<'a> {
         self.media.insert(href.to_string(), i);
         Some(i)
     }
+    /// Those of the styles, that have to be known before they are read.
+    fn pictures_behind(&mut self, styles: &'a E) {
+        for s in [self.content, styles].iter().flat_map(|r| r.elems()).filter(|e| e.is("office:styles") || e.is("office:automatic-styles")).flat_map(|e| e.elems()).filter(|s| has_picture_behind(s)) {
+            // One that is not in the file is not here to be kept.
+            let inside = |h: &str| self.q.as_ref().is_some_and(|q| q.exists(h.trim_start_matches("./")));
+            let here = super::behind::of(s).filter(|(_, i)| i.child("office:binary-data").is_some() || i.attr("xlink:href").is_some_and(inside));
+            let kept = here.and_then(|(p, i)| {
+                let m = self.middle(i)?;
+                Some((p, super::behind::keep(&mut self.doc, m, p, i)?))
+            });
+            match kept {
+                Some((p, k)) => {
+                    self.behind.insert(p, k);
+                    self.doc.warn(UNSEEN_BACKGROUNDS);
+                }
+                None => self.doc.warn(BACKGROUNDS),
+            }
+        }
+    }
+    /// The attributes of some properties, with the picture behind among them.
+    fn with_behind(&self, p: &E) -> E {
+        let mut a = p.a.clone();
+        a.retain(|x| x.0 != super::behind::ATTR);
+        if let Some(k) = self.behind.get(&(p as *const E)) {
+            a.push((super::behind::ATTR.to_string(), k.clone()));
+        }
+        E { a, ..Default::default() }
+    }
     fn add_media(&mut self, data: Vec<u8>, path: Option<&str>) -> usize {
         let ext = extension(&data).or(crate::objects::is_metafile(&data).then_some(crate::objects::METAFILE_EXT)).map(String::from).or_else(|| path.and_then(|r| r.rsplit_once('.')).map(|x| x.1.to_ascii_lowercase())).unwrap_or_else(|| "png".into());
         let n = self.doc.media.len() + 1;
@@ -2769,7 +2798,7 @@ impl<'a> Reader<'a> {
             r.columns.iter_mut().filter(|c| **c <= 0.).for_each(|c| *c = rest);
         }
         if let Some(p) = ts {
-            let mut all = E { a: p.a.clone(), ..Default::default() };
+            let mut all = self.with_behind(p);
             // LibreOffice says it only in the default style.
             if p.attr("table:border-model").is_none() {
                 let default = self.styles.child("office:styles").and_then(|s| s.children("style:default-style").find(|d| d.attr("style:family") == Some("table")));
@@ -2930,7 +2959,7 @@ impl<'a> Reader<'a> {
         };
         let mut back = Cell { borders: c.borders.clone(), fill: c.fill, turn: c.turn, ..Default::default() };
         back.borders.iter_mut().flatten().flatten().for_each(super::kept::word_border);
-        c.kept = Kept::of(super::kept::CELL, p, &super::odt_write::cell_look(&back));
+        c.kept = Kept::of(super::kept::CELL, &self.with_behind(p), &super::odt_write::cell_look(&back));
         c
     }
 }
@@ -3187,6 +3216,8 @@ pub(crate) fn clip_of(c: &str, (w, h): (f64, f64)) -> Option<[f64; 4]> {
 
 /// Said of the pictures behind what is not a page: Word has none.
 const BACKGROUNDS: &str = "Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.";
+/// Of those that go back to an ODT.
+const UNSEEN_BACKGROUNDS: &str = "Las imágenes de fondo de párrafos y tablas no se ven, pero se conservan al guardar en ODT.";
 /// Whether a style has one.
 fn has_picture_behind(s: &E) -> bool {
     let named = |i: &E| i.attr("xlink:href").is_some_and(|h| !h.is_empty()) || i.child("office:binary-data").is_some();
