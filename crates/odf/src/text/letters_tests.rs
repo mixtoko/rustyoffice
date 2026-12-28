@@ -182,3 +182,15 @@ fn thai_paragraphs_and_what_rtf_does_not_have() {
     let x = part(&odt, "content.xml") + &part(&odt, "styles.xml");
     assert!(x.contains("fo:text-align=\"justify\"") && !x.contains("text-align-last=\"justify\""), "{x}");
 }
+
+/// LibreOffice leaves beside a colour given by hand the one of the theme that its style has: what is seen is the first.
+#[test]
+fn a_colour_that_is_not_the_one_of_the_theme_beside_it() {
+    let t = |name: &str, color: &str, of: &str| format!(r##"<style:style style:name="{name}" style:family="text"><style:text-properties fo:color="{color}"><loext:char-complex-color loext:theme-type="{of}" loext:color-type="theme"/></style:text-properties></style:style>"##);
+    let auto = t("T1", "#ffffff", "dark1") + &t("T2", "#4472c4", "accent1");
+    let docx = to_docx(&letters(&auto, r#"<text:p><text:span text:style-name="T1">uno</text:span><text:span text:style-name="T2">dos</text:span></text:p>"#)).unwrap().bytes;
+    let x = part(&docx, "word/document.xml");
+    let run = |n: &str| x[..x.find(n).unwrap()].rsplit("<w:r>").next().unwrap().to_string();
+    assert!(run("uno").to_lowercase().contains("w:val=\"ffffff\"") && !run("uno").contains("themeColor"), "{x}");
+    assert!(run("dos").contains("w:themeColor=\"accent1\""), "{x}");
+}
