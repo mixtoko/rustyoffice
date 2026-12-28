@@ -591,7 +591,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             self.p.new_shapes = d.and_then(|d| super::new_shapes::NewShapes::from_pptx(self.fill(&d, c, &Default::default(), None), d.child("ln").and_then(|l| self.line(l, c, None))));
         }
         let name = c.layout.as_ref().and_then(|d| d.node.child("cSld")?.attr("name")).filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| ooxml::numbered("Patrón", n));
-        let mut master_def = Master { name: format!("{name} {n}"), colors: c.format.as_ref().map(|_| c.theme.colors), own: ppt_kept::of(&ppt_kept::MASTER, c.master.as_ref().map(|m| &m.node)), ..Default::default() };
+        let mut master_def = Master { name: format!("{name} {n}"), colors: c.format.as_ref().map(|_| c.theme.colors), own: [&c.master, &c.layout].into_iter().find_map(|m| ppt_kept::of(&ppt_kept::MASTER, m.as_ref().map(|m| &m.node))), ..Default::default() };
         let layers: Vec<Rc<Part>> = [c.layout.clone(), c.master.clone()].into_iter().flatten().collect();
         master_def.background = layers.iter().find_map(|p| p.node.path(&["cSld", "bg"]).map(|_| p.clone())).and_then(|p| self.background(&p, c));
         let ve = |n: &Node| !matches!(n.attr("showMasterSp"), Some("0" | "false"));

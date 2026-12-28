@@ -1451,7 +1451,10 @@ fn declared(o: &mut String, from: usize, class: Class, letter: Option<String>) {
     };
     if let (Class::Date, Some(a)) = (class, o[from..].find("<text:date")) {
         if let Some(n) = o[from + a..].find("</text:date>") {
-            o.replace_range(from + a..from + a + n + "</text:date>".len(), field);
+            // It has no format of its own in ODF: each slide declares it, and those to come cannot.
+            let format = (1..=13).find(|k| *k != super::dates::DATE && o[from + a..from + a + n].contains(&format!("style:data-style-name=\"{}\"", super::dates::style_name(*k))));
+            let field = format.map_or(field.to_string(), |k| format!("<presentation:date-time ro:date=\"{k}\"/>"));
+            o.replace_range(from + a..from + a + n + "</text:date>".len(), &field);
         }
         return;
     }

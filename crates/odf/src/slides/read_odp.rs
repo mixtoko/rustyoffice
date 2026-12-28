@@ -1779,7 +1779,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                         *space = false;
                     }
                     "text:date" | "presentation:date-time" => {
-                        o.push(Run::Field(Field::Date(self.date_format(x).unwrap_or(super::dates::DATE)), x.text(), con(letter)));
+                        let own = x.attr("ro:date").and_then(|n| n.parse().ok()).filter(|n| (1..super::dates::TIME).contains(n));
+                        o.push(Run::Field(Field::Date(self.date_format(x).or(own).unwrap_or(super::dates::DATE)), x.text(), con(letter)));
                         *space = false;
                     }
                     "text:time" => {
