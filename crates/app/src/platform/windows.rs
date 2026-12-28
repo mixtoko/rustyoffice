@@ -109,6 +109,9 @@ pub fn at_start() {
 }
 pub fn release_memory() {}
 pub fn at_exit() {}
+pub fn hang_up(_: &ActiveEventLoop) -> bool {
+    true
+}
 pub fn waits_at_exit() -> bool {
     false
 }

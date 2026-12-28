@@ -50,6 +50,15 @@ stop() {
         wait "$p" 2>/dev/null || true
     done
 }
+# Whether everything started has ended, and not by a fault of its own. A shell says it without failing.
+ends_well() {
+    local p r
+    for p in "${pids[@]}"; do
+        r=0
+        wait "$p" || r=$?
+        case $r in 0 | 143) ;; *) echo "    process $p ended with $r"; return 1 ;; esac
+    done
+}
 # Whatever a case left, so that the next one starts clean.
 clean() {
     local p m
@@ -261,6 +270,7 @@ the_end() {
     check "it closes" close "$1"
     check "its window goes away" until_so 10 not is_there "$1"
     check "nothing is left running or mounted" until_so 10 nothing_left
+    check "and it ends well" ends_well
     clean
 }
 only_one() {
@@ -335,6 +345,7 @@ not_saved() {
         check "it is told to end" kill -TERM "$(program rustywriter || echo none)"
         check "its window goes away" until_so 10 not is_there rustywriter
         check "nothing is left running or mounted" until_so 20 nothing_left
+        check "and it ends well" ends_well
         check "the document is as it was" cmp "$run/before.docx" "$docs/first.docx"
         check "there is a copy with what was typed" copied 'never saved'
     else

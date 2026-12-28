@@ -133,6 +133,16 @@ pub unsafe fn listen(screen: *mut std::ffi::c_void, sender: impl Fn(usize, Event
     let _ = WEnum::Value(DndAction::Copy);
 }
 
+/// The compositor takes the program for gone, with all its windows. The connection stays, although nothing
+/// goes through it any more: the threads that listen to it, those of the clipboard too, get an error and end.
+/// # Safety
+/// `screen` must be a valid `wl_display`.
+pub unsafe fn hang_up(screen: *mut std::ffi::c_void) -> bool {
+    use std::os::fd::AsRawFd;
+    let b = wayland_backend::client::Backend::from_foreign_display(screen.cast());
+    libc::shutdown(b.poll_fd().as_raw_fd(), libc::SHUT_RDWR) == 0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -212,6 +222,25 @@ mod tests {
     }
     wayland_client::delegate_noop!(Quiet: ignore wayland_client::protocol::wl_compositor::WlCompositor);
     wayland_client::delegate_noop!(Quiet: ignore wayland_client::protocol::wl_surface::WlSurface);
+    /// The other side sees the end, and the threads that listened end too, with the connection still there.
+    #[test]
+    fn hung_up() {
+        use std::io::Read;
+        let (here, mut there) = std::os::unix::net::UnixStream::pair().unwrap();
+        // Without libwayland on the machine there is nothing to try.
+        let Ok(cx) = Connection::from_socket(here) else { return };
+        there.set_read_timeout(Some(std::time::Duration::from_secs(20))).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        // SAFETY: the connection lives until the end of the test.
+        unsafe { listen(cx.backend().display_ptr().cast(), move |_, _| drop(tx.send(()))) };
+        // It is waiting for the answer to what it asked.
+        there.read_exact(&mut [0; 12]).unwrap();
+        // SAFETY: as before.
+        assert!(unsafe { hang_up(cx.backend().display_ptr().cast()) });
+        there.read_to_end(&mut vec![]).unwrap();
+        assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(20)), Err(std::sync::mpsc::RecvTimeoutError::Disconnected));
+        assert!(cx.roundtrip().is_err());
+    }
     /// Each window hears only of the files over it, though the compositor tells it all together.
     #[test]
     fn files_over_one_of_two_windows() {
