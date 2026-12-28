@@ -327,10 +327,17 @@ impl App {
     fn ask_csv(&mut self) -> bool {
         let lost = self.csv_losses();
         let Some(p) = self.tabs.get(self.current).filter(|p| lost.iter().any(|x| !p.told.has(&p.path, x))) else { return false };
+        let mut detail = sentences(&lost);
+        // Of several sheets, which one: it may not be the one in view.
+        if let (View::Sheet(v), Some(e)) = (&p.view, &p.editor) {
+            if let Some(h) = v.workbook.sheets.get(e.csv_sheet()).filter(|_| v.workbook.sheets.len() > 1) {
+                detail = format!("{}\n{detail}", trf!("La hoja que se guarda es «{}».", h.name));
+            }
+        }
         self.prompt = Some(Prompt {
             de: Some(p.id),
             text: "Un CSV no guarda todo lo que tiene esta hoja".into(),
-            detail: sentences(&lost),
+            detail,
             buttons: vec![("Guardar como Excel…", Action::SaveSheetAs("xlsx")), ("Guardar como ODS…", Action::SaveSheetAs("ods")), ("Guardar como CSV", Action::KeepCsv), ("Cancelar", Action::Cancelled)],
         });
         true

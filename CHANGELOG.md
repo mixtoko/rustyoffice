@@ -58,6 +58,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- RustyCalc: two references with nothing between them (`=1:1A1`) are not taken when typed, as in Excel and LibreOffice. A file that has them opens and is saved as before.
+- The server for AI agents answers a message that is too long with the `id` of its request, so that who sent it knows which one failed.
+- RustyCalc: a formula that fills several cells and calls a function that does not exist fills the same cells in a workbook with names or a filter, and one that reads the cells it fills is still 0 when it is opened again.
+- RustyCalc: a workbook can be saved with a formula that fills several cells, calls a function that does not exist and reads another formula that has no room (`#SPILL!`).
+- RustyCalc: AutoSum with a whole row selected near the end of the sheet no longer stops the program for more than a minute.
+- RustyCalc: a formula that fills several cells and calls a function that RustyCalc does not have keeps, on opening the file, the values it had in all of them. When it read another formula with an error, only the first was left, and one written here as `=IFERROR(A1:A3*NOBODY(1),0)` could not be saved.
+- RustyCalc: when saving a CSV to which sheets have been added, it is said which one is saved.
+- RustyWriter, RustyImpress and RustyDraw: *Linked Charts* is in the ribbon tab of a chart. In a narrow window it was only in a menu inside another.
+- RustyWriter: a search with the cursor in a header or a footer begins there, and not in the text of the page.
 - **RustyCalc: a workbook can be saved with a formula that reads a whole column whose first cell is a text or an error (`=A:A*2` with a heading), after writing further down in the sheet.** The check before saving failed.
 - RustyWriter: in ODT and RTF, the letters of a drop cap followed by another drop cap no longer end up in the same paragraph as the ones after them.
 - RustyCalc: in ODS, a function that does not exist keeps the letters it was typed with, instead of coming back in upper case.

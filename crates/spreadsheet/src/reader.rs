@@ -293,7 +293,8 @@ impl ReadState<'_> {
         } else {
             *filled += size;
         }
-        if a.is_dynamic() && kind == Kind::Error && self.retry.borrow().last() != Some(&(n, c)) {
+        // The error may stand for `#SPILL!` or `#CALC!`, which have one cell. One with more is as it was left.
+        if a.is_dynamic() && a.range.is_single() && kind == Kind::Error && self.retry.borrow().last() != Some(&(n, c)) {
             self.retry.borrow_mut().push((n, c));
         }
         h.arrays.set(a.anchor(), Some(*a));
@@ -905,7 +906,7 @@ impl ReadState<'_> {
             if let Some(old) = kept {
                 h.adopt(old);
                 self.left.set(self.left.get().saturating_sub(h.num_cells() as u64));
-                self.retry.borrow_mut().extend(h.arrays.iter().filter(|a| a.is_dynamic()).map(|a| a.anchor()).filter(|p| h.cell(p.0, p.1).is_some_and(|c| c.kind == Kind::Error)));
+                self.retry.borrow_mut().extend(h.arrays.iter().filter(|a| a.is_dynamic() && a.range.is_single()).map(|a| a.anchor()).filter(|p| h.cell(p.0, p.1).is_some_and(|c| c.kind == Kind::Error)));
                 return Ok(());
             }
             if !h.merged.is_empty() && !autos.is_empty() {
@@ -1492,7 +1493,14 @@ impl Workbook {
         crate::slicers::resolve(q, &part, &mut l, &parts);
         let mut sin: Vec<_> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.no_value.iter().map(move |p| (i, p.0, p.1))).collect();
         if !retry.is_empty() {
-            sin.extend(recalc::Graph::new(&l).affected(&l, &retry));
+            // An array with a function that is not known here cannot be computed better than what the file says,
+            // but for an error, which may stand for another.
+            let stays = |&(i, f, c): &(usize, u32, u32)| {
+                let h = &l.sheets[i];
+                let wide = h.arrays.covering(f, c).is_some_and(|a| a.is_dynamic() && !a.range.is_single());
+                wide && !h.no_value.contains(&(f, c)) && h.cell(f, c).is_some_and(|x| x.kind != Kind::Error) && h.formula(f, c).is_some_and(|t| crate::functions::unknown_function(&t, &|n| l.defined(n)).is_some())
+            };
+            sin.extend(recalc::Graph::new(&l).affected(&l, &retry).into_iter().filter(|p| !stays(p)));
             sin.extend(retry);
         }
         if !sin.is_empty() {

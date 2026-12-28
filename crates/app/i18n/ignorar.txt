@@ -544,3 +544,6 @@ ParenR
 Ver/Color o escala de grises
 dañado
 demasiado grande
+'No sheet'!B2
+Sheet9!A1
+xSUM(1)

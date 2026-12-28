@@ -651,6 +651,76 @@ fn an_array_with_an_unknown_function_and_another_error() {
     });
 }
 
+/// One that reads the cells it would fill is a 0, and it is so when it is opened again, though what
+/// it calls does not exist. A file that says nothing of one that does not read itself shows its text.
+#[test]
+fn a_circular_array_with_an_unknown_function() {
+    en(|| {
+        for f in ["=B1:C3*2", "=B1:C3*nobody(1)", "=UNIQUE(B1:C3)+nobody(1)"] {
+            let mut t = T::new(&[("B1", "1"), ("B2", "2"), ("B3", "3"), ("A1", f)]);
+            assert_eq!(t.see("A1:B3"), "0|1/|2/|3", "{f}");
+            assert_eq!(t.saved().see("A1:B3"), "0|1/|2/|3", "{f}");
+        }
+        let mut t = T::new(&[("E1", "1"), ("A1", "=E1:E3*nobody(1)")]);
+        let x = t.xml("xl/worksheets/sheet1.xml").replace("<v>#NAME?</v>", "");
+        let mut q = Package::from_bytes(t.e.bytes(&t.l).unwrap()).unwrap();
+        q.set("xl/worksheets/sheet1.xml", x.into_bytes());
+        assert_eq!(open(q.write().unwrap()).see("A1"), "=E1:E3*nobody(1)");
+    });
+}
+
+/// It takes the same cells when the workbook has names, as one with a filter does: a name might be a function.
+#[test]
+fn an_unknown_function_in_a_workbook_with_names() {
+    en(|| {
+        let mut t = T::new(&[("E1", "1")]);
+        t.e.define_name(&mut t.l, None, "rate", None, "Sheet1!$E$1").unwrap();
+        t.e.define_name(&mut t.l, None, "broken", None, "LAMBDA(x,x/0)").unwrap();
+        t.put("A1", "=SEQUENCE(3)+nobody(1)");
+        t.put("B1", "=SEQUENCE(3)*broken(1)");
+        t.put("C2", "x");
+        t.put("C1", "=SEQUENCE(3)+nobody(1)");
+        let seen = "#NAME?|#DIV/0!|#SPILL!/#NAME?|#DIV/0!|x/#NAME?|#DIV/0!|";
+        assert_eq!(t.see("A1:C3"), seen);
+        assert_eq!(t.saved().see("A1:C3"), seen);
+    });
+}
+
+/// It reads one that has no room, whose error the file writes as `#VALUE!`.
+#[test]
+fn an_array_with_an_unknown_function_reads_one_without_room() {
+    en(|| {
+        for f in ["=A1:A3+nobody(1)", "=A1:A3&nobody(1)", "=nobody(1)+A1:A3"] {
+            let mut t = T::new(&[("A2", "x"), ("A1", "=SEQUENCE(3)"), ("D1", f)]);
+            let seen = t.see("A1:D4");
+            assert!(seen.starts_with("#SPILL!|"), "{seen}");
+            let t = t.saved();
+            assert_eq!(t.see("A1:D4"), seen, "{f}");
+            assert_eq!(t.array("D1").unwrap().0, "D1:D3", "{f}");
+        }
+    });
+}
+
+/// How far a whole column goes depends on the last row with something anywhere: what is typed further down
+/// does not change the array until it is computed again, and the workbook is saved with the cells it had.
+#[test]
+fn a_whole_column_with_an_error_first_is_saved() {
+    en(|| {
+        for (first, f) in [("zone", "=A:A*2"), ("=1/0", "=A:A"), ("=nothere", "=A:A"), ("1", "=A:A*nobody(1)")] {
+            let mut t = T::new(&[("A1", first), ("A2", "2"), ("A3", "3"), ("C1", f)]);
+            let was = t.array("C1").unwrap().0;
+            assert_eq!(was, "C1:C3", "{f}");
+            t.put("B9", "x");
+            let seen = t.see("A1:C12");
+            let mut t = t.saved();
+            assert_eq!((t.see("A1:C12"), t.array("C1").unwrap().0), (seen, was), "{f}");
+            t.put("A3", "4");
+            assert_eq!(t.array("C1").unwrap().0, "C1:C9", "{f}");
+            t.saved();
+        }
+    });
+}
+
 #[test]
 fn an_error_that_takes_other_cells_does_not_stop_saving() {
     en(|| {
@@ -683,5 +753,26 @@ fn a_whole_column_of_one_row_with_an_error_is_saved() {
             t.put("C5", "written");
             assert!(crate::edit::Editor::verify(&b, &t.l, |_| ()).is_err(), "{f}");
         }
+    });
+}
+
+/// It makes something else of the error, and reads an array that is tried again when the file is opened.
+#[test]
+fn an_array_that_hides_the_error_of_an_unknown_function() {
+    en(|| {
+        for (f, seen) in [("=IFERROR(A1:A3*nobody(1),0)", "0/0/0"), ("=IFERROR(A1:A3*nobody(1),\"none\")", "none/none/none"), ("=ISERROR(A1:A3*nobody(1))", "TRUE/TRUE/TRUE"), ("=IFERROR(B1:B3,A1:A3*nobody(1))", "1/2/#NAME?")] {
+            let mut t = T::new(&[("A1", "=TRANSPOSE(nothere)"), ("B1", "1"), ("B2", "2"), ("B3", "=1/0"), ("C1", f)]);
+            assert_eq!(t.see("C1:C3"), seen, "{f}");
+            let r = t.saved();
+            assert_eq!((r.see("C1:C3"), r.array("C1").unwrap().0), (seen.into(), "C1:C3".into()), "{f}");
+        }
+        // What a file has of a function that is not known here is not changed for what is computed.
+        let mut t = T::new(&[("A1", "=TRANSPOSE(nothere)"), ("C1", "=IFERROR(A1:A3*nobody(1),0)")]);
+        let x = t.xml("xl/worksheets/sheet1.xml").replace("<v>0</v>", "<v>6</v>");
+        let mut q = Package::from_bytes(t.e.bytes(&t.l).unwrap()).unwrap();
+        q.set("xl/worksheets/sheet1.xml", x.into_bytes());
+        let mut r = open(q.write().unwrap());
+        assert_eq!(r.see("C1:C3"), "6/6/6");
+        assert_eq!(r.saved().see("C1:C3"), "6/6/6");
     });
 }

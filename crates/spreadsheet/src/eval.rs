@@ -1075,7 +1075,8 @@ impl<'a> Ctx<'a> {
                 let m = a.iter().map(|e| self.matrix(e)).collect::<Result<Vec<_>, _>>()?;
                 apply(&m, &|v| self.scale_cmd(n, v))
             }
-            Expr::F(n, _) if self.is_call(n) => self.cells_of(self.bound(e)),
+            // Its error is one more value, as that of any other function: what goes with it keeps its size.
+            Expr::F(n, _) if self.is_call(n) => Ok(self.cells_of(self.bound(e)).unwrap_or_else(|x| Mat { f: 1, c: 1, v: vec![Error(x)] })),
             e => Ok(Mat { f: 1, c: 1, v: vec![self.eval(e)] }),
         })
         .unwrap_or(Err(VALUE))
