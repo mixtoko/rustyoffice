@@ -685,3 +685,18 @@ fn an_unknown_function_in_a_workbook_with_names() {
         assert_eq!(t.saved().see("A1:C3"), seen);
     });
 }
+
+/// It reads one that has no room, whose error the file writes as `#VALUE!`.
+#[test]
+fn an_array_with_an_unknown_function_reads_one_without_room() {
+    en(|| {
+        for f in ["=A1:A3+nobody(1)", "=A1:A3&nobody(1)", "=nobody(1)+A1:A3"] {
+            let mut t = T::new(&[("A2", "x"), ("A1", "=SEQUENCE(3)"), ("D1", f)]);
+            let seen = t.see("A1:D4");
+            assert!(seen.starts_with("#SPILL!|"), "{seen}");
+            let t = t.saved();
+            assert_eq!(t.see("A1:D4"), seen, "{f}");
+            assert_eq!(t.array("D1").unwrap().0, "D1:D3", "{f}");
+        }
+    });
+}

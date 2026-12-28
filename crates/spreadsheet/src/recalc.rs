@@ -711,7 +711,7 @@ fn array_of_names(l: &Workbook, p: Pos, own: Range, n: &Node, bad: &Maps) -> Opt
         return (!to.is_single() && reads_itself(n, p, to)).then_some((size, v));
     };
     let so = match is {
-        VALUE => [CALC, VALUE].map(Value::Error).contains(first) || !to.is_single() && !fits(h, own, to),
+        VALUE => [CALC, SPILL, VALUE].map(Value::Error).contains(first) || !to.is_single() && !fits(h, own, to),
         NAME | SPILL | CALC => true,
         // What it reads may have another error before.
         _ => *first == Value::Error(is),
