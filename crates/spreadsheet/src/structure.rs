@@ -1374,7 +1374,8 @@ impl Editor {
         self.package.refresh();
         let warnings = std::mem::take(&mut l.warnings);
         let mut charts = std::mem::take(&mut self.charts);
-        let kept = crate::in_place::Kept { charts: Some(&mut charts), ..self.kept(l) };
+        let mut computed = vec![];
+        let kept = crate::in_place::Kept { charts: Some(&mut charts), computed: Some(&mut computed), ..self.kept(l) };
         let unknown: Vec<usize> = l.sheets.iter().map(|h| h.no_value.len()).collect();
         let mut n = Workbook::read_again(&mut self.package, &mut |_| {}, kept).map_err(err)?;
         self.charts = charts;
@@ -1385,21 +1386,26 @@ impl Editor {
         crate::changes::rebind(&mut n, &l.texts);
         self.parts = crate::reader::parts(&mut self.package, &self.workbook_part).map_err(err)?;
         self.k = self.parts.iter().map(|p| waiting.remove(p).unwrap_or_default()).collect();
-        // The part of these does not have their cells: they can only be the ones there were.
-        if !waiting.is_empty() || self.k.iter().enumerate().any(|(j, k)| k.moved.as_ref().is_some_and(|m| n.sheets.get(j).is_none_or(|h| h.truncated || h.rows.len() != m.count))) {
+        // The part of these does not have their cells: they can only be the ones there were. With arrays, which the
+        // part does not have either, there may be more rows or fewer: one with an error is tried again when it is
+        // read, and it may fill other cells.
+        let same = |h: &crate::Sheet, m: &crate::later::Moved| !h.truncated && (h.rows.len() == m.count || !h.arrays.is_empty());
+        if !waiting.is_empty() || self.k.iter().enumerate().any(|(j, k)| k.moved.as_ref().is_some_and(|m| n.sheets.get(j).is_none_or(|h| !same(h, m)))) {
             return Err(err(Error::Corrupt("hoja no válida".into())));
         }
         // Some that had no result may have it since it was read.
         for ((k, h), was) in self.k.iter_mut().zip(&n.sheets).zip(unknown) {
             k.results &= h.no_value.len() == was;
         }
-        #[cfg(test)]
-        self.check_waiting(&n);
         self.forget_graph();
         self.late.moved();
         self.stale.all = true;
         self.compute = true;
         *l = n;
+        // An array that is tried again gives another result to the formulas that look at it: the parts have the one before.
+        self.computed_on_reading(l, &computed);
+        #[cfg(test)]
+        self.check_waiting(l);
         Ok(())
     }
     /// Whether something of the sheet says its place in a way that is not followed: a control, or a

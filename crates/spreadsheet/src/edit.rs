@@ -1074,6 +1074,13 @@ impl Editor {
         self.computed_cells(l, new.iter().copied(), what, &more);
         !new.is_empty()
     }
+    /// What reading the parts again has computed: it is not in them.
+    pub(crate) fn computed_on_reading(&mut self, l: &mut Workbook, new: &[Snapshot]) {
+        if !new.is_empty() {
+            self.mark_arrays(l, new);
+            self.computed_cells(l, new.iter().map(|f| (f.pos.0, Range::single(f.pos.1, f.pos.2))), &[], &[]);
+        }
+    }
     /// `new` have another result, after computing `what` and `more`.
     fn computed_cells(&mut self, l: &mut Workbook, new: impl Iterator<Item = (usize, Range)> + Clone, what: &[Pos], more: &[Pos]) {
         for i in 0..l.sheets.len() {

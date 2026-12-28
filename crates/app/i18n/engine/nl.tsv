@@ -1441,6 +1441,7 @@ Ese campo no filtra la tabla dinámica	Dat veld filtert de draaitabel niet
 Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Objecten die aan een ander bestand zijn gekoppeld, blijven alleen als afbeelding over: bij het opslaan gaat verloren naar welk bestand ze verwijzen.
 OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument bewaart het adres niet van afbeeldingen die ook in het document zitten.
 Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Achtergrondafbeeldingen van alinea's, tabellen en kaders worden niet weergegeven en gaan bij het opslaan verloren.
+Las imágenes de fondo de párrafos y tablas no se ven, pero se conservan al guardar en ODT.	Achtergrondafbeeldingen van alinea's en tabellen worden niet weergegeven, maar blijven bij het opslaan als ODT behouden.
 La imagen enlazada de un encabezado o pie de página se pierde al guardar.	De gekoppelde afbeelding van een kop- of voettekst gaat bij het opslaan verloren.
 el campo de firma es de solo lectura	het handtekeningveld is alleen-lezen
 el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	het handtekeningveld vereist dat het document wordt gecertificeerd, en dat kan RustyOffice niet

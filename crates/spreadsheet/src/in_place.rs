@@ -22,6 +22,8 @@ pub(crate) struct Kept<'a> {
     pub(crate) sheets: HashMap<String, Arc<Sheet>>,
     /// The charts of the last time, that give way to those of this one.
     pub(crate) charts: Option<&'a mut crate::reader::Charts>,
+    /// What there was in the cells that get another result when it is read.
+    pub(crate) computed: Option<&'a mut Vec<crate::recalc::Snapshot>>,
 }
 
 /// The XML of a sheet without its rows. `None`: better to read it whole.
@@ -66,7 +68,7 @@ impl Editor {
         if let Some((h, new)) = copied.and_then(|(p, new)| Some((sheets.get(&p)?.clone(), new))) {
             sheets.insert(new, h);
         }
-        Kept { texts: Some(l.texts.clone()), sheets, charts: None }
+        Kept { texts: Some(l.texts.clone()), sheets, charts: None, computed: None }
     }
 }
 

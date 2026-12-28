@@ -1441,6 +1441,7 @@ Ese campo no filtra la tabla dinámica	To pole nie filtruje tabeli przestawnej
 Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Obiekty połączone z innym plikiem pozostają tylko jako obraz: przy zapisie ginie informacja, na który plik wskazują.
 OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument nie zachowuje adresu obrazów, które są też wewnątrz dokumentu.
 Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Obrazy tła akapitów, tabel i ramek nie są wyświetlane i giną przy zapisie.
+Las imágenes de fondo de párrafos y tablas no se ven, pero se conservan al guardar en ODT.	Obrazy tła akapitów i tabel nie są wyświetlane, ale zostają zachowane przy zapisie jako ODT.
 La imagen enlazada de un encabezado o pie de página se pierde al guardar.	Połączony obraz nagłówka lub stopki ginie przy zapisie.
 el campo de firma es de solo lectura	pole podpisu jest tylko do odczytu
 el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	pole podpisu wymaga certyfikowania dokumentu, czego RustyOffice nie potrafi

@@ -754,3 +754,36 @@ fn a_line_at_a_point_of_an_ellipse_stays_there() {
     let now = start(&lo.convert(&ours, "ods", "ods"));
     assert_eq!((now.0, now.1), (Some(1), Some(1)), "{was:?} {now:?}");
 }
+
+/// A formula that looks at an array with an error in its first cell, saved, opened, with a row less and saved again: it is
+/// saved, and LibreOffice, that shows what the file says, shows what is seen here.
+#[test]
+#[ignore = "needs LibreOffice"]
+fn what_looks_at_an_array_after_removing_a_row() {
+    use spreadsheet::edit::Axis2;
+    let lo = Lo::new("array-row");
+    let looks = ["=CONTAR(E1:E9)", "=FILAS(E1:E3)", "=SUMA(E2:E3)", "=SUMA(E2:E9)", "=PROMEDIO(E2:E3)", "=E2"];
+    for array in ["=A1:A3*2", "=4/A1:A4"] {
+        for (at, n) in [(1, -1), (0, 1), (1, 1)] {
+            let b = spreadsheet::blank::template("Hoja1").write().unwrap();
+            let (mut l, mut e) = (book(&b), Editor::new(b, false).unwrap());
+            let data = ["zona", "1", "2", "4", "8"].iter().enumerate().map(|(f, t)| (f as u32, 0, t.to_string()));
+            e.write(&mut l, 0, data.collect()).unwrap();
+            e.write(&mut l, 0, vec![(0, 4, array.into())]).unwrap();
+            e.write(&mut l, 0, looks.iter().enumerate().map(|(k, t)| (6 + k as u32, 6, t.to_string())).collect()).unwrap();
+            let b = e.bytes(&l).unwrap();
+            let (mut l, mut e) = (book(&b), Editor::new(b, false).unwrap());
+            e.insert(&mut l, 0, Axis2::Rows, at, n).unwrap();
+            let b = e.bytes(&l).unwrap_or_else(|x| panic!("{array}, {n} at {at}: {x}"));
+            let csv = String::from_utf8(lo.convert(&b, "xlsx", "csv")).unwrap();
+            let theirs: Vec<Vec<&str>> = csv.lines().map(|x| x.split(',').collect()).collect();
+            for k in 0..looks.len() {
+                let f = (6 + k as i64 + n) as u32;
+                let ours = l.visible(&l.sheets[0], f, 6).to_string();
+                // It calls a reference that is lost in another way.
+                let one = |t: &str| if t.starts_with('#') { "an error".to_string() } else { t.to_string() };
+                assert_eq!(one(theirs[f as usize][6]), one(&ours), "{array}, {n} at {at}, {}", looks[k]);
+            }
+        }
+    }
+}

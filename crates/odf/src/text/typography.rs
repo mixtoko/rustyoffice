@@ -227,7 +227,8 @@ pub fn split_drop_cap(p: &Paragraph) -> Option<(Paragraph, Paragraph)> {
         style: p.style.clone(),
         pp: PropP { drop_cap: Some(DropCap { letters: 0, ..d }), before: Some(0.), after: Some(0.), line_spacing: Some(LineRule::Exact(d.lines as f32 * line)), ..Default::default() },
         pc: PropC::default(),
-        list: None,
+        // The number that its style gives is of the text: with one here too it would count twice.
+        list: p.style.as_ref().map(|_| ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true }),
         counted: None,
         ins: cap,
         before: None,

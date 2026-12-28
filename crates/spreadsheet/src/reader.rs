@@ -1553,6 +1553,9 @@ impl Workbook {
                     h.warnings.push(format!("{texts} fórmulas sin resultado guardado: se muestra la fórmula"));
                 }
             }
+            if let Some(c) = kept.computed {
+                *c = photos;
+            }
         }
         if let Some(c) = kept.charts {
             let known = pictures.into_inner().charts.into_iter().filter_map(|(p, (mark, g))| Some((p, (mark?, g)))).collect();

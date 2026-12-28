@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: inserting rows through an array whose first cell shows an error no longer says that the file is damaged and does nothing.
+- RustyCalc: a workbook is saved after inserting or removing rows that an array with an error goes through, when another formula reads that array; before it could be refused, or the file kept the result there was before.
+- RustyWriter: a drop cap in a heading numbered by its style no longer takes a number for itself, which moved those of all the headings after it.
+- RustyWriter: the pictures behind paragraphs, tables and cells of an ODT are no longer lost when it is saved. They are still not shown.
+- RustyImpress and RustyDraw: a change to the letters of a shape made right after another change, before the window was painted, no longer leaves the slide as it was seen before that one.
+- RustyDraw: opening a PDF shows the box of a field that is still to be signed or filled in, when the field says its border or its background.
 - RustyCalc: `FILTER` with an error as its condition gives that error, and not `#VALUE!`.
 - RustyCalc: a workbook with thousands of sheets with threaded comments opens in a moment, instead of taking longer and longer with each one.
 - RustyCalc: filling a whole column with a formula that fills several cells takes a quarter less time and memory.
