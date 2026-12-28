@@ -1746,7 +1746,10 @@ impl DocxWriter<'_> {
         let mut x = String::new();
         let saved = self.change.take();
         let was = std::mem::replace(&mut self.inside, Inside::Apart);
+        // It is not in the named sections of the text it is written among.
+        let around = self.sections.apart();
         self.blocks(b, &mut x, &mut r);
+        self.sections.back(around);
         self.inside = was;
         self.change = saved;
         if !x.ends_with("</w:p>") {
