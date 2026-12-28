@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: a date or a time that is locked in a Word file, so that it does not change, says what it said. It showed the one of today, and was saved so as ODT.
+- RustyWriter: the title, the subject and the file name that a text shows are saved as they are seen. The file kept those there were when the field was put, which is what Word shows. *Update Indexes and References* (F9) brings up to date too the date, the author and the number of pages that are saved, and the tables of contents list the fields that a heading has.
+- RustyWriter and RustyImpress: a file saved with another name, or a copy, says its own name in the fields that show it. It said the name it had before until it was saved once more.
+- RustyWriter: a cross-reference to a caption inside a text box follows its number at once, as the others do.
+- RustyImpress: how many slides there are, the name of the slide, the file and the author, in the fields that say them, are saved as they are seen. PowerPoint shows what is saved: after adding slides it went on saying how many there had been.
+- RustyImpress: a zoom to another slide, brought with its slide from another presentation, goes to its slide and not to the one here that has the same number.
 - **Signing a PDF form** also says so when a field is covered by another annotation or out of the page, when another part of the form has its name, or when what says the colour of its letters is too long to be read whole.
 - **Signing a field of a PDF form**: what the form requires of the signature and cannot be read is refused, instead of being left aside. An earlier signature with more locked fields than are read counts as locking them all.
 - **Digital signatures**: with more than twenty, the ones that are not valid come first, and it says how many of those not shown are not valid.

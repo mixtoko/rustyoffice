@@ -483,6 +483,7 @@ impl Editor {
             }
             self.state.slides.insert(at + k, Arc::new(s));
         }
+        self.receive_zooms(at..at + picked.len());
         self.settle(at..at + picked.len(), false);
         Ok(())
     }

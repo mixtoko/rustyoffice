@@ -270,7 +270,9 @@ impl App {
         let (own, title) = (p.path.clone(), p.title.clone());
         // What was in it and is not seen: until it is written from here.
         let unread = ext == "rtf" && crate::formats::own_rtf(&p.path) && !self.shared.files.own_rtf.contains(&p.id);
-        match (&mut p.view, &p.editor) {
+        // The RTF that is left done says its own name.
+        let named = super::saved_name::lend(p, path);
+        let lost = match (&mut p.view, &p.editor) {
             (View::Sheet(v), Some(e)) => e.csv_losses(&v.workbook).into_iter().map(String::from).collect(),
             (View::Word(v), _) => match document::plain::Format::from_extension(&ext) {
                 // As it is going to be written: a page that is not one yet, by the export.
@@ -286,7 +288,9 @@ impl App {
                 }
             },
             _ => vec![],
-        }
+        };
+        super::saved_name::give_back(p, named);
+        lost
     }
     /// Before the document is saved in a file that does not keep all of it: says what, once for each thing.
     /// `true`: asked, nothing to do yet.
@@ -628,6 +632,7 @@ impl App {
         let mut lost = vec![];
         // The links to other workbooks, which start from the folder of the file.
         let mut was_in = None;
+        let named = super::saved_name::lend(p, &path);
         let r = (|| -> Result<bool, String> {
             // Already in the format of the file, if there was something to do while it was checked.
             let mut done = None;
@@ -749,6 +754,7 @@ impl App {
             write_over(&path, &b, keep)?;
             Ok(true)
         })();
+        super::saved_name::give_back(p, named);
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         // What was asked about has been answered.
         lost.retain(|t| [crate::formats::STILL_THERE, crate::formats::UNSEEN].contains(&t.as_str()) || !p.told.has(&path, t));
