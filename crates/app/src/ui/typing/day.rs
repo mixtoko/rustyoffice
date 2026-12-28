@@ -618,7 +618,7 @@ impl Day {
     fn formula(&mut self) {
         self.go_to_cell();
         let (a, b) = (1 + self.r.below(20), 21 + self.r.below(50));
-        let s = [format!("=SUMA(A{a}:C{b})"), format!("=B{a}*2+C{b}"), format!("=SI(D{a}>3;\"x\";E{b})"), format!("=CONTAR(A1:L{b})")][self.r.below(4)].clone();
+        let s = if self.r.below(4) == 0 { array_formula(&mut |n| self.r.below(n), ';') } else { [format!("=SUMA(A{a}:C{b})"), format!("=B{a}*2+C{b}"), format!("=SI(D{a}>3;\"x\";E{b})"), format!("=CONTAR(A1:L{b})")][self.r.below(4)].clone() };
         self.did = s.clone();
         self.typed(&s);
         self.key("Enter");
