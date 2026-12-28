@@ -31,7 +31,11 @@ fn sized(b: Option<[f32; 4]>) -> R<Option<[f32; 4]>> {
 /// A shape and the text that it has.
 fn body(o: &mut Open, i: usize, a: &Json) -> R<(u32, u32)> {
     let id = shape(o, i, a)?;
-    o.shapes(i)?.into_iter().find(|s| s.0 == id).and_then(|s| s.1).map(|b| (id, b)).ok_or_else(|| "That shape has no text.".into())
+    o.shapes(i)?.into_iter().find(|s| s.0 == id).map_or(Err("That shape has no text.".into()), |s| match s.1 {
+        Some(b) => Ok((id, b)),
+        None if !s.2.is_empty() => Err("That shape is a table: here only what its cells say can be changed, with set_cells.".into()),
+        None => Err("That shape has no text.".into()),
+    })
 }
 fn shape(o: &mut Open, i: usize, a: &Json) -> R<u32> {
     let id = a.get("id").int().unwrap_or(0);
@@ -211,7 +215,13 @@ pub fn one(o: &mut Open, name: &str, a: &Json, author: &str) -> R<Json> {
         "set_text" if a.get("id").is_null() => main_text(o.presentation()?, i, text("text"))?,
         "set_text" => {
             let at = body(o, i, a)?;
-            write(o.presentation()?, i, at, text("text"))?;
+            let e = o.presentation()?;
+            // The main text has levels, whoever says which one it is.
+            if e.main_shape(i) == Some(at.0) {
+                main_text(e, i, text("text"))?;
+            } else {
+                write(e, i, at, text("text"))?;
+            }
         }
         "set_notes" => o.presentation()?.set_notes(i, text("text"))?,
         "set_cells" => {

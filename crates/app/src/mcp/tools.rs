@@ -78,7 +78,7 @@ pub const TOOLS: &[Tool] = &[
         name: "read_cells",
         title: "Read cells of a workbook",
         about: "Reads a range of a sheet: the cells that are not empty, with value and, if they add something, text shown, formula and number format. If next_range is in the answer there is more.",
-        more: "The text is as in US English. A value that is an error is in the text, such as #REF!. The values are the ones saved in the file.",
+        more: "The text is as in US English. A value that is an error is in the text, such as #REF!. The comments of those cells come after them. The values are the ones saved in the file.",
         takes: r#""sheet":{"type":"string","description":"Default, the first","detail":"Name of the sheet. Default, the first visible one."},"range":{"type":"string","description":"A1:F40; default, all","detail":"Such as A1:F40. Default, all that is in use."},"max_cells":{"type":"integer","minimum":1,"maximum":5000,"detail":"Default 1000."}"#,
         needs: &["path"],
         writes: false,
@@ -89,7 +89,7 @@ pub const TOOLS: &[Tool] = &[
         name: "read_slides",
         title: "Read slides or pages",
         about: "Reads slides, or the pages of a drawing or a PDF: shapes with id, box in points and text or table, and the notes. If next is in the answer, pass it as from.",
-        more: "The box is left, top, width and height.",
+        more: "The box is left, top, width and height. In the main text two spaces before a point are a level, as set_text takes it. The comments of each slide come after its notes.",
         takes: r#""from":{"type":"integer","minimum":1,"detail":"First slide. Default 1."},"count":{"type":"integer","minimum":1,"maximum":200,"detail":"How many. Default 20."}"#,
         needs: &["path"],
         writes: false,
@@ -111,7 +111,7 @@ pub const TOOLS: &[Tool] = &[
         name: "view",
         title: "See a page",
         about: "Picture (PNG) of a page, a slide or a printed sheet: to check how something looks, or to read a scanned PDF.",
-        more: "The answer says how many pages there are. In a workbook the page is that of the sheet, and range gives only that part.",
+        more: "The answer says how many pages there are. In a workbook the page is that of the sheet, as it is printed; range gives only that part, without the margins, and with the charts that are over it.",
         takes: r#""page":{"type":"integer","minimum":1,"detail":"Page or slide. Default 1. In a workbook, page of the sheet."},"sheet":{"type":"string","detail":"In a workbook, name of the sheet. Default, the first visible one."},"range":{"type":"string","detail":"In a workbook, only this range, such as A1:F40."},"size":{"type":"integer","minimum":200,"maximum":2400,"detail":"Pixels of the longest side. Default 1200."}"#,
         needs: &["path"],
         writes: false,
@@ -145,7 +145,7 @@ pub const TOOLS: &[Tool] = &[
         title: "Change a text document",
         about: "Changes a text document: all the edits, in order, or none. Read it first with read_text. Changes are tracked for the user to accept or reject: leave it so unless told otherwise. After it, read again: the ids and the revision are others. Actions (? is optional):",
         more: "The ids of paragraphs that go on being there stay the same during the call. What the document has that is not touched is kept. A document that is open in another program, signed or protected is not changed where it is: give output, or tell the user.",
-        takes: r##""revision":{"type":"string","description":"From the last answer on it","detail":"The one that the last answer about this document gave. If the file is not the same any more nothing is changed."},"output":{"type":"string","description":"New file; default, the document itself","detail":"A new file for the result, with its extension; the document is left as it is. Without it, the document itself is changed."},"author":{"type":"string","detail":"Who is said to have made the changes and comments, always followed by (AI agent)."},"track_changes":{"type":"boolean","description":"Default true","detail":"Default true. Only in DOCX, ODT and RTF."},"accept_losses":{"type":"boolean","detail":"Only for a page (HTML) or a Markdown that says lost_if_changed_here, once the user has accepted it."}"##,
+        takes: r##""revision":{"type":"string","description":"From the last answer on it","detail":"The one that the last answer about this document gave. If the file is not the same any more nothing is changed."},"output":{"type":"string","description":"New file; default, the document itself","detail":"A new file for the result, with its extension; the document is left as it is. Without it, the document itself is changed."},"author":{"type":"string","detail":"Who is said to have made the changes and comments, always followed by (AI agent)."},"track_changes":{"type":"boolean","description":"Default true; false in a new document","detail":"Default true. Give false in one that you have just created: there is nobody's text to compare with. Only in DOCX, ODT and RTF."},"accept_losses":{"type":"boolean","detail":"Only for a page (HTML) or a Markdown that says lost_if_changed_here, once the user has accepted it."}"##,
         needs: &["path", "revision", "edits"],
         writes: true,
         edits: Some(&actions::TEXT),
@@ -222,14 +222,15 @@ impl Tool {
         if !given.is_object() {
             return Err("The arguments must be an object.".into());
         }
+        // First by its action: what the others take is of no use to know.
+        if let (Some(s), Some(v)) = (self.edits, given.get("edits").list()) {
+            s.check(v)?;
+        }
         check(&self.schema(), given, "")?;
         if let Some(n) = self.needs.iter().find(|n| given.get(n).str().is_some_and(|s| s.trim().is_empty())) {
             return Err(format!("The argument \"{n}\" is missing."));
         }
-        match (self.edits, given.get("edits").list()) {
-            (Some(s), Some(v)) => s.check(v),
-            _ => Ok(()),
-        }
+        Ok(())
     }
 }
 /// A schema without its limits and without what is only for `help`. The names of the actions are in the description,

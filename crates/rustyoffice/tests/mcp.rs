@@ -1020,3 +1020,76 @@ fn without_a_greeting() {
     // The folder that is not there is told to the person, and not in the way of the protocol.
     assert!(c.end().contains("nowhere"));
 }
+
+/// What an agent does with what it has read has to be what it meant, and a refusal has to say how to go on.
+#[test]
+fn it_does_what_the_agent_meant() {
+    let d = place("mcp-meant");
+    let docs = d.join("docs").to_string_lossy().into_owned();
+    let mut c = Client::start(&d, &["--folder", &docs], &[("RUSTYOFFICE_LOCALE", "es-ES")]);
+    c.greet();
+    let edits = |path: &str, r: &str, e: &str| format!(r#"{{"path":"{path}","revision":"{r}","edits":{e}}}"#);
+    for ext in ["docx", "odt"] {
+        let p = format!("a.{ext}");
+        c.good("create_document", &format!(r##"{{"output":"{p}","text":"Terms\n\n1. One\n2. Two\n3. Three\n\nEnd\n"}}"##));
+        let t = c.good("read_text", &format!(r#"{{"path":"{p}"}}"#));
+        // A clause between others.
+        let (two, end) = (id(&t, "Two"), id(&t, "End"));
+        c.edit("edit_text", &p, "", &format!(r#"[{{"action":"insert_text","after":"{two}","text":"1. Two and a half"}},{{"action":"insert_text","after":"{end}","text":"1. Another"}}]"#));
+        let t = c.good("read_text", &format!(r#"{{"path":"{p}"}}"#));
+        has(&t, &[r#""marker":"3.","text":"Two and a half"#, r#""marker":"4.","text":"Three"#, r#""marker":"1.","text":"Another"#]);
+        let (r, end) = (revision(&t), id(&t, "End"));
+        has(&c.bad("edit_text", &edits(&p, &r, &format!(r#"[{{"action":"delete_row","id":"{end}"}}]"#))), &["not in a table", "one of the cells"]);
+        has(&c.bad("edit_text", &edits(&p, &r, &format!(r#"[{{"action":"format_paragraphs","id":"{end}","style":"Fancy"}}]"#))), &["There are: ", "Heading1"]);
+        has(&c.bad("edit_text", &edits(&p, &r, &format!(r#"[{{"action":"delete_row","id":"{end}","old":1}}]"#))), &["delete_row does not take", "It takes: id."]);
+    }
+    for ext in ["xlsx", "ods"] {
+        let p = format!("a.{ext}");
+        c.good("create_document", &format!(r#"{{"output":"{p}","text":"Code,Day,Euros\n08001,2026-03-01,5\n12,2026-03-02,7\n"}}"#));
+        let s = c.edit("edit_cells", &p, "", r#"[{"action":"set_cells","cell":"A4","rows":[["007","2026-03-03","1234567890123456"]]},{"action":"add_comment","cell":"A2","text":"From Marta"}]"#);
+        let r = revision(&s);
+        // Codes keep their zeros, and a date is shown with the format that is told.
+        let t = c.good("read_cells", &format!(r#"{{"path":"{p}"}}"#));
+        has(&t, &[r#""cell":"A2","value":"08001""#, r#""cell":"A3","value":12"#, r#""cell":"A4","value":"007""#, r#""cell":"C4","value":"1234567890123456""#, r#""text":"3/1/2026","format":"m/d/yyyy""#, r#""comments":[{"cell":"A2","text":"From Marta"}]"#]);
+        assert!(!c.good("read_cells", &format!(r#"{{"path":"{p}","range":"B1:C4"}}"#)).contains("Marta"));
+        // Nobody's comment is lost, and no format breaks the file.
+        has(&c.bad("edit_cells", &edits(&p, &r, r#"[{"action":"add_comment","cell":"A2","text":"Mine"}]"#)), &["already has a comment", "read_cells"]);
+        for f in ["0,00 \\\"", "[Red"] {
+            has(&c.bad("edit_cells", &edits(&p, &r, &format!(r#"[{{"action":"format_cells","range":"C2","number_format":"{f}"}}]"#))), &["#,##0.00"]);
+        }
+        has(&c.bad("edit_cells", &edits(&p, &r, r#"[{"action":"create_table","range":"A1:C4"},{"action":"filter","range":"A1:C4","column":"C","values":["5"]}]"#)), &["in a table", "Sort it"]);
+    }
+    for ext in ["pptx", "odp"] {
+        let p = format!("a.{ext}");
+        c.good("create_document", &format!(r##"{{"output":"{p}","text":"# Plan\nFor next year\n\n# Now\n- Up\n  - More\n- Down\n"}}"##));
+        // The levels are read as they are written.
+        let points = r#""text":["Up","  More","Down"]"#;
+        let t = c.good("read_slides", &format!(r#"{{"path":"{p}","from":2}}"#));
+        has(&t, &[points]);
+        let shape = t.split("structuredContent").nth(1).unwrap().split(points).next().unwrap().rsplit(r#""id":"#).next().unwrap().split(',').next().unwrap().to_string();
+        c.edit("edit_slides", &p, "", &format!(r#"[{{"action":"set_text","slide":2,"id":{shape},"text":"Up\n  More\n  Else\nDown"}},{{"action":"add_comment","slide":2,"text":"Sure?"}}]"#));
+        has(&c.good("read_slides", &format!(r#"{{"path":"{p}","from":2}}"#)), &[r#""text":["Up","  More","  Else","Down"]"#, r#""comments":[{"author":"AI agent","text":"Sure?"}]"#]);
+    }
+    has(&c.bad("read_text", &format!(r#"{{"path":{}}}"#, quoted(&docs))), &["not a file", "list_files"]);
+    has(&c.call("read_txt", "{}"), &["There is no such tool", "read_text"]);
+    c.end();
+}
+
+/// A part of a sheet is seen whole, with the charts over it, and not as it would be printed.
+#[test]
+fn a_part_of_a_sheet_is_seen_whole() {
+    let d = place("mcp-part");
+    let mut c = Client::ready(&d, &[]);
+    let row = |n: usize| (0..14).map(|k| format!("{}", n * 100 + k)).collect::<Vec<_>>().join(",");
+    c.good("create_document", &format!(r#"{{"output":"a.xlsx","text":"{}"}}"#, (1..60).map(row).collect::<Vec<_>>().join("\\n")));
+    // As it is printed, in several pages.
+    assert!(!c.good("view", r#"{"path":"a.xlsx"}"#).contains(r#""pages":1"#));
+    let s = c.good("view", r#"{"path":"a.xlsx","range":"A1:N59","size":800}"#);
+    has(&s, &[r#""pages":1"#]);
+    // Without the rest of the paper: wide if it is wide.
+    let size = |s: &str, k: &str| s.split(&format!("\"{k}\":")).nth(1).unwrap().split([',', '}']).next().unwrap().parse::<u32>().unwrap();
+    let s = c.good("view", r#"{"path":"a.xlsx","range":"A1:N4","size":800}"#);
+    assert!(size(&s, "width") == 800 && size(&s, "height") < 200, "{} x {}", size(&s, "width"), size(&s, "height"));
+    has(&c.bad("view", r#"{"path":"a.xlsx","range":"Z1:Z9"}"#), &["nothing to see"]);
+    c.end();
+}

@@ -35,6 +35,38 @@ fn columns(s: &str) -> R<(u32, u32)> {
     let (a, b) = (column(a.trim())?, column(b.trim())?);
     Ok((a.min(b), a.max(b)))
 }
+/// A text of figures that would not be the same as a number: postcodes and codes with zeros in front, and
+/// those of cards and accounts.
+fn is_code(t: &str) -> bool {
+    t.len() > 1 && t.bytes().all(|b| b.is_ascii_digit()) && (t.starts_with('0') || t.len() > 15)
+}
+/// What is written in some cells, with those codes as the texts that they are. A cell with a format of its own
+/// already says what it takes, and a CSV keeps what is written.
+fn as_texts(l: &Workbook, i: usize, v: &mut [(u32, u32, String)]) {
+    for (f, c, t) in v.iter_mut().filter(|x| is_code(&x.2)) {
+        if l.styles.format(l.sheets[i].style(*f, *c)).is_general() {
+            t.insert(0, '\'');
+        }
+    }
+}
+/// Whether a format of numbers is one that Excel opens: with one that is not, it says that the file is damaged.
+fn is_format(s: &str) -> bool {
+    let (mut c, mut parts) = (s.chars(), 1);
+    while let Some(x) = c.next() {
+        let whole = match x {
+            '"' => c.any(|x| x == '"'),
+            '\\' | '_' | '*' => c.next().is_some(),
+            '[' => c.any(|x| x == ']'),
+            ']' => false,
+            _ => true,
+        };
+        parts += usize::from(x == ';');
+        if !whole {
+            return false;
+        }
+    }
+    parts <= 4 && s.chars().count() <= 255 && !s.trim().is_empty() && !ooxml::format::Format::parse(s).unknown
+}
 fn typed(x: &Json) -> String {
     match x {
         Json::Null => String::new(),
@@ -121,7 +153,10 @@ pub fn one(o: &mut Open, name: &str, a: &Json, written: &mut BTreeSet<(String, u
     let at = a.get("at").int().unwrap_or(1).max(1) as u32 - 1;
     match name {
         "set_cells" => {
-            let v = values(cell(a)?, &grid(a, "rows"))?;
+            let mut v = values(cell(a)?, &grid(a, "rows"))?;
+            if !e.is_csv() {
+                as_texts(l, i, &mut v);
+            }
             let sheet = l.sheets[i].name.clone();
             let cells: Vec<(u32, u32)> = v.iter().map(|x| (x.0, x.1)).collect();
             e.write(l, i, v)?;
@@ -192,6 +227,9 @@ pub fn one(o: &mut Open, name: &str, a: &Json, written: &mut BTreeSet<(String, u
         }
         "filter" => {
             let (r, c) = (range(a)?, column(text("column"))?);
+            if l.sheets[i].tables.iter().any(|t| t.range.f0 <= r.f1 && t.range.f1 >= r.f0 && t.range.c0 <= r.c1 && t.range.c1 >= r.c0) {
+                return Err("That range is in a table, and the filter of a table cannot be changed here. Sort it, or filter a list that is not a table.".into());
+            }
             let given = |k: &str| !a.get(k).is_null();
             let k = match (given("values"), given("condition") && given("value")) {
                 (true, false) => Criterion::Values(a.get("values").list().unwrap_or_default().iter().filter_map(|x| x.str()).map(str::to_lowercase).collect()),
@@ -259,7 +297,14 @@ pub fn one(o: &mut Open, name: &str, a: &Json, written: &mut BTreeSet<(String, u
             e.define_name(l, None, text("name"), None, text("refers_to").trim_start_matches('='))?;
             l.names.iter().filter(|n| n.name.eq_ignore_ascii_case(text("name").trim())).try_for_each(|n| may_stay(l, &n.formula))?;
         }
-        "add_comment" => e.set_comment(l, i, cell(a)?, Some(text("text").into()))?,
+        "add_comment" => {
+            let at = cell(a)?;
+            // There is only one in each, and it may be of somebody else.
+            if l.sheets[i].comments.contains_key(&at) || l.sheets[i].threads.contains_key(&at) {
+                return Err("That cell already has a comment, and it would be lost: read_cells says what it has. Put yours in another cell.".into());
+            }
+            e.set_comment(l, i, at, Some(text("text").into()))?;
+        }
         "insert_image" => {
             let p = picture.ok_or("There is no picture.")?;
             let k = e.insert_picture(l, i, cell(a)?, p.bytes, p.svg, p.ext, p.size)?;
@@ -277,6 +322,9 @@ fn given_name(a: &Json) -> bool {
 fn look_of(a: &Json) -> R<Vec<Restyle>> {
     let on = |k: &str| a.get(k).bool();
     let mut v = vec![];
+    if a.get("number_format").str().is_some_and(|f| !is_format(f)) {
+        return Err("number_format is not one that Excel understands. Write it as there, in US English: 0.00, #,##0.00 \"EUR\", 0%, yyyy-mm-dd, General.".into());
+    }
     v.extend(a.get("number_format").str().map(|f| Restyle::Format(f.into())));
     v.extend(on("bold").map(Restyle::Bold));
     v.extend(on("italic").map(Restyle::Italic));
@@ -348,6 +396,8 @@ pub fn from_csv(o: &mut Open, text: &str) -> R<()> {
         return Err(format!("At most {MOST} cells at once."));
     }
     let (e, l) = o.workbook()?;
+    let mut v = v;
+    as_texts(l, 0, &mut v);
     e.write(l, 0, v)?;
     l.sheets.iter().flat_map(|h| h.in_range(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }).filter_map(|(f, x)| h.formula(f, x.col.into()))).try_for_each(|t| may_stay(l, &t))?;
     if others(l) > 0 { Err(OTHERS.into()) } else { Ok(()) }
@@ -356,6 +406,21 @@ pub fn from_csv(o: &mut Open, text: &str) -> R<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn formats_that_excel_opens() {
+        for f in ["0.00", "#,##0.00 \"EUR\"", "0%", "yyyy-mm-dd", "General", "[Red]-0;0;\"none\";@", "[$-409]d mmm", "0\\x", "_-* #,##0_-"] {
+            assert!(is_format(f), "{f}");
+        }
+        for f in ["", " ", "0,00 \"", "[Red", "0]", "0\\", "0_", "0;0;0;@;0", "[nothing]0"] {
+            assert!(!is_format(f), "{f}");
+        }
+    }
+
+    #[test]
+    fn codes_are_not_numbers() {
+        assert_eq!(["007", "08001", "1234567890123456", "0", "0.5", "12", "123456789012345", "", "01/02"].map(is_code), [true, true, true, false, false, false, false, false, false]);
+    }
 
     #[test]
     fn columns_by_their_letters() {
