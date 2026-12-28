@@ -52,11 +52,13 @@ echo "::group::Portable rustyoffice-$V-windows-$ARCH.zip"
 # PowerShell rather than 7-Zip: every Windows image has it.
 powershell -NoProfile -Command "Expand-Archive -LiteralPath '$(cygpath -w "$D/rustyoffice-$V-windows-$ARCH.zip")' -DestinationPath '$T/zip'"
 "$SMOKE" "$S" "$T/smoke-zip" "$T/zip/rustyoffice-$V-windows-$ARCH/rustyoffice.exe"
+[ "$("$T/zip/rustyoffice-$V-windows-$ARCH/rustyoffice.exe" --package installed | tr -d '\r')" = unknown ] || fail "the portable one says that something installed it"
 echo "::endgroup::"
 
 echo "::group::Installer rustyoffice-$V-windows-$ARCH-setup.exe"
 setup "$D/rustyoffice-$V-windows-$ARCH-setup.exe"
 ls "$DIR" "$DIR/icons"
+[ "$("$DIR/rustyoffice.exe" --package installed | tr -d '\r')" = exe ] || fail "it does not know that the .exe installed it"
 "$SMOKE" "$S" "$T/smoke-setup" "$DIR/rustyoffice.exe"
 shortcuts
 native reg query 'HKCU\Software\Classes\.docx\OpenWithProgids' /v RustyOffice.rustywriter >/dev/null || fail ".docx does not offer RustyWriter in Open with"

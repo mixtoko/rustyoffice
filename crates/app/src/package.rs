@@ -286,7 +286,9 @@ pub fn generate(a: &[String]) -> Result<(), String> {
             Some("wix") => wix(),
             Some("extensions") => extensions(),
             Some("metainfo") => metainfo(version, a.get(2).map_or("", String::as_str)),
-            _ => return Err("--package plist|inno|wix|extensions|metainfo [VERSION]".into()),
+            // How the one that is running was installed, for the tests of the packages.
+            Some("installed") => format!("{}\n", crate::updates::installed::kind().name()),
+            _ => return Err("--package plist|inno|wix|extensions|metainfo|installed [VERSION]".into()),
         }
     );
     Ok(())

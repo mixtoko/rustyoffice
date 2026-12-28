@@ -52,6 +52,8 @@ for id in $IDS; do
 done
 cp "$HERE"/share/metainfo/*.xml "$PREFIX/share/metainfo/"
 cp "$HERE"/share/doc/rustyoffice/* "$PREFIX/share/doc/rustyoffice/"
+# So that the program knows how it was installed, to look for new versions.
+echo tar.gz > "$PREFIX/share/doc/rustyoffice/installed-from.txt"
 refrescar
 echo "RustyOffice installed in $PREFIX/bin ($(echo $IDS | tr ' ' ','))"
 INSTALL
@@ -131,6 +133,8 @@ HERE=$(dirname "$(readlink -f "$0")")
 n=$(basename "${ARGV0:-rustyoffice}"); n=${n%%.AppImage}; n=${n%%-*}
 # A server for agents (--mcp) says so in the first place, and has no component.
 [ "${1-}" = --mcp ] || case $n in rustywriter|rustycalc|rustyimpress|rustydraw) set -- --component "$n" "$@" ;; esac
+# Not every way of running it says so, and the program looks at it to know that it is an AppImage.
+export APPDIR="$HERE"
 exec "$HERE/usr/bin/rustyoffice" "$@"
 APPRUN
 chmod 755 "$A/AppRun"

@@ -54,6 +54,7 @@ msi /i "$MSI"
 [ ! -e "$USER_DIR/removed-later.txt" ] || fail "the upgrade left a file of the old version"
 [ ! -e "$ALL_DIR" ] || fail "a per-user installation wrote in $ALL_DIR"
 ls "$USER_DIR" "$USER_DIR/icons"
+[ "$("$USER_DIR/rustyoffice.exe" --package installed | tr -d '\r')" = msi ] || fail "it does not know that the .msi installed it"
 "$HERE/smoke.sh" "$S" "$T/smoke-user" "$USER_DIR/rustyoffice.exe"
 shortcuts "$USER_MENU"
 for x in docx rtf txt md html; do has HKCU "Classes\\.$x\\OpenWithProgids" /v RustyOffice.rustywriter || fail ".$x does not offer RustyWriter in Open with"; done

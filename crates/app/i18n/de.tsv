@@ -6622,3 +6622,22 @@ Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las 
 Conectar un agente de IA…	KI-Agenten verbinden…
 Carpetas para el agente	Ordner für den Agenten
 La hoja que se guarda es «{}».	Gespeichert wird die Tabelle „{}“.
+¿Buscar versiones nuevas una vez por semana?	Einmal pro Woche nach neuen Versionen suchen?
+Solo se pregunta a GitHub cuáles hay. Se cambia cuando quieras en Preferencias.	GitHub wird nur gefragt, welche es gibt. Jederzeit in den Einstellungen änderbar.
+Buscar versiones nuevas una vez por semana	Einmal pro Woche nach neuen Versionen suchen
+Buscar actualizaciones…	Nach Updates suchen…
+Buscando versiones nuevas…	Neue Versionen werden gesucht…
+Se pregunta a GitHub qué versiones hay. No se envía nada tuyo.	GitHub wird gefragt, welche Versionen es gibt. Von Ihnen wird nichts gesendet.
+No se ha podido buscar	Die Suche ist fehlgeschlagen
+Ya tienes la última versión	Sie haben die neueste Version
+Tienes la {}.	Sie haben {}.
+RustyOffice {} está disponible	RustyOffice {} ist verfügbar
+Versión importante: RustyOffice {}	Wichtige Version: RustyOffice {}
+Omitir esta versión	Diese Version überspringen
+Ver en la web	Im Web ansehen
+Versión {}: buscar actualizaciones	Version {}: nach Updates suchen
+Corrige fallos que pueden perder datos o dar resultados equivocados.	Sie behebt Fehler, die Daten verlieren oder falsche Ergebnisse liefern können.
+Descarga el paquete de la web e instálalo con: {}	Laden Sie das Paket aus dem Web herunter und installieren Sie es mit: {}
+La respuesta de GitHub no se entiende	Die Antwort von GitHub ist unverständlich
+No hay conexión con GitHub	Keine Verbindung zu GitHub
+No se sabe qué versión es esta	Es ist nicht bekannt, welche Version dies ist

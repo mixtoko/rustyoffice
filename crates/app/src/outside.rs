@@ -36,6 +36,12 @@ pub fn download(url: &str, max: u64, cancel: &AtomicBool) -> Result<Vec<u8>, Str
     ::spellcheck::install::curl_cancellable(url, max, cancel)
 }
 
+/// Which versions there are: from that address only, without following it anywhere else.
+pub fn versions(url: &str, max: u64, seconds: u32, cancel: &AtomicBool) -> Result<Vec<u8>, ::spellcheck::install::Failed> {
+    through()?;
+    ::spellcheck::install::curl_direct(url, max, seconds, cancel)
+}
+
 /// The dialogs to choose files. They wait: call them from a thread of their own.
 #[derive(Clone, Default)]
 pub struct FileDialog(rfd::FileDialog);
@@ -90,6 +96,7 @@ mod tests {
         assert_eq!(open(OsStr::new("https://example.invalid")), Err(SHUT.into()));
         assert_eq!(compose_mail(Path::new("/x")), Err(SHUT.into()));
         assert_eq!(download("https://example.invalid/x", 10, &AtomicBool::new(false)), Err(SHUT.into()));
+        assert_eq!(versions("https://example.invalid/x", 10, 1, &AtomicBool::new(false)), Err(SHUT.into()));
         assert!(ASKED.load(Relaxed) >= 7);
     }
 
@@ -114,7 +121,7 @@ mod tests {
         for p in v.iter().filter(|p| **p != src.join("outside.rs")) {
             let s = std::fs::read_to_string(p).unwrap();
             for (i, l) in s.lines().enumerate().filter(|(_, l)| !l.trim_start().starts_with("//")) {
-                if ["rfd::", "use rfd", "platform::open_external", "platform::compose_mail", "install::curl", "curl_cancellable"].iter().any(|k| l.contains(k)) {
+                if ["rfd::", "use rfd", "platform::open_external", "platform::compose_mail", "install::curl", "curl_cancellable", "curl_direct"].iter().any(|k| l.contains(k)) {
                     wrong.push(format!("{}:{}: {}", p.display(), i + 1, l.trim()));
                 }
             }

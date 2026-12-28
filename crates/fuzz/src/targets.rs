@@ -47,9 +47,12 @@ pub enum Target {
     /// Messages to the server for agents, with a folder of documents (`mcp.rs`).
     #[cfg(feature = "typing")]
     Mcp,
+    /// What GitHub answers about the versions there are (`updates.rs`).
+    #[cfg(feature = "typing")]
+    Updates,
 }
 
-pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Embedded, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing, #[cfg(feature = "typing")] Target::Convert, #[cfg(feature = "typing")] Target::Mcp];
+pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Embedded, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing, #[cfg(feature = "typing")] Target::Convert, #[cfg(feature = "typing")] Target::Mcp, #[cfg(feature = "typing")] Target::Updates];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -75,6 +78,8 @@ impl Target {
             Target::Convert => "convert",
             #[cfg(feature = "typing")]
             Target::Mcp => "mcp",
+            #[cfg(feature = "typing")]
+            Target::Updates => "updates",
         }
     }
     pub fn from_name(n: &str) -> Option<Target> {
@@ -117,6 +122,8 @@ impl Target {
             Target::Convert => crate::convert::seeds(),
             #[cfg(feature = "typing")]
             Target::Mcp => crate::mcp::seeds(),
+            #[cfg(feature = "typing")]
+            Target::Updates => crate::updates::seeds(),
         }
     }
     /// Values the format gives meaning to, for the XML mutator.
@@ -126,6 +133,8 @@ impl Target {
             Target::Typing => &[],
             #[cfg(feature = "typing")]
             Target::Mcp => crate::mcp::WORDS,
+            #[cfg(feature = "typing")]
+            Target::Updates => crate::updates::WORDS,
             #[cfg(feature = "typing")]
             Target::Convert => &[
                 "0", "-1", "1", "4294967295", "1e308", "NaN", "", "rId1", "p:fade", "p:push", "p14:dur", "advTm", "advClick", "fast", "slow", "l", "r", "u", "d", "in", "out", "horz", "vert", "indefinite", "PT0S", "PT99999999S", "-5pt", "0cm", "1e308cm", "A1", "A1:XFD1048576",
@@ -478,7 +487,7 @@ impl Target {
                 b.splice(at..cut, t.iter().copied());
             }
             #[cfg(feature = "typing")]
-            Target::Mcp if k < 8 => {
+            Target::Mcp | Target::Updates if k < 8 => {
                 let at = r.below(b.len() + 1);
                 let cut = (at + r.below(12)).min(b.len());
                 let t = r.pick(self.dict()).as_bytes();
@@ -829,6 +838,8 @@ impl Runner {
             Target::Convert => crate::convert::run(b, &self.home.get_or_insert_with(Home::new).0),
             #[cfg(feature = "typing")]
             Target::Mcp => crate::mcp::run(b, &self.home.get_or_insert_with(Home::new).0),
+            #[cfg(feature = "typing")]
+            Target::Updates => rustyoffice::updates::read_answer(b),
         }
     }
 

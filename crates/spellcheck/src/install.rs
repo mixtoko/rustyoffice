@@ -479,6 +479,33 @@ pub fn curl(url: &str, max: u64) -> Result<Vec<u8>, String> {
 }
 /// The same, stopped as soon as `cancel` is set (from any thread).
 pub fn curl_cancellable(url: &str, max: u64, cancel: &AtomicBool) -> Result<Vec<u8>, String> {
+    // A stalled server gives up after a minute below 1 KB/s, instead of holding the job.
+    let options = ["--location", "--max-redirs", "5", "--connect-timeout", "20", "--speed-limit", "1024", "--speed-time", "60", "--max-time", "900"];
+    curl_with(&options, url, max, cancel).map_err(|f| f.text)
+}
+/// The same from that address and no other: where it sends to is not followed. `seconds` in all,
+/// and nothing about this program nor this system goes in what is asked.
+pub fn curl_direct(url: &str, max: u64, seconds: u32, cancel: &AtomicBool) -> Result<Vec<u8>, Failed> {
+    curl_with(&["--user-agent", "curl", "--connect-timeout", "10", "--max-time", &seconds.to_string()], url, max, cancel)
+}
+/// Why something was not downloaded.
+#[derive(Debug, PartialEq)]
+pub struct Failed {
+    /// There is no connection: nobody was asked.
+    pub unreached: bool,
+    pub text: String,
+}
+impl From<String> for Failed {
+    fn from(text: String) -> Failed {
+        Failed { unreached: false, text }
+    }
+}
+impl From<&str> for Failed {
+    fn from(text: &str) -> Failed {
+        text.to_string().into()
+    }
+}
+fn curl_with(options: &[&str], url: &str, max: u64, cancel: &AtomicBool) -> Result<Vec<u8>, Failed> {
     if !url.starts_with("https://") || url.bytes().any(|b| b <= b' ' || b == b'"') {
         return Err("dirección no válida".into());
     }
@@ -488,9 +515,8 @@ pub fn curl_cancellable(url: &str, max: u64, cancel: &AtomicBool) -> Result<Vec<
     let exe = curl_path().ok_or("no se encuentra el programa curl para descargar")?;
     let mut c = Command::new(exe);
     // `-q` first: no `.curlrc` can add options (verbose output, other protocols, a proxy).
-    c.args(["-q", "--globoff", "--fail", "--silent", "--show-error", "--location", "--max-redirs", "5", "--proto", "=https", "--proto-redir", "=https", "--tlsv1.2"])
-        // A stalled server gives up after a minute below 1 KB/s, instead of holding the job.
-        .args(["--connect-timeout", "20", "--speed-limit", "1024", "--speed-time", "60", "--max-time", "900"])
+    c.args(["-q", "--globoff", "--fail", "--silent", "--show-error", "--proto", "=https", "--proto-redir", "=https", "--tlsv1.2"])
+        .args(options)
         .arg("--max-filesize")
         .arg(max.to_string())
         .arg(url)
@@ -503,7 +529,7 @@ pub fn curl_cancellable(url: &str, max: u64, cancel: &AtomicBool) -> Result<Vec<
         // No console window.
         c.creation_flags(0x0800_0000);
     }
-    let mut ch = c.spawn().map_err(|e| format!("no se pudo descargar: {e}"))?;
+    let mut ch = c.spawn().map_err(|e| Failed::from(format!("no se pudo descargar: {e}")))?;
     let (stdout, stderr) = (ch.stdout.take(), ch.stderr.take());
     // Its messages on a thread of their own, so a full pipe can never stop it; only the start
     // is kept.
@@ -558,16 +584,16 @@ pub fn curl_cancellable(url: &str, max: u64, cancel: &AtomicBool) -> Result<Vec<
         return Err("la descarga es más grande de lo esperado".into());
     }
     if let Some(Err(e)) = read {
-        return Err(e.to_string());
+        return Err(e.to_string().into());
     }
     match st.code() {
         Some(0) => Ok(out),
-        Some(6 | 7) => Err("sin conexión: no se puede llegar al servidor de diccionarios".into()),
+        Some(6 | 7) => Err(Failed { unreached: true, text: "sin conexión: no se puede llegar al servidor de diccionarios".into() }),
         Some(28) => Err("la descarga tardó demasiado o se quedó parada".into()),
-        Some(22) => Err(format!("el servidor no tiene ese archivo ({})", err.trim())),
+        Some(22) => Err(format!("el servidor no tiene ese archivo ({})", err.trim()).into()),
         Some(35 | 51 | 58 | 60) => Err("conexión segura rechazada (certificado)".into()),
         Some(63) => Err("la descarga es más grande de lo esperado".into()),
-        _ => Err(format!("no se pudo descargar: {}", err.trim())),
+        _ => Err(format!("no se pudo descargar: {}", err.trim()).into()),
     }
 }
 /// What a cancelled download says.

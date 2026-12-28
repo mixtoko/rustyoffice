@@ -2593,3 +2593,12 @@ Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las 
 Conectar un agente de IA…	Conectar um agente de IA…
 Carpetas para el agente	Pastas para o agente
 La hoja que se guarda es «{}».	A planilha que é salva é “{}”.
+Buscando versiones nuevas…	Procurando novas versões…
+Se pregunta a GitHub qué versiones hay. No se envía nada tuyo.	Pergunta-se ao GitHub quais versões existem. Nada seu é enviado.
+Ya tienes la última versión	Você já tem a versão mais recente
+Tienes la {}.	Você tem a {}.
+Solo se pregunta a GitHub cuáles hay. Se cambia cuando quieras en Preferencias.	Só se pergunta ao GitHub quais existem. Mude quando quiser nas Preferências.
+Descarga el paquete de la web e instálalo con: {}	Baixe o pacote da Web e instale-o com: {}
+La respuesta de GitHub no se entiende	Não foi possível entender a resposta do GitHub
+No hay conexión con GitHub	Não há conexão com o GitHub
+No se sabe qué versión es esta	Não se sabe qual é esta versão

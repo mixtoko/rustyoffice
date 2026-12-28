@@ -8,6 +8,8 @@ pub mod cfb;
 pub mod convert;
 #[cfg(feature = "typing")]
 pub mod mcp;
+#[cfg(feature = "typing")]
+pub mod updates;
 pub mod mutate;
 pub mod redact;
 pub mod rng;
@@ -182,6 +184,11 @@ mod tests {
     #[test]
     fn mcp() {
         quick(Target::Mcp, 300);
+    }
+    #[cfg(feature = "typing")]
+    #[test]
+    fn updates() {
+        quick(Target::Updates, 300);
     }
     #[test]
     fn signatures() {
