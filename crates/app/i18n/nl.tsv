@@ -1257,6 +1257,10 @@ Documento combinado con {}: guárdalo donde quieras	Document samengevoegd met {}
 Hecho: «Combinado {}», {}	Klaar: “Samengevoegd {}”, {}
 Hoja: {}	Werkblad: {}
 No se encuentra {}: elige dónde están los datos	{} kan niet worden gevonden: kies waar de gegevens staan
+¿Leer los datos de este archivo?	De gegevens van dit bestand lezen?
+Leer	Lezen
+El documento dice que los datos para combinar están ahí.	Volgens het document staan daar de gegevens om samen te voegen.
+{} no se lee por seguridad: elige dónde están los datos	{} wordt om veiligheidsredenen niet gelezen: kies waar de gegevens staan
 No se ha podido enlazar: {}	Kon niet koppelen: {}
 No se puede combinar: {}	Kan niet samenvoegen: {}
 PDF de {} páginas guardado en {}	PDF van {} pagina's opgeslagen in {}

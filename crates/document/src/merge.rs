@@ -527,7 +527,8 @@ fn c_of(c: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>, id: u32) ->
 
 // ---------- Data source in the settings ----------
 
-/// Data file linked to the document, saved as Word saves it.
+/// Data file linked to the document, saved as Word saves it. The one that a document says comes from whoever wrote
+/// it: its path is not to be touched, not even to see if it is there, before checking `read_target` and asking.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Origin {
     pub path: PathBuf,
@@ -537,9 +538,20 @@ pub struct Origin {
 fn settings(q: &mut Package, part: &str) -> Option<String> {
     q.relationships(part).into_values().find(|r| r.kind == "settings" && !r.external).map(|r| r.target)
 }
+/// A drive of Windows and its folder: `C:\x` or `C:/x`.
+fn has_drive(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && matches!(b[2], b'/' | b'\\')
+}
 fn to_url(p: &Path) -> String {
-    let mut o = String::from("file://");
-    for b in p.to_string_lossy().bytes() {
+    let s = p.to_string_lossy();
+    // `file:///C:/x` and `file://server/x`, as Windows writes them.
+    let (mut o, s) = match (has_drive(&s), s.strip_prefix("\\\\")) {
+        (true, _) => (format!("file:///{}", &s[..2]), s[2..].replace('\\', "/")),
+        (_, Some(r)) => ("file://".to_string(), r.replace('\\', "/")),
+        _ => ("file://".to_string(), s.to_string()),
+    };
+    for b in s.bytes() {
         if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) {
             o.push(b as char);
         } else {
@@ -548,9 +560,7 @@ fn to_url(p: &Path) -> String {
     }
     o
 }
-fn from_url(u: &str) -> Option<PathBuf> {
-    let s = u.strip_prefix("file://").unwrap_or(u);
-    let s = s.strip_prefix("localhost").unwrap_or(s);
+fn decoded(s: &str) -> Option<String> {
     let b = s.as_bytes();
     let mut o = Vec::with_capacity(b.len());
     let mut i = 0;
@@ -567,11 +577,29 @@ fn from_url(u: &str) -> Option<PathBuf> {
             }
         }
     }
-    let s = String::from_utf8(o).ok()?;
+    String::from_utf8(o).ok()
+}
+fn from_url(u: &str) -> Option<PathBuf> {
+    let s = match u.strip_prefix("file://") {
+        Some(r) => {
+            let r = decoded(r.strip_prefix("localhost").unwrap_or(r))?;
+            match r.strip_prefix('/') {
+                Some(d) if has_drive(d) => d.to_string(),
+                // Another computer.
+                _ if !r.is_empty() && !r.starts_with('/') && !has_drive(&r) => format!("//{r}"),
+                _ => r,
+            }
+        }
+        None => decoded(u)?,
+    };
     (!s.is_empty()).then(|| PathBuf::from(s))
 }
-/// The data source the document has saved, if it is a mail merge main document.
-pub fn read_source(q: &mut Package, part: &str) -> Option<Origin> {
+/// A path that is not an address, written so that it is read as it is.
+fn as_target(s: &str) -> String {
+    if s.get(..5).is_some_and(|x| x.eq_ignore_ascii_case("file:")) { s.to_string() } else { s.replace('%', "%25").replace('#', "%23") }
+}
+/// What the document says of where its data are, to be checked before touching anything, and the sheet.
+pub fn read_target(q: &mut Package, part: &str) -> Option<(String, Option<String>)> {
     let s = settings(q, part)?;
     let n = q.xml(&s).ok()?;
     let m = n.child("mailMerge")?;
@@ -579,13 +607,24 @@ pub fn read_source(q: &mut Package, part: &str) -> Option<Origin> {
     let rel = m.child("dataSource").and_then(|d| d.rel("id")).and_then(|i| q.relationships(&s).remove(i)).map(|r| r.target);
     let query = val("query").unwrap_or_default();
     let connection = val("connectString").unwrap_or_default();
-    let path = rel
-        .and_then(|r| from_url(&r))
-        .or_else(|| connection.split(';').find_map(|x| x.trim().strip_prefix("Data Source=")).and_then(from_url))
-        .or_else(|| query.split_once(" FROM ").map(|x| x.1.trim().trim_matches('`')).filter(|x| !x.ends_with('$')).and_then(from_url))?;
+    let good = |t: &String| from_url(t).is_some();
+    let target = rel
+        .filter(good)
+        .or_else(|| connection.split(';').find_map(|x| x.trim().strip_prefix("Data Source=")).map(as_target).filter(good))
+        .or_else(|| query.split_once(" FROM ").map(|x| x.1.trim().trim_matches('`')).filter(|x| !x.ends_with('$')).map(as_target).filter(good))?;
+    // Up to 0.14.1 a path of Windows was written as if its drive were a computer: `file://C%3A%5Cx`.
+    let target = match target.strip_prefix("file://").and_then(decoded).filter(|r| has_drive(r)) {
+        Some(_) => format!("file:///{}", &target[7..]),
+        None => target,
+    };
     // SELECT * FROM `Sheet1$`
     let sheet = query.split_once('`').and_then(|x| x.1.split_once('`')).map(|x| x.0.trim_end_matches('$').to_string()).filter(|h| !h.is_empty());
-    Some(Origin { path, sheet })
+    Some((target, sheet))
+}
+/// The data source the document has saved, if it is a mail merge main document.
+pub fn read_source(q: &mut Package, part: &str) -> Option<Origin> {
+    let (target, sheet) = read_target(q, part)?;
+    Some(Origin { path: from_url(&target)?, sheet })
 }
 /// Order of the settings that can go before `mailMerge`.
 const BEFORE_MAILMERGE: &[&str] = &[

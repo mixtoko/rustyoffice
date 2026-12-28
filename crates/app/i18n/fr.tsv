@@ -1285,6 +1285,10 @@ Documento combinado con {}: guárdalo donde quieras	Document fusionné avec {} 
 Hecho: «Combinado {}», {}	Terminé : « Fusionné {} », {}
 Hoja: {}	Feuille : {}
 No se encuentra {}: elige dónde están los datos	{} est introuvable : choisissez où se trouvent les données
+¿Leer los datos de este archivo?	Lire les données de ce fichier ?
+Leer	Lire
+El documento dice que los datos para combinar están ahí.	Le document indique que les données à fusionner s'y trouvent.
+{} no se lee por seguridad: elige dónde están los datos	{} n'est pas lu par sécurité : choisissez où se trouvent les données
 No se ha podido enlazar: {}	Impossible de lier : {}
 No se puede combinar: {}	Fusion impossible : {}
 PDF de {} páginas guardado en {}	PDF de {} pages enregistré dans {}

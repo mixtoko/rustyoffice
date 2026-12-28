@@ -1,6 +1,7 @@
 //! Mail merge: a panel to the right of a document to pick the data, insert fields, preview each
 //! record and generate the letters.
 mod blocks;
+mod linked;
 mod mail;
 mod threads;
 use super::dialog::form::{Form, Item};
@@ -115,6 +116,8 @@ pub(super) struct Panel {
     note: Option<String>,
     /// What was asked for before the data were there: it is done when they are.
     waiting: Option<Oc>,
+    /// Whether the file that the document says is read is being asked.
+    asking: bool,
     list: Rect,
     /// The document that is being made is to be printed.
     print: bool,
@@ -145,6 +148,7 @@ impl Panel {
             work: None,
             note: None,
             waiting: None,
+            asking: false,
             list: [0.; 4],
             print: false,
         }
@@ -302,7 +306,7 @@ impl App {
             Oc::Find => {
                 if !self.merge_here() {
                     let asks = self.open_merge();
-                    if asks.is_some() || !self.merge_here() {
+                    if asks.is_some() || !self.merge_here() || self.merge.as_ref().is_some_and(|p| p.asking) {
                         return asks;
                     }
                 }
@@ -342,7 +346,7 @@ impl App {
         }
         let r = self.merge_cmd(Oc::Open);
         let tab = self.tabs.get(self.current).map(|p| p.id);
-        if let Some(p) = self.merge.as_mut().filter(|p| p.loading && Some(p.tab) == tab) {
+        if let Some(p) = self.merge.as_mut().filter(|p| (p.loading || p.asking) && Some(p.tab) == tab) {
             p.waiting = Some(o);
         }
         r
@@ -361,17 +365,8 @@ impl App {
             return None;
         }
         self.close_merge();
-        let origin = self.merge_view(id)?.merge_source();
         self.merge = Some(Box::new(Panel::new(id)));
-        let o = origin?;
-        if o.path.is_file() {
-            self.load_merge(o.path, o.sheet);
-            return None;
-        }
-        // The document was linked to data that is gone: ask for it again.
-        self.merge_note(trf!("No se encuentra {}: elige dónde están los datos", name(&o.path)));
-        let folder = o.path.parent().filter(|d| d.is_dir()).map(Path::to_path_buf);
-        Some(WindowCommand::Merge(Request { id, what: What::Data, name: String::new(), folder }))
+        self.linked_data(id)
     }
     fn close_merge(&mut self) {
         let Some(p) = self.merge.take() else { return };
@@ -387,6 +382,7 @@ impl App {
     }
     /// The data for the document that the labels dialog has just made.
     pub(super) fn load_labels_data(&mut self, from: Origin) {
+        self.data_chosen(&from.path);
         self.load_merge(from.path, from.sheet);
     }
     /// Where the data chosen for the current document come from.
@@ -592,7 +588,10 @@ impl App {
                     return None;
                 }
                 match q {
-                    What::Data => self.load_merge(path, None),
+                    What::Data => {
+                        self.data_chosen(&path);
+                        self.load_merge(path, None)
+                    }
                     q => self.generate_merge(q, Some(path)),
                 }
             }

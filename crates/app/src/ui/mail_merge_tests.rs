@@ -107,6 +107,9 @@ fn panel_preview_and_generate() {
     b2.wait();
     b2.action(Action::Spell(spelling::Oo::Tools));
     assert_eq!(b2.action(c(Oc::Open)), None);
+    // Not before asking.
+    assert!(b2.app.dialog.is_some() && !b2.app.combining());
+    b2.key(Key::Enter, false);
     b2.wait();
     assert_eq!(b2.app.merge.as_ref().unwrap().selected.len(), 3);
     // What is asked for before the data have been read is done as soon as they are.
@@ -115,6 +118,7 @@ fn panel_preview_and_generate() {
         b.app.open(doc.clone());
         b.wait();
         assert_eq!(b.app.merge_with_data(Oc::Generate(q)), None);
+        b.key(Key::Enter, false);
         let asked = b.wait_for(|e| matches!(e, Event::Merge(Message::Data { .. })));
         assert!(matches!(asked, Some(WindowCommand::Merge(Request { what, .. })) if what == q));
         assert!(b.app.merge.as_ref().unwrap().waiting.is_none());
@@ -124,7 +128,7 @@ fn panel_preview_and_generate() {
     b3.app.open(doc);
     b3.wait();
     b3.action(Action::Spell(spelling::Oo::Tools));
-    assert!(matches!(b3.action(c(Oc::Open)), Some(WindowCommand::Merge(Request { what: What::Data, folder: Some(_), .. }))));
+    assert!(matches!(b3.action(c(Oc::Open)), Some(WindowCommand::Merge(Request { what: What::Data, folder: None, .. }))));
     assert!(b3.app.merge.as_ref().unwrap().note.as_ref().unwrap().contains("gente.csv"));
     let _ = std::fs::remove_dir_all(dir);
     let _ = std::fs::remove_dir_all(output);

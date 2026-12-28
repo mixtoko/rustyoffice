@@ -121,6 +121,12 @@ impl Editor {
         let part = self.part.clone();
         crate::merge::read_source(&mut self.q, &part)
     }
+    /// The same as it is written, for checking where it leads.
+    pub fn merge_target(&mut self) -> Option<(String, Option<String>)> {
+        self.q.refresh();
+        let part = self.part.clone();
+        crate::merge::read_target(&mut self.q, &part)
+    }
     /// Saves the data file in the document, or removes it. It is left unsaved, but it is not undoable.
     pub fn set_merge_source(&mut self, o: Option<&Origin>) -> R<()> {
         if self.merge_source().as_ref() == o {

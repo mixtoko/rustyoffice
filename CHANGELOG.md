@@ -6,6 +6,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - **Signing a PDF** says so when the file has pages, or annotations over them, beyond those that are read: a file made on purpose could keep a page that you never saw, and your signature covered it.
+- **Signing a PDF** also says so when a page is not drawn whole: too many objects, a picture or some content that cannot be read, annotations that are not understood. It was only told on opening it.
+- **Mail merge**: the file of data that a document names is not looked for nor read until you have seen its whole path and said yes. A letter from somebody else could make Windows send your credentials to another computer, just by opening the panel. If it is in another computer, or its kind is not one that is opened, you are asked where the data is.
 - OpenDocument: a small file with a chart that says to repeat its rows, in a hundred series, takes less than half the memory.
 - RustyCalc: a function that does not exist and is given a range, `=IFERROR(SUMM(A1:A2),7)`, gives the same in every workbook. In one without names or filters the whole formula was `#NAME?`, and it could be something else when the file was opened again. What such a function is given is no longer looked at: `=SUMM(1/0)` is `#NAME?`.
 - RustyCalc: `=SUM(A:A 3:3)`, what a column and a row share, can be typed in that order too, and is worked out in the files that have it.
