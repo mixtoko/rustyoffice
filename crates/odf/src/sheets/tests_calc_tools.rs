@@ -80,6 +80,17 @@ fn warns_about_macros() {
     assert!(c.warnings.iter().any(|a| a.contains("macros")), "{:?}", c.warnings);
 }
 
+/// LibreOffice leaves beside a colour given by hand the one of the theme of the style behind it: what is seen counts.
+#[test]
+fn a_colour_that_is_not_the_one_it_says() {
+    let styles = "<style:style style:name=\"ce1\" style:family=\"table-cell\"><style:text-properties fo:color=\"#ffffff\"><loext:char-complex-color loext:theme-type=\"dark1\" loext:color-type=\"theme\"/></style:text-properties></style:style><style:style style:name=\"ce2\" style:family=\"table-cell\"><style:text-properties fo:color=\"#4472c4\"><loext:char-complex-color loext:theme-type=\"accent1\" loext:color-type=\"theme\"/></style:text-properties></style:style>";
+    let content = format!("<?xml version=\"1.0\"?><office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\"><office:automatic-styles>{styles}</office:automatic-styles><office:body><office:spreadsheet><table:table table:name=\"a\"><table:table-row><table:table-cell table:style-name=\"ce1\" office:value-type=\"string\"><text:p>x</text:p></table:table-cell><table:table-cell table:style-name=\"ce2\" office:value-type=\"string\"><text:p>y</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>");
+    let mut q = ooxml::Package::from_bytes(from_xlsx(&spreadsheet::blank::template("a").write().unwrap()).unwrap().bytes).unwrap();
+    q.set("content.xml", content.into_bytes());
+    let back = String::from_utf8(ooxml::Package::from_bytes(to_xlsx(&q.write().unwrap()).unwrap().bytes).unwrap().part("xl/styles.xml").unwrap()).unwrap();
+    assert!(back.contains("rgb=\"FFFFFFFF\"") && back.contains("theme=\"4\""), "{back}");
+}
+
 /// As Excel writes it: the letters of the workbook itself are of the theme.
 #[test]
 fn the_usual_letters_of_the_theme() {

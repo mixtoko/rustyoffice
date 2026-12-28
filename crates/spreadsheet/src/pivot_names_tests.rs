@@ -449,3 +449,79 @@ fn a_chart_in_an_ods_draws_only_the_data() {
         }
     }
 }
+
+/// A pivot table made of a whole table is of it by its name, so the rows that it gets count, and its line of totals does
+/// not. One that a file has by its cells says that there are rows left out.
+#[test]
+fn of_a_table_that_grows() {
+    let (mut l, mut e) = workbook(SALES);
+    e.create_table(&mut l, 0, Range::read("A1:D7").unwrap(), true, None).unwrap();
+    let name = l.sheets[0].tables[0].name.clone();
+    assert_eq!(crate::pivot::source_at(&l.sheets[0], Range::single(2, 1)), Range::read("A1:D7"));
+    assert_eq!(crate::pivot::source_at(&l.sheets[0], Range::single(9, 1)), None);
+    e.create_pivot(&mut l, &def(&[0], &[]), Target::Cell(0, 0, 6)).unwrap();
+    const CACHE: &str = "xl/pivotCache/pivotCacheDefinition1.xml";
+    let cache = |e: &mut Editor| String::from_utf8(e.package.part(CACHE).unwrap()).unwrap();
+    assert!(cache(&mut e).contains(&format!("<worksheetSource name=\"{name}\"/>")), "{}", cache(&mut e));
+    let total = |l: &Workbook| {
+        let r = l.sheets[0].pivots[0];
+        l.visible(&l.sheets[0], r.f1, r.c1 - 1).parse::<f64>().unwrap()
+    };
+    let was = total(&l);
+    let row = |f: u32| ["Oeste", "Kiwis", "1000", "1"].iter().enumerate().map(|(c, t)| (f, c as u32, t.to_string())).collect::<Vec<_>>();
+    e.write(&mut l, 0, row(7)).unwrap();
+    assert_eq!(l.sheets[0].tables[0].range, Range::read("A1:D8").unwrap());
+    e.refresh_pivot(&mut l, 0, 0).unwrap();
+    assert_eq!(total(&l), was + 1000.);
+    let x = crate::TableSettings { totals: true, ..crate::TableSettings::of(&l.sheets[0].tables[0]) };
+    e.set_table(&mut l, 0, 0, &x).unwrap();
+    e.refresh_pivot(&mut l, 0, 0).unwrap();
+    assert_eq!(total(&l), was + 1000.);
+    assert_eq!(e.read_pivot(&l, 0, 0).unwrap().origin, Range::read("A1:D8").unwrap());
+    assert_eq!(crate::pivot::source_at(&l.sheets[0], Range::single(8, 1)), Range::read("A1:D8"));
+    // By its cells, as those saved before.
+    let b = {
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let x = String::from_utf8(q.part(CACHE).unwrap()).unwrap().replacen(&format!("name=\"{name}\"/>"), "ref=\"A1:D7\" sheet=\"Datos\"/>", 1);
+        q.set(CACHE, x.into_bytes());
+        q.write().unwrap()
+    };
+    let mut l = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::new(b, false).unwrap();
+    let mut d = e.read_pivot(&l, 0, 0).unwrap();
+    assert_eq!((d.origin, d.rows_below(&l)), (Range::read("A1:D7").unwrap(), 1));
+    d.origin.f1 += 1;
+    e.change_pivot(&mut l, 0, 0, &d).unwrap();
+    assert_eq!(total(&l), was + 1000.);
+    assert!(cache(&mut e).contains(&format!("name=\"{name}\"")));
+}
+
+/// One that fails when its cells and its part are already written stays as it was, and the others are refreshed.
+#[test]
+fn one_that_fails_half_way_stays_as_it_was() {
+    let (mut l, mut e) = workbook(SALES);
+    e.create_pivot(&mut l, &def(&[0], &[]), Target::Cell(0, 0, 6)).unwrap();
+    e.create_pivot(&mut l, &def(&[0], &[]), Target::Cell(0, 0, 14)).unwrap();
+    e.insert_pivot_chart(&mut l, 0, 0, 0).unwrap();
+    // Its chart can no longer be read: it is the last thing that is done.
+    let chart = e.package.names().find(|n| n.starts_with("xl/charts/chart")).unwrap().to_string();
+    e.package.set(&chart, b"<c:chartSpace".to_vec());
+    e.write(&mut l, 0, vec![(1, 0, "Nueva".into()), (1, 2, "1000".into())]).unwrap();
+    let cells = |l: &Workbook, c: u32| (0..12).map(|f| (c..c + 4).map(|c| l.visible(&l.sheets[0], f, c)).collect::<Vec<_>>()).collect::<Vec<_>>();
+    let parts = |e: &mut Editor| {
+        let mut v: Vec<String> = e.package.names().map(String::from).collect();
+        v.sort();
+        // Those of the other table do change.
+        v.into_iter().filter(|n| !n.contains("/pivotTable2") && !n.contains("/pivottable2") && !n.contains("efinition2") && !n.contains("ecords2")).map(|n| (e.package.part(&n).unwrap(), n)).filter(|x| x.1.contains("pivot") || x.1.contains("chart")).collect::<Vec<_>>()
+    };
+    let (was, other, files, at) = (cells(&l, 6), cells(&l, 14), parts(&mut e), l.sheets[0].pivots[0]);
+    assert!(files.len() >= 3, "{}", files.len());
+    let r = e.refresh_pivots(&mut l);
+    assert_eq!((r.done, r.failed.is_some()), (1, true));
+    assert_eq!((cells(&l, 6), l.sheets[0].pivots[0]), (was, at));
+    assert!(parts(&mut e) == files);
+    assert_ne!(cells(&l, 14), other);
+    // It is one step to undo.
+    e.undo(&mut l, false);
+    assert_eq!(cells(&l, 14), other);
+}

@@ -200,7 +200,6 @@ no es un documento de Word	not a Word document
 contenido demasiado anidado, no visible	content nested too deep, not shown
 contenido incrustado no visible	embedded content not shown
 campo sin cerrar: puede faltar o sobrar texto	unclosed field: text may be missing or extra
-imagen externa no descargada	external picture not downloaded
 objeto incrustado no visible	embedded object not shown
 forma antigua no visible	old shape not shown
 control de cambios mostrado como aceptado	tracked changes shown as accepted
@@ -289,7 +288,6 @@ algunas animaciones se cambian por la más parecida	some animations are replaced
 hay demasiadas formas en una diapositiva	there are too many shapes on a slide
 los objetos 3D no se convierten	3D objects are not converted
 los controles no se convierten	controls are not converted
-las imágenes enlazadas fuera del archivo no se convierten	pictures linked outside the file are not converted
 los objetos y vídeos sin imagen de muestra no se convierten	objects and videos without a preview picture are not converted
 El archivo no es una presentación de PowerPoint.	The file is not a PowerPoint presentation.
 alguna diapositiva está dañada y sale vacía	some slide is damaged and comes out empty
@@ -1461,3 +1459,15 @@ Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreO
 no hay nada dibujado	nothing is drawn
 El ancho tiene que estar entre 1 y 1790 píxeles	The width must be between 1 and 1790 pixels
 Ese campo no filtra la tabla dinámica	That field does not filter the pivot table
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Objects linked to another file are left as their picture: saving loses which file they point to.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument does not keep the address of pictures that are also inside the document.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Background pictures of paragraphs, tables and boxes are not shown, and are lost when saving.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	The linked picture of a header or footer is lost when saving.
+el campo de firma es de solo lectura	the signature field is read-only
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	the signature field requires certifying the document, which RustyOffice cannot do
+el campo de firma exige otro motivo	the signature field requires another reason
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	the signature field requires a timestamp, which RustyOffice cannot add
+el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	the signature field requires a kind of signature that RustyOffice cannot make
+el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	the signature field only allows certain certificates, and it cannot be told that this is one of them
+el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	the signature field has several boxes, and RustyOffice cannot sign it
+ese campo de firma ya no está o ya está firmado	that signature field is no longer there or is already signed

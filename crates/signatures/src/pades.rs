@@ -13,7 +13,7 @@ use crate::pkcs12::Identity;
 use crate::report::{Added, Report, Signature, Status};
 use crate::trust::Store;
 use crate::{cms, odf, Error};
-pub use pdf_import::signed::{Drawing, Look, Picture};
+pub use pdf_import::signed::{Drawing, Empty, Look, Picture};
 use pdf_import::signed::{self, After, Field, Revisions};
 
 /// Signatures of one file checked, at most.
@@ -278,19 +278,29 @@ pub fn sign(b: &[u8], id: &Identity, o: &odf::Options) -> Result<Vec<u8>, Error>
 /// The same for a PDF with a password, which goes on being encrypted, or with a box of the
 /// signature that is seen on a page.
 pub fn sign_with(b: &[u8], password: Option<&str>, id: &Identity, o: &odf::Options, look: Option<&Look>) -> Result<Vec<u8>, Error> {
+    sign_field(b, password, id, o, look, None)
+}
+
+/// The same in a field of the form that was waiting to be signed (`signed::Empty::object`): in its
+/// box, whatever place `look` says. A field with a box that is not given a drawing stays empty to
+/// the eye.
+pub fn sign_field(b: &[u8], password: Option<&str>, id: &Identity, o: &odf::Options, look: Option<&Look>, field: Option<u32>) -> Result<Vec<u8>, Error> {
     let fail = |e: pdf_import::Error| match e {
         pdf_import::Error::Unsupported(s) => Error::Unsupported(s),
         e => Error::Malformed(e.to_string()),
     };
+    let h = id.key.scheme().hash();
     let n = signed::New {
         sub_filter: "ETSI.CAdES.detached".into(),
         time: date(o.now, o.utc_offset),
         reason: o.description.clone(),
         signer: Some(id.cert.subject.display()),
         reserve: reserve(id),
+        field,
+        hash: h.name().into(),
+        certificate: id.cert.der.clone(),
     };
     let p = signed::prepare(b, password, &n, look).map_err(fail)?;
-    let h = id.key.scheme().hash();
     let mut x = h.hasher();
     for r in p.ranges() {
         x.update(r);

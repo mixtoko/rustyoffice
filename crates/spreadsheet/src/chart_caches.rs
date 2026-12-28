@@ -143,6 +143,14 @@ pub(crate) fn fill_bare(q: &mut ooxml::Package, l: &Workbook) {
     }
 }
 
+/// A chart part with what its cells have now.
+pub(crate) fn with_values(l: &Workbook, b: Vec<u8>) -> Vec<u8> {
+    let Ok(mut t) = Tree::read(&b) else { return b };
+    let mut root = std::mem::replace(&mut t.root, Elem::new(0, ""));
+    let changed = each(&mut root, "", l, (false, false), &mut t, &mut MOST_IN_ALL.clone());
+    t.root = root;
+    if changed { t.write() } else { b }
+}
 /// If it is ours, also how their numbers are written is that of the cells.
 fn each(e: &mut Elem, parent: &str, l: &Workbook, how: (bool, bool), t: &mut Tree, left: &mut u64) -> bool {
     if ["strRef", "numRef", "multiLvlStrRef", "datalabelsRange"].iter().any(|k| e.is(k)) {

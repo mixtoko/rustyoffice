@@ -175,13 +175,13 @@ impl Editor {
         }
         let extra = formulas(&h, &h.tables[k], (f + 1, f + 1), &|_, _| false);
         drop(h);
-        self.joined(l, |s, l| {
+        self.with_table_charts(l, i, |s, l| s.joined(l, |s, l| {
             s.dress_new_rows(l, i, &new)?;
             let v = extra.into_iter().map(|(f, c, x)| (f, c, Some(Self::formula_at(l, i, f, c, &x)), None)).collect();
             let old = s.swap_tables(l, i, new);
             s.record_tables(i, old, next);
             s.change(l, i, v, next)
-        })?;
+        }))?;
         Ok(Some((f + 1, r.c0)))
     }
 }

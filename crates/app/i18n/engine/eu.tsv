@@ -195,7 +195,6 @@ no es un documento de Word	ez da Word dokumentu bat
 contenido demasiado anidado, no visible	eduki habiaratuegia, ez da ikusten
 contenido incrustado no visible	eduki kapsulatua ez da ikusten
 campo sin cerrar: puede faltar o sobrar texto	itxi gabeko eremua: testua falta edo sobera egon daiteke
-imagen externa no descargada	kanpoko irudia ez da deskargatu
 objeto incrustado no visible	objektu kapsulatua ez da ikusten
 forma antigua no visible	forma zaharra ez da ikusten
 control de cambios mostrado como aceptado	aldaketen jarraipena onartuta bezala erakusten da
@@ -282,7 +281,6 @@ algunas animaciones se cambian por la más parecida	animazio batzuen ordez antze
 hay demasiadas formas en una diapositiva	forma gehiegi daude diapositiba batean
 los objetos 3D no se convierten	3D objektuak ez dira bihurtzen
 los controles no se convierten	kontrolak ez dira bihurtzen
-las imágenes enlazadas fuera del archivo no se convierten	fitxategitik kanpo estekatutako irudiak ez dira bihurtzen
 los objetos y vídeos sin imagen de muestra no se convierten	aurrebista-irudirik gabeko objektuak eta bideoak ez dira bihurtzen
 El archivo no es una presentación de PowerPoint.	Fitxategia ez da PowerPoint aurkezpen bat.
 alguna diapositiva está dañada y sale vacía	diapositibaren bat hondatuta dago eta hutsik ateratzen da
@@ -1440,3 +1438,15 @@ Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreO
 no hay nada dibujado	ez dago ezer marraztuta
 El ancho tiene que estar entre 1 y 1790 píxeles	Zabalerak 1 eta 1790 pixel artekoa izan behar du
 Ese campo no filtra la tabla dinámica	Eremu horrek ez du taula dinamikoa iragazten
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Beste fitxategi bati estekatutako objektuak beren irudian geratzen dira: gordetzean galdu egiten da zein fitxategitara zuzentzen duten.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument-ek ez du gordetzen dokumentuaren barruan ere dauden irudien helbidea.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Paragrafoen, taulen eta koadroen atzeko planoko irudiak ez dira ikusten, eta gordetzean galdu egiten dira.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	Goiburuko edo oineko irudi estekatua galdu egiten da gordetzean.
+el campo de firma es de solo lectura	sinadura-eremua irakurtzeko soilik da
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	sinadura-eremuak dokumentua ziurtatzea eskatzen du, eta RustyOfficek ez daki hori egiten
+el campo de firma exige otro motivo	sinadura-eremuak beste arrazoi bat eskatzen du
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	sinadura-eremuak denbora-zigilua eskatzen du, eta RustyOfficek ez daki jartzen
+el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	sinadura-eremuak RustyOfficek egiten ez dakien sinadura mota bat eskatzen du
+el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	sinadura-eremuak ziurtagiri jakin batzuk bakarrik onartzen ditu, eta ezin da ziurtatu hau haietako bat denik
+el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	sinadura-eremuak hainbat lauki ditu, eta RustyOfficek ez daki sinatzen
+ese campo de firma ya no está o ya está firmado	sinadura-eremu hori ez dago jada, edo sinatuta dago

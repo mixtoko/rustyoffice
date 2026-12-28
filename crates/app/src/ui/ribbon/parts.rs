@@ -205,10 +205,7 @@ impl App {
                 self.open_menu(x, y, v);
             }
             Part::Preview | Part::Record(_) | Part::Generate(_) | Part::Address | Part::Greeting | Part::PrintMerge => {
-                if self.merge_origin().is_none() {
-                    return self.merge_cmd(Oc::Open);
-                }
-                return self.merge_cmd(match p {
+                return self.merge_with_data(match p {
                     Part::Record(d) => Oc::Record(d),
                     Part::Generate(q) => Oc::Generate(q),
                     Part::Address => Oc::Address,
@@ -272,6 +269,11 @@ impl App {
             Part::MoreBorders => self.open_para_form(3),
             Part::HeaderRows => {
                 let on = self.part_on(p) == Some(true);
+                let far = matches!(self.view(), Some(View::Word(v)) if v.current_selection().and_then(|s| v.with_editor(|e| e.may_repeat(s))) == Some(false));
+                if !on && far {
+                    self.notify("Los títulos se repiten desde la primera fila: pon ahí el cursor o elige las filas desde ella");
+                    return None;
+                }
                 return self.make(Action::WriterLayout(Am::Cells(3, !on as u8)));
             }
             Part::Border(i) => {

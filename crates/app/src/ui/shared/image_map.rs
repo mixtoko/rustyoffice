@@ -69,6 +69,8 @@ pub(in crate::ui) struct Board {
     pub lines: Vec<(Vec<[f32; 2]>, u32, f32)>,
     /// Nobody has asked for the last of them yet.
     drawn: bool,
+    /// Rectangles that are there and are not changed, and which of them matters.
+    pub marks: Vec<([f32; 4], bool)>,
 }
 impl Board {
     /// A page, no larger than `room`, and a rectangle in it to draw again or move.
@@ -101,7 +103,7 @@ impl Board {
     fn new(data: Vec<u8>, clip: [f32; 4], size: (f32, f32), map: ImageMap) -> Board {
         let k = (ROOM.0 / size.0.max(1.)).min(ROOM.1 / size.1.max(1.));
         let size = ((size.0 * k).max(8.), (size.1 * k).max(8.));
-        Board { data: Arc::new(data), picked: None, clip, size, place: [0.; 4], chosen: (!map.0.is_empty()).then_some(0), map, shown: None, tool: Tool::Choose, grip: None, before: (false, false), draft: vec![], only: false, lines: vec![], drawn: false }
+        Board { data: Arc::new(data), picked: None, clip, size, place: [0.; 4], chosen: (!map.0.is_empty()).then_some(0), map, shown: None, tool: Tool::Choose, grip: None, before: (false, false), draft: vec![], only: false, lines: vec![], drawn: false, marks: vec![] }
     }
     fn at(&self, x: f32, y: f32) -> [f32; 2] {
         let c = self.place;
@@ -279,6 +281,10 @@ impl Board {
                 }
             }
         };
+        for ([x, y, w, h], this) in &self.marks {
+            let v = [[*x, *y], [x + w, *y], [x + w, y + h], [*x, y + h]].map(|p| put(&p));
+            line(o, &v, true, if *this { accent } else { 0x808080 });
+        }
         for (i, a) in self.map.0.iter().enumerate().rev() {
             let v: Vec<(f32, f32)> = a.outline(c[2], c[3]).iter().map(|p| (c[0] + p[0], c[1] + p[1])).collect();
             let now = self.chosen == Some(i);

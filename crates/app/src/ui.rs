@@ -1,8 +1,10 @@
 //! State of the application and its interface, independent of the window.
+mod agent;
 mod file;
 mod proposed_name;
 mod apart;
 mod numbered;
+mod agents;
 mod help;
 mod guide;
 mod bar;
@@ -111,6 +113,9 @@ pub(crate) mod shared;
 mod spelling;
 #[cfg(any(test, feature = "typing"))]
 pub mod typing;
+pub use agent::picture_of;
+pub(crate) use agent::Open;
+pub(crate) use impress::placing::Fit;
 mod paper;
 mod pdf_save;
 mod modify;
@@ -817,6 +822,8 @@ pub struct App {
     solving: dialog::solving::Solving,
     apart: apart::Apart,
     books: dialog::books::Books,
+    /// What the dialog to connect an agent wants of the window.
+    agents: Option<agents::Asked>,
     brought: dialog::brought::Bringing,
     /// The dialog that is open wants a picture from a file.
     dialog_picture: bool,
@@ -1022,7 +1029,9 @@ fn read(id: u64, path: &Path, (whole, unseen): (bool, bool), sender: &EventSende
                 }
             })
             .map_err(e)?;
-            l.set_folder(path);
+            if let Some(path) = crate::mcp::place(path) {
+                l.set_folder(path);
+            }
             l.measured = crate::formats::measures_columns(path);
             let mut warnings = conv;
             if l.books.list.iter().any(|b| b.is_file) {
@@ -1053,7 +1062,7 @@ fn read(id: u64, path: &Path, (whole, unseen): (bool, bool), sender: &EventSende
             use crate::word_view::opening;
             let (mut q, conv) = package()?;
             let mut d = document::Document::from_package(&mut q).map_err(e)?;
-            d.field_data.path = Some(path.to_string_lossy().into());
+            d.field_data.path = Some(crate::mcp::shown(path).to_string_lossy().into());
             if !unseen {
                 guess(&mut document::lang::undeclared(&d).into_iter());
             }
@@ -1166,6 +1175,7 @@ impl App {
             solving: Default::default(),
             apart: Default::default(),
             books: Default::default(),
+            agents: None,
             brought: Default::default(),
             dialog_picture: false,
             dialog: None,

@@ -750,3 +750,39 @@ fn an_object_of_a_sheet_goes_as_an_object() {
     b.paint();
     assert_eq!(b.app.sheet_view().unwrap().sheet().unwrap().controls.len(), 2);
 }
+
+/// Copying it is the first thing done with the file: it goes as an object too.
+#[test]
+fn an_object_of_a_sheet_that_has_just_been_opened() {
+    let t = testdir::TempDir::new("object-first");
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.paint();
+    b.app.make(cmd(Op::New(Kind::Sheet)));
+    b.wait();
+    cells(&mut b, &[(0, 0, "Pan")]);
+    b.app.make(Action::Save);
+    b.app.choose(0);
+    b.paint();
+    let p = b.app.tabs.first_mut().unwrap();
+    let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { panic!() };
+    let bytes = e.bytes(&v.workbook).unwrap();
+    let ods = odf::sheets::from_xlsx(&bytes).unwrap().bytes;
+    for (name, bytes) in [("a.xlsx", bytes), ("a.ods", ods)] {
+        let file = t.join(name);
+        std::fs::write(&file, bytes).unwrap();
+        let mut b = Bench::new();
+        b.app.open(file);
+        b.wait();
+        assert!(b.app.tabs[0].editor.is_none());
+        b.app.sheet_view().unwrap().pick(vec![Item::Control(0)]);
+        let Some(WindowCommand::Copy(s)) = b.app.make(Action::Copy) else { panic!("{name}: nothing copied") };
+        let mut m = crate::clip::Memory(Some(crate::clip::Offer::new(s, b.app.take_extra())));
+        let mut other = Bench::new();
+        other.app.make(Action::NewDocument);
+        other.paint();
+        other.app.paste_from(&mut m);
+        other.paint();
+        assert_eq!(cell(&mut other, 0, 0), "Pan", "{name}: {}", note(&other));
+    }
+}

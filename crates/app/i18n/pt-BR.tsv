@@ -1409,7 +1409,7 @@ no se ha guardado {}: {}	{} não foi salvo: {}
 La hoja {}	A planilha {}
 Registro {}	Registro {}
 Usuario	Usuário
-Imagen externa	Imagem vinculada
+Imagen enlazada	Imagem vinculada
 no se han guardado las preferencias: {}	as preferências não foram salvas: {}
 imprimiendo	imprimindo
 {} combinado.pdf	{} mala direta.pdf
@@ -2567,3 +2567,28 @@ Este archivo solo indica que alguien tiene abierto «{}»: no lleva el documento
 No tienes permiso para leer este archivo. Pídeselo a su dueño, o cámbialo en las propiedades del archivo si es tuyo.	Você não tem permissão para ler este arquivo. Peça-a ao dono ou, se for seu, altere-a nas propriedades do arquivo.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	“{}” é na realidade {}, e assim foi aberto. Para salvar alterações, escolha outro nome
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	“{}” é uma página da web. Se você a baixou, pode ser um aviso do site e não o arquivo que queria
+Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú	Há linhas abaixo dos dados de uma tabela dinâmica que não são contadas: para incluí-las, atualize-a no menu dela
+Pulsa sobre otro campo de la página para firmar en él.	Clique em outro campo da página para assinar nele.
+El comentario tiene que ser uno de estos: {}	O comentário precisa ser um destes: {}
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Esse campo não tem uma caixa visível: a assinatura não será vista na página.
+Los títulos se repiten desde la primera fila: pon ahí el cursor o elige las filas desde ella	Os títulos se repetem a partir da primeira linha: coloque o cursor nela ou escolha as linhas a partir dela
+Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Primeiro, mova o RustyOffice para a pasta Aplicativos e abra-o de novo: agora ele está em um lugar que muda a cada vez.
+Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Atenção: você escolheu toda a sua pasta pessoal, uma que a contém ou um disco inteiro. O agente verá todos os documentos que houver nela. É melhor escolher uma menor.
+Añade una carpeta para ver lo que hay que copiar.	Adicione uma pasta para ver o que copiar.
+Bloque de configuración	Bloco de configuração
+Carpetas	Pastas
+Conectar un agente de IA	Conectar um agente de IA
+Copiado	Copiado
+Copiar el bloque	Copiar o bloco
+Copiar la orden	Copiar o comando
+El nombre de una carpeta tiene signos que la terminal de Windows entendería de otra manera. Usa el bloque	O nome de uma pasta tem sinais que o terminal do Windows entenderia de outra forma. Use o bloco
+El nombre de esa carpeta no se puede escribir en la configuración	O nome dessa pasta não pode ser escrito na configuração
+Lo que lea puede llegar a la empresa que da ese servicio. Y un documento puede llevar escritas instrucciones para engañar al agente: elige solo las carpetas que hagan falta y revisa lo que haga.	O que ele ler pode chegar à empresa que presta esse serviço. E um documento pode conter instruções escritas para enganar o agente: escolha só as pastas necessárias e confira o que ele faz.
+No se sabe dónde está instalado este programa.	Não se sabe onde este programa está instalado.
+O la orden, si la pide	Ou o comando, se ele pedir
+Para la configuración del agente	Para a configuração do agente
+RustyOffice no tiene permiso para llegar a esa carpeta desde fuera de esta ventana. Elige una de tu carpeta personal	O RustyOffice não tem permissão para acessar essa pasta fora desta janela. Escolha uma na sua pasta pessoal
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, crear otros y cambiar los que hay, y nada de fuera de ellas.	Um programa de IA que fale MCP poderá buscar, ler e ver os documentos das pastas que você escolher, criar outros e alterar os existentes, e nada fora delas.
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, y nada de fuera de ellas. No podrá crearlos ni cambiarlos.	Um programa de IA que fale MCP poderá buscar, ler e ver os documentos das pastas que você escolher, e nada fora delas. Não poderá criá-los nem alterá-los.
+Conectar un agente de IA…	Conectar um agente de IA…
+Carpetas para el agente	Pastas para o agente

@@ -291,6 +291,54 @@ impl crate::Sheet {
     }
 }
 
+/// What the cells of a range take from the style of their table: fill, colour of the letters and
+/// bold. Asked for row by row, each style is made out once.
+pub(crate) struct Worn<'a> {
+    h: &'a crate::Sheet,
+    tables: Vec<(Range, Options, Option<Style>, Vec<Option<Dress>>)>,
+    /// Those of the row that is being asked for, with the place of its kind.
+    live: Vec<(usize, usize)>,
+}
+pub(crate) type Dress = (Option<Color>, Option<Color>, bool);
+impl<'a> Worn<'a> {
+    pub fn new(h: &'a crate::Sheet, styles: &Styles, r: Range) -> Self {
+        let tables = h.tables.iter().filter(|t| crate::areas::intersect(t.range, r).is_some()).map(|t| {
+            let s = t.style.as_deref().and_then(|n| style(n, &styles.theme).or_else(|| Some(styles.own_style(n)?.table)));
+            (t.range, Options::of(t), s, vec![])
+        });
+        Worn { h, tables: tables.collect(), live: vec![] }
+    }
+    /// Whether some cell may have something.
+    pub fn any(&self) -> bool {
+        !self.tables.is_empty() || !self.h.pivot_looks.is_empty()
+    }
+    pub fn row(&mut self, f: u32) {
+        self.live.clear();
+        for (k, (r, o, s, _)) in self.tables.iter().enumerate().filter(|x| x.1 .0.f0 <= f && f <= x.1 .0.f1) {
+            // The rows of the same kind look the same, but for their lines.
+            let kind = match s {
+                _ if o.header && f == r.f0 => 2,
+                _ if o.totals && f == r.f1 => 3,
+                Some(s) => stripe(f - r.f0 - o.header as u32, [s.sizes[2], s.sizes[3]]).0,
+                None => 0,
+            };
+            self.live.push((k, kind));
+        }
+    }
+    /// What cell (f, c) takes, `f` being the row that was said last.
+    pub fn at(&mut self, f: u32, c: u32) -> Dress {
+        let of = |x: Look| (x.fill, x.color, x.bold);
+        let Some((k, kind)) = self.live.iter().find(|x| (self.tables[x.0].0.c0..=self.tables[x.0].0.c1).contains(&c)).copied() else {
+            return self.h.pivot_looks.iter().flatten().find_map(|p| p.at(f, c)).map(of).unwrap_or_default();
+        };
+        let (r, o, Some(s), known) = &mut self.tables[k] else { return Default::default() };
+        if known.is_empty() {
+            known.resize((r.c1 - r.c0 + 1) as usize * 4, None);
+        }
+        *known[(c - r.c0) as usize * 4 + kind].get_or_insert_with(|| of(look_of(s, *o, *r, f, c)))
+    }
+}
+
 /// Look of cell (f, c) of a table, if it is inside and has a style.
 pub fn look(t: &Table, styles: &Styles, f: u32, c: u32) -> Option<Look> {
     if !t.range.contains(f, c) {
@@ -303,6 +351,34 @@ pub fn look(t: &Table, styles: &Styles, f: u32, c: u32) -> Option<Look> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Row by row it is the same as cell by cell, whatever the style and the options.
+    #[test]
+    fn worn_as_seen() {
+        let mut q = crate::blank::template("a");
+        let mut l = crate::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = crate::edit::Editor::from_package(q).unwrap();
+        let v = (0..9u32).flat_map(|f| (0..5u32).map(move |c| (f, c, format!("t{f}{c}")))).collect();
+        e.write(&mut l, 0, v).unwrap();
+        e.create_table(&mut l, 0, Range::read("A1:E9").unwrap(), true, None).unwrap();
+        let all = Range::read("A1:G11").unwrap();
+        for i in 0..COUNT {
+            for bits in 0..64u32 {
+                let on = |k: u32| bits >> k & 1 == 1;
+                let h = std::sync::Arc::make_mut(&mut l.sheets[0]);
+                let t = &mut h.tables[0];
+                t.style = Some(name(i));
+                (t.header, t.totals, t.banded_rows, t.banded_columns, t.first_column, t.last_column) = (on(0), on(1), on(2), on(3), on(4), on(5));
+                let mut w = Worn::new(h, &l.styles, all);
+                for f in 0..11 {
+                    w.row(f);
+                    for c in 0..7 {
+                        assert_eq!(w.at(f, c), h.styled(&l.styles, f, c).map(|x| (x.fill, x.color, x.bold)).unwrap_or_default(), "{i} {bits} {f} {c}");
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn names_and_places() {

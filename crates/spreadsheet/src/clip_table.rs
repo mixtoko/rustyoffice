@@ -8,6 +8,8 @@ use crate::eval::Value;
 use crate::rich::{only_partial, Piece, Rich};
 use crate::styles::{HAlign, Stroke};
 use crate::stylize::{BorderSide, Restyle};
+use crate::table_styles::{Dress, Worn};
+use ooxml::light_sort::LightSort as _;
 use crate::{Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
 use ooxml::css::{self, color, Css, Edge, Said};
 use std::collections::{HashMap, HashSet};
@@ -165,32 +167,35 @@ impl Table {
     /// What is shown in range `r` of sheet `h`, as `copy` puts it on the clipboard.
     pub fn copy(l: &Workbook, h: &Sheet, r: Range) -> Table {
         let mut rows = vec![];
-        let mut t = Self::by_rows(l, h, r, &mut |_, row| rows.push(row));
+        let mut t = Self::by_rows(l, h, r, true, &mut |_, row| rows.push(row));
         t.rows.append(&mut rows);
         t
     }
     /// The text of `copy`, without keeping the cells: of a big sheet they take hundreds of MB.
     pub fn text_of(l: &Workbook, h: &Sheet, r: Range) -> String {
         let mut s = String::new();
-        let t = Self::by_rows(l, h, r, &mut |cols, row| push_row(&mut s, &row, cols));
+        let t = Self::by_rows(l, h, r, false, &mut |cols, row| push_row(&mut s, &row, cols));
         if t.single { t.tsv() } else { s }
     }
     /// Gives each row to `each`, with how many columns are written of it at least. One cell alone goes in what it returns.
-    fn by_rows(l: &Workbook, h: &Sheet, r: Range, each: &mut dyn FnMut(u32, Vec<CopiedCell>)) -> Table {
+    /// With `dressed`, the style of the tables they are in counts in how they look.
+    fn by_rows(l: &Workbook, h: &Sheet, r: Range, dressed: bool, each: &mut dyn FnMut(u32, Vec<CopiedCell>)) -> Table {
         let mut t = Table::default();
-        let mut ids: HashMap<(u16, Option<u32>, bool), u16> = HashMap::new();
-        let mut look_of = |style: u16, color: Option<u32>, number: bool, t: &mut Table| -> u16 {
-            *ids.entry((style, color, number)).or_insert_with(|| {
+        let mut ids: HashMap<(u16, Option<u32>, bool, Dress), u16> = HashMap::new();
+        let mut worn = Some(Worn::new(h, &l.styles, r)).filter(|w| dressed && w.any());
+        let mut look_of = |style: u16, color: Option<u32>, number: bool, worn: Dress, t: &mut Table| -> u16 {
+            *ids.entry((style, color, number, worn)).or_insert_with(|| {
                 let e = l.styles.style(style);
                 let f = l.styles.font(e);
                 let base = crate::styles::Font::default();
                 t.looks.push(Look {
-                    bold: f.bold,
+                    bold: f.bold || worn.2,
                     italic: f.italic,
                     underline: f.underline,
                     strike: f.strike,
-                    color: color.or(f.color).filter(|c| *c & 0xFFFFFF != 0),
-                    fill: e.fill,
+                    // What the cell has of its own goes over the style of its table.
+                    color: color.or(f.color).filter(|c| *c & 0xFFFFFF != 0).or(worn.1.filter(|c| *c & 0xFFFFFF != 0)),
+                    fill: e.fill.or(worn.0),
                     align: match e.h {
                         HAlign::General if number => Some(HAlign::Right),
                         HAlign::General | HAlign::Fill => None,
@@ -212,7 +217,11 @@ impl Table {
             if let Some(x) = h.cell(r.f0, r.c0) {
                 let s = l.text(h, x);
                 let picture = t.picture(l, x);
-                let look = look_of(x.style, s.formatted.color, s.number.is_some(), &mut t);
+                let own = worn.as_mut().map(|w| {
+                    w.row(r.f0);
+                    w.at(r.f0, r.c0)
+                });
+                let look = look_of(x.style, s.formatted.color, s.number.is_some(), own.unwrap_or_default(), &mut t);
                 row.push(CopiedCell { col: 0, text: s.formatted.text.replace('\u{2007}', " "), number: s.number, look, span: None, rich: rich(x), picture });
             }
             t.rows.push(row);
@@ -222,7 +231,10 @@ impl Table {
         let (f1, c1) = (r.f1.min(h.used.0.saturating_sub(1)), r.c1.min(h.used.1.saturating_sub(1)));
         t.cols = c1.max(r.c0) - r.c0 + 1;
         t.widths = (r.c0..=c1.max(r.c0)).map(|c| h.width.size(c) as f32).collect();
-        let merges: Vec<Range> = h.merged.iter().filter(|m| m.f0 >= r.f0 && m.c0 >= r.c0 && m.f0 <= f1 && m.c0 <= c1).copied().collect();
+        let mut merges: Vec<Range> = h.merged.iter().filter(|m| m.f0 >= r.f0 && m.c0 >= r.c0 && m.f0 <= f1 && m.c0 <= c1).copied().collect();
+        merges.light_sort_by_key(|m| m.f0);
+        // Those that begin after the row, and those that reach it.
+        let (mut next, mut open): (&[Range], Vec<Range>) = (&merges, vec![]);
         let mut size = 0;
         let wide = is_wide((f1.max(r.f0) - r.f0 + 1) as usize, t.cols);
         for f in r.f0..=f1.max(r.f0) {
@@ -233,6 +245,13 @@ impl Table {
             if h.filter.is_some() && h.height.size(f) == 0. {
                 continue;
             }
+            open.retain(|m| m.f1 >= f);
+            let k = next.partition_point(|m| m.f0 <= f);
+            open.extend(next[..k].iter().filter(|m| m.f1 >= f));
+            next = &next[k..];
+            if let Some(w) = &mut worn {
+                w.row(f);
+            }
             let mut row = vec![];
             for x in h.row(f).iter().filter(|x| x.col as u32 >= r.c0 && x.col as u32 <= c1) {
                 let s = l.text(h, x);
@@ -241,17 +260,31 @@ impl Table {
                     text = text.replace('\u{2007}', " ");
                 }
                 size += text.len() + 1;
-                let look = look_of(x.style, s.formatted.color, s.number.is_some(), &mut t);
+                let look = look_of(x.style, s.formatted.color, s.number.is_some(), worn.as_mut().map(|w| w.at(f, x.col as u32)).unwrap_or_default(), &mut t);
                 let picture = t.picture(l, x);
                 let c = x.col as u32;
-                let span = merges.iter().find(|m| m.f0 == f && m.c0 == c).map(|m| (m.f1.min(f1) - m.f0 + 1, m.c1.min(c1) - m.c0 + 1));
+                let span = open.iter().find(|m| m.f0 == f && m.c0 == c).map(|m| (m.f1.min(f1) - m.f0 + 1, m.c1.min(c1) - m.c0 + 1));
                 row.push(CopiedCell { col: c - r.c0, text, number: s.number, look, span, rich: rich(x), picture });
             }
             // Merges whose first cell is empty still cover their area.
-            let empty: Vec<Range> = merges.iter().filter(|m| m.f0 == f && !row.iter().any(|x: &CopiedCell| x.col == m.c0 - r.c0)).copied().collect();
+            let empty: Vec<Range> = open.iter().filter(|m| m.f0 == f && !row.iter().any(|x: &CopiedCell| x.col == m.c0 - r.c0)).copied().collect();
             for m in empty {
                 let k = row.partition_point(|x| x.col < m.c0 - r.c0);
                 row.insert(k, CopiedCell { col: m.c0 - r.c0, span: Some((m.f1.min(f1) - m.f0 + 1, m.c1.min(c1) - m.c0 + 1)), ..Default::default() });
+            }
+            // The empty cells of a table have its colors too.
+            if let Some(worn) = worn.as_mut().filter(|_| !wide) {
+                for c in r.c0..=c1 {
+                    let k = row.partition_point(|x| x.col < c - r.c0);
+                    if row.get(k).is_some_and(|x| x.col == c - r.c0) {
+                        continue;
+                    }
+                    let w = worn.at(f, c);
+                    if w.0.is_some() && !open.iter().any(|m| m.contains(f, c)) {
+                        let look = look_of(0, None, false, w, &mut t);
+                        row.insert(k, CopiedCell { col: c - r.c0, look, ..Default::default() });
+                    }
+                }
             }
             // The gaps before a cell are written too.
             size += if wide { row.last().map_or(0, |x| x.col as usize) } else { 0 };

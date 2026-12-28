@@ -205,6 +205,7 @@ const KNOWN: &[(&str, &str, &str, &str)] = &[
     ("fields", "html", "text", "nor the number of the page, and the name of the file is that of the document"),
     ("letters", "html", "text", "the capitals and the spaced letters are in its style, and LibreOffice shows some of them"),
     ("group shapes object-tools diagrams", "rtf", "text look pages", "a shape is made as small as its text"),
+    ("linked-picture", "docx odt xlsx ods pptx odp odg", "text look", "a picture that cannot be reached leaves its place empty, without saying where it is"),
 ];
 
 /// The same, of what we show once LibreOffice has opened it and saved it again.
@@ -224,6 +225,7 @@ const KNOWN_AGAIN: &[(&str, &str, &str, &str)] = &[
     ("shapes group object-tools diagrams", "rtf", "pages text look", "the text of a shape is saved as that of a WordArt, with its size"),
     ("notes report", "rtf", "pages text look", "the notes at the end have a page of their own, and the headings of a table are not repeated"),
     ("picture-looks picture-watermark watermark", "rtf", "look", "a picture is no longer washed out or mirrored, and a watermark is in another place"),
+    ("linked-picture", "docx odt xlsx ods pptx odp odg", "text look", "the address is written from the folder of the document, and lost in XLSX and PPTX"),
 ];
 
 /// What LibreOffice shows of what we save or, with `again`, what we show once it has saved it.

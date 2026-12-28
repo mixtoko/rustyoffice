@@ -36,6 +36,11 @@ impl std::fmt::Display for Error {
     }
 }
 
+/// What tells the bytes of a file from any others: their SHA-256, in hexadecimal.
+pub fn fingerprint(b: &[u8]) -> String {
+    primitives::Hash::Sha256.digest(&[b]).iter().map(|b| format!("{b:02x}")).collect()
+}
+
 pub type Result<T> = std::result::Result<T, Error>;
 
 /// Largest plain package accepted (like `binario::MAX_ARCHIVO`).

@@ -251,6 +251,9 @@ impl App {
         if let Some(o) = self.ask_sound().or_else(|| self.ask_image()).or_else(|| self.ask_film()).or_else(|| self.ask_form_copy()) {
             return Some(o);
         }
+        if let Some(o) = self.agents_command() {
+            return Some(o);
+        }
         let p = self.show.as_mut()?;
         if !p.media.open.is_empty() {
             let f = p.media.open.remove(0);

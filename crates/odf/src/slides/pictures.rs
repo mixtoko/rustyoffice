@@ -250,7 +250,7 @@ pub(super) fn bullets(p: &Pres) -> Vec<usize> {
 /// not know whose relationships they are.
 pub(super) fn name_bullets(n: &mut Node, target: &dyn Fn(&str) -> Option<String>) {
     if n.is("buBlip") {
-        n.text = n.child("blip").and_then(|b| b.rel("embed")).and_then(target).unwrap_or_default();
+        n.text = n.child("blip").and_then(ooxml::outside::named).and_then(target).unwrap_or_default();
         return;
     }
     n.children.iter_mut().for_each(|h| name_bullets(h, target));

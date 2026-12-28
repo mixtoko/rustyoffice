@@ -37,6 +37,7 @@ Theme	modo oscuro; modo claro; tema negro
 Shared(FullScreen)	ocultar barras; ocultar la cinta; modo concentración
 Ribbon(Use(true))	interfaz en pestañas; mostrar la cinta
 Help(Guide)	manual; guía de usuario; tutorial
+Help(Agents)	mcp; inteligencia artificial; asistente; copilot; chatgpt; claude
 Help(About)	versión; información del producto
 Image	insertar imagen; imagen desde archivo; imagen; insertar foto; imágenes en línea; imágenes
 Signing(ExportSigned)	firma digital; firmar documento; certificado

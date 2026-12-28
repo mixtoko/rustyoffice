@@ -82,7 +82,6 @@ el resultado sería demasiado grande: elige menos registros	o resultado seria gr
 contenido demasiado anidado, no visible	conteúdo aninhado demais, não exibido
 contenido incrustado no visible	conteúdo incorporado não exibido
 campo sin cerrar: puede faltar o sobrar texto	campo não fechado: pode faltar ou sobrar texto
-imagen externa no descargada	imagem externa não baixada
 objeto incrustado no visible	objeto incorporado não exibido
 forma antigua no visible	forma antiga não exibida
 control de cambios mostrado como aceptado	controle de alterações exibido como aceito
@@ -136,7 +135,6 @@ la forma «{}» se ve como un rectángulo	a forma «{}» é exibida como um ret�
 solo se convierten las primeras 5000 diapositivas	só são convertidos os primeiros 5000 slides
 hay demasiadas formas en una diapositiva	há formas demais em um slide
 los controles no se convierten	os controles não são convertidos
-las imágenes enlazadas fuera del archivo no se convierten	as imagens vinculadas fora do arquivo não são convertidas
 los objetos y vídeos sin imagen de muestra no se convierten	os objetos e vídeos sem imagem de visualização não são convertidos
 El archivo no es una presentación de PowerPoint.	O arquivo não é uma apresentação do PowerPoint.
 alguna diapositiva está dañada y sale vacía	algum slide está danificado e fica vazio
@@ -796,3 +794,11 @@ los permisos del PDF no dejan firmarlo	as permissões do PDF não permitem assin
 Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Os vínculos dos gráficos com sua pasta são salvos, mas outros programas não os veem: só o gráfico com os dados que tem.
 El ancho tiene que estar entre 1 y 1790 píxeles	A largura deve estar entre 1 e 1790 pixels
 el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	a caixa, com as das outras assinaturas, cobriria mais de um quarto de uma página já assinada: diminua-a, coloque-a em outra página ou assine sem ela
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Os objetos vinculados a outro arquivo ficam apenas como imagem: ao salvar perde-se para qual arquivo apontam.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	O OpenDocument não guarda o endereço das imagens que também estão dentro do documento.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	As imagens de fundo de parágrafos, tabelas e caixas não são exibidas e são perdidas ao salvar.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	A imagem vinculada de um cabeçalho ou rodapé é perdida ao salvar.
+el campo de firma es de solo lectura	o campo de assinatura é somente leitura
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	o campo de assinatura exige certificar o documento, e o RustyOffice não sabe fazer isso
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	o campo de assinatura exige um carimbo de tempo, e o RustyOffice não sabe adicioná-lo
+ese campo de firma ya no está o ya está firmado	esse campo de assinatura não está mais lá ou já está assinado

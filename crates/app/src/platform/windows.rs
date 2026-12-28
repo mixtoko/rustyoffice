@@ -24,6 +24,37 @@ extern "system" {
     fn CloseHandle(h: Handle) -> i32;
     fn GetProcessTimes(h: Handle, start: *mut [u32; 2], end: *mut [u32; 2], kernel: *mut [u32; 2], user: *mut [u32; 2]) -> i32;
     fn GetDriveTypeW(root: *const u16) -> u32;
+    fn GetCurrentProcess() -> Handle;
+    fn CreateJobObjectW(security: *const c_void, name: *const u16) -> Handle;
+    fn SetInformationJobObject(job: Handle, class: i32, about: *const c_void, size: u32) -> i32;
+    fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
+}
+/// `JOBOBJECT_EXTENDED_LIMIT_INFORMATION`.
+#[repr(C)]
+#[derive(Default)]
+struct JobLimits {
+    times: [i64; 2],
+    flags: u32,
+    working_set: [usize; 2],
+    processes: u32,
+    affinity: usize,
+    classes: [u32; 2],
+    transfers: [u64; 6],
+    process_memory: usize,
+    job_memory: usize,
+    peaks: [usize; 2],
+}
+/// This process cannot ask for more memory than that: what it asks for beyond fails.
+pub fn limit_memory(bytes: usize) {
+    const PROCESS_MEMORY: u32 = 0x100;
+    let l = JobLimits { flags: PROCESS_MEMORY, process_memory: bytes, ..Default::default() };
+    // SAFETY: the structure is read during the call with its own size. The job is left open: it lasts as
+    // long as the process. If it fails there is no limit.
+    unsafe {
+        let j = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        SetInformationJobObject(j, 9, (&raw const l).cast(), size_of::<JobLimits>() as u32);
+        AssignProcessToJobObject(j, GetCurrentProcess());
+    }
 }
 #[link(name = "shell32")]
 extern "system" {

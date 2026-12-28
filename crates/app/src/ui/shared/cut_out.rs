@@ -238,7 +238,7 @@ impl Content for CutOut {
             Reply::Failed(e) => (self.failed, self.finishing) = (Some(e), false),
             Reply::Done(None) => {
                 self.finishing = false;
-                d.note = Some(self.said().into());
+                d.say(self.said());
             }
             Reply::Done(Some(b)) => {
                 app.put_points(&self.points, b, "png");

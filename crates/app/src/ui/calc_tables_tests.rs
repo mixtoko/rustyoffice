@@ -263,6 +263,22 @@ fn ctrl_t_only_where_it_is_free() {
     assert_eq!(made.as_deref(), Some("A1:B5"));
 }
 
+/// A chart made from a cell of a table does not have its totals as one more column.
+#[test]
+fn a_chart_leaves_the_totals_out() {
+    let mut b = Bench::table();
+    table_key(&mut b);
+    act(&mut b, Act::Accept);
+    table_key(&mut b);
+    act(&mut b, Act::Toggle(TOTALS));
+    act(&mut b, Act::Accept);
+    b.app.sheet_view().unwrap().choose(Range::read("A3").unwrap());
+    b.app.sheet_cmd(Action::Chart(0));
+    let h = sheet(&mut b);
+    let points: Vec<usize> = h.charts().flat_map(|g| g.1.series().map(|s| s.values.len()).collect::<Vec<_>>()).collect();
+    assert_eq!(points, [4]);
+}
+
 /// The cell of a total offers its functions, with its arrow and with Alt+Down.
 #[test]
 fn a_total_offers_its_functions() {

@@ -8,5 +8,6 @@ repository.workspace=true
 [dependencies]
 app={path="../app"}
 [dev-dependencies]
+ooxml.workspace=true
 presentation.workspace=true
 testdir.workspace=true

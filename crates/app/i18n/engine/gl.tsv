@@ -195,7 +195,6 @@ no es un documento de Word	non é un documento de Word
 contenido demasiado anidado, no visible	contido aniñado de máis, non visible
 contenido incrustado no visible	contido incorporado non visible
 campo sin cerrar: puede faltar o sobrar texto	campo sen pechar: pode faltar ou sobrar texto
-imagen externa no descargada	imaxe externa non descargada
 objeto incrustado no visible	obxecto incorporado non visible
 forma antigua no visible	forma antiga non visible
 control de cambios mostrado como aceptado	control de cambios mostrado como aceptado
@@ -282,7 +281,6 @@ algunas animaciones se cambian por la más parecida	algunhas animacións cámbia
 hay demasiadas formas en una diapositiva	hai demasiadas formas nunha diapositiva
 los objetos 3D no se convierten	os obxectos 3D non se converten
 los controles no se convierten	os controis non se converten
-las imágenes enlazadas fuera del archivo no se convierten	as imaxes ligadas fóra do ficheiro non se converten
 los objetos y vídeos sin imagen de muestra no se convierten	os obxectos e vídeos sen imaxe de mostra non se converten
 El archivo no es una presentación de PowerPoint.	O ficheiro non é unha presentación de PowerPoint.
 alguna diapositiva está dañada y sale vacía	algunha diapositiva está danada e sae baleira
@@ -1440,3 +1438,15 @@ Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreO
 no hay nada dibujado	non hai nada debuxado
 El ancho tiene que estar entre 1 y 1790 píxeles	A largura ten que estar entre 1 e 1790 píxeles
 Ese campo no filtra la tabla dinámica	Ese campo non filtra a táboa dinámica
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Os obxectos ligados a outro ficheiro quedan na súa imaxe: ao gardar pérdese a que ficheiro apuntan.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument non garda o enderezo das imaxes que tamén están dentro do documento.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	As imaxes de fondo de parágrafos, táboas e cadros non se ven, e pérdense ao gardar.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	A imaxe ligada dunha cabeceira ou dun pé de páxina pérdese ao gardar.
+el campo de firma es de solo lectura	o campo de sinatura é de só lectura
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	o campo de sinatura esixe certificar o documento, e RustyOffice non sabe facelo
+el campo de firma exige otro motivo	o campo de sinatura esixe outro motivo
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	o campo de sinatura esixe un selo de tempo, e RustyOffice non sabe poñelo
+el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	o campo de sinatura esixe un tipo de sinatura que RustyOffice non sabe facer
+el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	o campo de sinatura só admite certos certificados, e non se pode asegurar que este sexa un deles
+el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	o campo de sinatura ten varios recadros, e RustyOffice non sabe asinalo
+ese campo de firma ya no está o ya está firmado	ese campo de sinatura xa non está ou xa está asinado

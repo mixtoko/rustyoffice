@@ -54,7 +54,7 @@ What to know before relying on it:
 | **The cloud, and several people writing at once** (OneDrive, SharePoint, Google Drive) | Work in the folder that your cloud program keeps on your computer, one person at a time. To join what several have written: track changes, comments, **File > Compare Document…** and **File > Merge Document…** (in RustyWriter) |
 | **Mail, calendar, notes** (Outlook, OneNote) | Not part of the suite. **File > Send by Email…** opens your mail program with the document attached |
 | **Phone, tablet and browser versions** | Only Windows, macOS and Linux |
-| **Translate, dictate, assistants** | There are none: no document leaves your computer |
+| **Translate, dictate, assistants** (Copilot) | There is no AI inside, and RustyOffice sends no document anywhere. You can connect the agent that you already use, to the folders you choose: **Help > Connect an AI Agent…** ([how, and what to watch](mcp.md)) |
 | **Map charts, 3D models, pictures searched online** | Not made here. Insert the picture from a file |
 | **Chart sheets** (a chart that is a whole sheet) and a picture behind the cells | Put the chart in a normal sheet |
 | **Quick Analysis** in RustyCalc | **Insert > Recommended Charts…**, **Format > Conditional Formatting** and the sum of what is selected in the status bar |

@@ -21,7 +21,8 @@ pub struct Footer {
 }
 
 const FOOTER_TYPES: [&str; 3] = ["dt", "ftr", "sldNum"];
-const LAYOUT_ORDER: [&str; 6] = ["cSld", "clrMapOvr", "transition", "timing", "hf", "extLst"];
+/// What goes after `hf`, in a layout and in a master.
+const AFTER_HF: [&str; 9] = ["cSld", "clrMap", "clrMapOvr", "sldLayoutIdLst", "transition", "timing", "hf", "txStyles", "extLst"];
 
 /// Placeholder type of a shape of the tree, if it is one.
 fn ph_type(f: &Elem) -> Option<String> {
@@ -42,21 +43,32 @@ impl Editor {
         self.ensure_masters();
         let title: Vec<String> = self.layouts.iter().filter(|d| d.bookmarks.iter().any(|m| m.0 == "ctrTitle")).map(|d| d.part.clone()).collect();
         let infos = self.state.infos.clone();
-        let all = infos.iter().enumerate().filter(|(_, x)| x.class == MasterKind::Layout && !title.contains(&x.part)).map(|x| x.0);
-        all.filter(|k| !self.foots_in(*k).is_empty()).collect()
+        let all = infos.iter().enumerate().filter(|(_, x)| x.class == MasterKind::Layout && !title.contains(&x.part)).map(|(k, x)| (k, x.master));
+        let mut v: Vec<usize> = vec![];
+        for (k, master) in all {
+            let has = [Some(k), self.was_odf().then_some(master)].into_iter().flatten().find(|k| !self.foots_in(*k).is_empty());
+            v.extend(has.filter(|k| !v.contains(k)));
+        }
+        v
+    }
+    /// Whether it was an ODP: its places for the footer are in the masters, as its layouts are made
+    /// up and have none.
+    fn was_odf(&self) -> bool {
+        self.pres.root.child("extLst").is_some_and(|l| l.elems().any(|e| e.attr("uri").as_deref() == Some("urn:rustyoffice:was-odf")))
     }
     /// The footer asked for the slides to come when there were only title slides, which do not
-    /// show it: the layouts keep it, as in PowerPoint.
+    /// show it: the layouts keep it, as in PowerPoint, or the masters if it was an ODP.
     pub fn footer_to_come(&mut self) -> Footer {
         if !self.only_title_slides() {
             return Footer::default();
         }
-        let Some(k) = self.footed_layouts().first().copied() else { return Footer::default() };
-        let Ok(x) = self.xml(MASTER + k) else { return Footer::default() };
-        let Some(hf) = x.0.root.child("hf") else { return Footer::default() };
-        let on = |k: &str| !matches!(hf.attr(k).as_deref(), Some("0" | "false"));
-        let f = read(&x.0.root);
-        Footer { date: f.date.filter(|d| on("dt") && !matches!(d, FooterDate::Fixed(s) if s.trim().is_empty())), number: f.number && on("sldNum"), text: f.text.filter(|s| on("ftr") && !s.trim().is_empty()) }
+        // An ODP has a master for the title slide too, which may say nothing.
+        for k in self.footed_layouts() {
+            if let Some(f) = self.xml(MASTER + k).ok().and_then(|x| asked_for(&x.0.root)) {
+                return f;
+            }
+        }
+        Footer::default()
     }
     fn keep_footer_to_come(&mut self, p: &Footer) -> R<()> {
         if *p == self.footer_to_come() {
@@ -87,7 +99,7 @@ impl Editor {
                             hf.set_attr(k, "0");
                         }
                     }
-                    ooxml::tree::insert(&mut x.0.root, hf, &LAYOUT_ORDER);
+                    ooxml::tree::insert(&mut x.0.root, hf, &AFTER_HF);
                 }
             }
             Ok(())
@@ -113,7 +125,11 @@ impl Editor {
         if f == Footer::default() || self.is_title_slide(i) {
             return Ok(());
         }
-        let has = self.footer_idx(i);
+        let mut has = self.footer_idx(i);
+        if has.is_empty() && self.was_odf() {
+            let master = self.info_of(i).and_then(|k| self.state.infos.get(k)).map(|m| m.master);
+            has = master.map_or(vec![], |k| self.foots_in(k));
+        }
         let place = |k: &str| has.iter().any(|x| x.0 == k);
         f.number &= place("sldNum");
         f.date = f.date.filter(|_| place("dt"));
@@ -247,6 +263,13 @@ impl Editor {
     }
 }
 
+/// The footer a layout or a master has for the slides to come.
+fn asked_for(root: &Elem) -> Option<Footer> {
+    let hf = root.child("hf")?;
+    let on = |k: &str| !matches!(hf.attr(k).as_deref(), Some("0" | "false"));
+    let f = read(root);
+    Some(Footer { date: f.date.filter(|d| on("dt") && !matches!(d, FooterDate::Fixed(s) if s.trim().is_empty())), number: f.number && on("sldNum"), text: f.text.filter(|s| on("ftr") && !s.trim().is_empty()) })
+}
 /// The footer that a slide or a layout has.
 fn read(root: &Elem) -> Footer {
     let mut p = Footer::default();

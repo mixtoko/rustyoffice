@@ -1481,6 +1481,12 @@ impl Editor {
     }
     /// Inserts (positive `n`) or deletes rows or columns.
     pub fn insert(&mut self, l: &mut Workbook, i: usize, axis: Axis2, en: u32, n: i64) -> R<()> {
+        if n <= 0 || axis != Axis2::Rows {
+            return self.insert_only(l, i, axis, en, n);
+        }
+        self.with_table_charts(l, i, |s, l| s.insert_only(l, i, axis, en, n))
+    }
+    fn insert_only(&mut self, l: &mut Workbook, i: usize, axis: Axis2, en: u32, n: i64) -> R<()> {
         if self.is_csv() {
             return Err("En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel".into());
         }
@@ -1648,8 +1654,10 @@ impl Editor {
             let g = self.take_graph(l);
             what.extend(g.affected(l, &start));
         }
+        let linked = self.linked_to_tables(l, i)?;
         self.track_op(l, i, &op)?;
         self.perform(l, i, &op)?;
+        self.unrecorded(|s| s.follow_tables(l, i, linked))?;
         new.into_iter().for_each(|f| self.see_inserted(l, i, f, 1));
         let what: Vec<Pos> = what
             .into_iter()
