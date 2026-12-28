@@ -199,12 +199,19 @@ fn a_formula_that_cannot_be_written_opens_as_it_was() {
     let b = spreadsheet::blank::template("H").write().unwrap();
     let mut l = workbook(&b);
     let mut e = spreadsheet::edit::Editor::new(b, false).unwrap();
-    let typed = ["=SUM(re#-5,B'  2 <d'accord )", "=SUM(B'x y')"];
-    e.write(&mut l, 0, typed.iter().enumerate().map(|(f, t)| (f as u32, 0, t.to_string())).collect()).unwrap();
+    e.write(&mut l, 0, vec![(0, 0, "=1+1".into()), (1, 0, "=1+2".into())]).unwrap();
+    // Nobody can type them, but a file may bring them, with no value.
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    let s = s.replace("<f>1+1</f><v>2</v>", "<f>SUM(_xlfn.ANCHORARRAY(re)-5,B'  2 &lt;d'accord )</f>").replace("<f>1+2</f><v>3</v>", "<f>SUM(B'x y')</f>");
+    assert!(s.contains("accord") && s.contains("x y"));
+    q.set("xl/worksheets/sheet1.xml", s.into_bytes());
+    let x = q.write().unwrap();
+    let l = workbook(&x);
     let seen = |l: &spreadsheet::Workbook| [0, 1].map(|f| (l.visible(&l.sheets[0], f, 0), l.edit_text(&l.sheets[0], f, 0)));
     let before = seen(&l);
     assert!(before[0].0.contains("re#"), "{before:?}");
-    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes;
+    let o = from_xlsx(&x).unwrap().bytes;
     assert_eq!(seen(&workbook(&to_xlsx(&o).unwrap().bytes)), before);
     // Written by somebody else since then, what counts is the text.
     let mut q = Package::from_bytes(o).unwrap();
