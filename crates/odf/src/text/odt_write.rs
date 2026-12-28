@@ -1089,7 +1089,7 @@ impl OdtWriter<'_> {
         for (k, b) in bs.iter().enumerate() {
             let followed = super::deletions::insertion_goes_on(bs, k);
             let of_style = match b {
-                Block::P(p) if p.list.is_none() => p.style.as_deref().or(self.standard.as_deref()).and_then(|s| self.style_lists.get(s)).cloned(),
+                Block::P(p) if p.list.is_none() => p.style.as_deref().or(self.standard.as_deref()).and_then(|s| self.style_lists.get(s)).map(|l| p.counted.as_ref().filter(|c| c.list == l.list).unwrap_or(l).clone()),
                 _ => None,
             };
             let en = match b {

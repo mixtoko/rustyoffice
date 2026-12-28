@@ -1711,7 +1711,7 @@ impl<'a> Reader<'a> {
         }
         // An insertion that goes on in the next paragraph has also this end.
         let mark = self.insertion();
-        let mut p = Paragraph { style, pp, pc, list, ins, before, mark };
+        let mut p = Paragraph { style, pp, pc, list, counted: None, ins, before, mark };
         super::typography::odt_word_letters(&mut p);
         p
     }

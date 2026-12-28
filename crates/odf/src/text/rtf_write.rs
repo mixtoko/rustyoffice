@@ -236,7 +236,7 @@ pub fn write(d: &Doc) -> (String, Vec<&'static str>) {
     }
     for s in &d.sections {
         super::references::each_paragraph(&s.blocks, &mut |p| {
-            if let Some(l) = p.list.as_ref().filter(|l| !l.unnumbered) {
+            if let Some(l) = p.list.as_ref().or(p.counted.as_ref()).filter(|l| !l.unnumbered) {
                 w.of_styles.entry(l.list).or_insert(l.instance);
             }
         });
@@ -789,7 +789,10 @@ impl<'a> RtfWriter<'a> {
                     list = self.num(l.list, l.instance, l.restart.map(|r| (l.level, r))).map(|n| (n, l.level));
                 }
             }
-            None => list = base.list.filter(|l| l.1 < 9).and_then(|(l, k)| Some((self.num(l, u32::MAX, None)?, k))),
+            None => list = base.list.filter(|l| l.1 < 9).and_then(|(l, k)| {
+                let c = p.counted.as_ref().filter(|c| (c.list, c.level) == (l, k));
+                Some((self.num(l, c.map_or(u32::MAX, |c| c.instance), c.and_then(|c| c.restart).map(|r| (k, r)))?, k))
+            }),
         }
         over(&mut pp, &p.pp);
         let mut head = String::from("\\pard\\plain");

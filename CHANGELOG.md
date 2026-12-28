@@ -61,7 +61,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: an arrow key does not close the program if the text has changed and its cursor was left inside an accented letter.
 - **RustyWriter: the numbers of a list no longer jump because the header has items of the same list**, after a section break and when saving as ODT: the header counts by itself.
 - RustyWriter: a numbered heading with a page break inside does not get a second number when saved as ODT.
-- RustyWriter: in RTF, headings that have the number of their style and others with the same list of their own are numbered together, not each on its own.
+- **RustyWriter: numbered headings keep their numbers in ODT and RTF** when some take the number from their style and others have it of their own, or start again at 1. They were counted apart, or the new beginning was lost.
 - **RustyImpress: the footer, the date and the number asked for in Header and Footer are no longer lost when there is only the title slide** and it is not to show them, as in a template of your own. The slides that come later have them, and a PPTX or a POTX keeps them as PowerPoint does.
 - An OpenDocument file with a password that asks for an absurd amount of work is refused at once. One of 2 KB took more than ten seconds.
 - RustyCalc: a formula of a file with an error and a function that RustyOffice does not know keeps the result that it had, and so does what reads it. The formula itself was shown.

@@ -224,26 +224,30 @@ fn a_page_break_inside_what_has_a_number() {
     }
 }
 
-/// Headings with the number of their style, among others that say the same list themselves: one count.
+/// Headings with the number of their style, among others that say it themselves: one count, and those
+/// that start again do so there.
 #[test]
 fn numbers_of_the_style_and_of_the_paragraph_are_one_count() {
-    let styles = "<w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:pPr><w:numPr><w:numId w:val=\"1\"/></w:numPr><w:outlineLvl w:val=\"0\"/></w:pPr></w:style>";
-    let p = |own: bool| format!("<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/>{}</w:pPr><w:r><w:t>a</w:t></w:r></w:p>", if own { "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>" } else { "" });
-    let numbers = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>";
-    let b = super::tests_roundtrip::docx(&[false, true, true, false, true].map(p).concat(), styles, "", numbers, "");
-    let marks = |b: &[u8]| {
-        let e = document::edit::Editor::new(b.to_vec()).unwrap();
-        let mut v = vec![];
-        document::paragraphs(&e.doc.sections[0].blocks, &mut |p| v.extend(p.mark.as_ref().map(|m| m.text.to_string())));
-        v.join(" ")
+    let numbers = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num><w:num w:numId=\"2\"><w:abstractNumId w:val=\"0\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride></w:num>";
+    let style = |id: &str, more: &str| format!("<w:style w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{id}\"/>{more}</w:style>");
+    let step = style("Step", "<w:pPr><w:numPr><w:numId w:val=\"1\"/></w:numPr></w:pPr>") + &style("Child", "<w:basedOn w:val=\"Step\"/>");
+    let p = |c: char| match c {
+        's' => "<w:p><w:pPr><w:pStyle w:val=\"Step\"/></w:pPr><w:r><w:t>a</w:t></w:r></w:p>".to_string(),
+        'c' => "<w:p><w:pPr><w:pStyle w:val=\"Child\"/></w:pPr><w:r><w:t>a</w:t></w:r></w:p>".to_string(),
+        n => format!("<w:p><w:pPr><w:pStyle w:val=\"Step\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"{n}\"/></w:numPr></w:pPr><w:r><w:t>a</w:t></w:r></w:p>"),
     };
-    let rtf = String::from_utf8(to_rtf(&b, &mut |_, _| None).unwrap().bytes).unwrap();
-    let said: Vec<_> = rtf.split("{\\listtext ").skip(1).map(|x| x.split('\\').next().unwrap()).collect();
-    assert_eq!(said.join(" "), "1. 2. 3. 4. 5.", "{rtf}");
-    let mut b = b;
-    for round in 0..3 {
-        assert_eq!(marks(&b), "1. 2. 3. 4. 5.", "{round}");
-        b = to_docx(&from_docx(&b).unwrap().bytes).unwrap().bytes;
+    for (body, want) in [("s11s1", "1. 2. 3. 4. 5."), ("s2", "1. 1."), ("ss2sc", "1. 2. 1. 2. 3."), ("c1s2", "1. 2. 3. 1."), ("12s", "1. 1. 2.")] {
+        let mut b = super::tests_roundtrip::docx(&body.chars().map(p).collect::<String>(), &step, "", numbers, "");
+        let rtf = String::from_utf8(to_rtf(&b, &mut |_, _| None).unwrap().bytes).unwrap();
+        let said: Vec<_> = rtf.split("{\\listtext ").skip(1).map(|x| x.split('\\').next().unwrap()).collect();
+        assert_eq!(said.join(" "), want, "{body} {rtf}");
+        for round in 0..3 {
+            let e = document::edit::Editor::new(b.clone()).unwrap();
+            let mut v = vec![];
+            document::paragraphs(&e.doc.sections[0].blocks, &mut |p| v.extend(p.mark.as_ref().map(|m| m.text.to_string())));
+            assert_eq!(v.join(" "), want, "{body} {round}");
+            b = to_docx(&from_docx(&b).unwrap().bytes).unwrap().bytes;
+        }
     }
 }
 
