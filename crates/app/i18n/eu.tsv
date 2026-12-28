@@ -1257,6 +1257,10 @@ Documento combinado con {}: guárdalo donde quieras	Dokumentua {} datuekin konbi
 Hecho: «Combinado {}», {}	Eginda: “Konbinatua {}”, {}
 Hoja: {}	Orria: {}
 No se encuentra {}: elige dónde están los datos	Ez da {} aurkitzen: aukeratu non dauden datuak
+¿Leer los datos de este archivo?	Fitxategi honetako datuak irakurri?
+Leer	Irakurri
+El documento dice que los datos para combinar están ahí.	Dokumentuak dio konbinatzeko datuak hor daudela.
+{} no se lee por seguridad: elige dónde están los datos	{} ez da irakurtzen segurtasunagatik: aukeratu non dauden datuak
 No se ha podido enlazar: {}	Ezin izan da estekatu: {}
 No se puede combinar: {}	Ezin da konbinatu: {}
 PDF de {} páginas guardado en {}	{} orriko PDFa hemen gorde da: {}

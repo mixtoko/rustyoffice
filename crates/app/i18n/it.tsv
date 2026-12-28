@@ -1285,6 +1285,10 @@ Documento combinado con {}: guárdalo donde quieras	Documento unito con {}: salv
 Hecho: «Combinado {}», {}	Fatto: «Unito {}», {}
 Hoja: {}	Foglio: {}
 No se encuentra {}: elige dónde están los datos	{} non trovato: scegli dove sono i dati
+¿Leer los datos de este archivo?	Leggere i dati di questo file?
+Leer	Leggi
+El documento dice que los datos para combinar están ahí.	Il documento dice che i dati da unire sono lì.
+{} no se lee por seguridad: elige dónde están los datos	{} non viene letto per sicurezza: scegli dove sono i dati
 No se ha podido enlazar: {}	Impossibile collegare: {}
 No se puede combinar: {}	Impossibile unire: {}
 PDF de {} páginas guardado en {}	PDF di {} pagine salvato in {}

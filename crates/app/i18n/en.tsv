@@ -1287,6 +1287,10 @@ Documento combinado con {}: guárdalo donde quieras	Document merged with {}: sav
 Hecho: «Combinado {}», {}	Done: “Merged {}”, {}
 Hoja: {}	Sheet: {}
 No se encuentra {}: elige dónde están los datos	{} cannot be found: choose where the data is
+¿Leer los datos de este archivo?	Read the data in this file?
+Leer	Read
+El documento dice que los datos para combinar están ahí.	The document says that the data to merge is there.
+{} no se lee por seguridad: elige dónde están los datos	{} is not read for security reasons: choose where the data is
 No se ha podido enlazar: {}	Could not link: {}
 No se puede combinar: {}	Cannot merge: {}
 PDF de {} páginas guardado en {}	{}-page PDF saved to {}

@@ -756,13 +756,12 @@ impl App {
         if pdf && confirmed != Some(p.id) {
             // What other readers show and is not drawn here: looked for in the background.
             let (em, id, path, key) = (self.sender.clone(), p.id, p.path.clone(), p.password.clone());
-            let left_out = p.warnings.iter().any(|w| w == pdf_import::TOO_MUCH);
             std::thread::spawn(move || {
                 let found = std::panic::catch_unwind(|| {
                     let (b, key) = (std::fs::read(&path).ok()?, key.as_ref().map(|k| k.password.as_str()));
                     let mut unseen = signatures::pades::unseen(&b, key, signatures::date::now()).ok()?;
                     let not_read = pdf_import::signed::Unseen::NotRead;
-                    if !unseen.contains(&not_read) && (left_out || pdf_import::Document::open(b.clone(), key).ok()?.page_count() > crate::pdf_open::MAX_PAGES) {
+                    if !unseen.contains(&not_read) && crate::pdf_open::incomplete(&path, b.clone(), key)? {
                         unseen.insert(0, not_read);
                     }
                     Some((unseen, pdf_import::signed::empty(&b, key).ok()?))
@@ -1453,10 +1452,42 @@ mod tests {
         let mut b = Bench::new();
         open(&mut b, &p);
         // Reading it already says so, and signing it says it again.
-        assert!(b.app.tabs[0].warnings.iter().any(|w| w == pdf_import::TOO_MUCH), "{:?}", b.app.tabs[0].warnings);
+        assert!(b.app.tabs[0].warnings.iter().any(|w| w.contains("se ha dejado fuera una parte")), "{:?}", b.app.tabs[0].warnings);
         assert!(b.app.make(Action::Signing(Op::Sign)).is_none());
         b.wait_for(|e| matches!(e, Event::Signatures(_, Message::Inspected(Some((f, _)))) if f == &[pdf_import::signed::Unseen::NotRead]));
         assert!(b.app.dialog.is_some(), "{:?}", b.app.tabs[0].note);
+    }
+
+    /// The same of a page that is read, but not all that it draws; although another PDF has been read since, or it
+    /// is not kept.
+    #[test]
+    fn a_page_drawn_in_part_is_told_before_signing() {
+        use pdf_import::signed::Unseen;
+        let d = testdir::TempDir::new("pdf-incompleto");
+        let made = |name: &str, content: &str| {
+            let p = d.path().join(name);
+            let c = format!("<</Length {}>>\nstream\n{content}\nendstream", content.len());
+            std::fs::write(&p, pdf_of(&["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>", "<</Type/Page/Parent 2 0 R/Contents 4 0 R>>", &c])).unwrap();
+            p
+        };
+        let good = made("bueno.pdf", "0 0 m 9 9 l S");
+        // More than the importer takes, and more than the drawing does.
+        let long = made("largo.pdf", &"9 9 m 9 99 l S 5 5 2 2 re f\n".repeat(30_001));
+        let shapes = made("formas.pdf", &"9 9 m 9 99 l S 5 5 2 2 re f\n".repeat(11_000));
+        for (p, forget) in [(&long, false), (&shapes, false), (&shapes, true)] {
+            let mut b = Bench::new();
+            open(&mut b, p);
+            open(&mut b, &good);
+            if forget {
+                crate::pdf_open::forget(p);
+            }
+            assert!(b.app.make(Action::Signing(Op::Sign)).is_none());
+            b.wait_for(|e| matches!(e, Event::Signatures(_, Message::Inspected(Some((f, _)))) if f.is_empty()));
+            b.app.choose(0);
+            assert!(b.app.make(Action::Signing(Op::Sign)).is_none());
+            b.wait_for(|e| matches!(e, Event::Signatures(_, Message::Inspected(Some((f, _)))) if f == &[Unseen::NotRead]));
+            assert!(b.app.dialog.is_some(), "{:?}", b.app.tabs[0].note);
+        }
     }
 
     #[test]

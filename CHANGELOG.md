@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **Signing a PDF** also says so when a page is not drawn whole: too many objects, a picture or some content that cannot be read, annotations that are not understood. It was only told on opening it.
+- **Mail merge**: the file of data that a document names is not looked for nor read until you have seen its whole path and said yes. A letter from somebody else could make Windows send your credentials to another computer, just by opening the panel. If it is in another computer, or its kind is not one that is opened, you are asked where the data is.
 - RustyWriter: deleting, moving or cutting text takes with it the entries of the alphabetical index that it has. They stayed where the text was, so the index listed words that were no longer there or on another page, and a moved text had its entry twice. Copying a line no longer copies the entries of the next one.
 - RustyWriter: a cross-reference to a note goes on showing its number after the text with the note is moved.
 - RustyWriter: with the changes tracked, a cross-reference to a figure that is moved follows it to its new place, and does not take the text that is struck out.

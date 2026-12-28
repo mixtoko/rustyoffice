@@ -1285,6 +1285,10 @@ Documento combinado con {}: guárdalo donde quieras	Dokument mit {} zusammengef�
 Hecho: «Combinado {}», {}	Fertig: „Zusammengeführt {}“, {}
 Hoja: {}	Tabelle: {}
 No se encuentra {}: elige dónde están los datos	{} wurde nicht gefunden: Wählen Sie, wo sich die Daten befinden
+¿Leer los datos de este archivo?	Die Daten aus dieser Datei lesen?
+Leer	Lesen
+El documento dice que los datos para combinar están ahí.	Laut dem Dokument befinden sich dort die Daten für den Seriendruck.
+{} no se lee por seguridad: elige dónde están los datos	{} wird aus Sicherheitsgründen nicht gelesen: Wählen Sie, wo sich die Daten befinden
 No se ha podido enlazar: {}	Verknüpfung nicht möglich: {}
 No se puede combinar: {}	Zusammenführen nicht möglich: {}
 PDF de {} páginas guardado en {}	PDF mit {} Seiten gespeichert in {}

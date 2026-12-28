@@ -1257,6 +1257,10 @@ Documento combinado con {}: guárdalo donde quieras	Dokument scalony z {}: zapis
 Hecho: «Combinado {}», {}	Gotowe: „Scalony {}”, {}
 Hoja: {}	Arkusz: {}
 No se encuentra {}: elige dónde están los datos	Nie znaleziono {}: wskaż, gdzie są dane
+¿Leer los datos de este archivo?	Odczytać dane z tego pliku?
+Leer	Odczytaj
+El documento dice que los datos para combinar están ahí.	Według dokumentu znajdują się tam dane do scalenia.
+{} no se lee por seguridad: elige dónde están los datos	{} nie jest odczytywany ze względów bezpieczeństwa: wybierz, gdzie są dane
 No se ha podido enlazar: {}	Nie udało się połączyć: {}
 No se puede combinar: {}	Nie można scalić: {}
 PDF de {} páginas guardado en {}	Plik PDF (strony: {}) zapisano w {}

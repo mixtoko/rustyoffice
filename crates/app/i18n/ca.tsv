@@ -1285,6 +1285,10 @@ Documento combinado con {}: guárdalo donde quieras	Document combinat amb {}: de
 Hecho: «Combinado {}», {}	Fet: «Combinat {}», {}
 Hoja: {}	Full: {}
 No se encuentra {}: elige dónde están los datos	No es troba {}: trieu on són les dades
+¿Leer los datos de este archivo?	Voleu llegir les dades d'este fitxer?
+Leer	Llig
+El documento dice que los datos para combinar están ahí.	El document diu que les dades per a combinar són ací.
+{} no se lee por seguridad: elige dónde están los datos	{} no es llig per seguretat: trieu on són les dades
 No se ha podido enlazar: {}	No s'ha pogut enllaçar: {}
 No se puede combinar: {}	No es pot combinar: {}
 PDF de {} páginas guardado en {}	S'ha desat un PDF de {} pàgines a {}

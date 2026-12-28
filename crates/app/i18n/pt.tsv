@@ -1285,6 +1285,10 @@ Documento combinado con {}: guárdalo donde quieras	Documento combinado com {}: 
 Hecho: «Combinado {}», {}	Concluído: “Combinado {}”, {}
 Hoja: {}	Folha: {}
 No se encuentra {}: elige dónde están los datos	Não foi possível encontrar {}: escolha onde estão os dados
+¿Leer los datos de este archivo?	Ler os dados deste ficheiro?
+Leer	Ler
+El documento dice que los datos para combinar están ahí.	O documento diz que os dados a combinar estão aí.
+{} no se lee por seguridad: elige dónde están los datos	{} não é lido por segurança: escolha onde estão os dados
 No se ha podido enlazar: {}	Não foi possível ligar: {}
 No se puede combinar: {}	Não é possível combinar: {}
 PDF de {} páginas guardado en {}	PDF de {} páginas guardado em {}

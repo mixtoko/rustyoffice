@@ -189,6 +189,29 @@ fn source_in_settings() {
     ]);
     assert_eq!(read_source(&mut q, "word/document.xml"), Some(Origin { path: "C:\\datos.xlsx".into(), sheet: Some("Clientes".into()) }));
 }
+/// What is checked before reading is what the document says, with its computer if it has one.
+#[test]
+fn the_target_as_it_is_written() {
+    let of = |rel: &str, connection: &str| {
+        let rels = format!("<Relationships><Relationship Id=\"rId1\" Type=\"x/mailMergeSource\" Target=\"{rel}\" TargetMode=\"External\"/></Relationships>");
+        let settings = format!("<w:settings xmlns:w=\"w\" xmlns:r=\"{R}\"><w:mailMerge><w:connectString w:val=\"Data Source={connection};\"/><w:dataSource r:id=\"rId1\"/></w:mailMerge></w:settings>");
+        let mut q = Package::new(&[
+            ("word/_rels/document.xml.rels", "<Relationships><Relationship Id=\"rId1\" Type=\"x/settings\" Target=\"settings.xml\"/></Relationships>"),
+            ("word/settings.xml", &settings),
+            ("word/_rels/settings.xml.rels", &rels),
+        ]);
+        (read_target(&mut q, "word/document.xml").unwrap().0, read_source(&mut q, "word/document.xml").unwrap().path)
+    };
+    assert_eq!(of("file://server/x/a.csv", ""), ("file://server/x/a.csv".into(), "//server/x/a.csv".into()));
+    assert_eq!(of("file:///C:\\x\\a.csv", ""), ("file:///C:\\x\\a.csv".into(), "C:\\x\\a.csv".into()));
+    assert_eq!(of("file://C%3A%5Cx%5Ca.csv", ""), ("file:///C%3A%5Cx%5Ca.csv".into(), "C:\\x\\a.csv".into()));
+    assert_eq!(of("", "\\\\server\\x\\a.csv").0, "\\\\server\\x\\a.csv");
+    assert_eq!(of("", "/x/50% #1.csv"), ("/x/50%25 %231.csv".into(), "/x/50% #1.csv".into()));
+    for (p, u) in [("/x/ñ 1.csv", "file:///x/%C3%B1%201.csv"), ("C:\\x\\a b.csv", "file:///C:/x/a%20b.csv"), ("\\\\server\\x\\a.csv", "file://server/x/a.csv")] {
+        assert_eq!(to_url(Path::new(p)), u);
+        assert_eq!(from_url(u).unwrap().to_string_lossy().replace('\\', "/"), p.replace('\\', "/"));
+    }
+}
 
 #[test]
 fn reserved_chars_and_garbage() {

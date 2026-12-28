@@ -111,6 +111,13 @@ pub fn is_shaped_picture(w: &str) -> bool {
     w.trim_end_matches('.').eq_ignore_ascii_case(SHAPED_PICTURE)
 }
 
+/// Said of a slide with more shapes than are read.
+const TOO_MANY: &str = "hay demasiadas formas en una diapositiva";
+/// Whether a warning, as it comes out of here, says that something was left out for being too much.
+pub fn is_left_out(w: &str) -> bool {
+    [TOO_MANY, crate::CUT].iter().any(|x| w.trim_end_matches('.').to_lowercase() == x.trim_end_matches('.').to_lowercase())
+}
+
 /// Said of a picture cut with a path of its own.
 const FREE_PICTURE: &str = "las imágenes recortadas con una forma libre quedan rectangulares";
 /// The same of a slide, that goes with them for this program.
