@@ -2389,12 +2389,11 @@ impl<'a> Engine<'a> {
     /// the visible pages at once while the whole document is laid out elsewhere.
     pub fn preview(mut self, from: usize, n: usize, checkpoints: &[Checkpoint]) -> Option<(usize, Vec<Page>)> {
         let mut looked = None;
-        let h = checkpoints.iter().rev().filter(|h| h.page_list <= from + 1).find(|h| self.is_there(h, &mut looked))?.clone();
-        let (sec, block) = (h.sec, h.block);
         let n_sections = self.doc.sections.len();
-        if sec > n_sections || n_sections == 0 {
-            return None;
-        }
+        // The change may have taken away the section where a milestone is, or the one its page is of.
+        let still = |h: &&Checkpoint| h.page_list <= from + 1 && h.sec <= n_sections && h.page_idx.sec < n_sections;
+        let h = checkpoints.iter().rev().filter(still).find(|h| self.is_there(h, &mut looked))?.clone();
+        let (sec, block) = (h.sec, h.block);
         self.resume_at(h);
         // One more page, so that the last one shown is complete.
         self.until = (from + n + 1).min(MAX_PAGES);
