@@ -696,10 +696,11 @@ impl WordView {
     pub fn find(&mut self, what: &str) {
         self.find_matches(what);
         // From the cursor on or, without one, from what is in view.
-        // In the order they are in: those of the header and the footer after the others of their page.
+        // A header or a footer goes after the text of its page: it is only for who is in one.
         let place = |page: usize, txt: usize, byte: usize| (page, self.pages.get(page).is_some_and(|p| in_edges(self.editing.as_deref(), p, txt)), txt, byte);
         let here = self.sel.map(|(a, b)| a.min(b)).map_or((self.page_at(self.y), false, 0, 0), |a| place(a.page_idx, a.txt, a.byte));
-        self.which = self.matches.iter().position(|h| h.1.first().is_some_and(|q| place(h.0, q.0, q.1) >= here)).unwrap_or(0);
+        let from_here = |h: (usize, bool, usize, usize)| h >= here && (h.0 > here.0 || h.1 == here.1);
+        self.which = self.matches.iter().position(|h| h.1.first().is_some_and(|q| from_here(place(h.0, q.0, q.1)))).unwrap_or(0);
         self.show();
     }
     /// Searches again after a change, without moving the view.
