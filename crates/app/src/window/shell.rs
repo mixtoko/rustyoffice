@@ -380,7 +380,7 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
             self.frames.iter_mut().filter(|f| f.tick.is_some_and(|t| t <= requested_resume)).for_each(Frame::wake);
         }
     }
-    fn exiting(&mut self, _: &ActiveEventLoop) {
+    fn exiting(&mut self, e: &ActiveEventLoop) {
         end(self.frames.iter_mut().map(|f| &mut f.app), self.agreed);
         crate::file_lock::finish();
         crate::ui::wait_for_the_last();
@@ -396,8 +396,7 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
                 (f.awake, f.access) = (None, None);
                 (f.separate, f.window) = (None, None);
             }
-            // Wayland only takes them away when the connection is closed, once this returns.
-            if cfg!(all(unix, not(target_os = "macos"))) {
+            if !crate::platform::hang_up(e) {
                 return;
             }
         }

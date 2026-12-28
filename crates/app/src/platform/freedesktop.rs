@@ -222,6 +222,16 @@ pub fn listen_drops(e: &ActiveEventLoop, f: impl Fn(usize, crate::ui::Event) + S
         unsafe { crate::dnd::listen(d.display.as_ptr(), f) }
     }
 }
+/// Takes away the windows for the desktop, although the process goes on for a while. Returns whether it is
+/// done; if not, it is once the event loop is gone.
+/// On Wayland a window only goes when the connection does, and it cannot be closed: other threads use it.
+pub fn hang_up(e: &ActiveEventLoop) -> bool {
+    match e.display_handle().map(|d| d.as_raw()) {
+        // SAFETY: the connection is open while there is an event loop.
+        Ok(RawDisplayHandle::Wayland(d)) => unsafe { crate::dnd::hang_up(d.display.as_ptr()) },
+        _ => false,
+    }
+}
 /// What `listen_drops` calls a window.
 pub fn surface(w: &Window) -> Option<usize> {
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
