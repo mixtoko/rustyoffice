@@ -798,3 +798,7 @@ Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierd
 OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	O OpenDocument não guarda o endereço das imagens que também estão dentro do documento.
 Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	As imagens de fundo de parágrafos, tabelas e caixas não são exibidas e são perdidas ao salvar.
 La imagen enlazada de un encabezado o pie de página se pierde al guardar.	A imagem vinculada de um cabeçalho ou rodapé é perdida ao salvar.
+el campo de firma es de solo lectura	o campo de assinatura é somente leitura
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	o campo de assinatura exige certificar o documento, e o RustyOffice não sabe fazer isso
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	o campo de assinatura exige um carimbo de tempo, e o RustyOffice não sabe adicioná-lo
+ese campo de firma ya no está o ya está firmado	esse campo de assinatura não está mais lá ou já está assinado

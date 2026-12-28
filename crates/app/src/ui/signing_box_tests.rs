@@ -294,3 +294,88 @@ fn a_pdf_is_exported_with_a_password_and_a_signature_that_is_seen() {
         assert_eq!(pdf_import::Document::open(s, None).is_err(), open.is_some());
     }
 }
+
+/// A form with two fields to be signed, each on its page, and one that asks for a reason.
+fn form() -> Vec<u8> {
+    let field = |name: &str, page: u32, more: &str| format!("<</Type/Annot/Subtype/Widget/FT/Sig/T({name})/Rect[60 80 240 160]/F 4/P {page} 0 R{more}>>");
+    let page = |field: u32| format!("<</Type/Page/Parent 2 0 R/Contents 5 0 R/Annots[{field} 0 R]>>");
+    let objs = [
+        "<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[6 0 R 7 0 R]/SigFlags 1>>>>".to_string(),
+        "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2/MediaBox[0 0 600 800]>>".into(),
+        page(6),
+        page(7),
+        "<</Length 25>>\nstream\n0 0 1 rg 50 700 90 9 re f\n\nendstream".into(),
+        field("solicitante", 3, ""),
+        field("responsable", 4, "/SV<</Ff 8/Reasons[(Apruebo)(Recibido)]>>"),
+    ];
+    pdf_import::hostile::assemble(&objs.map(String::into_bytes), "")
+}
+
+#[test]
+fn the_fields_of_a_form_are_signed_where_they_are() {
+    let d = testdir::TempDir::new("firma-campo");
+    let (p, cert) = (d.join("solicitud.pdf"), certificate(&d));
+    std::fs::write(&p, form()).unwrap();
+    let mut b = Bench::new();
+    let empty = |b: &[u8]| pdf_import::signed::empty(b, None).unwrap().iter().map(|e| e.name.clone()).collect::<Vec<_>>();
+    // Opens it, looks at what it has and asks for the password of the certificate.
+    let ask = |b: &mut Bench| {
+        b.app.open(p.clone());
+        until(b, read);
+        let id = b.app.tabs[0].id;
+        b.app.signing.fields = None;
+        assert!(b.app.make(Action::Signing(Op::Sign)).is_none());
+        until(b, |a| a.signing.fields.is_some());
+        b.app.handle_event(Event::Signatures(id, Message::Certificate(cert.clone())));
+        b.app.signing_placed(id).unwrap()
+    };
+    let place = ask(&mut b);
+    // The first one is offered, in its box.
+    until(&mut b, |a| a.shared.board.is_some());
+    b.paint();
+    assert_eq!((place.borrow().object(), place.borrow().page, place.borrow().on), (Some(6), 0, true));
+    let near = |a: &[([f32; 4], bool)], z: [f32; 4], on: bool| a.len() == 1 && a[0].1 == on && a[0].0.iter().zip(z).all(|(a, z)| (a - z).abs() < 0.001);
+    assert!(near(&place.borrow().marks(), [0.1, 0.8, 0.3, 0.1], true));
+    // It cannot be moved.
+    let c = b.app.shared.board.as_ref().unwrap().borrow().place;
+    b.app.press(c[0] + 0.2 * c[2], c[1] + 0.85 * c[3], Mods::default(), 1);
+    b.app.move_to(c[0] + 0.6 * c[2], c[1] + 0.2 * c[3]);
+    b.app.release(c[0] + 0.6 * c[2], c[1] + 0.2 * c[3]);
+    assert_eq!(place.borrow().object(), Some(6));
+    // The other one is on another page and asks for one of its reasons.
+    touch(&mut b, Act::Choose(WHERE, 1));
+    until(&mut b, |a| a.shared.board.is_some());
+    assert_eq!((place.borrow().object(), place.borrow().page), (Some(7), 1));
+    b.app.dialog.as_mut().unwrap().set(2, "Conforme");
+    touch(&mut b, Act::Accept);
+    assert!(b.app.dialog.as_ref().unwrap().note.as_ref().is_some_and(|n| n.contains("«Apruebo»")));
+    // A new box, or none, can be too.
+    touch(&mut b, Act::Choose(WHERE, 3));
+    assert!(place.borrow().object().is_none() && !place.borrow().on && b.app.shared.board.is_none());
+    touch(&mut b, Act::Choose(WHERE, 2));
+    until(&mut b, |a| a.shared.board.is_some());
+    assert!(place.borrow().object().is_none() && place.borrow().on && place.borrow().page == 1);
+    assert!(near(&place.borrow().marks(), [0.1, 0.8, 0.3, 0.1], false));
+    touch(&mut b, Act::Choose(WHERE, 1));
+    until(&mut b, |a| a.shared.board.is_some());
+    b.app.dialog.as_mut().unwrap().set(2, "Apruebo");
+    b.app.dialog.as_mut().unwrap().focus = 1;
+    write(&mut b, "prueba");
+    signed(&mut b);
+    let one = std::fs::read(&p).unwrap();
+    assert!(one.starts_with(&form()) && empty(&one) == ["solicitante"]);
+    // The one left, and both hold.
+    let place = ask(&mut b);
+    until(&mut b, |a| a.shared.board.is_some());
+    assert_eq!(place.borrow().object(), Some(6));
+    b.app.dialog.as_mut().unwrap().focus = 1;
+    write(&mut b, "prueba");
+    signed(&mut b);
+    let two = std::fs::read(&p).unwrap();
+    assert!(two.starts_with(&one) && empty(&two).is_empty());
+    let r = verified(&two, None);
+    assert!(r.signatures.len() == 2 && r.signatures.iter().all(|s| s.status == Status::Valid), "{r:?}");
+    // With none left, it is asked as in any other PDF.
+    let place = ask(&mut b);
+    assert!(place.borrow().fields.is_empty() && !place.borrow().on);
+}

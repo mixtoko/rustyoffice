@@ -6526,3 +6526,13 @@ Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o 
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	‘{}’ is een webpagina. Als je die hebt gedownload, kan het een melding van de website zijn en niet het bestand dat je wilde
 Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú	Er staan rijen onder de gegevens van een draaitabel die niet worden meegeteld: vernieuw de tabel via het menu om ze op te nemen
 {} tablas dinámicas actualizadas	{} draaitabellen vernieuwd
+Campo «{}»	Veld ‘{}’
+Campo «{}» (página {})	Veld ‘{}’ (pagina {})
+El comentario tiene que ser uno de estos: {}	De opmerking moet een van deze zijn: {}
+Ese campo no admite comentario	Dat veld staat geen opmerking toe
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Dat veld heeft geen zichtbaar kader: de handtekening is niet te zien op de pagina.
+Firmar en	Ondertekenen in
+Pulsa sobre otro campo de la página para firmar en él.	Klik op een ander veld op de pagina om daarin te ondertekenen.
+Sin recuadro	Geen kader
+Un recuadro nuevo	Een nieuw kader
+sin nombre	zonder naam

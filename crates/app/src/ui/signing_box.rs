@@ -6,7 +6,7 @@ use super::paper::{self, Job, Target};
 use super::shared::image_map::{Board, BOARD};
 use super::signing::Message;
 use super::{App, Event, View};
-use ::signatures::pades::{Drawing, Picture};
+use ::signatures::pades::{Drawing, Empty, Picture};
 use layout::Page;
 use std::cell::RefCell;
 use std::fmt::Write as _;
@@ -23,6 +23,10 @@ const NEXT: u8 = 23;
 const WORDS: u8 = 24;
 const CHOOSE: u8 = 27;
 const REMOVE: u8 = 28;
+/// The field of the form to sign, a new box or none.
+const WHERE: u8 = 29;
+/// Letters of the name of a field.
+const MAX_FIELD: usize = 60;
 /// Room for the page, and the pixels of its longest side.
 const ROOM: (f32, f32) = (468., 300.);
 const PIXELS: f32 = 900.;
@@ -50,6 +54,9 @@ pub(super) struct Placed {
     picture: Option<(String, Arc<Picture>)>,
     /// A file is being chosen for it.
     choosing: bool,
+    /// The fields of the PDF that wait to be signed, and which of them is.
+    fields: Vec<Empty>,
+    field: Option<usize>,
 }
 /// The box, for the thread that signs.
 pub struct Stamp {
@@ -68,14 +75,77 @@ pub struct Seen {
 
 impl Placed {
     pub fn new(tab: u64) -> Placed {
-        Placed { tab, comment: String::new(), on: false, page: 0, count: 1, place: [0.55, 0.84, 0.4, 0.1], board: None, asked: 0, words: [true; 3], picture: None, choosing: false }
+        Placed { tab, comment: String::new(), on: false, page: 0, count: 1, place: [0.55, 0.84, 0.4, 0.1], board: None, asked: 0, words: [true; 3], picture: None, choosing: false, fields: vec![], field: None }
+    }
+    /// The same for a PDF with fields to be signed: the first that can be is what is offered.
+    pub fn with_fields(self, fields: Vec<Empty>) -> Placed {
+        let mut p = Placed { fields, ..self };
+        if !p.fields.is_empty() {
+            p.choose(p.fields.iter().position(|f| f.problem.is_none()).unwrap_or(0));
+        }
+        p
+    }
+    /// One of the fields, a new box or, after it, none.
+    fn choose(&mut self, k: usize) {
+        self.field = (k < self.fields.len()).then_some(k);
+        self.on = match self.chosen() {
+            Some(f) => f.place.is_some(),
+            None => k == self.fields.len(),
+        };
+        self.page = self.chosen().and_then(|f| f.page).unwrap_or(self.page);
+    }
+    fn chosen(&self) -> Option<&Empty> {
+        self.fields.get(self.field?)
+    }
+    /// The number of the field to sign.
+    pub fn object(&self) -> Option<u32> {
+        self.chosen().map(|f| f.object)
+    }
+    /// What the form asks for and is not there yet, before the key is opened.
+    pub fn missing(&self, comment: &str) -> Option<String> {
+        let f = self.chosen()?;
+        if let Some(p) = f.problem {
+            return Some(said(p));
+        }
+        (!f.allows(comment)).then(|| match f.choice() {
+            Some(v) => trf!("El comentario tiene que ser uno de estos: {}", listed(v)),
+            None => crate::lang::tr("Ese campo no admite comentario").to_string(),
+        })
+    }
+    /// The places of the fields on the page that is seen, left, top, width and height.
+    fn marks(&self) -> Vec<([f32; 4], bool)> {
+        self.fields.iter().enumerate().filter(|(_, f)| f.page == Some(self.page)).filter_map(|(i, f)| Some((f.place?.map(|v| v as f32), self.field == Some(i)))).map(|([l, t, r, b], on)| ([l, t, r - l, b - t], on)).collect()
+    }
+    fn where_rows(&self) -> Vec<Vec<Control>> {
+        let mut options: Vec<String> = self.fields.iter().map(|f| {
+            let name = if f.name.trim().is_empty() { crate::lang::tr("sin nombre").to_string() } else { cut(&f.name, MAX_FIELD) };
+            match f.page {
+                Some(n) => trf!("Campo «{}» (página {})", name, n + 1),
+                None => trf!("Campo «{}»", name),
+            }
+        }).collect();
+        options.extend(["Un recuadro nuevo", "Sin recuadro"].map(|s| crate::lang::tr(s).to_string()));
+        let selected = self.field.unwrap_or(self.fields.len() + !self.on as usize);
+        let mut v = vec![vec![Control::Label("Firmar en".into()), Control::Dropdown { id: WHERE, width: 340., options, selected }]];
+        if let Some(f) = self.chosen() {
+            match (f.problem, f.choice()) {
+                (Some(p), _) => v.push(vec![Control::Muted(said(p))]),
+                (None, None) => v.push(vec![Control::Muted("Ese campo no admite comentario".into())]),
+                (None, Some([])) => {}
+                (None, Some(r)) => v.push(vec![Control::Muted(trf!("El comentario tiene que ser uno de estos: {}", listed(r)))]),
+            }
+            if f.place.is_none() {
+                v.push(vec![Control::Muted("Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.".into())]);
+            }
+        }
+        v
     }
     /// The page, from 1.
     pub fn number(&self) -> String {
         (self.page + 1).to_string()
     }
     pub fn rows(&self) -> Vec<Vec<Control>> {
-        let mut v = vec![vec![Control::Checkbox { id: VISIBLE, text: "Mostrar la firma en una página".into(), on: self.on }]];
+        let mut v = if self.fields.is_empty() { vec![vec![Control::Checkbox { id: VISIBLE, text: "Mostrar la firma en una página".into(), on: self.on }]] } else { self.where_rows() };
         if !self.on {
             return v;
         }
@@ -85,11 +155,17 @@ impl Placed {
                 row.push(if more { Control::Button { id, text: text.into() } } else { Control::Idle(text.into()) });
             }
         }
-        v.push(row);
+        if self.field.is_none() {
+            v.push(row);
+        }
         match &self.board {
             Some(b) => {
                 v.push(vec![Control::Board(b.clone())]);
-                v.push(vec![Control::Muted("Arrastra sobre la página para dibujar el recuadro, o muévelo.".into())]);
+                if self.field.is_none() {
+                    v.push(vec![Control::Muted("Arrastra sobre la página para dibujar el recuadro, o muévelo.".into())]);
+                } else if self.marks().len() > 1 {
+                    v.push(vec![Control::Muted("Pulsa sobre otro campo de la página para firmar en él.".into())]);
+                }
             }
             None => v.push(vec![Control::Muted("Preparando la página…".into())]),
         }
@@ -183,7 +259,10 @@ impl App {
             return;
         }
         p.count = s.count.max(1);
-        let board = Rc::new(RefCell::new(Board::to_place(s.png, s.size, ROOM, p.place)));
+        // The box of a field is where the form has it.
+        let mut board = if p.field.is_some() { Board::to_see(s.png, s.size, ROOM) } else { Board::to_place(s.png, s.size, ROOM, p.place) };
+        board.marks = p.marks();
+        let board = Rc::new(RefCell::new(board));
         p.board = Some(board.clone());
         self.shared.board = Some(board);
     }
@@ -208,6 +287,17 @@ impl App {
                 d.set(PAGE, &(to + 1).to_string());
                 self.signing_typed(p, d);
             }
+            Act::Choose(WHERE, k) => self.signing_field(p, d, k as usize),
+            Act::Button(BOARD) if p.borrow().field.is_some() => {
+                let at = p.borrow().board.as_ref().and_then(|b| b.borrow().picked);
+                let other = at.and_then(|[x, y]| {
+                    let p = p.borrow();
+                    p.fields.iter().position(|f| f.page == Some(p.page) && f.place.is_some_and(|[l, t, r, b]| (l..=r).contains(&x.into()) && (t..=b).contains(&y.into())))
+                });
+                if let Some(k) = other {
+                    self.signing_field(p, d, k);
+                }
+            }
             Act::Button(BOARD) => {
                 let place = p.borrow().board.as_ref().and_then(|b| b.borrow().placed());
                 if let Some(c) = place {
@@ -222,6 +312,23 @@ impl App {
             _ => {}
         }
         false
+    }
+    /// Another field was chosen, or a new box.
+    fn signing_field(&mut self, p: &Rc<RefCell<Placed>>, d: &mut Dialog, k: usize) {
+        let (page, was) = (p.borrow().page, p.borrow().field);
+        p.borrow_mut().choose(k);
+        d.set(PAGE, &p.borrow().number());
+        let (now, on) = (p.borrow().field, p.borrow().on);
+        let board = p.borrow().board.clone().filter(|_| p.borrow().page == page && was.is_some() && now.is_some());
+        match board {
+            // The page is the same: only which one matters changes.
+            Some(b) if on => b.borrow_mut().marks = p.borrow().marks(),
+            _ if on => self.see_page(p),
+            _ => {
+                self.shared.board = None;
+                p.borrow_mut().board = None;
+            }
+        }
     }
     /// Another page was typed.
     pub(super) fn signing_typed(&mut self, p: &Rc<RefCell<Placed>>, d: &Dialog) {
@@ -247,7 +354,24 @@ impl App {
 
 /// The number in the field, when it is a page there is.
 pub(super) fn wrong_page(p: &Placed, d: &Dialog) -> bool {
-    p.on && d.text(PAGE).trim().parse::<usize>().ok() != Some(p.page + 1)
+    p.on && p.field.is_none() && d.text(PAGE).trim().parse::<usize>().ok() != Some(p.page + 1)
+}
+
+fn cut(s: &str, most: usize) -> String {
+    let s: String = s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    match s.char_indices().nth(most) {
+        Some((i, _)) => format!("{}…", &s[..i]),
+        None => s,
+    }
+}
+/// A message of the engine as a sentence of its own.
+fn said(p: &str) -> String {
+    let s = crate::lang::message(p);
+    let mut c = s.chars();
+    c.next().map_or(String::new(), |a| a.to_uppercase().chain(c).collect())
+}
+fn listed(v: &[String]) -> String {
+    v.iter().take(8).map(|s| format!("«{}»", cut(s.trim(), MAX_FIELD))).collect::<Vec<_>>().join(", ")
 }
 
 /// Another thread does it; if it cannot, it is said.

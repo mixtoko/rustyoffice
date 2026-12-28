@@ -57,6 +57,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- **RustyImpress: the footer, the date and the number asked for in Header and Footer are no longer lost when there is only the title slide** and it is not to show them, as in a template of your own. The slides that come later have them, also once the presentation is opened again, be it a PPTX, a POTX or an ODP.
+- RustyImpress: a new slide in an ODP has the footer, the date and the number of the others, as in a PPTX.
+- **Sign PDF: a form with a signature field is signed in it**, in its box, instead of in a new one that left the field empty. With several, the field is chosen by its name and page or on the page itself, and a new box is still possible. What the form asks for is done (the fields to lock, the kind of signature, the reason), and what RustyOffice cannot do is said instead of signing wrongly.
+- Sign PDF: a box that would cover too much of a page signed before says so. It only said that RustyOffice cannot sign the document.
 - **Pictures that are linked and not inside the file, from the web or from another file, are no longer lost when an ODT, ODP, ODG or ODS is saved**, nor when it is converted to DOCX, XLSX or PPTX and back. They keep their address, size, place, cut, name and alternative text, also those of a bullet, a background or the filling of a shape, and videos and sounds. A box in their place says where they are, on the page and in the PDF. RustyOffice still never goes to look for them. A picture that is missing from the file keeps its name too.
 - RustyCalc: a linked picture can be copied and cut.
 - Saving says that an object linked to another file loses its link, and that the picture behind a paragraph, a table or a box of an ODT, or the linked one of the header of an ODS, is lost.
