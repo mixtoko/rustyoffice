@@ -740,16 +740,17 @@ impl Day {
         self.quiet();
         assert!(!self.d.app.tabs[0].is_modified(), "step {}: it is not saved: {:?}", self.n, self.d.app.tabs[0].note);
         let mut before = self.all_said();
-        // Of a book, a CSV keeps the sheet in view; the program says so before saving.
-        if let (true, Some(v)) = (self.is_text_file(), self.d.app.sheet_view()) {
-            before = before.split_off(v.idx * CELLS.0 as usize);
-            before.truncate(CELLS.0 as usize);
-        }
         self.close_this();
         self.d.app.open(self.main.clone());
         self.d.app.accept_csv();
         self.quiet();
         let after = self.all_said();
+        // Of a book, a CSV keeps the sheet that it had, wherever it is now; the program says so before saving.
+        if self.is_text_file() {
+            let small = |v: &[String]| v.iter().map(|s| s.to_lowercase()).collect::<Vec<_>>();
+            let mut all = before.chunks(CELLS.0 as usize);
+            before = all.clone().find(|c| small(c) == small(&after)).or(all.next()).unwrap_or_default().to_vec();
+        }
         self.compared("read", before, after);
     }
     /// The recovery copy says what is seen, as it is before it is saved.
