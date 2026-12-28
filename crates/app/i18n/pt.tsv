@@ -6622,3 +6622,58 @@ Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las 
 Conectar un agente de IA…	Ligar um agente de IA…
 Carpetas para el agente	Pastas para o agente
 La hoja que se guarda es «{}».	A folha que é guardada é «{}».
+¿Buscar versiones nuevas una vez por semana?	Procurar novas versões uma vez por semana?
+Solo se pregunta a GitHub cuáles hay. Se cambia cuando quieras en Preferencias.	Só se pergunta ao GitHub quais existem. Pode mudar quando quiser nas Preferências.
+Buscar versiones nuevas una vez por semana	Procurar novas versões uma vez por semana
+Buscar actualizaciones…	Procurar atualizações…
+Buscando versiones nuevas…	A procurar novas versões…
+Se pregunta a GitHub qué versiones hay. No se envía nada tuyo.	Pergunta-se ao GitHub que versões existem. Não se envia nada seu.
+No se ha podido buscar	Não foi possível procurar
+Ya tienes la última versión	Já tem a versão mais recente
+Tienes la {}.	Tem a {}.
+RustyOffice {} está disponible	O RustyOffice {} está disponível
+Versión importante: RustyOffice {}	Versão importante: RustyOffice {}
+Omitir esta versión	Ignorar esta versão
+Ver en la web	Ver na Web
+Versión {}: buscar actualizaciones	Versão {}: procurar atualizações
+Corrige fallos que pueden perder datos o dar resultados equivocados.	Corrige falhas que podem perder dados ou dar resultados errados.
+Descarga el paquete de la web e instálalo con: {}	Transfira o pacote da Web e instale-o com: {}
+La respuesta de GitHub no se entiende	A resposta do GitHub não se entende
+No hay conexión con GitHub	Não há ligação ao GitHub
+No se sabe qué versión es esta	Não se sabe que versão é esta
+Cerrar y volver a abrir	Fechar e voltar a abrir
+Instalar	Instalar
+El archivo todavía no está en GitHub. Inténtalo más tarde.	O ficheiro ainda não está no GitHub. Tente mais tarde.
+GitHub no admite más consultas desde esta red por ahora. Inténtalo más tarde.	Por agora o GitHub não aceita mais pedidos desta rede. Tente mais tarde.
+Versión nueva: {}	Nova versão: {}
+¿Buscar versiones nuevas?	Procurar novas versões?
+Descargando RustyOffice {}…	A transferir o RustyOffice {}…
+El paquete para este sistema todavía no está subido. Se volverá a mirar mañana.	O pacote para este sistema ainda não foi carregado. Amanhã volta-se a ver.
+Es un momento. Tus documentos siguen abiertos.	É só um momento. Os seus documentos continuam abertos.
+Instalando RustyOffice {}…	A instalar o RustyOffice {}…
+La versión anterior queda en {}	A versão anterior fica em {}
+La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.	A versão que tinha continua no seu lugar. Pode transferir a nova da Web.
+No se encuentra el programa instalado	Não se encontra o programa instalado
+No se ha podido instalar	Não foi possível instalar
+RustyOffice {} está instalado	O RustyOffice {} está instalado
+Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado.	Será usada na próxima vez que o abrir. Antes de fechar pergunta-se pelo que não estiver guardado.
+{} de {} MB	{} de {} MB
+Esta instalación no se actualiza desde aquí	Esta instalação não se atualiza daqui
+La descarga está dañada o cambiada	A transferência está danificada ou alterada
+La versión nueva no arranca en este sistema	A nova versão não arranca neste sistema
+No es más nueva que la que está instalada	Não é mais recente do que a instalada
+No hay permiso para escribir donde está instalado	Não há permissão para escrever onde está instalado
+No se han podido poner los archivos de la versión nueva	Não foi possível colocar os ficheiros da nova versão
+Ya se está instalando una versión nueva	Já se está a instalar uma nova versão
+La firma de la versión no es válida	A assinatura da versão não é válida
+La lista de la versión no tiene este paquete	A lista da versão não tem este pacote
+No se puede volver a abrir solo. Ciérralo y ábrelo tú.	Não é possível voltar a abrir sozinho. Feche-o e abra-o.
+La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.	A versão que tinha não pôde voltar ao seu lugar. Está inteira em {}. Pode usá-la a partir daí ou transferir a nova do site.
+Cerrar e instalar	Fechar e instalar
+Aquí no se puede cambiar sin tu ayuda: en la ventana que se ha abierto, arrastra RustyOffice a Aplicaciones.	Aqui não é possível trocar sem a sua ajuda: na janela que se abriu, arraste o RustyOffice para Aplicações.
+Cierra antes {}: no se puede cambiar un programa que está abierto.	Feche antes {}: não é possível trocar um programa que está aberto.
+RustyOffice {} está descargado	O RustyOffice {} foi transferido
+RustyOffice {} está listo para instalar	O RustyOffice {} está pronto a instalar
+Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	O RustyOffice fecha-se, perguntando antes pelo que não estiver guardado, e abre-se o instalador.
+Si no se vuelve a abrir solo al terminar, ábrelo tú.	Se não voltar a abrir sozinho no fim, abra-o.
+La versión anterior queda en {} hasta que se abra la nueva	A versão anterior fica em {} até a nova ser aberta

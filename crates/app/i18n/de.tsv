@@ -6622,3 +6622,58 @@ Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las 
 Conectar un agente de IA…	KI-Agenten verbinden…
 Carpetas para el agente	Ordner für den Agenten
 La hoja que se guarda es «{}».	Gespeichert wird die Tabelle „{}“.
+¿Buscar versiones nuevas una vez por semana?	Einmal pro Woche nach neuen Versionen suchen?
+Solo se pregunta a GitHub cuáles hay. Se cambia cuando quieras en Preferencias.	GitHub wird nur gefragt, welche es gibt. Jederzeit in den Einstellungen änderbar.
+Buscar versiones nuevas una vez por semana	Einmal pro Woche nach neuen Versionen suchen
+Buscar actualizaciones…	Nach Updates suchen…
+Buscando versiones nuevas…	Neue Versionen werden gesucht…
+Se pregunta a GitHub qué versiones hay. No se envía nada tuyo.	GitHub wird gefragt, welche Versionen es gibt. Von Ihnen wird nichts gesendet.
+No se ha podido buscar	Die Suche ist fehlgeschlagen
+Ya tienes la última versión	Sie haben die neueste Version
+Tienes la {}.	Sie haben {}.
+RustyOffice {} está disponible	RustyOffice {} ist verfügbar
+Versión importante: RustyOffice {}	Wichtige Version: RustyOffice {}
+Omitir esta versión	Diese Version überspringen
+Ver en la web	Im Web ansehen
+Versión {}: buscar actualizaciones	Version {}: nach Updates suchen
+Corrige fallos que pueden perder datos o dar resultados equivocados.	Sie behebt Fehler, die Daten verlieren oder falsche Ergebnisse liefern können.
+Descarga el paquete de la web e instálalo con: {}	Laden Sie das Paket aus dem Web herunter und installieren Sie es mit: {}
+La respuesta de GitHub no se entiende	Die Antwort von GitHub ist unverständlich
+No hay conexión con GitHub	Keine Verbindung zu GitHub
+No se sabe qué versión es esta	Es ist nicht bekannt, welche Version dies ist
+Cerrar y volver a abrir	Schließen und neu öffnen
+Instalar	Installieren
+El archivo todavía no está en GitHub. Inténtalo más tarde.	Die Datei ist noch nicht auf GitHub. Versuchen Sie es später noch einmal.
+GitHub no admite más consultas desde esta red por ahora. Inténtalo más tarde.	GitHub nimmt aus diesem Netz vorerst keine Anfragen mehr an. Versuchen Sie es später noch einmal.
+Versión nueva: {}	Neue Version: {}
+¿Buscar versiones nuevas?	Nach neuen Versionen suchen?
+Descargando RustyOffice {}…	RustyOffice {} wird heruntergeladen…
+El paquete para este sistema todavía no está subido. Se volverá a mirar mañana.	Das Paket für dieses System ist noch nicht hochgeladen. Morgen wird wieder nachgesehen.
+Es un momento. Tus documentos siguen abiertos.	Einen Moment. Ihre Dokumente bleiben offen.
+Instalando RustyOffice {}…	RustyOffice {} wird installiert…
+La versión anterior queda en {}	Die vorherige Version bleibt in {}
+La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.	Ihre bisherige Version ist noch da. Sie können die neue aus dem Web herunterladen.
+No se encuentra el programa instalado	Das installierte Programm wurde nicht gefunden
+No se ha podido instalar	Die Installation ist fehlgeschlagen
+RustyOffice {} está instalado	RustyOffice {} ist installiert
+Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado.	Sie wird beim nächsten Öffnen verwendet. Vor dem Schließen wird nach nicht Gespeichertem gefragt.
+{} de {} MB	{} von {} MB
+Esta instalación no se actualiza desde aquí	Diese Installation wird nicht von hier aus aktualisiert
+La descarga está dañada o cambiada	Der Download ist beschädigt oder verändert
+La versión nueva no arranca en este sistema	Die neue Version startet auf diesem System nicht
+No es más nueva que la que está instalada	Sie ist nicht neuer als die installierte
+No hay permiso para escribir donde está instalado	Keine Berechtigung, am Installationsort zu schreiben
+No se han podido poner los archivos de la versión nueva	Die Dateien der neuen Version konnten nicht abgelegt werden
+Ya se está instalando una versión nueva	Eine neue Version wird bereits installiert
+La firma de la versión no es válida	Die Signatur der Version ist ungültig
+La lista de la versión no tiene este paquete	Die Liste der Version enthält dieses Paket nicht
+No se puede volver a abrir solo. Ciérralo y ábrelo tú.	Es kann sich nicht selbst neu öffnen. Bitte schließen und selbst öffnen.
+La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.	Die bisherige Version konnte nicht an ihren Platz zurück. Sie liegt vollständig in {}. Sie können sie von dort verwenden oder die neue von der Website herunterladen.
+Cerrar e instalar	Schließen und installieren
+Aquí no se puede cambiar sin tu ayuda: en la ventana que se ha abierto, arrastra RustyOffice a Aplicaciones.	Hier kann es nicht ohne Ihre Hilfe ersetzt werden: Ziehen Sie RustyOffice im geöffneten Fenster auf Programme.
+Cierra antes {}: no se puede cambiar un programa que está abierto.	Schließen Sie zuerst {}: Ein geöffnetes Programm kann nicht ersetzt werden.
+RustyOffice {} está descargado	RustyOffice {} ist heruntergeladen
+RustyOffice {} está listo para instalar	RustyOffice {} ist bereit zur Installation
+Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	RustyOffice wird geschlossen, nachdem nach nicht Gespeichertem gefragt wurde, und das Installationsprogramm öffnet sich.
+Si no se vuelve a abrir solo al terminar, ábrelo tú.	Falls es am Ende nicht von selbst wieder öffnet, öffnen Sie es bitte.
+La versión anterior queda en {} hasta que se abra la nueva	Die vorherige Version bleibt in {}, bis die neue geöffnet wird

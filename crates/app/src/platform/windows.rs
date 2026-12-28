@@ -109,6 +109,9 @@ pub fn at_start() {
 }
 pub fn release_memory() {}
 pub fn at_exit() {}
+pub fn waits_at_exit() -> bool {
+    false
+}
 pub use super::end_win::told_to_end;
 
 pub fn path_to_bytes(p: &Path) -> Option<Cow<'_, [u8]>> {
@@ -185,6 +188,16 @@ pub fn kill_group(h: &mut Child) {
     let _ = h.kill();
 }
 
+/// A text of the registry, of the machine or of this person. A long one is none.
+pub fn registry_text(machine: bool, sub: &str, value: &str) -> Option<String> {
+    let (sub, value) = (width(sub), width(value));
+    let mut d = [0u16; 128];
+    let mut n = std::mem::size_of_val(&d) as u32;
+    let root = if machine { 0x8000_0002u32 } else { 0x8000_0001 };
+    // SAFETY: both are predefined keys; the size is that of the buffer, and only a text is asked for (RRF_RT_REG_SZ).
+    let r = unsafe { RegGetValueW(root as i32 as isize as Handle, sub.as_ptr(), value.as_ptr(), 0x2, std::ptr::null_mut(), d.as_mut_ptr().cast(), &mut n) };
+    (r == 0).then(|| String::from_utf16_lossy(d.split(|c| *c == 0).next().unwrap_or_default()))
+}
 /// `AppsUseLightTheme` is 0 when the user chose dark apps.
 pub fn dark_theme() -> Option<bool> {
     let (sub, value) = (width(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"), width("AppsUseLightTheme"));

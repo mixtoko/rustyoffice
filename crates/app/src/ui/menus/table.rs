@@ -728,5 +728,5 @@ const TOOLS_EMPTY: &[Row] = &[Rest, Line, BARS, KEYS, PREFERENCES];
 const HELP_ROWS: &[Row] = &[
     Always("Guía de uso", "F1", Action::Help(help::Ay::Guide)), Always("Buscar una orden…", "Mayús+Esc", Action::Shared(Cmd::Palette)), Do("Atajos de teclado…", Action::Keys(Do::Help)), Always("Conectar un agente de IA…", "", Action::Help(help::Ay::Agents)), Rest, Line,
     Own("", Action::Help(help::Ay::Donate)), Line,
-    Do("Acerca de RustyOffice…", Action::Help(help::Ay::About)),
+    Do("Buscar actualizaciones…", Action::Help(help::Ay::Updates)), Do("Acerca de RustyOffice…", Action::Help(help::Ay::About)),
 ];

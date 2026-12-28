@@ -631,6 +631,20 @@ fn labels_that_were_not_written_are_the_usual_ones() {
     let hand = "<chart:data-label><text:p>Pico</text:p></chart:data-label>";
     assert_eq!(doc(&format!("<chart:data-point chart:style-name=\"l\" chart:repeated=\"3\">{hand}</chart:data-point>")), [(0, true, true), (1, true, false), (2, true, false)]);
 }
+/// A row that says to be repeated is not that many points in each of a hundred series.
+#[test]
+fn repeated_rows_are_not_a_big_chart() {
+    let points = |rows: &str, n: usize, series: usize| {
+        let s = format!("<chart:series chart:values-cell-range-address=\"local-table.$B$1:.$B${n}\"/>").repeat(series);
+        let x = format!("<office:document-content xmlns:office=\"o\" xmlns:chart=\"c\" xmlns:table=\"t\" xmlns:text=\"x\"><office:body><office:chart><chart:chart chart:class=\"chart:bar\"><chart:plot-area><chart:axis chart:dimension=\"x\"><chart:categories table:cell-range-address=\"local-table.$A$1:.$A${n}\"/></chart:axis><chart:axis chart:dimension=\"y\"/>{s}</chart:plot-area><table:table table:name=\"local-table\"><table:table-rows>{rows}</table:table-rows></table:table></chart:chart></office:chart></office:body></office:document-content>");
+        to_ooxml(&Node::read(x.as_bytes()).unwrap(), Data::Own).unwrap().xml.matches("<c:pt ").count()
+    };
+    let row = |times: usize| format!("<table:table-row table:number-rows-repeated=\"{times}\"><table:table-cell office:value-type=\"string\"><text:p>g</text:p></table:table-cell><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row>");
+    assert!(points(&row(600), 600, 107) <= MAX_REPEATED + 100);
+    // One series has all of them, and so do many if the file has the cells.
+    assert_eq!(points(&row(30_000), 30_000, 1), 60_000);
+    assert_eq!(points(&row(1).repeat(6_000), 6_000, 10), 120_000);
+}
 /// A repeated row with a long text is not copied for each one.
 #[test]
 fn a_long_text_in_a_repeated_row_is_there_once() {

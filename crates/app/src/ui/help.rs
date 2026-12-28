@@ -13,12 +13,22 @@ pub(super) enum Ay {
     About,
     Donate,
     Code,
+    /// Looks for new versions, leaves it, and what is done with the one there is.
+    Updates,
+    UpdatesStop,
+    UpdatesWeb,
+    UpdatesSkip,
+    UpdatesInstall,
+    UpdatesReopen,
+    UpdatesSign,
+    UpdatesLater,
+    UpdatesAnswer(bool),
     Warning(Piece),
 }
 
 /// Help menu entries; the donate one only with a link.
 fn options(donate: Option<&str>) -> Vec<bar::Choice> {
-    let mut v = vec![bar::op("Atajos de teclado…", "", Action::Keys(keys::Do::Help)), bar::op("Acerca de RustyOffice…", "", Action::Help(Ay::About))];
+    let mut v = vec![bar::op("Atajos de teclado…", "", Action::Keys(keys::Do::Help)), bar::op("Buscar actualizaciones…", "", Action::Help(Ay::Updates)), bar::op("Acerca de RustyOffice…", "", Action::Help(Ay::About))];
     if donate.is_some() {
         v.push(bar::op(support::LABEL, "", Action::Help(Ay::Donate)));
     }
@@ -73,6 +83,15 @@ impl App {
             Ay::About => self.prompt = Some(about(self.suite.component, donate)),
             Ay::Donate => return donate.map(|u| WindowCommand::OpenExternal(u.into())),
             Ay::Code => return support::link(support::REPOSITORY).map(|u| WindowCommand::OpenExternal(u.into())),
+            Ay::Updates => self.look_for_updates(),
+            Ay::UpdatesStop => self.updates_stop(),
+            Ay::UpdatesWeb => return self.updates_page(),
+            Ay::UpdatesSkip => self.updates_skip(),
+            Ay::UpdatesInstall => self.updates_install(),
+            Ay::UpdatesSign => self.updates_sign_pressed(),
+            Ay::UpdatesLater => crate::updates::later(),
+            Ay::UpdatesAnswer(on) => self.updates_answer(on),
+            Ay::UpdatesReopen => return self.updates_reopen(),
             Ay::Warning(p) if self.offer.is_some() => self.offer_answered(p),
             Ay::Warning(p) => {
                 // Any answer hides it for this session.
@@ -109,7 +128,7 @@ mod tests {
         assert!(any(&b, Action::Help(Ay::Donate)));
         assert_eq!(b.action(Action::Help(Ay::Donate)), Some(WindowCommand::OpenExternal(support::DONATE_URL.into())));
         b.action(Action::Help(Ay::Menu));
-        assert_eq!(menu(&b), ["Atajos de teclado…", "Acerca de RustyOffice…", support::LABEL]);
+        assert_eq!(menu(&b), ["Atajos de teclado…", "Buscar actualizaciones…", "Acerca de RustyOffice…", support::LABEL]);
         b.action(Action::Help(Ay::About));
         let p = b.app.prompt.as_ref().expect("About");
         assert!(p.text.ends_with(support::VERSION) && p.detail.contains("MPL-2.0") && p.detail.contains("github.com/mixtoko/rustyoffice"));
@@ -135,7 +154,7 @@ mod tests {
         assert!(!any(&b, Action::Help(Ay::Donate)));
         assert!(!b.app.areas.iter().any(|z| matches!(z.1, Action::Help(Ay::Warning(_)))));
         b.action(Action::Help(Ay::Menu));
-        assert_eq!(menu(&b), ["Atajos de teclado…", "Acerca de RustyOffice…"]);
+        assert_eq!(menu(&b), ["Atajos de teclado…", "Buscar actualizaciones…", "Acerca de RustyOffice…"]);
         b.action(Action::Help(Ay::About));
         assert!(!b.app.prompt.as_ref().unwrap().buttons.iter().any(|x| x.1 == Action::Help(Ay::Donate)));
     }

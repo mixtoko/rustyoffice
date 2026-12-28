@@ -30,7 +30,8 @@ const ROW_H: f32 = 36.;
 /// The labels and the check boxes, for the width.
 const TAGS: [&str; 16] = ["Tu nombre", "Copia de recuperación", "Tema", "Interfaz", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Formato de los nuevos", "Idioma de la interfaz", "Configuración regional", "Listas para rellenar", "Intro en una hoja", "Carpeta de documentos", "Tamaño de la interfaz", "Hojas de un libro nuevo", "Atajos de teclado"];
 const MINI: &str = "Barra de formato al elegir texto con el ratón";
-const CHECKS: [&str; 10] = [MINI, "Nombres de función en inglés", R1C1, "Quitar los datos personales al guardar", "Copia de seguridad (.bak) al guardar", "Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", CAPITALS, NUMBERS, "Autocorrección al escribir"];
+const UPDATES: &str = "Buscar versiones nuevas una vez por semana";
+const CHECKS: [&str; 11] = [MINI, UPDATES, "Nombres de función en inglés", R1C1, "Quitar los datos personales al guardar", "Copia de seguridad (.bak) al guardar", "Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", CAPITALS, NUMBERS, "Autocorrección al escribir"];
 /// What the box of the personal data promises, and what it does not.
 const NOT_ALL: &str = "Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos";
 
@@ -55,6 +56,9 @@ pub(super) struct Pref {
     backup: bool,
     /// The files go without names nor the like.
     private: bool,
+    /// Look for new versions, and what was answered before.
+    updates: bool,
+    updates_before: Option<bool>,
     /// New documents of each kind are OpenDocument.
     odf: [bool; 3],
     /// Of the interface, in percent.
@@ -179,6 +183,8 @@ impl App {
             auto: a.autosave(),
             backup: a.backup(),
             private: a.private(),
+            updates: crate::updates::choice(&a) == Some(true),
+            updates_before: crate::updates::choice(&a),
             odf: settings::NewOf::ALL.map(|k| a.opendocument(k)),
             scale: a.scale(),
             documents: a.documents(),
@@ -282,6 +288,7 @@ impl App {
             Op::PrefAuto => p.auto = !p.auto,
             Op::PrefsBackup => p.backup = !p.backup,
             Op::PrefsPrivate => p.private = !p.private,
+            Op::PrefsUpdates => p.updates = !p.updates,
             Op::PrefFormat(k, on) => p.odf[k as usize % 3] = on,
             Op::PrefScale(s) => p.scale = s as u32,
             Op::PrefDocuments(_) => p.documents = None,
@@ -360,6 +367,10 @@ impl App {
                 } else {
                     a.remove(key);
                 }
+            }
+            // Until it is answered it is not written, and the launcher asks.
+            if p.updates != p.updates_before.unwrap_or(false) {
+                a.set(crate::updates::KEY, if p.updates { "si" } else { "no" });
             }
             a.set_opendocument(p.odf);
             for (key, value) in [
@@ -476,7 +487,7 @@ impl App {
         let Some(Dialog::Preferences(p)) = &self.common.dialog else { return };
         let (name, minutes, auto, theme, lang, units, font, size, check, autoc, regional) =
             (p.name.clone(), p.minutes, p.auto, p.theme, p.lang.clone(), p.units, p.font.clone(), p.size, p.check, p.autocorrect, p.regional);
-        let (contrast, ribbon, backup, private, odf) = (p.contrast, p.ribbon, p.backup, p.private, p.odf);
+        let (contrast, ribbon, backup, private, updates, odf) = (p.contrast, p.ribbon, p.backup, p.private, p.updates, p.odf);
         let (ui_scale, documents, new_sheets) = (p.scale, documents_text(p.documents.as_deref()), p.new_sheets);
         let (english, r1c1, extend, mini) = (p.english, p.r1c1, p.extend, p.mini);
         let (ui_lang, enter, extra, tab) = (p.ui_lang, p.enter, p.extra, p.tab);
@@ -503,7 +514,7 @@ impl App {
         }
         let top = 46. + (line + 1.) * TAB_H;
         // As tall as the one with the most rows.
-        let h = top + 10. + 10.4 * ROW_H + above * 7. + 62.;
+        let h = top + 10. + 11.2 * ROW_H + above * 7. + 62.;
         let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Preferencias", t);
         let bottom = y + top - 1.;
         o.push(Command::Rect { x, y: bottom, w, h: 1., color: t.line });
@@ -567,8 +578,10 @@ impl App {
                     let y = row(1., Some(s), self, o);
                     self.dropdown(o, &value, xc, y, wide, Action::Common(a), t);
                 }
-                let y = row(0.8, Some("Atajos de teclado"), self, o);
+                let y = row(1., Some("Atajos de teclado"), self, o);
                 self.dropdown(o, whose, xc, y, 190., Action::Common(Op::MenuKeys), t);
+                let y = row(0.6, None, self, o);
+                self.dialog_check(o, UPDATES, xc, y, updates, Action::Common(Op::PrefsUpdates), t);
             }
             // Look.
             1 => {
@@ -711,9 +724,9 @@ mod tests {
     /// All that the dialog shows. A new option does not compile until it is here.
     fn shown(b: &Bench) -> Vec<(&'static str, String)> {
         let Some(Dialog::Preferences(p)) = &b.app.common.dialog else { panic!() };
-        let Pref { name, minutes, auto, backup, private, odf, scale, documents, new_sheets, english, r1c1, extend, theme, contrast, ribbon, keys, lang, langs: _, units, enter, font, size, check, extra, autocorrect, mini, regional, ui_lang, ui_lang_before: _, tab: _, scroll: _ } = &**p;
+        let Pref { name, minutes, auto, backup, private, updates, updates_before: _, odf, scale, documents, new_sheets, english, r1c1, extend, theme, contrast, ribbon, keys, lang, langs: _, units, enter, font, size, check, extra, autocorrect, mini, regional, ui_lang, ui_lang_before: _, tab: _, scroll: _ } = &**p;
         macro_rules! all { ($($k:ident)*) => { vec![("name", name.text.clone()), $((stringify!($k), format!("{:?}", $k))),*] } }
-        all!(minutes auto backup private odf scale documents new_sheets english r1c1 extend theme contrast ribbon keys lang units enter font size check extra autocorrect mini regional ui_lang)
+        all!(minutes auto backup private updates odf scale documents new_sheets english r1c1 extend theme contrast ribbon keys lang units enter font size check extra autocorrect mini regional ui_lang)
     }
     /// Another start of the program, with what there is in the disk, and the dialog open.
     fn started() -> Bench {
@@ -740,6 +753,7 @@ mod tests {
             ("auto", Box::new(|a| a.change_preference(Op::PrefAuto))),
             ("backup", Box::new(|a| a.change_preference(Op::PrefsBackup))),
             ("private", Box::new(|a| a.change_preference(Op::PrefsPrivate))),
+            ("updates", Box::new(|a| a.change_preference(Op::PrefsUpdates))),
             ("odf", Box::new(|a| a.change_preference(Op::PrefFormat(1, true)))),
             ("scale", Box::new(|a| a.change_preference(Op::PrefScale(125)))),
             ("new_sheets", Box::new(|a| a.change_preference(Op::PrefNewSheets(3)))),
@@ -817,7 +831,7 @@ mod tests {
         }
         assert!(sizes.windows(2).all(|w| w[0] == w[1]), "the buttons do not move: {sizes:?}");
         let all = vec![
-            Op::MenuMinutes, Op::PrefAuto, Op::PrefsBackup, Op::PrefsPrivate, Op::MenuDocuments, Op::MenuUiLang, Op::MenuRegional, Op::MenuUnits, Op::MenuKeys,
+            Op::MenuMinutes, Op::PrefAuto, Op::PrefsBackup, Op::PrefsPrivate, Op::MenuDocuments, Op::MenuUiLang, Op::MenuRegional, Op::MenuUnits, Op::MenuKeys, Op::PrefsUpdates,
             Op::PrefsTheme(0), Op::PrefsTheme(1), Op::PrefsTheme(2), Op::PrefsContrast, Op::PrefsRibbon(false), Op::PrefsRibbon(true), Op::MenuScale,
             Op::LangMenu, Op::PrefsCheck, Op::PrefsCapitals, Op::PrefsNumbers, Op::PrefsAutocorrect, Op::PrefsMini,
             Op::FontMenu, Op::MenuSize, Op::MenuFormat(0), Op::MenuFormat(1), Op::MenuFormat(2), Op::MenuNewSheets,

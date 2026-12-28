@@ -21,6 +21,9 @@ struct Sent {
     event: Event,
 }
 
+/// What a version that is being put in its place has to end, when the program ends.
+const AT_THE_END: std::time::Duration = std::time::Duration::from_secs(90);
+
 struct Shell<P: Screen> {
     frames: Vec<Frame<P>>,
     /// The number for the next window, and how many times one has come to the front.
@@ -32,6 +35,8 @@ struct Shell<P: Screen> {
     fronting: Option<(AsyncRequestSerial, u64)>,
     /// Every window agreed to quit, or there is none left.
     agreed: bool,
+    /// Quitting is to open a new version of the program.
+    reopening: Option<crate::updates::Reopen>,
     clipboard: Rc<RefCell<crate::platform::Clipboard>>,
     /// The window whose selection is PRIMARY.
     primary: Rc<Cell<u64>>,
@@ -100,8 +105,13 @@ fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool
     let mut f = Frame::new(1, app, em, Rc::clone(&clipboard), start);
     f.measure = std::env::var_os("RUSTYOFFICE_MEASURE").or_else(|| std::env::var_os("OFICINA_MEDIR")).map(|_| start);
     let primary = f.primary.clone();
-    let mut s = Shell { frames: vec![f], next: 2, turn: 1, program, fronting: None, agreed: false, clipboard, primary, connected: false, proxy, socket };
-    event_loop.run_app(&mut s).map_err(|e| e.to_string())
+    let mut s = Shell { frames: vec![f], next: 2, turn: 1, program, fronting: None, agreed: false, reopening: None, clipboard, primary, connected: false, proxy, socket };
+    let r = event_loop.run_app(&mut s).map_err(|e| e.to_string());
+    if r.is_ok() {
+        s.leave();
+    }
+    crate::updates::install::wait(AT_THE_END);
+    r
 }
 
 impl<P: Screen> Frame<P> {
@@ -175,6 +185,8 @@ impl<P: Screen> Shell<P> {
                 match o {
                     WindowCommand::CloseWindow => self.close(e, n),
                     WindowCommand::Leave => {
+                        // Of the last time that somebody wanted to quit, not of one that was left halfway.
+                        self.reopening = crate::updates::take_reopen();
                         self.frames.iter_mut().for_each(|f| f.app.forget_answers());
                         self.quit(e, n);
                     }
@@ -246,7 +258,7 @@ impl<P: Screen> Shell<P> {
     /// Closes a window that has nothing left to ask; with the last one, the program.
     fn close(&mut self, e: &ActiveEventLoop, n: u64) {
         if self.frames.len() < 2 {
-            self.agreed = true;
+            (self.agreed, self.reopening) = (true, None);
             return e.exit();
         }
         let Some(i) = self.frames.iter().position(|f| f.number == n) else { return };
@@ -377,8 +389,30 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
         }
         // Ends before the connection the other threads use is closed.
         self.clipboard.borrow_mut().release();
+        if crate::updates::install::busy() || self.reopening.is_some() || crate::platform::waits_at_exit() {
+            // It takes a while: no window stays there without anybody that answers.
+            // The documents are left as they are: closing them would remove the copies of what is not saved.
+            for f in &mut self.frames {
+                (f.awake, f.access) = (None, None);
+                (f.separate, f.window) = (None, None);
+            }
+            // Wayland only takes them away when the connection is closed, once this returns.
+            if cfg!(all(unix, not(target_os = "macos"))) {
+                return;
+            }
+        }
+        self.leave();
+    }
+}
+impl<P: Screen> Shell<P> {
+    /// The last thing: everything is saved, and nobody answers any more for this program.
+    fn leave(&mut self) -> ! {
+        crate::updates::install::wait(AT_THE_END);
+        if let Some(r) = self.reopening.take().filter(|_| self.agreed) {
+            r.open();
+        }
         crate::platform::at_exit();
-        std::process::exit(0);
+        std::process::exit(0)
     }
 }
 

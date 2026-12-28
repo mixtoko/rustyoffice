@@ -1451,3 +1451,5 @@ el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	het handt
 el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	het handtekeningveld staat alleen bepaalde certificaten toe, en het is niet zeker dat dit er een van is
 el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	het handtekeningveld heeft meerdere kaders, en RustyOffice kan het niet ondertekenen
 ese campo de firma ya no está o ya está firmado	dat handtekeningveld is er niet meer of is al ondertekend
+el servidor no admite más descargas por ahora: inténtalo más tarde	de server accepteert voorlopig geen downloads meer: probeer het later opnieuw
+la descarga lleva a un servidor que no es de GitHub	de download leidt naar een server die niet van GitHub is

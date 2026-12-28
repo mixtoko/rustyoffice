@@ -33,6 +33,8 @@ struct Table {
     rows: Vec<Vec<Cell>>,
     /// Range of the sheet each column was copied from, and where it starts.
     origins: HashMap<String, (usize, usize)>,
+    /// Cells that the file has, without those that only come from repeating them.
+    said: usize,
 }
 impl Table {
     fn read(t: &Node, mut left: usize) -> Table {
@@ -73,12 +75,14 @@ impl Table {
                 return v;
             }
             *left -= 1;
+            self.said += 1;
             v.push(Cell { levels: None, text: first(text).into(), value: finite(Some(value)) });
         }
         for c in n.children.iter().filter(|c| c.is("table-cell") || c.is("covered-table-cell")) {
             if let Some(d) = c.find("desc") {
                 self.origins.entry(key(&d.text)).or_insert((self.rows.len(), v.len()));
             }
+            self.said += 1;
             let value = c.attr("value").and_then(|x| finite(Some(x)));
             let t = c.children.iter().filter(|p| p.is("p")).map(text).collect::<Vec<_>>().join("\n");
             let t: Rc<str> = t.into();
@@ -97,6 +101,11 @@ impl Table {
             }
         }
         v
+    }
+    /// The points that its series can have. The categories go again in each series, with all their levels,
+    /// but each series has a cell of its own for each one: with many more points, it is that rows are repeated.
+    fn most_points(&self) -> usize {
+        MAX_POINTS.min(MAX_REPEATED + 8 * self.said)
     }
     fn at(&self, p: (usize, usize)) -> Option<&Cell> {
         self.rows.get(p.0)?.get(p.1)
@@ -313,7 +322,8 @@ fn as_modern(p: &Part, kind: usize, data: Data) -> Option<Part> {
 }
 fn usual(doc: &Node, ch: &Node, data: Data, room: &mut usize) -> Option<Part> {
     let area = ch.child("plot-area")?;
-    let mut r = R { styles: HashMap::new(), formats: HashMap::new(), table: ch.child("table").map(|t| Table::read(t, if *room == 0 { MAX_NAMES } else { MAX_CELLS })).unwrap_or_default(), data, plot: None, points_left: MAX_POINTS, room: *room, short: false, bytes_left: MAX_CHART_XML, cells_left: ooxml::chart::extras::MAX_TEXTS, vertical: false, written: 0, unlisted: vec![], dated: None, split: None, solid: None, deep: false };
+    let table = ch.child("table").map(|t| Table::read(t, if *room == 0 { MAX_NAMES } else { MAX_CELLS })).unwrap_or_default();
+    let mut r = R { styles: HashMap::new(), formats: HashMap::new(), points_left: table.most_points(), table, data, plot: None, room: *room, short: false, bytes_left: MAX_CHART_XML, cells_left: ooxml::chart::extras::MAX_TEXTS, vertical: false, written: 0, unlisted: vec![], dated: None, split: None, solid: None, deep: false };
     for group in ["styles", "automatic-styles"] {
         for s in doc.child(group).iter().flat_map(|x| &x.children) {
             let Some(n) = s.attr("style:name") else { continue };

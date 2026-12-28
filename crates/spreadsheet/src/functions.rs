@@ -760,10 +760,10 @@ mod tests {
     #[test]
     fn two_references_need_something_between_them() {
         use ooxml::regional::EN_US;
-        for f in ["=1:1A1", "=[@a]$B$2A1(1:1)", "=[@a]$B$2", "=T[a]B1", "=T[[#Data],[a]]B1", "=INDEX(A1:B2,1,1)A1", "=(A1)B1", "=A1#B1", "=SUM(1:1A1)", "=\"a\"A1", "=#N/A A1B(", "={1,2}A1"] {
+        for f in ["=1:1A1", "=[@a]$B$2A1(1:1)", "=[@a]$B$2", "=T[a]B1", "=T[[#Data],[a]]B1", "=INDEX(A1:B2,1,1)A1", "=SUM(A:A 3)", "=(A1)B1", "=A1#B1", "=SUM(1:1A1)", "=\"a\"A1", "=#N/A A1B(", "={1,2}A1"] {
             assert!(from_regional(f, &EN_US).is_err(), "{f}");
         }
-        for f in ["A1 B1", "A1:B3 B1:B9", "T[a] B1", "(A1:B3) B1", "SUM(1:1 A:A)", "Sheet2!A1", "'a b'!A1", "Sheet2!1:1 A1", "[1]Sheet2!A1", "'[1]a b'!A1", "2026!A1", "T[[a]:[b]]", "SUM(Sheet1:Sheet3!A1)", "LAMBDA(x,x+1)(2)"] {
+        for f in ["A1 B1", "A1:B3 B1:B9", "T[a] B1", "(A1:B3) B1", "SUM(1:1 A:A)", "SUM(A:A 1:1)", "SUM(A1:B3 $2:3)", "Sheet2!A1", "'a b'!A1", "Sheet2!1:1 A1", "[1]Sheet2!A1", "'[1]a b'!A1", "2026!A1", "T[[a]:[b]]", "SUM(Sheet1:Sheet3!A1)", "LAMBDA(x,x+1)(2)"] {
             assert!(from_regional(&format!("={f}"), &EN_US).is_ok(), "{f}: {:?}", from_regional(&format!("={f}"), &EN_US));
         }
         for f in ["#REF!A1", "[1]!name", "[1]name"] {
