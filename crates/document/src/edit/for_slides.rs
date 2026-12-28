@@ -134,7 +134,8 @@ impl Editor {
         for id in used.into_iter().filter(|id| !links.iter().any(|l| l.0 == *id)).collect::<Vec<_>>() {
             let r = rels.get(&id)?;
             match (r.kind.as_str(), r.external) {
-                ("hyperlink", true) => links.push((id, r.target.clone())),
+                // A picture that is outside too: its `a:blip` says that it is one.
+                ("hyperlink" | "image", true) => links.push((id, r.target.clone())),
                 ("image", false) => {
                     let b = self.q.part(&r.target).ok()?;
                     // The picture of what only this program sees goes as anybody sees it.

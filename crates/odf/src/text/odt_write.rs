@@ -244,13 +244,15 @@ fn settings(d: &Doc, marks: bool) -> String {
         put("EmbedFonts", true);
     }
     if !d.rules.is_empty() {
-        d.rules.iter().for_each(|(k, v)| put(k, *v || marks && *k == super::marks::RULE));
+        d.rules.iter().filter(|r| r.0 != super::model::NO_PRINTER).for_each(|(k, v)| put(k, *v || marks && *k == super::marks::RULE));
         if marks && !d.rules.iter().any(|r| r.0 == super::marks::RULE) {
             put(super::marks::RULE, true);
         }
     } else {
         super::model::RULES.iter().for_each(|r| put(r.0, if r.0 == "ContinuousEndnotes" && d.endnotes_apart { false } else if d.add_spacing { r.2 || marks && r.0 == super::marks::RULE } else { r.1 }));
     }
+    let printer = d.rules.contains(&(super::model::NO_PRINTER, false));
+    let _ = write!(o, "<config:config-item config:name=\"{}\" config:type=\"string\">{}</config:config-item>", super::model::NO_PRINTER, if printer { "disabled" } else { "high-resolution" });
     o
 }
 
@@ -343,7 +345,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let sections_only = !d.endnotes_apart && d.sections.iter().any(|s| s.page.columns > 1) && has_endnotes(d);
     // Those notes need something under the last columns, and these even: it closed or lost lines.
     let ends = sections_only && d.sections.last().is_some_and(|s| s.page.columns > 1);
-    let part_of_page = |i: usize| d.sections[i].page.columns > 1 && (sections_only || d.sections[i].continuous || d.sections.get(i + 1).is_some_and(|n| n.continuous));
+    // Neither do those of a section that took whole pages: the layout of the page never had them.
+    let of_section: Vec<bool> = d.sections.iter().map(|s| s.page.columns > 1 && s.page.layout.as_ref().is_some_and(|l| l.columns() != s.page.columns && l.holds(d, &s.page))).collect();
+    let part_of_page = |i: usize| d.sections[i].page.columns > 1 && (sections_only || of_section[i] || d.sections[i].continuous || d.sections.get(i + 1).is_some_and(|n| n.continuous));
     let page_of = |i: usize| {
         let mut p = d.sections[i].page.clone();
         if part_of_page(i) {
@@ -351,6 +355,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         }
         if p.columns <= 1 {
             p.column_gap = Page::default().column_gap;
+        }
+        if of_section[i] {
+            super::page_layout::seen_now(d, &mut p);
         }
         p
     };

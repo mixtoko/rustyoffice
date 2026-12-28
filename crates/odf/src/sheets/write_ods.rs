@@ -3148,18 +3148,20 @@ impl Xlsx {
                 } else if let Some(pic) = a.find("pic") {
                     let blip = pic.find("blip");
                     let svg = blip.and_then(ooxml::parts::svg_blip).and_then(|i| rels.get(i)).filter(|r| !r.external && *self.vectors.entry(r.target.to_ascii_lowercase()).or_insert_with(|| q.part(&r.target).is_ok_and(|b| render::svg::readable(&b))));
-                    let Some(img) = svg.or(blip.and_then(|b| b.rel("embed")).and_then(|i| rels.get(i))) else { continue };
-                    if img.external {
-                        continue;
-                    }
+                    crate::outside::both(blip.and_then(|b| b.rel("embed")), blip.and_then(|b| b.rel("link")));
+                    let Some(img) = svg.or(blip.and_then(ooxml::outside::named).and_then(|i| rels.get(i))) else { continue };
                     if crate::slides::look::loses(pic) {
                         self.warning(super::effects::SAID);
                     }
                     let look = blip.map(ooxml::picture::Look::of).unwrap_or_default();
                     let (images, known_pictures, clearing) = (&mut self.images, &mut self.known_pictures, &mut self.clearing);
-                    let key = img.target.to_ascii_lowercase() + &look.clear.map_or(String::new(), |c| format!("\0{c:02x?}"));
+                    let key = if img.external { format!("\0outside {}", img.target) } else { img.target.to_ascii_lowercase() } + &look.clear.map_or(String::new(), |c| format!("\0{c:02x?}"));
                     let at = *self.written.entry(key).or_insert_with(|| {
-                        let (mut b, mut ext) = (q.part(&img.target).ok()?, img.target.rsplit('.').next().unwrap_or("png").to_ascii_lowercase());
+                        let (mut b, mut ext) = if img.external {
+                            (crate::outside::of_ooxml(&img.target)?.1, "png".into())
+                        } else {
+                            (q.part(&img.target).ok()?, img.target.rsplit('.').next().unwrap_or("png").to_ascii_lowercase())
+                        };
                         // There the transparent colour of a picture can only be gone already.
                         if let Some(p) = look.clear.and_then(|c| clearing.of(&b, c)) {
                             (b, ext) = (p, "png".into());

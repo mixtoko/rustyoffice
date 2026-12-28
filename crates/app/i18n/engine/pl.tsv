@@ -195,7 +195,6 @@ no es un documento de Word	to nie jest dokument programu Word
 contenido demasiado anidado, no visible	zbyt głęboko zagnieżdżona zawartość, niewidoczna
 contenido incrustado no visible	osadzona zawartość niewidoczna
 campo sin cerrar: puede faltar o sobrar texto	niezamknięte pole: może brakować tekstu lub być go za dużo
-imagen externa no descargada	nie pobrano obrazu zewnętrznego
 objeto incrustado no visible	osadzony obiekt niewidoczny
 forma antigua no visible	dawny kształt niewidoczny
 control de cambios mostrado como aceptado	zarejestrowane zmiany pokazano jako zaakceptowane
@@ -282,7 +281,6 @@ algunas animaciones se cambian por la más parecida	niektóre animacje są zast�
 hay demasiadas formas en una diapositiva	na slajdzie jest za dużo kształtów
 los objetos 3D no se convierten	obiekty 3D nie są przekształcane
 los controles no se convierten	formanty nie są przekształcane
-las imágenes enlazadas fuera del archivo no se convierten	obrazy połączone spoza pliku nie są przekształcane
 los objetos y vídeos sin imagen de muestra no se convierten	obiekty i wideo bez obrazu podglądu nie są przekształcane
 El archivo no es una presentación de PowerPoint.	Plik nie jest prezentacją programu PowerPoint.
 alguna diapositiva está dañada y sale vacía	jeden ze slajdów jest uszkodzony i pozostaje pusty
@@ -1440,3 +1438,7 @@ Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreO
 no hay nada dibujado	nic nie narysowano
 El ancho tiene que estar entre 1 y 1790 píxeles	Szerokość musi mieścić się między 1 a 1790 pikseli
 Ese campo no filtra la tabla dinámica	To pole nie filtruje tabeli przestawnej
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Obiekty połączone z innym plikiem pozostają tylko jako obraz: przy zapisie ginie informacja, na który plik wskazują.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument nie zachowuje adresu obrazów, które są też wewnątrz dokumentu.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Obrazy tła akapitów, tabel i ramek nie są wyświetlane i giną przy zapisie.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	Połączony obraz nagłówka lub stopki ginie przy zapisie.

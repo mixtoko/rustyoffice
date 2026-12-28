@@ -510,7 +510,7 @@ impl Editor {
                     b.set_attr(&name, &rel);
                     b.remove("extLst");
                     b.children.extend(new.map(ooxml::tree::Child::E));
-                    h.objects[k].content = Content::Image(crate::Picture { data: data.clone(), crop: if size.is_some() { [0.; 4] } else { old.crop }, ..old });
+                    h.objects[k].content = Content::Image(crate::Picture { data: data.clone(), crop: if size.is_some() { [0.; 4] } else { old.crop }, outside: None, ..old });
                     Some(())
                 })?;
                 match size {

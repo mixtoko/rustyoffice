@@ -86,7 +86,7 @@ const MAX_STRETCHES: u32 = 20_000_000;
 /// Links of a sheet.
 const MAX_LINKS: u32 = 10_000;
 pub fn convert(b: &[u8], to_read: bool) -> ConvResult {
-    crate::allowance::whole(|| convert_inside(b, to_read))
+    crate::allowance::whole_of(b, || convert_inside(b, to_read))
 }
 fn convert_inside(b: &[u8], to_read: bool) -> ConvResult {
     // The formulas that name tables only count if all those tables are there: otherwise other
@@ -2850,7 +2850,7 @@ impl Ods {
         // A drawing of LibreOffice's own format comes with a copy that others can read.
         let own = |p: &str| p.to_ascii_lowercase().ends_with(".svm");
         let image = m.all_items("image").filter_map(|i| i.attr("href")).find(|p| !own(p)).map(|p| p.trim_start_matches("./").to_string());
-        let picture = image.or_else(|| href("image")).filter(|p| !p.contains("://"));
+        let picture = image.or_else(|| href("image"));
         if let Some(l) = m.child("signatureline") {
             if h.controls.len() < fc::MAX {
                 // The picture LibreOffice gives it is an SVG, which Excel does not show there.
@@ -2867,7 +2867,7 @@ impl Ods {
             }
             self.charts.push(match (o.child("document").or(o.child("math")), href(&o.name)) {
                 (Some(d), _) => Chart::Inline(d.clone()),
-                (None, Some(p)) => Chart::Pending(p, picture),
+                (None, Some(p)) => Chart::Pending(p, picture.filter(|p| !p.contains("://"))),
                 // Written inside of the file itself.
                 _ => return self.warning(crate::objects::UNSEEN),
             });
@@ -3042,7 +3042,7 @@ impl Ods {
             return self.media[*i].1.clone();
         }
         self.media_places.insert(path.clone(), self.media.len());
-        let ext: String = path.rsplit(['.', '/']).next().unwrap_or("").to_ascii_lowercase();
+        let ext: String = path.split(['?', '#']).next().unwrap_or("").rsplit(['.', '/']).next().unwrap_or("").to_ascii_lowercase();
         let ext = if path.contains('.') && (1..=4).contains(&ext.len()) && ext.bytes().all(|b| b.is_ascii_alphanumeric()) { ext } else { "png".into() };
         let target = format!("xl/media/imagen{}.{ext}", self.media.len() + 1);
         self.media.push((path, target.clone()));
@@ -3424,6 +3424,7 @@ impl Ods {
                     continue;
                 }
             }
+            crate::outside::object(path.as_deref());
             // LibreOffice's own metafiles cannot be shown.
             let shown = picture.filter(|p| q.as_mut().is_some_and(|q| q.part(p).is_ok_and(|b| crate::text::extension(&b).is_some())));
             if let Some(p) = shown {
@@ -3438,7 +3439,10 @@ impl Ods {
         for (from, a) in &media {
             match q.part(from) {
                 Ok(b) => self.read_images.push((a.clone(), b)),
-                Err(_) => self.warning("Falta alguna imagen dentro del archivo."),
+                Err(_) => match crate::outside::of_odf(from) {
+                    Some(s) => self.read_images.push((a.clone(), s.1)),
+                    None => self.warning("Falta alguna imagen dentro del archivo."),
+                },
             }
         }
         self.media = media;

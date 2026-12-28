@@ -199,7 +199,6 @@ no es un documento de Word	ce n'est pas un document Word
 contenido demasiado anidado, no visible	contenu trop imbriqué, non affiché
 contenido incrustado no visible	contenu incorporé non affiché
 campo sin cerrar: puede faltar o sobrar texto	champ non fermé : du texte peut manquer ou être en trop
-imagen externa no descargada	image externe non téléchargée
 objeto incrustado no visible	objet incorporé non affiché
 forma antigua no visible	ancienne forme non affichée
 control de cambios mostrado como aceptado	suivi des modifications affiché comme accepté
@@ -288,7 +287,6 @@ algunas animaciones se cambian por la más parecida	certaines animations sont re
 hay demasiadas formas en una diapositiva	il y a trop de formes sur une diapositive
 los objetos 3D no se convierten	les objets 3D ne sont pas convertis
 los controles no se convierten	les contrôles ne sont pas convertis
-las imágenes enlazadas fuera del archivo no se convierten	les images liées en dehors du fichier ne sont pas converties
 los objetos y vídeos sin imagen de muestra no se convierten	les objets et vidéos sans image d'aperçu ne sont pas convertis
 El archivo no es una presentación de PowerPoint.	Le fichier n'est pas une présentation PowerPoint.
 alguna diapositiva está dañada y sale vacía	une diapositive est endommagée et s'affiche vide
@@ -1460,3 +1458,7 @@ Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreO
 no hay nada dibujado	rien n’est dessiné
 El ancho tiene que estar entre 1 y 1790 píxeles	La largeur doit être comprise entre 1 et 1790 pixels
 Ese campo no filtra la tabla dinámica	Ce champ ne filtre pas le tableau croisé dynamique
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Les objets liés à un autre fichier ne gardent que leur image : à l'enregistrement, on perd le fichier vers lequel ils pointent.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument ne garde pas l'adresse des images qui sont aussi dans le document.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Les images d'arrière-plan des paragraphes, des tableaux et des cadres ne s'affichent pas et sont perdues à l'enregistrement.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	L'image liée d'un en-tête ou d'un pied de page est perdue à l'enregistrement.

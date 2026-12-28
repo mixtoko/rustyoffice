@@ -199,7 +199,6 @@ no es un documento de Word	no és un document de Word
 contenido demasiado anidado, no visible	contingut massa imbricat, no es veu
 contenido incrustado no visible	contingut incrustat que no es veu
 campo sin cerrar: puede faltar o sobrar texto	camp sense tancar: pot faltar o sobrar text
-imagen externa no descargada	imatge externa no descarregada
 objeto incrustado no visible	objecte incrustat que no es veu
 forma antigua no visible	forma antiga que no es veu
 control de cambios mostrado como aceptado	control de canvis mostrat com a acceptat
@@ -288,7 +287,6 @@ algunas animaciones se cambian por la más parecida	algunes animacions es canvie
 hay demasiadas formas en una diapositiva	hi ha massa formes en una diapositiva
 los objetos 3D no se convierten	els objectes 3D no es converteixen
 los controles no se convierten	els controls no es converteixen
-las imágenes enlazadas fuera del archivo no se convierten	les imatges enllaçades fora del fitxer no es converteixen
 los objetos y vídeos sin imagen de muestra no se convierten	els objectes i vídeos sense imatge de mostra no es converteixen
 El archivo no es una presentación de PowerPoint.	El fitxer no és una presentació de PowerPoint.
 alguna diapositiva está dañada y sale vacía	alguna diapositiva està malmesa i ix buida
@@ -1460,3 +1458,7 @@ Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreO
 no hay nada dibujado	no hi ha res dibuixat
 El ancho tiene que estar entre 1 y 1790 píxeles	L’amplada ha d’estar entre 1 i 1790 píxels
 Ese campo no filtra la tabla dinámica	Aquest camp no filtra la taula dinàmica
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Els objectes enllaçats a un altre fitxer es queden en la seua imatge: en guardar es perd a quin fitxer apunten.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument no guarda l'adreça de les imatges que també són dins del document.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Les imatges de fons de paràgrafs, taules i quadres no es veuen, i es perden en guardar.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	La imatge enllaçada d'una capçalera o un peu de pàgina es perd en guardar.

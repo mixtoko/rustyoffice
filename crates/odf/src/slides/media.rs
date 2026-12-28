@@ -345,6 +345,13 @@ fn card_png(high: usize, video: bool) -> Option<Vec<u8>> {
 pub fn is_video(ext: &str) -> bool {
     !matches!(ext, "mp3" | "wav" | "m4a" | "aac" | "ogg" | "oga" | "flac" | "wma" | "mid" | "midi" | "aif" | "aiff" | "opus")
 }
+/// The extension of a clip that is outside of the document, or one of its class if its address has none.
+pub fn kind_of(address: &str, video: bool) -> &'static str {
+    let name = address.split(['?', '#']).next().unwrap_or("").rsplit(['/', '\\']).next().unwrap_or("");
+    let ext = name.rsplit_once('.').map_or(String::new(), |e| e.1.to_ascii_lowercase());
+    const ALL: [&str; 23] = ["mp4", "m4v", "mov", "avi", "wmv", "mpg", "mpeg", "webm", "ogv", "mkv", "mp3", "wav", "m4a", "aac", "ogg", "oga", "flac", "wma", "mid", "midi", "aif", "aiff", "opus"];
+    ALL.iter().find(|e| **e == ext).copied().unwrap_or(if video { "mp4" } else { "mp3" })
+}
 /// Media type of a video or sound file.
 pub fn mime(ext: &str) -> Option<&'static str> {
     Some(match ext {

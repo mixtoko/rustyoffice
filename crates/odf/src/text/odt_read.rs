@@ -160,6 +160,9 @@ fn compatibility(d: &mut Doc, settings: &[u8]) {
     if !d.rules.is_empty() && d.rules.iter().all(|r| r.0 != "MsWordCompGridMetrics") {
         d.rules.push(("MsWordCompGridMetrics", !d.add_spacing));
     }
+    if !d.rules.is_empty() && item(settings, super::model::NO_PRINTER).is_some_and(|v| v.trim() == "disabled") {
+        d.rules.push((super::model::NO_PRINTER, false));
+    }
     d.grid_in_tables = setting(settings, super::model::GRID_IN_TABLES).unwrap_or(true);
     d.no_expand_break = setting(settings, "DoNotJustifyLinesWithManualBreak").unwrap_or(false);
     // Not said: as in LibreOffice's own texts, unless it is one from Word.
@@ -493,6 +496,9 @@ impl<'a> Reader<'a> {
             }
         }
         self.read_styles(styles);
+        if [self.content, styles].iter().flat_map(|r| r.elems()).filter(|e| e.is("office:styles") || e.is("office:automatic-styles")).flat_map(|e| e.elems()).any(has_picture_behind) {
+            self.doc.warn(BACKGROUNDS);
+        }
         let meta = self.meta.child("office:meta").unwrap_or(self.meta);
         super::properties::read_meta(self.content, meta, &mut self.doc);
         // Starting page: the one of the first paragraph, the standard one or the first there is.
@@ -2500,12 +2506,15 @@ impl<'a> Reader<'a> {
         let path = |i: &&E| i.attr("xlink:href").unwrap_or("").trim_start_matches("./").to_string();
         let svg = imgs.iter().find(|i| path(i).to_ascii_lowercase().ends_with(".svg"));
         let svg = svg.filter(|i| imgs.len() == 1 || self.q.as_mut().and_then(|q| q.part(&path(i)).ok()).is_some_and(|b| render::svg::readable(&b)));
-        let img = svg.or(imgs.iter().find(|i| !is_svg(&path(i)))).or(imgs.first()).copied();
+        // If none of them is in the document, the first one is the picture.
+        let outside = imgs.len() > 1 && self.q.as_mut().is_some_and(|q| !imgs.iter().any(|i| i.child("office:binary-data").is_some() || q.exists(&path(i))));
+        let img = svg.or(imgs.iter().find(|i| outside || !is_svg(&path(i)))).or(imgs.first()).copied();
         self.object = None;
         if let (Some(h), Some(q)) = (href, self.q.as_mut()) {
             self.object = self.objects.at(h, &mut |p| q.part(p).ok());
         }
         if object.is_some() && self.object.is_none() {
+            crate::outside::object(href);
             super::charts::warn(&mut self.doc, img.is_some());
         }
         let middle = img.and_then(|i| self.middle(i));
@@ -2652,12 +2661,19 @@ impl<'a> Reader<'a> {
         if let Some(i) = self.media.get(href) {
             return Some(*i);
         }
-        if href.contains("://") || href.starts_with('/') || href.starts_with("..") {
-            self.doc.warn("Las imágenes enlazadas fuera del documento no se ven.");
-            return None;
-        }
-        let data = self.q.as_mut()?.part(href).ok()?;
-        let i = self.add_media(data, Some(href));
+        let inside = !(href.contains("://") || href.starts_with('/') || href.starts_with(".."));
+        let i = match self.q.as_mut().filter(|_| inside).and_then(|q| q.part(href).ok()) {
+            Some(data) => self.add_media(data, Some(href)),
+            // That of an object is painted from what it is of.
+            None if self.object.is_some() => return None,
+            None => match crate::outside::of_odf(href) {
+                Some(s) => self.add_media(s.1, None),
+                None => {
+                    self.doc.warn(ooxml::outside::UNSEEN);
+                    return None;
+                }
+            },
+        };
         self.media.insert(href.to_string(), i);
         Some(i)
     }
@@ -3164,7 +3180,17 @@ pub(crate) fn clip_of(c: &str, (w, h): (f64, f64)) -> Option<[f64; 4]> {
     let [t, r, b, l] = v[..] else { return None };
     let part = |v: f64, all: f64| if all > 0. { (v / all).clamp(-1., 1.) } else { 0. };
     let v = [part(l, w), part(t, h), part(r, w), part(b, h)];
-    v.iter().any(|x| x.abs() > 1e-3).then_some(v)
+    // What only comes of rounding is not a crop; of a large picture, less is one.
+    let least = if w.min(h) > 2000. { 1e-4 } else { 1e-3 };
+    v.iter().any(|x| x.abs() > least).then_some(v)
+}
+
+/// Said of the pictures behind what is not a page: Word has none.
+const BACKGROUNDS: &str = "Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.";
+/// Whether a style has one.
+fn has_picture_behind(s: &E) -> bool {
+    let named = |i: &E| i.attr("xlink:href").is_some_and(|h| !h.is_empty()) || i.child("office:binary-data").is_some();
+    s.is("style:style") && s.elems().any(|p| (!p.is("style:graphic-properties") || p.attr("draw:fill").is_none()) && p.child("style:background-image").is_some_and(named))
 }
 
 /// Whether some columns have a line between them.

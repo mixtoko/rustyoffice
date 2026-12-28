@@ -334,7 +334,7 @@ impl L<'_, '_> {
             // Our own files said it so before.
             self.doc.grid_in_tables |= setting(super::model::GRID_IN_TABLES) == Some(1);
             self.doc.no_shrink = setting("compatibilityMode").is_none_or(|m| m < 15) || setting("shrinkJustifiedSpaces") == Some(0);
-            self.doc.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(r.0)? != 0))).collect();
+            self.doc.rules = super::model::RULES.iter().map(|r| r.0).chain([super::model::NO_PRINTER]).filter_map(|k| Some((k, setting(k)? != 0))).collect();
             self.doc.endnotes_apart = setting("endnotesApart") == Some(1);
             super::references::docx_note_numbers(&s, &mut self.doc);
             self.merge_source(&s);
@@ -674,7 +674,7 @@ impl L<'_, '_> {
     fn picture_bullets(&mut self, n: &E) {
         for b in n.children("w:numPicBullet").take(1000) {
             let Some(id) = b.attr("w:numPicBulletId") else { continue };
-            let shape = b.find("v:imagedata").and_then(|i| i.attr("r:id")).or_else(|| b.find("a:blip")?.attr("r:embed"));
+            let shape = b.find("v:imagedata").and_then(|i| i.attr("r:id")).or_else(|| b.find("a:blip").and_then(|b| b.attr("r:embed").or(b.attr("r:link"))));
             let Some(m) = shape.and_then(|r| self.middle(r)) else { continue };
             let of = |s: &str, k: &str| s.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k)).and_then(|x| super::model::length(x.1.trim()));
             let size = b.find("v:shape").and_then(|s| s.attr("style")).and_then(|s| of(s, "width").zip(of(s, "height")));
@@ -1672,15 +1672,25 @@ impl L<'_, '_> {
     fn middle(&mut self, rid: &str) -> Option<usize> {
         let r = self.rels.get(rid)?;
         if r.external {
-            self.doc.warn("Las imágenes enlazadas fuera del documento no se ven.");
-            return None;
+            let k = format!("\0outside {}", r.target);
+            if let Some(i) = self.media.get(&k) {
+                return Some(*i);
+            }
+            return match crate::outside::of_ooxml(&r.target) {
+                Some(s) => Some(self.add_medium(k, s.1)),
+                None => {
+                    self.doc.warn(ooxml::outside::UNSEEN);
+                    None
+                }
+            };
         }
         let d = r.target.clone();
         self.medium_at(d)
     }
     /// The picture of an `a:blip`, without its transparent colour, which ODT does not know of.
     fn blip(&mut self, b: &E, clear: Option<[u8; 3]>) -> Option<usize> {
-        let id = b.attr("r:embed")?;
+        crate::outside::both(b.attr("r:embed"), b.attr("r:link"));
+        let id = b.attr("r:embed").filter(|i| !i.is_empty()).or(b.attr("r:link"))?;
         let part = self.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone());
         let (Some(c), Some(part)) = (clear, part) else { return self.middle(id) };
         let k = format!("\0{c:02x?} {part}");
@@ -1947,7 +1957,9 @@ impl L<'_, '_> {
     /// What an object of OLE has inside.
     fn object(&mut self, x: &E) -> Option<crate::objects::Object> {
         let o = x.find("o:OLEObject").or_else(|| x.find("w:objectEmbed"))?;
-        let r = self.rels.get(o.attr("r:id")?).filter(|r| !r.external)?;
+        let r = self.rels.get(o.attr("r:id")?)?;
+        crate::outside::object_link(r.external);
+        let r = Some(r).filter(|r| !r.external)?;
         let q = &mut self.q;
         self.objects.part(&r.target, || q.part(&r.target).ok(), o.attr("ProgID").or(o.attr("w:progId")).unwrap_or(""))
     }
