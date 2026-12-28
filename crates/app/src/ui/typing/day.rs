@@ -747,9 +747,8 @@ impl Day {
         let after = self.all_said();
         // Of a book, a CSV keeps the sheet that it had, wherever it is now; the program says so before saving.
         if self.is_text_file() {
-            let small = |v: &[String]| v.iter().map(|s| s.to_lowercase()).collect::<Vec<_>>();
-            let mut all = before.chunks(CELLS.0 as usize);
-            before = all.clone().find(|c| small(c) == small(&after)).or(all.next()).unwrap_or_default().to_vec();
+            let alike = |c: &&[String]| c.iter().zip(&after).filter(|(a, b)| !b.is_empty() && a.to_lowercase() == b.to_lowercase()).count();
+            before = before.chunks(CELLS.0 as usize).rev().max_by_key(alike).unwrap_or_default().to_vec();
         }
         self.compared("read", before, after);
     }
@@ -784,7 +783,19 @@ impl Day {
         } else if self.is_text_file() {
             // A text that happens to say `#¡VaLOR!` is read as that error.
             let small = |v: Vec<String>| v.iter().map(|s| s.to_lowercase()).collect::<Vec<_>>();
-            same(&what, &small(before), &small(after));
+            // And a number that is seen with few decimals is saved with all of them.
+            let number = |s: &str| s.replace(',', ".").parse::<f64>().ok();
+            let seen = |a: &str, b: &str| {
+                let decimals = a.split_once(',').map_or(0, |x| x.1.len()) as i32;
+                matches!((number(a), number(b)), (Some(x), Some(y)) if (x - y).abs() <= 0.51 * 10f64.powi(-decimals))
+            };
+            let (mut before, after) = (small(before), small(after));
+            for (a, b) in before.iter_mut().zip(&after) {
+                if a.split('\t').count() == b.split('\t').count() && a.split('\t').zip(b.split('\t')).all(|(a, b)| a == b || seen(a, b)) {
+                    a.clone_from(b);
+                }
+            }
+            same(&what, &before, &after);
         } else {
             same(&what, &before, &after);
         }

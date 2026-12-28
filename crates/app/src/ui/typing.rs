@@ -561,7 +561,7 @@ impl Desk {
     fn said(&mut self) -> Vec<String> {
         // During a show the shapes known are not those of the slide asked for.
         self.app.end_show();
-        let _ = match self.app.view() {
+        let loaded = match self.app.view() {
             Some(View::Word(_)) => self.app.load_word(),
             Some(View::Slides(_)) => self.app.load_slides(),
             _ => Ok(()),
@@ -569,7 +569,7 @@ impl Desk {
         let current = self.app.current;
         match self.app.tabs.get_mut(current).map(|t| &mut t.view) {
             Some(View::Word(v)) => {
-                let Some(d) = v.document() else { panic!("the document cannot be edited") };
+                let Some(d) = v.document() else { panic!("the document cannot be edited: {loaded:?}, {:?}", self.app.tabs[current].warnings) };
                 let (t, _) = document::plain::from_document(d, document::plain::Format::Text, None, "");
                 // A page break (`\f`) is not text in ODF, but something of the paragraph after it:
                 // there may be an empty one more, or less.
@@ -592,7 +592,7 @@ impl Desk {
                 let Some(View::Slides(v)) = self.app.tabs.get_mut(current).map(|t| &mut t.view) else { return vec![] };
                 let bodies: Vec<u32> = v.shapes().iter().flat_map(|f| f.text.iter().chain(f.cells.iter().map(|c| &c.text))).map(|t| t.body).filter(|b| *b != 0).collect();
                 let i = v.current;
-                let Some(e) = v.editor.as_mut() else { panic!("the slides cannot be edited") };
+                let Some(e) = v.editor.as_mut() else { panic!("the slides cannot be edited: {loaded:?}") };
                 // Of the others only that they are there: the shapes known are those in view.
                 let mut o = vec![format!("{} slides", e.num())];
                 if i == 0 {
