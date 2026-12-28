@@ -294,12 +294,14 @@ mod links {
         let others = std::cell::RefCell::new(vec![]);
         let r = f.replace("a.txt", text, &|_| {
             let p = p.clone();
+            let (tx, begun) = std::sync::mpsc::channel();
             let t = std::thread::spawn(move || (0..400).for_each(|i| {
                 let _ = std::fs::write(&p, format!("of others {i}"));
+                let _ = tx.send(());
                 std::thread::sleep(std::time::Duration::from_micros(50));
             }));
             others.borrow_mut().push(t);
-            std::thread::sleep(std::time::Duration::from_millis(2));
+            begun.recv().unwrap();
             true
         }, b"x", true);
         others.into_inner().into_iter().for_each(|t| t.join().unwrap());

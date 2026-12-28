@@ -235,3 +235,15 @@ fn a_form_that_is_encrypted_is_signed_in_its_field() {
         crate::write::check_signed(&b, &s, pw).unwrap();
     }
 }
+/// `160.` goes as `160`: nothing changes, and that is not a change.
+#[test]
+fn numbers_written_in_another_way_are_the_same() {
+    let b = one("/Lock<</Action/All/Odd[160. -2. [3. /F 4.5]]>>");
+    let s = sign(&b, 5).unwrap();
+    crate::write::check_signed(&b, &s, None).unwrap();
+    // Another number is.
+    let i = s.windows(4).rposition(|w| w == b"/F 4").unwrap() + 3;
+    let mut other = s;
+    other[i] = b'7';
+    assert!(crate::write::check_signed(&b, &other, None).is_err());
+}
