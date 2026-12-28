@@ -1044,6 +1044,14 @@ fn a_sum_at_the_end_of_the_sheet_does_not_take_long() {
     let t = testdir::CpuTimer::start();
     b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A1048575:XFC1048575").unwrap());
     b.app.make(Action::Sum);
-    assert!(t.elapsed().as_secs() < 5);
     assert_eq!(b.value("A1048575"), "7");
+    // Nor when there is something near it, or in the last column.
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(1_048_569, 2, "8".into())])).unwrap();
+    b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("B1048573:XFC1048573").unwrap());
+    b.app.make(Action::Sum);
+    assert_eq!((b.value("C1048573"), b.value("D1048573")), ("8".into(), "".into()));
+    b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("XFC2:XFC1048574").unwrap());
+    b.app.make(Action::Sum);
+    assert_eq!((b.value("XFC2"), b.value("XFC1048570"), b.value("XFC3")), ("4".into(), "8".into(), "".into()));
+    assert!(t.elapsed().as_secs() < 5);
 }
