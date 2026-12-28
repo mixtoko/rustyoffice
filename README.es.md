@@ -22,14 +22,14 @@
 
 ![RustyWriter, RustyCalc, RustyImpress y RustyDraw](docs/images/hero.png)
 
-> **Estado: alfa.** La v0.13.0-alpha es la última versión. RustyOffice sirve para los documentos de cada día, pero es joven y cambia deprisa: guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
+> **Estado: beta.** La v0.14.0-beta es la última versión. RustyOffice sirve para los documentos de cada día, y ya tiene lo previsto para la 1.0.0: desde aquí se trabaja en los fallos. Guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
 
 Las capturas están en inglés; la interfaz sale en español si el sistema está en español.
 
 ## En un minuto
 - **Qué es:** textos, hojas de cálculo, presentaciones y dibujos en un solo programa pequeño que se abre al momento. Es software libre, para Windows, macOS y Linux, sin cuenta y sin mandar tus documentos a ningún sitio.
 - **Para quién es:** para quien abre, escribe e imprime cartas, informes, cuentas y diapositivas, también las que llegan en `.docx`, `.xlsx`, `.pptx` u OpenDocument, y lo quiere rápido o tiene un ordenador viejo.
-- **Para quién no es todavía:** para quien depende de macros, de bases de datos o de escribir varios a la vez en la nube, ni para quien no pueda guardar copia de lo importante: es una alfa. [Lo que no funciona](#estado-y-planes).
+- **Para quién no es todavía:** para quien depende de macros, de bases de datos o de escribir varios a la vez en la nube, ni para quien no pueda guardar copia de lo importante: es una beta. [Lo que no funciona](#estado-y-planes).
 - **Para empezar:** baja [el paquete de tu sistema](#descargar), pulsa F1 para ver la [guía](docs/guide.es.md) y, si vienes de otra suite, mira [dónde está cada cosa](docs/coming-from-office.es.md).
 
 ## La suite
@@ -47,7 +47,7 @@ Lo que solo se abre también se puede editar: al guardarlo se ofrece el formato 
 
 ## Por qué RustyOffice
 - **Rápida.** Un documento sale en pantalla en decenas de milisegundos, y una hoja de 100.000 filas en unos 0,3 segundos. Solo se dibuja lo que se ve, y no se hace nada mientras no haces nada.
-- **Ligera.** Un solo programa de 48 MB para toda la suite, una descarga de 24 MB y unas decenas de megas de memoria con un documento abierto.
+- **Ligera.** Un solo programa de 50 MB para toda la suite, una descarga de 25 MB y unas decenas de megas de memoria con un documento abierto.
 - **Guardar sin perder nada.** Los cambios se aplican sobre el archivo original: lo que RustyOffice no entiende se copia byte a byte, el archivo nuevo se vuelve a leer para comprobarlo antes de sustituir al anterior, y el cambio es atómico. Si otro programa lo modificó mientras tanto, pregunta antes.
 - **Tus archivos, tal cual.** Los formatos de Word, Excel y PowerPoint son los propios, no una importación.
 
@@ -68,10 +68,10 @@ Lo que solo se abre también se puede editar: al guardarlo se ofrece el formato 
 | 50 diapositivas con fotos (pptx) | **RustyOffice** | **0,01 s** | **0,07 s** | **48 MB** | 0 |
 | | LibreOffice | 1,27 s | 1,47 s | 555 MB | 1 |
 
-| Tamaño | RustyOffice 0.13.0-alpha | LibreOffice 26.8.3 (paquete de Arch) |
+| Tamaño | RustyOffice 0.14.0-beta | LibreOffice 26.8.3 (paquete de Arch) |
 |---|---:|---:|
-| Descarga | 23,0 MiB (`.tar.gz`) | 148,6 MiB |
-| Instalado | 46,2 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
+| Descarga | 23,7 MiB (`.tar.gz`) | 148,6 MiB |
+| Instalado | 47,7 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
 
 <details>
 <summary>Cómo se ha medido</summary>
@@ -246,7 +246,7 @@ cd rustyoffice
 En Windows y macOS, `cargo build --release -p rustyoffice` deja el programa en `target/release/rustyoffice`; los paquetes se hacen con `tools/packaging/` (ver `.github/workflows/release.yml`).
 
 ## Estado y planes
-RustyOffice es una alfa: sirve para los documentos de cada día, pero aún tiene asperezas. Lo que no hace, empezando por lo que afecta a más gente:
+RustyOffice es una beta: sirve para los documentos de cada día, pero aún tiene asperezas. Lo que no hace, empezando por lo que afecta a más gente:
 
 **Antes de fiarte**
 - No se ha probado con el propio Microsoft Office: lo que escribe se comprueba con LibreOffice. Guarda copia de lo importante.

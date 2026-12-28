@@ -631,3 +631,22 @@ fn an_array_that_calls_what_does_not_exist() {
         assert_eq!(t.see("A1:C3"), "#SPILL!||#VALUE!/x||/||");
     });
 }
+
+#[test]
+fn an_array_with_an_unknown_function_and_another_error() {
+    en(|| {
+        for (f, seen) in [
+            ("=E1:E3^(1/0)*nobody(1)", "#DIV/0!/#DIV/0!/#DIV/0!"),
+            ("=E1:E3/(E1:E3-1)*nobody(1)", "#DIV/0!/#NAME?/#NAME?"),
+            ("=E1:E3*{\"a\";\"b\";\"c\"}*nobody(1)", "#VALUE!/#VALUE!/#VALUE!"),
+            ("=E1:E3*nobody(1)", "#NAME?/#NAME?/#NAME?"),
+            ("=IF(E1:E3>1,nobody(1),0)", "0/#NAME?/#NAME?"),
+        ] {
+            let mut t = T::new(&[("E1", "1"), ("E2", "2"), ("E3", "3"), ("A1", f)]);
+            assert_eq!(t.see("A1:A3"), seen, "{f}");
+            let t = t.saved();
+            assert_eq!(t.see("A1:A3"), seen, "{f}");
+            assert_eq!(t.array("A1").unwrap().0, "A1:A3", "{f}");
+        }
+    });
+}

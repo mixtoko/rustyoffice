@@ -132,7 +132,9 @@ older() {
 # Nothing of the package is left in the system.
 nothing_left() {
   local left
-  left=$(find /usr /etc /opt -xdev -name '*rusty*' ! -path '/usr/src/*')
+  # Not with find, that the images of openSUSE do not have.
+  left=$(shopt -s globstar nullglob dotglob; for f in /usr/**/*rusty* /etc/**/*rusty* /opt/**/*rusty*; do
+    case $f in /usr/src/*) ;; *) echo "$f" ;; esac; done)
   [ -z "$left" ] || fail "removing the package left: $left"
   echo "ok nothing left"
 }
