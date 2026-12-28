@@ -591,4 +591,43 @@ mod tests {
         e.undo(false).unwrap();
         assert_eq!(titles(&mut e), 0);
     }
+
+    /// A chart copied with its paragraph has a workbook of its own as soon as one of them changes.
+    #[test]
+    fn a_copied_chart_says_what_its_workbook_says() {
+        let mut e = Editor::blank();
+        let s = e.start();
+        let (g, book) = sample(preset::COLUMNS);
+        let p = e.insert_chart((s, s), &g, book).unwrap().1.p;
+        let c = e.copy((TextPos { p, i: 0 }, TextPos { p, i: e.len(p) })).unwrap();
+        let s = e.split((e.final_(), e.final_())).unwrap();
+        e.paste(s, &c).unwrap();
+        let ids = |e: &Editor| {
+            let mut v = vec![];
+            e.tree.root.walk(&mut |x| if x.is("drawing") { v.push(x.id) });
+            v
+        };
+        let first = |e: &mut Editor| {
+            ids(e).into_iter().map(|id| {
+                let (g, b) = e.chart(id).unwrap();
+                assert!(data::book(&data::table(&g).rows).unwrap() == b.unwrap());
+                let v = g.series().next().unwrap().values[0];
+                v
+            }).collect::<Vec<_>>()
+        };
+        let was = first(&mut e);
+        assert_eq!(was.len(), 2);
+        let id = ids(&e)[1];
+        let mut g = e.chart(id).unwrap().0;
+        let mut t = data::table(&g);
+        t.rows[1][1] = data::Value::Number(1234.);
+        data::apply(&mut g, &t, data::SHEET);
+        let s = (e.start(), e.start());
+        e.set_chart(s, id, &g, Some(data::book(&t.rows).unwrap())).unwrap();
+        assert_eq!(first(&mut e), [was[0], Some(1234.)]);
+        let mut again = Editor::new(e.bytes().unwrap()).unwrap();
+        assert_eq!(first(&mut again), [was[0], Some(1234.)]);
+        e.undo(false);
+        assert_eq!(first(&mut e), was);
+    }
 }

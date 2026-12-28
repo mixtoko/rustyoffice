@@ -6,6 +6,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - RustyWriter: deleting, moving or cutting text takes with it the entries of the alphabetical index that it has. They stayed where the text was, so the index listed words that were no longer there or on another page, and a moved text had its entry twice. Copying a line no longer copies the entries of the next one.
+- RustyWriter: a date or a time that is locked in a Word file, so that it does not change, says what it said. It showed the one of today, and was saved so as ODT.
+- RustyWriter: the title, the subject and the file name that a text shows are saved as they are seen. The file kept those there were when the field was put, which is what Word shows. *Update Indexes and References* (F9) brings up to date too the date, the author and the number of pages that are saved, and the tables of contents list the fields that a heading has.
+- RustyWriter: a cross-reference to a caption inside a text box follows its number at once, as the others do.
+- RustyImpress: how many slides there are, the name of the slide, the file and the author, in the fields that say them, are saved as they are seen. PowerPoint shows what is saved: after adding slides it went on saying how many there had been.
+- RustyImpress: a zoom to another slide, brought with its slide from another presentation, goes to its slide and not to the one here that has the same number.
 - RustyWriter: a cross-reference to a note goes on showing its number after the text with the note is moved.
 - RustyWriter: with the changes tracked, a cross-reference to a figure that is moved follows it to its new place, and does not take the text that is struck out.
 - OpenDocument: a small file with a chart that says to repeat its rows, in a hundred series, takes less than half the memory.

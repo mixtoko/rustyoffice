@@ -67,6 +67,9 @@ const ACTIONS: &[(&str, Action)] = &[
     ("web", Action::WriterLayout(super::writer_layout::Am::WebView)),
     ("codes", Action::WriterLayout(super::writer_layout::Am::AllCodes)),
     ("date", Action::Writer(super::writer::Extra::TextField(2))),
+    ("note", Action::Writer(super::writer::Extra::Note(false))),
+    ("endnote", Action::Writer(super::writer::Extra::Note(true))),
+    ("update", Action::WriterLayout(super::writer_layout::Am::UpdateAll)),
     ("zoom-", Action::Zoom(-1)),
 ];
 /// Cells and text of a sheet looked at after it is read back.
