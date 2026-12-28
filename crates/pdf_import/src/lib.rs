@@ -235,12 +235,16 @@ impl Document {
             Some(Obj::Stream(_)) => p.contents.iter().cloned().collect(),
             _ => vec![],
         };
+        // One that is there and does not give anything.
+        let unread = |c: &Obj| f.resolve(c).as_stream().is_some();
         // The streams of a page are one content: joined with a space between them.
         // A single stream is played as it is (and kept, when pages share it).
         let mut data = vec![];
         if let [c] = &contents[..] {
             if let Some(b) = f.decode_shared(c) {
                 it.run(&b, p.resources.as_ref(), 0);
+            } else if unread(c) {
+                it.warnings.push(content::LOST);
             }
         } else {
             let mut seen = std::collections::HashSet::new();
@@ -259,6 +263,8 @@ impl Document {
                     }
                     data.extend_from_slice(&b);
                     data.push(b'\n');
+                } else if unread(c) {
+                    it.warnings.push(content::LOST);
                 }
             }
             it.run(&data, p.resources.as_ref(), 0);
@@ -285,6 +291,9 @@ pub struct Converted {
     /// The drawing (empty if the conversion was cancelled).
     pub odg: Vec<u8>,
     pub warnings: Vec<String>,
+    /// Something of the file is not in the drawing, whatever it is: pages, objects, annotations, or content that
+    /// could not be read. Not what is only drawn in a simpler way, nor letters with another font.
+    pub incomplete: bool,
 }
 
 /// Elements and attributes of the drawing after which no more pages are read (the writer also
@@ -293,7 +302,7 @@ const MAX_NODES: usize = 3_000_000;
 /// Most bytes of drawing XML of a whole document (the editor reads it all at once).
 const MAX_XML: usize = 96 << 20;
 /// What `convert` says when it could not read all of it.
-pub const TOO_MUCH: &str = "el PDF es demasiado grande o complejo: se ha dejado fuera una parte";
+const TOO_MUCH: &str = "el PDF es demasiado grande o complejo: se ha dejado fuera una parte";
 
 /// Pages `pages` of the document as an ODG drawing.
 pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) -> Converted {
@@ -313,6 +322,7 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         warn(annots::XFA);
     }
     let end = pages.end.min(doc.page_count());
+    let mut incomplete = pages.start > 0 || end < doc.page_count() || doc.pages_cut;
     if doc.pages_cut {
         warn(TOO_MUCH);
     }
@@ -324,11 +334,13 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         w.pages_left = end - i;
         if w.full || w.nodes() >= MAX_NODES || w.xml_len() >= MAX_XML {
             warn(TOO_MUCH);
+            incomplete = true;
             break;
         }
         let size = doc.page_size(i).unwrap_or((612., 792.));
         if size.0 > MAX_SIDE || size.1 > MAX_SIDE {
             warn("alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera");
+            incomplete = true;
         }
         let (items, notes, left_out, l) = doc.items(i, &embed);
         letters.all += l.all;
@@ -336,8 +348,9 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         letters.lost += l.lost;
         letters.replaced += l.replaced;
         for n in left_out {
+            incomplete |= content::loses(n);
             warn(match n {
-                "gradients become plain colours" => "algunos degradados y tramas del PDF se convierten en colores lisos",
+                "gradients become plain colours" | content::CELLS => "algunos degradados y tramas del PDF se convierten en colores lisos",
                 "clipping is not exact" => "algunos recortes del PDF son aproximados",
                 "too many objects" => "una página del PDF tiene demasiados objetos: se han dejado algunos fuera",
                 "too much work" => TOO_MUCH,
@@ -347,6 +360,7 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         }
         for n in w.page(&doc.file, &embed.borrow(), size, items, &notes) {
             warn(n);
+            incomplete = true;
         }
     }
     // Told before anybody tries to correct them. A bullet here and there is not worth it.
@@ -355,21 +369,23 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
     }
     if letters.lost > 0 {
         warn("faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son");
+        incomplete = true;
     }
     if embed.borrow().full || letters.replaced > 0 {
         warn("algunas letras del PDF se ven con una fuente instalada en lugar de la suya");
     }
     if doc.file.exhausted.get() {
         warn(TOO_MUCH);
+        incomplete = true;
     }
     if w.downscaled {
         warn("algunas imágenes del PDF se han guardado con menos resolución para que quepan");
     }
     if doc.file.cancelled() {
         // Nobody will read it.
-        return Converted { odg: vec![], warnings };
+        return Converted { odg: vec![], warnings, incomplete: true };
     }
-    Converted { odg: w.finish(embed.into_inner().finish(&doc.file)), warnings }
+    Converted { odg: w.finish(embed.into_inner().finish(&doc.file)), warnings, incomplete }
 }
 
 /// A whole PDF file as an ODG drawing.
