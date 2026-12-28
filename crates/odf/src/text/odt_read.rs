@@ -763,6 +763,8 @@ impl<'a> Reader<'a> {
             // One of the theme says so beside it.
             if let Some(x) = t.child("loext:char-complex-color").filter(|_| c.color.is_some()) {
                 c.color_theme = crate::theme_color::of(&x.n, &|k| x.attr(k), x.elems().filter_map(|t| Some((t.attr("loext:type")?, t.attr("loext:value")?)))).map(|(_, m)| (m >> 24) as u8);
+                let seen = c.color.as_deref().and_then(|v| u32::from_str_radix(v.trim_start_matches('#'), 16).ok());
+                c.color_theme = c.color_theme.filter(|k| seen.is_none_or(|v| crate::theme_color::honest((*k as u32) << 24 | v, self.doc.theme.as_ref()) >> 24 != 0));
             }
         }
         c.highlight = a("fo:background-color").and_then(hex);
