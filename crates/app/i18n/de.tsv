@@ -6597,6 +6597,7 @@ Conectar un agente de IA	KI-Agenten verbinden
 Copiado	Kopiert
 Copiar el bloque	Block kopieren
 Copiar la orden	Befehl kopieren
+El nombre de una carpeta tiene signos que la terminal de Windows entendería de otra manera. Usa el bloque	Der Name eines Ordners enthält Zeichen, die das Windows-Terminal anders verstehen würde. Verwenden Sie den Block
 El nombre de esa carpeta no se puede escribir en la configuración	Der Name dieses Ordners lässt sich nicht in die Konfiguration schreiben
 Lo que lea puede llegar a la empresa que da ese servicio. Y un documento puede llevar escritas instrucciones para engañar al agente: elige solo las carpetas que hagan falta y revisa lo que haga.	Was er liest, kann an das Unternehmen gelangen, das den Dienst anbietet. Außerdem kann ein Dokument Anweisungen enthalten, die den Agenten täuschen sollen: Wählen Sie nur die nötigen Ordner und prüfen Sie, was er tut.
 No se sabe dónde está instalado este programa.	Es ist nicht bekannt, wo dieses Programm installiert ist.

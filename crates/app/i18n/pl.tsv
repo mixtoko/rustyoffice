@@ -6533,6 +6533,7 @@ Conectar un agente de IA	Podłącz agenta AI
 Copiado	Skopiowano
 Copiar el bloque	Kopiuj blok
 Copiar la orden	Kopiuj polecenie
+El nombre de una carpeta tiene signos que la terminal de Windows entendería de otra manera. Usa el bloque	Nazwa folderu zawiera znaki, które terminal systemu Windows zrozumiałby inaczej. Użyj bloku
 El nombre de esa carpeta no se puede escribir en la configuración	Nazwy tego folderu nie można zapisać w konfiguracji
 Lo que lea puede llegar a la empresa que da ese servicio. Y un documento puede llevar escritas instrucciones para engañar al agente: elige solo las carpetas que hagan falta y revisa lo que haga.	To, co przeczyta, może trafić do firmy świadczącej tę usługę. Dokument może też zawierać instrukcje napisane po to, by oszukać agenta: wybierz tylko potrzebne foldery i sprawdzaj, co robi.
 No se sabe dónde está instalado este programa.	Nie wiadomo, gdzie zainstalowano ten program.

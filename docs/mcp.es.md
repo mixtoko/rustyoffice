@@ -11,7 +11,7 @@ RustyOffice no tiene IA, y el servidor no usa la red: habla con el programa que 
 1. En cualquiera de los programas, **Ayuda > Conectar un agente de IA…** Con la cinta está en la pestaña Ayuda, en *Más*.
 2. Añade las carpetas con los documentos que puede usar. Elígelas pequeñas: llega a todo lo que haya dentro.
 3. Deja puesto *Solo lectura* si no tiene que crear ni cambiar documentos.
-4. Copia el bloque y pégalo en la configuración de tu agente, o copia la orden si es lo que pide. RustyOffice no cambia la configuración de ningún programa.
+4. Copia el bloque y pégalo en la configuración de tu agente, o copia la orden si es lo que pide. En Windows no hay orden para las carpetas con signos que sus terminales entenderían de otra manera, como `$` o `%`. RustyOffice no cambia la configuración de ningún programa.
 
 El bloque es así:
 
@@ -83,7 +83,7 @@ Lo que hace el servidor por su parte:
 - En un CSV o TSV no escribe textos nuevos que una hoja de cálculo tomaría por fórmulas, y al convertir a uno dice qué textos son así.
 - Si cambiar en su sitio una página (HTML) o un Markdown perdería algo, o un encabezado tiene imágenes o tablas que desaparecerían, lo dice y no hace nada hasta que se le indica que siga.
 - Cada documento lo abre un proceso aparte, con una copia y con la memoria y el tiempo limitados. Si falla, solo falla esa llamada.
-- Lo que se hace a partir de un documento descargado sigue marcado como descargado, para que Windows y macOS lo abran con el mismo cuidado.
+- Lo que se hace a partir de un documento descargado sigue marcado como descargado, para que Windows y macOS lo abran con el mismo cuidado. Los discos que no pueden guardar la marca (memorias exFAT) no la llevan.
 - Las macros se conservan y nunca se ejecutan.
 
 Un documento con contraseña solo se abre si le dices la contraseña al agente, y entonces el agente la sabe. Un enlace duro dentro de la carpeta es un archivo como cualquier otro, esté donde esté el original.
@@ -108,7 +108,7 @@ Un documento con contraseña solo se abre si le dices la contraseña al agente, 
 |---|---|
 | Documento | 256 MB |
 | Memoria para cada documento | 4 GB (3 GB en Windows) |
-| Tiempo de cada llamada | 2 minutos; 5 para convertir |
+| Tiempo de cada llamada | 2 minutos; 5 para convertir, crear o cambiar |
 | Cambios en una llamada | 500 |
 | Versiones del protocolo | 2026-07-28, 2025-11-25, 2025-06-18 y 2024-11-05 |
 

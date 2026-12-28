@@ -25,6 +25,8 @@ struct Agents {
     folders: Vec<String>,
     selected: usize,
     read_only: bool,
+    /// There is a command for them that can be pasted in a terminal.
+    line: bool,
     /// One of them has inside much more than what was wanted, surely.
     all: bool,
 }
@@ -32,7 +34,7 @@ struct Agents {
 impl App {
     pub(super) fn open_agents(&mut self) {
         // It writes if it is asked to, and no folder is there until one is chosen.
-        let d = Agents { start: connect::start(), folders: vec![], selected: 0, read_only: true, all: false };
+        let d = Agents { start: connect::start(), folders: vec![], selected: 0, read_only: true, line: true, all: false };
         self.open_free_dialog(Box::new(d), vec![], ADD);
     }
     /// What the dialog has asked for.
@@ -50,7 +52,9 @@ impl Agents {
         d.note = None;
         if let Some(s) = self.start.as_ref().filter(|_| !self.folders.is_empty()) {
             d.set(BLOCK, &s.block(&self.folders, self.read_only));
-            d.set(LINE, &s.line(&self.folders, self.read_only));
+            let line = s.line(&self.folders, self.read_only);
+            self.line = line.is_some();
+            d.set(LINE, &line.unwrap_or_default());
         }
     }
 }
@@ -95,11 +99,11 @@ impl Content for Agents {
                 }
                 v.extend([
                     // Before the texts, to be seen in a low window too.
-                    vec![Control::Button { id: COPY_BLOCK, text: "Copiar el bloque".into() }, Control::Button { id: COPY_LINE, text: "Copiar la orden".into() }],
+                    vec![button(COPY_BLOCK, "Copiar el bloque", true), button(COPY_LINE, "Copiar la orden", self.line)],
                     vec![Control::Heading("Para la configuración del agente")],
                     vec![Control::Lines { id: BLOCK, width: WIDTH, rows: 8 }],
                     vec![Control::Heading("O la orden, si la pide")],
-                    vec![Control::TextField { id: LINE, width: WIDTH }],
+                    if self.line { vec![Control::TextField { id: LINE, width: WIDTH }] } else { text("El nombre de una carpeta tiene signos que la terminal de Windows entendería de otra manera. Usa el bloque") },
                 ]);
             }
         }

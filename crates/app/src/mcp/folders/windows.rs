@@ -85,6 +85,15 @@ pub type Origin = Vec<u8>;
 fn zone(p: &Path) -> PathBuf {
     PathBuf::from([p.as_os_str(), std::ffi::OsStr::new(":Zone.Identifier")].into_iter().collect::<OsString>())
 }
+/// The disks that cannot have it (a memory with exFAT) refuse its name: the document is good without it.
+fn mark(p: &Path, o: &Origin) -> std::io::Result<()> {
+    const INVALID_PARAMETER: i32 = 87;
+    const INVALID_NAME: i32 = 123;
+    if o.is_empty() {
+        return Ok(());
+    }
+    std::fs::write(zone(p), o).or_else(|e| if matches!(e.raw_os_error(), Some(INVALID_PARAMETER | INVALID_NAME)) { Ok(()) } else { Err(e) })
+}
 /// It has a limit, for it is a few lines. There are disks without it.
 fn origin_at(p: &Path) -> Origin {
     let mut o = vec![];
@@ -202,7 +211,7 @@ impl Root {
         let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
         let done = f.write_all(b).and_then(|()| f.sync_all());
         drop(f);
-        let done = done.and_then(|()| if origin.is_empty() { Ok(()) } else { std::fs::write(zone(&tmp), origin) });
+        let done = done.and_then(|()| mark(&tmp, origin));
         if let Err(e) = done.and_then(|()| patient(Instant::now() + PATIENCE, true, || put(&tmp, &path))) {
             let _ = std::fs::remove_file(&tmp);
             return Err(e.into());
@@ -243,9 +252,7 @@ impl Root {
             let mut f = OpenOptions::new().write(true).create_new(true).open(to)?;
             f.write_all(b).and_then(|()| f.sync_all())?;
             drop(f);
-            if !origin.is_empty() {
-                std::fs::write(zone(to), &origin)?;
-            }
+            mark(to, &origin)?;
             same_access(&at, to);
             Ok(())
         };

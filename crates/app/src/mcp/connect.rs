@@ -52,24 +52,30 @@ impl Start {
         let all: Vec<String> = self.arguments(folders, read_only).iter().map(|a| s(a)).collect();
         format!("{{\n  \"mcpServers\": {{\n    \"rustyoffice\": {{\n      \"command\": {},\n      \"args\": [{}]\n    }}\n  }}\n}}", s(&self.command), all.join(", "))
     }
-    /// The same in a line.
-    pub fn line(&self, folders: &[String], read_only: bool) -> String {
+    /// The same in a line, if there is one that every terminal of the system takes as it is.
+    pub fn line(&self, folders: &[String], read_only: bool) -> Option<String> {
         let quoted = if cfg!(windows) { windows } else { posix };
-        std::iter::once(quoted(&self.command)).chain(self.arguments(folders, read_only).iter().map(|a| quoted(a))).collect::<Vec<_>>().join(" ")
+        let v: Option<Vec<String>> = std::iter::once(quoted(&self.command)).chain(self.arguments(folders, read_only).iter().map(|a| quoted(a))).collect();
+        v.map(|v| v.join(" "))
     }
 }
 fn plain(s: &str, more: &str) -> bool {
     !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || more.contains(c))
 }
+/// The bar goes out of the quotes too: inside them, fish takes it with the quote that follows.
 #[cfg_attr(windows, allow(dead_code))]
-fn posix(s: &str) -> String {
-    if plain(s, "/._-+:,@") { s.into() } else { format!("'{}'", s.replace('\'', r"'\''")) }
+fn posix(s: &str) -> Option<String> {
+    Some(if plain(s, "/._-+:,@") { s.into() } else { format!("'{}'", s.replace('\\', "\0").replace('\'', r"'\''").replace('\0', r"'\\'")) })
 }
-/// No name has quotes there. A bar before the last one would take it as a letter.
+/// No name has quotes there. A bar before the last one would take it as a letter. Nothing keeps PowerShell and
+/// the old terminal both from reading these signs their way: a folder with them could run a program.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn windows(s: &str) -> String {
+fn windows(s: &str) -> Option<String> {
+    if s.contains(['$', '`', '%', '"', '\u{201c}', '\u{201d}', '\u{201e}']) {
+        return None;
+    }
     let bars = s.len() - s.trim_end_matches('\\').len();
-    if plain(s, r"\/._-+:") { s.into() } else { format!("\"{s}{}\"", r"\".repeat(bars)) }
+    Some(if plain(s, r"\/._-+:") { s.into() } else { format!("\"{s}{}\"", r"\".repeat(bars)) })
 }
 
 /// Why a folder cannot be given that way.
@@ -81,7 +87,8 @@ pub enum Not {
     Door,
 }
 pub fn folder(p: &Path) -> Result<String, Not> {
-    let s = p.to_str().filter(|s| p.is_absolute() && !s.contains(char::is_control)).ok_or(Not::Name)?;
+    // Some programs put a variable where their settings have `${…}`: it would be another folder.
+    let s = p.to_str().filter(|s| p.is_absolute() && !s.contains(char::is_control) && !s.contains("${")).ok_or(Not::Name)?;
     let mut parts = p.iter();
     // /run/user/1000/doc/…, and /run/flatpak/doc/…
     if s.starts_with("/run/") && parts.any(|x| x == "doc") { Err(Not::Door) } else { Ok(s.into()) }
@@ -113,7 +120,7 @@ mod tests {
     fn started_from_outside_of_its_package() {
         let s = from("/usr/bin/rustyoffice", &[]);
         assert_eq!((&*s.command, args(&s)), ("/usr/bin/rustyoffice", ["--mcp", "--read-only", "--folder", "/home/ana/Mis cosas"].map(String::from).to_vec()));
-        assert_eq!(s.line(&["/home/ana/Mis cosas".into(), "/srv/it's".into()], false), r"/usr/bin/rustyoffice --mcp --folder '/home/ana/Mis cosas' --folder '/srv/it'\''s'");
+        assert_eq!(s.line(&["/home/ana/Mis cosas".into(), "/srv/it's".into()], false).unwrap(), r"/usr/bin/rustyoffice --mcp --folder '/home/ana/Mis cosas' --folder '/srv/it'\''s'");
         assert_eq!(from("/usr/bin/rustyoffice (deleted)", &[]).command, "/usr/bin/rustyoffice");
         let s = from("/app/bin/rustyoffice", &[("FLATPAK_ID", "io.example.Office")]);
         assert_eq!((&*s.command, &args(&s)[..3]), ("flatpak", &["run", "io.example.Office", "--mcp"].map(String::from)[..]));
@@ -128,12 +135,18 @@ mod tests {
     }
     #[test]
     fn written_for_each_shell() {
-        assert_eq!(windows(r"C:\Users\Ana\Documents"), r"C:\Users\Ana\Documents");
-        assert_eq!(windows(r"C:\Program Files\RustyOffice\rustyoffice.exe"), r#""C:\Program Files\RustyOffice\rustyoffice.exe""#);
-        assert_eq!(windows(r"D:\Año nuevo\"), r#""D:\Año nuevo\\""#);
+        let win = |s: &str| super::windows(s).unwrap();
+        assert_eq!(win(r"C:\Users\Ana\Documents"), r"C:\Users\Ana\Documents");
+        assert_eq!(win(r"C:\Program Files\RustyOffice\rustyoffice.exe"), r#""C:\Program Files\RustyOffice\rustyoffice.exe""#);
+        assert_eq!(win(r"D:\Año nuevo\"), r#""D:\Año nuevo\\""#);
         assert_eq!(from(r"\\?\C:\R\rustyoffice.exe", &[]).command, r"C:\R\rustyoffice.exe");
+        for s in ["C:\\$(reboot)", "C:\\x\u{201d} ; reboot ; \u{201c}y", "C:\\x\u{201e}", "C:\\`n", "C:\\%PATH%"] {
+            assert_eq!(super::windows(s), None, "{s}");
+        }
+        let posix = |s: &str| super::posix(s).unwrap();
         assert_eq!(posix("$(reboot)"), "'$(reboot)'");
         assert_eq!(posix("~"), "'~'");
+        assert_eq!(posix(r"/a\' ; reboot"), r"'/a'\\''\'' ; reboot'");
     }
     #[test]
     fn the_block_says_what_the_server_takes() {
@@ -153,6 +166,7 @@ mod tests {
         assert_eq!(folder(Path::new("/run/user/1000/doc/ab12/Papers")), Err(Not::Door));
         assert_eq!(folder(Path::new("/run/media/ana/USB")), Ok("/run/media/ana/USB".into()));
         assert_eq!(folder(Path::new("/a\nb")), Err(Not::Name));
+        assert_eq!(folder(Path::new("/a/${X:-..}")), Err(Not::Name));
         assert_eq!(folder(Path::new("a")), Err(Not::Name));
         let home = || [PathBuf::from("/none/ana")].into_iter();
         assert!(["/", "/none", "/none/ana"].iter().all(|p| is_all_of(Path::new(p), home())));

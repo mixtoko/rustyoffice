@@ -11,7 +11,7 @@ There is no AI in RustyOffice, and the server does not use the network: it speak
 1. In any of the programs, **Help > Connect an AI Agent…** With the ribbon it is in the Help tab, in *More*.
 2. Add the folders with the documents it may use. Choose small ones: it can reach all that is inside.
 3. Leave *Read-only* on if it does not have to make or change documents.
-4. Copy the block and paste it in the settings of your agent, or copy the command if it asks for one. RustyOffice does not change the settings of any program.
+4. Copy the block and paste it in the settings of your agent, or copy the command if it asks for one. On Windows there is no command for folders with signs that its terminals would read in another way, such as `$` or `%`. RustyOffice does not change the settings of any program.
 
 The block looks like this:
 
@@ -83,7 +83,7 @@ What the server does on its side:
 - In a CSV or TSV it writes no new text that a spreadsheet would take for a formula, and when converting to one it says which texts are so.
 - When changing a page (HTML) or a Markdown in its place would lose something, or a header has pictures or tables that would go away, it says so and does nothing until it is told to go on.
 - Each document is opened by a separate process, with a copy, limited memory and limited time. If it fails, only that call does.
-- What is made of a downloaded document goes on being marked as downloaded, for Windows and macOS to open it with the same care.
+- What is made of a downloaded document goes on being marked as downloaded, for Windows and macOS to open it with the same care. Disks that cannot keep the mark (exFAT memories) do not have it.
 - Macros are kept, and never run.
 
 A document with a password opens only if the agent is told the password, and then the agent knows it. A hard link inside the folder is as any other file, wherever the original is.
@@ -108,7 +108,7 @@ A document with a password opens only if the agent is told the password, and the
 |---|---|
 | Document | 256 MB |
 | Memory for each document | 4 GB (3 GB on Windows) |
-| Time for each call | 2 minutes; 5 to convert |
+| Time for each call | 2 minutes; 5 to convert, create or change |
 | Changes in a call | 500 |
 | Protocol versions | 2026-07-28, 2025-11-25, 2025-06-18 and 2024-11-05 |
 
