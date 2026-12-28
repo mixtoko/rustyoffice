@@ -1772,3 +1772,38 @@ fn an_unknown_function_keeps_its_letters() {
         assert_eq!(to_excel(&format!("of:={}(1)", x.english.to_lowercase())).unwrap(), to_excel(&format!("of:={}(1)", x.english)).unwrap());
     }
 }
+
+/// An array that calls a function that nobody knows, with room or without it.
+#[test]
+fn an_array_of_an_unknown_function_keeps_its_error() {
+    use spreadsheet::{edit::Editor, Workbook};
+    let b = spreadsheet::blank::template("Uno").write().unwrap();
+    let open = |b: &[u8]| Workbook::from_package(&mut ooxml::Package::from_bytes(b.to_vec()).unwrap(), &mut |_| {}).unwrap();
+    let mut bad = vec![];
+    for lang in [ooxml::regional::Regional::EnUs, ooxml::regional::Regional::EsEs] {
+        ooxml::regional::with_regional(lang, || {
+            for t in ["=xSUM(1)", "=SEQUENCE(3)", "=SEQUENCE(3)^xSUM(1)", "=xSUM(SEQUENCE(3))", "=SEQUENCE(3)^SUM(xSUM())", "=xSUM(1)^SEQUENCE(3)", "=SEQUENCE(3)&xSUM(1)"] {
+                for taken in [None, Some(1), Some(2)] {
+                    let mut l = open(&b);
+                    let mut e = Editor::new(b.clone(), false).unwrap();
+                    if let Some(r) = taken {
+                        e.write(&mut l, 0, vec![(r, 0, "x".into())]).unwrap();
+                    }
+                    e.write(&mut l, 0, vec![(0, 0, t.into())]).unwrap();
+                    let see = |l: &Workbook| (0..4).map(|f| format!("{} {:?}", l.visible(&l.sheets[0], f, 0), l.sheets[0].formula(f, 0).map(|x| x.to_string()))).collect::<Vec<_>>();
+                    let was = see(&l);
+                    let x = match e.bytes(&l) {
+                        Ok(x) => x,
+                        Err(x) => { bad.push(format!("{t} {taken:?}: {was:?} {x}")); continue }
+                    };
+                    let again = see(&open(&x));
+                    if again != was { bad.push(format!("{t} {taken:?} xlsx: {was:?} {again:?}")); }
+                    let ods = super::from_xlsx(&x).unwrap().bytes;
+                    let again = see(&open(&super::to_xlsx(&ods).unwrap().bytes));
+                    if again != was { bad.push(format!("{t} {taken:?} ods: {was:?} {again:?}")); }
+                }
+            }
+        });
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}

@@ -603,3 +603,31 @@ fn a_formula_under_a_fixed_array() {
         }
     });
 }
+
+#[test]
+fn an_array_that_calls_what_does_not_exist() {
+    en(|| {
+        // With room it takes its cells, and is saved and read so.
+        let mut t = T::new(&[("A1", "=SEQUENCE(3)^nobody(1)"), ("C2", "x"), ("C1", "=SEQUENCE(3)^nobody(1)")]);
+        assert_eq!(t.see("A1:C3"), "#NAME?||#SPILL!/#NAME?||x/#NAME?||");
+        let mut t = t.saved();
+        assert_eq!(t.see("A1:C3"), "#NAME?||#SPILL!/#NAME?||x/#NAME?||");
+        assert_eq!(t.array("A1").unwrap().0, "A1:A3");
+        // What was in the way goes, and comes back.
+        t.put("C2", "");
+        assert_eq!(t.see("C1:C4"), "#NAME?/#NAME?/#NAME?/");
+        t.undo();
+        assert_eq!(t.see("C1:C4"), "#SPILL!/x//");
+        t.put("A2", "x");
+        assert_eq!(t.see("A1:A4"), "#SPILL!/x//");
+        // The error that a function of another program had, with room for its cells, is its own.
+        let mut x = t.xml("xl/worksheets/sheet1.xml");
+        assert_eq!(x.matches("<v>#VALUE!</v>").count(), 2, "{x}");
+        let mut q = Package::from_bytes(t.e.bytes(&t.l).unwrap()).unwrap();
+        let (a, b) = (x.find("<c r=\"C2\"").unwrap(), x.rfind("</row>").unwrap());
+        x.replace_range(a..b, "");
+        q.set("xl/worksheets/sheet1.xml", x.into_bytes());
+        let t = open(q.write().unwrap());
+        assert_eq!(t.see("A1:C3"), "#SPILL!||#VALUE!/x||/||");
+    });
+}
