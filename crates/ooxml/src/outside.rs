@@ -25,9 +25,14 @@ pub fn warning(target: &str) -> &'static str {
 }
 /// What its box says: what it is, and where it is.
 pub fn label(target: &str) -> String {
-    match target.strip_suffix(MISSING) {
-        Some(t) => format!("{}: {t}", crate::word("Imagen no encontrada")),
-        None => format!("{}: {target}", crate::word("Imagen enlazada")),
+    let (what, t) = match target.strip_suffix(MISSING) {
+        Some(t) => (crate::word("Imagen no encontrada"), t),
+        None => (crate::word("Imagen enlazada"), target),
+    };
+    // It is painted: an address of a MB would be so each time.
+    match (t.char_indices().nth(150), t.char_indices().nth_back(49)) {
+        (Some((a, _)), Some((b, _))) if b > a => format!("{what}: {}…{}", &t[..a], &t[b..]),
+        _ => format!("{what}: {t}"),
     }
 }
 
@@ -66,6 +71,14 @@ impl Package {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_endless_address_is_said_short() {
+        let t = label(&format!("http://a/{}/é.png", "é".repeat(100_000)));
+        assert!(t.chars().count() < 260 && t.contains("http://a/é") && t.contains('…') && t.ends_with("/é.png"), "{t}");
+        for n in [0, 49, 50, 150, 199, 200, 201] {
+            assert!(label(&"é".repeat(n)).chars().filter(|c| *c == 'é').count() == n.min(200), "{n}");
+        }
+    }
 
     #[test]
     fn they_are_named_and_never_saved() {
