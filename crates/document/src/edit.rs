@@ -5177,6 +5177,8 @@ pub fn skip(t: &str, i: usize, d: i32, word: bool) -> usize {
     if word {
         return ooxml::word_ends::next_word(t, i, d);
     }
+    // A place that is remembered may be in the middle of a letter written since then.
+    let i = ooxml::text_edit::whole(t, i);
     // Stray accents and joiners go with their letter.
     let is_joiner = |c: char| matches!(c as u32, 0x300..=0x36F | 0x200D | 0xFE00..=0xFE0F | 0x1F3FB..=0x1F3FF | 0x20D0..=0x20FF);
     if d < 0 {

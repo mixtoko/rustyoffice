@@ -18,7 +18,7 @@ What is the same, what has another name, what happens to your files and what the
 3. **Choose the shortcuts.** They start as those of LibreOffice. For those of Microsoft Office: **Tools > Preferences…**, tab *General*, *Keyboard Shortcuts*. The common ones (Ctrl+C, Ctrl+Z, Ctrl+B, Ctrl+S) are the same in both; others change, such as F12 for Save As. **Help > Keyboard Shortcuts** lists the ones that work.
 4. **When you do not find something, write its name.** Press Shift+Esc (**Help > Find a Command…**) and write it as you know it: "Freeze Panes", "Merge and Center". It knows the names of Microsoft Office and LibreOffice.
 5. **When you do not know how to do something, press F1.** It is a [guide by tasks](guide.md), with buttons that do the steps.
-6. **Try it with copies first.** RustyOffice is an alpha. Open a few of your own files, look at them, change something, save with another name and open the result in the program you had.
+6. **Try it with copies first.** RustyOffice is a beta. Open a few of your own files, look at them, change something, save with another name and open the result in the program you had.
 
 ## Your files
 

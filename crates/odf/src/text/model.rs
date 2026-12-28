@@ -927,6 +927,8 @@ pub struct Paragraph {
     /// Formatting of the end-of-paragraph mark.
     pub pc: PropC,
     pub list: Option<ListRef>,
+    /// Where the number that its style gives is counted, if that is known: `list` is not said.
+    pub counted: Option<ListRef>,
     pub ins: Vec<Ins>,
     pub before: Option<Box<ParagraphChange>>,
     /// Tracked change of its end.

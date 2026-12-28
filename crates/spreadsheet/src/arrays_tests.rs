@@ -603,3 +603,85 @@ fn a_formula_under_a_fixed_array() {
         }
     });
 }
+
+#[test]
+fn an_array_that_calls_what_does_not_exist() {
+    en(|| {
+        // With room it takes its cells, and is saved and read so.
+        let mut t = T::new(&[("A1", "=SEQUENCE(3)^nobody(1)"), ("C2", "x"), ("C1", "=SEQUENCE(3)^nobody(1)")]);
+        assert_eq!(t.see("A1:C3"), "#NAME?||#SPILL!/#NAME?||x/#NAME?||");
+        let mut t = t.saved();
+        assert_eq!(t.see("A1:C3"), "#NAME?||#SPILL!/#NAME?||x/#NAME?||");
+        assert_eq!(t.array("A1").unwrap().0, "A1:A3");
+        // What was in the way goes, and comes back.
+        t.put("C2", "");
+        assert_eq!(t.see("C1:C4"), "#NAME?/#NAME?/#NAME?/");
+        t.undo();
+        assert_eq!(t.see("C1:C4"), "#SPILL!/x//");
+        t.put("A2", "x");
+        assert_eq!(t.see("A1:A4"), "#SPILL!/x//");
+        // The error that a function of another program had, with room for its cells, is its own.
+        let mut x = t.xml("xl/worksheets/sheet1.xml");
+        assert_eq!(x.matches("<v>#VALUE!</v>").count(), 2, "{x}");
+        let mut q = Package::from_bytes(t.e.bytes(&t.l).unwrap()).unwrap();
+        let (a, b) = (x.find("<c r=\"C2\"").unwrap(), x.rfind("</row>").unwrap());
+        x.replace_range(a..b, "");
+        q.set("xl/worksheets/sheet1.xml", x.into_bytes());
+        let t = open(q.write().unwrap());
+        assert_eq!(t.see("A1:C3"), "#SPILL!||#VALUE!/x||/||");
+    });
+}
+
+#[test]
+fn an_array_with_an_unknown_function_and_another_error() {
+    en(|| {
+        for (f, seen) in [
+            ("=E1:E3^(1/0)*nobody(1)", "#DIV/0!/#DIV/0!/#DIV/0!"),
+            ("=E1:E3/(E1:E3-1)*nobody(1)", "#DIV/0!/#NAME?/#NAME?"),
+            ("=E1:E3*{\"a\";\"b\";\"c\"}*nobody(1)", "#VALUE!/#VALUE!/#VALUE!"),
+            ("=E1:E3*nobody(1)", "#NAME?/#NAME?/#NAME?"),
+            ("=IF(E1:E3>1,nobody(1),0)", "0/#NAME?/#NAME?"),
+        ] {
+            let mut t = T::new(&[("E1", "1"), ("E2", "2"), ("E3", "3"), ("A1", f)]);
+            assert_eq!(t.see("A1:A3"), seen, "{f}");
+            let t = t.saved();
+            assert_eq!(t.see("A1:A3"), seen, "{f}");
+            assert_eq!(t.array("A1").unwrap().0, "A1:A3", "{f}");
+        }
+    });
+}
+
+#[test]
+fn an_error_that_takes_other_cells_does_not_stop_saving() {
+    en(|| {
+        // The second one reads the first, that has no room, and calls what does not exist.
+        let mut t = T::new(&[("A1", "=SEQUENCE(3)"), ("A2", "x"), ("C1", "=A1:A3+nobody(1)"), ("C5", "mine"), ("E1", "7")]);
+        assert_eq!(t.see("A1"), "#SPILL!");
+        let r = t.saved();
+        assert_eq!(r.see("A2"), "x");
+        assert_eq!(r.see("C5:E5"), "mine||");
+        assert_eq!(r.see("E1"), "7");
+        assert_eq!(r.l.sheets[0].formula(0, 2).as_deref(), t.l.sheets[0].formula(0, 2).as_deref());
+        // What somebody wrote is looked at as always.
+        let b = t.e.bytes(&t.l).unwrap();
+        t.put("C5", "other");
+        assert!(crate::edit::Editor::verify(&std::sync::Arc::new(b), &t.l, |_| ()).is_err());
+    });
+}
+
+/// One of a whole column that had one row, with an error, takes more when it is read: they are its own
+/// cells, whatever they say, and the workbook is saved. What is not of an array is looked at as always.
+#[test]
+fn a_whole_column_of_one_row_with_an_error_is_saved() {
+    en(|| {
+        for (first, f) in [("zone", "=A:A*2"), ("=1/0", "=A:A"), ("=nothere", "=A:A"), ("zone", "=A:A*nobody(1)")] {
+            let mut t = T::new(&[("A1", first), ("C1", f), ("B9", "x"), ("D12", "mine")]);
+            let r = t.saved();
+            assert_eq!((r.see("A1:C1"), r.see("B9"), r.see("D12")), (t.see("A1:C1"), "x".into(), "mine".into()), "{f}");
+            assert_eq!(r.l.sheets[0].formula(0, 2).as_deref(), t.l.sheets[0].formula(0, 2).as_deref(), "{f}");
+            let b = std::sync::Arc::new(t.e.bytes(&t.l).unwrap());
+            t.put("C5", "written");
+            assert!(crate::edit::Editor::verify(&b, &t.l, |_| ()).is_err(), "{f}");
+        }
+    });
+}

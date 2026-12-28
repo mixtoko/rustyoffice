@@ -256,7 +256,7 @@ impl App {
     pub(super) fn cells_target(&mut self, from: Range, cell: (u32, u32), x: f32, y: f32) -> Option<Range> {
         let v = self.sheet_view()?;
         let b = v.body();
-        let (Some(f), Some(c)) = v.place(x.clamp(b[0], b[0] + b[2] - 2.), y.clamp(b[1], b[1] + b[3] - 2.))? else { return None };
+        let (Some(f), Some(c)) = v.place(x.clamp(b[0], b[0] + (b[2] - 2.).max(0.)), y.clamp(b[1], b[1] + (b[3] - 2.).max(0.)))? else { return None };
         let to = |a: u32, b: u32, d: i64, max: u32| {
             let d = d.clamp(-(a as i64), (max - 1 - b) as i64);
             ((a as i64 + d) as u32, (b as i64 + d) as u32)

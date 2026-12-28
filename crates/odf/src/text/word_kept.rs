@@ -227,7 +227,9 @@ fn own(n: &str) -> bool {
     n != "xmlns" && plain(n) || ["w:", "w14:", "w15:", "ro:"].iter().any(|p| n.strip_prefix(p).is_some_and(plain))
 }
 fn attributes<'e>(o: &mut String, a: impl Iterator<Item = &'e (String, String)>) {
-    for (n, v) in a.filter(|(n, v)| own(n) && v.len() <= MAX_VALUE).take(40) {
+    // A damaged file may say one twice, and what is written has to open.
+    let mut said = std::collections::HashSet::new();
+    for (n, v) in a.filter(|(n, v)| own(n) && v.len() <= MAX_VALUE).take(40).filter(|(n, _)| said.insert(n.as_str())) {
         let _ = write!(o, " {n}=\"{}\"", xml_escape(v));
     }
 }

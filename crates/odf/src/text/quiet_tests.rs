@@ -303,3 +303,13 @@ fn many_pictures_and_many_dashes() {
     assert_eq!(d.sections[0].blocks.len(), n);
     assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
 }
+
+/// A damaged file that says an attribute twice does not give one that nobody opens.
+#[test]
+fn an_attribute_said_twice_is_written_once() {
+    let body = "<w:p><w:r><w:rPr><w14:textOutline w14:w=\"9525\" U=\"a\" U=\"b\"><w14:solidFill/></w14:textOutline></w:rPr><w:t>uno</w:t></w:r></w:p>";
+    let q = saved(body).1.bytes;
+    let mut back = ooxml::Package::from_bytes(crate::text::to_docx(&q).unwrap().bytes).unwrap();
+    let x = String::from_utf8(back.part("word/document.xml").unwrap().to_vec()).unwrap();
+    assert!(x.contains("w14:textOutline") && x.matches(" U=").count() == 1, "{x}");
+}

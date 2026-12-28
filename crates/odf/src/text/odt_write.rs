@@ -1096,7 +1096,7 @@ impl OdtWriter<'_> {
         for (k, b) in bs.iter().enumerate() {
             let followed = super::deletions::insertion_goes_on(bs, k);
             let of_style = match b {
-                Block::P(p) if p.list.is_none() => p.style.as_deref().or(self.standard.as_deref()).and_then(|s| self.style_lists.get(s)).cloned(),
+                Block::P(p) if p.list.is_none() => p.style.as_deref().or(self.standard.as_deref()).and_then(|s| self.style_lists.get(s)).map(|l| p.counted.as_ref().filter(|c| c.list == l.list).unwrap_or(l).clone()),
                 _ => None,
             };
             let en = match b {
@@ -1207,7 +1207,11 @@ impl OdtWriter<'_> {
             let _ = write!(self.around.0, "<text:change-start text:change-id=\"ct{n}\"/>");
             self.around.1 = format!("<text:change-end text:change-id=\"ct{n}\"/>");
         }
+        // What comes after a page break is still the same paragraph, with one number.
+        let rest = (n > 1 && p.list.is_none() && p.style.as_ref().is_some_and(|s| self.in_lists.contains(s)))
+            .then(|| Paragraph { list: Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true }), ..p.clone() });
         for (k, (before, ins, after)) in chunks.into_iter().enumerate() {
+            let p = rest.as_ref().filter(|_| k > 0).unwrap_or(p);
             let mut pp = p.pp.clone();
             let before = before.or(self.brk.take());
             if before == Some(Break::Page) {

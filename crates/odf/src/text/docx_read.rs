@@ -66,6 +66,8 @@ struct L<'b, 'p> {
     /// The levels of each numbering that have already been there, and its count.
     started: std::collections::HashSet<(String, u8)>,
     counts: HashMap<u32, [Option<u32>; 9]>,
+    /// The numbering (`w:numId`) and the level that each paragraph style gives, its own or inherited.
+    style_nums: HashMap<String, (String, u8)>,
     next_inst: u32,
     notes: HashMap<String, E>,
     endnotes: HashMap<String, E>,
@@ -153,6 +155,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         begun: Default::default(),
         started: Default::default(),
         counts: Default::default(),
+        style_nums: Default::default(),
         next_inst: 1,
         notes: HashMap::new(),
         endnotes: HashMap::new(),
@@ -465,7 +468,9 @@ impl L<'_, '_> {
                     return Some((NO_LIST, 0));
                 }
                 let (l, _) = self.nums.get(num)?;
-                Some((*l, val(n, "w:ilvl").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0).min(8)))
+                let level = val(n, "w:ilvl").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0).min(8);
+                self.style_nums.entry(id.to_string()).or_insert((num.to_string(), level));
+                Some((*l, level))
             });
             let pc = e.child("w:rPr").map(|r| self.rp_of(r).1).unwrap_or_default();
             self.doc.styles.push(Style {
@@ -505,6 +510,18 @@ impl L<'_, '_> {
                 self.tabs.insert(s.id.clone(), all);
             }
         }
+        // Those that take their number from another style.
+        let mut inherited = vec![];
+        for s in self.doc.styles.iter().filter(|s| s.kind == StyleKind::Paragraph) {
+            let (mut x, mut depth) = (s, 0);
+            while let Some(p) = x.parent.as_ref().and_then(|p| at.get(p)).filter(|_| x.list.is_none() && depth < 40) {
+                (x, depth) = (&self.doc.styles[*p], depth + 1);
+            }
+            if let Some(n) = self.style_nums.get(&x.id).filter(|_| depth > 0 && x.list.is_some_and(|l| l.0 != NO_LIST)) {
+                inherited.push((s.id.clone(), n.clone()));
+            }
+        }
+        self.style_nums.extend(inherited);
         let levels = self.doc.outlines();
         for s in self.doc.styles.iter().rev().filter(|s| s.kind == StyleKind::Paragraph) {
             for k in [&s.id, &s.name] {
@@ -814,7 +831,10 @@ impl L<'_, '_> {
         self.unsaid.look(&x);
         let new_items = self.q.relationships(&r);
         let saved_ones = std::mem::replace(&mut self.rels, new_items);
+        // Its lists count by themselves, and those of the text go on as if they were not there.
+        let count = (std::mem::take(&mut self.last_inst), std::mem::take(&mut self.begun), std::mem::take(&mut self.started), std::mem::take(&mut self.counts));
         let b = self.blocks(&x);
+        (self.last_inst, self.begun, self.started, self.counts) = count;
         self.rels = saved_ones;
         self.headers.insert(r, b.clone());
         Some(b)
@@ -1109,6 +1129,11 @@ impl L<'_, '_> {
         self.last_format = None;
         if r.style.is_none() {
             r.style = self.default_style.clone();
+        }
+        if r.list.is_none() {
+            if let Some((num, level)) = r.style.as_ref().and_then(|s| self.style_nums.get(s)).cloned() {
+                r.counted = self.in_list(&num, level);
+            }
         }
         if r.pp.tabs.is_some() {
             let of_style = r.style.as_ref().and_then(|s| self.tabs.get(s)).or(self.doc.default_pp.tabs.as_ref());

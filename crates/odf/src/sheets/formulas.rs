@@ -100,8 +100,9 @@ fn to_excel_name(n: &str) -> String {
     if NEW_FUNCS.contains(&u.as_str()) {
         return format!("_xlfn.{u}");
     }
-    // Excel stores functions in upper case and recognises nothing else.
-    u
+    // Excel stores functions in upper case and recognises nothing else. One that nobody knows is
+    // as it was written.
+    if u.eq_ignore_ascii_case(n) && !super::function_names::is_known(&u) { n.into() } else { u }
 }
 
 fn to_odf_name(n: &str) -> String {

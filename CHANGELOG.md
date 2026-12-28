@@ -4,6 +4,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+## [0.14.0-beta] - 2026-12-28
+
+The first beta. What was planned for 1.0.0 is in; from here on, the work is on faults.
+
 ### Added
 - **The suite can be used by AI agents**, with a server of the Model Context Protocol in the program itself: `rustyoffice --mcp --folder FOLDER`. An agent lists the documents of the folders given and no others, reads texts, workbooks and slides by parts, searches in them, sees any page as a picture and converts to other formats, PDF included, in a new file. It also makes documents and changes them with the same editors as the window: paragraphs, styles, tables, pictures, charts and comments; cells, formulas with their result and their errors, formats, sorting, filters and sheets; slides with their layouts and notes. In texts, what it changes is noted down as tracked changes unless it is told otherwise, always with the mark of an AI agent in the author. A call does all its orders or none, and a file is only written over if it is still the one that the agent read and nobody has it open; what there was before its first change always stays beside it, in a copy with the date that takes the place of no other. It deletes no file and writes no formula that reaches outside the workbook, nor a text in a CSV that would be taken for one. If changing a page or a Markdown in its place would lose something, it says so before and needs permission. With `--read-only` it writes nothing. There is no AI in the program, nor does it use the network. *Help > Connect an AI Agent…* gives the text for the settings of the agent, with the folders that are chosen and read-only unless told otherwise; it changes nothing in other programs. [How to connect it, what it can do and what to watch](docs/mcp.md).
 - **RustyWriter and RustyCalc: writing by hand over the page or the sheet** with a pencil, a highlighter and an eraser (Insert > Draw by Hand), with their colors and widths: to sign or to point at something. Each line is a shape that LibreOffice, Word and Excel show, and it is saved in DOCX, ODT, XLSX and ODS.
@@ -58,6 +62,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- RustyWriter: in ODT and RTF, the letters of a drop cap followed by another drop cap no longer end up in the same paragraph as the ones after them.
+- RustyCalc: in ODS, a function that does not exist keeps the letters it was typed with, instead of coming back in upper case.
+- **RustyCalc: a workbook can be saved with a formula that reads a whole column whose first cell is a text or an error (`=A:A*2` with a heading), after writing further down in the sheet.** The check before saving failed.
+- **RustyCalc: a workbook with a formula that fills several cells and calls a function that does not exist, such as a misspelt name, can be saved.** The check before saving failed and nothing was written until the formula was changed. Without room for its cells, it still says so when it is opened again.
+- **RustyWriter: dragging the line between two table columns that are both very narrow no longer closes the program.** They keep the width they have.
+- RustyWriter: an arrow key does not close the program if the text has changed and its cursor was left inside an accented letter.
+- **RustyWriter: the numbers of a list no longer jump because the header has items of the same list**, after a section break and when saving as ODT: the header counts by itself.
+- **RustyWriter: an ODT with a named section that goes on over a change of page style opens whole.** If the pages after the change had a header or a footer, it was taken for a damaged file: what came after was missing, and it could not be edited. The file was right, also when saved here.
+- RustyWriter: a numbered heading with a page break inside does not get a second number when saved as ODT.
+- **RustyWriter: numbered headings keep their numbers in ODT and RTF** when some take the number from their style and others have it of their own, or start again at 1. They were counted apart, or the new beginning was lost.
 - RustyWriter: with Track Changes on, a document inserted from a file is noted down as inserted. It went in as if it had always been there.
 - **RustyCalc: a chart made from a table grows with it**, as in Excel: rows typed below, inserted, pasted or taken away change its categories, its values, the bubbles and the error bars, and the sparklines, also those of other sheets. Only when the series was the whole column; it is one step to undo with the row.
 - RustyCalc: several rows pasted right below a table become part of it, as the ones typed did.
@@ -81,7 +95,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: with changes tracked, the bar of a line that changed in a table is in the margin of the page. It was drawn over the cell beside it.
 - RustyCalc: a chart made from a cell of a table leaves its totals row out, as in Excel. It was one more column, as tall as all the others together.
 - RustyCalc: refreshing a pivot table right after opening its file also asks whether to include the rows written below its data. They were left out until something else was changed.
-- **RustyImpress: the footer, the date and the number asked for in Header and Footer are no longer lost when there is only the title slide** and it is not to show them, as in a template of your own. The slides that come later have them, and a PPTX or a POTX keeps them as PowerPoint does.
 - An OpenDocument file with a password that asks for an absurd amount of work is refused at once. One of 2 KB took more than ten seconds.
 - RustyCalc: a formula of a file with an error and a function that RustyOffice does not know keeps the result that it had, and so does what reads it. The formula itself was shown.
 - RustyWriter: a picture in the line that does not fit beside a floating object goes under it, as in LibreOffice. It ran over the object or out of the page.
@@ -3083,6 +3096,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.14.0-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.0-beta
 [0.13.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.13.0-alpha
 [0.12.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.12.1-alpha
 [0.12.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.12.0-alpha

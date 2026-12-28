@@ -11,7 +11,8 @@ const TALL: f32 = 38.;
 /// In pixels, to draw them once for any scale of the screen.
 const PX: f32 = 128.;
 /// A file with many heavy layouts opens its menu all the same, with the placeholders alone in the last ones.
-const LONGEST: Duration = Duration::from_millis(60);
+/// The tests do not depend on how loaded the computer is.
+const LONGEST: Duration = Duration::from_millis(if cfg!(test) { 20_000 } else { 60 });
 
 /// One layout: its background with what it always shows, and where its placeholders are, from 0 to 1.
 pub(super) struct Sample {

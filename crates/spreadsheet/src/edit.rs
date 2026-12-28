@@ -8,7 +8,7 @@ use crate::{csv, input, functions, Cell, Error, Row, Formula, Sheet, Workbook, R
 use crate::bulk::area;
 use crate::changes::Grown;
 use ooxml::Package;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 /// What a cell holds, without its format.
@@ -2572,6 +2572,23 @@ fn same_runs(a: Option<&[crate::Run]>, b: Option<&[crate::Run]>) -> bool {
     }
 }
 
+/// Where the arrays begin that do not take the same cells in both sheets, with an error in both as their result.
+fn arrays_astray(x: &Sheet, y: &Sheet) -> HashSet<(u32, u32)> {
+    let error = |h: &Sheet, p: (u32, u32)| h.cell(p.0, p.1).is_some_and(|c| c.formula && c.kind == Kind::Error);
+    let of = |h: &Sheet, other: &Sheet, v: &mut HashSet<(u32, u32)>| {
+        for a in h.arrays.wide() {
+            let p = a.anchor();
+            if other.arrays.covering(p.0, p.1).is_none_or(|b| b.range != a.range) && error(x, p) && error(y, p) {
+                v.insert(p);
+            }
+        }
+    };
+    let mut v = HashSet::new();
+    of(x, y, &mut v);
+    of(y, x, &mut v);
+    v
+}
+
 /// First difference between what is visible and what has been saved.
 fn distinct(a: &Workbook, b: &Workbook) -> Option<String> {
     if a.sheets.len() != b.sheets.len() {
@@ -2581,9 +2598,16 @@ fn distinct(a: &Workbook, b: &Workbook) -> Option<String> {
         let all = Range { f0: 0, c0: 0, f1: MAX_ROWS, c1: MAX_COLS };
         // What an array fills has no result if its formula has none, and that one is tried again.
         let unknown = |f: u32, c: &Cell| !x.arrays.is_empty() && !c.formula && [x, y].iter().any(|h| h.arrays.covering(f, c.col as u32).is_some_and(|a| h.no_value.contains(&a.anchor())));
-        let useful = |(f, c): &(u32, &Cell)| (c.kind != Kind::Blank || c.style != 0 || c.formula) && !unknown(*f, c);
-        let mut p = x.in_range(all).filter(useful);
-        let mut q = y.in_range(all).filter(useful);
+        // An array with an error may take other cells when it is read, if what it lacks is not known
+        // there. Its formula is what matters: those cells do not stop the workbook from being saved.
+        let astray = arrays_astray(x, y);
+        // Those are the ones it fills in the sheet where they are, whatever they say: something written
+        // where only the other sheet has the array is lost if it is not there.
+        let by = |h: &Sheet, f: u32, c: &Cell| h.arrays.covering(f, c.col as u32).is_some_and(|a| astray.contains(&a.anchor()));
+        let filled = |h: &Sheet, f: u32, c: &Cell| !c.formula && (by(h, f, c) || c.kind == Kind::Blank && (by(x, f, c) || by(y, f, c)));
+        let useful = |h: &Sheet, f: u32, c: &Cell| (c.kind != Kind::Blank || c.style != 0 || c.formula) && !unknown(f, c) && !(!astray.is_empty() && filled(h, f, c));
+        let mut p = x.in_range(all).filter(|(f, c)| useful(x, *f, c));
+        let mut q = y.in_range(all).filter(|(f, c)| useful(y, *f, c));
         loop {
             let (m, n) = (p.next(), q.next());
             let same = match (&m, &n) {
@@ -2607,7 +2631,7 @@ fn distinct(a: &Workbook, b: &Workbook) -> Option<String> {
             }
         }
         // One of a single cell may have been a plain formula in the file.
-        let arrays = |h: &Sheet| h.arrays.wide().map(|a| (a.range, a.fill)).collect::<Vec<_>>();
+        let arrays = |h: &Sheet| h.arrays.wide().filter(|a| !astray.contains(&a.anchor())).map(|a| (a.range, a.fill)).collect::<Vec<_>>();
         if arrays(x) != arrays(y) {
             return Some(format!("las fórmulas matriciales de «{}»", x.name));
         }

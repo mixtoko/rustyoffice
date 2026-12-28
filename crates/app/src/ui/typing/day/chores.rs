@@ -60,7 +60,7 @@ impl Typist {
         others.sort_unstable();
         let mut d = self.open(&main);
         d.app.start_recovery_with(crate::recovery::Store::new(dir.join("recovery")));
-        let mut y = Day { d, px: vec![], r: Dice(0x9E37_79B9_7F4A_7C15.into()), dir: dir.into(), main, others, pictures: vec![], menu: vec![], n: 0, did: String::new() };
+        let mut y = Day { d, px: vec![], r: Dice(0x9E37_79B9_7F4A_7C15.into()), dir: dir.into(), main, others, pictures: vec![], menu: vec![], n: 0, did: String::new(), doing: "", large: true };
         y.quiet();
         y.look(w);
         for n in 1..=c.times {
@@ -68,11 +68,11 @@ impl Typist {
             w.begin();
             turn(&mut y, n - 1);
             y.paint();
-            w.end(&c.name);
+            w.end(&c.name, &y.did);
             if n % (c.every / 5).max(1) == 0 && !matches!(c.name.as_str(), "files" | "tabs") {
                 w.begin();
                 y.autosave();
-                w.end("recovery");
+                w.end("recovery", "");
             }
             if n % c.every == 0 {
                 y.d.finish_cell();
