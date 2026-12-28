@@ -4,11 +4,11 @@
 //! others, all of it in sight. Anything else (another program's drawing, a key not known, a
 //! script, a value said twice) is not in the list.
 use super::{Found, Kind, Node, Read, Value};
-use crate::annots::{get, rect};
+use crate::annots::{get, rect, MAX_ANNOTS};
 use crate::field_look::{blank, clean, legible, look, Fonts, Show};
 use crate::file::File;
 use crate::object::{Dict, Obj, Stream};
-use crate::signed::same_except;
+use crate::signed::{hidden, same_except};
 use crate::Document;
 use std::collections::{HashMap, HashSet};
 
@@ -23,6 +23,10 @@ const LETTERS: [&[u8]; 12] = [
 /// Longest name of a field compared with the others, and smallest side of a box.
 const MAX_NAME: usize = 2000;
 const MIN_SIDE: f64 = 4.;
+/// How much a box may be over the next one, in points: those of a table share their border.
+const TOUCH: f64 = 1.;
+/// Pairs of annotations compared in all the file.
+const MAX_PAIRS: usize = 1 << 26;
 
 /// The boxes, by the number of their object, whose drawing and whose value say the same.
 pub fn agreed(b: &[u8]) -> HashSet<u32> {
@@ -48,6 +52,13 @@ pub fn agreed(b: &[u8]) -> HashSet<u32> {
         let Some(s) = full_name(f, n) else { return none };
         *names.entry(s).or_default() += 1;
     }
+    // And those that only hold others: one may have the name of a field, with another value.
+    let mut branches: HashMap<Vec<u8>, HashSet<u32>> = HashMap::new();
+    for n in &read.branches {
+        let Some(s) = full_name(f, n) else { return none };
+        branches.entry(s).or_default().insert(n.num);
+    }
+    let Some(sight) = in_sight(&doc, &read) else { return none };
     let given = get(f, acro, b"DR").and_then(|dr| get(f, dr.as_dict()?, b"Font").and_then(|x| x.as_dict().cloned()));
     let mut fonts = Fonts::new(given);
     let form_da = fonts.da(f);
@@ -55,16 +66,76 @@ pub fn agreed(b: &[u8]) -> HashSet<u32> {
     let mut out = HashSet::new();
     for x in &read.found {
         // Two fields with one name have one value, and here are two.
-        if full_name(f, &x.node).and_then(|s| names.get(&s).copied()) != Some(1) {
+        let Some(s) = full_name(f, &x.node).filter(|s| names.get(s) == Some(&1)) else { continue };
+        // One without a name of its own has that of the field it is in.
+        let mut own = Some(&x.node);
+        while let Some(n) = own.filter(|n| n.dict().get(b"T").is_none()) {
+            own = n.up.as_ref();
+        }
+        if branches.get(&s).is_some_and(|b| b.iter().any(|n| own.is_none_or(|o| o.num != *n))) {
             continue;
         }
         for k in 0..x.widgets.len() {
-            if agrees(f, x, k, &mut fonts, &form_da, form_q).is_some() {
+            if sight.contains(&x.widgets[k].num) && agrees(f, x, k, &mut fonts, &form_da, form_q).is_some() {
                 out.insert(x.widgets[k].num);
             }
         }
     }
     out
+}
+
+/// The boxes that are whole inside what is seen of one page, with no other annotation over them.
+/// What the page itself has under a box is not looked at: a box without a background of its own
+/// is as legible as the page lets it be. `None`: not all of it could be looked at.
+fn in_sight(doc: &Document, read: &Read) -> Option<HashSet<u32>> {
+    let f = &doc.file;
+    let wanted: HashSet<u32> = read.found.iter().flat_map(|x| x.widgets.iter().map(|w| w.num)).collect();
+    // The times each one is in a page, and those that are not seen.
+    let (mut times, mut out): (HashMap<u32, usize>, HashSet<u32>) = Default::default();
+    let mut left = MAX_PAIRS;
+    for page in &doc.pages {
+        let Some(list) = &page.annots else { continue };
+        let list = f.resolve(list);
+        let list = list.as_array().unwrap_or_default();
+        if list.len() > MAX_ANNOTS || !f.spend(list.len() * 64 + 64) {
+            return None;
+        }
+        // From the last one, which is over the others.
+        let mut over: Vec<[f64; 4]> = vec![];
+        for a in list.iter().rev() {
+            let n = match a {
+                Obj::Ref(n, _) => Some(*n),
+                _ => None,
+            };
+            let a = f.resolve(a);
+            let Some(d) = a.as_dict() else { continue };
+            // What cannot be measured may be anywhere.
+            let r = rect(f, d).unwrap_or([f64::MIN, f64::MIN, f64::MAX, f64::MAX]);
+            if let Some(n) = n.filter(|n| wanted.contains(n)) {
+                *times.entry(n).or_default() += 1;
+                left = left.checked_sub(over.len())?;
+                let b = page.bbox;
+                let inside = r[0] >= b[0] - TOUCH && r[1] >= b[1] - TOUCH && r[2] <= b[2] + TOUCH && r[3] <= b[3] + TOUCH;
+                if inside && !over.iter().any(|o| r[2].min(o[2]) - r[0].max(o[0]) > TOUCH && r[3].min(o[3]) - r[1].max(o[1]) > TOUCH) {
+                    out.insert(n);
+                }
+            }
+            if !unpainted(d) {
+                over.push(r);
+            }
+        }
+    }
+    out.retain(|n| times.get(n) == Some(&1));
+    Some(out)
+}
+/// An annotation with nothing to paint: hidden, the window of a comment, or a link without a border.
+fn unpainted(d: &Dict) -> bool {
+    let link = || matches!(d.get(b"Border"), Some(Obj::Array(a)) if a.len() == 3 && a[2].as_f64() == Some(0.)) && d.get(b"BS").is_none();
+    hidden(d) || d.get(b"AP").is_none() && match d.get(b"Subtype").and_then(Obj::as_name) {
+        Some(b"Popup") => true,
+        Some(b"Link") => link(),
+        _ => false,
+    }
 }
 
 /// Only keys of a list, and none of them twice.

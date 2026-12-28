@@ -3366,6 +3366,8 @@ RustyOffice no sabe leer ese certificado	RustyOffice non sabe ler ese certificad
 RustyOffice no sabe firmar este documento	RustyOffice non sabe asinar este documento
 Sin firmar: {}	Sen asinar: {}
 Y {} firmas más	E {} sinaturas máis
+De las que no se muestran, 1 no es válida o no se sabe comprobar	Das que non se mostran, 1 non é válida ou non se pode comprobar
+De las que no se muestran, {} no son válidas o no se saben comprobar	Das que non se mostran, {} non son válidas ou non se poden comprobar
 Ya se está firmando un documento	Xa se está a asinar un documento
 alguien sin nombre	alguén sen nome
 caducado	caducado

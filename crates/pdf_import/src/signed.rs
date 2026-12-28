@@ -25,6 +25,8 @@ use empty_fields::Target;
 pub const MAX_CONTENTS: usize = 1 << 20;
 /// Field dictionaries visited, at most, and how deep the field tree may go.
 const MAX_VISITS: usize = 1 << 16;
+/// Bytes read of a text.
+const MAX_TEXT: usize = 4096;
 const MAX_DEPTH: usize = 16;
 /// The boxes added over a signed page take, together, no more than one part in these of what is
 /// seen of it: eleven of 180 by 60 points in an A4 or a Letter.
@@ -80,7 +82,7 @@ fn header(b: &[u8]) -> usize {
 /// A text string (7.9.2.2): UTF-16BE or UTF-8 with their marks, else PDFDocEncoding (taken
 /// as Latin-1, which it is for letters).
 pub fn text(b: &[u8]) -> String {
-    let b = &b[..b.len().min(4096)];
+    let b = &b[..b.len().min(MAX_TEXT)];
     if let Some(u) = b.strip_prefix(&[0xFE, 0xFF]) {
         let v: Vec<u16> = u.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
         return String::from_utf16_lossy(&v);
@@ -134,7 +136,9 @@ fn forbids(f: &File, d: &Dict) -> bool {
 /// A `/Reference` that allows no changes: a certification or a lock of the fields (12.8.2.2
 /// and 12.8.2.4) whose permission is 1.
 fn locks(f: &File, o: &Obj) -> bool {
-    o.as_array().unwrap_or_default().iter().take(MAX_FIELDS).any(|r| {
+    let a = o.as_array().unwrap_or_default();
+    // What is not looked at may be one.
+    a.len() > MAX_FIELDS || a.iter().any(|r| {
         let r = f.resolve(r);
         let Some(r) = r.as_dict() else { return false };
         let Some(m) = r.get(b"TransformMethod") else { return false };
@@ -476,7 +480,7 @@ fn plain_dict(o: &Obj) -> Option<&Dict> {
 }
 
 /// An annotation that is neither shown nor printed.
-fn hidden(d: &Dict) -> bool {
+pub(crate) fn hidden(d: &Dict) -> bool {
     matches!(d.get(b"F"), Some(Obj::Int(f @ 0..=1023)) if f & 2 != 0)
 }
 
