@@ -6524,3 +6524,5 @@ Recuperar lo que se pueda	Odzyskaj, co się da
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	To notatki programu OneNote, których RustyOffice nie otwiera. W OneNote wyeksportuj je do Worda lub PDF.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	„{}” to w rzeczywistości {} i tak go otwarto. Aby zapisać zmiany, wybierz inną nazwę
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	„{}” to strona internetowa. Jeśli ją pobrano, może to być komunikat witryny, a nie plik, o który chodziło
+Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú	Pod danymi tabeli przestawnej są wiersze, które nie są liczone: aby je uwzględnić, odśwież ją z jej menu
+{} tablas dinámicas actualizadas	Odświeżone tabele przestawne: {}

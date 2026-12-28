@@ -1497,7 +1497,11 @@ impl Ods {
             let sz = p.get("font-size").and_then(points).filter(|s| *s > 0. && *s < 410.).unwrap_or(10.);
             o.push_str(&format!("<sz val=\"{}\"/>", short(sz)));
         }
-        if let Some(c) = p.get("color").and_then(color_said) {
+        let honest = |s: &str| match crate::theme_color::parse(s) {
+            Some(c) if crate::theme_color::honest(c, self.theme.as_ref()) != c => color_said(s.split('@').next().unwrap_or(s)),
+            _ => color_said(s),
+        };
+        if let Some(c) = p.get("color").and_then(honest) {
             o.push_str(&format!("<color{c}/>"));
         }
         if !dxf {

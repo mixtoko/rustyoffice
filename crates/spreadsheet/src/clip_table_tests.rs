@@ -532,3 +532,17 @@ fn a_long_table_arrives_whole() {
     let p = read_html_page(&s).unwrap();
     assert_eq!((p.rows.len(), p.cut), (n, false));
 }
+
+/// The colors that the style of a table gives go with what is copied of it, also in its empty cells.
+#[test]
+fn a_table_is_copied_with_its_style() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "Zona"), ("B1", "Real"), ("A2", "Norte"), ("A3", "Sur"), ("B3", "7")]);
+    e.create_table(&mut l, 0, Range::read("A1:B3").unwrap(), true, Some("TableStyleMedium2")).unwrap();
+    let t = Table::copy(&l, &l.sheets[0], Range::read("A1:B3").unwrap());
+    let of = |f: usize, c: usize| &t.looks[t.rows[f][c].look as usize];
+    assert_eq!((of(0, 0).fill, of(0, 0).color, of(0, 0).bold), (Some(0x4472C4), Some(0xFFFFFF), true));
+    assert_eq!(of(1, 1).fill, of(1, 0).fill);
+    assert!(of(1, 0).fill.is_some() && of(2, 0).fill.is_none());
+    assert_eq!(Table::text_of(&l, &l.sheets[0], Range::read("A1:B3").unwrap()), t.tsv());
+}

@@ -88,7 +88,7 @@ mod pivot_points;
 mod pivot_styles;
 mod places;
 mod plain;
-pub use pivot_edit::Target;
+pub use pivot_edit::{PivotsAgain, Target};
 mod in_place;
 mod bulk;
 mod later;
