@@ -814,7 +814,10 @@ impl L<'_, '_> {
         self.unsaid.look(&x);
         let new_items = self.q.relationships(&r);
         let saved_ones = std::mem::replace(&mut self.rels, new_items);
+        // Its lists count by themselves, and those of the text go on as if they were not there.
+        let count = (std::mem::take(&mut self.last_inst), std::mem::take(&mut self.begun), std::mem::take(&mut self.started), std::mem::take(&mut self.counts));
         let b = self.blocks(&x);
+        (self.last_inst, self.begun, self.started, self.counts) = count;
         self.rels = saved_ones;
         self.headers.insert(r, b.clone());
         Some(b)

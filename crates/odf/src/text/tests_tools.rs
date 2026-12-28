@@ -207,6 +207,35 @@ fn lists_that_go_on_after_another_of_their_style() {
     }
 }
 
+/// A header with the list of the text: each one counts by itself, there and back.
+#[test]
+fn lists_of_a_header_count_apart() {
+    let item = |n: u32| format!("<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"{n}\"/></w:numPr></w:pPr><w:r><w:t>a</w:t></w:r></w:p>");
+    let numbers = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num><w:num w:numId=\"2\"><w:abstractNumId w:val=\"0\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride></w:num>";
+    let b = super::tests_roundtrip::docx(&(item(1).repeat(2) + &item(2).repeat(2)), "", "", numbers, "");
+    let mut e = document::edit::Editor::new(b).unwrap();
+    let s = (e.start(), e.start());
+    e.set_header_text(s, false, &document::edit::HeaderText { zones: ["Report".into(), String::new(), String::new()], more: false }).unwrap();
+    let b = e.bytes().unwrap();
+    let mut q = ooxml::Package::from_bytes(b.clone()).unwrap();
+    let name = q.names().find(|n| n.starts_with("word/") && part(&b, n).contains("Report")).unwrap().to_string();
+    let x = part(&b, &name);
+    let end = x.rfind("</").unwrap();
+    q.set(&name, format!("{}{}{}", &x[..end], item(1).repeat(2) + &item(2), &x[end..]).into_bytes());
+    let mut b = q.write().unwrap();
+    for round in 0..3 {
+        let e = document::edit::Editor::new(b.clone()).unwrap();
+        let marks = |b: &[document::Block]| {
+            let mut v = vec![];
+            document::paragraphs(b, &mut |p| v.extend(p.mark.as_ref().map(|m| m.text.to_string())));
+            v.join(" ")
+        };
+        let s = &e.doc.sections[0];
+        assert_eq!((marks(&s.blocks), marks(s.headers[0].as_ref().unwrap())), ("1. 2. 1. 2.".into(), "1. 2. 1.".into()), "{round}");
+        b = to_docx(&from_docx(&b).unwrap().bytes).unwrap().bytes;
+    }
+}
+
 /// Numbers with more zeros: Word has no name for them.
 #[test]
 fn lists_with_two_or_more_zeros() {
