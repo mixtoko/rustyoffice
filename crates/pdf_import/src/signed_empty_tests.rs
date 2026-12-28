@@ -308,6 +308,9 @@ fn a_lock_that_is_not_read_whole_locks() {
     let sig = |n: usize| crate::object::parse(format!("[{}<</TransformMethod/DocMDP/TransformParams<</P 1>>>>]", other.repeat(n)).as_bytes()).unwrap();
     let f = File::open(one(""), None).unwrap();
     assert!(locks(&f, &sig(1)) && locks(&f, &sig(MAX_FIELDS)));
-    // And as many signatures as are read.
-    assert!(!locked_by(&f, &vec![Field::default(); MAX_FIELDS - 1], "dos") && locked_by(&f, &vec![Field::default(); MAX_FIELDS], "dos"));
+    // And as many signatures as are read. (The catalog says nothing of locks.)
+    let some = |object| Field { object, ..Default::default() };
+    assert!(!locked_by(&f, &vec![some(Some(1)); MAX_FIELDS - 1], "dos") && locked_by(&f, &vec![some(Some(1)); MAX_FIELDS], "dos"));
+    // One that is not an object of its own, or is not there: what it locks is not known.
+    assert!(locked_by(&f, &[some(None)], "dos") && locked_by(&f, &[some(Some(9999))], "dos"));
 }

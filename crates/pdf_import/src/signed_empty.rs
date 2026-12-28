@@ -307,9 +307,10 @@ fn locked(f: &File, l: &Dict, name: &str) -> bool {
 
 /// Whether a signature that is there locks the field `name` (`FieldMDP`).
 pub(super) fn locked_by(f: &File, signed: &[Field], name: &str) -> bool {
-    // As many as are read: there may be more.
-    signed.len() >= MAX_FIELDS || signed.iter().filter_map(|s| f.get(s.object?)).any(|o| {
-        let Some(d) = plain_dict(&o) else { return false };
+    // As many as are read: there may be more. One written inside its field, or that cannot be read, may lock it too.
+    signed.len() >= MAX_FIELDS || signed.iter().any(|s| {
+        let o = s.object.and_then(|n| f.get(n));
+        let Some(d) = o.as_ref().and_then(|o| plain_dict(o)) else { return true };
         let many = d.get(b"Reference").is_some_and(|x| f.resolve(x).as_array().is_some_and(|a| a.len() > MAX_LIST));
         many || list(f, d, b"Reference").iter().filter_map(Obj::as_dict).any(|r| {
             let says = r.get(b"TransformMethod").is_some_and(|m| f.resolve(m).as_name() == Some(b"FieldMDP"));
