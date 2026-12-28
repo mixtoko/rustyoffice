@@ -435,7 +435,7 @@ impl Desk {
         }
         self.settle();
         // Something may not be possible, but nothing that is done to a good document makes of it a broken file.
-        if let Some(n) = self.app.tabs.iter().filter_map(|t| t.note.as_ref()).find(|n| n.contains("dañado o no es válido")) {
+        if let Some(n) = self.app.tabs.iter().filter_map(|t| t.note.as_ref()).find(|n| n.contains("dañado")) {
             panic!("a change says: {n}");
         }
     }
