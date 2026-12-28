@@ -37,13 +37,16 @@ if [ -n "$QUITAR" ]; then
   for id in $IDS; do
     rm -f "$PREFIX/bin/$id" "$PREFIX/share/applications/$id.desktop" "$PREFIX/share/icons/hicolor/scalable/apps/$id.svg"
   done
+  # The one there was before the last update.
+  rm -f "$PREFIX/bin/rustyoffice.previous"
   rm -rf "$PREFIX/share/doc/rustyoffice" "$PREFIX/share/metainfo/io.github.mixtoko.rustyoffice.metainfo.xml"
   refrescar
   echo "RustyOffice uninstalled from $PREFIX"
   exit
 fi
 mkdir -p "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/icons/hicolor/scalable/apps" "$PREFIX/share/metainfo" "$PREFIX/share/doc/rustyoffice"
-cp "$HERE/bin/rustyoffice" "$PREFIX/bin/rustyoffice.new" && mv -f "$PREFIX/bin/rustyoffice.new" "$PREFIX/bin/rustyoffice"
+cp "$HERE/bin/rustyoffice" "$PREFIX/bin/rustyoffice.new"
+mv -f "$PREFIX/bin/rustyoffice.new" "$PREFIX/bin/rustyoffice"
 for id in $IDS; do
   [ "$id" = rustyoffice ] || ln -sfn rustyoffice "$PREFIX/bin/$id"
   cp "$HERE/share/icons/hicolor/scalable/apps/$id.svg" "$PREFIX/share/icons/hicolor/scalable/apps/"

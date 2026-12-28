@@ -1451,3 +1451,5 @@ el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	pole podp
 el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	pole podpisu dopuszcza tylko niektóre certyfikaty i nie można zapewnić, że ten do nich należy
 el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	pole podpisu ma kilka ramek i RustyOffice nie potrafi go podpisać
 ese campo de firma ya no está o ya está firmado	tego pola podpisu już nie ma albo jest już podpisane
+el servidor no admite más descargas por ahora: inténtalo más tarde	serwer nie przyjmuje na razie więcej pobrań: spróbuj później
+la descarga lleva a un servidor que no es de GitHub	pobieranie prowadzi do serwera, który nie należy do GitHuba

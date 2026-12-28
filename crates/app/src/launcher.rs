@@ -652,6 +652,7 @@ impl crate::window::Screen for Launcher {
                 self.look_for_versions();
             }
             Event::Versions(a) => self.versions_event(*a),
+            Event::Updating(s) => self.updating_event(s),
             Event::Dark(o) => self.dark = o,
             Event::Dragging(b) => self.dropping = b,
             _ => {}
@@ -803,6 +804,7 @@ impl crate::window::Screen for Launcher {
             }
         }
         match failure {
+            None if self.news.busy() => None,
             None => Some(WindowCommand::Quit),
             Some(e) => {
                 self.note = Some(e);
@@ -859,7 +861,7 @@ mod tests {
     fn everything_whole() {
         use crate::lang::{set_global, Lang};
         let mut bad = vec![];
-        for (n, banner, dark, news) in [(0, false, false, 0), (3, true, true, 0), (30, true, false, 0), (3, true, false, 1), (3, false, true, 2), (0, false, false, 3)] {
+        for (n, banner, dark, news) in [(0, false, false, 0), (3, true, true, 0), (30, true, false, 0), (3, true, false, 1), (3, false, true, 2), (0, false, false, 3), (0, false, true, 4), (3, false, false, 5), (3, false, true, 6), (3, false, false, 7), (3, false, true, 8)] {
             let (mut l, _rx) = launcher(list(n));
             l.news = news::News::sample(news);
             (l.warning, l.dark) = (banner, dark);
@@ -1086,7 +1088,7 @@ mod tests {
     }
     #[test]
     fn a_newer_version() {
-        let (mut l, _rx) = launcher(vec![]);
+        let (mut l, rx) = launcher(vec![]);
         for urgent in [false, true] {
             l.handle_event(Event::Versions(Box::new(Ok(crate::updates::example(urgent)))));
             paint(&mut l);
@@ -1097,6 +1099,36 @@ mod tests {
             assert_eq!(l.press(x, y, Mods::default(), 1), None);
             assert!(l.news.found.is_none());
         }
+        // One that can be put from here. Nothing is downloaded in the tests, which is as leaving it.
+        use crate::updates::install::Step;
+        let some = crate::updates::release::Found { size: Some(3 << 20), ..crate::updates::example(false).unwrap() };
+        l.handle_event(Event::Versions(Box::new(Ok(Some(some)))));
+        paint(&mut l);
+        let (x, y) = center(&l, Button::News(news::Press::Install));
+        assert_eq!(l.press(x, y, Mods::default(), 1), None);
+        paint(&mut l);
+        center(&l, Button::News(news::Press::Stop));
+        let e = rx.iter().find(|e| matches!(e, Event::Updating(_))).unwrap();
+        l.handle_event(e);
+        paint(&mut l);
+        center(&l, Button::News(news::Press::Web));
+        l.handle_event(Event::Updating(Step::Failed(crate::outside::SHUT.into())));
+        paint(&mut l);
+        center(&l, Button::News(news::Press::Install));
+        // Opening something meanwhile does not end it.
+        l.handle_event(Event::Updating(Step::Getting(1, 2)));
+        l.pending = vec![(Component::Calc, vec!["/a.xlsx".into()])];
+        assert_eq!(l.with_token(), None);
+        l.handle_event(Event::Updating(Step::Done("/x/rustyoffice".into())));
+        paint(&mut l);
+        let (x, y) = center(&l, Button::News(news::Press::Reopen));
+        assert_eq!(l.press(x, y, Mods::default(), 1), Some(WindowCommand::Leave));
+        l.handle_event(Event::Updating(Step::Failed("x".into())));
+        paint(&mut l);
+        center(&l, Button::News(news::Press::Web));
+        let (x, y) = center(&l, Button::News(news::Press::Later));
+        assert_eq!(l.press(x, y, Mods::default(), 1), None);
+        assert!(l.news.found.is_none());
         // Nobody asked: what fails is not said.
         l.handle_event(Event::Versions(Box::new(Err("x".into()))));
         assert!(l.note.is_none());

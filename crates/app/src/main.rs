@@ -202,7 +202,7 @@ Para desarrollo y paquetes:
   --screenshot ARCHIVO SALIDA.png [--component C] [--size ANxAL] [--scale E]
             [--zoom Z] [--sheet N] [--scroll PX] [--find TEXTO] [--dark]
             [--script PASOS] [--donation-banner] [--ribbon-offer] [--recover]
-            [--updates ask|found|urgent]
+            [--updates ask|found|urgent|install]
             dibuja la ventana en una imagen sin abrirla (ARCHIVO puede ser
             +xlsx, +docx, +pptx u +odg, uno nuevo, o - para ninguno; con --component
             rustyoffice, el lanzador; --donation-banner enseña el aviso de
@@ -244,7 +244,7 @@ For development and packaging:
   --screenshot FILE OUTPUT.png [--component C] [--size WxH] [--scale S]
             [--zoom Z] [--sheet N] [--scroll PX] [--find TEXT] [--dark]
             [--script STEPS] [--donation-banner] [--ribbon-offer] [--recover]
-            [--updates ask|found|urgent]
+            [--updates ask|found|urgent|install]
             draw the window into an image without opening it (FILE can be
             +xlsx, +docx, +pptx or +odg for a new one, or - for none; with
             --component rustyoffice, the launcher; --donation-banner shows the
@@ -730,6 +730,10 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     app.suite.component = c;
     if a.iter().any(|x| x == "--recover") {
         app.start_recovery();
+    }
+    if let Some(s) = updates::example_sign() {
+        app.updates_sign(s);
+        app.updates_sign_due();
     }
     let begin = std::time::Instant::now();
     match file.as_str() {

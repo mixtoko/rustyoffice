@@ -32,6 +32,8 @@ struct Shell<P: Screen> {
     fronting: Option<(AsyncRequestSerial, u64)>,
     /// Every window agreed to quit, or there is none left.
     agreed: bool,
+    /// Quitting is to open a new version of the program.
+    reopening: Option<crate::updates::Reopen>,
     clipboard: Rc<RefCell<crate::platform::Clipboard>>,
     /// The window whose selection is PRIMARY.
     primary: Rc<Cell<u64>>,
@@ -100,7 +102,7 @@ fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool
     let mut f = Frame::new(1, app, em, Rc::clone(&clipboard), start);
     f.measure = std::env::var_os("RUSTYOFFICE_MEASURE").or_else(|| std::env::var_os("OFICINA_MEDIR")).map(|_| start);
     let primary = f.primary.clone();
-    let mut s = Shell { frames: vec![f], next: 2, turn: 1, program, fronting: None, agreed: false, clipboard, primary, connected: false, proxy, socket };
+    let mut s = Shell { frames: vec![f], next: 2, turn: 1, program, fronting: None, agreed: false, reopening: None, clipboard, primary, connected: false, proxy, socket };
     event_loop.run_app(&mut s).map_err(|e| e.to_string())
 }
 
@@ -175,6 +177,8 @@ impl<P: Screen> Shell<P> {
                 match o {
                     WindowCommand::CloseWindow => self.close(e, n),
                     WindowCommand::Leave => {
+                        // Of the last time that somebody wanted to quit, not of one that was left halfway.
+                        self.reopening = crate::updates::take_reopen();
                         self.frames.iter_mut().for_each(|f| f.app.forget_answers());
                         self.quit(e, n);
                     }
@@ -246,7 +250,7 @@ impl<P: Screen> Shell<P> {
     /// Closes a window that has nothing left to ask; with the last one, the program.
     fn close(&mut self, e: &ActiveEventLoop, n: u64) {
         if self.frames.len() < 2 {
-            self.agreed = true;
+            (self.agreed, self.reopening) = (true, None);
             return e.exit();
         }
         let Some(i) = self.frames.iter().position(|f| f.number == n) else { return };
@@ -377,6 +381,10 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
         }
         // Ends before the connection the other threads use is closed.
         self.clipboard.borrow_mut().release();
+        // The last thing: everything is saved, and nobody answers any more for this program.
+        if let Some(r) = self.reopening.take().filter(|_| self.agreed) {
+            r.open();
+        }
         crate::platform::at_exit();
         std::process::exit(0);
     }

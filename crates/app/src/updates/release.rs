@@ -1,5 +1,6 @@
 //! What GitHub answers about the versions there are. It is data from outside: from it only come which
 //! versions there are, and the text about them, which is shown as text. The addresses are written here.
+use super::signed;
 use super::version::Version;
 use crate::mcp::json::Json;
 
@@ -22,6 +23,10 @@ pub struct Found {
     pub urgent: bool,
     /// How what is new begins, line by line, without marks.
     pub news: Vec<String>,
+    /// What the package for this installation measures, if it can be put from here: it is there, and signed.
+    pub size: Option<u64>,
+    /// It would be put from here, but its package, or who signs it, is not there yet.
+    pub waiting: bool,
 }
 
 /// Whether one is for whoever has the other: a newer one, and with a finished one only those that are finished.
@@ -33,8 +38,9 @@ pub fn page(v: &Version) -> String {
     format!("{}/releases/tag/v{v}", crate::support::REPOSITORY)
 }
 
-/// The newest one of an answer for whoever has `installed`; none if there is none newer.
-pub fn newest(answer: &[u8], installed: &Version) -> Result<Option<Found>, String> {
+/// The newest one of an answer for whoever has `installed`; none if there is none newer. `file` says the
+/// name of the package for this installation.
+pub fn newest(answer: &[u8], installed: &Version, file: &dyn Fn(&Version) -> Option<String>) -> Result<Option<Found>, String> {
     const WRONG: &str = "La respuesta de GitHub no se entiende";
     if answer.len() as u64 > LONGEST {
         return Err(WRONG.into());
@@ -52,12 +58,22 @@ pub fn newest(answer: &[u8], installed: &Version) -> Result<Option<Found>, Strin
         let body = r.get("body").str().unwrap_or("");
         urgent |= is_urgent(body);
         if best.as_ref().is_none_or(|b| version > b.version) {
-            best = Some(Found { version, urgent: false, news: news(body) });
+            let (size, waiting) = match file(&version) {
+                Some(f) => (package(r.get("assets"), &f), true),
+                None => (None, false),
+            };
+            best = Some(Found { version, urgent: false, news: news(body), size, waiting: waiting && size.is_none() });
         }
     }
     Ok(best.map(|b| Found { urgent, ..b }))
 }
 
+/// What a file measures, if the signed list is there too.
+fn package(files: &Json, name: &str) -> Option<u64> {
+    let size = |n: &str| files.list()?.iter().take(MOST).find(|f| f.get("name").str() == Some(n) && f.get("state").str().is_none_or(|s| s == "uploaded")).and_then(|f| f.get("size").num());
+    size(signed::LIST).and(size(signed::SIGNATURE))?;
+    size(name).filter(|n| n.fract() == 0. && *n > 0. && *n <= super::install::LARGEST as f64).map(|n| n as u64)
+}
 fn title(l: &str) -> Option<&str> {
     let t = l.trim_start_matches('#');
     (t.len() < l.len() && t.starts_with(' ')).then(|| t.trim())
@@ -132,7 +148,7 @@ mod tests {
         format!("[{}]", list.iter().map(one).collect::<Vec<_>>().join(",")).into_bytes()
     }
     fn offered(list: &[(&str, bool, &str)], installed: &str) -> Option<String> {
-        newest(&answer(list), &v(installed)).unwrap().map(|f| f.version.to_string())
+        newest(&answer(list), &v(installed), &|_| None).unwrap().map(|f| f.version.to_string())
     }
 
     #[test]
@@ -152,17 +168,17 @@ mod tests {
     #[test]
     fn drafts_and_what_is_not_understood() {
         for s in [r#"[{"tag_name":"v9.0.0","draft":true,"prerelease":false}]"#, r#"[{"tag_name":"v9.0.0"}]"#, r#"[{"tag_name":9,"draft":false,"prerelease":false},7,null,[]]"#, "[]"] {
-            assert_eq!(newest(s.as_bytes(), &v("0.1.0")), Ok(None), "{s}");
+            assert_eq!(newest(s.as_bytes(), &v("0.1.0"), &|_| None), Ok(None), "{s}");
         }
         for s in [&b"{\"message\":\"Moved Permanently\"}"[..], b"", b"<html>", b"[", b"\xff"] {
-            assert!(newest(s, &v("0.1.0")).is_err());
+            assert!(newest(s, &v("0.1.0"), &|_| None).is_err());
         }
-        assert!(newest(&vec![b' '; LONGEST as usize + 1], &v("0.1.0")).is_err());
+        assert!(newest(&vec![b' '; LONGEST as usize + 1], &v("0.1.0"), &|_| None).is_err());
     }
     #[test]
     fn one_that_should_not_wait() {
         let urgent = "All.\n\n### Please update if you use any of these\n- x";
-        let f = |list: &[(&str, bool, &str)], i: &str| newest(&answer(list), &v(i)).unwrap().unwrap().urgent;
+        let f = |list: &[(&str, bool, &str)], i: &str| newest(&answer(list), &v(i), &|_| None).unwrap().unwrap().urgent;
         let all = [("v0.4.0", false, "x"), ("v0.3.0", false, urgent), ("v0.2.0", false, "please update")];
         assert!(f(&all, "0.1.0") && f(&all, "0.2.0"), "it is between both");
         assert!(!f(&all, "0.3.0"), "it is already there");
@@ -180,5 +196,31 @@ mod tests {
     #[test]
     fn its_page_is_ours() {
         assert_eq!(page(&v("1.0.0-rc.1")), "https://github.com/mixtoko/rustyoffice/releases/tag/v1.0.0-rc.1");
+    }
+    /// Only what is there whole, with who signs it.
+    #[test]
+    fn the_package_for_this_installation() {
+        let all = [("SHA256SUMS", "9"), ("SHA256SUMS.sig", "70"), ("ro-9.0.0.tar.gz", "2000")];
+        let found = |files: &[(&str, &str)]| {
+            let l: Vec<String> = files.iter().map(|(n, s)| format!(r#"{{"name":"{n}","size":{s},"browser_download_url":"https://example.org/x"}}"#)).collect();
+            let a = format!(r#"[{{"tag_name":"v9.0.0","draft":false,"prerelease":false,"assets":[{}]}}]"#, l.join(","));
+            newest(a.as_bytes(), &v("1.0.0"), &|v| Some(format!("ro-{v}.tar.gz"))).unwrap().unwrap()
+        };
+        let size = |files: &[(&str, &str)]| {
+            let f = found(files);
+            assert_eq!(f.waiting, f.size.is_none(), "it is said that it is not there yet");
+            f.size
+        };
+        assert_eq!(size(&all), Some(2000));
+        for i in 0..3 {
+            let mut some = all.to_vec();
+            some.remove(i);
+            assert_eq!(size(&some), None);
+        }
+        for n in ["0", "-1", "1.5", "1e30", "null", "\"7\""] {
+            assert_eq!(size(&[all[0], all[1], (all[2].0, n)]), None, "{n}");
+        }
+        let f = newest(&answer(&[("v9.0.0", false, "")]), &v("1.0.0"), &|_| None).unwrap().unwrap();
+        assert_eq!((f.size, f.waiting), (None, false), "it is not put from here");
     }
 }

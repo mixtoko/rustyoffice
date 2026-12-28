@@ -6641,3 +6641,29 @@ Descarga el paquete de la web e instálalo con: {}	Téléchargez le paquet sur l
 La respuesta de GitHub no se entiende	La réponse de GitHub est incompréhensible
 No hay conexión con GitHub	Pas de connexion à GitHub
 No se sabe qué versión es esta	On ne sait pas quelle est cette version
+Cerrar y volver a abrir	Fermer et rouvrir
+Instalar	Installer
+El archivo todavía no está en GitHub. Inténtalo más tarde.	Le fichier n’est pas encore sur GitHub. Réessayez plus tard.
+GitHub no admite más consultas desde esta red por ahora. Inténtalo más tarde.	GitHub n’accepte plus de demandes de ce réseau pour l’instant. Réessayez plus tard.
+Versión nueva: {}	Nouvelle version : {}
+¿Buscar versiones nuevas?	Chercher de nouvelles versions ?
+Descargando RustyOffice {}…	Téléchargement de RustyOffice {}…
+El paquete para este sistema todavía no está subido. Se volverá a mirar mañana.	Le paquet pour ce système n’est pas encore en ligne. On regardera de nouveau demain.
+Es un momento. Tus documentos siguen abiertos.	Un instant. Vos documents restent ouverts.
+Instalando RustyOffice {}…	Installation de RustyOffice {}…
+La versión anterior queda en {}	La version précédente est conservée dans {}
+La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.	La version que vous aviez est toujours en place. Vous pouvez télécharger la nouvelle sur le web.
+No se encuentra el programa instalado	Le programme installé est introuvable
+No se ha podido instalar	L’installation a échoué
+RustyOffice {} está instalado	RustyOffice {} est installé
+Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado.	Elle servira à la prochaine ouverture. Avant de fermer, on demande quoi faire de ce qui n’est pas enregistré.
+{} de {} MB	{} sur {} Mo
+Esta instalación no se actualiza desde aquí	Cette installation ne se met pas à jour d’ici
+La descarga está dañada o cambiada	Le téléchargement est endommagé ou modifié
+La versión nueva no arranca en este sistema	La nouvelle version ne démarre pas sur ce système
+No es más nueva que la que está instalada	Elle n’est pas plus récente que celle qui est installée
+No hay permiso para escribir donde está instalado	Pas d’autorisation d’écrire là où il est installé
+No se han podido poner los archivos de la versión nueva	Impossible de mettre en place les fichiers de la nouvelle version
+Ya se está instalando una versión nueva	Une nouvelle version est déjà en cours d’installation
+La firma de la versión no es válida	La signature de la version n’est pas valide
+La lista de la versión no tiene este paquete	La liste de la version ne contient pas ce paquet

@@ -481,23 +481,54 @@ pub fn curl(url: &str, max: u64) -> Result<Vec<u8>, String> {
 pub fn curl_cancellable(url: &str, max: u64, cancel: &AtomicBool) -> Result<Vec<u8>, String> {
     // A stalled server gives up after a minute below 1 KB/s, instead of holding the job.
     let options = ["--location", "--max-redirs", "5", "--connect-timeout", "20", "--speed-limit", "1024", "--speed-time", "60", "--max-time", "900"];
-    curl_with(&options, url, max, cancel).map_err(|f| f.text)
+    curl_with(&options, url, max, cancel, &|_| ()).map_err(|f| f.text)
 }
 /// The same from that address and no other: where it sends to is not followed. `seconds` in all,
 /// and nothing about this program nor this system goes in what is asked.
 pub fn curl_direct(url: &str, max: u64, seconds: u32, cancel: &AtomicBool) -> Result<Vec<u8>, Failed> {
-    curl_with(&["--user-agent", "curl", "--connect-timeout", "10", "--max-time", &seconds.to_string()], url, max, cancel)
+    curl_with(&["--user-agent", "curl", "--connect-timeout", "10", "--max-time", &seconds.to_string()], url, max, cancel, &|_| ())
+}
+/// The same from an address that sends to another one, which has to be of one of these servers, by its
+/// exact name, and is where it ends. `got` is told how many bytes are here.
+pub fn curl_sent(url: &str, servers: &[&str], max: u64, cancel: &AtomicBool, got: &dyn Fn(u64)) -> Result<Vec<u8>, Failed> {
+    // Only where it sends to, without what comes with it.
+    let nowhere = if cfg!(windows) { "NUL" } else { "/dev/null" };
+    let to = curl_with(&["--user-agent", "curl", "--head", "--output", nowhere, "--write-out", "%{redirect_url}", "--connect-timeout", "20", "--max-time", "60"], url, 8192, cancel, &|_| ())?;
+    let to = String::from_utf8(to).ok().filter(|t| is_of(t, servers)).ok_or("la descarga lleva a un servidor que no es de GitHub")?;
+    curl_with(&["--user-agent", "curl", "--connect-timeout", "20", "--speed-limit", "1024", "--speed-time", "60", "--max-time", "7200"], &to, max, cancel, got)
+}
+/// Whether an address is of one of the servers: with nothing before its name, nor a port.
+fn is_of(url: &str, servers: &[&str]) -> bool {
+    let plain = url.len() <= 8000 && url.bytes().all(|b| b.is_ascii_graphic() && !matches!(b, b'\\' | b'"'));
+    plain && url.strip_prefix("https://").and_then(|r| r.split_once('/')).is_some_and(|(s, _)| servers.contains(&s))
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Why {
+    /// There is no connection: nobody was asked.
+    Unreached,
+    /// It answers no more questions for now (403, 429): many come from the same address, as in an office.
+    Busy,
+    /// It is not there.
+    Missing,
+    Other,
 }
 /// Why something was not downloaded.
 #[derive(Debug, PartialEq)]
 pub struct Failed {
-    /// There is no connection: nobody was asked.
-    pub unreached: bool,
+    pub why: Why,
     pub text: String,
+}
+/// What the server answered, from what `curl --fail` says.
+fn refused(said: &str) -> Why {
+    match said.rsplit_once("returned error: ").map(|x| x.1.trim()) {
+        Some("403" | "429") => Why::Busy,
+        Some("404" | "410") => Why::Missing,
+        _ => Why::Other,
+    }
 }
 impl From<String> for Failed {
     fn from(text: String) -> Failed {
-        Failed { unreached: false, text }
+        Failed { why: Why::Other, text }
     }
 }
 impl From<&str> for Failed {
@@ -505,7 +536,7 @@ impl From<&str> for Failed {
         text.to_string().into()
     }
 }
-fn curl_with(options: &[&str], url: &str, max: u64, cancel: &AtomicBool) -> Result<Vec<u8>, Failed> {
+fn curl_with(options: &[&str], url: &str, max: u64, cancel: &AtomicBool, got: &dyn Fn(u64)) -> Result<Vec<u8>, Failed> {
     if !url.starts_with("https://") || url.bytes().any(|b| b <= b' ' || b == b'"') {
         return Err("dirección no válida".into());
     }
@@ -565,7 +596,19 @@ fn curl_with(options: &[&str], url: &str, max: u64, cancel: &AtomicBool) -> Resu
             false
         });
         let mut out = Vec::new();
-        let read = stdout.map(|o| o.take(max + 1).read_to_end(&mut out));
+        let read = stdout.map(|o| {
+            let mut o = o.take(max + 1);
+            let mut b = vec![0; 1 << 16];
+            loop {
+                match o.read(&mut b) {
+                    Ok(0) => return Ok(()),
+                    Ok(n) => out.extend_from_slice(&b[..n]),
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(e) => return Err(e),
+                }
+                got(out.len() as u64);
+            }
+        });
         if out.len() as u64 > max {
             if let Ok(mut c) = ch.lock() {
                 let _ = c.kill();
@@ -588,9 +631,12 @@ fn curl_with(options: &[&str], url: &str, max: u64, cancel: &AtomicBool) -> Resu
     }
     match st.code() {
         Some(0) => Ok(out),
-        Some(6 | 7) => Err(Failed { unreached: true, text: "sin conexión: no se puede llegar al servidor de diccionarios".into() }),
+        Some(6 | 7) => Err(Failed { why: Why::Unreached, text: "sin conexión: no se puede llegar al servidor de diccionarios".into() }),
         Some(28) => Err("la descarga tardó demasiado o se quedó parada".into()),
-        Some(22) => Err(format!("el servidor no tiene ese archivo ({})", err.trim()).into()),
+        Some(22) => match refused(&err) {
+            Why::Busy => Err(Failed { why: Why::Busy, text: "el servidor no admite más descargas por ahora: inténtalo más tarde".into() }),
+            why => Err(Failed { why, text: format!("el servidor no tiene ese archivo ({})", err.trim()) }),
+        },
         Some(35 | 51 | 58 | 60) => Err("conexión segura rechazada (certificado)".into()),
         Some(63) => Err("la descarga es más grande de lo esperado".into()),
         _ => Err(format!("no se pudo descargar: {}", err.trim()).into()),

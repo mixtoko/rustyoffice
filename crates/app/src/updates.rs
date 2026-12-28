@@ -1,14 +1,18 @@
 //! New versions: whether the person wants them to be looked for, when that was done last, and what was
 //! found. Until somebody says yes nothing is asked of anybody. Then, at most once a week, GitHub is asked
 //! which versions there are, and nothing about this program or whoever uses it goes with the question.
+pub mod install;
 pub mod installed;
 pub mod release;
+pub mod signed;
+pub mod unpack;
 pub mod version;
 
 use crate::settings::{self, Settings};
 use release::Found;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
 use version::Version;
 
 /// In the preferences: `si`, `no`, or nothing while it has not been answered.
@@ -24,6 +28,7 @@ const WEEK: u64 = 7 * DAY;
 pub type Answer = Result<Option<Found>, String>;
 /// Whatever answers the question: GitHub, or something else in the tests.
 type Asked = Result<Vec<u8>, ::spellcheck::install::Failed>;
+use ::spellcheck::install::Why;
 
 pub fn choice(a: &Settings) -> Option<bool> {
     a.value(KEY).map(|v| v == "si")
@@ -49,24 +54,33 @@ static START: AtomicU8 = AtomicU8::new(0);
 pub fn read_settings(a: &Settings) {
     START.store(match choice(a) { None => 1, Some(true) => 2, Some(false) => 0 }, Relaxed);
 }
-/// For `--screenshot`, which reads no settings: `ask`, `found` or `urgent`.
+/// For `--screenshot`, which reads no settings: `ask`, `found`, `urgent` or `install`.
 pub fn show_at_start(what: Option<&str>) {
-    START.store(match what { Some("ask") => 5, Some("found") => 3, Some("urgent") => 4, _ => 0 }, Relaxed);
+    START.store(match what { Some("ask") => 5, Some("found") => 3, Some("urgent") => 4, Some("install") => INSTALL, _ => 0 }, Relaxed);
 }
 pub fn at_start() -> Start {
     match START.load(Relaxed) {
         // It looks at the disk, and only until there is an answer.
         1 if !installed::kind().of_the_system() => Start::Ask,
         2 => Start::Look,
-        n @ (3 | 4) => Start::Show { urgent: n == 4 },
+        n @ (3 | 4 | INSTALL) => Start::Show { urgent: n == 4 },
         5 => Start::Ask,
         _ => Start::Nothing,
     }
 }
+const INSTALL: u8 = 6;
 /// What the pictures show.
 pub fn example(urgent: bool) -> Option<Found> {
     let news = ["Whole jobs, from beginning to end.", "RustyCalc: tables grow with what is written below them.", "RustyImpress: the sounds of the slides are in the exported video."];
-    Some(Found { version: Version::read("9.0.0")?, urgent, news: news.map(String::from).into() })
+    Some(Found { version: Version::read("9.0.0")?, urgent, news: news.map(String::from).into(), size: (START.load(Relaxed) == INSTALL).then_some(25 << 20), waiting: false })
+}
+
+pub fn example_sign() -> Option<Sign> {
+    match at_start() {
+        Start::Ask => Some(Sign::Question),
+        Start::Show { urgent } => example(urgent).map(Sign::Found),
+        _ => None,
+    }
 }
 
 pub fn own() -> Option<Version> {
@@ -86,6 +100,8 @@ const SKIPPED: &str = "omitida";
 const VERSION: &str = "version";
 const URGENT: &str = "importante";
 const NEWS: &str = "novedad";
+const SIZE: &str = "tamano";
+const WAITING: &str = "sin_paquete";
 
 impl Memory {
     fn read(path: &Path) -> Memory {
@@ -98,10 +114,14 @@ impl Memory {
     fn due(&self, now: u64) -> bool {
         self.kept.value(LOOKED).and_then(|v| v.parse::<u64>().ok()).is_none_or(|t| t > now || now - t >= WEEK)
     }
+    /// It is asked again in a day, and not in a week.
+    fn tomorrow(&mut self, now: u64) {
+        self.kept.set(LOOKED, (now + DAY).saturating_sub(WEEK).to_string());
+    }
     fn found(&self) -> Option<Found> {
         let version = Version::read(self.kept.value(VERSION)?)?;
         let news = self.kept.starting(NEWS).take(9).map(|x| x.1.to_string()).collect();
-        Some(Found { version, urgent: self.kept.value(URGENT) == Some("si"), news })
+        Some(Found { version, urgent: self.kept.value(URGENT) == Some("si"), news, size: self.kept.value(SIZE).and_then(|n| n.parse().ok()), waiting: self.kept.value(WAITING) == Some("si") })
     }
     fn keep(&mut self, f: Option<&Found>) {
         for i in 0..9 {
@@ -109,10 +129,18 @@ impl Memory {
         }
         self.kept.remove(VERSION);
         self.kept.remove(URGENT);
+        self.kept.remove(SIZE);
+        self.kept.remove(WAITING);
         let Some(f) = f else { return };
         self.kept.set(VERSION, f.version.to_string());
         if f.urgent {
             self.kept.set(URGENT, "si");
+        }
+        if f.waiting {
+            self.kept.set(WAITING, "si");
+        }
+        if let Some(n) = f.size {
+            self.kept.set(SIZE, n.to_string());
         }
         for (i, l) in f.news.iter().take(9).enumerate() {
             self.kept.set(&format!("{NEWS}{i}"), l);
@@ -128,12 +156,15 @@ impl Memory {
             }
             match ask() {
                 Ok(b) => {
-                    if let Ok(f) = release::newest(&b, own) {
+                    if let Ok(f) = release::newest(&b, own, &file) {
                         self.keep(f.as_ref());
+                        if f.is_some_and(|f| f.waiting) {
+                            self.tomorrow(now);
+                        }
                     }
                 }
-                // Without a connection nobody was asked: tomorrow again.
-                Err(e) if e.unreached => self.kept.set(LOOKED, (now + DAY).saturating_sub(WEEK).to_string()),
+                // Nobody was asked, or nobody answers now.
+                Err(e) if matches!(e.why, Why::Unreached | Why::Busy) => self.tomorrow(now),
                 Err(_) => {}
             }
             self.save();
@@ -142,9 +173,12 @@ impl Memory {
     }
     /// The one that somebody makes: it is always made, and says what there is although it was skipped.
     fn by_hand(&mut self, own: &Version, now: u64, ask: impl FnOnce() -> Asked) -> Answer {
-        let b = ask().map_err(|e| if e.unreached { "No hay conexión con GitHub".to_string() } else { e.text })?;
-        let f = release::newest(&b, own)?;
+        let b = ask().map_err(|e| e.text)?;
+        let f = release::newest(&b, own, &file)?;
         self.kept.set(LOOKED, now.to_string());
+        if f.as_ref().is_some_and(|f| f.waiting) {
+            self.tomorrow(now);
+        }
         self.keep(f.as_ref());
         self.save();
         Ok(f)
@@ -166,7 +200,64 @@ pub fn weekly() -> Option<Found> {
     if !crate::outside::is_open() {
         return None;
     }
+    // If another program is asking, what it finds is said here too.
+    let _turn = turn(&settings::state_dir()?.join("versiones.turno"))?;
     memory()?.weekly(&own, now(), || github(&AtomicBool::new(false)))
+}
+fn turn(f: &Path) -> Option<std::fs::File> {
+    let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(f).ok()?;
+    f.lock().ok()?;
+    Some(f)
+}
+
+/// What is said, without covering anything, to whoever opens documents and not the launcher.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Sign {
+    /// Whether to look for versions has not been answered.
+    Question,
+    Found(Found),
+}
+/// Whoever says it in one of the programs that are open: the others say nothing meanwhile.
+static SAYS: Mutex<Option<std::fs::File>> = Mutex::new(None);
+/// Only one program says that there is a version, or asks. It is free when that program ends.
+pub fn only_here() -> bool {
+    let mut s = SAYS.lock().unwrap_or_else(|e| e.into_inner());
+    // For the pictures nothing is written, and there is nobody else.
+    if settings::in_memory() {
+        return true;
+    }
+    if s.is_none() {
+        *s = settings::state_dir().and_then(|d| says(&d.join("versiones.aviso")));
+    }
+    s.is_some()
+}
+fn says(f: &Path) -> Option<std::fs::File> {
+    std::fs::create_dir_all(f.parent()?).ok()?;
+    let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(f).ok()?;
+    f.try_lock().ok()?;
+    Some(f)
+}
+/// The window of a document was painted: looks, in another thread, for what there is to say. Once for all
+/// the windows of the program. If versions are not to be looked for, nothing is done at all.
+pub fn look_quietly(say: impl FnOnce(Sign) + Send + 'static) {
+    static DONE: AtomicBool = AtomicBool::new(false);
+    if START.load(Relaxed) == 0 || !crate::outside::is_open() || DONE.swap(true, Relaxed) {
+        return;
+    }
+    std::thread::spawn(move || {
+        if !only_here() {
+            return;
+        }
+        match at_start() {
+            Start::Ask => say(Sign::Question),
+            Start::Look => {
+                if let Some(f) = weekly() {
+                    say(Sign::Found(f));
+                }
+            }
+            _ => {}
+        }
+    });
 }
 /// Looks for versions now. It waits for the network.
 pub fn by_hand(cancel: &AtomicBool) -> Answer {
@@ -176,7 +267,8 @@ pub fn by_hand(cancel: &AtomicBool) -> Answer {
     let own = own().ok_or("No se sabe qué versión es esta")?;
     match memory() {
         Some(mut m) => m.by_hand(&own, now(), || github(cancel)),
-        None => github(cancel).map_err(|e| e.text).and_then(|b| release::newest(&b, &own)),
+        // Without anywhere to remember it.
+        None => github(cancel).map_err(|e| e.text).and_then(|b| release::newest(&b, &own, &file)),
     }
 }
 /// It is not offered again.
@@ -201,11 +293,76 @@ pub fn later() {
     }
 }
 
+/// The package of a version for this installation, if it is put from here. Without a key that signs the
+/// versions, none is.
+fn file(v: &Version) -> Option<String> {
+    if signed::KEYS.is_empty() { None } else { install::file(&installed::kind(), v) }
+}
+/// Whether one that was found can be put from here.
+pub fn can_install(f: &Found) -> bool {
+    f.size.is_some() && (!signed::KEYS.is_empty() || cfg!(test) || START.load(Relaxed) == INSTALL)
+}
+/// Puts one in the place of this one, in another thread. Somebody has asked for it.
+pub fn install(f: &Found, cancel: Arc<AtomicBool>, say: impl Fn(install::Step) + Send + 'static) {
+    let (version, size) = (f.version.clone(), f.size.unwrap_or(0));
+    std::thread::spawn(move || {
+        let shown = std::cell::Cell::new(None);
+        // Once for each hundredth.
+        let say = |s: install::Step| {
+            let now = if let install::Step::Getting(n, all) = s { Some(n * 100 / all.max(1)) } else { None };
+            if now.is_none() || shown.replace(now) != now {
+                say(s);
+            }
+        };
+        let fetch = |name: &str, max: u64, got: &dyn Fn(u64)| crate::outside::release_file(&format!("{}/releases/download/v{version}/{name}", crate::support::REPOSITORY), max, &cancel, got);
+        let r = match (settings::state_dir(), own()) {
+            (None, _) | (_, None) => Err("No se encuentra el programa instalado".into()),
+            (Some(state), Some(own)) => install::Job { own: &own, kind: &installed::kind(), version: &version, size, keys: signed::KEYS, state: &state, fetch: &fetch, say: &say, cancel: &cancel }.run(),
+        };
+        say(r.map_or_else(install::Step::Failed, install::Step::Done));
+    });
+}
+
+/// What is opened when the program ends, to go on with a version that was just installed.
+pub struct Reopen {
+    program: PathBuf,
+    component: &'static str,
+    files: Vec<PathBuf>,
+}
+impl Reopen {
+    pub fn open(self) {
+        let _ = crate::outside::reopen(&self.program, self.component, &self.files);
+    }
+}
+static REOPEN: Mutex<Option<Reopen>> = Mutex::new(None);
+/// To be said just before asking to quit.
+pub fn reopen(program: PathBuf, component: &'static str, files: Vec<PathBuf>) {
+    *REOPEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(Reopen { program, component, files });
+}
+pub fn take_reopen() -> Option<Reopen> {
+    REOPEN.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
+/// What is said of one while it is installed, and afterwards: a title, and what goes with it.
+pub fn said(v: &Version, s: &install::Step) -> (String, Vec<String>) {
+    use install::Step::*;
+    let tr = |s| crate::lang::tr(s).to_string();
+    match s {
+        Getting(n, all) => (trf!("Descargando RustyOffice {}…", v), vec![trf!("{} de {} MB", n >> 20, (all >> 20).max(1))]),
+        Installing => (trf!("Instalando RustyOffice {}…", v), vec![tr("Es un momento. Tus documentos siguen abiertos.")]),
+        Done(p) => (trf!("RustyOffice {} está instalado", v), vec![tr("Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado."), trf!("La versión anterior queda en {}", install::previous(p).display())]),
+        Failed(e) => (tr("No se ha podido instalar"), vec![crate::lang::message(e).into_owned(), tr("La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.")]),
+    }
+}
+
 /// What there is to say of one that was found, before what is new in it.
 pub fn details(f: &Found) -> Vec<String> {
     let mut v = vec![];
     if f.urgent {
         v.push(crate::lang::tr("Corrige fallos que pueden perder datos o dar resultados equivocados.").to_string());
+    }
+    if f.waiting {
+        v.push(crate::lang::tr("El paquete para este sistema todavía no está subido. Se volverá a mirar mañana.").to_string());
     }
     if let Some(o) = installed::kind().order() {
         v.push(trf!("Descarga el paquete de la web e instálalo con: {}", o));
@@ -213,13 +370,23 @@ pub fn details(f: &Found) -> Vec<String> {
     v
 }
 
+/// For the fuzzer: the list of a version, and what is inside its package.
+#[cfg(feature = "typing")]
+pub fn read_package(b: &[u8]) -> bool {
+    let sum = signed::listed(b, "ro-1.tar.gz");
+    let files = unpack::files(b, "ro-1");
+    for f in files.iter().flatten() {
+        assert!(!f.path.is_empty() && !f.path.starts_with('/') && !f.path.split('/').any(|n| n.is_empty() || n == ".." || n == ".") && !f.path.contains('\\'), "{:?}", f.path);
+    }
+    sum.is_some() || files.is_some()
+}
 /// For the fuzzer: an answer of anybody.
 #[cfg(feature = "typing")]
 pub fn read_answer(b: &[u8]) -> bool {
     let mut read = false;
     for own in ["0.1.0-alpha", "0.1.0"] {
         let own = Version::read(own).expect("a version");
-        let Ok(f) = release::newest(b, &own) else { continue };
+        let Ok(f) = release::newest(b, &own, &|v| Some(format!("ro-{v}.tar.gz"))) else { continue };
         read = true;
         let Some(f) = f else { continue };
         assert!(release::suits(&own, &f.version));

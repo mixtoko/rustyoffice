@@ -1471,3 +1471,5 @@ el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	el camp d
 el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	el camp de signatura només admet certs certificats, i no es pot assegurar que aquest en sigui un
 el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	el camp de signatura té diversos requadres, i RustyOffice no el sap signar
 ese campo de firma ya no está o ya está firmado	aquest camp de signatura ja no hi és o ja està signat
+el servidor no admite más descargas por ahora: inténtalo más tarde	el servidor no admet més baixades ara per ara: torna-ho a provar més tard
+la descarga lleva a un servidor que no es de GitHub	la baixada porta a un servidor que no és de GitHub

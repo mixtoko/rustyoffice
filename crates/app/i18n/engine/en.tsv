@@ -1472,3 +1472,5 @@ el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	the signa
 el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	the signature field only allows certain certificates, and it cannot be told that this is one of them
 el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	the signature field has several boxes, and RustyOffice cannot sign it
 ese campo de firma ya no está o ya está firmado	that signature field is no longer there or is already signed
+el servidor no admite más descargas por ahora: inténtalo más tarde	the server accepts no more downloads for now: try again later
+la descarga lleva a un servidor que no es de GitHub	the download leads to a server that is not GitHub's

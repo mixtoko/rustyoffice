@@ -839,7 +839,7 @@ impl Runner {
             #[cfg(feature = "typing")]
             Target::Mcp => crate::mcp::run(b, &self.home.get_or_insert_with(Home::new).0),
             #[cfg(feature = "typing")]
-            Target::Updates => rustyoffice::updates::read_answer(b),
+            Target::Updates => rustyoffice::updates::read_answer(b) | rustyoffice::updates::read_package(b),
         }
     }
 

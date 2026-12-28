@@ -6641,3 +6641,29 @@ Descarga el paquete de la web e instálalo con: {}	Laden Sie das Paket aus dem W
 La respuesta de GitHub no se entiende	Die Antwort von GitHub ist unverständlich
 No hay conexión con GitHub	Keine Verbindung zu GitHub
 No se sabe qué versión es esta	Es ist nicht bekannt, welche Version dies ist
+Cerrar y volver a abrir	Schließen und neu öffnen
+Instalar	Installieren
+El archivo todavía no está en GitHub. Inténtalo más tarde.	Die Datei ist noch nicht auf GitHub. Versuchen Sie es später noch einmal.
+GitHub no admite más consultas desde esta red por ahora. Inténtalo más tarde.	GitHub nimmt aus diesem Netz vorerst keine Anfragen mehr an. Versuchen Sie es später noch einmal.
+Versión nueva: {}	Neue Version: {}
+¿Buscar versiones nuevas?	Nach neuen Versionen suchen?
+Descargando RustyOffice {}…	RustyOffice {} wird heruntergeladen…
+El paquete para este sistema todavía no está subido. Se volverá a mirar mañana.	Das Paket für dieses System ist noch nicht hochgeladen. Morgen wird wieder nachgesehen.
+Es un momento. Tus documentos siguen abiertos.	Einen Moment. Ihre Dokumente bleiben offen.
+Instalando RustyOffice {}…	RustyOffice {} wird installiert…
+La versión anterior queda en {}	Die vorherige Version bleibt in {}
+La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.	Ihre bisherige Version ist noch da. Sie können die neue aus dem Web herunterladen.
+No se encuentra el programa instalado	Das installierte Programm wurde nicht gefunden
+No se ha podido instalar	Die Installation ist fehlgeschlagen
+RustyOffice {} está instalado	RustyOffice {} ist installiert
+Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado.	Sie wird beim nächsten Öffnen verwendet. Vor dem Schließen wird nach nicht Gespeichertem gefragt.
+{} de {} MB	{} von {} MB
+Esta instalación no se actualiza desde aquí	Diese Installation wird nicht von hier aus aktualisiert
+La descarga está dañada o cambiada	Der Download ist beschädigt oder verändert
+La versión nueva no arranca en este sistema	Die neue Version startet auf diesem System nicht
+No es más nueva que la que está instalada	Sie ist nicht neuer als die installierte
+No hay permiso para escribir donde está instalado	Keine Berechtigung, am Installationsort zu schreiben
+No se han podido poner los archivos de la versión nueva	Die Dateien der neuen Version konnten nicht abgelegt werden
+Ya se está instalando una versión nueva	Eine neue Version wird bereits installiert
+La firma de la versión no es válida	Die Signatur der Version ist ungültig
+La lista de la versión no tiene este paquete	Die Liste der Version enthält dieses Paket nicht
