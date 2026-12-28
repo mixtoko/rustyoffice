@@ -71,29 +71,43 @@ fn word(o: &Obj) -> Option<&[u8]> {
     o.as_name().or(o.as_str())
 }
 
-/// Reads `/SV`.
+/// Reads `/SV`. What it requires and cannot be read is refused, as it cannot be met.
 fn asked(f: &File, d: &Dict, e: &mut Empty) -> Asks {
     let mut a = Asks::default();
     let Some(sv) = d.get(b"SV").map(|x| f.resolve(x)) else { return a };
-    let Some(sv) = sv.as_dict() else { return a };
+    let Some(sv) = sv.as_dict() else {
+        if *sv != Obj::Null {
+            e.problem.get_or_insert(OTHER_KIND);
+        }
+        return a;
+    };
+    // What is there: a null is the same as nothing.
+    let there = |d: &Dict, k: &[u8]| d.get(k).map(|x| f.resolve(x).clone()).filter(|x| *x != Obj::Null);
+    let strange = |d: &Dict| there(d, b"Ff").is_some_and(|x| x.as_i64().is_none());
+    // A list with something in it, and nothing that is read.
+    let unread = |k: &[u8], read: fn(&Obj) -> bool| there(sv, k).is_some() && Some(list(f, sv, k)).is_some_and(|v| !v.is_empty() && !v.iter().any(read));
+    let words = |x: &Obj| word(x).is_some();
     let ff = flags(f, sv);
     let must = |bit: i64| ff >> (bit - 1) & 1 == 1;
     let name = |k: &[u8]| sv.get(k).and_then(|x| word(&f.resolve(x)).map(<[u8]>::to_vec));
     let mut no = |why: &'static str| _ = e.problem.get_or_insert(why);
-    if must(1) && name(b"Filter").is_some_and(|n| n != b"Adobe.PPKLite") {
+    if strange(sv) || must(1) && there(sv, b"Filter").is_some() && name(b"Filter").is_none_or(|n| n != b"Adobe.PPKLite") {
         no(OTHER_KIND);
     }
     a.kinds = list(f, sv, b"SubFilter").iter().filter_map(|x| word(x).map(<[u8]>::to_vec)).collect();
     a.kind = must(2) && !a.kinds.is_empty();
+    if must(2) && unread(b"SubFilter", words) || must(7) && unread(b"DigestMethod", words) {
+        no(OTHER_KIND);
+    }
     // The version of what is asked for: one that is not known asks for something not known.
-    if must(3) && sv.get(b"V").and_then(|x| f.resolve(x).as_f64()).is_some_and(|v| v > 3.) {
+    if must(3) && there(sv, b"V").is_some_and(|x| x.as_f64().is_none_or(|v| v > 3.)) {
         no(OTHER_KIND);
     }
     // A legal attestation, the revocation data, the lock of the document and how the box looks.
-    let is = |k: &[u8]| match sv.get(k).map(|x| f.resolve(x).clone()) {
+    let is = |k: &[u8]| match there(sv, k) {
         Some(Obj::Bool(b)) => b,
-        Some(Obj::Name(n)) => n == b"true",
-        _ => false,
+        Some(Obj::Name(n)) => n != b"false",
+        x => x.is_some(),
     };
     if must(5) && sv.get(b"LegalAttestation").is_some() || must(6) && is(b"AddRevInfo") || must(8) && is(b"LockDocument") || must(9) && sv.get(b"AppearanceFilter").is_some() {
         no(OTHER_KIND);
@@ -102,16 +116,23 @@ fn asked(f: &File, d: &Dict, e: &mut Empty) -> Asks {
         let v: Vec<String> = list(f, sv, b"DigestMethod").iter().filter_map(|x| word(x).map(|w| text(w).replace('-', "").to_ascii_uppercase())).collect();
         a.hashes = Some(v).filter(|v| !v.is_empty());
     }
-    let inner = |k: &[u8]| sv.get(k).and_then(|x| f.resolve(x).as_dict().cloned());
-    if inner(b"MDP").and_then(|m| f.resolve(m.get(b"P")?).as_i64()).is_some_and(|p| p != 0) {
-        no(CERTIFIES);
+    match there(sv, b"MDP") {
+        Some(Obj::Dict(m)) if there(&m, b"P").is_none_or(|p| p.as_i64() == Some(0)) => {}
+        Some(_) => no(CERTIFIES),
+        None => {}
     }
-    if inner(b"TimeStamp").is_some_and(|t| flags(f, &t) & 1 != 0) {
-        no(TIMESTAMP);
+    match there(sv, b"TimeStamp") {
+        Some(Obj::Dict(t)) if !strange(&t) && flags(f, &t) & 1 == 0 => {}
+        Some(_) => no(TIMESTAMP),
+        None => {}
     }
-    if let Some(c) = inner(b"Cert") {
+    let cert = there(sv, b"Cert");
+    if cert.as_ref().is_some_and(|c| !matches!(c, Obj::Dict(_))) {
+        no(OTHER_CERTIFICATE);
+    }
+    if let Some(Obj::Dict(c)) = cert {
         let ff = flags(f, &c);
-        if ff & !1 != 0 {
+        if ff & !1 != 0 || strange(&c) {
             no(OTHER_CERTIFICATE);
         }
         if ff & 1 != 0 {
@@ -119,6 +140,9 @@ fn asked(f: &File, d: &Dict, e: &mut Empty) -> Asks {
         }
     }
     if must(4) {
+        if unread(b"Reasons", |x| x.as_str().is_some()) {
+            no(OTHER_REASON);
+        }
         let said = list(f, sv, b"Reasons");
         e.reasons = said.iter().filter_map(|x| x.as_str().map(text)).filter(|s| !s.trim().is_empty()).collect();
     }
@@ -267,25 +291,28 @@ fn seen_at(r: [f64; 4], [x0, y0, x1, y1]: [f64; 4], rotate: i64) -> Option<[f64;
 }
 
 /// Whether `name` is one of those a lock names: a field is locked with all that is under it.
+/// So it is taken to be if there are more names, or longer, than are read.
 fn locked(f: &File, l: &Dict, name: &str) -> bool {
-    let named = || {
-        let v = l.get(b"Fields").map(|x| f.resolve(x));
-        let v = v.as_ref().and_then(|x| x.as_array()).unwrap_or_default();
-        v.iter().take(MAX_VISITS).filter_map(|x| f.resolve(x).as_str().map(text)).any(|x| name.strip_prefix(x.as_str()).is_some_and(|r| r.is_empty() || r.starts_with('.')))
-    };
+    let v = l.get(b"Fields").map(|x| f.resolve(x));
+    let v = v.as_ref().and_then(|x| x.as_array()).unwrap_or_default();
+    let cut = name.len() > MAX_TEXT || v.len() > MAX_VISITS || v.iter().any(|x| f.resolve(x).as_str().is_some_and(|s| s.len() > MAX_TEXT));
+    let named = || v.iter().filter_map(|x| f.resolve(x).as_str().map(text)).any(|x| name.strip_prefix(x.as_str()).is_some_and(|r| r.is_empty() || r.starts_with('.')));
     match l.get(b"Action").and_then(|a| f.resolve(a).as_name().map(<[u8]>::to_vec)).as_deref() {
         Some(b"All") => true,
-        Some(b"Include") => named(),
-        Some(b"Exclude") => !named(),
+        Some(b"Include") => cut || named(),
+        Some(b"Exclude") => cut || !named(),
         _ => false,
     }
 }
 
 /// Whether a signature that is there locks the field `name` (`FieldMDP`).
 pub(super) fn locked_by(f: &File, signed: &[Field], name: &str) -> bool {
-    signed.iter().filter_map(|s| f.get(s.object?)).any(|o| {
-        let Some(d) = plain_dict(&o) else { return false };
-        list(f, d, b"Reference").iter().filter_map(Obj::as_dict).any(|r| {
+    // As many as are read: there may be more. One written inside its field, or that cannot be read, may lock it too.
+    signed.len() >= MAX_FIELDS || signed.iter().any(|s| {
+        let o = s.object.and_then(|n| f.get(n));
+        let Some(d) = o.as_ref().and_then(|o| plain_dict(o)) else { return true };
+        let many = d.get(b"Reference").is_some_and(|x| f.resolve(x).as_array().is_some_and(|a| a.len() > MAX_LIST));
+        many || list(f, d, b"Reference").iter().filter_map(Obj::as_dict).any(|r| {
             let says = r.get(b"TransformMethod").is_some_and(|m| f.resolve(m).as_name() == Some(b"FieldMDP"));
             says && r.get(b"TransformParams").is_some_and(|p| f.resolve(p).as_dict().is_some_and(|p| locked(f, p, name)))
         })

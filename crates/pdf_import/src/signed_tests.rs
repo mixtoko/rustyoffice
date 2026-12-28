@@ -455,6 +455,31 @@ fn what_is_not_drawn_here_is_told_before_signing() {
     assert!(unseen(b"%PDF-1.7 junk").is_empty());
 }
 
+/// Whatever is beyond what is read here, or said in a way that others may read as a page, is told.
+#[test]
+fn what_padding_hides_is_told_before_signing() {
+    let c = content("", PAY);
+    let (stamp, form) = ("<</Type/Annot/Subtype/Stamp/Rect[300 600 500 650]/AP<</N 9 0 R>>>>", "<</Type/XObject/Subtype/Form/BBox[0 0 1 1]/Length 0>>stream\n\nendstream");
+    let other = "<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Contents 4 0 R/Resources 6 0 R/Annots[8 0 R]>>";
+    let made = |pages: &str, page: &str, more: &str| assemble(&[CATALOG, pages, page, &c, "<<>>", RESOURCES, FONT, stamp, form, more].map(|o| o.as_bytes().to_vec()), "/Root 1 0 R");
+    let annots = |a: &str| format!("<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots[{a}]>>");
+    let kids = |k: &str| format!("<</Type/Pages/MediaBox[0 0 600 800]/Count 1/Kids[{k}]>>");
+    let null = |n: usize| "null ".repeat(n);
+    // Before and after the padding.
+    for k in [format!("10 0 R 3 0 R {}", null(20_000)), format!("3 0 R {} 10 0 R", null(20_000)), format!("{} 3 0 R", null(200_001))] {
+        let b = made(&kids(&k), PAGE, other);
+        assert!(unseen(&b).contains(&Unseen::NotRead), "{}", &k[..20]);
+    }
+    assert!(unseen(&made(PAGES, &annots(&format!("{} 8 0 R", null(200_000))), "null")).contains(&Unseen::NotRead));
+    // A page that also has children, and one that was looked at before as an annotation of another.
+    let both = annots("8 0 R").replace("/Annots", "/Kids[]/Annots");
+    assert_eq!(unseen(&made(PAGES, &both, "null")), [Unseen::Annotations]);
+    assert_eq!(unseen(&made(&kids("3 0 R 10 0 R"), &annots("10 0 R").replace("/Annots", "/Rect[0 0 0 0]/Annots"), &other.replace("/Annots", "/Rect[0 0 0 0]/Annots"))), [Unseen::Annotations]);
+    // Those that are read keep their order.
+    let d = crate::Document::open(made(&kids(&format!("3 0 R 10 0 R {}", null(20_000))), PAGE, &other.replace("600 800", "300 400")), None).unwrap();
+    assert_eq!((d.page_count(), d.page_size(0), d.page_size(1), d.pages_cut), (2, Some((600., 800.)), Some((300., 400.)), true));
+}
+
 #[test]
 fn an_object_with_two_roles_gets_no_exemption() {
     let c = content("", PAY);

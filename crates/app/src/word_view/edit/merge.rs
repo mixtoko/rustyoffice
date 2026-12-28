@@ -157,6 +157,9 @@ impl WordView {
     pub fn merge_source(&mut self) -> Option<Origin> {
         self.editing.as_mut()?.ed.merge_source()
     }
+    pub fn merge_target(&mut self) -> Option<(String, Option<String>)> {
+        self.editing.as_mut()?.ed.merge_target()
+    }
     pub fn set_merge_source(&mut self, o: Option<&Origin>) -> Result<(), String> {
         self.editing.as_mut().ok_or("sin editor")?.ed.set_merge_source(o)
     }

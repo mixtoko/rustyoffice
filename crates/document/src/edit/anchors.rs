@@ -169,8 +169,8 @@ const MOVED: &str = "_Mv";
 const LONGEST: usize = 40;
 
 /// Of a name like that, its number and the name it is to have.
-fn moved_name(n: &str) -> Option<(u32, &str)> {
-    let (k, name) = n.strip_prefix(MOVED)?.split_once('_')?;
+pub(super) fn moved_name(n: &str) -> Option<(u32, &str)> {
+    let (k, name) = n.get(..MOVED.len()).filter(|m| m.eq_ignore_ascii_case(MOVED)).map(|_| &n[MOVED.len()..])?.split_once('_')?;
     Some((k.parse().ok()?, name)).filter(|x| !x.1.is_empty())
 }
 

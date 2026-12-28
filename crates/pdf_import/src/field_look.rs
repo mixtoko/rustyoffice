@@ -118,7 +118,7 @@ impl Fonts {
             let form = f.catalog().get(b"AcroForm").cloned();
             let form = form.as_ref().map(|o| f.resolve(o));
             let da = form.as_ref().and_then(|o| get(f, o.as_dict()?, b"DA"));
-            da.and_then(|x| x.as_str().map(|s| s[..s.len().min(MAX_DA)].to_vec())).unwrap_or_default()
+            da.and_then(|x| x.as_str().map(|s| s[..s.len().min(MAX_DA + 1)].to_vec())).unwrap_or_default()
         }).clone()
     }
 }
@@ -190,7 +190,7 @@ impl Pen<'_> {
     }
 }
 
-/// Bytes read of a default appearance.
+/// Bytes read of a default appearance. One more is kept, to know that it was longer.
 const MAX_DA: usize = 1000;
 
 /// The font, the size (0: the one that fits) and the colour of a default appearance.
@@ -273,6 +273,7 @@ fn mark(o: &mut String, ca: &[u8], w: f64, h: f64) {
 }
 
 /// Whether what is written with that default appearance is seen: dark letters on a light box.
+/// One that is not read whole may change the colour in what is left.
 pub fn legible(f: &File, mk: Option<&Dict>, da: &[u8]) -> bool {
     let light = |s: &str| {
         let n: Vec<f64> = s.split_whitespace().filter_map(|w| w.parse().ok()).collect();
@@ -284,7 +285,7 @@ pub fn legible(f: &File, mk: Option<&Dict>, da: &[u8]) -> bool {
         }
     };
     let dark = light(&default_appearance(da).2).is_some_and(|v| v <= 0.5);
-    dark && colour(f, mk, b"BG", false).is_none_or(|c| light(&c).is_some_and(|v| v >= 0.75))
+    da.len() <= MAX_DA && dark && colour(f, mk, b"BG", false).is_none_or(|c| light(&c).is_some_and(|v| v >= 0.75))
 }
 
 /// The appearance of a field of that rectangle: a form with its font.
@@ -556,7 +557,7 @@ pub fn missing(f: &File, d: &Dict, r: [f64; 4], fonts: &mut Fonts) -> Result<Opt
         }
         _ => return Ok(None),
     };
-    let da = look(b"DA").and_then(|x| x.as_str().map(|s| s[..s.len().min(MAX_DA)].to_vec()));
+    let da = look(b"DA").and_then(|x| x.as_str().map(|s| s[..s.len().min(MAX_DA + 1)].to_vec()));
     let da = da.unwrap_or_else(|| fonts.da(f));
     make(f, d, r, &da, whole(b"Q"), fonts, &show, &|_, _| None).map(Some).ok_or(())
 }

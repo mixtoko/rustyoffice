@@ -72,7 +72,29 @@ pub fn kind() -> Kind {
     let Ok(exe) = std::env::current_exe().and_then(std::fs::canonicalize) else { return Kind::Unknown };
     let var = |k: &str| std::env::var_os(k).map(PathBuf::from);
     let system = if cfg!(windows) { System::Windows } else if cfg!(target_os = "macos") { System::Mac } else { System::Linux };
+    // The disk image, wherever it is mounted.
+    if system == System::Mac && read_only(&exe) {
+        return Kind::Unknown;
+    }
     of(system, &exe, &var, &registered, Path::new("/"))
+}
+/// Whether nothing can be written in the disk where it is.
+fn read_only(p: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let Ok(c) = std::ffi::CString::new(p.as_os_str().as_bytes()) else { return false };
+        // SAFETY: a text that ends in zero, and a structure of numbers that the system fills in.
+        unsafe {
+            let mut s: libc::statvfs = std::mem::zeroed();
+            libc::statvfs(c.as_ptr(), &mut s) == 0 && s.f_flag & libc::ST_RDONLY != 0
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = p;
+        false
+    }
 }
 /// The version that the .msi package says that it put, for the whole machine or for this person.
 fn registered(machine: bool) -> Option<String> {
@@ -201,6 +223,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_disk_that_can_be_written_is_not_the_image() {
+        let d = testdir::TempDir::new("disk");
+        assert!(!read_only(d.path()) && !read_only(&d.path().join("not there")));
+        // The system's own, where there is one.
+        #[cfg(target_os = "macos")]
+        assert!(read_only(Path::new("/System/Library")));
+    }
     #[test]
     fn packages_of_the_system() {
         use System::Linux;

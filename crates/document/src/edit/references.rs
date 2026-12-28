@@ -149,6 +149,19 @@ struct Pointed {
     /// The note whose reference is inside.
     note: Option<(bool, String)>,
 }
+impl Pointed {
+    fn is_empty(&self) -> bool {
+        self.note.is_none() && self.text.trim().is_empty()
+    }
+}
+/// Each element inside of one, and whether it is struck out.
+fn not_struck(e: &Elem, struck: bool, f: &mut impl FnMut(&Elem, bool)) {
+    for x in e.elems() {
+        let struck = struck || resolve::deletes(x);
+        f(x, struck);
+        not_struck(x, struck, f);
+    }
+}
 
 impl Editor {
     /// The paragraphs of the body as they are written, in a single walk.
@@ -316,12 +329,15 @@ impl Editor {
         let z = self.pointed(&HashSet::from([n.clone()])).remove(&n)?;
         Some(z.text.chars().take(MAX_TEXT).collect::<String>()).filter(|t| !t.trim().is_empty())
     }
-    /// The bookmarks asked for (in lower case), with their text and what they hold.
+    /// The bookmarks asked for (in lower case), with their text and what they hold: not what is struck out. Of
+    /// what has been moved with the changes tracked, what counts is where it is now.
     fn pointed(&self, wanted: &HashSet<String>) -> HashMap<String, Pointed> {
         let mut m: HashMap<String, Pointed> = HashMap::new();
         if wanted.is_empty() {
             return m;
         }
+        // Those that have another name until that is decided: the last place of each.
+        let mut moved: HashMap<String, (u32, String)> = HashMap::new();
         // Bookmarks open now: their identifier and name.
         let mut open: Vec<(String, String)> = vec![];
         for x in self.body_elems() {
@@ -334,10 +350,17 @@ impl Editor {
                 }
             }
             open.retain(|(_, n)| m.get(n).is_some_and(|z| z.paragraphs < MAX_SPAN));
-            x.walk(&mut |y| match y.local() {
+            not_struck(x, false, &mut |y, struck| match y.local() {
                 "bookmarkStart" => {
                     let n = y.attr("name").unwrap_or_default().to_lowercase();
-                    if wanted.contains(&n) && !m.contains_key(&n) {
+                    let other = anchors::moved_name(&n).filter(|k| wanted.contains(k.1));
+                    if (other.is_some() || wanted.contains(&n)) && !m.contains_key(&n) {
+                        if let Some((k, name)) = other {
+                            let last = moved.entry(name.to_string()).or_default();
+                            if k >= last.0 {
+                                *last = (k, n.clone());
+                            }
+                        }
                         m.insert(n.clone(), Pointed { p: x.id, ..Default::default() });
                         open.push((y.attr("id").unwrap_or_default(), n));
                     }
@@ -346,6 +369,7 @@ impl Editor {
                     let id = y.attr("id").unwrap_or_default();
                     open.retain(|o| o.0 != id);
                 }
+                _ if struck => {}
                 "footnoteReference" | "endnoteReference" => {
                     for (_, n) in &open {
                         if let Some(z) = m.get_mut(n).filter(|z| z.note.is_none()) {
@@ -368,6 +392,12 @@ impl Editor {
                 _ => {}
             });
         }
+        for (name, (_, other)) in moved {
+            let Some(there) = m.remove(&other).filter(|z| !z.is_empty()) else { continue };
+            if m.get(&name).is_none_or(Pointed::is_empty) {
+                m.insert(name, there);
+            }
+        }
         m
     }
     /// What a reference shows now, if it is one and points at something.
@@ -386,7 +416,7 @@ impl Editor {
             return None;
         }
         // One of ours with nothing left inside points at something that was deleted.
-        let Some(z) = known.get(&name.to_lowercase()).filter(|z| !name.starts_with("_Ref") || z.note.is_some() || !z.text.trim().is_empty()) else { return Some(None) };
+        let Some(z) = known.get(&name.to_lowercase()).filter(|z| !name.starts_with("_Ref") || !z.is_empty()) else { return Some(None) };
         let text = |s: &str| Some(s.chars().take(MAX_TEXT).collect::<String>()).filter(|s| !s.trim().is_empty());
         Some(match kind.as_str() {
             "PAGEREF" => page(z.p).map(|n| self.page_label(n)),

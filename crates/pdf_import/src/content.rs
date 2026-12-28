@@ -63,6 +63,14 @@ const MAX_REFUSED: usize = 64;
 const MAX_DRAWN: usize = 40_000;
 const PLAIN: &str = "gradients become plain colours";
 const CLIP: &str = "clipping is not exact";
+/// The same of a pattern whose cell is not drawn: there may be anything in it.
+pub const CELLS: &str = "patterns become plain colours";
+/// Something that other programs may draw, and is not drawn here.
+pub const LOST: &str = "part of the content is not drawn";
+/// Whether something of what a page asks for is missing, and not only drawn in a simpler way.
+pub fn loses(warning: &str) -> bool {
+    !matches!(warning, PLAIN | CLIP | crate::annots::LINKS)
+}
 
 pub type M = [f64; 6];
 pub const ID: M = [1., 0., 0., 1., 0., 0.];
@@ -453,12 +461,16 @@ impl<'a> Interp<'a> {
                 Tok::Obj(o) => {
                     if ops.len() < 64 {
                         ops.push(o);
+                    } else {
+                        self.warn(LOST);
                     }
                 }
                 t => {
                     if let Some(o) = l.object_from(t, 1) {
                         if ops.len() < 64 {
                             ops.push(o);
+                        } else {
+                            self.warn(LOST);
                         }
                     }
                 }
@@ -513,6 +525,9 @@ impl<'a> Interp<'a> {
             let t = Tile { data: f.decode_shared(o)?, m, bbox, step: (step(b"XStep", bbox[2] - bbox[0]), step(b"YStep", bbox[3] - bbox[1])), resources: d.get(b"Resources").and_then(|r| f.resources_of(s, r)).or(res.cloned()), color };
             Some((color.unwrap_or(GREY), Some(Pattern::Tile(Rc::new(t)))))
         });
+        if matches!(r, Some(None)) {
+            self.warn(LOST);
+        }
         let r = r.flatten().unwrap_or((GREY, None));
         if r.1.is_none() {
             self.warn(PLAIN);
@@ -523,6 +538,8 @@ impl<'a> Interp<'a> {
     fn add_point(&mut self, s: Seg) {
         if self.path.len() < MAX_SEGS {
             self.path.push(s);
+        } else {
+            self.warn("too many objects");
         }
     }
     fn t(&self, x: f64, y: f64) -> (f64, f64) {
@@ -563,6 +580,7 @@ impl<'a> Interp<'a> {
             Err(why) => {
                 if !matches!(why, Cut::Nothing) {
                     self.warn(CLIP);
+                    self.warn(LOST);
                 }
                 self.st.clip = Some([f64::MAX, f64::MAX, f64::MIN, f64::MIN]);
             }
@@ -637,6 +655,9 @@ impl<'a> Interp<'a> {
             Cut::Part(p) => p,
             Cut::Rough(p) => {
                 self.warn(CLIP);
+                if p.is_empty() {
+                    self.warn(LOST);
+                }
                 p
             }
             Cut::Nothing => return None,
@@ -657,7 +678,7 @@ impl<'a> Interp<'a> {
             Some(Pattern::Shade(s)) => self.shaded(segs, s, paint.alpha),
             Some(Pattern::Tile(t)) => {
                 if !self.tiled(&segs, &t, depth) {
-                    self.warn(PLAIN);
+                    self.warn(CELLS);
                     self.push(Item::Path(PathItem { segs, fill: Some(paint), shade: None, stroke: None }));
                 }
             }
@@ -753,6 +774,8 @@ impl<'a> Interp<'a> {
             b"q" => {
                 if self.stack.len() < MAX_SAVES {
                     self.stack.push(self.st.clone());
+                } else {
+                    self.warn("too many operators");
                 }
             }
             b"Q" => {
@@ -1113,7 +1136,10 @@ impl<'a> Interp<'a> {
                 break;
             }
             self.embed.borrow_mut().drawn += 1;
-            let Some(data) = self.f.decode_shared(&o) else { continue };
+            let Some(data) = self.f.decode_shared(&o) else {
+                self.warn(LOST);
+                continue;
+            };
             self.st = clean.clone();
             self.st.ctm = m;
             self.base = m;
@@ -1182,7 +1208,10 @@ impl<'a> Interp<'a> {
     }
 
     fn form(&mut self, xr: &Obj, s: &Rc<Stream>, res: Option<&Rc<Dict>>, depth: usize) {
-        let Some(data) = self.f.decode_shared(xr) else { return };
+        let Some(data) = self.f.decode_shared(xr) else {
+            self.warn(LOST);
+            return;
+        };
         let saved = (self.st.clone(), self.stack.len(), self.tm, self.tlm, self.base);
         let m: Vec<f64> = s.dict.get(b"Matrix").and_then(|a| a.as_array()).map(|a| a.iter().map(num).collect()).unwrap_or_default();
         if m.len() == 6 && m.iter().all(|v| v.is_finite()) {

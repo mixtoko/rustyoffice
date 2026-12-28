@@ -825,6 +825,8 @@ pub struct App {
     filter: Option<filter::Panel>,
     equation: Option<equation::EquationPanel>,
     merge: Option<Box<mail_merge::Panel>>,
+    /// Files of data that the person chose in this session, or accepted for a tab.
+    merge_accepted: Vec<(Option<u64>, PathBuf)>,
     comparing: compare::Comparing,
     solving: dialog::solving::Solving,
     apart: apart::Apart,
@@ -1179,7 +1181,7 @@ impl App {
             copied_look: None,
             filter: None,
             equation: None,
-            merge: None,
+            merge: None, merge_accepted: vec![],
             comparing: Default::default(),
             solving: Default::default(),
             apart: Default::default(),

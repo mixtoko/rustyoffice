@@ -87,6 +87,8 @@ mod page_layout;
 mod part_columns;
 mod page_setup;
 mod legends;
+mod hidden_marks;
+use hidden_marks::{drop_marks, Taken};
 pub use legends::{sequence_name, CaptionLook};
 pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
 mod split_cell;
@@ -1123,6 +1125,7 @@ fn delete_in(p: &mut Elem, f: &[Font], a: u32, b: u32) {
             }
         }
         marks.extend(all.into_iter().zip(seen).filter(|(_, s)| s.0 && !s.1).flat_map(|(c, _)| c.marks));
+        marks.extend(hidden_marks::found(p, f, (a, b), Taken::Between, true).into_iter().flat_map(|x| x.1));
         marks.extend(runs(f).filter(|(i, x)| x.id != 0 && !x.text && x.len > 0 && *i >= a && i + x.len <= b).flat_map(|(_, x)| homes.shown_field(x.id).to_vec()));
     }
     for (_, x) in runs(f).filter(|(i, x)| homes.alternates && x.id != 0 && a.max(*i) < b.min(i + x.len)) {
@@ -3273,6 +3276,7 @@ impl Editor {
         let (pa, ia, mut ea) = self.place(a.p)?;
         let mut empty = anchors::empty_anchors(&ea);
         if a.p == b.p {
+            drop_marks(&mut ea, &fa, (a.i, b.i), Taken::Only, true);
             delete_in(&mut ea, &fa, a.i, b.i);
             anchors::drop_emptied(&mut ea, &empty);
             self.set_paragraph(pa, ia, ea);
@@ -3280,7 +3284,9 @@ impl Editor {
         }
         let (pb, ib, mut eb) = self.place(b.p)?;
         if pa == pb {
+            drop_marks(&mut ea, &fa, (a.i, len(&fa)), Taken::First, true);
             delete_in(&mut ea, &fa, a.i, len(&fa));
+            drop_marks(&mut eb, &fb, (0, b.i), Taken::Last, true);
             delete_in(&mut eb, &fb, 0, b.i);
             let (allowed, vb) = (a.i == 0, b.i >= len(&fb));
             empty.extend(anchors::empty_anchors(&eb));
@@ -3302,6 +3308,7 @@ impl Editor {
             if d < h {
                 let (pp, i, mut e) = self.place(p)?;
                 let empty = anchors::empty_anchors(&e);
+                drop_marks(&mut e, &f, (d, h), Taken::of(p, (a, b)), true);
                 delete_in(&mut e, &f, d, h);
                 anchors::drop_emptied(&mut e, &empty);
                 self.set_paragraph(pp, i, e);
@@ -3876,6 +3883,7 @@ impl Editor {
         let ((pa, ia, mut ea), (pb, ib, mut eb)) = (self.place(a.p).ok()?, self.place(b.p).ok()?);
         let (fa, fb) = (self.fonts(a.p), self.fonts(b.p));
         if a.p == b.p {
+            drop_marks(&mut ea, &fa, (a.i, b.i), Taken::Only, false);
             delete_in(&mut ea, &fa, b.i, len(&fa));
             delete_in(&mut ea, &fa, 0, a.i);
             return Some(Clip(vec![ea], self.part_at(a.p), a.i > 0 || b.i < len(&fa)));
@@ -3883,7 +3891,9 @@ impl Editor {
         if pa != pb {
             return self.copy_cells(sel).or_else(|| self.copy_across(a, b));
         }
+        drop_marks(&mut ea, &fa, (a.i, len(&fa)), Taken::First, false);
         delete_in(&mut ea, &fa, 0, a.i);
+        drop_marks(&mut eb, &fb, (0, b.i), Taken::Last, false);
         delete_in(&mut eb, &fb, b.i, len(&fb));
         let middle = self.root(pa).find(pa)?.children[ia + 1..ib].iter().filter_map(|h| if let Child::E(e) = h { Some(e.clone()) } else { None });
         let mut v = vec![ea];

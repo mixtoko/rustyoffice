@@ -299,8 +299,17 @@ impl Editor {
     /// Marks a stretch of a single paragraph as deleted; what the author inserted is really removed.
     /// Returns how many bytes are no longer in the text and keeps `f` up to date.
     pub(super) fn strike_at(&mut self, p: &mut Elem, f: &mut Vec<Font>, a: u32, b: u32) -> u32 {
+        self.strike_part(p, f, a, b, Taken::Between)
+    }
+    /// The same, with the marks for the indexes that this part of a selection takes.
+    fn strike_part(&mut self, p: &mut Elem, f: &mut Vec<Font>, a: u32, b: u32, what: Taken) -> u32 {
         if a >= b {
             return 0;
+        }
+        let mut hidden = hidden_marks::found(p, f, (a, b), what, true);
+        if hidden.iter().any(|h| h.0) {
+            self.open_fields(p, Some(&hidden.iter().filter(|h| h.0).flat_map(|h| h.1.iter().copied()).collect()));
+            hidden = hidden_marks::found(p, f, (a, b), what, true);
         }
         isolate(&mut self.tree, p, f, a);
         isolate(&mut self.tree, p, f, b);
@@ -342,7 +351,7 @@ impl Editor {
                 *m.entry(id).or_insert(true) &= goes;
                 m
             });
-            let mut marks = HashSet::new();
+            let mut marks: HashSet<u32> = hidden.iter().flat_map(|h| h.1.iter().copied()).collect();
             for c in v.iter().filter(|c| !c.simple && c.begin.is_some() && c.end.is_some()) {
                 let mut left = c.inside.iter().filter_map(|id| goes.get(id)).peekable();
                 if left.peek().is_some() && left.all(|x| *x) {
@@ -747,7 +756,7 @@ impl Editor {
                 bare.insert(*p);
             }
             let empty = anchors::empty_anchors(&e);
-            let removed = self.strike_at(&mut e, &mut f, d, h);
+            let removed = self.strike_part(&mut e, &mut f, d, h, Taken::of(*p, (a, b)));
             if removed > 0 {
                 anchors::drop_emptied(&mut e, &empty);
             }

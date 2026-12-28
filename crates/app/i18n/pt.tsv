@@ -1285,6 +1285,10 @@ Documento combinado con {}: guárdalo donde quieras	Documento combinado com {}: 
 Hecho: «Combinado {}», {}	Concluído: “Combinado {}”, {}
 Hoja: {}	Folha: {}
 No se encuentra {}: elige dónde están los datos	Não foi possível encontrar {}: escolha onde estão os dados
+¿Leer los datos de este archivo?	Ler os dados deste ficheiro?
+Leer	Ler
+El documento dice que los datos para combinar están ahí.	O documento diz que os dados a combinar estão aí.
+{} no se lee por seguridad: elige dónde están los datos	{} não é lido por segurança: escolha onde estão os dados
 No se ha podido enlazar: {}	Não foi possível ligar: {}
 No se puede combinar: {}	Não é possível combinar: {}
 PDF de {} páginas guardado en {}	PDF de {} páginas guardado em {}
@@ -3424,6 +3428,8 @@ RustyOffice no sabe leer ese certificado	O RustyOffice não sabe ler esse certif
 RustyOffice no sabe firmar este documento	O RustyOffice não sabe assinar este documento
 Sin firmar: {}	Não assinado: {}
 Y {} firmas más	E mais {} assinaturas
+De las que no se muestran, 1 no es válida o no se sabe comprobar	Das que não são mostradas, 1 não é válida ou não pode ser verificada
+De las que no se muestran, {} no son válidas o no se saben comprobar	Das que não são mostradas, {} não são válidas ou não podem ser verificadas
 Ya se está firmando un documento	Já se está a assinar um documento
 alguien sin nombre	alguém sem nome
 caducado	expirado
@@ -3444,6 +3450,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	A palavra-passe não
 Para firmarlo tal como está: Firmar PDF existente…	Para o assinar tal como está: Assinar PDF existente…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	São as assinaturas do ficheiro PDF original: o que for alterado aqui é guardado como desenho, sem elas.
 Acciones o JavaScript que se ejecutan al abrirlo	Ações ou JavaScript executados ao abri-lo
+Páginas u otras partes que no se han leído aquí	Páginas ou outras partes que não foram lidas aqui
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Objetos ocultos, que outros programas mostrariam se o índice do ficheiro se danificasse
 Anotaciones que otros programas dibujan sobre las páginas	Anotações que outros programas desenham sobre as páginas
 Antes de firmar el PDF	Antes de assinar o PDF

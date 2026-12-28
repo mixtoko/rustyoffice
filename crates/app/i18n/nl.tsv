@@ -1257,6 +1257,10 @@ Documento combinado con {}: guárdalo donde quieras	Document samengevoegd met {}
 Hecho: «Combinado {}», {}	Klaar: “Samengevoegd {}”, {}
 Hoja: {}	Werkblad: {}
 No se encuentra {}: elige dónde están los datos	{} kan niet worden gevonden: kies waar de gegevens staan
+¿Leer los datos de este archivo?	De gegevens van dit bestand lezen?
+Leer	Lezen
+El documento dice que los datos para combinar están ahí.	Volgens het document staan daar de gegevens om samen te voegen.
+{} no se lee por seguridad: elige dónde están los datos	{} wordt om veiligheidsredenen niet gelezen: kies waar de gegevens staan
 No se ha podido enlazar: {}	Kon niet koppelen: {}
 No se puede combinar: {}	Kan niet samenvoegen: {}
 PDF de {} páginas guardado en {}	PDF van {} pagina's opgeslagen in {}
@@ -3362,6 +3366,8 @@ RustyOffice no sabe leer ese certificado	RustyOffice kan dat certificaat niet le
 RustyOffice no sabe firmar este documento	RustyOffice kan dit document niet ondertekenen
 Sin firmar: {}	Niet ondertekend: {}
 Y {} firmas más	En nog {} handtekeningen
+De las que no se muestran, 1 no es válida o no se sabe comprobar	Van de niet getoonde is er 1 ongeldig of niet te controleren
+De las que no se muestran, {} no son válidas o no se saben comprobar	Van de niet getoonde zijn er {} ongeldig of niet te controleren
 Ya se está firmando un documento	Er wordt al een document ondertekend
 alguien sin nombre	iemand zonder naam
 caducado	verlopen
@@ -3381,6 +3387,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	Het wachtwoord wordt
 Para firmarlo tal como está: Firmar PDF existente…	Om te ondertekenen zoals het is: Bestaande PDF ondertekenen…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Dit zijn de handtekeningen van het oorspronkelijke PDF-bestand: wat u hier wijzigt, wordt als tekening opgeslagen, zonder handtekeningen.
 Acciones o JavaScript que se ejecutan al abrirlo	Acties of JavaScript die bij het openen worden uitgevoerd
+Páginas u otras partes que no se han leído aquí	Pagina's of andere delen die hier niet zijn gelezen
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Verborgen objecten, die andere programma's zouden tonen als de index van het bestand beschadigd raakt
 Anotaciones que otros programas dibujan sobre las páginas	Aantekeningen die andere programma's over de pagina's tekenen
 Antes de firmar el PDF	Voordat u de PDF ondertekent
