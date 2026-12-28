@@ -9,6 +9,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The server for AI agents answers a message that is too long with the `id` of its request, so that who sent it knows which one failed.
 - RustyCalc: when saving a CSV to which sheets have been added, it is said which one is saved.
 - RustyWriter, RustyImpress and RustyDraw: *Linked Charts* is in the ribbon tab of a chart. In a narrow window it was only in a menu inside another.
+- RustyWriter: a search with the cursor in a header or a footer begins there, and not in the text of the page.
 
 ## [0.14.0-beta] - 2026-12-28
 
