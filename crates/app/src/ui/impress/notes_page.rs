@@ -68,7 +68,8 @@ impl SlidesView {
         for mut c in notes_edges(&look, self.current, f) {
             scale_cmd(&mut c, z, p.canvas[0] - px * z, p.canvas[1] - py * z);
             if let Command::Text { y, size, .. } = &mut c {
-                *y = y.clamp(p.canvas[1] + *size, p.canvas[1] + p.canvas[3] - *size / 2.);
+                let top = p.canvas[1] + *size;
+                *y = y.clamp(top, (p.canvas[1] + p.canvas[3] - *size / 2.).max(top));
             }
             o.push(c);
         }

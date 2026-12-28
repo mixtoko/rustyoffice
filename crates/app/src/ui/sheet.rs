@@ -556,7 +556,7 @@ impl App {
     pub(super) fn fill_target(&mut self, de: Range, x: f32, y: f32) -> Option<Range> {
         let v = self.sheet_view()?;
         let c = v.cells_area();
-        let (f, c) = match v.place(x.clamp(c[0], c[0] + c[2] - 2.), y.clamp(c[1], c[1] + c[3] - 2.))? {
+        let (f, c) = match v.place(x.clamp(c[0], c[0] + (c[2] - 2.).max(0.)), y.clamp(c[1], c[1] + (c[3] - 2.).max(0.)))? {
             (Some(f), Some(c)) => (f, c),
             _ => return None,
         };
