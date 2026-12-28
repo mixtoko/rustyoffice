@@ -720,3 +720,21 @@ fn a_whole_column_with_an_error_first_is_saved() {
         }
     });
 }
+
+#[test]
+fn an_error_that_takes_other_cells_does_not_stop_saving() {
+    en(|| {
+        // The second one reads the first, that has no room, and calls what does not exist.
+        let mut t = T::new(&[("A1", "=SEQUENCE(3)"), ("A2", "x"), ("C1", "=A1:A3+nobody(1)"), ("C5", "mine"), ("E1", "7")]);
+        assert_eq!(t.see("A1"), "#SPILL!");
+        let r = t.saved();
+        assert_eq!(r.see("A2"), "x");
+        assert_eq!(r.see("C5:E5"), "mine||");
+        assert_eq!(r.see("E1"), "7");
+        assert_eq!(r.l.sheets[0].formula(0, 2).as_deref(), t.l.sheets[0].formula(0, 2).as_deref());
+        // What somebody wrote is looked at as always.
+        let b = t.e.bytes(&t.l).unwrap();
+        t.put("C5", "other");
+        assert!(crate::edit::Editor::verify(&std::sync::Arc::new(b), &t.l, |_| ()).is_err());
+    });
+}
