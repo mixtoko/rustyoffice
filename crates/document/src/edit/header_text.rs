@@ -336,6 +336,10 @@ impl Editor {
         let v: Vec<HeaderText> = self.section_starts().iter().map(|p| self.header_text_of(*p, footer, pages)).collect();
         (v.len() > 1).then(|| v.windows(2).all(|w| w[0] == w[1]))
     }
+    /// Whether some section has in it, for the usual pages, what `HeaderText` cannot hold.
+    pub fn header_has_more(&self, footer: bool) -> bool {
+        self.section_starts().iter().any(|p| self.header_text_of(*p, footer, Pages::Usual).more)
+    }
     /// Like `set_header_text`, in every section: one takes it from the one before unless its
     /// lines are of another width.
     pub fn set_header_everywhere(&mut self, sel: Selection, footer: bool, h: &HeaderText) -> R<Selection> {

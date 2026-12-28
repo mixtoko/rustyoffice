@@ -47,6 +47,29 @@ fn number(args: &Json, k: &str, default: usize) -> usize {
     args.get(k).int().map_or(default, |n| n.max(0) as usize)
 }
 
+/// What a page or a Markdown would lose if it were changed where it is: it is written again whole. `None` if all
+/// of it comes back.
+pub fn rewriting(p: &Path) -> Option<Vec<String>> {
+    use document::plain::{from_document, to_docx, Format};
+    let f = crate::formats::plain(p).filter(|f| matches!(f, Format::Html | Format::Markdown))?;
+    let b = std::fs::read(p).ok()?;
+    let again = || -> Option<(Vec<u8>, Vec<String>)> {
+        let (x, mut lost) = to_docx(&b, f).ok()?;
+        let d = document::Document::from_package(&mut ooxml::Package::from_bytes(x).ok()?).ok()?;
+        let (new, more) = from_document(&d, f, Some(&b).filter(|_| f == Format::Html).map(|b| &b[..]), "");
+        lost.extend(more);
+        Some((new, lost))
+    };
+    let (new, lost) = again().unwrap_or_default();
+    // The marks may be others for the same thing; the letters and the numbers, no.
+    let words = |b: &[u8]| document::plain::decode(b).chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    let mut v: Vec<String> = lost.iter().map(|m| crate::lang::message(m).into_owned()).collect();
+    if v.is_empty() && words(&b) != words(&new) {
+        v.push(if f == Format::Html { "its own styles, classes, scripts and comments" } else { "marks that this program writes in another way or leaves out, such as references to links or cells without a column" }.into());
+    }
+    (!v.is_empty()).then_some(v)
+}
+
 impl Doc {
     pub fn open(p: &Path) -> Result<Doc, String> {
         let e = |e: ooxml::Error| e.to_string();

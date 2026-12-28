@@ -134,22 +134,32 @@ fn most() -> u64 {
     }
     super::worker::MEMORY
 }
+/// Where what it takes has to be looked at, because the system does not limit it.
+const WATCHED: bool = cfg!(any(target_os = "macos", all(target_os = "linux", debug_assertions)));
+/// Times in a row that it may not be known what it takes: it has just begun or it is just ending.
+const BLIND: u32 = 40;
 /// How often it is looked at.
 const LOOK: Duration = Duration::from_millis(50);
 /// Waits for the answer, and meanwhile looks at what the process takes.
 fn answer(pid: u32, time: Duration, rx: &Receiver<Said>) -> Result<Vec<u8>, Fail> {
     let end = std::time::Instant::now() + time;
     let most = most();
+    let mut blind = 0;
     loop {
         let left = end.saturating_duration_since(std::time::Instant::now());
-        let watched = taken(pid);
-        if watched.is_some_and(|n| n > most) {
+        match taken(pid) {
+            Some(n) if n > most => return Err(Fail::Broken),
+            Some(_) => blind = 0,
+            None => blind += 1,
+        }
+        // Without knowing it there is no limit, so it does not go on.
+        if WATCHED && blind > BLIND {
             return Err(Fail::Broken);
         }
-        return match rx.recv_timeout(if watched.is_some() { left.min(LOOK) } else { left }) {
+        return match rx.recv_timeout(if WATCHED { left.min(LOOK) } else { left }) {
             Ok(Said::All(b)) => Ok(b),
             Ok(Said::Stop) | Err(RecvTimeoutError::Disconnected) => Err(Fail::Stopped),
-            Err(RecvTimeoutError::Timeout) if left > LOOK && watched.is_some() => continue,
+            Err(RecvTimeoutError::Timeout) if left > LOOK && WATCHED => continue,
             Err(RecvTimeoutError::Timeout) => Err(Fail::Slow),
         };
     }
@@ -186,4 +196,13 @@ pub fn run(ask: &Json, private: &Path, time: Duration, (stop, rx): (&Stop, &Rece
         Some(e) => Err(Fail::Document(e.to_string())),
         None => Ok(v.get("done").clone()),
     }
+}
+
+#[cfg(all(test, any(target_os = "macos", all(target_os = "linux", debug_assertions))))]
+#[test]
+fn what_cannot_be_watched_does_not_go_on() {
+    let (stop, rx) = channel_of();
+    // Of no process.
+    assert_eq!(answer(i32::MAX as u32, Duration::from_secs(60), &rx), Err(Fail::Broken));
+    drop(stop);
 }

@@ -50,10 +50,18 @@ pub(crate) struct Open {
 /// A shape: its id, its text and the cells (row, column, text) if it is a table.
 pub(crate) type Shape = (u32, Option<u32>, Vec<(usize, usize, u32)>);
 
+/// If it is not known whether it is signed, it could be, and saving would take the signatures away.
+fn known(app: &App) -> Result<(), String> {
+    if app.signatures_pending() {
+        return Err("It has taken too long to know whether the document is signed. Nothing has been changed. Try again.".into());
+    }
+    Ok(())
+}
 impl Open {
     pub fn new(file: &Path, pictures: Vec<(String, PathBuf)>) -> Result<Open, String> {
         let (mut app, rx) = crate::opened(file)?;
         crate::wait_signatures(&mut app, &rx);
+        known(&app)?;
         let mut o = Open { app, pictures, _events: rx };
         o.ready()?;
         Ok(o)
@@ -200,4 +208,14 @@ impl Open {
             _ => Ok(lost),
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn signatures_that_are_not_known_stop_it() {
+    let mut o = Open::blank("text").unwrap();
+    assert_eq!(known(&o.app), Ok(()));
+    let id = o.app.tabs[0].id;
+    o.app.signing.expect(id);
+    assert!(known(&o.app).unwrap_err().contains("signed"));
 }

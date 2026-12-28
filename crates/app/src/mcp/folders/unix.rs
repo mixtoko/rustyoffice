@@ -117,8 +117,21 @@ fn put(dir: &OwnedFd, from: &CStr, to: &CStr, f: &File) -> Result<(), No> {
     let r = -1;
     if r == 0 { Ok(()) } else { fails() }
 }
+// A disk like those of the memories and of some networks: it neither swaps names nor gives a file two of them.
+#[cfg(test)]
+thread_local!(pub static SIMPLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+/// Gives a file the name of another one, which is not there any more. The name is always of one of the two.
+fn move_over(dir: &OwnedFd, from: &CStr, to: &CStr) -> Result<(), No> {
+    let d = dir.as_raw_fd();
+    // SAFETY: a folder that is open and names that end in zero.
+    if unsafe { libc::renameat(d, from.as_ptr(), d, to.as_ptr()) } == 0 { Ok(()) } else { fails() }
+}
 /// Changes two files over, at once.
 fn swap(dir: &OwnedFd, a: &CStr, b: &CStr) -> bool {
+    #[cfg(test)]
+    if SIMPLE.get() {
+        return false;
+    }
     let d = dir.as_raw_fd();
     // SAFETY: a folder that is open and names that end in zero.
     #[cfg(target_os = "linux")]
@@ -263,7 +276,8 @@ impl Root {
     }
     /// Puts `b` in the place of a file, whole or not at all, if what it has is still what `same` says. The one
     /// that was there comes out of its place whole, and is looked at again: if somebody has written in it
-    /// meanwhile it goes back. The names of the file, and the one of the backup.
+    /// meanwhile it goes back. At no moment is the place empty. The copy of what there was is made before. The
+    /// names of the file, and the one of the backup.
     pub fn replace(&self, at: &Path, names: &[String], good: fn(&str) -> bool, same: &dyn Fn(&[u8]) -> bool, b: &[u8], backup: bool) -> Result<(Vec<String>, Option<String>), No> {
         let e = self.walk(at, names, false)?;
         let (dir, called) = (e.dir(), e.last.as_deref().ok_or(No::Kind)?);
@@ -285,74 +299,59 @@ impl Root {
         if !same(&old) {
             return Err(No::Changed);
         }
-        drop(old);
-        let bak = if backup { Some(ooxml::fits(called, ".bak")) } else { None };
-        if let Some(n) = &bak {
-            if look_at(dir, &*c(n)?).is_ok_and(|s| kind(&s) == libc::S_IFDIR) {
-                return Err(No::System("there is a folder where the backup copy goes".into()));
-            }
-        }
-        let tmp = passing()?;
-        let mut f = File::from(open_at(dir, &tmp, libc::O_RDWR | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC)?);
-        let mut ready = || -> Result<(), No> {
+        // The same file, as it was read. Its links may be more or less.
+        let still = |n: &CStr| look_at(dir, n).is_ok_and(|s| (s.st_dev as u64, s.st_ino as u64, s.st_size as u64, s.st_mtime as i64, s.st_mtime_nsec as i64) == (before.dev(), before.ino(), before.len(), before.mtime(), before.mtime_nsec()));
+        // A whole file with another name, with all that the one there was has.
+        let beside = |b: &[u8]| -> Result<(CString, File), No> {
+            let tmp = passing()?;
+            let mut f = File::from(open_at(dir, &tmp, libc::O_RDWR | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC)?);
             // Nobody else while it has no permissions of its own.
-            f.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
-            fill(&mut f, b)?;
+            let done = f.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600)).map_err(No::from).and_then(|()| fill(&mut f, b));
+            if let Err(e) = done {
+                take_away(dir, &tmp, &f);
+                return Err(e);
+            }
             ooxml::keep(Path::new(&format!("/proc/self/fd/{}", was.as_raw_fd())), &before, &f);
-            // The same file, as it was read. Its links may be more or less.
-            let same = |s: &libc::stat| (s.st_dev as u64, s.st_ino as u64, s.st_size as u64, s.st_mtime as i64, s.st_mtime_nsec as i64) == (before.dev(), before.ino(), before.len(), before.mtime(), before.mtime_nsec());
-            if !look_at(dir, &name).is_ok_and(|s| same(&s)) {
+            ooxml::keep_origin(&was, &f);
+            Ok((tmp, f))
+        };
+        let (tmp, f) = beside(b)?;
+        let bak = backup.then(|| ooxml::fits(called, ".bak"));
+        let copied = || -> Result<(), No> {
+            let Some(n) = &bak else { return Ok(()) };
+            let (copy, g) = beside(&old)?;
+            // Without the copy nothing is changed. If there is a folder with its name, it fails.
+            move_over(dir, &copy, &*c(n)?).inspect_err(|_| take_away(dir, &copy, &g))
+        };
+        let ready = || -> Result<(), No> {
+            if !still(&name) {
+                return Err(No::Changed);
+            }
+            copied()?;
+            if !still(&name) {
                 return Err(No::Changed);
             }
             if swap(dir, &tmp, &name) {
-                if look_at(dir, &tmp).is_ok_and(|s| same(&s)) {
+                if still(&tmp) {
                     return Ok(());
                 }
                 // What came out goes back, and the new one comes to where it is taken away.
-                swap(dir, &tmp, &name);
+                if !swap(dir, &tmp, &name) {
+                    return Err(No::System(format!("somebody else changed it at the same time, and what they wrote could not go back to its place: it is beside it, called {}", tmp.to_string_lossy())));
+                }
                 return Err(No::Changed);
             }
-            // There are disks that cannot do it at once. What there was gets another name first.
-            let aside = passing()?;
-            let d = dir.as_raw_fd();
-            // SAFETY: a folder that is open and names that end in zero.
-            unsafe {
-                if libc::renameat(d, name.as_ptr(), d, aside.as_ptr()) != 0 {
-                    return fails();
-                }
-                let r = if look_at(dir, &aside).is_ok_and(|s| same(&s)) { put(dir, &tmp, &name, &f) } else { Err(No::Changed) };
-                if r.is_err() {
-                    // Not over something that somebody has put there: then it stays with the other name.
-                    let _ = put(dir, &aside, &name, &was);
-                    return r;
-                }
-                // As if they had been swapped.
-                if libc::renameat(d, aside.as_ptr(), d, tmp.as_ptr()) != 0 {
-                    return fails();
-                }
-            }
-            Ok(())
+            // There are disks that cannot do it. There the new one takes the place at once, and what is written in the
+            // old one after the last look is lost: it is an instant.
+            move_over(dir, &tmp, &name)
         };
         if let Err(e) = ready() {
+            // Only if it is the new one: what is of others is not touched.
             take_away(dir, &tmp, &f);
             return Err(e);
         }
-        // Now the one that was there is the one with the other name.
-        match &bak {
-            Some(n) => {
-                let to = c(n)?;
-                // SAFETY: a folder that is open and names that end in zero.
-                if unsafe { libc::renameat(dir.as_raw_fd(), tmp.as_ptr(), dir.as_raw_fd(), to.as_ptr()) } != 0 {
-                    let e = fails();
-                    // Without the copy that the user wants, nothing is changed.
-                    if swap(dir, &tmp, &name) {
-                        take_away(dir, &tmp, &f);
-                    }
-                    return e;
-                }
-            }
-            None => take_away(dir, &tmp, &was),
-        }
+        // If they were swapped, that is the name of the one there was.
+        take_away(dir, &tmp, &was);
         // SAFETY: a folder that is open. So that the names are also there after a power cut.
         unsafe { libc::fsync(dir.as_raw_fd()) };
         Ok((e.whole(), bak))

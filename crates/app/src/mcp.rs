@@ -115,8 +115,11 @@ pub struct Server {
     flights: Mutex<HashMap<String, Flight>>,
     busy: Mutex<usize>,
     free: Condvar,
-    /// The revision with which each document was left here, to know if there is something of others to keep.
+    /// The revision with which each document was left here, by its path, to know if there is something of others to
+    /// keep.
     ours: Mutex<HashMap<String, String>>,
+    /// Only one looks at a file and puts another in its place at a time.
+    placing: Mutex<()>,
     /// Files that are being put in their place: they are not left halfway.
     writing: AtomicUsize,
     /// The documents are opened in this process: for the fuzzer, which cannot start itself as the program.
@@ -302,7 +305,18 @@ impl Server {
         let words = |s: String| object! {"type": "text", "text": s};
         let r = r.and_then(|g| {
             let s = g.said.text();
-            if s.len() > LONGEST_ANSWER { Err("The answer is too long. Ask for a smaller part.".into()) } else { Ok((g, s)) }
+            if s.len() <= LONGEST_ANSWER {
+                return Ok((g, s));
+            }
+            if g.said.get("written").is_null() {
+                return Err("The answer is too long. Ask for a smaller part.".into());
+            }
+            // What is done is done, and it has to be known.
+            let Json::Object(mut v) = g.said else { return Err("The answer is too long.".into()) };
+            v.retain(|x| ["written", "revision", "bytes", "backup"].contains(&&*x.0));
+            v.push(("more".into(), "It is done, but what there was to say of it is too long. Read the document again.".into()));
+            let said = Json::Object(v);
+            Ok((Given { said: said.clone(), picture: None }, said.text()))
         });
         let v = match r {
             Err(e) => object! {"content": vec![words(e)], "isError": true},
@@ -398,6 +412,7 @@ fn picture(n: &str) -> bool {
 fn locale() -> &'static str {
     crate::regional::decide(&crate::settings::current()).conventions().code
 }
+const HELD: &str = "The document is open in another program, and what is changed in both would be lost in one. Nothing has been changed. Ask the user to close it there, or give output to leave the result in a new file.";
 const NO_ROOM: &str = "There is no room for a temporary copy of the document.";
 const CHANGED: &str = "The document is not the one that was read: somebody has changed it since then, or the revision is of another one. Nothing has been changed. Read it again and use the new revision.";
 /// Pictures in a call, and what all of them take.
@@ -436,9 +451,10 @@ impl Server {
             }
             // Who has it is a name of a person, and it is not needed.
             if crate::file_lock::holder(Path::new(&d.path)).is_some() {
-                return Err(said("The document is open in another program, and what is changed in both would be lost in one. Ask the user to close it there, or give output to leave the result in a new file."));
+                return Err(said(HELD));
             }
         }
+        let place = here.map(|d| d.path.clone());
         let private = Private::new().map_err(|_| said(NO_ROOM))?;
         let at = private.path();
         ["in", "out", "pictures"].iter().try_for_each(|n| std::fs::create_dir(at.join(n))).map_err(|_| said(NO_ROOM))?;
@@ -487,10 +503,16 @@ impl Server {
             Some(o) => (self.folders.create(o, own, &new).map_err(no("output"))?, None),
             None => {
                 let path = source.unwrap_or_default();
-                // What there was before the first change is kept, and not what an agent has done.
-                let known = held(&self.ours).values().any(|r| Some(r) == revision.as_ref());
+                let _placing = held(&self.placing);
+                // Somebody may have opened it since this began.
+                if place.as_deref().is_none_or(|p| crate::file_lock::holder(Path::new(p)).is_some()) {
+                    return Err(said(HELD));
+                }
+                // What there was before the first change is always kept, whatever the user prefers for what is saved by
+                // hand, and not what an agent has done.
+                let known = place.as_ref().is_some_and(|p| held(&self.ours).get(p) == revision.as_ref());
                 let same = |b: &[u8]| Some(encryption::fingerprint(b)) == revision;
-                self.folders.replace(path, own, &same, &new, crate::settings::backup() && !known).map_err(no("document"))?
+                self.folders.replace(path, own, &same, &new, !known).map_err(no("document"))?
             }
         };
         held(&self.ours).insert(path.clone(), now.clone());

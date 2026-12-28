@@ -783,6 +783,8 @@ pub fn new_number() -> u64 {
 
 mod save;
 pub use save::{fits, keep, save_atomic};
+#[cfg(unix)]
+pub use save::keep_origin;
 
 fn normal(n: &str) -> String {
     n.trim_start_matches('/').replace('\\', "/").to_ascii_lowercase()

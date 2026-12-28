@@ -107,7 +107,11 @@ impl Editor {
         self.unrecorded |= self.doc.track_changes;
     }
     pub(super) fn is_own(&self, e: &Elem) -> bool {
-        e.attr("author").as_deref() == Some(self.author.as_str())
+        e.attr("author").as_deref() == Some(self.author.as_str()) && (self.own_from == 0 || e.attr("id").and_then(|v| v.parse::<u64>().ok()).is_some_and(|n| n >= self.own_from))
+    }
+    /// From now on only what is changed from now on is of the author, and not what was already there with the same name.
+    pub fn own_from_now(&mut self) {
+        self.own_from = self.annotation_id().parse().unwrap_or(u64::MAX);
     }
 
     /// Types outside other people's changes; if `tracks`, as inserted by the author.

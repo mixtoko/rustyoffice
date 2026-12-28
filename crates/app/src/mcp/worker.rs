@@ -146,16 +146,21 @@ pub(super) fn done(ask: &Json, dir: &Path) -> Result<Json, String> {
         return edited(ask, tool, &file, dir).map_err(told);
     }
     let mut d = Doc::open(&file).map_err(told)?;
+    let losses = if ["inspect", "read_text"].contains(&tool) { look::rewriting(&file) } else { None };
     // It has been read as the user does. It is told in the same way to all.
     regional::set_global(Regional::EnUs);
-    match tool {
+    let mut said = match tool {
         "inspect" => Ok(d.inspect()),
         "read_text" => d.text(args),
         "read_cells" => d.cells(args),
         "read_slides" => d.slides(args),
         "search" => d.search(args),
         _ => Err("nothing was asked".into()),
+    };
+    if let (Ok(Json::Object(v)), Some(l)) = (&mut said, losses) {
+        v.push(("lost_if_changed_here".into(), l.into_iter().map(Json::from).collect::<Vec<_>>().into()));
     }
+    said
 }
 /// A name of a file, and only a name.
 fn named<'a>(ask: &'a Json, k: &str) -> Option<&'a str> {
@@ -187,6 +192,11 @@ fn edited(ask: &Json, tool: &str, file: &Path, dir: &Path) -> Result<Json, Strin
     if named(ask, "output") == named(ask, "name") && crate::formats::read_only(file) {
         return Err("A document of this kind is not changed where it is. Give output, with the name of a new DOCX, XLSX or PPTX.".into());
     }
+    if named(ask, "output") == named(ask, "name") && ask.get("arguments").get("accept_losses").bool() != Some(true) {
+        if let Some(v) = look::rewriting(file) {
+            return Err(format!("This page or Markdown is written again whole when it is changed, and it has things that would be lost or changed: {}. Give output, with the name of a new file or of a DOCX, or tell the user what would be lost and, if it is accepted, call again with accept_losses true. Nothing has been changed.", v.join("; ")));
+        }
+    }
     let pictures = ask.get("pictures").list().unwrap_or_default().iter().filter_map(|p| Some((p.get("path").str()?.to_string(), dir.join("pictures").join(named(p, "name")?)))).collect();
     let mut o = Open::new(file, pictures)?;
     if o.is_signed() && named(ask, "output") == named(ask, "name") {
@@ -208,14 +218,40 @@ fn made(ask: &Json, kind: &str, dir: &Path) -> Result<Json, String> {
         }
         _ => Open::blank(kind)?,
     };
-    in_english(|| super::edit::begin(&mut o, text.unwrap_or_default()))?;
+    let out = PathBuf::from(named(ask, "output").ok_or("no output")?);
+    in_english(|| super::edit::begin(&mut o, text.unwrap_or_default(), &out))?;
     saved(&mut o, ask, dir, object! {})
 }
 /// An error of the program, for a model.
+/// The errors of the system for lack of room, by their number: a Mac does not always give the signal of a file that
+/// is larger than it may be.
+fn no_room(e: &str) -> Option<&'static str> {
+    const ROOM: &str = "There is no room on the disk for the result.";
+    let n: i32 = e.rsplit_once("(os error ")?.1.split(')').next()?.parse().ok()?;
+    #[cfg(unix)]
+    match n {
+        libc::EFBIG => Some(TOO_LARGE),
+        libc::ENOSPC | libc::EDQUOT => Some(ROOM),
+        _ => None,
+    }
+    // ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL and ERROR_DISK_QUOTA_EXCEEDED.
+    #[cfg(not(unix))]
+    [39, 112, 1295].contains(&n).then_some(ROOM)
+}
+#[cfg(all(test, unix))]
+#[test]
+fn lack_of_room_is_said() {
+    let of = |n| told(std::io::Error::from_raw_os_error(n).to_string());
+    assert_eq!(of(libc::EFBIG), TOO_LARGE);
+    assert!([libc::ENOSPC, libc::EDQUOT].iter().all(|n| of(*n).contains("no room")) && !of(libc::EACCES).contains("room"));
+}
 fn told(e: String) -> String {
     #[cfg(unix)]
     if TOO_MUCH.load(std::sync::atomic::Ordering::SeqCst) {
         return TOO_LARGE.into();
+    }
+    if let Some(t) = no_room(&e) {
+        return t.into();
     }
     match crate::encrypted::prompt(&e) {
         Some((_, false)) => return LOCKED.into(),

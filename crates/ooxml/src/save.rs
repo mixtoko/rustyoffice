@@ -147,6 +147,38 @@ pub fn keep(target: &Path, was: &Metadata, f: &File) {
     attributes(target, f);
     let _ = target;
 }
+/// Gives `to`, which is going to be in the place of `from`, the mark of having been downloaded and the other
+/// tags and access lists that a Mac keeps. Without the mark, a document that somebody sent would be opened as
+/// one of the user. On Linux `keep` already does it.
+#[cfg(unix)]
+pub fn keep_origin(from: &File, to: &File) {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::fd::AsRawFd;
+        extern "C" {
+            fn fcopyfile(from: i32, to: i32, state: *mut std::ffi::c_void, flags: u32) -> i32;
+        }
+        const ACCESS_LISTS: u32 = 1;
+        const MOST: usize = 1 << 20;
+        let (from, to) = (from.as_raw_fd(), to.as_raw_fd());
+        // SAFETY: two files that are open, and no state.
+        unsafe { fcopyfile(from, to, std::ptr::null_mut(), ACCESS_LISTS) };
+        let mut names = vec![0u8; 64 << 10];
+        // SAFETY: it writes at most what it is told that there is room for.
+        let n = unsafe { libc::flistxattr(from, names.as_mut_ptr().cast(), names.len(), 0) };
+        let mut value = vec![0u8; MOST];
+        for name in names[..n.max(0) as usize].split_inclusive(|b| *b == 0).filter(|n| n.ends_with(b"\0")) {
+            // SAFETY: the name ends in zero, and it reads and writes within `value`.
+            unsafe {
+                let n = libc::fgetxattr(from, name.as_ptr().cast(), value.as_mut_ptr().cast(), value.len(), 0, 0);
+                if n >= 0 {
+                    libc::fsetxattr(to, name.as_ptr().cast(), value.as_ptr().cast(), n as usize, 0, 0);
+                }
+            }
+        }
+    }
+    let _ = (from, to);
+}
 #[cfg(target_os = "linux")]
 fn attributes(target: &Path, f: &File) {
     use std::os::{fd::AsRawFd, unix::ffi::OsStrExt};

@@ -97,6 +97,7 @@ fn cell_text(x: &Json) -> String {
 pub fn begin(e: &mut Editor, tracked: bool, author: &str) -> bool {
     let was = e.doc.track_changes;
     e.author = author.into();
+    e.own_from_now();
     // One that is protected so that all is noted down goes on so.
     e.doc.track_changes = tracked || e.tracking_is_fixed();
     e.unrecorded = false;
@@ -285,6 +286,9 @@ pub fn one(o: &mut Open, name: &str, a: &Json) -> R<Json> {
             if name == "reply_comment" { e.reply(s, n, text)? } else { e.resolve_comment(s, n, true)? };
         }
         "set_header" | "set_footer" => {
+            if a.get("overwrite").bool() != Some(true) && e.header_has_more(name == "set_footer") {
+                return Err("What is there now has pictures, tables or fields that would be lost. If the user agrees, give overwrite true.".into());
+            }
             let zone = |k: &str| a.get(k).str().unwrap_or_default().replace("{pages}", &PAGES.to_string()).replace("{page}", &PAGE.to_string());
             let h = HeaderText { zones: ["left", "center", "right"].map(zone), more: false };
             let s = point(e.start());

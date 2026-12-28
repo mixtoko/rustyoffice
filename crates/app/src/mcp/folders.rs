@@ -50,6 +50,8 @@ impl From<std::io::Error> for No {
         match e.kind() {
             std::io::ErrorKind::NotFound => No::Missing,
             std::io::ErrorKind::AlreadyExists => No::Exists,
+            std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => No::System("there is no room on the disk".into()),
+            std::io::ErrorKind::FileTooLarge => No::System("the disk does not take files that large".into()),
             // Without the path that some have.
             k => No::System(k.to_string()),
         }

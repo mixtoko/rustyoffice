@@ -15,6 +15,11 @@ extern "system" {
     fn GetFinalPathNameByHandleW(file: *mut std::ffi::c_void, path: *mut u16, long: u32, flags: u32) -> u32;
     fn MoveFileExW(from: *const u16, to: *const u16, flags: u32) -> i32;
 }
+#[link(name = "advapi32")]
+extern "system" {
+    fn GetFileSecurityW(file: *const u16, what: u32, to: *mut std::ffi::c_void, long: u32, needed: *mut u32) -> i32;
+    fn SetFileSecurityW(file: *const u16, what: u32, from: *const std::ffi::c_void) -> i32;
+}
 /// Needed to open a folder.
 const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
 /// Others may read and write in it, and not delete or rename it.
@@ -49,6 +54,22 @@ fn hidden(m: &Metadata) -> bool {
     const HIDDEN: u32 = 2;
     const SYSTEM: u32 = 4;
     m.file_attributes() & (HIDDEN | SYSTEM) != 0
+}
+/// Gives a file the access list of another. If the system does not let, it has the one of the folder.
+fn same_access(from: &Path, to: &Path) {
+    const LIST: u32 = 4;
+    let w = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
+    let (from, to) = (w(from), w(to));
+    // As numbers, for it has to begin where one could.
+    let mut b = vec![0u64; 8 << 10];
+    let mut n = 0;
+    // SAFETY: both names end in zero, and it writes at most the length that it is given. The second one is only
+    // called with what the first one has written.
+    unsafe {
+        if GetFileSecurityW(from.as_ptr(), LIST, b.as_mut_ptr().cast(), (b.len() * 8) as u32, &mut n) != 0 {
+            SetFileSecurityW(to.as_ptr(), LIST, b.as_ptr().cast());
+        }
+    }
 }
 /// Changes the name of a file for another that nobody has.
 fn put(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -165,10 +186,24 @@ impl Root {
         if !same(&old) {
             return Err(No::Changed);
         }
+        // Where it came from: without it, a document that somebody sent would be opened as one of the user, with its
+        // macros. It has a limit, for it is a few lines.
+        let mut origin = vec![];
+        let zone = |p: &Path| PathBuf::from([p.as_os_str(), std::ffi::OsStr::new(":Zone.Identifier")].into_iter().collect::<OsString>());
+        // There are disks without this.
+        if let Ok(f) = File::open(zone(&at)) {
+            f.take(64 << 10).read_to_end(&mut origin)?;
+        }
         let new = || dir.join(format!(".rustyoffice-{}.tmp", crate::platform::new_token()));
         let written = |to: &Path, b: &[u8]| -> std::io::Result<()> {
             let mut f = OpenOptions::new().write(true).create_new(true).open(to)?;
-            f.write_all(b).and_then(|()| f.sync_all())
+            f.write_all(b).and_then(|()| f.sync_all())?;
+            drop(f);
+            if !origin.is_empty() {
+                std::fs::write(zone(to), &origin)?;
+            }
+            same_access(&at, to);
+            Ok(())
         };
         let (tmp, copy) = (new(), new());
         let kept = backup.then(|| ooxml::fits(&name, ".bak"));

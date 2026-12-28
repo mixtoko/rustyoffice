@@ -6,13 +6,15 @@ use spreadsheet::filter::{Comparison, Condition, Criterion};
 use spreadsheet::styles::{HAlign, VAlign};
 use spreadsheet::tables::{Function, Total};
 use spreadsheet::sheet_extras::Clear;
-use spreadsheet::{Content, Kind, Range, Restyle, TableSettings as Settings, Workbook, MAX_COLS, MAX_ROWS};
+use spreadsheet::{outward, Content, Kind, Range, Restyle, TableSettings as Settings, Workbook, MAX_COLS, MAX_ROWS};
 
 pub const OTHERS: &str = "Formulas that read other workbooks are not written: those are not opened here. Read them and write the values.";
+pub const COPIED: &str = "There would be more formulas that reach outside the document (WEBSERVICE, DDE and the like), and those are not written.";
 /// Cells written in a call.
 const MOST: usize = 100_000;
-/// Results and errors that are said.
+/// Results and errors that are said, and letters of each.
 const TOLD: usize = 200;
+const LETTERS: usize = 200;
 /// Cells whose format is changed at once, when it is not whole columns.
 const STYLED: u64 = 2_000_000;
 
@@ -51,30 +53,46 @@ fn values(at: (u32, u32), rows: &[&[Json]]) -> R<Vec<(u32, u32, String)>> {
     if at.0 as u64 + rows.len() as u64 > MAX_ROWS as u64 || at.1 as u64 + wide as u64 > MAX_COLS as u64 {
         return Err("They do not fit in the sheet from that cell.".into());
     }
-    let v: Vec<(u32, u32, String)> = rows.iter().zip(at.0..).flat_map(|(r, f)| r.iter().zip(at.1..).map(move |(x, c)| (f, c, typed(x)))).collect();
-    v.iter().try_for_each(|x| stays(&x.2))?;
-    Ok(v)
+    Ok(rows.iter().zip(at.0..).flat_map(|(r, f)| r.iter().zip(at.1..).map(move |(x, c)| (f, c, typed(x)))).collect())
 }
 /// Here nothing goes out, but the document will be opened by other programs: a formula that takes what is in the
-/// cells somewhere else, or runs something, is not what somebody expects of a tool that only edits.
-fn stays(formula: &str) -> R<()> {
-    const OUT: [&str; 7] = ["WEBSERVICE", "IMAGE", "RTD", "DDE", "CALL", "REGISTER.ID", "EXEC"];
-    if !formula.trim_start().starts_with(['=', '+', '-', '@']) {
-        return Ok(());
+/// cells somewhere else, or runs something, is not what somebody expects of a tool that only edits. It is looked at
+/// once it is written, as the file will have it.
+fn goes_out(name: &str) -> String {
+    match name {
+        "INDIRECT" => "A formula with INDIRECT to another workbook is not written: it reaches outside the document. Read that one and write the values.".into(),
+        n => format!("Formulas with {n} are not written: they reach outside the document."),
     }
-    // Without what is between quotes.
-    let bare: String = formula.split('"').step_by(2).collect::<Vec<_>>().join("\"").to_uppercase();
-    for (i, _) in bare.match_indices('(') {
-        let name = bare[..i].trim_end().rsplit(|c: char| !(c.is_alphanumeric() || matches!(c, '.' | '_'))).next().unwrap_or_default();
-        if OUT.iter().any(|o| name.strip_prefix("_XLFN.").unwrap_or(name) == *o) {
-            return Err(format!("Formulas with {name} are not written: they reach outside the document."));
+}
+/// How many formulas go out, to know that there are no more of them.
+pub fn outward(l: &Workbook) -> usize {
+    outward::count(l)
+}
+/// The texts that somebody could take for formulas in a CSV, which does not say what is what.
+pub fn raw(l: &Workbook) -> BTreeMap<String, usize> {
+    let mut v = BTreeMap::new();
+    for h in &l.sheets {
+        for (f, x) in h.in_range(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }) {
+            if x.kind != Kind::Num {
+                let t = l.visible(h, f, x.col.into());
+                if outward::like_formula(&t) {
+                    *v.entry(t).or_default() += 1;
+                }
+            }
         }
     }
-    Ok(())
+    v
+}
+/// Nothing like a formula that was not there before goes to a CSV.
+pub fn no_more_raw(l: &Workbook, before: &BTreeMap<String, usize>) -> R<()> {
+    match raw(l).into_iter().find(|(t, n)| before.get(t).is_none_or(|b| n > b)) {
+        Some((t, _)) => Err(format!("The text \"{}\" cannot go in a CSV or TSV: it has no way to say that it is text, and the program that opens it would take it for a formula. Write only values there, not beginning with = + - or @, or leave the result in an XLSX or ODS.", short(&t))),
+        None => Ok(()),
+    }
 }
 /// Other workbooks that the formulas read.
 pub fn others(l: &Workbook) -> usize {
-    l.books.list.iter().filter(|b| b.is_file).count()
+    l.books.list.len()
 }
 
 pub fn one(o: &mut Open, name: &str, a: &Json, written: &mut BTreeSet<(String, u32, u32)>) -> R<Json> {
@@ -94,8 +112,16 @@ pub fn one(o: &mut Open, name: &str, a: &Json, written: &mut BTreeSet<(String, u
         "set_cells" => {
             let v = values(cell(a)?, &grid(a, "rows"))?;
             let sheet = l.sheets[i].name.clone();
-            written.extend(v.iter().filter(|x| x.2.starts_with('=')).map(|x| (sheet.clone(), x.0, x.1)));
+            let cells: Vec<(u32, u32)> = v.iter().map(|x| (x.0, x.1)).collect();
             e.write(l, i, v)?;
+            let h = &l.sheets[i];
+            for (f, c) in cells {
+                let Some(t) = h.formula(f, c) else { continue };
+                if let Some(n) = outward::reaches(&t) {
+                    return Err(goes_out(n));
+                }
+                written.insert((sheet.clone(), f, c));
+            }
         }
         "clear_cells" => {
             let v = [range(a)?];
@@ -221,8 +247,10 @@ pub fn one(o: &mut Open, name: &str, a: &Json, written: &mut BTreeSet<(String, u
             e.freeze(l, i, f, c)?;
         }
         "define_name" => {
-            stays(&format!("={}", text("refers_to")))?;
             e.define_name(l, None, text("name"), None, text("refers_to").trim_start_matches('='))?;
+            if let Some(n) = l.names.iter().find_map(|n| n.name.eq_ignore_ascii_case(text("name").trim()).then(|| outward::reaches(&n.formula)).flatten()) {
+                return Err(goes_out(n));
+            }
         }
         "add_comment" => e.set_comment(l, i, cell(a)?, Some(text("text").into()))?,
         "insert_image" => {
@@ -269,6 +297,12 @@ fn look_of(a: &Json) -> R<Vec<Restyle>> {
     Ok(v)
 }
 
+fn cut(s: String) -> String {
+    match s.char_indices().nth(LETTERS) {
+        Some((i, _)) => format!("{}…", &s[..i]),
+        None => s,
+    }
+}
 /// What the formulas that have been written give, and all the errors that there are.
 pub fn after(o: &mut Open, written: &BTreeSet<(String, u32, u32)>) -> R<Vec<(String, Json)>> {
     let (_, l) = o.workbook()?;
@@ -276,7 +310,7 @@ pub fn after(o: &mut Open, written: &BTreeSet<(String, u32, u32)>) -> R<Vec<(Str
     for (s, f, c) in written.iter().take(TOLD) {
         let Some(h) = l.sheets.iter().find(|h| h.name == *s) else { continue };
         if let Some((_, x)) = h.in_range(Range::single(*f, *c)).next() {
-            v.push(object! {"sheet": s.as_str(), "cell": Range::single(*f, *c).a1(), "shows": l.visible(h, *f, x.col.into())});
+            v.push(object! {"sheet": s.as_str(), "cell": Range::single(*f, *c).a1(), "shows": cut(l.visible(h, *f, x.col.into()))});
         }
     }
     let mut wrong = vec![];
@@ -286,7 +320,7 @@ pub fn after(o: &mut Open, written: &BTreeSet<(String, u32, u32)>) -> R<Vec<(Str
                 if wrong.len() >= TOLD {
                     break 'all;
                 }
-                wrong.push(object! {"sheet": h.name.as_str(), "cell": Range::single(f, x.col.into()).a1(), "shows": l.visible(h, f, x.col.into())});
+                wrong.push(object! {"sheet": h.name.as_str(), "cell": Range::single(f, x.col.into()).a1(), "shows": cut(l.visible(h, f, x.col.into()))});
             }
         }
     }
@@ -306,9 +340,11 @@ pub fn from_csv(o: &mut Open, text: &str) -> R<()> {
     if v.len() > MOST {
         return Err(format!("At most {MOST} cells at once."));
     }
-    v.iter().try_for_each(|x| stays(&x.2))?;
     let (e, l) = o.workbook()?;
     e.write(l, 0, v)?;
+    if let Some(n) = l.sheets.iter().flat_map(|h| h.in_range(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }).filter_map(|(f, x)| h.formula(f, x.col.into()))).find_map(|t| outward::reaches(&t)) {
+        return Err(goes_out(n));
+    }
     if others(l) > 0 { Err(OTHERS.into()) } else { Ok(()) }
 }
 
@@ -317,13 +353,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn what_reaches_outside_is_not_written() {
-        for f in ["=WEBSERVICE(\"http://a/\"&A1)", "=1+ webservice (A1)", "=_xlfn.WEBSERVICE(A1)", "=IF(1,RTD(\"a\",\"b\"))", "+CALL(\"a\",\"b\")", "=_xlfn.IMAGE(A1)", "=\"\"&DDE(\"a\";\"b\")"] {
-            assert!(stays(f).is_err(), "{f}");
-        }
-        for f in ["IMAGE(1)", "=SUM(A1:A3)", "=\"WEBSERVICE(\"&A1", "=MYIMAGE(1)", "=(1+2)*3", "-3", ""] {
-            assert_eq!(stays(f), Ok(()), "{f}");
-        }
+    fn columns_by_their_letters() {
         assert_eq!((columns("C"), columns("d:B"), columns("1").is_err(), columns("ABCD").is_err()), (Ok((2, 2)), Ok((1, 3)), true, true));
     }
 }

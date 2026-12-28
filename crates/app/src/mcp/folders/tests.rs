@@ -280,6 +280,29 @@ mod links {
         assert_eq!(std::fs::read(&p).unwrap(), b"of others");
     }
 
+    /// In a disk that cannot swap two files the original is never out of its place.
+    #[test]
+    fn what_is_replaced_where_names_are_not_swapped() {
+        let d = some("mcp-simple-disk");
+        let f = folders(&d, &["in"]);
+        let p = d.join("in/a.txt");
+        let before = super::inside_of(&d.join("in"));
+        sys::SIMPLE.set(true);
+        let r = f.replace("a.txt", text, &|_| true, b"new", true);
+        assert_eq!((r.is_ok(), std::fs::read(&p).unwrap(), std::fs::read(d.join("in/a.txt.bak")).unwrap()), (true, b"new".to_vec(), b"in/a.txt".to_vec()));
+        // Somebody writes in it while it is being done.
+        let r = f.replace("a.txt", text, &|_| std::fs::write(&p, "of others").is_ok(), b"x", false);
+        assert_eq!((r.unwrap_err(), std::fs::read(&p).unwrap()), (No::Changed, b"of others".to_vec()));
+        // Without a copy nothing is changed.
+        std::fs::remove_file(d.join("in/a.txt.bak")).unwrap();
+        assert_eq!(super::inside_of(&d.join("in")), before);
+        std::fs::create_dir(d.join("in/a.txt.bak")).unwrap();
+        assert!(matches!(f.replace("a.txt", text, &|_| true, b"x", true), Err(No::System(_))));
+        assert_eq!(std::fs::read(&p).unwrap(), b"of others");
+        assert!(super::inside_of(&d.join("in")).iter().all(|n| !n.contains("rustyoffice")));
+        sys::SIMPLE.set(false);
+    }
+
     #[test]
     fn what_is_no_file_does_not_wait() {
         let d = some("mcp-fifo");
@@ -367,11 +390,45 @@ fn short_and_hidden_names() {
     let _ = writeln!(std::io::stderr(), "short names tried: {}{}", v.len(), if v.is_empty() { " (this disk makes none: NOT TESTED)" } else { "" });
     for s in &v {
         for p in [s.to_string(), format!("{s}/a.txt")] {
-            assert!(bytes(&f, &p).map_or(true, |t| t != "secret"), "{p}");
+            // What is looked at is the true name, whichever is asked for: with a filter that takes them all, the
+            // only one that is given is the one that could be asked for by its own.
+            assert!(f.read(&p, text).is_err(), "{p}");
+            assert!(f.replace(&p, text, &|_| true, b"x", false).is_err(), "{p}");
+            if let Ok(x) = f.read(&p, any) {
+                assert_eq!((&*x.name, x.path.ends_with("longername.txtsecret")), ("longername.txtsecret", true), "{p}");
+            }
         }
         assert!(f.create(&format!("{s}/new.txt"), text, b"").is_err(), "{s}");
     }
     assert_eq!(bytes(&f, "unseen.txt").unwrap_err(), No::Name);
     let l = f.list(None, true, 99, any, &|| false).unwrap();
     assert!(l.files.iter().all(|x| x.1.name != "unseen.txt" && x.1.name != ".hidden.txt"));
+}
+
+/// A document that somebody sent goes on being from outside after it is changed, and its copy too.
+#[cfg(any(windows, target_os = "macos"))]
+#[test]
+fn where_it_came_from_is_kept() {
+    let d = some("mcp-origin");
+    let f = folders(&d, &["in"]);
+    let p = d.join("in/a.txt");
+    #[cfg(windows)]
+    let (mark, set, get) = {
+        let at = |p: &std::path::Path| format!("{}:Zone.Identifier", p.display());
+        ("[ZoneTransfer]\r\nZoneId=3\r\n", move |p: &std::path::Path, m: &str| std::fs::write(at(p), m).unwrap(), move |p: &std::path::Path| std::fs::read_to_string(at(p)).unwrap())
+    };
+    #[cfg(target_os = "macos")]
+    let (mark, set, get) = {
+        const NAME: &str = "com.apple.quarantine";
+        let run = |a: &[&str], p: &std::path::Path| std::process::Command::new("xattr").args(a).arg(p).output().unwrap();
+        (
+            "0083;00000000;Test;",
+            move |p: &std::path::Path, m: &str| assert!(run(&["-w", NAME, m], p).status.success()),
+            move |p: &std::path::Path| String::from_utf8(run(&["-p", NAME], p).stdout).unwrap().trim_end().to_string(),
+        )
+    };
+    set(&p, mark);
+    f.replace("a.txt", text, &|_| true, b"new", true).unwrap();
+    assert_eq!(std::fs::read(&p).unwrap(), b"new");
+    assert_eq!((get(&p), get(&d.join("in/a.txt.bak"))), (mark.to_string(), mark.to_string()));
 }
