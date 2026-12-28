@@ -396,6 +396,24 @@ fn relayout_split_matches_full_layout() {
     }
     assert!(fast > 3, "{fast}");
 }
+/// The bar of a change is in the margin of the page also in the cells of a table, those of an inner one too.
+#[test]
+fn the_bar_of_a_change_in_a_cell_is_in_the_margin() {
+    let made = Some(Arc::new(Revision { kind: RevisionKind::Inserted, author: "Eva".into(), date: "".into() }));
+    let changed = || {
+        let mut p = para("new");
+        p.chunks.iter_mut().for_each(|r| Arc::make_mut(&mut r.prop).change = made.clone());
+        Block::Paragraph(p)
+    };
+    let row = |v: Vec<Block>| Row { cells: v.into_iter().map(|b| cell(vec![b])).collect(), ..Default::default() };
+    let same = || Block::Paragraph(para("same"));
+    let inner = Block::Table(table(vec![row(vec![same(), changed()])]));
+    let mut d = doc(vec![Block::Table(table(vec![row(vec![same(), changed(), changed()]), row(vec![same(), same(), inner])])), changed()]);
+    d.show_changes = true;
+    let p = build(&d);
+    let bars: Vec<f32> = p[0].commands.iter().filter_map(|c| if let Command::Line { x0, x1, color: 0x404040, .. } = c { (x0 == x1).then_some(*x0) } else { None }).collect();
+    assert_eq!(bars, [10.; 4]);
+}
 #[test]
 fn deleted_rows_and_paragraphs_go_when_changes_are_hidden() {
     let gone = Some(Arc::new(Revision { kind: RevisionKind::Deleted, author: "Eva".into(), date: "".into() }));
