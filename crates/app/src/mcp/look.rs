@@ -70,7 +70,33 @@ pub fn rewriting(p: &Path) -> Option<Vec<String>> {
     (!v.is_empty()).then_some(v)
 }
 
+/// If a workbook has formulas that go out it is said each time: what is written in a cell that they read goes with them.
+pub fn going_out(l: &Workbook) -> Option<(String, Json)> {
+    let n = spreadsheet::outward::count(l);
+    (n > 0).then(|| ("formulas_that_reach_outside".into(), object! {"count": n, "warning": "This workbook already had formulas that use the network, other workbooks or other programs. What is written in the cells that they read can go out when the user opens it. Tell the user before changing them."}))
+}
+/// The texts of a CSV that a spreadsheet would take for formulas: how many, and the cells of the first ones.
+pub fn like_formulas(p: &Path) -> Option<Json> {
+    use spreadsheet::{csv, outward, Range};
+    let tabs = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("tsv") || e.eq_ignore_ascii_case("tab"));
+    if !tabs && !p.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv")) {
+        return None;
+    }
+    let b = std::fs::read(p).ok()?;
+    let (o, _) = csv::detect(&b);
+    let v = csv::fields(&csv::decode_with(&b, o.code), &o, spreadsheet::MAX_ROWS as usize);
+    let all: Vec<(u32, u32)> = v.iter().zip(0..).flat_map(|(r, f)| r.iter().zip(0..).filter(|(t, _)| outward::like_formula(t)).map(move |(_, c)| (f, c))).collect();
+    let cells: Vec<Json> = all.iter().take(10).map(|(f, c)| Json::from(Range::single(*f, *c).a1().as_str())).collect();
+    (!all.is_empty()).then(|| object! {"count": all.len(), "first_cells": cells, "warning": "A spreadsheet that opens this file would take these texts for formulas. Tell the user."})
+}
+
 impl Doc {
+    pub fn going_out(&self) -> Option<(String, Json)> {
+        match &self.what {
+            What::Cells(l) => going_out(l),
+            _ => None,
+        }
+    }
     pub fn open(p: &Path) -> Result<Doc, String> {
         let e = |e: ooxml::Error| e.to_string();
         let done = |what, warnings| Ok(Doc { what, warnings, fonts: Fonts::default() });

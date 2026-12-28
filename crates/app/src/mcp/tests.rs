@@ -82,3 +82,21 @@ fn what_it_is_started_with() {
     }
     assert_eq!(date(SystemTime::UNIX_EPOCH + Duration::from_secs(1_798_367_400)), "2026-12-27T10:30:00Z");
 }
+
+/// One waits for another that changes the same file, and not for ever.
+#[test]
+fn each_file_has_its_turn() {
+    let s = Server::default();
+    let off = AtomicBool::new(false);
+    let one = s.placing("/a/B.md", &off).ok().unwrap();
+    assert!(s.placing("/a/c.md", &off).is_ok());
+    assert!(matches!(s.placing("/a/b.md", &off), Err(Fail::Said(e)) if e.contains("Try again")));
+    std::thread::scope(|t| {
+        let two = t.spawn(|| s.placing("/a/B.md", &off).is_ok());
+        std::thread::sleep(Duration::from_millis(50));
+        drop(one);
+        assert!(two.join().unwrap());
+    });
+    off.store(true, SeqCst);
+    assert!(matches!(s.placing("/a/B.md", &off), Err(Fail::Stopped)));
+}

@@ -37,6 +37,7 @@ Theme	dunkler modus; heller modus; schwarzes design
 Shared(FullScreen)	symbolleisten ausblenden; menüband ausblenden
 Ribbon(Use(true))	oberfläche in registern; menüband anzeigen
 Help(Guide)	handbuch; bedienungsanleitung; tutorial
+Help(Agents)	mcp; künstliche intelligenz; assistent; copilot; chatgpt; claude
 Help(About)	version; produktinformationen
 Image	bild einfügen; bild aus datei; bilder; grafik einfügen
 Signing(ExportSigned)	digitale signatur; dokument signieren; zertifikat

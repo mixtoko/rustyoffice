@@ -4,6 +4,7 @@ mod file;
 mod proposed_name;
 mod apart;
 mod numbered;
+mod agents;
 mod help;
 mod guide;
 mod bar;
@@ -821,6 +822,8 @@ pub struct App {
     solving: dialog::solving::Solving,
     apart: apart::Apart,
     books: dialog::books::Books,
+    /// What the dialog to connect an agent wants of the window.
+    agents: Option<agents::Asked>,
     brought: dialog::brought::Bringing,
     /// The dialog that is open wants a picture from a file.
     dialog_picture: bool,
@@ -1172,6 +1175,7 @@ impl App {
             solving: Default::default(),
             apart: Default::default(),
             books: Default::default(),
+            agents: None,
             brought: Default::default(),
             dialog_picture: false,
             dialog: None,

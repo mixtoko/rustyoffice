@@ -97,6 +97,10 @@ fn name_it(f: &File, dir: &OwnedFd, name: &CStr) -> Result<(), No> {
 }
 /// Changes the name of a file for another that nobody has. Never takes the place of something.
 fn put(dir: &OwnedFd, from: &CStr, to: &CStr, f: &File) -> Result<(), No> {
+    #[cfg(test)]
+    if SIMPLE.get() {
+        return Err(No::System("it cannot".into()));
+    }
     let d = dir.as_raw_fd();
     // SAFETY: a folder that is open and names that end in zero.
     if unsafe { libc::linkat(d, from.as_ptr(), d, to.as_ptr(), 0) } == 0 {
@@ -150,14 +154,19 @@ fn fill(f: &mut File, b: &[u8]) -> Result<(), No> {
     Ok(f.write_all(b).and_then(|()| f.sync_all())?)
 }
 /// Leaves a new file where one without a name cannot be made: with another name until it is whole.
-fn named(dir: &OwnedFd, name: &CStr, b: &[u8]) -> Result<(), No> {
+fn named(dir: &OwnedFd, name: &CStr, b: &[u8], origin: &Origin) -> Result<(), No> {
     let tmp = passing()?;
     let mut f = File::from(open_at(dir, &tmp, libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC)?);
+    ooxml::mark_origin(&f, origin);
     let r = fill(&mut f, b).and_then(|()| put(dir, &tmp, name, &f));
     if r.is_err() {
         take_away(dir, &tmp, &f);
     }
     r
+}
+pub use ooxml::Origin;
+pub fn origin(f: &File, _: &Path, _: &[String]) -> Origin {
+    ooxml::origin_of(f)
 }
 /// What the person or the system keep out of sight, besides what begins with a dot.
 #[cfg(target_os = "macos")]
@@ -172,11 +181,57 @@ fn hidden(_: &libc::stat) -> bool {
     false
 }
 
+/// What there is in a folder, without links.
+fn entries_of(at: &OwnedFd) -> Result<Vec<Entry>, No> {
+    // Another one of the same folder: reading it moves it.
+    let dir = open_at(at, c".", FOLDER)?;
+    let mut v = vec![];
+    // SAFETY: the stream takes the descriptor and closes it; the entries are read before the next one is
+    // asked for, and their name ends in zero.
+    unsafe {
+        let fd = dir.into_raw_fd();
+        let d = libc::fdopendir(fd);
+        if d.is_null() {
+            libc::close(fd);
+            return fails();
+        }
+        while v.len() < MAX_NAMES {
+            let x = libc::readdir(d);
+            if x.is_null() {
+                break;
+            }
+            let name = CStr::from_ptr((*x).d_name.as_ptr());
+            let Ok(n) = name.to_str() else { continue };
+            if n == "." || n == ".." {
+                continue;
+            }
+            // Links are not said: they may lead outside.
+            let Ok(s) = look_at(at, name) else { continue };
+            if matches!(kind(&s), libc::S_IFREG | libc::S_IFDIR) && !hidden(&s) {
+                let modified = SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs((s.st_mtime as i64).max(0) as u64));
+                v.push(Entry { name: n.to_string(), folder: kind(&s) == libc::S_IFDIR, size: s.st_size as u64, modified });
+            }
+        }
+        libc::closedir(d);
+    }
+    Ok(v)
+}
+/// A copy of a file, made here before, that has just that.
+fn same_copy(dir: &OwnedFd, of: &str, b: &[u8]) -> Option<String> {
+    let good = |n: &str| -> Option<()> {
+        let f: File = open_at(dir, &*c(n).ok()?, libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY | libc::O_CLOEXEC).ok()?.into();
+        let mut had = vec![];
+        std::io::Read::take(f, b.len() as u64 + 1).read_to_end(&mut had).ok()?;
+        (had == b).then_some(())
+    };
+    entries_of(dir).ok()?.into_iter().find(|e| !e.folder && e.size == b.len() as u64 && super::is_backup(&e.name, of) && good(&e.name).is_some()).map(|e| e.name)
+}
+
 impl Root {
     /// As in the disks that are not of Linux.
     #[cfg(test)]
     pub fn create_named(&self, name: &str, b: &[u8]) -> Result<(), No> {
-        named(&self.0, &c(name)?, b)
+        named(&self.0, &c(name)?, b, &Origin::default())
     }
     pub fn open(p: &Path) -> std::io::Result<Root> {
         use std::os::unix::fs::OpenOptionsExt;
@@ -257,13 +312,14 @@ impl Root {
         }
     }
     /// Leaves a new file there, whole or not at all.
-    pub fn create(&self, at: &Path, names: &[String], b: &[u8]) -> Result<Vec<String>, No> {
+    pub fn create(&self, at: &Path, names: &[String], b: &[u8], origin: &Origin) -> Result<Vec<String>, No> {
         let e = self.walk(at, names, true)?;
         let (dir, name) = (e.dir(), c(e.last.as_deref().ok_or(No::Exists)?)?);
         // Without a name until it is whole, if the disk lets: nothing is left if the program is killed.
         #[cfg(target_os = "linux")]
         if let Ok(f) = open_at(dir, c".", libc::O_WRONLY | libc::O_TMPFILE | libc::O_CLOEXEC) {
             let mut f = File::from(f);
+            ooxml::mark_origin(&f, origin);
             fill(&mut f, b)?;
             match name_it(&f, dir, &name) {
                 Ok(()) => return Ok(e.whole()),
@@ -271,7 +327,7 @@ impl Root {
                 Err(_) => {}
             }
         }
-        named(dir, &name, b)?;
+        named(dir, &name, b, origin)?;
         Ok(e.whole())
     }
     /// Puts `b` in the place of a file, whole or not at all, if what it has is still what `same` says. The one
@@ -295,15 +351,14 @@ impl Root {
             return Err(No::Locked);
         }
         let mut old = vec![];
-        std::io::Read::take(&mut was, super::LARGEST + 1).read_to_end(&mut old)?;
+        std::io::Read::take(&mut was, super::LARGEST + 1).read_to_end(&mut old).map_err(|e| No::from(e).at("reading it"))?;
         if !same(&old) {
             return Err(No::Changed);
         }
         // The same file, as it was read. Its links may be more or less.
         let still = |n: &CStr| look_at(dir, n).is_ok_and(|s| (s.st_dev as u64, s.st_ino as u64, s.st_size as u64, s.st_mtime as i64, s.st_mtime_nsec as i64) == (before.dev(), before.ino(), before.len(), before.mtime(), before.mtime_nsec()));
         // A whole file with another name, with all that the one there was has.
-        let beside = |b: &[u8]| -> Result<(CString, File), No> {
-            let tmp = passing()?;
+        let whole = |tmp: CString, b: &[u8]| -> Result<(CString, File), No> {
             let mut f = File::from(open_at(dir, &tmp, libc::O_RDWR | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC)?);
             // Nobody else while it has no permissions of its own.
             let done = f.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600)).map_err(No::from).and_then(|()| fill(&mut f, b));
@@ -315,19 +370,40 @@ impl Root {
             ooxml::keep_origin(&was, &f);
             Ok((tmp, f))
         };
-        let (tmp, f) = beside(b)?;
-        let bak = backup.then(|| ooxml::fits(called, ".bak"));
-        let copied = || -> Result<(), No> {
-            let Some(n) = &bak else { return Ok(()) };
-            let (copy, g) = beside(&old)?;
-            // Without the copy nothing is changed. If there is a folder with its name, it fails.
-            move_over(dir, &copy, &*c(n)?).inspect_err(|_| take_away(dir, &copy, &g))
+        let (tmp, f) = whole(passing()?, b).map_err(|e| e.at("writing the new version beside it"))?;
+        // The copy of what there was: with a name that nobody has, whatever happens.
+        let copied = || -> Result<(String, Option<(CString, File)>), No> {
+            if let Some(n) = same_copy(dir, called, &old) {
+                return Ok((n, None));
+            }
+            let (from, g) = whole(passing()?, &old)?;
+            for i in 0..super::COPIES {
+                let n = ooxml::fits(called, &super::backup_end(i));
+                let to = c(&n)?;
+                match put(dir, &from, &to, &g) {
+                    Ok(()) => return Ok((n, Some((to, g)))),
+                    Err(No::Exists) => {}
+                    // In a disk that does not know how to do it without taking the place of another, it is written there.
+                    Err(_) => match whole(to, &old) {
+                        Err(No::Exists) => {}
+                        r => {
+                            take_away(dir, &from, &g);
+                            return r.map(|x| (n, Some(x)));
+                        }
+                    },
+                }
+            }
+            take_away(dir, &from, &g);
+            Err(No::System("there are too many of the same moment".into()))
         };
-        let ready = || -> Result<(), No> {
+        let mut bak = None;
+        let mut ready = || -> Result<(), No> {
             if !still(&name) {
                 return Err(No::Changed);
             }
-            copied()?;
+            if backup {
+                bak = Some(copied().map_err(|e| e.at("making the copy of what there was"))?);
+            }
             if !still(&name) {
                 return Err(No::Changed);
             }
@@ -343,55 +419,28 @@ impl Root {
             }
             // There are disks that cannot do it. There the new one takes the place at once, and what is written in the
             // old one after the last look is lost: it is an instant.
-            move_over(dir, &tmp, &name)
+            move_over(dir, &tmp, &name).map_err(|e| e.at("putting the new version in its place"))
         };
         if let Err(e) = ready() {
             // Only if it is the new one: what is of others is not touched.
             take_away(dir, &tmp, &f);
+            // And the copy that has just been made is not needed.
+            if let Some((_, Some((n, g)))) = &bak {
+                take_away(dir, n, g);
+            }
             return Err(e);
         }
         // If they were swapped, that is the name of the one there was.
         take_away(dir, &tmp, &was);
         // SAFETY: a folder that is open. So that the names are also there after a power cut.
         unsafe { libc::fsync(dir.as_raw_fd()) };
-        Ok((e.whole(), bak))
+        Ok((e.whole(), bak.map(|b| b.0)))
     }
     pub fn entries(&self, at: &Path, names: &[String]) -> Result<(Vec<Entry>, Vec<String>), No> {
         let e = self.walk(at, names, false)?;
         if e.last.is_some() {
             return Err(No::Kind);
         }
-        // Another one of the same folder: reading it moves it.
-        let dir = open_at(e.dir(), c".", FOLDER)?;
-        let mut v = vec![];
-        // SAFETY: the stream takes the descriptor and closes it; the entries are read before the next one is
-        // asked for, and their name ends in zero.
-        unsafe {
-            let fd = dir.into_raw_fd();
-            let d = libc::fdopendir(fd);
-            if d.is_null() {
-                libc::close(fd);
-                return fails();
-            }
-            while v.len() < MAX_NAMES {
-                let x = libc::readdir(d);
-                if x.is_null() {
-                    break;
-                }
-                let name = CStr::from_ptr((*x).d_name.as_ptr());
-                let Ok(n) = name.to_str() else { continue };
-                if n == "." || n == ".." {
-                    continue;
-                }
-                // Links are not said: they may lead outside.
-                let Ok(s) = look_at(e.dir(), name) else { continue };
-                if matches!(kind(&s), libc::S_IFREG | libc::S_IFDIR) && !hidden(&s) {
-                    let modified = SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs((s.st_mtime as i64).max(0) as u64));
-                    v.push(Entry { name: n.to_string(), folder: kind(&s) == libc::S_IFDIR, size: s.st_size as u64, modified });
-                }
-            }
-            libc::closedir(d);
-        }
-        Ok((v, e.names))
+        Ok((entries_of(e.dir())?, e.names))
     }
 }

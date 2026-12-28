@@ -719,6 +719,7 @@ impl<P: Screen> Frame<P> {
                         crate::ui::FilesFor::Documents => crate::settings::documents().map_or(d.clone(), |f| d.set_directory(f)).set_title(crate::lang::tr("Carpeta de documentos")).pick_folder().map(|f| vec![f]),
                         crate::ui::FilesFor::Parts => d.set_title(crate::lang::tr("Carpeta para los PDF")).pick_folder().map(|f| vec![f]),
                         crate::ui::FilesFor::Gallery => d.set_title(crate::lang::tr("Elegir una carpeta para la galería")).pick_folder().map(|f| vec![f]),
+                        crate::ui::FilesFor::Agents => d.set_title(crate::lang::tr("Carpetas para el agente")).pick_folders(),
                         crate::ui::FilesFor::Album => d.set_title(crate::lang::tr("Álbum de fotos")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_files(),
                     };
                     if let Some(r) = r {

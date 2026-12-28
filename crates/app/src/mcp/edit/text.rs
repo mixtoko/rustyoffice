@@ -287,7 +287,7 @@ pub fn one(o: &mut Open, name: &str, a: &Json) -> R<Json> {
         }
         "set_header" | "set_footer" => {
             if a.get("overwrite").bool() != Some(true) && e.header_has_more(name == "set_footer") {
-                return Err("What is there now has pictures, tables or fields that would be lost. If the user agrees, give overwrite true.".into());
+                return Err("What is there now has several paragraphs, or pictures, tables, fields, links or changes to be accepted, that would be lost. If the user agrees, give overwrite true.".into());
             }
             let zone = |k: &str| a.get(k).str().unwrap_or_default().replace("{pages}", &PAGES.to_string()).replace("{page}", &PAGE.to_string());
             let h = HeaderText { zones: ["left", "center", "right"].map(zone), more: false };

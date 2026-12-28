@@ -64,6 +64,17 @@ fn goes_out(name: &str) -> String {
         n => format!("Formulas with {n} are not written: they reach outside the document."),
     }
 }
+/// Whether a formula, as it is now in the workbook, may stay there.
+fn may_stay(l: &Workbook, f: &str) -> R<()> {
+    if let Some(n) = outward::reaches(l, f) {
+        return Err(goes_out(n));
+    }
+    match outward::unknown(l, f) {
+        Some((n, Some(is))) => Err(format!("There is no function called {}: here it is {is}. Write the names of functions in English.", short(&n))),
+        Some((n, None)) => Err(format!("There is no function called {}, nor a name defined in this workbook.", short(&n))),
+        None => Ok(()),
+    }
+}
 /// How many formulas go out, to know that there are no more of them.
 pub fn outward(l: &Workbook) -> usize {
     outward::count(l)
@@ -86,7 +97,7 @@ pub fn raw(l: &Workbook) -> BTreeMap<String, usize> {
 /// Nothing like a formula that was not there before goes to a CSV.
 pub fn no_more_raw(l: &Workbook, before: &BTreeMap<String, usize>) -> R<()> {
     match raw(l).into_iter().find(|(t, n)| before.get(t).is_none_or(|b| n > b)) {
-        Some((t, _)) => Err(format!("The text \"{}\" cannot go in a CSV or TSV: it has no way to say that it is text, and the program that opens it would take it for a formula. Write only values there, not beginning with = + - or @, or leave the result in an XLSX or ODS.", short(&t))),
+        Some((t, _)) => Err(format!("The text \"{}\" cannot go in a CSV or TSV: it has no way to say that it is text, and the program that opens it could take it, or a piece of it, for a formula. Write it in another way there, or leave the result in an XLSX or ODS.", short(&t))),
         None => Ok(()),
     }
 }
@@ -117,9 +128,7 @@ pub fn one(o: &mut Open, name: &str, a: &Json, written: &mut BTreeSet<(String, u
             let h = &l.sheets[i];
             for (f, c) in cells {
                 let Some(t) = h.formula(f, c) else { continue };
-                if let Some(n) = outward::reaches(&t) {
-                    return Err(goes_out(n));
-                }
+                may_stay(l, &t)?;
                 written.insert((sheet.clone(), f, c));
             }
         }
@@ -248,9 +257,7 @@ pub fn one(o: &mut Open, name: &str, a: &Json, written: &mut BTreeSet<(String, u
         }
         "define_name" => {
             e.define_name(l, None, text("name"), None, text("refers_to").trim_start_matches('='))?;
-            if let Some(n) = l.names.iter().find_map(|n| n.name.eq_ignore_ascii_case(text("name").trim()).then(|| outward::reaches(&n.formula)).flatten()) {
-                return Err(goes_out(n));
-            }
+            l.names.iter().filter(|n| n.name.eq_ignore_ascii_case(text("name").trim())).try_for_each(|n| may_stay(l, &n.formula))?;
         }
         "add_comment" => e.set_comment(l, i, cell(a)?, Some(text("text").into()))?,
         "insert_image" => {
@@ -342,9 +349,7 @@ pub fn from_csv(o: &mut Open, text: &str) -> R<()> {
     }
     let (e, l) = o.workbook()?;
     e.write(l, 0, v)?;
-    if let Some(n) = l.sheets.iter().flat_map(|h| h.in_range(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }).filter_map(|(f, x)| h.formula(f, x.col.into()))).find_map(|t| outward::reaches(&t)) {
-        return Err(goes_out(n));
-    }
+    l.sheets.iter().flat_map(|h| h.in_range(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }).filter_map(|(f, x)| h.formula(f, x.col.into()))).try_for_each(|t| may_stay(l, &t))?;
     if others(l) > 0 { Err(OTHERS.into()) } else { Ok(()) }
 }
 

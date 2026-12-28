@@ -147,6 +147,46 @@ pub fn keep(target: &Path, was: &Metadata, f: &File) {
     attributes(target, f);
     let _ = target;
 }
+/// The marks of a file that somebody has sent or that has been downloaded.
+#[cfg(unix)]
+pub type Origin = Vec<(&'static std::ffi::CStr, Vec<u8>)>;
+/// Those that a file has. They have a limit, for they are a few letters.
+#[cfg(unix)]
+pub fn origin_of(f: &File) -> Origin {
+    use std::os::fd::AsRawFd;
+    let one = |name: &'static std::ffi::CStr| {
+        let mut b = vec![0u8; 16 << 10];
+        // SAFETY: a file that is open, a name that ends in zero, and it writes at most the length it is given.
+        #[cfg(target_os = "linux")]
+        let n = unsafe { libc::fgetxattr(f.as_raw_fd(), name.as_ptr(), b.as_mut_ptr().cast(), b.len()) };
+        // SAFETY: the same.
+        #[cfg(target_os = "macos")]
+        let n = unsafe { libc::fgetxattr(f.as_raw_fd(), name.as_ptr(), b.as_mut_ptr().cast(), b.len(), 0, 0) };
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        let n = {
+            let _ = f.as_raw_fd();
+            -1isize
+        };
+        b.truncate(usize::try_from(n).ok()?);
+        Some((name, b))
+    };
+    [c"com.apple.quarantine", c"user.xdg.origin.url", c"user.xdg.referrer.url"].into_iter().filter_map(one).collect()
+}
+/// Puts them in another file, which has been made of that one. There are disks without them.
+#[cfg(unix)]
+pub fn mark_origin(f: &File, o: &Origin) {
+    use std::os::fd::AsRawFd;
+    for (name, b) in o {
+        // SAFETY: a file that is open, a name that ends in zero, and it reads the length that `b` has.
+        #[cfg(target_os = "linux")]
+        unsafe { libc::fsetxattr(f.as_raw_fd(), name.as_ptr(), b.as_ptr().cast(), b.len(), 0) };
+        // SAFETY: the same.
+        #[cfg(target_os = "macos")]
+        unsafe { libc::fsetxattr(f.as_raw_fd(), name.as_ptr(), b.as_ptr().cast(), b.len(), 0, 0) };
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        let _ = (f.as_raw_fd(), name, b);
+    }
+}
 /// Gives `to`, which is going to be in the place of `from`, the mark of having been downloaded and the other
 /// tags and access lists that a Mac keeps. Without the mark, a document that somebody sent would be opened as
 /// one of the user. On Linux `keep` already does it.

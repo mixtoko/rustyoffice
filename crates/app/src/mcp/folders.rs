@@ -57,6 +57,15 @@ impl From<std::io::Error> for No {
         }
     }
 }
+impl No {
+    /// With the step that failed.
+    fn at(self, what: &str) -> No {
+        match self {
+            No::System(e) => No::System(format!("{what} failed: {e}")),
+            e => e,
+        }
+    }
+}
 
 pub struct Entry {
     pub name: String,
@@ -85,7 +94,27 @@ pub struct Document {
     /// Where it is.
     pub path: String,
     pub modified: Option<SystemTime>,
+    /// What says that it came from outside, for what is made of it.
+    pub origin: Origin,
 }
+pub use sys::Origin;
+/// The end of the name of a copy of what there was, with the time: `.20261228-013012.bak`. `n` is for when there is
+/// already one of that second.
+fn backup_end(n: usize) -> String {
+    let when: String = ooxml::when::local_now().chars().filter(|c| c.is_ascii_digit()).take(14).collect();
+    let (day, time) = when.split_at(when.len().min(8));
+    format!(".{day}-{time}{}.bak", if n == 0 { String::new() } else { format!("-{n}") })
+}
+/// Whether that is the name of a copy that was made here of the file `of`.
+fn is_backup(name: &str, of: &str) -> bool {
+    let Some(rest) = name.strip_suffix(".bak") else { return false };
+    let Some((_, when)) = rest.rsplit_once('.') else { return false };
+    let v: Vec<&str> = when.split('-').collect();
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    matches!(v.len(), 2 | 3) && v[0].len() == 8 && v[1].len() == 6 && v.iter().all(|s| digits(s)) && ooxml::fits(of, &format!(".{when}.bak")) == name
+}
+/// Copies made in the same second.
+const COPIES: usize = 50;
 /// What a folder has.
 pub struct Listed {
     pub files: Vec<(String, Entry)>,
@@ -214,12 +243,13 @@ impl Folders {
         if m.len() > LARGEST {
             return Err(No::Large);
         }
+        let origin = sys::origin(&f, &r.real, &n);
         let mut bytes = Vec::with_capacity(m.len() as usize);
         f.take(LARGEST + 1).read_to_end(&mut bytes)?;
         if bytes.len() as u64 > LARGEST {
             return Err(No::Large);
         }
-        Ok(Document { bytes, name: n.last().cloned().unwrap_or_default(), path: shown(&r.real, &n), modified: m.modified().ok() })
+        Ok(Document { bytes, name: n.last().cloned().unwrap_or_default(), path: shown(&r.real, &n), modified: m.modified().ok(), origin })
     }
     /// The only place of a file that is not there yet.
     fn new_one(&self, path: &str, good: fn(&str) -> bool) -> Result<(&Root, Vec<String>), No> {
@@ -241,19 +271,25 @@ impl Folders {
         let (r, n) = self.new_one(path, good)?;
         r.dir.vacant(&r.real, &n)
     }
-    /// Writes a file that was not there. What is there is never written over.
-    pub fn create(&self, path: &str, good: fn(&str) -> bool, bytes: &[u8]) -> Result<String, No> {
+    #[cfg(test)]
+    fn create(&self, path: &str, good: fn(&str) -> bool, bytes: &[u8]) -> Result<String, No> {
+        self.create_from(path, good, bytes, &Origin::default())
+    }
+    /// Writes a file that was not there, made of one with that origin. What is there is never written over.
+    pub fn create_from(&self, path: &str, good: fn(&str) -> bool, bytes: &[u8], origin: &Origin) -> Result<String, No> {
         let (r, n) = self.new_one(path, good)?;
-        let n = r.dir.create(&r.real, &n, bytes)?;
+        let n = r.dir.create(&r.real, &n, bytes, origin)?;
         Ok(shown(&r.real, &n))
     }
     /// Puts these bytes in the place of a document that is there, if it is still the one that `same` knows. With
-    /// `backup`, what there was stays beside it with `.bak`. Its path, and that of the backup.
+    /// `backup`, what there was stays beside it, in a file of its own with the time and `.bak`, unless there is already
+    /// one with the same. No other is touched. Its path, and that of the backup.
     pub fn replace(&self, path: &str, good: fn(&str) -> bool, same: &dyn Fn(&[u8]) -> bool, bytes: &[u8], backup: bool) -> Result<(String, Option<String>), No> {
         if !self.writes {
             return Err(No::ReadOnly);
         }
-        let (r, _) = self.only(path, |r, n| r.dir.read(&r.real, n))?;
+        // It is let go before anything else: in Windows, one that is open cannot always be replaced.
+        let (r, ()) = self.only(path, |r, n| r.dir.read(&r.real, n).map(drop))?;
         let n = self.places(path)?.into_iter().find(|x| std::ptr::eq(x.0, r)).ok_or(No::Missing)?.1;
         let (n, kept) = r.dir.replace(&r.real, &n, good, same, bytes, backup)?;
         let beside = kept.map(|k| shown(&r.real, &[&n[..n.len() - 1], &[k]].concat()));

@@ -114,6 +114,7 @@ pub fn run(o: &mut Open, tool: &str, args: &Json, out: &Path) -> R<Json> {
     let Json::Object(o_) = &mut v else { return Ok(Json::Null) };
     if tool == "edit_cells" {
         o_.extend(cells::after(o, &written)?);
+        o_.extend(super::look::going_out(o.workbook()?.1));
     }
     if let Some(was) = was {
         let e = o.text()?;

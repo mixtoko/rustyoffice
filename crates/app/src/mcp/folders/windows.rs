@@ -9,6 +9,7 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 #[link(name = "kernel32")]
 extern "system" {
@@ -26,6 +27,37 @@ const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
 const SHARE_READ_WRITE: u32 = 3;
 /// Others may read it, delete it and rename it, and not write in it.
 const SHARE_READ_DELETE: u32 = 5;
+
+/// How long something waits for another program (one that looks for viruses or makes an index, mostly) to let a
+/// file go.
+const PATIENCE: Duration = Duration::from_secs(2);
+const ERROR_ACCESS_DENIED: i32 = 5;
+const ERROR_SHARING_VIOLATION: i32 = 32;
+const ERROR_LOCK_VIOLATION: i32 = 33;
+/// Somebody has it open. The system also says that it does not let when that is the reason for which something
+/// cannot be replaced.
+fn held(e: &std::io::Error, moving: bool) -> bool {
+    matches!(e.raw_os_error(), Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)) || moving && e.raw_os_error() == Some(ERROR_ACCESS_DENIED)
+}
+/// Does it again for a moment while somebody has the file open.
+fn patient<T>(until: Instant, moving: bool, mut f: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    let mut wait = Duration::from_millis(10);
+    loop {
+        match f() {
+            Err(e) if held(&e, moving) && Instant::now() < until => std::thread::sleep(wait),
+            r => return r,
+        }
+        wait = (wait * 2).min(Duration::from_millis(160));
+    }
+}
+/// What is said when a step fails.
+fn failed(e: std::io::Error, what: &str, moving: bool) -> No {
+    match e.raw_os_error() {
+        Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION) => No::System(format!("{what} failed, for another program has it open; close it there or try again")),
+        Some(ERROR_ACCESS_DENIED) if moving => No::System(format!("{what} failed: permission denied, or another program has it open")),
+        _ => No::from(e).at(what),
+    }
+}
 
 /// Without the `\\?\` that nobody types.
 pub fn plain(p: PathBuf) -> PathBuf {
@@ -48,6 +80,22 @@ fn folder(p: &Path, share: u32) -> std::io::Result<File> {
     OpenOptions::new().read(true).custom_flags(FILE_FLAG_BACKUP_SEMANTICS).share_mode(share).open(p)
 }
 
+/// What `Zone.Identifier` has: a document that somebody sent is opened with care, and without its macros.
+pub type Origin = Vec<u8>;
+fn zone(p: &Path) -> PathBuf {
+    PathBuf::from([p.as_os_str(), std::ffi::OsStr::new(":Zone.Identifier")].into_iter().collect::<OsString>())
+}
+/// It has a limit, for it is a few lines. There are disks without it.
+fn origin_at(p: &Path) -> Origin {
+    let mut o = vec![];
+    if let Ok(f) = File::open(zone(p)) {
+        let _ = f.take(64 << 10).read_to_end(&mut o);
+    }
+    o
+}
+pub fn origin(f: &File, _: &Path, _: &[String]) -> Origin {
+    place(f).map(|p| origin_at(&p)).unwrap_or_default()
+}
 pub struct Root(File);
 /// Those that the system or somebody has put out of sight. The short name of one (`GIT~1`) does not say it.
 fn hidden(m: &Metadata) -> bool {
@@ -132,7 +180,7 @@ impl Root {
         if std::fs::symlink_metadata(&p)?.is_dir() {
             return Err(No::Kind);
         }
-        let f = File::open(&p)?;
+        let f = patient(Instant::now() + PATIENCE, false, || File::open(&p)).map_err(|e| failed(e, "opening it", false))?;
         let (_, names) = self.holds(&f)?;
         let m = f.metadata()?;
         if hidden(&m) {
@@ -145,7 +193,7 @@ impl Root {
         if v.is_empty() || std::fs::symlink_metadata(p).is_ok() { Err(No::Exists) } else { Ok(()) }
     }
     /// Leaves a new file there, whole or not at all.
-    pub fn create(&self, _: &Path, names: &[String], b: &[u8]) -> Result<Vec<String>, No> {
+    pub fn create(&self, _: &Path, names: &[String], b: &[u8], origin: &Origin) -> Result<Vec<String>, No> {
         let (p, v) = self.walk(names, true)?;
         let (dir, name) = (p.parent().ok_or(No::Outside)?, v.last().ok_or(No::Exists)?);
         let held = folder(dir, SHARE_READ_WRITE)?;
@@ -154,7 +202,8 @@ impl Root {
         let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
         let done = f.write_all(b).and_then(|()| f.sync_all());
         drop(f);
-        if let Err(e) = done.and_then(|()| put(&tmp, &path)) {
+        let done = done.and_then(|()| if origin.is_empty() { Ok(()) } else { std::fs::write(zone(&tmp), origin) });
+        if let Err(e) = done.and_then(|()| patient(Instant::now() + PATIENCE, true, || put(&tmp, &path))) {
             let _ = std::fs::remove_file(&tmp);
             return Err(e.into());
         }
@@ -165,11 +214,13 @@ impl Root {
     /// of the file, and the one of the backup.
     pub fn replace(&self, _: &Path, names: &[String], good: fn(&str) -> bool, same: &dyn Fn(&[u8]) -> bool, b: &[u8], backup: bool) -> Result<(Vec<String>, Option<String>), No> {
         let (p, _) = self.walk(names, false)?;
-        let held = folder(p.parent().ok_or(No::Outside)?, SHARE_READ_WRITE)?;
+        let inside = folder(p.parent().ok_or(No::Outside)?, SHARE_READ_WRITE)?;
+        let until = Instant::now() + PATIENCE;
         // Nobody else writes in it while it is open here: others may only read it, or give it another name.
-        let mut was = OpenOptions::new().read(true).share_mode(SHARE_READ_DELETE).open(&p)?;
+        let look = |p: &Path| OpenOptions::new().read(true).share_mode(SHARE_READ_DELETE).open(p);
+        let mut was = patient(until, false, || look(&p)).map_err(|e| failed(e, "reading it", false))?;
         let (at, names) = self.holds(&was)?;
-        let (dir, _) = self.holds(&held)?;
+        let (dir, _) = self.holds(&inside)?;
         let m = was.metadata()?;
         let name = names.last().ok_or(No::Kind)?.clone();
         if at.parent() != Some(&dir) || hidden(&m) || !good(&name) {
@@ -182,18 +233,11 @@ impl Root {
             return Err(No::Locked);
         }
         let mut old = vec![];
-        std::io::Read::take(&mut was, super::LARGEST + 1).read_to_end(&mut old)?;
+        std::io::Read::take(&mut was, super::LARGEST + 1).read_to_end(&mut old).map_err(|e| failed(e, "reading it", false))?;
         if !same(&old) {
             return Err(No::Changed);
         }
-        // Where it came from: without it, a document that somebody sent would be opened as one of the user, with its
-        // macros. It has a limit, for it is a few lines.
-        let mut origin = vec![];
-        let zone = |p: &Path| PathBuf::from([p.as_os_str(), std::ffi::OsStr::new(":Zone.Identifier")].into_iter().collect::<OsString>());
-        // There are disks without this.
-        if let Ok(f) = File::open(zone(&at)) {
-            f.take(64 << 10).read_to_end(&mut origin)?;
-        }
+        let origin = origin_at(&at);
         let new = || dir.join(format!(".rustyoffice-{}.tmp", crate::platform::new_token()));
         let written = |to: &Path, b: &[u8]| -> std::io::Result<()> {
             let mut f = OpenOptions::new().write(true).create_new(true).open(to)?;
@@ -206,26 +250,67 @@ impl Root {
             Ok(())
         };
         let (tmp, copy) = (new(), new());
-        let kept = backup.then(|| ooxml::fits(&name, ".bak"));
-        let done = || -> std::io::Result<()> {
-            written(&tmp, b)?;
-            if let Some(k) = &kept {
-                written(&copy, &old)?;
-                put_over(&copy, &dir.join(k))?;
+        // The copy of what there was: with a name that nobody has, whatever happens.
+        let copied = || -> std::io::Result<(String, bool)> {
+            let is = |n: &String| super::is_backup(n, &name) && std::fs::symlink_metadata(dir.join(n)).is_ok_and(|m| m.is_file() && m.len() == old.len() as u64) && std::fs::read(dir.join(n)).is_ok_and(|x| x == old);
+            if let Some(n) = std::fs::read_dir(&dir)?.take(MAX_NAMES).flatten().filter_map(|e| e.file_name().into_string().ok()).find(is) {
+                return Ok((n, false));
+            }
+            written(&copy, &old)?;
+            for i in 0..super::COPIES {
+                let n = ooxml::fits(&name, &super::backup_end(i));
+                match patient(until, true, || put(&copy, &dir.join(&n))) {
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                    r => return r.map(|()| (n, true)),
+                }
+            }
+            Err(std::io::ErrorKind::AlreadyExists.into())
+        };
+        let mut kept = None;
+        let mut done = || -> Result<(), No> {
+            written(&tmp, b).map_err(|e| failed(e, "writing the new version beside it", false))?;
+            if backup {
+                kept = Some(copied().map_err(|e| failed(e, "making the copy of what there was", true))?);
             }
             Ok(())
         };
-        // One that is open cannot always be replaced: it is let go at the last moment.
-        let over = |was: File| {
+        // One that is open cannot always be replaced: it is let go at the last moment. If somebody else has it open
+        // it is tried again, and it is looked at each time, for they may have been writing in it.
+        let over = |was: File| -> Result<(), No> {
             drop(was);
-            put_over(&tmp, &at)
+            let what = "putting the new version in its place";
+            let mut wait = Duration::from_millis(10);
+            loop {
+                let e = match put_over(&tmp, &at) {
+                    Ok(()) => return Ok(()),
+                    Err(e) => e,
+                };
+                if !held(&e, true) || Instant::now() >= until {
+                    return Err(failed(e, what, true));
+                }
+                std::thread::sleep(wait);
+                wait = (wait * 2).min(Duration::from_millis(160));
+                let mut f = patient(until, false, || look(&at)).map_err(|e| failed(e, what, true))?;
+                if f.metadata()?.permissions().readonly() {
+                    return Err(No::Locked);
+                }
+                let mut now = vec![];
+                std::io::Read::take(&mut f, super::LARGEST + 1).read_to_end(&mut now).map_err(|e| failed(e, what, true))?;
+                if now != old {
+                    return Err(No::Changed);
+                }
+            }
         };
         if let Err(e) = done().and_then(|()| over(was)) {
             let _ = std::fs::remove_file(&tmp);
             let _ = std::fs::remove_file(&copy);
-            return Err(e.into());
+            // The one that has just been made is not needed.
+            if let Some((n, true)) = &kept {
+                let _ = std::fs::remove_file(dir.join(n));
+            }
+            return Err(e);
         }
-        Ok((names, kept))
+        Ok((names, kept.map(|k| k.0)))
     }
     pub fn entries(&self, _: &Path, names: &[String]) -> Result<(Vec<Entry>, Vec<String>), No> {
         let (p, _) = self.walk(names, false)?;

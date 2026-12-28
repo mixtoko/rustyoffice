@@ -6524,3 +6524,22 @@ Recuperar lo que se pueda	Herstellen wat kan
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	Dit zijn OneNote-notities, die RustyOffice niet opent. Exporteer ze in OneNote naar Word of pdf.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	‘{}’ is eigenlijk {} en is zo geopend. Kies een andere naam om wijzigingen op te slaan
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	‘{}’ is een webpagina. Als je die hebt gedownload, kan het een melding van de website zijn en niet het bestand dat je wilde
+Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Verplaats RustyOffice eerst naar de map Programma’s en open het opnieuw: het staat nu op een plek die elke keer verandert.
+Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Let op: u hebt uw hele persoonlijke map gekozen, een map die deze bevat of een hele schijf. De agent ziet alle documenten daarin. Kies liever een kleinere map.
+Añade una carpeta para ver lo que hay que copiar.	Voeg een map toe om te zien wat u moet kopiëren.
+Bloque de configuración	Configuratieblok
+Carpetas	Mappen
+Conectar un agente de IA	Een AI-agent verbinden
+Copiado	Gekopieerd
+Copiar el bloque	Blok kopiëren
+Copiar la orden	Opdracht kopiëren
+El nombre de esa carpeta no se puede escribir en la configuración	De naam van die map kan niet in de configuratie worden geschreven
+Lo que lea puede llegar a la empresa que da ese servicio. Y un documento puede llevar escritas instrucciones para engañar al agente: elige solo las carpetas que hagan falta y revisa lo que haga.	Wat hij leest, kan terechtkomen bij het bedrijf dat die dienst levert. En een document kan instructies bevatten die bedoeld zijn om de agent te misleiden: kies alleen de mappen die nodig zijn en controleer wat hij doet.
+No se sabe dónde está instalado este programa.	Het is niet bekend waar dit programma is geïnstalleerd.
+O la orden, si la pide	Of de opdracht, als daarom wordt gevraagd
+Para la configuración del agente	Voor de configuratie van de agent
+RustyOffice no tiene permiso para llegar a esa carpeta desde fuera de esta ventana. Elige una de tu carpeta personal	RustyOffice heeft geen toestemming om die map buiten dit venster te bereiken. Kies er een in uw persoonlijke map
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, crear otros y cambiar los que hay, y nada de fuera de ellas.	Een AI-programma dat MCP spreekt, kan de documenten in de gekozen mappen doorzoeken, lezen en bekijken, nieuwe maken en bestaande wijzigen, en niets daarbuiten.
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, y nada de fuera de ellas. No podrá crearlos ni cambiarlos.	Een AI-programma dat MCP spreekt, kan de documenten in de gekozen mappen doorzoeken, lezen en bekijken, en niets daarbuiten. Het kan ze niet maken of wijzigen.
+Conectar un agente de IA…	Een AI-agent verbinden…
+Carpetas para el agente	Mappen voor de agent

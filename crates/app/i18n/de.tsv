@@ -6588,3 +6588,22 @@ Recuperar lo que se pueda	Lesbares wiederherstellen
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	Das sind OneNote-Notizen, die RustyOffice nicht öffnet. Exportieren Sie sie in OneNote als Word oder PDF.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	„{}“ ist in Wirklichkeit {} und wurde so geöffnet. Wählen Sie einen anderen Namen, um Änderungen zu speichern
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	„{}“ ist eine Webseite. Wenn Sie sie heruntergeladen haben, ist es vielleicht ein Hinweis der Website und nicht die gewünschte Datei
+Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Verschieben Sie RustyOffice zuerst in den Ordner „Programme“ und öffnen Sie es erneut: Es liegt jetzt an einem Ort, der sich jedes Mal ändert.
+Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Achtung: Sie haben Ihren gesamten persönlichen Ordner, einen übergeordneten Ordner oder ein ganzes Laufwerk gewählt. Der Agent sieht alle Dokumente darin. Besser ist ein kleinerer Ordner.
+Añade una carpeta para ver lo que hay que copiar.	Fügen Sie einen Ordner hinzu, um zu sehen, was zu kopieren ist.
+Bloque de configuración	Konfigurationsblock
+Carpetas	Ordner
+Conectar un agente de IA	KI-Agenten verbinden
+Copiado	Kopiert
+Copiar el bloque	Block kopieren
+Copiar la orden	Befehl kopieren
+El nombre de esa carpeta no se puede escribir en la configuración	Der Name dieses Ordners lässt sich nicht in die Konfiguration schreiben
+Lo que lea puede llegar a la empresa que da ese servicio. Y un documento puede llevar escritas instrucciones para engañar al agente: elige solo las carpetas que hagan falta y revisa lo que haga.	Was er liest, kann an das Unternehmen gelangen, das den Dienst anbietet. Außerdem kann ein Dokument Anweisungen enthalten, die den Agenten täuschen sollen: Wählen Sie nur die nötigen Ordner und prüfen Sie, was er tut.
+No se sabe dónde está instalado este programa.	Es ist nicht bekannt, wo dieses Programm installiert ist.
+O la orden, si la pide	Oder der Befehl, falls er verlangt wird
+Para la configuración del agente	Für die Konfiguration des Agenten
+RustyOffice no tiene permiso para llegar a esa carpeta desde fuera de esta ventana. Elige una de tu carpeta personal	RustyOffice darf außerhalb dieses Fensters nicht auf diesen Ordner zugreifen. Wählen Sie einen in Ihrem persönlichen Ordner
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, crear otros y cambiar los que hay, y nada de fuera de ellas.	Ein KI-Programm, das MCP spricht, kann die Dokumente in den gewählten Ordnern durchsuchen, lesen und ansehen, neue erstellen und vorhandene ändern, aber nichts außerhalb davon.
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, y nada de fuera de ellas. No podrá crearlos ni cambiarlos.	Ein KI-Programm, das MCP spricht, kann die Dokumente in den gewählten Ordnern durchsuchen, lesen und ansehen, aber nichts außerhalb davon. Erstellen oder ändern kann es sie nicht.
+Conectar un agente de IA…	KI-Agenten verbinden…
+Carpetas para el agente	Ordner für den Agenten

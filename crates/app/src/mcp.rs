@@ -6,6 +6,7 @@
 //! messages (`json`), reaches files of the folders given and no others (`folders`), and leaves the documents
 //! to a process that has a copy and nothing else (`job`, and `worker` on its side, which reads with `look`).
 mod actions;
+pub(crate) mod connect;
 mod edit;
 mod folders;
 mod job;
@@ -18,7 +19,7 @@ use folders::{Folders, No};
 use job::{Fail, Private, Said, Stop};
 use json::{object, Json};
 pub(crate) use look::{range, sheet};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -118,8 +119,9 @@ pub struct Server {
     /// The revision with which each document was left here, by its path, to know if there is something of others to
     /// keep.
     ours: Mutex<HashMap<String, String>>,
-    /// Only one looks at a file and puts another in its place at a time.
-    placing: Mutex<()>,
+    /// The files that are being looked at and changed: only one does it with each at a time.
+    placing: Mutex<HashSet<String>>,
+    placed: Condvar,
     /// Files that are being put in their place: they are not left halfway.
     writing: AtomicUsize,
     /// The documents are opened in this process: for the fuzzer, which cannot start itself as the program.
@@ -337,6 +339,12 @@ impl Server {
     fn done(&self, c: &Call) -> Result<Given, Fail> {
         let a = &c.arguments;
         let no = |what: &'static str| move |e: No| Fail::Said(refused(&e, what));
+        if c.tool.name == "help" {
+            let name = a.get("tool").str().unwrap_or_default();
+            let known = |t: &&Tool| !(self.read_only && t.writes);
+            let t = Tool::named(name).filter(known).ok_or_else(|| Fail::Said(format!("There is no such tool. There are: {}.", tools::TOOLS.iter().filter(known).map(|t| t.name).collect::<Vec<_>>().join(", "))))?;
+            return t.help(a.get("action").str()).map(|said| Given { said, picture: None }).map_err(Fail::Said);
+        }
         if self.folders.is_empty() {
             return Err(Fail::Said("No folder has been allowed, so no document can be reached. The user has to add the folder to the arguments with which this server is started: rustyoffice --mcp --folder /path/of/the/folder (it can be repeated; with --read-only nothing can be written). Tell the user so.".into()));
         }
@@ -389,7 +397,7 @@ impl Server {
                 if c.flight.off.load(SeqCst) {
                     return Err(Fail::Stopped);
                 }
-                let at = self.folders.create(output.unwrap_or_default(), writable, &new).map_err(no("output"))?;
+                let at = self.folders.create_from(output.unwrap_or_default(), writable, &new, &d.origin).map_err(no("output"))?;
                 o.push(("written".into(), at.into()));
                 o.push(("bytes".into(), new.len().into()));
             }
@@ -487,7 +495,7 @@ impl Server {
         });
         let tool = if creates { "convert" } else { c.tool.name };
         let ask = object! {"tool": tool, "make": kind, "folder": at.to_string_lossy().into_owned(), "name": d.as_ref().map(|d| d.name.as_str()), "output": made.as_str(), "pictures": pictures, "locale": locale(), "arguments": a.clone()};
-        drop(d);
+        let origin = d.map(|d| d.origin).unwrap_or_default();
         #[cfg(feature = "typing")]
         if self.here {
             return worker::done(&ask, at).map(|v| Given { said: v, picture: None }).map_err(Fail::Document);
@@ -500,10 +508,10 @@ impl Server {
         }
         let now = encryption::fingerprint(&new);
         let (path, backup) = match output {
-            Some(o) => (self.folders.create(o, own, &new).map_err(no("output"))?, None),
+            Some(o) => (self.folders.create_from(o, own, &new, &origin).map_err(no("output"))?, None),
             None => {
                 let path = source.unwrap_or_default();
-                let _placing = held(&self.placing);
+                let _placing = self.placing(place.as_deref().unwrap_or_default(), &c.flight.off)?;
                 // Somebody may have opened it since this began.
                 if place.as_deref().is_none_or(|p| crate::file_lock::holder(Path::new(p)).is_some()) {
                     return Err(said(HELD));
@@ -524,6 +532,35 @@ impl Server {
         Ok(Given { said, picture: None })
     }
 }
+/// A file that is being changed. Others wait for it.
+struct Placing<'a>(&'a Server, String);
+impl Server {
+    fn placing(&self, path: &str, off: &AtomicBool) -> Result<Placing<'_>, Fail> {
+        // Where big and small letters are the same, two names are one file; where they are not, one waits for nothing.
+        let (key, until) = (path.to_lowercase(), Instant::now() + PATIENCE);
+        let mut v = held(&self.placing);
+        loop {
+            if off.load(SeqCst) {
+                return Err(Fail::Stopped);
+            }
+            if v.insert(key.clone()) {
+                return Ok(Placing(self, key));
+            }
+            if Instant::now() > until {
+                return Err(Fail::Said("Another call is changing this document and has not ended. Nothing has been changed. Try again.".into()));
+            }
+            v = self.placed.wait_timeout(v, Duration::from_millis(100)).unwrap_or_else(|e| e.into_inner()).0;
+        }
+    }
+}
+impl Drop for Placing<'_> {
+    fn drop(&mut self) {
+        held(&self.0.placing).remove(&self.1);
+        self.0.placed.notify_all();
+    }
+}
+/// How long one waits for another that changes the same file.
+const PATIENCE: Duration = if cfg!(test) { Duration::from_millis(300) } else { Duration::from_secs(10) };
 struct Writing<'a>(&'a AtomicUsize);
 impl Writing<'_> {
     fn new(n: &AtomicUsize) -> Writing<'_> {

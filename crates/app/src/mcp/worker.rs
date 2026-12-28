@@ -133,6 +133,9 @@ pub(super) fn done(ask: &Json, dir: &Path) -> Result<Json, String> {
         }
         let lost = crate::convert(&file, &out, false).map_err(told)?;
         let mut v = object! {"not_kept": look::messages(&lost)};
+        if let (Json::Object(v), Some(x)) = (&mut v, look::like_formulas(&out)) {
+            v.push(("texts_like_formulas".into(), x));
+        }
         // The formats that have no passwords leave the document open to anybody.
         if let (Json::Object(v), true) = (&mut v, args.get("password").str().is_some()) {
             // As somebody who does not know it.
@@ -157,6 +160,9 @@ pub(super) fn done(ask: &Json, dir: &Path) -> Result<Json, String> {
         "search" => d.search(args),
         _ => Err("nothing was asked".into()),
     };
+    if let (Ok(Json::Object(v)), true) = (&mut said, ["inspect", "read_cells"].contains(&tool)) {
+        v.extend(d.going_out());
+    }
     if let (Ok(Json::Object(v)), Some(l)) = (&mut said, losses) {
         v.push(("lost_if_changed_here".into(), l.into_iter().map(Json::from).collect::<Vec<_>>().into()));
     }
@@ -222,7 +228,6 @@ fn made(ask: &Json, kind: &str, dir: &Path) -> Result<Json, String> {
     in_english(|| super::edit::begin(&mut o, text.unwrap_or_default(), &out))?;
     saved(&mut o, ask, dir, object! {})
 }
-/// An error of the program, for a model.
 /// The errors of the system for lack of room, by their number: a Mac does not always give the signal of a file that
 /// is larger than it may be.
 fn no_room(e: &str) -> Option<&'static str> {
@@ -245,6 +250,7 @@ fn lack_of_room_is_said() {
     assert_eq!(of(libc::EFBIG), TOO_LARGE);
     assert!([libc::ENOSPC, libc::EDQUOT].iter().all(|n| of(*n).contains("no room")) && !of(libc::EACCES).contains("room"));
 }
+/// An error of the program, for a model.
 fn told(e: String) -> String {
     #[cfg(unix)]
     if TOO_MUCH.load(std::sync::atomic::Ordering::SeqCst) {

@@ -119,6 +119,22 @@ fn inside_of(d: &std::path::Path) -> Vec<String> {
     v.sort();
     v
 }
+/// What the copies made there have.
+fn copies(d: &std::path::Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(d).unwrap().map(|e| e.unwrap()).filter(|e| e.file_name().to_string_lossy().split('.').rev().take(2).all(|p| p == "bak" || p.len() > 14)).map(|e| std::fs::read_to_string(e.path()).unwrap()).collect();
+    v.sort();
+    v
+}
+#[test]
+fn names_of_the_copies() {
+    let n = format!("a.b.md{}", backup_end(0));
+    assert!(is_backup(&n, "a.b.md") && is_backup(&format!("a.md{}", backup_end(3)), "a.md"), "{n}");
+    let long = "x".repeat(250) + ".md";
+    assert!(is_backup(&ooxml::fits(&long, &backup_end(0)), &long));
+    for n in ["a.md.bak", "a.md.20261228.bak", "a.md.20261228-0130.bak", "a.md.20261228-01301x.bak", "a.md.20261228-013012-.bak", "b.md.20261228-013012.bak", "a.md.20261228-013012"] {
+        assert!(!is_backup(n, "a.md"), "{n}");
+    }
+}
 #[test]
 fn what_was_read_is_replaced() {
     let d = some("mcp-replace");
@@ -133,9 +149,14 @@ fn what_was_read_is_replaced() {
     assert_eq!(put("a.txt", "in/a.txt", "three", true).unwrap_err(), No::Changed);
     assert_eq!((now("in/a.txt"), inside_of(&d.join("in"))), ("two".into(), before));
     let (_, bak) = put("below/b.txt", "in/below/b.txt", "new", true).unwrap();
-    assert!(bak.unwrap().ends_with("b.txt.bak") && now("in/below/b.txt.bak") == "in/below/b.txt" && now("in/below/b.txt") == "new");
+    let bak = bak.unwrap();
+    assert!(is_backup(bak.rsplit(['/', '\\']).next().unwrap(), "b.txt") && std::fs::read(&bak).unwrap() == b"in/below/b.txt" && now("in/below/b.txt") == "new");
+    // Each one has its own, also in the same second, and one that is already there is enough.
     assert_eq!(put("below/b.txt", "new", "newer", true).map(|x| x.0.ends_with("b.txt")), Ok(true));
-    assert_eq!(now("in/below/b.txt.bak"), "new");
+    assert_eq!(copies(&d.join("in/below")), ["in/below/b.txt", "new"]);
+    put("below/b.txt", "newer", "new", true).unwrap();
+    let (_, again) = put("below/b.txt", "new", "end", true).unwrap();
+    assert_eq!((copies(&d.join("in/below")), std::fs::read(again.unwrap()).unwrap()), (vec!["in/below/b.txt".into(), "new".into(), "newer".into()], b"new".to_vec()));
     for (p, e) in [("../out/secret.txt", No::Outside), ("none.txt", No::Missing), ("below", No::Kind), (".hidden.txt", No::Name)] {
         assert_eq!(put(p, "", "x", false).unwrap_err(), e, "{p}");
     }
@@ -256,10 +277,11 @@ mod links {
         }
         symlink(d.join("out/secret.txt"), d.join("in/bad.txt")).unwrap();
         assert_eq!(f.replace("bad.txt", text, &|_| true, b"new", false).unwrap_err(), No::Outside);
-        // The one of the copy is changed, and not what it leads to.
+        // One that the user has made stays, and so does what it leads to.
         symlink(d.join("out/secret.txt"), d.join("in/a.txt.bak")).unwrap();
         f.replace("a.txt", text, &|_| true, b"newer", true).unwrap();
-        assert_eq!(std::fs::read(d.join("in/a.txt.bak")).unwrap(), b"new");
+        assert!(d.join("in/a.txt.bak").symlink_metadata().unwrap().is_symlink());
+        assert_eq!(super::copies(&d.join("in")), ["new"]);
         assert_eq!(std::fs::read(d.join("out/secret.txt")).unwrap(), b"out/secret.txt");
         // Somebody writes in it while it is being done.
         let r = f.replace("a.txt", text, &|b| {
@@ -268,10 +290,19 @@ mod links {
         }, b"x", true);
         assert_eq!((r.unwrap_err(), std::fs::read(&p).unwrap()), (No::Changed, b"of others".to_vec()));
         assert!(super::inside_of(&d.join("in")).iter().all(|n| !n.contains("rustyoffice")));
-        // A folder in the place of the copy: nothing is changed without it.
-        std::fs::remove_file(d.join("in/a.txt.bak")).unwrap();
-        std::fs::create_dir(d.join("in/a.txt.bak")).unwrap();
-        assert!(matches!(f.replace("a.txt", text, &|_| true, b"x", true), Err(No::System(_))));
+        // If in the end it is not changed, its copy goes away, and only that one.
+        let r = f.replace("a.txt", text, &|_| {
+            let p = p.clone();
+            std::thread::spawn(move || (0..400).for_each(|i| {
+                let _ = std::fs::write(&p, format!("of others {i}"));
+                std::thread::sleep(std::time::Duration::from_micros(50));
+            }));
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            true
+        }, b"x", true);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert_eq!((r.unwrap_err(), super::copies(&d.join("in"))), (No::Changed, vec!["new".to_string()]));
+        std::fs::write(&p, "of others").unwrap();
         // SAFETY: it only says who we are. To root nothing is read-only.
         if unsafe { libc::geteuid() } != 0 {
             std::fs::set_permissions(&p, PermissionsExt::from_mode(0o440)).unwrap();
@@ -289,16 +320,12 @@ mod links {
         let before = super::inside_of(&d.join("in"));
         sys::SIMPLE.set(true);
         let r = f.replace("a.txt", text, &|_| true, b"new", true);
-        assert_eq!((r.is_ok(), std::fs::read(&p).unwrap(), std::fs::read(d.join("in/a.txt.bak")).unwrap()), (true, b"new".to_vec(), b"in/a.txt".to_vec()));
+        assert_eq!((r.is_ok(), std::fs::read(&p).unwrap(), super::copies(&d.join("in"))), (true, b"new".to_vec(), vec!["in/a.txt".to_string()]));
         // Somebody writes in it while it is being done.
         let r = f.replace("a.txt", text, &|_| std::fs::write(&p, "of others").is_ok(), b"x", false);
         assert_eq!((r.unwrap_err(), std::fs::read(&p).unwrap()), (No::Changed, b"of others".to_vec()));
-        // Without a copy nothing is changed.
-        std::fs::remove_file(d.join("in/a.txt.bak")).unwrap();
-        assert_eq!(super::inside_of(&d.join("in")), before);
-        std::fs::create_dir(d.join("in/a.txt.bak")).unwrap();
-        assert!(matches!(f.replace("a.txt", text, &|_| true, b"x", true), Err(No::System(_))));
-        assert_eq!(std::fs::read(&p).unwrap(), b"of others");
+        f.replace("a.txt", text, &|_| true, b"end", true).unwrap();
+        assert_eq!((super::copies(&d.join("in")), super::inside_of(&d.join("in")).len()), (vec!["in/a.txt".into(), "of others".into()], before.len() + 2));
         assert!(super::inside_of(&d.join("in")).iter().all(|n| !n.contains("rustyoffice")));
         sys::SIMPLE.set(false);
     }
@@ -405,6 +432,80 @@ fn short_and_hidden_names() {
     assert!(l.files.iter().all(|x| x.1.name != "unseen.txt" && x.1.name != ".hidden.txt"));
 }
 
+/// One that looks for viruses has it open a moment, just after it is written.
+#[cfg(windows)]
+#[test]
+fn somebody_has_it_open() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let d = some("mcp-open");
+    let f = folders(&d, &["in"]);
+    let p = d.join("in/a.txt");
+    let was = std::fs::read(&p).unwrap();
+    let put = |old: &[u8], new: &str| f.replace("a.txt", text, &|b| b == old, new.as_bytes(), false).map(|_| ());
+    // Without letting anybody else in; and letting them read, so that only the last step fails.
+    for (i, share) in [0u32, 1].into_iter().enumerate() {
+        let new = format!("new {i}");
+        let old = std::fs::read(&p).unwrap();
+        let held = std::fs::OpenOptions::new().read(true).share_mode(share).open(&p).unwrap();
+        let t = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            drop(held);
+        });
+        assert_eq!(put(&old, &new), Ok(()), "{share}");
+        t.join().unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), new.as_bytes());
+    }
+    // Whoever has it open was writing in it.
+    std::fs::write(&p, &was).unwrap();
+    let mut held = std::fs::OpenOptions::new().write(true).share_mode(1).open(&p).unwrap();
+    let t = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        std::io::Write::write_all(&mut held, b"#").unwrap();
+    });
+    assert_eq!(put(&was, "lost"), Err(No::Changed));
+    t.join().unwrap();
+    assert_eq!(std::fs::read(&p).unwrap()[0], b'#');
+    // One that does not let go: it is said, and nothing is left beside it.
+    let old = std::fs::read(&p).unwrap();
+    let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(&p).unwrap();
+    let e = put(&old, "never").unwrap_err();
+    assert!(matches!(&e, No::System(s) if s.contains("putting the new version in its place") && s.contains("another program")), "{e:?}");
+    drop(held);
+    assert_eq!(std::fs::read(&p).unwrap(), old);
+    assert!(std::fs::read_dir(d.join("in")).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".tmp")));
+    // One that is read-only is not waited for.
+    let mut m = std::fs::metadata(&p).unwrap().permissions();
+    m.set_readonly(true);
+    std::fs::set_permissions(&p, m.clone()).unwrap();
+    let t = std::time::Instant::now();
+    assert_eq!(put(&old, "never"), Err(No::Locked));
+    assert!(t.elapsed() < std::time::Duration::from_secs(1));
+    #[allow(clippy::permissions_set_readonly_false)]
+    m.set_readonly(false);
+    std::fs::set_permissions(&p, m).unwrap();
+}
+
+/// What is made of a document that was downloaded has come from the same place.
+#[cfg(target_os = "linux")]
+#[test]
+fn what_is_made_of_it_came_from_there_too() {
+    let d = some("mcp-origin");
+    let f = folders(&d, &["in"]);
+    let at = |n: &str| std::ffi::CString::new(d.join(n).to_str().unwrap()).unwrap();
+    let (name, url) = (c"user.xdg.origin.url", b"http://a.example/x");
+    // SAFETY: names that end in zero and the length of what is written.
+    if unsafe { libc::setxattr(at("in/a.txt").as_ptr(), name.as_ptr(), url.as_ptr().cast(), url.len(), 0) } != 0 {
+        return;
+    }
+    let x = f.read("a.txt", text).unwrap();
+    f.create_from("new.txt", text, b"1", &x.origin).unwrap();
+    let mut b = [0u8; 64];
+    // SAFETY: names that end in zero, and it writes at most what there is room for.
+    let n = unsafe { libc::getxattr(at("in/new.txt").as_ptr(), name.as_ptr(), b.as_mut_ptr().cast(), b.len()) };
+    assert_eq!(&b[..n.max(0) as usize], url);
+    assert!(f.read("below/b.txt", text).unwrap().origin.is_empty());
+}
+
 /// A document that somebody sent goes on being from outside after it is changed, and its copy too.
 #[cfg(any(windows, target_os = "macos"))]
 #[test]
@@ -428,7 +529,10 @@ fn where_it_came_from_is_kept() {
         )
     };
     set(&p, mark);
-    f.replace("a.txt", text, &|_| true, b"new", true).unwrap();
+    let (_, bak) = f.replace("a.txt", text, &|_| true, b"new", true).unwrap();
     assert_eq!(std::fs::read(&p).unwrap(), b"new");
-    assert_eq!((get(&p), get(&d.join("in/a.txt.bak"))), (mark.to_string(), mark.to_string()));
+    assert_eq!((get(&p), get(std::path::Path::new(&bak.unwrap()))), (mark.to_string(), mark.to_string()));
+    let origin = f.read("a.txt", text).unwrap().origin;
+    f.create_from("other.txt", text, b"1", &origin).unwrap();
+    assert_eq!(get(&d.join("in/other.txt")), mark);
 }

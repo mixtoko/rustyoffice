@@ -37,6 +37,7 @@ Theme	donkere modus; lichte modus; zwart thema
 Shared(FullScreen)	werkbalken verbergen; lint verbergen
 Ribbon(Use(true))	interface met tabbladen; lint weergeven
 Help(Guide)	handleiding; gebruikershandleiding; zelfstudie
+Help(Agents)	mcp; kunstmatige intelligentie; assistent; copilot; chatgpt; claude
 Help(About)	versie; productinformatie
 Image	afbeelding invoegen; afbeelding uit bestand; afbeeldingen
 Signing(ExportSigned)	digitale handtekening; document ondertekenen; certificaat

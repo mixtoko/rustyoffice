@@ -37,6 +37,7 @@ Theme	mode fosc; mode clar; tema negre
 Shared(FullScreen)	amaga les barres; amaga la cinta
 Ribbon(Use(true))	interfície en pestanyes; mostra la cinta
 Help(Guide)	manual; guia de l'usuari; tutorial
+Help(Agents)	mcp; intel·ligència artificial; assistent; copilot; chatgpt; claude
 Help(About)	versió; informació del producte
 Image	insereix una imatge; imatge des d'un fitxer; imatges
 Signing(ExportSigned)	signatura digital; signa el document; certificat

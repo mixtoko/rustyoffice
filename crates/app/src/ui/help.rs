@@ -8,6 +8,8 @@ pub(super) enum Ay {
     Menu,
     /// What people want to do, step by step (F1).
     Guide,
+    /// What an agent of artificial intelligence needs to use the documents.
+    Agents,
     About,
     Donate,
     Code,
@@ -67,6 +69,7 @@ impl App {
                 self.open_menu(self.menu_pos.0, self.menu_pos.1, options(donate));
             }
             Ay::Guide => self.open_guide(),
+            Ay::Agents => self.open_agents(),
             Ay::About => self.prompt = Some(about(self.suite.component, donate)),
             Ay::Donate => return donate.map(|u| WindowCommand::OpenExternal(u.into())),
             Ay::Code => return support::link(support::REPOSITORY).map(|u| WindowCommand::OpenExternal(u.into())),

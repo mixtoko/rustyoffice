@@ -6524,3 +6524,22 @@ Recuperar lo que se pueda	Berreskuratu ahal dena
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	OneNote oharrak dira, eta RustyOffice-k ez ditu irekitzen. OneNote-n, esportatu Word-era edo PDFra.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	«{}» berez {} da, eta horrela ireki da. Aldaketak gordetzeko, aukeratu beste izen bat
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	«{}» web-orri bat da. Deskargatu baduzu, baliteke webguneko ohar bat izatea, eta ez nahi zenuen fitxategia
+Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Lehenik, eraman RustyOffice Aplikazioak karpetara eta ireki berriro: orain aldiro aldatzen den leku batean dago.
+Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Kontuz: zure karpeta pertsonal osoa, hura barruan duen bat edo disko oso bat aukeratu duzu. Agenteak barruko dokumentu guztiak ikusiko ditu. Hobe da txikiago bat aukeratzea.
+Añade una carpeta para ver lo que hay que copiar.	Gehitu karpeta bat zer kopiatu behar den ikusteko.
+Bloque de configuración	Konfigurazio-blokea
+Carpetas	Karpetak
+Conectar un agente de IA	Konektatu AA agente bat
+Copiado	Kopiatuta
+Copiar el bloque	Kopiatu blokea
+Copiar la orden	Kopiatu agindua
+El nombre de esa carpeta no se puede escribir en la configuración	Karpeta horren izena ezin da konfigurazioan idatzi
+Lo que lea puede llegar a la empresa que da ese servicio. Y un documento puede llevar escritas instrucciones para engañar al agente: elige solo las carpetas que hagan falta y revisa lo que haga.	Irakurtzen duena zerbitzua ematen duen enpresara irits daiteke. Eta dokumentu batek agentea engainatzeko argibideak eduki ditzake: aukeratu behar diren karpetak bakarrik eta berrikusi egiten duena.
+No se sabe dónde está instalado este programa.	Ez dakigu non dagoen instalatuta programa hau.
+O la orden, si la pide	Edo agindua, eskatzen badu
+Para la configuración del agente	Agentearen konfiguraziorako
+RustyOffice no tiene permiso para llegar a esa carpeta desde fuera de esta ventana. Elige una de tu carpeta personal	RustyOfficek ez du baimenik karpeta horretara leiho honetatik kanpo iristeko. Aukeratu zure karpeta pertsonaleko bat
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, crear otros y cambiar los que hay, y nada de fuera de ellas.	MCP darabilen AA programa batek aukeratutako karpetetako dokumentuak bilatu, irakurri eta ikusi, beste batzuk sortu eta daudenak aldatu ahal izango ditu, eta kanpoko ezer ez.
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, y nada de fuera de ellas. No podrá crearlos ni cambiarlos.	MCP darabilen AA programa batek aukeratutako karpetetako dokumentuak bilatu, irakurri eta ikusi ahal izango ditu, eta kanpoko ezer ez. Ezingo ditu sortu edo aldatu.
+Conectar un agente de IA…	Konektatu AA agente bat…
+Carpetas para el agente	Agentearentzako karpetak

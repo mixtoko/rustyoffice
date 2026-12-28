@@ -336,9 +336,20 @@ impl Editor {
         let v: Vec<HeaderText> = self.section_starts().iter().map(|p| self.header_text_of(*p, footer, pages)).collect();
         (v.len() > 1).then(|| v.windows(2).all(|w| w[0] == w[1]))
     }
-    /// Whether some section has in it, for the usual pages, what `HeaderText` cannot hold.
+    /// Whether some section has in it, for the usual pages, what `HeaderText` cannot hold, several paragraphs, links,
+    /// content controls or changes that somebody else has left to be accepted.
     pub fn header_has_more(&self, footer: bool) -> bool {
-        self.section_starts().iter().any(|p| self.header_text_of(*p, footer, Pages::Usual).more)
+        let more = |p: u32| {
+            let v = self.story_blocks(p, footer, Pages::Usual).map(Vec::as_slice).unwrap_or_default();
+            let mut id = 0;
+            crate::paragraphs(v, &mut |p| if id == 0 { id = p.id });
+            let mut other = v.len() > 1 || self.header_text_of(p, footer, Pages::Usual).more;
+            if id != 0 {
+                self.root(id).walk(&mut |x| other |= matches!(x.local(), "hyperlink" | "sdt") || matches!(x.local(), "ins" | "del" | "moveFrom" | "moveTo" | "rPrChange" | "pPrChange") && !self.is_own(x));
+            }
+            other
+        };
+        self.section_starts().into_iter().any(more)
     }
     /// Like `set_header_text`, in every section: one takes it from the one before unless its
     /// lines are of another width.

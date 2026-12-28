@@ -204,7 +204,7 @@ impl Open {
         let lost = self.app.convert_to(to)?;
         // Over itself, what is not saved for a reason that would be asked or said in the window is an error here.
         match self.app.tabs.first() {
-            Some(p) if p.is_modified() => Err(p.note.clone().unwrap_or_else(|| "The document could not be saved.".into())),
+            Some(p) if p.path == to && p.is_modified() => Err(p.note.clone().unwrap_or_else(|| "The document could not be saved.".into())),
             _ => Ok(lost),
         }
     }
