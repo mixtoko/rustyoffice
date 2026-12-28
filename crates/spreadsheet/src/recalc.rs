@@ -612,8 +612,13 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             }
             // One written here with a function that does not exist says so. What a file had of a
             // function that is not known here stays.
-            if res.is_none() && !bad_one && not_a_function(l, p) {
-                (size, alone, res) = ((1, 1), None, Some(vec![Value::Error(crate::eval::NAME)]));
+            if res.is_none() && !bad_one {
+                let known = if dynamic { array_of_names(l, p, g, n, &bad) } else { None };
+                if let Some((s, v)) = known {
+                    (size, alone, res) = (s, None, Some(v));
+                } else if not_a_function(l, p) {
+                    (size, alone, res) = ((1, 1), None, Some(vec![Value::Error(crate::eval::NAME)]));
+                }
             }
             // It would read the cells it fills.
             let to = Range { f1: p.1.saturating_add(size.0 - 1), c1: p.2.saturating_add(size.1 - 1), f0: p.1, c0: p.2 };
@@ -679,6 +684,37 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
     }
     deltas
 }
+/// A dynamic array that calls a function that does not exist, if its error is only that: the cells
+/// it takes are known all the same, and whether they are free. A file has `#VALUE!` for `#SPILL!`
+/// and `#CALC!`; any other error in it stays.
+fn array_of_names(l: &Workbook, p: Pos, own: Range, n: &Node, bad: &Maps) -> Option<((u32, u32), Vec<Value>)> {
+    use crate::eval::{CALC, NAME, SPILL, VALUE};
+    let h = &*l.sheets[p.0];
+    let e = n.e.as_ref()?;
+    let Value::Error(is) = crate::eval::cell_value(l, h, p.1, p.2) else { return None };
+    if h.no_value.contains(&(p.1, p.2)) || ![NAME, VALUE, SPILL, CALC].contains(&is) {
+        return None;
+    }
+    crate::functions::unknown_function(&h.formula(p.1, p.2)?, &|n| l.defined(n))?;
+    let mut x = Ctx::new(l, h, (p.1, p.2), n.base);
+    x.without_result = Some(bad);
+    x.count.only_names.set(true);
+    x.is_array.set(true);
+    x.own = Some(own);
+    let (f, c, v) = x.compute_spill(e)?;
+    let size = (u32::try_from(f).ok()?, u32::try_from(c).ok()?);
+    let to = Range { f0: p.1, c0: p.2, f1: p.1.saturating_add(size.0 - 1), c1: p.2.saturating_add(size.1 - 1) };
+    let first = v.first()?;
+    let so = match is {
+        VALUE => *first == Value::Error(CALC) || !to.is_single() && !fits(h, own, to),
+        _ => true,
+    };
+    so.then_some((size, v))
+}
+/// Whether the cells that an array wants are free.
+fn fits(h: &Sheet, own: Range, to: Range) -> bool {
+    to.f1 < crate::MAX_ROWS && to.c1 < crate::MAX_COLS && area(&to) <= MAX_SPILL && !h.obstacle(own, to)
+}
 /// It calls a function that does not exist, and that is what it says since it was written.
 fn not_a_function(l: &Workbook, p: Pos) -> bool {
     let h = &l.sheets[p.0];
@@ -713,9 +749,8 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
                 a.range = Range::single(p.1, p.2);
             } else {
                 let to = Range { f0: p.1, c0: p.2, f1: p.1.saturating_add(size.0 - 1), c1: p.2.saturating_add(size.1 - 1) };
-                let fits = to.f1 < crate::MAX_ROWS && to.c1 < crate::MAX_COLS && area(&to) <= MAX_SPILL;
                 run.work += (h.merged.len() + h.tables.len() + h.pivots.len()) as u64;
-                if to.is_single() || fits && !h.obstacle(old, to) {
+                if to.is_single() || fits(h, old, to) {
                     a.range = to;
                 } else {
                     a.range = Range::single(p.1, p.2);

@@ -1758,3 +1758,52 @@ fn the_looks_of_shapes_go_to_ods() {
         back = to_xlsx(&from_xlsx(&back).unwrap().bytes).unwrap().bytes;
     }
 }
+
+/// A function that nobody knows is as it was written, and the known ones are in upper case.
+#[test]
+fn an_unknown_function_keeps_its_letters() {
+    use super::formulas::{to_excel, to_odf};
+    for f in ["SUMteh(TEH10:C61)", "sumthe(1)+SUM(A1)", "Año.x(1)"] {
+        assert_eq!(to_excel(&to_odf(f, 0, 0).unwrap()).unwrap(), f);
+    }
+    assert_eq!(to_excel("of:=sum([.A1];Bin2Dec(1))").unwrap(), "SUM(A1,BIN2DEC(1))");
+    assert_eq!(to_excel("of:=com.microsoft.xlookup(1)+legacy.chidist(1;2)+unichar(1)").unwrap(), "_xlfn.XLOOKUP(1)+CHIDIST(1,2)+_xlfn.UNICHAR(1)");
+    for x in spreadsheet::catalog::every() {
+        assert_eq!(to_excel(&format!("of:={}(1)", x.english.to_lowercase())).unwrap(), to_excel(&format!("of:={}(1)", x.english)).unwrap());
+    }
+}
+
+/// An array that calls a function that nobody knows, with room or without it.
+#[test]
+fn an_array_of_an_unknown_function_keeps_its_error() {
+    use spreadsheet::{edit::Editor, Workbook};
+    let b = spreadsheet::blank::template("Uno").write().unwrap();
+    let open = |b: &[u8]| Workbook::from_package(&mut ooxml::Package::from_bytes(b.to_vec()).unwrap(), &mut |_| {}).unwrap();
+    let mut bad = vec![];
+    for lang in [ooxml::regional::Regional::EnUs, ooxml::regional::Regional::EsEs] {
+        ooxml::regional::with_regional(lang, || {
+            for t in ["=xSUM(1)", "=SEQUENCE(3)", "=SEQUENCE(3)^xSUM(1)", "=xSUM(SEQUENCE(3))", "=SEQUENCE(3)^SUM(xSUM())", "=xSUM(1)^SEQUENCE(3)", "=SEQUENCE(3)&xSUM(1)"] {
+                for taken in [None, Some(1), Some(2)] {
+                    let mut l = open(&b);
+                    let mut e = Editor::new(b.clone(), false).unwrap();
+                    if let Some(r) = taken {
+                        e.write(&mut l, 0, vec![(r, 0, "x".into())]).unwrap();
+                    }
+                    e.write(&mut l, 0, vec![(0, 0, t.into())]).unwrap();
+                    let see = |l: &Workbook| (0..4).map(|f| format!("{} {:?}", l.visible(&l.sheets[0], f, 0), l.sheets[0].formula(f, 0).map(|x| x.to_string()))).collect::<Vec<_>>();
+                    let was = see(&l);
+                    let x = match e.bytes(&l) {
+                        Ok(x) => x,
+                        Err(x) => { bad.push(format!("{t} {taken:?}: {was:?} {x}")); continue }
+                    };
+                    let again = see(&open(&x));
+                    if again != was { bad.push(format!("{t} {taken:?} xlsx: {was:?} {again:?}")); }
+                    let ods = super::from_xlsx(&x).unwrap().bytes;
+                    let again = see(&open(&super::to_xlsx(&ods).unwrap().bytes));
+                    if again != was { bad.push(format!("{t} {taken:?} ods: {was:?} {again:?}")); }
+                }
+            }
+        });
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
