@@ -28,7 +28,7 @@ fn base() -> Vec<u8> {
 }
 
 fn new() -> New {
-    New { sub_filter: "ETSI.CAdES.detached".into(), time: "D:20261222103000+01'00'".into(), reason: Some("Prueba ñ".into()), signer: Some("Yo".into()), reserve: 200 }
+    New { sub_filter: "ETSI.CAdES.detached".into(), time: "D:20261222103000+01'00'".into(), reason: Some("Prueba ñ".into()), signer: Some("Yo".into()), reserve: 200, hash: "SHA256".into(), ..Default::default() }
 }
 
 /// Signed with a fake signature: what this module does not check.

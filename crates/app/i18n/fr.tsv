@@ -6588,3 +6588,13 @@ Recuperar lo que se pueda	Récupérer ce qui peut l'être
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	Ce sont des notes OneNote, que RustyOffice n'ouvre pas. Dans OneNote, exportez-les en Word ou en PDF.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	« {} » est en réalité {}, et a été ouvert comme tel. Pour enregistrer des modifications, choisissez un autre nom
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	« {} » est une page web. Si vous l'avez téléchargée, c'est peut-être un message du site et non le fichier voulu
+Campo «{}»	Champ « {} »
+Campo «{}» (página {})	Champ « {} » (page {})
+El comentario tiene que ser uno de estos: {}	Le commentaire doit être l’un de ceux-ci : {}
+Ese campo no admite comentario	Ce champ n’admet pas de commentaire
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Ce champ n’a pas de cadre visible : la signature ne se verra pas sur la page.
+Firmar en	Signer dans
+Pulsa sobre otro campo de la página para firmar en él.	Cliquez sur un autre champ de la page pour y signer.
+Sin recuadro	Sans cadre
+Un recuadro nuevo	Un nouveau cadre
+sin nombre	sans nom

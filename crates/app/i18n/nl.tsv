@@ -6524,3 +6524,13 @@ Recuperar lo que se pueda	Herstellen wat kan
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	Dit zijn OneNote-notities, die RustyOffice niet opent. Exporteer ze in OneNote naar Word of pdf.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	‘{}’ is eigenlijk {} en is zo geopend. Kies een andere naam om wijzigingen op te slaan
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	‘{}’ is een webpagina. Als je die hebt gedownload, kan het een melding van de website zijn en niet het bestand dat je wilde
+Campo «{}»	Veld ‘{}’
+Campo «{}» (página {})	Veld ‘{}’ (pagina {})
+El comentario tiene que ser uno de estos: {}	De opmerking moet een van deze zijn: {}
+Ese campo no admite comentario	Dat veld staat geen opmerking toe
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Dat veld heeft geen zichtbaar kader: de handtekening is niet te zien op de pagina.
+Firmar en	Ondertekenen in
+Pulsa sobre otro campo de la página para firmar en él.	Klik op een ander veld op de pagina om daarin te ondertekenen.
+Sin recuadro	Geen kader
+Un recuadro nuevo	Een nieuw kader
+sin nombre	zonder naam

@@ -1461,3 +1461,11 @@ Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreO
 no hay nada dibujado	nothing is drawn
 El ancho tiene que estar entre 1 y 1790 píxeles	The width must be between 1 and 1790 pixels
 Ese campo no filtra la tabla dinámica	That field does not filter the pivot table
+el campo de firma es de solo lectura	the signature field is read-only
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	the signature field requires certifying the document, which RustyOffice cannot do
+el campo de firma exige otro motivo	the signature field requires another reason
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	the signature field requires a timestamp, which RustyOffice cannot add
+el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	the signature field requires a kind of signature that RustyOffice cannot make
+el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	the signature field only allows certain certificates, and it cannot be told that this is one of them
+el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	the signature field has several boxes, and RustyOffice cannot sign it
+ese campo de firma ya no está o ya está firmado	that signature field is no longer there or is already signed

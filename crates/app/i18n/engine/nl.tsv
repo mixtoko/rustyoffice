@@ -1440,3 +1440,11 @@ Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreO
 no hay nada dibujado	er is niets getekend
 El ancho tiene que estar entre 1 y 1790 píxeles	De breedte moet tussen 1 en 1790 pixels liggen
 Ese campo no filtra la tabla dinámica	Dat veld filtert de draaitabel niet
+el campo de firma es de solo lectura	het handtekeningveld is alleen-lezen
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	het handtekeningveld vereist dat het document wordt gecertificeerd, en dat kan RustyOffice niet
+el campo de firma exige otro motivo	het handtekeningveld vereist een andere reden
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	het handtekeningveld vereist een tijdstempel, en die kan RustyOffice niet toevoegen
+el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	het handtekeningveld vereist een soort handtekening die RustyOffice niet kan maken
+el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	het handtekeningveld staat alleen bepaalde certificaten toe, en het is niet zeker dat dit er een van is
+el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	het handtekeningveld heeft meerdere kaders, en RustyOffice kan het niet ondertekenen
+ese campo de firma ya no está o ya está firmado	dat handtekeningveld is er niet meer of is al ondertekend

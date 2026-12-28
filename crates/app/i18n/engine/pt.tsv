@@ -1460,3 +1460,11 @@ Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreO
 no hay nada dibujado	não há nada desenhado
 El ancho tiene que estar entre 1 y 1790 píxeles	A largura tem de estar entre 1 e 1790 píxeis
 Ese campo no filtra la tabla dinámica	Esse campo não filtra a tabela dinâmica
+el campo de firma es de solo lectura	o campo de assinatura é só de leitura
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	o campo de assinatura exige certificar o documento, e o RustyOffice não o sabe fazer
+el campo de firma exige otro motivo	o campo de assinatura exige outro motivo
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	o campo de assinatura exige um selo temporal, e o RustyOffice não o sabe pôr
+el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	o campo de assinatura exige um tipo de assinatura que o RustyOffice não sabe fazer
+el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	o campo de assinatura só admite certos certificados, e não se pode garantir que este seja um deles
+el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	o campo de assinatura tem várias caixas, e o RustyOffice não o sabe assinar
+ese campo de firma ya no está o ya está firmado	esse campo de assinatura já não está ou já está assinado

@@ -57,7 +57,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
-- **RustyImpress: the footer, the date and the number asked for in Header and Footer are no longer lost when there is only the title slide** and it is not to show them, as in a template of your own. The slides that come later have them, and a PPTX or a POTX keeps them as PowerPoint does.
+- **RustyImpress: the footer, the date and the number asked for in Header and Footer are no longer lost when there is only the title slide** and it is not to show them, as in a template of your own. The slides that come later have them, also once the presentation is opened again, be it a PPTX, a POTX or an ODP.
+- RustyImpress: a new slide in an ODP has the footer, the date and the number of the others, as in a PPTX.
+- **Sign PDF: a form with a signature field is signed in it**, in its box, instead of in a new one that left the field empty. With several, the field is chosen by its name and page or on the page itself, and a new box is still possible. What the form asks for is done (the fields to lock, the kind of signature, the reason), and what RustyOffice cannot do is said instead of signing wrongly.
+- Sign PDF: a box that would cover too much of a page signed before says so. It only said that RustyOffice cannot sign the document.
 - RustyWriter: a picture in the line that does not fit beside a floating object goes under it, as in LibreOffice. It ran over the object or out of the page.
 - **RustyWriter: an ODT whose text is damaged no longer opens as a blank document**, which saving left without its text.
 - RustyCalc: a CSV in UTF-16 that does not say so, as some programs write them, is read right. It had a blank between every two letters.

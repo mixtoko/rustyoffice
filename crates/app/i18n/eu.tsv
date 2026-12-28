@@ -6524,3 +6524,13 @@ Recuperar lo que se pueda	Berreskuratu ahal dena
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	OneNote oharrak dira, eta RustyOffice-k ez ditu irekitzen. OneNote-n, esportatu Word-era edo PDFra.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	«{}» berez {} da, eta horrela ireki da. Aldaketak gordetzeko, aukeratu beste izen bat
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	«{}» web-orri bat da. Deskargatu baduzu, baliteke webguneko ohar bat izatea, eta ez nahi zenuen fitxategia
+Campo «{}»	«{}» eremua
+Campo «{}» (página {})	«{}» eremua ({}. orria)
+El comentario tiene que ser uno de estos: {}	Iruzkinak hauetako bat izan behar du: {}
+Ese campo no admite comentario	Eremu horrek ez du iruzkinik onartzen
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Eremu horrek ez du lauki ikusgairik: sinadura ez da orrian ikusiko.
+Firmar en	Sinatu hemen
+Pulsa sobre otro campo de la página para firmar en él.	Egin klik orriko beste eremu batean bertan sinatzeko.
+Sin recuadro	Laukirik gabe
+Un recuadro nuevo	Lauki berri bat
+sin nombre	izenik gabe

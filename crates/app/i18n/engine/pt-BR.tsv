@@ -796,3 +796,7 @@ los permisos del PDF no dejan firmarlo	as permissões do PDF não permitem assin
 Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Os vínculos dos gráficos com sua pasta são salvos, mas outros programas não os veem: só o gráfico com os dados que tem.
 El ancho tiene que estar entre 1 y 1790 píxeles	A largura deve estar entre 1 e 1790 pixels
 el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	a caixa, com as das outras assinaturas, cobriria mais de um quarto de uma página já assinada: diminua-a, coloque-a em outra página ou assine sem ela
+el campo de firma es de solo lectura	o campo de assinatura é somente leitura
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	o campo de assinatura exige certificar o documento, e o RustyOffice não sabe fazer isso
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	o campo de assinatura exige um carimbo de tempo, e o RustyOffice não sabe adicioná-lo
+ese campo de firma ya no está o ya está firmado	esse campo de assinatura não está mais lá ou já está assinado

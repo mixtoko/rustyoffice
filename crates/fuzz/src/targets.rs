@@ -1130,6 +1130,20 @@ fn signatures(b: &[u8]) -> bool {
                 panic!("signing a PDF: {e}");
             }
         }
+        // Those of its fields that wait for it.
+        for e in pdf_import::signed::empty(b, None).unwrap_or_default().iter().take(4) {
+            assert!(e.place.is_none_or(|[l, t, r, b]| 0. <= l && l < r && r <= 1. && 0. <= t && t < b && b <= 1.), "the box of a field out of its page");
+            let new = pdf_import::signed::New { field: Some(e.object), reason: e.reasons.first().cloned(), hash: "SHA256".into(), ..new() };
+            if let Ok(p) = pdf_import::signed::prepare(b, None, &new, Some(&look)) {
+                assert!(e.problem.is_none(), "a field that asks for what cannot be done was signed");
+                let out = p.finish(&[0x30, 0]).expect("room for a signature");
+                assert!(out.starts_with(b), "signing a field of a PDF changes what it was");
+                if let Err(e) = pdf_import::check_signed(b, &out, None) {
+                    panic!("signing a field of a PDF: {e}");
+                }
+                assert!(pdf_import::signed::empty(&out, None).is_ok_and(|v| v.iter().all(|x| x.object != e.object)), "a field that was signed is still to be signed");
+            }
+        }
         assert!(start.elapsed().as_secs() < 10, "the signatures of a PDF take too long");
         return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
     }

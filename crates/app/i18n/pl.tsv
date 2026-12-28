@@ -6524,3 +6524,13 @@ Recuperar lo que se pueda	Odzyskaj, co się da
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	To notatki programu OneNote, których RustyOffice nie otwiera. W OneNote wyeksportuj je do Worda lub PDF.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	„{}” to w rzeczywistości {} i tak go otwarto. Aby zapisać zmiany, wybierz inną nazwę
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	„{}” to strona internetowa. Jeśli ją pobrano, może to być komunikat witryny, a nie plik, o który chodziło
+Campo «{}»	Pole „{}”
+Campo «{}» (página {})	Pole „{}” (strona {})
+El comentario tiene que ser uno de estos: {}	Komentarz musi być jednym z tych: {}
+Ese campo no admite comentario	To pole nie dopuszcza komentarza
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	To pole nie ma widocznej ramki: podpis nie będzie widoczny na stronie.
+Firmar en	Podpisz w
+Pulsa sobre otro campo de la página para firmar en él.	Kliknij inne pole na stronie, aby w nim podpisać.
+Sin recuadro	Bez ramki
+Un recuadro nuevo	Nowa ramka
+sin nombre	bez nazwy

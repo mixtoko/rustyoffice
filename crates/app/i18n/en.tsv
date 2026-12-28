@@ -6590,3 +6590,13 @@ Recuperar lo que se pueda	Recover What Can Be Read
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	They are OneNote notes, which RustyOffice does not open. In OneNote, export them to Word or PDF.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	“{}” is really {}, and it was opened as such. To save changes, choose another name
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	“{}” is a web page. If you downloaded it, it may be a notice from the website and not the file you wanted
+Campo «{}»	Field “{}”
+Campo «{}» (página {})	Field “{}” (page {})
+El comentario tiene que ser uno de estos: {}	The comment has to be one of these: {}
+Ese campo no admite comentario	That field does not allow a comment
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	That field has no visible box: the signature will not be seen on the page.
+Firmar en	Sign in
+Pulsa sobre otro campo de la página para firmar en él.	Click another field on the page to sign in it.
+Sin recuadro	No box
+Un recuadro nuevo	A new box
+sin nombre	unnamed

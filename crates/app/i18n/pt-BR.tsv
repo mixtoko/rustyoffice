@@ -2567,3 +2567,6 @@ Este archivo solo indica que alguien tiene abierto «{}»: no lleva el documento
 No tienes permiso para leer este archivo. Pídeselo a su dueño, o cámbialo en las propiedades del archivo si es tuyo.	Você não tem permissão para ler este arquivo. Peça-a ao dono ou, se for seu, altere-a nas propriedades do arquivo.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	“{}” é na realidade {}, e assim foi aberto. Para salvar alterações, escolha outro nome
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	“{}” é uma página da web. Se você a baixou, pode ser um aviso do site e não o arquivo que queria
+Pulsa sobre otro campo de la página para firmar en él.	Clique em outro campo da página para assinar nele.
+El comentario tiene que ser uno de estos: {}	O comentário precisa ser um destes: {}
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Esse campo não tem uma caixa visível: a assinatura não será vista na página.
