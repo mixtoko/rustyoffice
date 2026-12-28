@@ -207,6 +207,23 @@ fn lists_that_go_on_after_another_of_their_style() {
     }
 }
 
+/// A page break in the middle of a numbered heading, or of an item: it has one number, not two.
+#[test]
+fn a_page_break_inside_what_has_a_number() {
+    let styles = "<w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:pPr><w:numPr><w:numId w:val=\"1\"/></w:numPr><w:outlineLvl w:val=\"0\"/></w:pPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Step\"><w:name w:val=\"Step\"/><w:pPr><w:numPr><w:numId w:val=\"1\"/></w:numPr></w:pPr></w:style>";
+    let p = |pp: &str, broken: bool| format!("<w:p><w:pPr>{pp}</w:pPr><w:r><w:t>a</w:t></w:r>{}</w:p>", if broken { "<w:r><w:br w:type=\"page\"/><w:t>b</w:t></w:r>" } else { "" });
+    for pp in ["<w:pStyle w:val=\"Heading1\"/>", "<w:pStyle w:val=\"Step\"/>", "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>"] {
+        let mut b = super::tests_roundtrip::docx(&[p(pp, false), p(pp, true), p(pp, false)].concat(), styles, "", "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>", "");
+        for round in 0..3 {
+            let e = document::edit::Editor::new(b.clone()).unwrap();
+            let mut marks = vec![];
+            document::paragraphs(&e.doc.sections[0].blocks, &mut |p| marks.extend(p.mark.as_ref().map(|m| m.text.to_string()).filter(|m| !m.trim().is_empty())));
+            assert_eq!(marks, ["1.", "2.", "3."], "{pp} {round}");
+            b = to_docx(&from_docx(&b).unwrap().bytes).unwrap().bytes;
+        }
+    }
+}
+
 /// A header with the list of the text: each one counts by itself, there and back.
 #[test]
 fn lists_of_a_header_count_apart() {
