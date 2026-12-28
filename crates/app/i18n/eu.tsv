@@ -3366,6 +3366,8 @@ RustyOffice no sabe leer ese certificado	RustyOffice-k ez daki ziurtagiri hori i
 RustyOffice no sabe firmar este documento	RustyOffice-k ez daki dokumentu hau sinatzen
 Sin firmar: {}	Sinatu gabe: {}
 Y {} firmas más	Eta beste {} sinadura
+De las que no se muestran, 1 no es válida o no se sabe comprobar	Erakusten ez direnen artean, 1 ez da baliozkoa edo ezin da egiaztatu
+De las que no se muestran, {} no son válidas o no se saben comprobar	Erakusten ez direnen artean, {} ez dira baliozkoak edo ezin dira egiaztatu
 Ya se está firmando un documento	Dagoeneko dokumentu bat sinatzen ari da
 alguien sin nombre	izenik gabeko norbait
 caducado	iraungita

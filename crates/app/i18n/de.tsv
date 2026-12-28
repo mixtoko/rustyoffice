@@ -3428,6 +3428,8 @@ RustyOffice no sabe leer ese certificado	RustyOffice kann dieses Zertifikat nich
 RustyOffice no sabe firmar este documento	RustyOffice kann dieses Dokument nicht signieren
 Sin firmar: {}	Nicht signiert: {}
 Y {} firmas más	Und {} weitere Signaturen
+De las que no se muestran, 1 no es válida o no se sabe comprobar	Von den nicht angezeigten ist 1 ungültig oder kann nicht geprüft werden
+De las que no se muestran, {} no son válidas o no se saben comprobar	Von den nicht angezeigten sind {} ungültig oder können nicht geprüft werden
 Ya se está firmando un documento	Es wird bereits ein Dokument signiert
 alguien sin nombre	jemand ohne Namen
 caducado	abgelaufen

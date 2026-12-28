@@ -417,7 +417,9 @@ impl Content for Signatures {
             v.push(vec![Control::Label(REMOVED.into())]);
         }
         let now = ::signatures::date::now();
-        for s in r.signatures.iter().take(MAX_SHOWN) {
+        // The worst ones first, so that the valid ones do not hide them.
+        let sorted: Vec<&Signature> = [Status::Invalid, Status::Changed, Status::Unsupported, Status::Valid].iter().flat_map(|k| r.signatures.iter().filter(move |s| s.status == *k)).collect();
+        for s in sorted.iter().copied().take(MAX_SHOWN) {
             let name = if s.signer.trim().is_empty() { crate::lang::tr("alguien sin nombre").to_string() } else { short(&s.signer) };
             v.push(vec![Control::Label(name)]);
             v.push(vec![Control::Muted(crate::lang::tr(status(s)).to_string())]);
@@ -456,6 +458,11 @@ impl Content for Signatures {
                 1 => crate::lang::tr("Y 1 firma más").to_string(),
                 n => trf!("Y {} firmas más", n),
             })]);
+            match sorted[MAX_SHOWN..].iter().filter(|s| s.status != Status::Valid).count() {
+                0 => {}
+                1 => v.push(vec![Control::Label("De las que no se muestran, 1 no es válida o no se sabe comprobar".into())]),
+                n => v.push(vec![Control::Label(trf!("De las que no se muestran, {} no son válidas o no se saben comprobar", n))]),
+            }
         }
         if r.skipped > 0 {
             v.push(vec![Control::Muted(if r.skipped == 1 { crate::lang::tr("Y 1 firma más que no se comprueba").to_string() } else { trf!("Y {} firmas más que no se comprueban", r.skipped) })]);
@@ -1586,6 +1593,39 @@ mod tests {
         b.app.make(Action::ExportPdf);
         let Some(WindowCommand::SaveAs { purpose, .. }) = b.app.key(Key::Enter, Mods::default(), None) else { panic!() };
         assert_eq!(purpose, super::super::SavePurpose::Plain);
+    }
+
+    #[test]
+    fn the_signatures_that_are_not_valid_come_first() {
+        let one = ::signatures::verify(SIGNED, None, ::signatures::date::now()).signatures.remove(0);
+        let d = testdir::TempDir::new("firmas-orden");
+        let p = d.path().join("carta.odt");
+        std::fs::write(&p, SIGNED).unwrap();
+        let mut b = Bench::new();
+        open(&mut b, &p);
+        let mut rows = |bad: usize, good: usize| -> Vec<String> {
+            let mut report = Report::default();
+            for i in 0..good + bad {
+                let status = if i < good { Status::Valid } else if i == good { Status::Unsupported } else { Status::Invalid };
+                report.signatures.push(Signature { signer: format!("s{i}"), status, ..one.clone() });
+            }
+            let c = Signatures { id: 0, title: String::new(), report: Some(report), pdf: false };
+            b.app.open_dialog(Box::new(Signatures { id: 0, title: String::new(), report: None, pdf: false }), vec![], 0);
+            let d = b.app.dialog.take().unwrap();
+            c.rows(&d).into_iter().flatten().filter_map(|c| match c {
+                Control::Label(s) | Control::Muted(s) => Some(s.to_string()),
+                _ => None,
+            }).collect()
+        };
+        let names = |v: &[String]| v.iter().filter(|s| s.starts_with('s') && s[1..].parse::<usize>().is_ok()).cloned().collect::<Vec<_>>();
+        // Two that are not, after the twenty that used to fill the window.
+        let v = rows(2, 20);
+        assert_eq!(names(&v)[..3], ["s21", "s20", "s0"]);
+        assert!(v.contains(&"Y 2 firmas más".to_string()) && !v.iter().any(|s| s.starts_with("De las que no")), "{v:?}");
+        let v = rows(21, 5);
+        assert!(v.contains(&"Y 6 firmas más".to_string()) && v.contains(&"De las que no se muestran, 1 no es válida o no se sabe comprobar".to_string()));
+        assert!(rows(23, 0).contains(&"De las que no se muestran, 3 no son válidas o no se saben comprobar".to_string()));
+        assert_eq!(names(&rows(0, 3)), ["s0", "s1", "s2"]);
     }
 
     #[test]
