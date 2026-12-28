@@ -2353,14 +2353,39 @@ impl Editor {
     }
     /// The same, giving the file to `then` while it is still being checked: whatever comes of it
     /// is only returned if the file is right.
-    pub fn bytes_and<T>(&mut self, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<(Vec<u8>, T)> {
+    pub fn bytes_and<T>(&mut self, l: &Workbook, then: impl Fn(&[u8]) -> T) -> R<(Vec<u8>, T)> {
         if let Some(c) = &self.csv {
             let b = c.write(l, 0);
             let t = then(&b);
             return Ok((b, t));
         }
         let b = self.file(l)?;
-        Self::check(b, l, then)
+        match Self::check(b, l, &then) {
+            Err(e) if e != crate::changes::UNREADABLE => {
+                self.write_all_results(l);
+                Self::check(self.file(l)?, l, then).map_err(|_| e)
+            }
+            r => r,
+        }
+    }
+    /// Changes a cell without anything else knowing, for the tests of whoever saves: there should be no other
+    /// way to have a file that does not say the same as the workbook.
+    #[doc(hidden)]
+    pub fn spoil(l: &mut Workbook, i: usize, from: (u32, u32), to: (u32, u32)) {
+        let h = Arc::make_mut(&mut l.sheets[i]);
+        let Some(x) = h.cell(from.0, from.1).copied() else { return };
+        if let Some(c) = h.cell_mut(to.0, to.1) {
+            (c.kind, c.datum) = (x.kind, x.datum);
+        }
+    }
+    /// Every result goes to the file as it is here, and not only those known to have changed: what is
+    /// tried when the file does not say the same as the workbook.
+    fn write_all_results(&mut self, l: &Workbook) {
+        for (h, k) in l.sheets.iter().zip(&mut self.k) {
+            h.formulas.iter().for_each(|x| k.cells.add((x.0, x.1 as u32), VALUE));
+            h.arrays.wide().for_each(|a| k.cells.add_rect(a.range, VALUE));
+        }
+        self.compute = true;
     }
     /// The file as it is written, still to be checked.
     pub(crate) fn file(&mut self, l: &Workbook) -> R<Arc<Vec<u8>>> {
@@ -2420,9 +2445,37 @@ impl Editor {
         if self.csv.is_some() {
             return self.bytes_and(l, |_| ()).map(|x| x.0);
         }
+        // It has the same parts as this one, and not what is written now.
+        let again = self.fork();
         let b = self.file(l)?;
         drop(self);
-        Self::check(b, l, |_| ()).map(|x| x.0)
+        match Self::check(b, l, |_| ()).map(|x| x.0) {
+            Err(e) if e != crate::changes::UNREADABLE => {
+                let mut again = again.ok_or_else(|| e.clone())?;
+                again.write_all_results(l);
+                Self::check(again.file(l)?, l, |_| ()).map(|x| x.0).map_err(|_| e)
+            }
+            r => r,
+        }
+    }
+    /// The same for a copy to be recovered: it is better than none though it does not say the same as the
+    /// workbook, if it can be opened.
+    pub fn into_copy(self, l: &mut Workbook) -> R<(Vec<u8>, bool)> {
+        let again = self.fork();
+        self.into_bytes_or_without(l).or_else(|e| {
+            let mut again = again.ok_or_else(|| e.clone())?;
+            // All that is seen, changed or not.
+            for (h, k) in l.sheets.iter().zip(&mut again.k) {
+                if h.used.0 > 0 && h.used.1 > 0 {
+                    k.cells.add_rect(Range { f0: 0, c0: 0, f1: h.used.0 - 1, c1: h.used.1 - 1 }, dump::CONTENT | dump::STYLE);
+                }
+            }
+            again.compute = true;
+            let b = again.file(l)?;
+            drop(again);
+            Package::from_shared(b.clone()).and_then(|mut q| Workbook::from_package(&mut q, &mut |_| {})).map_err(|_| e)?;
+            Ok((Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), false))
+        })
     }
     /// The same, as [`Editor::bytes_or_without`]: if the tracked changes could not be read again they go
     /// first, then it is written, and what was written is read whole.
@@ -2431,6 +2484,7 @@ impl Editor {
             return self.bytes_or_without(l, |_| ()).map(|x| (x.0, x.2));
         }
         let unreadable = |e: &String| e == crate::changes::UNREADABLE;
+        let again = self.fork();
         let (b, without) = match self.file(l) {
             Err(e) if unreadable(&e) => {
                 l.changes = None;
@@ -2443,6 +2497,11 @@ impl Editor {
             Err(e) if unreadable(&e) => {
                 l.changes = None;
                 Self::check(Self::without_log(b)?, l, |_| ()).map(|x| (x.0, true))
+            }
+            Err(e) => {
+                let mut again = again.ok_or_else(|| e.clone())?;
+                again.write_all_results(l);
+                Self::check(again.file(l)?, l, |_| ()).map(|x| (x.0, without)).map_err(|_| e)
             }
             r => r.map(|()| (Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), without)),
         }
