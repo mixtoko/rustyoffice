@@ -561,3 +561,6 @@ Downloads
 please update
 AppImage
 RustyOffice 
+ProgramFiles
+SystemRoot
+Msi

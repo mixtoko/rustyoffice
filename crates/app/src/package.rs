@@ -288,7 +288,13 @@ pub fn generate(a: &[String]) -> Result<(), String> {
             Some("metainfo") => metainfo(version, a.get(2).map_or("", String::as_str)),
             // How the one that is running was installed, for the tests of the packages.
             Some("installed") => format!("{}\n", crate::updates::installed::kind().name()),
-            _ => return Err("--package plist|inno|wix|extensions|metainfo|installed [VERSION]".into()),
+            // What the program tells the installer of a new version, one in each line: for the same tests.
+            Some("update") => {
+                let f = std::path::Path::new(a.get(1).ok_or("--package update FILE")?);
+                let msi = f.extension().is_some_and(|e| e == "msi").then_some(false);
+                crate::updates::others::arguments(msi, f).iter().map(|a| format!("{}\n", a.to_string_lossy())).collect()
+            }
+            _ => return Err("--package plist|inno|wix|extensions|metainfo|installed|update [VERSION|FILE]".into()),
         }
     );
     Ok(())

@@ -6605,3 +6605,11 @@ La firma de la versión no es válida	Podpis wersji jest nieprawidłowy
 La lista de la versión no tiene este paquete	Lista wersji nie zawiera tego pakietu
 No se puede volver a abrir solo. Ciérralo y ábrelo tú.	Nie może otworzyć się ponownie sam. Zamknij go i otwórz.
 La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.	Poprzednia wersja nie mogła wrócić na swoje miejsce. Jest cała w {}. Możesz jej stamtąd używać albo pobrać nową ze strony.
+Cerrar e instalar	Zamknij i zainstaluj
+Aquí no se puede cambiar sin tu ayuda: en la ventana que se ha abierto, arrastra RustyOffice a Aplicaciones.	Tutaj nie da się tego zmienić bez Twojej pomocy: w otwartym oknie przeciągnij RustyOffice do folderu Aplikacje.
+Cierra antes {}: no se puede cambiar un programa que está abierto.	Najpierw zamknij {}: nie można zmienić otwartego programu.
+RustyOffice {} está descargado	RustyOffice {} został pobrany
+RustyOffice {} está listo para instalar	RustyOffice {} jest gotowy do instalacji
+Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	RustyOffice zostanie zamknięty, po pytaniu o niezapisane zmiany, i otworzy się instalator.
+Si no se vuelve a abrir solo al terminar, ábrelo tú.	Jeśli po zakończeniu nie otworzy się sam, otwórz go.
+La versión anterior queda en {} hasta que se abra la nueva	Poprzednia wersja pozostaje w {} do otwarcia nowej

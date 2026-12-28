@@ -910,6 +910,7 @@ fn listen(p: instance::Paper, em: EventSender) {
 pub fn main() {
     let start = std::time::Instant::now();
     platform::at_start();
+    updates::forget_where_it_unpacks();
     let mut own = std::env::args_os().skip(1);
     match own.next() {
         Some(s) if s == player::OPTION => player::main(&own.collect::<Vec<_>>()),

@@ -238,6 +238,14 @@ step "$(basename "$APP") (no FUSE)"
 cp "$APP" /tmp/app.AppImage && chmod +x /tmp/app.AppImage
 (cd /tmp && "$SMOKE" "$SAMPLES" /tmp/smoke-appimage /tmp/app.AppImage --appimage-extract-and-run)
 installed appimage /tmp/app.AppImage --appimage-extract-and-run
+# An update gives it a folder of its own to unpack in: nothing of it may go to /tmp, where others write.
+rm -rf /tmp/appimage_extracted_* && mkdir -m 700 /tmp/own-folder
+NO_CLEANUP=1 TMPDIR=/tmp/own-folder /tmp/app.AppImage --appimage-extract-and-run --version
+[ -x "$(echo /tmp/own-folder/appimage_extracted_*)/AppRun" ] || fail "the AppImage did not unpack in TMPDIR"
+[ -z "$(ls -d /tmp/appimage_extracted_* 2>/dev/null)" ] || fail "the AppImage unpacked in /tmp although TMPDIR is another"
+TMPDIR=/tmp/own-folder /tmp/app.AppImage --appimage-extract-and-run --version
+[ -z "$(ls -A /tmp/own-folder)" ] || fail "the AppImage left something in TMPDIR"
+rm -rf /tmp/own-folder
 end
 
 echo

@@ -21,6 +21,9 @@ struct Sent {
     event: Event,
 }
 
+/// What a version that is being put in its place has to end, when the program ends.
+const AT_THE_END: std::time::Duration = std::time::Duration::from_secs(90);
+
 struct Shell<P: Screen> {
     frames: Vec<Frame<P>>,
     /// The number for the next window, and how many times one has come to the front.
@@ -103,7 +106,12 @@ fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool
     f.measure = std::env::var_os("RUSTYOFFICE_MEASURE").or_else(|| std::env::var_os("OFICINA_MEDIR")).map(|_| start);
     let primary = f.primary.clone();
     let mut s = Shell { frames: vec![f], next: 2, turn: 1, program, fronting: None, agreed: false, reopening: None, clipboard, primary, connected: false, proxy, socket };
-    event_loop.run_app(&mut s).map_err(|e| e.to_string())
+    let r = event_loop.run_app(&mut s).map_err(|e| e.to_string());
+    if r.is_ok() {
+        s.leave();
+    }
+    crate::updates::install::wait(AT_THE_END);
+    r
 }
 
 impl<P: Screen> Frame<P> {
@@ -376,18 +384,35 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
         end(self.frames.iter_mut().map(|f| &mut f.app), self.agreed);
         crate::file_lock::finish();
         crate::ui::wait_for_the_last();
-        crate::updates::install::wait(std::time::Duration::from_secs(90));
         if let Some(r) = &self.socket {
             let _ = std::fs::remove_file(r);
         }
         // Ends before the connection the other threads use is closed.
         self.clipboard.borrow_mut().release();
-        // The last thing: everything is saved, and nobody answers any more for this program.
+        if crate::updates::install::busy() || self.reopening.is_some() || crate::platform::waits_at_exit() {
+            // It takes a while: no window stays there without anybody that answers.
+            // The documents are left as they are: closing them would remove the copies of what is not saved.
+            for f in &mut self.frames {
+                (f.awake, f.access) = (None, None);
+                (f.separate, f.window) = (None, None);
+            }
+            // Wayland only takes them away when the connection is closed, once this returns.
+            if cfg!(all(unix, not(target_os = "macos"))) {
+                return;
+            }
+        }
+        self.leave();
+    }
+}
+impl<P: Screen> Shell<P> {
+    /// The last thing: everything is saved, and nobody answers any more for this program.
+    fn leave(&mut self) -> ! {
+        crate::updates::install::wait(AT_THE_END);
         if let Some(r) = self.reopening.take().filter(|_| self.agreed) {
             r.open();
         }
         crate::platform::at_exit();
-        std::process::exit(0);
+        std::process::exit(0)
     }
 }
 

@@ -55,6 +55,9 @@ msi /i "$MSI"
 [ ! -e "$ALL_DIR" ] || fail "a per-user installation wrote in $ALL_DIR"
 ls "$USER_DIR" "$USER_DIR/icons"
 [ "$("$USER_DIR/rustyoffice.exe" --package installed | tr -d '\r')" = msi ] || fail "it does not know that the .msi installed it"
+# What the program tells it when it updates itself.
+mapfile -t how < <("$USER_DIR/rustyoffice.exe" --package update "$(cygpath -w "$MSI")" | tr -d '\r')
+[ "${#how[@]}" -gt 2 ] || fail "the program does not say how it updates itself"
 "$HERE/smoke.sh" "$S" "$T/smoke-user" "$USER_DIR/rustyoffice.exe"
 shortcuts "$USER_MENU"
 for x in docx rtf txt md html; do has HKCU "Classes\\.$x\\OpenWithProgids" /v RustyOffice.rustywriter || fail ".$x does not offer RustyWriter in Open with"; done
@@ -76,7 +79,11 @@ if [ -n "${PREVIOUS_DIR:-}" ]; then
   echo "::group::Upgrade from $(basename "${PREV[0]}")"
   msi /i "${PREV[0]}"
   "$USER_DIR/rustyoffice.exe" --version
-  msi /i "$MSI"
+  # As the program itself does it. A question would wait for ever.
+  echo "${how[*]}"
+  native timeout 300 msiexec.exe "${how[@]}" '/l*v' "$(cygpath -w "$T/msi.log")" < "$MSI" \
+    || { rc=$?; iconv -f UTF-16 -t UTF-8 "$T/msi.log" | tail -150; fail "the update exited with $rc"; }
+  [ ! -e "$ALL_DIR" ] || fail "the update of one person wrote in $ALL_DIR"
   [ "$(entries)" = "${V%%-*}" ] || fail "expected only version ${V%%-*} in Settings, found '$(entries)'"
   "$HERE/smoke.sh" "$S" "$T/smoke-upgrade" "$USER_DIR/rustyoffice.exe"
   shortcuts "$USER_MENU"

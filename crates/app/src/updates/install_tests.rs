@@ -89,13 +89,13 @@ impl Place {
     }
     fn run_with(&self, fetch: Fetch) -> Result<PathBuf, String> {
         let key = Signer::new(7).public();
-        Job { own: &Version::read("1.0.0-alpha").unwrap(), kind: &self.kind, version: &self.version(), size: self.size, keys: &[&key], state: &self.dir.join("state"), fetch, say: &|s| self.said.borrow_mut().push(s), cancel: &self.cancel }.run().map(done)
+        Job { own: &Version::read("1.0.0-alpha").unwrap(), kind: &self.kind, version: &self.version(), size: self.size, keys: &[&key], state: &self.dir.join("state"), fetch, say: &|s| self.said.borrow_mut().push(s), cancel: &self.cancel, open: &|_| panic!(), tools: &Tools::default() }.run().map(done)
     }
     fn run(&self) -> Result<PathBuf, String> {
         self.run_with(&|n, m, g| self.serve(n, m, g))
     }
     fn says(&self, f: &Path) -> String {
-        let o = std::process::Command::new(f).arg("--version").output().unwrap();
+        let o = spawn(Command::new(f).arg("--version").stdout(Stdio::piped())).unwrap().wait_with_output().unwrap();
         String::from_utf8(o.stdout).unwrap().trim().into()
     }
     /// Nothing is left of the attempt but, perhaps, the copy of the old one.
@@ -178,7 +178,7 @@ fn what_is_not_as_it_should() {
 #[test]
 fn without_a_key_nothing_is_installed() {
     let p = Place::new("no-key", false);
-    let r = Job { own: &Version::read("1.0.0-alpha").unwrap(), kind: &p.kind, version: &p.version(), size: p.size, keys: &[], state: &p.dir, fetch: &|_, _, _| panic!(), say: &|_| (), cancel: &p.cancel }.run().map(done);
+    let r = Job { own: &Version::read("1.0.0-alpha").unwrap(), kind: &p.kind, version: &p.version(), size: p.size, keys: &[], state: &p.dir, fetch: &|_, _, _| panic!(), say: &|_| (), cancel: &p.cancel, open: &|_| panic!(), tools: &Tools::default() }.run().map(done);
     assert!(r.is_err());
     p.unchanged();
     // Nor where it is not put from here.
@@ -294,7 +294,7 @@ fn never_an_older_one() {
         let v = |s: &str| Version::read(s).unwrap();
         let key = Signer::new(7).public();
         for own in ["2.0.0-beta", "2.0.0-rc.1", "2.0.0", "3.0.0-alpha", "1.0.0"] {
-            let r = Job { own: &v(own), kind: &p.kind, version: &p.version(), size: p.size, keys: &[&key], state: &p.dir.join("state"), fetch: &|_, _, _| panic!("nothing is downloaded"), say: &|_| (), cancel: &p.cancel }.run().map(done);
+            let r = Job { own: &v(own), kind: &p.kind, version: &p.version(), size: p.size, keys: &[&key], state: &p.dir.join("state"), fetch: &|_, _, _| panic!("nothing is downloaded"), say: &|_| (), cancel: &p.cancel, open: &|_| panic!(), tools: &Tools::default() }.run().map(done);
             assert_eq!(r, Err(NOT_NEWER.into()), "{own}");
             p.unchanged();
         }
@@ -308,7 +308,7 @@ fn never_an_older_one() {
 }
 
 /// In a program of the next test, the step in which it ends all at once.
-pub(super) fn step() {
+pub(in crate::updates) fn step() {
     use std::sync::atomic::AtomicUsize;
     static DONE: AtomicUsize = AtomicUsize::new(1);
     let Some(n) = std::env::var("END_AT_STEP").ok().and_then(|n| n.parse::<usize>().ok()) else { return };
@@ -422,7 +422,7 @@ fn the_old_one_cannot_go_back() {
     let mut p = Place::new("broken", true);
     p.put(package(&program(NEW), "rm \"$2/bin/rustyoffice\"; mkdir -p \"$2/bin/rustyoffice/x\"; exit 1"));
     let key = Signer::new(7).public();
-    let r = Job { own: &Version::read("1.0.0-alpha").unwrap(), kind: &p.kind, version: &p.version(), size: p.size, keys: &[&key], state: &p.dir.join("state"), fetch: &|n, m, g| p.serve(n, m, g), say: &|_| (), cancel: &p.cancel }.run();
+    let r = Job { own: &Version::read("1.0.0-alpha").unwrap(), kind: &p.kind, version: &p.version(), size: p.size, keys: &[&key], state: &p.dir.join("state"), fetch: &|n, m, g| p.serve(n, m, g), say: &|_| (), cancel: &p.cancel, open: &|_| panic!(), tools: &Tools::default() }.run();
     let old = previous(&p.own);
     assert_eq!(r, Ok(Step::Broken(old.clone())));
     assert_eq!(p.says(&old), "RustyOffice 1.0.0-beta");
@@ -450,4 +450,182 @@ fn quitting_waits_for_it() {
     let t = std::thread::spawn(|| wait(Duration::from_secs(60)));
     drop(busy);
     t.join().unwrap();
+}
+
+/// The application for macOS, with programs that do here what those of the system do there. The image is a
+/// folder in a .tar.
+struct Mac {
+    p: Place,
+    app: PathBuf,
+    tools: Tools,
+    opened: RefCell<Vec<PathBuf>>,
+}
+fn bundle_of(at: &Path, v: &str) {
+    let m = at.join("Contents/MacOS");
+    fs::create_dir_all(&m).unwrap();
+    write(&m.join("rustyoffice"), &program(v), true).unwrap();
+    fs::write(at.join("Contents/sealed"), v).unwrap();
+}
+impl Mac {
+    fn new(name: &str) -> Mac {
+        let dir = testdir::TempDir::new(name);
+        let at = dir.to_path_buf();
+        Mac::at(dir, &at, true)
+    }
+    fn at(dir: testdir::TempDir, at: &Path, fresh: bool) -> Mac {
+        let app = at.join("Applications/RustyOffice.app");
+        let tool = |n: &str| at.join("tools").join(n);
+        if fresh {
+            bundle_of(&app, "1.0.0-beta");
+            fs::create_dir_all(at.join("tools")).unwrap();
+            for (n, does) in [("hdiutil", "case $1 in attach) shift $(($# - 2)); tar xf \"$2\" -C \"$1\" ;; detach) rm -rf \"$2\"/* ;; esac"), ("ditto", "cp -a \"$1\" \"$2\""), ("codesign", "for a; do :; done; test -f \"$a/Contents/sealed\"")] {
+                write(&tool(n), format!("#!/bin/sh\nset -e\n{does}\n").as_bytes(), true).unwrap();
+            }
+        }
+        let app = app.canonicalize().unwrap();
+        let tools = Tools { hdiutil: tool("hdiutil"), ditto: tool("ditto"), codesign: tool("codesign") };
+        let mut p = Place::at(dir, at, false, fresh);
+        p.own = app.join("Contents/MacOS/rustyoffice");
+        p.kind = Kind::Bundle(app.clone());
+        let mut m = Mac { p, app, tools, opened: RefCell::default() };
+        m.serve(NEW, |_| ());
+        m
+    }
+    fn serve(&mut self, v: &str, change: impl Fn(&Path)) {
+        let d = testdir::TempDir::new("mac-image");
+        let app = d.join("RustyOffice.app");
+        bundle_of(&app, v);
+        change(&app);
+        let o = Command::new("tar").arg("cf").arg("-").arg("-C").arg(&*d).arg("RustyOffice.app").output().unwrap();
+        assert!(o.status.success());
+        self.p.put(o.stdout);
+    }
+    fn run(&self) -> Result<Step, String> {
+        let key = Signer::new(7).public();
+        let open = |f: &Path| {
+            assert_eq!(fs::read(f).unwrap(), self.p.b);
+            self.opened.borrow_mut().push(f.into());
+            Ok(())
+        };
+        Job { own: &Version::read("1.0.0-alpha").unwrap(), kind: &self.p.kind, version: &self.p.version(), size: self.p.size, keys: &[&key], state: &self.p.dir.join("state"), fetch: &|n, m, g| self.p.serve(n, m, g), say: &|_| (), cancel: &self.p.cancel, open: &open, tools: &self.tools }.run()
+    }
+    fn there(&self) -> Vec<String> {
+        let mut v: Vec<_> = fs::read_dir(self.app.parent().unwrap()).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        v.sort();
+        v
+    }
+}
+#[test]
+fn an_application_changes_places() {
+    let m = Mac::new("mac");
+    assert_eq!(m.p.name(), format!("rustyoffice-{NEW}-macos-universal.dmg"));
+    assert_eq!(m.run(), Ok(Step::Done(m.p.own.clone())));
+    assert!(m.p.says(&m.p.own).ends_with(NEW));
+    assert_eq!(m.there(), [".RustyOffice.previous.app", "RustyOffice.app"]);
+    let said = || crate::updates::said(&m.p.version(), &Step::Done(m.p.own.clone())).1.join(" ");
+    assert!(said().contains("/.RustyOffice.previous.app"), "{}", said());
+    assert_eq!(m.p.says(&m.app.with_file_name(".RustyOffice.previous.app").join("Contents/MacOS/rustyoffice")), "RustyOffice 1.0.0-beta");
+    // The new one starts.
+    others::tidy(&m.p.kind, &m.p.dir.join("state"));
+    assert!(!said().contains("previous"));
+    assert_eq!(m.there(), ["RustyOffice.app"]);
+}
+#[test]
+fn an_application_that_is_not_right() {
+    let mut m = Mac::new("mac-wrong");
+    let unchanged = |m: &Mac, with: &str| {
+        let e = m.run().unwrap_err();
+        assert!(e.contains(with), "{e}");
+        assert_eq!(m.there(), ["RustyOffice.app"]);
+        assert_eq!(m.p.says(&m.p.own), "RustyOffice 1.0.0-beta");
+        assert!(m.opened.borrow().is_empty(), "nor is it offered by hand");
+    };
+    m.serve("1.5.0", |_| ());
+    unchanged(&m, "no arranca");
+    m.serve(NEW, |a| fs::remove_file(a.join("Contents/sealed")).unwrap());
+    unchanged(&m, "dañada");
+    // It leads to another place.
+    let other = m.p.dir.join("other.app");
+    bundle_of(&other, NEW);
+    m.serve(NEW, |a| {
+        fs::remove_dir_all(a).unwrap();
+        std::os::unix::fs::symlink(&other, a).unwrap();
+    });
+    unchanged(&m, "dañada");
+    m.p.put(b"not an image".to_vec());
+    unchanged(&m, "dañada");
+    m.serve(NEW, |_| ());
+    m.p.signer = Signer::new(8);
+    unchanged(&m, "firma");
+}
+#[test]
+fn an_application_that_only_the_person_can_change() {
+    // Root writes anywhere.
+    if fs::metadata("/proc/self").is_ok_and(|m| std::os::unix::fs::MetadataExt::uid(&m) == 0) {
+        return;
+    }
+    let m = Mac::new("mac-read-only");
+    let d = m.app.parent().unwrap();
+    fs::set_permissions(d, fs::Permissions::from_mode(0o555)).unwrap();
+    let r = m.run();
+    fs::set_permissions(d, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(r, Ok(Step::Opened));
+    assert!(m.opened.borrow()[0].is_file(), "it stays while it is used");
+    assert_eq!(m.p.says(&m.p.own), "RustyOffice 1.0.0-beta");
+}
+#[test]
+#[ignore = "it is started by the next one"]
+fn an_application_that_ends() {
+    let Some(d) = std::env::var_os("END_IN").map(PathBuf::from) else { return };
+    Mac::at(testdir::TempDir::new("mac-ending-unused"), &d, false).run().unwrap();
+}
+#[test]
+fn an_application_killed_at_any_step() {
+    for n in 1.. {
+        assert!(n < 50);
+        let m = Mac::new(&format!("mac-killed-{n}"));
+        let s = Command::new(std::env::current_exe().unwrap()).args(["updates::install::tests::an_application_that_ends", "--exact", "--ignored"]).env("END_IN", &*m.p.dir).env("END_AT_STEP", n.to_string()).stdout(Stdio::null()).stderr(Stdio::null()).status().unwrap();
+        let there = m.p.says(&m.p.own);
+        if s.success() {
+            assert!(n > 7, "it ended at {n} steps");
+            assert_eq!(there, format!("RustyOffice {NEW}"));
+            break;
+        }
+        if there == "RustyOffice 1.0.0-beta" {
+            assert_eq!(m.run(), Ok(Step::Done(m.p.own.clone())), "{n}: and the next time");
+        } else {
+            assert_eq!(there, format!("RustyOffice {NEW}"), "{n}");
+        }
+    }
+}
+/// The installers of Windows are checked in the same way, and wait.
+#[test]
+fn an_installer_waits() {
+    for msi in [false, true] {
+        let mut p = Place::new(&format!("windows-{msi}"), false);
+        let folder = p.dir.join("program");
+        fs::create_dir(&folder).unwrap();
+        write(&folder.join("rustyoffice.exe"), &program("1.0.0-beta"), true).unwrap();
+        p.kind = if msi { Kind::Msi(folder, false) } else { Kind::Setup(folder) };
+        assert!(p.name().ends_with(if msi { "64.msi" } else { "64-setup.exe" }), "{}", p.name());
+        let key = Signer::new(7).public();
+        let run = |p: &Place| Job { own: &Version::read("1.0.0-alpha").unwrap(), kind: &p.kind, version: &p.version(), size: p.size, keys: &[&key], state: &p.dir.join("state"), fetch: &|n, m, g| p.serve(n, m, g), say: &|_| (), cancel: &p.cancel, open: &|_| panic!(), tools: &Tools::default() }.run();
+        let left = |p: &Place| fs::read_dir(p.dir.join("state")).unwrap().filter(|e| e.as_ref().unwrap().file_type().unwrap().is_dir()).count();
+        let r = run(&p).unwrap();
+        assert!(matches!(r, Step::Ready(_)) && left(&p) == 1);
+        drop(r);
+        assert_eq!(left(&p), 0, "it is not wanted");
+        p.signer = Signer::new(8);
+        assert!(run(&p).unwrap_err().contains("firma"));
+        p.signer = Signer::new(7);
+        p.list = Some(p.list_of(b"another", &p.name()));
+        assert_eq!(run(&p), Err(DAMAGED.into()));
+        assert_eq!(left(&p), 0);
+        // Over a newer one that somebody put meanwhile.
+        fs::write(program_of(&p.kind), program("3.0.0")).unwrap();
+        assert_eq!(run(&p), Err(NOT_NEWER.into()));
+    }
+}
+fn program_of(k: &Kind) -> PathBuf {
+    super::program(k).unwrap()
 }

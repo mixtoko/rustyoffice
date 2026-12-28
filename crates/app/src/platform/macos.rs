@@ -27,6 +27,9 @@ pub fn home_dir() -> Option<PathBuf> {
 pub fn at_start() {}
 pub fn release_memory() {}
 pub fn at_exit() {}
+pub fn waits_at_exit() -> bool {
+    false
+}
 
 /// `defaults` only knows the key when the dark appearance is on.
 pub fn dark_theme() -> Option<bool> {
