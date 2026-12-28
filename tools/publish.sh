@@ -101,7 +101,7 @@ git remote add origin "$REMOTO" 2>/dev/null || git remote set-url origin "$REMOT
 AYUDA=(-c credential.helper= -c 'credential.helper=!gh auth git-credential')
 if [ "${1:-}" = --create ]; then
   gh repo create mixtoko/rustyoffice --public --disable-wiki \
-    --description "Fast, lightweight office suite in Rust: RustyWriter, RustyCalc and RustyImpress for Word, Excel, PowerPoint and OpenDocument files. Pre-alpha."
+    --description "Fast, lightweight office suite in Rust: RustyWriter, RustyCalc, RustyImpress and RustyDraw for Word, Excel, PowerPoint and OpenDocument files. Beta."
 fi
 if [ -n "$DESTINO" ]; then
   git "${AYUDA[@]}" push -q -f origin "HEAD:refs/heads/$DESTINO"

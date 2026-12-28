@@ -6,6 +6,7 @@ use crate::tables_edit::free_for;
 use crate::edit::Content;
 use crate::{letters, Kind, Range, Sheet, Table, Workbook};
 use ooxml::chart::modern;
+use ooxml::light_sort::LightSort as _;
 use ooxml::tree::{Elem, Tree};
 use ooxml::xml::Node;
 use std::sync::Arc;
@@ -237,7 +238,11 @@ impl Editor {
             self.change(l, i, v, new)?;
         }
         let g = self.take_graph(l);
-        let who = g.affected(l, &come);
+        let resized = self.take_resized(l);
+        let mut who = g.affected(l, &[come, resized.clone()].concat());
+        who.extend(resized);
+        who.light_sort();
+        who.dedup();
         self.leave_graph(g);
         let mut photos = vec![];
         self.recompute(l, &who, &mut photos);

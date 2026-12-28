@@ -97,3 +97,32 @@ fn the_letters_of_a_drop_cap_go_only_with_their_text() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+/// A chapter whose style numbers it has one number, with its first letter big or without: the letter is a
+/// paragraph of its own in Word, and with a number too it would count twice.
+#[test]
+fn a_drop_cap_in_a_numbered_heading_does_not_count_twice() {
+    use document::edit::{chapter_library, DropCapSettings, Editor, ParaFormat};
+    let marks = |b: &[u8]| -> Vec<(String, String)> {
+        let d = document::Document::from_package(&mut ooxml::Package::from_bytes(b.to_vec()).unwrap()).unwrap();
+        d.sections.iter().flat_map(|s| &s.blocks).filter_map(|b| if let document::Block::Paragraph(p) = b { Some((p.mark.as_ref().map(|m| m.text.to_string()).unwrap_or_default(), p.text())) } else { None }).collect()
+    };
+    let mut e = Editor::blank();
+    let mut s = (e.start(), e.start());
+    for t in ["Once", "Twice", "Thrice"] {
+        s = e.write(s, t, &[]).unwrap();
+        s = e.split(s).unwrap();
+    }
+    let h = e.styles().into_iter().find(|s| s.1 == "Título 1" || s.1 == "heading 1").unwrap().0;
+    s = (e.start(), s.1);
+    let s = e.paragraphs_with(s, &ParaFormat::Style(h)).unwrap();
+    e.set_chapters(s, Some(&chapter_library("")[0])).unwrap();
+    let s = (e.start(), e.start());
+    e.set_drop_cap(s, Some(DropCapSettings { lines: 3, letters: 1, distance: 4. })).unwrap();
+    let b = e.bytes().unwrap();
+    let right = [("", "O"), ("1", "nce"), ("2", "Twice"), ("3", "Thrice"), ("4", "")].map(|(m, t)| (m.to_string(), t.to_string()));
+    let odt = odf::text::from_docx(&b).unwrap().bytes;
+    for (how, b) in [("docx", b.clone()), ("rtf", docx(&rtf(&b))), ("odt", odf::text::to_docx(&odt).unwrap().bytes)] {
+        assert_eq!(marks(&b), right, "{how}");
+    }
+}

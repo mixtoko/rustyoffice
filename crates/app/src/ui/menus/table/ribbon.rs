@@ -698,7 +698,7 @@ const SHAPE_WRITER: &[Set] = &[
     set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]),
     EVERYTHING,
 ];
-const CHART_WRITER: &[Set] = &[CHART_LAYOUT, CHART_PART, CHART_LOOKS, CHART_PALETTES, CHART_STYLE, CHART_DATA, SAID_WRITER, PLACED_WRITER, set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]), EVERYTHING];
+const CHART_WRITER: &[Set] = &[CHART_LAYOUT, CHART_PART, CHART_LOOKS, CHART_PALETTES, CHART_STYLE, CHART_DATA_LINKED, SAID_WRITER, PLACED_WRITER, set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]), EVERYTHING];
 const fn chart(o: OfChart) -> Action {
     Action::Ribbon(crate::ui::ribbon::Op::Chart(o))
 }
@@ -708,7 +708,13 @@ const CHART_STYLE: Set = set("Series y letra", ic::CHART_COLORS, 5, &[Big(ic::CH
 /// The styles and the palettes, drawn.
 const CHART_LOOKS: Set = set("Estilos de gráfico", ic::DESIGN, 7, &[Gallery(chart(OfChart::Styles), 8)]);
 const CHART_PALETTES: Set = set("Colores del gráfico", ic::CHART_COLORS, 5, &[Gallery(chart(OfChart::Palettes), 6)]);
-const CHART_DATA: Set = set("Datos y tipo", ic::DATA_EDIT, 9, &[Big(ic::CHART, "Cambiar tipo de gráfico", chart(OfChart::Kinds)), Big(ic::DATA_EDIT, "Seleccionar datos", chart(OfChart::Page(1))), Big(ic::SWAP, "Cambiar entre filas y columnas", chart(OfChart::Swap)), Big(ic::GEAR, "Editar gráfico…", opens(Open::Chart))]);
+const CHART_KINDS: Item = Big(ic::CHART, "Cambiar tipo de gráfico", chart(OfChart::Kinds));
+const CHART_NUMBERS: Item = Big(ic::DATA_EDIT, "Seleccionar datos", chart(OfChart::Page(1)));
+const CHART_SWAP: Item = Big(ic::SWAP, "Cambiar entre filas y columnas", chart(OfChart::Swap));
+const CHART_EDIT: Item = Big(ic::GEAR, "Editar gráfico…", opens(Open::Chart));
+const CHART_DATA: Set = set("Datos y tipo", ic::DATA_EDIT, 9, &[CHART_KINDS, CHART_NUMBERS, CHART_SWAP, CHART_EDIT]);
+/// In a document or a slide it may be linked to a workbook.
+const CHART_DATA_LINKED: Set = set("Datos y tipo", ic::DATA_EDIT, 9, &[CHART_KINDS, CHART_NUMBERS, CHART_SWAP, CHART_EDIT, Big(ic::UPDATE, "Gráficos vinculados…", CHART_LINKS)]);
 const EDIT_DIAGRAM: Set = set("Diagrama", ic::DIAGRAM, 6, &[Big(ic::DIAGRAM, "Editar diagrama…", Action::Shared(Cmd::Diagram))]);
 const DIAGRAM_WRITER: &[Set] = &[EDIT_DIAGRAM, SAID_WRITER, PLACED_WRITER, set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]), EVERYTHING];
 
@@ -1010,7 +1016,7 @@ const SHAPE_SLIDES: &[Set] = &[
     PLACED_SLIDES,
     EVERYTHING,
 ];
-const CHART_SLIDES: &[Set] = &[CHART_LAYOUT, CHART_PART, CHART_LOOKS, CHART_PALETTES, CHART_STYLE, CHART_DATA, PLACED_SLIDES, EVERYTHING];
+const CHART_SLIDES: &[Set] = &[CHART_LAYOUT, CHART_PART, CHART_LOOKS, CHART_PALETTES, CHART_STYLE, CHART_DATA_LINKED, PLACED_SLIDES, EVERYTHING];
 const DIAGRAM_SLIDES: &[Set] = &[EDIT_DIAGRAM, PLACED_SLIDES, EVERYTHING];
 
 // ---------- Draw ----------

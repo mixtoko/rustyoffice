@@ -20,6 +20,8 @@ const FORMULAS: [&str; 26] = [
     "A1+1", "SUM(A1:C4)", "$B$3*2", "SUM(Dos!A1:B9)", "Dos!C2&amp;\"A1\"", "'Tres hojas'!B4", "SUM(A:A)", "SUM($2:3)", "IF(A2&gt;1,\"sí\",B5)", "Total*2", "INDEX(A1:D9,2,2)", "ROW()", "ROW(B4)", "COLUMN(C1)", "OFFSET(A1,1,1)",
     "SUM(Uno:Dos!A2)", "Uno!A3:B5 Uno!B2:B9", "NOPE(A4)", "SUM(A1:C4,B7)", "#REF!+1", "A3:A3", "COUNTIF(A1:A9,\"&gt;2\")", "Uno!$A$2", "SUM(C4:A1)", "LEN(\"B2\")+D$7", "1E3+B2",
 ];
+/// They fill several cells, and nearly always have an error in the first one: they are tried again when they are read.
+const ARRAYS: [&str; 5] = ["=A1:A3*\"x\"", "=A1:B3/(A1:B3-1)*NOPE(A4)", "=SI.ERROR(A1:A4/0;B1:B2)", "=1/A1:A4", "=A2:B6/A1"];
 fn sheet(d: &mut Dice, shape: usize) -> String {
     let mut s = String::from("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">");
     if d.roll(3) == 0 {
@@ -194,7 +196,7 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
         v.sort_unstable();
         v
     };
-    let k = d.roll(27);
+    let k = d.roll(30);
     println!("== {k} in {i}, {f} {c} {n} {r:?}");
     // Some cannot be done, and then nothing changes.
     let done: Result<(), String> = match k {
@@ -224,6 +226,10 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
         13 => e.sort(l, i, Range { f0: 1, c0: 0, f1: 8, c1: 6 }, c, n > 0),
         14 => e.show_rows(l, i, true, &[(f, f + 1)], n > 0),
         15 => e.write(l, i, vec![(f, c, d.one(&["5", "", "hola", "=A1*2", "=SUMA(Uno!A1:B4)", "texto largo que no cabe"]).to_string())]),
+        27..=29 => {
+            let x = d.one(&ARRAYS);
+            e.write(l, i, vec![(f, c, x.to_string())])
+        }
         16 => e.whole(l, (i, r), |e, l| e.unrecorded(|e| e.merge(l, i, r))),
         17 => {
             let clip = Editor::copy(l, d.roll(l.sheets.len()), r, String::new(), false);
@@ -253,6 +259,8 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
     };
     if let Err(x) = done {
         println!("   not {k}: {x}");
+        // But nothing that is done to a good workbook makes of it a broken one.
+        assert!(!x.contains("dañado"), "{k} in {i}, {f} {c} {n}: {x}");
     }
     format!("{k} in {i}, {f} {c} {n}")
 }
@@ -373,6 +381,16 @@ fn parts_of(e: &mut Editor, l: &Workbook) -> std::collections::BTreeMap<String, 
         }
         v.insert(n, s);
     }
+    // What says that an array is dynamic may stay when there is none left: then nothing looks at it.
+    if !v.values().any(|s| s.contains(" cm=\"")) {
+        v.retain(|n, _| !n.to_lowercase().ends_with("/metadata.xml"));
+        // Nor does the number of what comes after it matter: the workbook says those that it uses.
+        for (n, s) in &mut v {
+            let ids = n.to_lowercase().ends_with("workbook.xml.rels");
+            let line = |x: &str| x.split(' ').filter(|x| !ids || !x.starts_with("Id=")).collect::<Vec<_>>().join(" ") + "\n";
+            *s = s.lines().filter(|x| !x.to_lowercase().contains("metadata")).map(line).collect();
+        }
+    }
     v
 }
 /// The same changes writing the rows of the parts each time and only when saving give the same
@@ -383,6 +401,7 @@ fn as_writing_the_rows_each_time() {
     let of = |n: &str, usual: u64| std::env::var(n).map_or(usual, |n| n.parse().unwrap());
     let before = LATER.get();
     for seed in of("FROM", 0)..of("UNTIL", 120) {
+        println!("seed {seed}");
         let mut d = Dice(seed.wrapping_mul(104_729) + 11);
         let b = book(&mut d, seed as usize);
         let state = d.0;
@@ -421,7 +440,7 @@ fn as_writing_the_rows_each_time() {
         for (n, (a, b)) in slow.iter().zip(&fast).enumerate() {
             same(&a.0, &b.0, &format!("seed {seed}, change {n}"));
             let (Some(a), Some(b)) = (&a.1, &b.1) else { continue };
-            assert!(a.keys().eq(b.keys()));
+            assert!(a.keys().eq(b.keys()), "seed {seed}, change {n}: {:?}", a.keys().filter(|k| !b.contains_key(*k)).chain(b.keys().filter(|k| !a.contains_key(*k))).collect::<Vec<_>>());
             for (part, x) in a {
                 same(&(x.clone(), String::new()), &(b[part].clone(), String::new()), &format!("seed {seed}, change {n}, {part}"));
             }

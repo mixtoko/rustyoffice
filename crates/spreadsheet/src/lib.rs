@@ -135,6 +135,8 @@ mod moved_at_random_tests;
 #[cfg(test)]
 mod arrays_tests;
 #[cfg(test)]
+mod computed_tests;
+#[cfg(test)]
 mod locale_tests;
 #[cfg(test)]
 mod locale_more_tests;

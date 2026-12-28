@@ -618,7 +618,7 @@ impl Day {
     fn formula(&mut self) {
         self.go_to_cell();
         let (a, b) = (1 + self.r.below(20), 21 + self.r.below(50));
-        let s = [format!("=SUMA(A{a}:C{b})"), format!("=B{a}*2+C{b}"), format!("=SI(D{a}>3;\"x\";E{b})"), format!("=CONTAR(A1:L{b})")][self.r.below(4)].clone();
+        let s = if self.r.below(4) == 0 { array_formula(&mut |n| self.r.below(n), ';') } else { [format!("=SUMA(A{a}:C{b})"), format!("=B{a}*2+C{b}"), format!("=SI(D{a}>3;\"x\";E{b})"), format!("=CONTAR(A1:L{b})")][self.r.below(4)].clone() };
         self.did = s.clone();
         self.typed(&s);
         self.key("Enter");
@@ -796,6 +796,11 @@ impl Day {
                 }
             }
             same(&what, &before, &after);
+        } else if self.main.extension().is_some_and(|e| e == "ods") {
+            // An error that is only the value of a cell can only be a formula in ODF.
+            let only_error = |s: &String| s.split_once(' ').is_some_and(|(at, f)| at.split_once(',').is_some_and(|(r, c)| r.parse::<u32>().is_ok() && c.parse::<u32>().is_ok()) && (f == "NA()" || f.starts_with('#') && !f.contains(['(', ' ', '*', ','])));
+            let rest = |v: Vec<String>| v.into_iter().filter(|s| !only_error(s)).collect::<Vec<_>>();
+            same(&what, &rest(before), &rest(after));
         } else {
             same(&what, &before, &after);
         }

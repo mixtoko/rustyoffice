@@ -495,7 +495,7 @@ pub fn blank(f: &File, o: &Obj) -> bool {
 }
 
 /// The appearance of a field that has a text and does not say how it is drawn, for whoever only
-/// looks: nothing if it has none, and an error if there is no way to draw it. `d`: the widget; what it does not say is looked for in the fields above it.
+/// looks: only its box if it has none, and an error if there is no way to draw it. `d`: the widget; what it does not say is looked for in the fields above it.
 pub fn missing(f: &File, d: &Dict, r: [f64; 4], fonts: &mut Fonts) -> Result<Option<Stream>, ()> {
     /// Longest text drawn, and most fields above.
     const MOST: usize = 20_000;
@@ -511,7 +511,16 @@ pub fn missing(f: &File, d: &Dict, r: [f64; 4], fonts: &mut Fonts) -> Result<Opt
     let whole = |k: &[u8]| look(k).and_then(|x| x.as_i64()).unwrap_or(0);
     let flags = whole(b"Ff");
     let v = look(b"V");
-    let Some(v) = v.as_ref().and_then(|v| v.as_str()).filter(|v| !v.is_empty()) else { return Ok(None) };
+    let Some(v) = v.as_ref().and_then(|v| v.as_str()).filter(|v| !v.is_empty()) else {
+        // One to fill in or to sign: its box, if it says that it has one and not that nothing is drawn.
+        let mk = get(f, d, b"MK");
+        let boxed = mk.as_ref().and_then(|m| m.as_dict()).is_some_and(|m| [&b"BC"[..], b"BG"].iter().any(|k| get(f, m, k).is_some_and(|c| c.as_array().is_some_and(|c| !c.is_empty()))));
+        let kind = look(b"FT").is_some_and(|x| matches!(x.as_name(), Some(b"Sig" | b"Tx" | b"Ch")));
+        if v.is_some_and(|v| v.as_dict().is_some()) || !boxed || !kind || d.get(b"AP").is_some() {
+            return Ok(None);
+        }
+        return make(f, d, r, b"", 0, fonts, &Show::Line(""), &|_, _| None).map(Some).ok_or(());
+    };
     if !f.spend(v.len().min(4 * MOST)) {
         return Err(());
     }

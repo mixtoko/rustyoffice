@@ -219,8 +219,10 @@ impl Editor {
             }
             let run = e.run(&letters, Some(&rpr));
             let pstyle = x.child("pPr").and_then(|q| q.child("pStyle")).cloned();
+            // If its style numbers it, the number is of the text: with one here too it would count twice.
+            let unnumbered = if pstyle.is_some() { "<w:numPr><w:numId w:val=\"0\"/></w:numPr>" } else { "" };
             let mut frame = e.xml(&format!(
-                "<w:p><w:pPr><w:keepNext/><w:framePr w:dropCap=\"drop\" w:lines=\"{lines}\" w:hSpace=\"{}\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{}\" w:lineRule=\"exact\"/><w:textAlignment w:val=\"baseline\"/></w:pPr></w:p>",
+                "<w:p><w:pPr><w:keepNext/><w:framePr w:dropCap=\"drop\" w:lines=\"{lines}\" w:hSpace=\"{}\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/>{unnumbered}<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{}\" w:lineRule=\"exact\"/><w:textAlignment w:val=\"baseline\"/></w:pPr></w:p>",
                 twips(d.distance.clamp(0., 200.)),
                 twips(lines as f32 * line)
             ));

@@ -52,6 +52,43 @@ fn in_a_text() {
     assert_eq!(enter(&mut b), 8);
 }
 
+/// The search begins in the note or the header where the cursor is, goes on from there and gets back to it.
+#[test]
+fn in_a_note_and_in_a_header() {
+    let of_match = |b: &mut Bench| {
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let (i, h) = &v.matches[v.which];
+        v.pages[*i].texts[h[0].0].source.p
+    };
+    for what in ["note", "header", "footer"] {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.app.edit_word(|e, s| e.paste_text(s, &"sun body\n".repeat(120)));
+        b.paint();
+        b.key(Key::Home, true);
+        b.paint();
+        b.app.make(match what {
+            "note" => Action::Writer(super::writer::Extra::Note(false)),
+            _ => super::ribbon::parts::part(super::ribbon::parts::Part::Edge(what == "footer")),
+        });
+        b.paint();
+        type_in(&mut b, "moon sun here");
+        b.key(Key::Home, false);
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let here = v.current_selection().unwrap().1.p;
+        b.key(Key::Char('f'), true);
+        type_in(&mut b, "sun");
+        enter(&mut b);
+        assert_eq!(of_match(&mut b), here, "{what}: {:?}", b.app.match_count());
+        let (n, first) = b.app.match_count();
+        let mut seen: std::collections::HashSet<usize> = [first].into();
+        for _ in 1..n {
+            seen.insert(enter(&mut b));
+        }
+        assert_eq!((seen.len(), enter(&mut b)), (n, first), "{what}");
+    }
+}
+
 /// In one that has just been opened, there is no editor until it is needed.
 #[test]
 fn the_ribbon_tells_how_what_was_found_is() {

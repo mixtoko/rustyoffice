@@ -4,6 +4,35 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+## [0.14.1-beta] - 2026-12-28
+
+The first beta that is published. 0.14.0-beta only has its tag: before it came out, formulas were found that kept an old result with no warning. They were in 0.13.0 as well. After changing a workbook with an earlier version, open it with this one, press Ctrl+Shift+F9 and save.
+
+### Fixed
+- RustyCalc: inserting rows or columns computes again what looks for a place in a whole column or row, `=MATCH(3,A:A,0)` or `=INDEX(A:A,3)`: it kept the result there was before. So did `SUMIF` with one cell to sum from and `FORMULATEXT`.
+- RustyCalc: the formulas that read a table, `=SUM(Sales[amount])`, are computed again when the table is given another size or gets a row with Tab, and those of other sheets when its sheet is deleted.
+- RustyCalc: `SHEET` and `SHEETS` are computed again when sheets are added, copied, moved or deleted.
+- RustyCalc: a workbook is saved after inserting or removing rows that an array with an error goes through, when another formula reads that array; before it could be refused, or the file kept the result there was before.
+- RustyCalc: when what was going to be saved does not say the same as the workbook, all its results are written again before giving up; and the copy to be recovered is made even so, if it can be opened.
+- RustyCalc: inserting rows through an array whose first cell shows an error no longer says that the file is damaged and does nothing.
+- RustyCalc: two references with nothing between them (`=1:1A1`) are not taken when typed, as in Excel and LibreOffice. A file that has them opens and is saved as before.
+- The server for AI agents answers a message that is too long with the `id` of its request, so that who sent it knows which one failed.
+- RustyCalc: a formula that fills several cells and calls a function that does not exist fills the same cells in a workbook with names or a filter, and one that reads the cells it fills is still 0 when it is opened again.
+- RustyCalc: a workbook can be saved with a formula that fills several cells, calls a function that does not exist and reads another formula that has no room (`#SPILL!`).
+- RustyCalc: AutoSum with a whole row selected near the end of the sheet no longer stops the program for more than a minute.
+- RustyCalc: a formula that fills several cells and calls a function that RustyCalc does not have keeps, on opening the file, the values it had in all of them. When it read another formula with an error, only the first was left, and one written here as `=IFERROR(A1:A3*NOBODY(1),0)` could not be saved.
+- RustyCalc: `FILTER` with an error as its condition gives that error, and not `#VALUE!`.
+- RustyCalc: a workbook with thousands of sheets with threaded comments opens in a moment, instead of taking longer and longer with each one.
+- RustyCalc: filling a whole column with a formula that fills several cells takes a quarter less time and memory.
+- RustyCalc: a formula that fills several cells and reads a whole column (`=A:A*2`) gets longer or shorter as soon as the sheet does, and not the next time it is computed.
+- RustyCalc: when saving a CSV to which sheets have been added, it is said which one is saved.
+- RustyWriter, RustyImpress and RustyDraw: *Linked Charts* is in the ribbon tab of a chart. In a narrow window it was only in a menu inside another.
+- RustyWriter: a drop cap in a heading numbered by its style no longer takes a number for itself, which moved those of all the headings after it.
+- RustyWriter: the pictures behind paragraphs, tables and cells of an ODT are no longer lost when it is saved. They are still not shown.
+- RustyImpress and RustyDraw: a change to the letters of a shape made right after another change, before the window was painted, no longer leaves the slide as it was seen before that one.
+- RustyDraw: opening a PDF shows the box of a field that is still to be signed or filled in, when the field says its border or its background.
+- RustyWriter: a search with the cursor in a header or a footer begins there, and not in the text of the page.
+
 ## [0.14.0-beta] - 2026-12-28
 
 The first beta. What was planned for 1.0.0 is in; from here on, the work is on faults.
@@ -3096,6 +3125,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.14.1-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.1-beta
 [0.14.0-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.0-beta
 [0.13.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.13.0-alpha
 [0.12.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.12.1-alpha

@@ -1462,6 +1462,7 @@ Ese campo no filtra la tabla dinámica	That field does not filter the pivot tabl
 Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Objects linked to another file are left as their picture: saving loses which file they point to.
 OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument does not keep the address of pictures that are also inside the document.
 Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Background pictures of paragraphs, tables and boxes are not shown, and are lost when saving.
+Las imágenes de fondo de párrafos y tablas no se ven, pero se conservan al guardar en ODT.	Background pictures of paragraphs and tables are not shown, but are kept when saving as ODT.
 La imagen enlazada de un encabezado o pie de página se pierde al guardar.	The linked picture of a header or footer is lost when saving.
 el campo de firma es de solo lectura	the signature field is read-only
 el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	the signature field requires certifying the document, which RustyOffice cannot do

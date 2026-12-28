@@ -66,10 +66,51 @@ fn lines() {
     let mut b = vec![];
     let long = [&b"x".repeat(LONGEST + 1)[..], b"\nnext\n\nlast without end"].concat();
     let mut r = std::io::BufReader::with_capacity(1000, &long[..]);
-    assert_eq!(line(&mut r, &mut b).unwrap(), Some(Err(())));
+    assert!(matches!(line(&mut r, &mut b).unwrap(), Some(Err(o)) if o.read().is_none()));
     assert_eq!((line(&mut r, &mut b).unwrap(), &b[..]), (Some(Ok(())), &b"next"[..]));
     assert_eq!((line(&mut r, &mut b).unwrap(), &b[..]), (Some(Ok(())), &b""[..]));
     assert_eq!(line(&mut r, &mut b).unwrap(), None);
+}
+
+#[test]
+fn one_too_long_is_answered_by_its_name() {
+    let big = "x \\\" }]".repeat(LONGEST / 7 + 1);
+    let answer = |s: &Server, m: &str| {
+        assert!(m.len() > LONGEST);
+        let (m, mut b) = (format!("{m}\n"), vec![]);
+        let Some(Err(o)) = line(&mut std::io::BufReader::with_capacity(1000, m.as_bytes()), &mut b).unwrap() else { panic!() };
+        assert!(b.len() <= LONGEST);
+        let Step::Answer(v) = s.too_long(&o) else { panic!() };
+        assert_eq!(v.get("error").get("code").int(), Some(NOT_REQUEST));
+        match &v {
+            Json::Object(v) => v.iter().find(|x| x.0 == "id").map(|x| x.1.text()),
+            _ => None,
+        }
+    };
+    let s = Server::default();
+    let params = format!(r#"{{"a":[1,{{"id":9,"b":"{big}"}}],"id":8}}"#);
+    // The name goes before or after what is long.
+    for (id, said) in [("7", "7"), (r#""a\"b""#, r#""a\"b""#)] {
+        assert_eq!(answer(&s, &format!(r#"{{"jsonrpc":"2.0", "id": {id}, "method":"tools/call","params":{params}}}"#)).as_deref(), Some(said));
+        assert_eq!(answer(&s, &format!(r#"{{"method":"tools/call","params": {params},"jsonrpc":"2.0","id":{id} }}"#)).as_deref(), Some(said));
+    }
+    // What is no request, and what cannot be known whose it is.
+    let unknown = [
+        format!(r#"{{"jsonrpc":"2.0","method":"x","params":{params}}}"#),
+        format!(r#"{{"jsonrpc":"2.0","id":1,"method":"x","params":{params}"#),
+        format!(r#"{{"jsonrpc":"2.0","id":1,"method":"x","params":{params}}}}}"#),
+        format!(r#"{{"jsonrpc":"2.0","id":1.5,"method":"x","params":{params}}}"#),
+        format!(r#"{{"jsonrpc":"2.0","id":1,"method":"x","other":"{big}"}}"#),
+        format!(r#"[{{"jsonrpc":"2.0","id":1,"method":"x","params":{params}}}]"#),
+        "[".repeat(LONGEST + 1),
+        "\"".repeat(LONGEST + 1),
+    ];
+    for m in &unknown {
+        assert_eq!(answer(&s, m), None, "{}", &m[..60]);
+    }
+    // As it is said by those that began with `initialize`.
+    ask(&s, r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{}}"#);
+    assert_eq!(answer(&s, &unknown[1]).as_deref(), Some("null"));
 }
 
 #[test]

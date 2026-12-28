@@ -217,6 +217,9 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
     e.assign_ids();
     let styles = e.styles();
     let mut rels = Rels::default();
+    for (n, _) in &d.behind {
+        rels.set("image", &format!("media/{n}"), false);
+    }
     let mut body = String::with_capacity(1 << 16);
     let n = d.sections.len();
     let mut open = vec![];
@@ -381,6 +384,12 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
     let mut exts = std::collections::BTreeSet::new();
     for (i, (n, b)) in d.media.iter().enumerate() {
         if e.used.contains(&i) {
+            parts.push((format!("word/media/{n}"), b.clone()));
+            exts.insert(n.rsplit_once('.').map_or("png", |x| x.1).to_ascii_lowercase());
+        }
+    }
+    for (n, m) in &d.behind {
+        if let Some((_, b)) = d.media.get(*m) {
             parts.push((format!("word/media/{n}"), b.clone()));
             exts.insert(n.rsplit_once('.').map_or("png", |x| x.1).to_ascii_lowercase());
         }

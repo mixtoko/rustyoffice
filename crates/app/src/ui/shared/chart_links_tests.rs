@@ -534,3 +534,40 @@ fn the_list_of_workbooks_has_an_end() {
     list(&mut b);
     assert!(b.app.dialog.is_some());
 }
+
+/// With the chart chosen, the ribbon has its links in view, with little room too: not in a menu inside another.
+#[test]
+fn the_ribbon_has_them_at_hand() {
+    use crate::ui::ribbon::Op;
+    crate::ui::ribbon::in_test(true);
+    let dir = testdir::TempDir::new("chart-links-ribbon");
+    let (_c, mut m) = copied(Some(&dir.join("libro de año.xlsx")), preset::LINES);
+    for slides in [false, true] {
+        let mut b = blank(slides);
+        paste(&mut b, &mut m, Kind::Linked);
+        match links(&mut b)[0].0 {
+            ChartPlace::Word(Some(id)) => b.app.choose_object(id),
+            ChartPlace::Slide(_, Some(id)) => b.app.slides().unwrap().sel = vec![id],
+            _ => panic!(),
+        }
+        // The tab of the chart goes after the others.
+        b.app.paint(&mut vec![0; 1366 * 768], 1366, 768, 1.);
+        let tab = b.app.areas.iter().filter(|z| matches!(z.1, Action::Ribbon(Op::Tab(_)))).map(|z| z.1).last().unwrap();
+        b.app.make(tab);
+        for w in [1366, 900, 700] {
+            b.app.paint(&mut vec![0; w * 768], w, 768, 1.);
+            // With no room at all, its group is a button.
+            let link = Action::Shared(Cmd::ChartLinks(LinkOp::List));
+            let groups: Vec<Action> = b.app.areas.iter().map(|z| z.1).filter(|a| matches!(a, Action::Ribbon(Op::Group(_)))).collect();
+            for g in groups {
+                if b.app.areas.iter().any(|z| z.1 == link) {
+                    break;
+                }
+                b.app.make(g);
+                b.app.paint(&mut vec![0; w * 768], w, 768, 1.);
+            }
+            let there = |a: Action| b.app.areas.iter().any(|z| z.1 == a);
+            assert!(there(Action::Shared(Cmd::ChartLinks(LinkOp::List))), "{slides} {w}: {:?}", b.app.areas.iter().map(|z| z.1).filter(|a| matches!(a, Action::Ribbon(_))).collect::<Vec<_>>());
+        }
+    }
+}

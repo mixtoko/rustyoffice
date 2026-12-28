@@ -209,6 +209,8 @@ pub struct Editor {
     pub(crate) moving: bool,
     /// The results of the multiple operations are being computed.
     pub(crate) in_tables: bool,
+    /// Formulas that read tables that have other cells now, to be computed with the change being made.
+    pub(crate) resized: Vec<Pos>,
     /// How the results of long columns were before the change being made, if it wants them apart.
     were: Option<Vec<Were>>,
     /// Some table may differ from its part.
@@ -401,7 +403,7 @@ impl Editor {
     fn from_parts(mut package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
         package.watch_media();
-        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, unselected: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, wrote: Default::default(), id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, were: None, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), shots: Default::default(), cameras: false, lost_cameras: vec![], rules_left: false, author: "".into(), untracked: false, grown: None }
+        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, unselected: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, wrote: Default::default(), id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, resized: vec![], were: None, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), shots: Default::default(), cameras: false, lost_cameras: vec![], rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     /// The pictures outside of the workbook that it names.
     pub fn linked_names(&mut self) -> Vec<String> {
@@ -578,7 +580,7 @@ impl Editor {
             self.wrote.clear();
         }
         self.within += 1;
-        let done = f(self, l).and_then(|_| match before.workbook.sheets.get(i) {
+        let done = f(self, l).map(|()| self.recompute_resized(l)).and_then(|_| match before.workbook.sheets.get(i) {
             Some(old) if drawn == self.drawn && l.sheets.get(i).is_some_and(|h| !Arc::ptr_eq(h, old)) => self.follow_cells(l, i, old),
             _ => Ok(()),
         });
@@ -599,6 +601,7 @@ impl Editor {
             }
             Err(e) => {
                 self.set_state(l, before);
+                self.resized.clear();
                 self.lost_cameras.clear();
                 self.watching = watching;
                 self.moved.truncate(moved);
@@ -748,6 +751,8 @@ impl Editor {
             What::Tables(v, i, t) => {
                 let now: Vec<Snapshot> = v.iter().map(|f| l.sheets[f.pos.0].snapshot(f.pos)).collect();
                 let old = self.swap_tables(l, i, t);
+                // Their results are among what is restored.
+                self.resized.clear();
                 self.restore(l, v);
                 self.late_after(l, &different(l, &now));
                 What::Tables(now, i, old)
@@ -911,6 +916,8 @@ impl Editor {
         let (mut changed, mut formulas): (Vec<Pos>, Vec<Pos>) = (vec![], vec![]);
         let mut redo: Vec<Pos> = vec![];
         let mut called = functions::Called::default();
+        let to_the_end = self.arrays_to_the_end(l);
+        let rows = rows_in_use(l, &to_the_end);
         for (i, v) in all {
             let h = Arc::make_mut(&mut l.sheets[i]);
             let arrays = !h.arrays.is_empty() || v.iter().any(|x| x.2.as_ref().is_some_and(|x| x.array != Fills::One));
@@ -998,6 +1005,9 @@ impl Editor {
         } else if !formulas.is_empty() {
             self.graph = Some(Graph::new(l));
         }
+        let resized = self.take_resized(l);
+        changed.extend(&resized);
+        redo.extend(resized);
         // The same for whoever depends on them.
         let mut what = if l.sheets.iter().all(|h| h.arrays.is_empty()) {
             self.graph.as_ref().map(|g| g.affected(l, &changed)).unwrap_or_default()
@@ -1006,6 +1016,10 @@ impl Editor {
             let mut v: Vec<(usize, Range)> = changed.iter().chain(&redo).map(|p| (p.0, l.sheets[p.0].arrays.at(p.1, p.2).map_or(Range::single(p.1, p.2), |a| a.range))).collect();
             if l.sheets.iter().any(|h| h.arrays.blocked().next().is_some()) {
                 redo.extend(crate::recalc::waiting(l, &v));
+            }
+            // One that reads whole columns goes as far as there is something anywhere.
+            if rows != rows_in_use(l, &to_the_end) {
+                redo.extend(to_the_end.into_iter().filter(|p| l.sheets[p.0].arrays.at(p.1, p.2).is_some_and(|a| a.is_dynamic())));
             }
             v.extend(redo.iter().map(|p| (p.0, Range::single(p.1, p.2))));
             self.graph.as_ref().map(|g| g.reach(l, &v, true)).unwrap_or_default()
@@ -1025,6 +1039,13 @@ impl Editor {
             note_written(&mut self.wrote, &photos);
         }
         Ok(photos)
+    }
+    /// The dynamic arrays that read whole columns, or what does.
+    fn arrays_to_the_end(&self, l: &Workbook) -> Vec<Pos> {
+        let Some(g) = self.graph.as_ref().filter(|_| l.sheets.iter().any(|h| !h.arrays.is_empty())) else { return vec![] };
+        let end = Range { f0: MAX_ROWS - 1, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
+        let ends: Vec<_> = (0..l.sheets.len()).map(|i| (i, end)).collect();
+        g.reach(l, &ends, false).into_iter().filter(|p| l.sheets[p.0].arrays.at(p.1, p.2).is_some_and(|a| a.is_dynamic())).collect()
     }
     /// Computes and records for saving whatever changes.
     pub(crate) fn recompute(&mut self, l: &mut Workbook, what: &[Pos], photos: &mut Vec<Snapshot>) {
@@ -1060,6 +1081,13 @@ impl Editor {
         let (new, more) = crate::recalc::complete_all(l, what, self.graph.as_ref());
         self.computed_cells(l, new.iter().copied(), what, &more);
         !new.is_empty()
+    }
+    /// What reading the parts again has computed: it is not in them.
+    pub(crate) fn computed_on_reading(&mut self, l: &mut Workbook, new: &[Snapshot]) {
+        if !new.is_empty() {
+            self.mark_arrays(l, new);
+            self.computed_cells(l, new.iter().map(|f| (f.pos.0, Range::single(f.pos.1, f.pos.2))), &[], &[]);
+        }
     }
     /// `new` have another result, after computing `what` and `more`.
     fn computed_cells(&mut self, l: &mut Workbook, new: impl Iterator<Item = (usize, Range)> + Clone, what: &[Pos], more: &[Pos]) {
@@ -2292,6 +2320,7 @@ impl Editor {
             wrote: Default::default(),
             moving: false,
             in_tables: false,
+            resized: vec![],
             were: None,
             cut: vec![],
             renaming: false,
@@ -2333,14 +2362,50 @@ impl Editor {
     }
     /// The same, giving the file to `then` while it is still being checked: whatever comes of it
     /// is only returned if the file is right.
-    pub fn bytes_and<T>(&mut self, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<(Vec<u8>, T)> {
+    pub fn bytes_and<T>(&mut self, l: &Workbook, then: impl Fn(&[u8]) -> T) -> R<(Vec<u8>, T)> {
         if let Some(c) = &self.csv {
             let b = c.write(l, 0);
             let t = then(&b);
             return Ok((b, t));
         }
         let b = self.file(l)?;
-        Self::check(b, l, then)
+        match Self::check(b, l, &then) {
+            Err(e) if e != crate::changes::UNREADABLE => {
+                // In another one: if it is not enough, the next time has to fail as well.
+                let mut again = self.fork().ok_or_else(|| e.clone())?;
+                again.write_all_results(l);
+                let made = Self::check_again(again.file(l)?, l, then).map_err(|_| e)?;
+                self.write_all_results(l);
+                Ok(made)
+            }
+            r => r,
+        }
+    }
+    /// Changes a cell without anything else knowing, for the tests of whoever saves: there should be no other
+    /// way to have a file that does not say the same as the workbook.
+    #[doc(hidden)]
+    pub fn spoil(l: &mut Workbook, i: usize, from: (u32, u32), to: (u32, u32)) {
+        let h = Arc::make_mut(&mut l.sheets[i]);
+        let Some(x) = h.cell(from.0, from.1).copied() else { return };
+        if let Some(c) = h.cell_mut(to.0, to.1) {
+            (c.kind, c.datum) = (x.kind, x.datum);
+        }
+    }
+    /// The same with a formula, and what it gives.
+    #[cfg(test)]
+    pub(crate) fn spoil_formula(l: &mut Workbook, i: usize, at: (u32, u32), t: &str, gives: f64) {
+        let h = Arc::make_mut(&mut l.sheets[i]);
+        let c = *h.cell(at.0, at.1).unwrap();
+        h.set_many(vec![(at.0, at.1, Some(Cell { kind: Kind::Num, datum: gives.to_bits(), ..c }), Some(crate::Formula::Own(t.into())))]);
+    }
+    /// Every result goes to the file as it is here, and not only those known to have changed: what is
+    /// tried when the file does not say the same as the workbook.
+    fn write_all_results(&mut self, l: &Workbook) {
+        for (h, k) in l.sheets.iter().zip(&mut self.k) {
+            h.formulas.iter().for_each(|x| k.cells.add((x.0, x.1 as u32), VALUE));
+            h.arrays.wide().for_each(|a| k.cells.add_rect(a.range, VALUE));
+        }
+        self.compute = true;
     }
     /// The file as it is written, still to be checked.
     pub(crate) fn file(&mut self, l: &Workbook) -> R<Arc<Vec<u8>>> {
@@ -2400,9 +2465,37 @@ impl Editor {
         if self.csv.is_some() {
             return self.bytes_and(l, |_| ()).map(|x| x.0);
         }
+        // It has the same parts as this one, and not what is written now.
+        let again = self.fork();
         let b = self.file(l)?;
         drop(self);
-        Self::check(b, l, |_| ()).map(|x| x.0)
+        match Self::check(b, l, |_| ()).map(|x| x.0) {
+            Err(e) if e != crate::changes::UNREADABLE => {
+                let mut again = again.ok_or_else(|| e.clone())?;
+                again.write_all_results(l);
+                Self::check_again(again.file(l)?, l, |_| ()).map(|x| x.0).map_err(|_| e)
+            }
+            r => r,
+        }
+    }
+    /// The same for a copy to be recovered: it is better than none though it does not say the same as the
+    /// workbook, if it can be opened.
+    pub fn into_copy(self, l: &mut Workbook) -> R<(Vec<u8>, bool)> {
+        let again = self.fork();
+        self.into_bytes_or_without(l).or_else(|e| {
+            let mut again = again.ok_or_else(|| e.clone())?;
+            // All that is seen, changed or not.
+            for (h, k) in l.sheets.iter().zip(&mut again.k) {
+                if h.used.0 > 0 && h.used.1 > 0 {
+                    k.cells.add_rect(Range { f0: 0, c0: 0, f1: h.used.0 - 1, c1: h.used.1 - 1 }, dump::CONTENT | dump::STYLE);
+                }
+            }
+            again.compute = true;
+            let b = again.file(l)?;
+            drop(again);
+            Package::from_shared(b.clone()).and_then(|mut q| Workbook::from_package(&mut q, &mut |_| {})).map_err(|_| e)?;
+            Ok((Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), false))
+        })
     }
     /// The same, as [`Editor::bytes_or_without`]: if the tracked changes could not be read again they go
     /// first, then it is written, and what was written is read whole.
@@ -2411,6 +2504,7 @@ impl Editor {
             return self.bytes_or_without(l, |_| ()).map(|x| (x.0, x.2));
         }
         let unreadable = |e: &String| e == crate::changes::UNREADABLE;
+        let again = self.fork();
         let (b, without) = match self.file(l) {
             Err(e) if unreadable(&e) => {
                 l.changes = None;
@@ -2423,6 +2517,11 @@ impl Editor {
             Err(e) if unreadable(&e) => {
                 l.changes = None;
                 Self::check(Self::without_log(b)?, l, |_| ()).map(|x| (x.0, true))
+            }
+            Err(e) => {
+                let mut again = again.ok_or_else(|| e.clone())?;
+                again.write_all_results(l);
+                Self::check_again(again.file(l)?, l, |_| ()).map(|x| (x.0, without)).map_err(|_| e)
             }
             r => r.map(|()| (Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), without)),
         }
@@ -2438,6 +2537,19 @@ impl Editor {
     fn check<T>(b: Arc<Vec<u8>>, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<(Vec<u8>, T)> {
         let t = Self::verify(&b, l, then)?;
         Ok((Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), t))
+    }
+    /// The same after writing all the results: with them, a cell with another formula in the file would no
+    /// longer be told by what it gives.
+    fn check_again<T>(b: Arc<Vec<u8>>, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<(Vec<u8>, T)> {
+        let r = Workbook::from_package(&mut Package::from_shared(b.clone()).map_err(err)?, &mut |_| {}).map_err(err)?;
+        let other = |(x, y): (&Arc<crate::Sheet>, &Arc<crate::Sheet>)| {
+            x.formulas.len() != y.formulas.len() || x.formulas.iter().any(|c| x.formula(c.0, c.1 as u32) != y.formula(c.0, c.1 as u32))
+        };
+        if l.sheets.iter().zip(&r.sheets).any(other) {
+            return Err("other formulas".into());
+        }
+        drop(r);
+        Self::check(b, l, then)
     }
     pub(crate) fn verify<T>(b: &Arc<Vec<u8>>, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<T> {
         // It is read again in full before touching the user's file.
@@ -2467,8 +2579,11 @@ impl Editor {
     }
     /// The CSV it came from with the first sheet as it is now, if it came from one.
     pub fn csv_bytes(&self, l: &Workbook) -> Option<Vec<u8>> {
-        let i = self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0);
-        self.csv.as_ref().or(self.from_csv.as_ref()).map(|c| c.write(l, i))
+        self.csv.as_ref().or(self.from_csv.as_ref()).map(|c| c.write(l, self.csv_sheet()))
+    }
+    /// The sheet that goes in it: the one that it brought, wherever it is now.
+    pub fn csv_sheet(&self) -> usize {
+        self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0)
     }
     /// The CSV that is on disk, for a workbook that was one (a recovered copy).
     pub fn set_csv(&mut self, b: Vec<u8>, tabs: bool) {
@@ -2587,6 +2702,11 @@ fn arrays_astray(x: &Sheet, y: &Sheet) -> HashSet<(u32, u32)> {
     of(x, y, &mut v);
     of(y, x, &mut v);
     v
+}
+
+/// How many rows have something in the longest sheet, if there are arrays that want to know.
+fn rows_in_use(l: &Workbook, arrays: &[Pos]) -> Option<u32> {
+    (!arrays.is_empty()).then(|| l.sheets.iter().map(|h| h.rows_in_use()).max().unwrap_or(0))
 }
 
 /// First difference between what is visible and what has been saved.

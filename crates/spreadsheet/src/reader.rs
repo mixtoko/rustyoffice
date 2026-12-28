@@ -185,6 +185,8 @@ struct ReadState<'a> {
     pictures: &'a std::cell::RefCell<Pictures>,
     /// The pivot tables already read, by their part.
     pivots: &'a std::cell::RefCell<std::collections::HashMap<String, PivotPart>>,
+    /// Who wrote the comments with answers, read once for all its sheets.
+    people: &'a std::cell::OnceCell<ooxml::remarks::People>,
     /// Some formula of the sheet has no result in the file.
     bare: std::cell::Cell<bool>,
     /// Cells that still fit in the workbook.
@@ -293,7 +295,8 @@ impl ReadState<'_> {
         } else {
             *filled += size;
         }
-        if a.is_dynamic() && kind == Kind::Error && self.retry.borrow().last() != Some(&(n, c)) {
+        // The error may stand for `#SPILL!` or `#CALC!`, which have one cell. One with more is as it was left.
+        if a.is_dynamic() && a.range.is_single() && kind == Kind::Error && self.retry.borrow().last() != Some(&(n, c)) {
             self.retry.borrow_mut().push((n, c));
         }
         h.arrays.set(a.anchor(), Some(*a));
@@ -660,10 +663,10 @@ impl ReadState<'_> {
         if !parts.is_empty() {
             parts.light_sort();
             parts.dedup();
-            let people = crate::threads::people(p);
+            let people = self.people.get_or_init(|| crate::threads::people(p));
             for t in parts {
                 if let Ok(n) = p.xml(t) {
-                    crate::threads::read(&n, &people, &mut h.threads);
+                    crate::threads::read(&n, people, &mut h.threads);
                 }
             }
             h.comments.extend(h.threads.iter().map(|(q, t)| (*q, t.shown())));
@@ -905,7 +908,7 @@ impl ReadState<'_> {
             if let Some(old) = kept {
                 h.adopt(old);
                 self.left.set(self.left.get().saturating_sub(h.num_cells() as u64));
-                self.retry.borrow_mut().extend(h.arrays.iter().filter(|a| a.is_dynamic()).map(|a| a.anchor()).filter(|p| h.cell(p.0, p.1).is_some_and(|c| c.kind == Kind::Error)));
+                self.retry.borrow_mut().extend(h.arrays.iter().filter(|a| a.is_dynamic() && a.range.is_single()).map(|a| a.anchor()).filter(|p| h.cell(p.0, p.1).is_some_and(|c| c.kind == Kind::Error)));
                 return Ok(());
             }
             if !h.merged.is_empty() && !autos.is_empty() {
@@ -1445,13 +1448,13 @@ impl Workbook {
         order.swap(0, l.active);
         let mut repeats = ooxml::Repeats::default();
         let (diagrams, logos) = <(_, std::cell::RefCell<ooxml::header_pictures::Known>)>::default();
-        let pivots = Default::default();
+        let (pivots, people) = Default::default();
         let left = std::cell::Cell::new(ooxml::MAX_CELLS);
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, in_cells: &l.pictures, retry: Default::default(), bare: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots, left: &left };
+            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, in_cells: &l.pictures, retry: Default::default(), bare: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots, people: &people, left: &left };
             let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h, kept.sheets.remove(part)) };
             h.truncated = r.is_err();
             if let Some(k) = h.warnings.iter().position(|a| a == crate::DAMAGED) {
@@ -1492,7 +1495,14 @@ impl Workbook {
         crate::slicers::resolve(q, &part, &mut l, &parts);
         let mut sin: Vec<_> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.no_value.iter().map(move |p| (i, p.0, p.1))).collect();
         if !retry.is_empty() {
-            sin.extend(recalc::Graph::new(&l).affected(&l, &retry));
+            // An array with a function that is not known here cannot be computed better than what the file says,
+            // but for an error, which may stand for another.
+            let stays = |&(i, f, c): &(usize, u32, u32)| {
+                let h = &l.sheets[i];
+                let wide = h.arrays.covering(f, c).is_some_and(|a| a.is_dynamic() && !a.range.is_single());
+                wide && !h.no_value.contains(&(f, c)) && h.cell(f, c).is_some_and(|x| x.kind != Kind::Error) && h.formula(f, c).is_some_and(|t| crate::functions::unknown_function(&t, &|n| l.defined(n)).is_some())
+            };
+            sin.extend(recalc::Graph::new(&l).affected(&l, &retry).into_iter().filter(|p| !stays(p)));
             sin.extend(retry);
         }
         if !sin.is_empty() {
@@ -1542,6 +1552,9 @@ impl Workbook {
                 if texts > 0 {
                     h.warnings.push(format!("{texts} fórmulas sin resultado guardado: se muestra la fórmula"));
                 }
+            }
+            if let Some(c) = kept.computed {
+                *c = photos;
             }
         }
         if let Some(c) = kept.charts {

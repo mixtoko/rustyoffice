@@ -1000,3 +1000,58 @@ fn sorting_leaves_the_titles_where_they_are() {
     b.app.make(Action::Sort(true));
     assert_eq!(column(&b, 5), format!("Name Tea Milk Coffee {last}"));
 }
+
+/// Of a CSV with more sheets now, it is said which one is saved, and that is the one, wherever it is.
+#[test]
+fn a_csv_with_more_sheets_says_which_one_is_saved() {
+    let dir = testdir::TempDir::new("csv-which-sheet");
+    let path = dir.join("v.csv");
+    std::fs::write(&path, "a;b\n1;2\n").unwrap();
+    let mut b = Bench::new();
+    b.app.open(path.clone());
+    b.wait();
+    let detail = |b: &mut Bench| {
+        b.key(Key::Char('s'), true);
+        b.app.prompt.as_ref().map(|p| p.detail.clone()).unwrap_or_default()
+    };
+    b.enter("x");
+    b.app.make(Action::Bold);
+    assert!(!detail(&mut b).contains('\u{ab}'));
+    b.key(Key::Esc, false);
+    b.app.make(Action::RenameSheet(0));
+    b.enter("Datos");
+    b.action(Action::NewSheet);
+    b.enter("other");
+    assert_eq!(b.sheet().idx, 1);
+    let said = "La hoja que se guarda es \u{ab}Datos\u{bb}.";
+    let d = detail(&mut b);
+    assert!(d.starts_with(said) && d.contains("solo guarda una hoja"), "{d}");
+    b.key(Key::Esc, false);
+    b.app.edit(|e, v| e.move_sheet(&mut v.workbook, 0, 1)).unwrap();
+    let d = detail(&mut b);
+    assert!(d.starts_with(said), "{d}");
+    b.app.reply(Action::KeepCsv);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "x;b\n1;2\n");
+}
+
+/// A whole row selected at the end of the sheet: the million blank rows over it are not looked at for each column.
+#[test]
+fn a_sum_at_the_end_of_the_sheet_does_not_take_long() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.enter("3");
+    b.enter("4");
+    let t = testdir::CpuTimer::start();
+    b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A1048575:XFC1048575").unwrap());
+    b.app.make(Action::Sum);
+    assert_eq!(b.value("A1048575"), "7");
+    // Nor when there is something near it, or in the last column.
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(1_048_569, 2, "8".into())])).unwrap();
+    b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("B1048573:XFC1048573").unwrap());
+    b.app.make(Action::Sum);
+    assert_eq!((b.value("C1048573"), b.value("D1048573")), ("8".into(), "".into()));
+    b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("XFC2:XFC1048574").unwrap());
+    b.app.make(Action::Sum);
+    assert_eq!((b.value("XFC2"), b.value("XFC1048570"), b.value("XFC3")), ("4".into(), "8".into(), "".into()));
+    assert!(t.elapsed().as_secs() < 5);
+}

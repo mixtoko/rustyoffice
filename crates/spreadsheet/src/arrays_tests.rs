@@ -651,6 +651,77 @@ fn an_array_with_an_unknown_function_and_another_error() {
     });
 }
 
+/// One that reads the cells it would fill is a 0, and it is so when it is opened again, though what
+/// it calls does not exist. A file that says nothing of one that does not read itself shows its text.
+#[test]
+fn a_circular_array_with_an_unknown_function() {
+    en(|| {
+        for f in ["=B1:C3*2", "=B1:C3*nobody(1)", "=UNIQUE(B1:C3)+nobody(1)"] {
+            let mut t = T::new(&[("B1", "1"), ("B2", "2"), ("B3", "3"), ("A1", f)]);
+            assert_eq!(t.see("A1:B3"), "0|1/|2/|3", "{f}");
+            assert_eq!(t.saved().see("A1:B3"), "0|1/|2/|3", "{f}");
+        }
+        let mut t = T::new(&[("E1", "1"), ("A1", "=E1:E3*nobody(1)")]);
+        let x = t.xml("xl/worksheets/sheet1.xml").replace("<v>#NAME?</v>", "");
+        let mut q = Package::from_bytes(t.e.bytes(&t.l).unwrap()).unwrap();
+        q.set("xl/worksheets/sheet1.xml", x.into_bytes());
+        assert_eq!(open(q.write().unwrap()).see("A1"), "=E1:E3*nobody(1)");
+    });
+}
+
+/// It takes the same cells when the workbook has names, as one with a filter does: a name might be a function.
+#[test]
+fn an_unknown_function_in_a_workbook_with_names() {
+    en(|| {
+        let mut t = T::new(&[("E1", "1")]);
+        t.e.define_name(&mut t.l, None, "rate", None, "Sheet1!$E$1").unwrap();
+        t.e.define_name(&mut t.l, None, "broken", None, "LAMBDA(x,x/0)").unwrap();
+        t.put("A1", "=SEQUENCE(3)+nobody(1)");
+        t.put("B1", "=SEQUENCE(3)*broken(1)");
+        t.put("C2", "x");
+        t.put("C1", "=SEQUENCE(3)+nobody(1)");
+        let seen = "#NAME?|#DIV/0!|#SPILL!/#NAME?|#DIV/0!|x/#NAME?|#DIV/0!|";
+        assert_eq!(t.see("A1:C3"), seen);
+        assert_eq!(t.saved().see("A1:C3"), seen);
+    });
+}
+
+/// It reads one that has no room, whose error the file writes as `#VALUE!`.
+#[test]
+fn an_array_with_an_unknown_function_reads_one_without_room() {
+    en(|| {
+        for f in ["=A1:A3+nobody(1)", "=A1:A3&nobody(1)", "=nobody(1)+A1:A3"] {
+            let mut t = T::new(&[("A2", "x"), ("A1", "=SEQUENCE(3)"), ("D1", f)]);
+            let seen = t.see("A1:D4");
+            assert!(seen.starts_with("#SPILL!|"), "{seen}");
+            let t = t.saved();
+            assert_eq!(t.see("A1:D4"), seen, "{f}");
+            assert_eq!(t.array("D1").unwrap().0, "D1:D3", "{f}");
+        }
+    });
+}
+
+/// How far a whole column goes depends on the last row with something anywhere: what is typed further down
+/// makes the array longer, and the workbook is saved with those cells.
+#[test]
+fn a_whole_column_with_an_error_first_is_saved() {
+    en(|| {
+        for (first, f) in [("zone", "=A:A*2"), ("=1/0", "=A:A"), ("=nothere", "=A:A"), ("1", "=A:A*nobody(1)")] {
+            let mut t = T::new(&[("A1", first), ("A2", "2"), ("A3", "3"), ("C1", f)]);
+            assert_eq!(t.array("C1").unwrap().0, "C1:C3", "{f}");
+            t.put("B9", "x");
+            let was = t.array("C1").unwrap().0;
+            assert_eq!(was, "C1:C9", "{f}");
+            let seen = t.see("A1:C12");
+            let mut t = t.saved();
+            assert_eq!((t.see("A1:C12"), t.array("C1").unwrap().0), (seen, was), "{f}");
+            t.put("A3", "4");
+            assert_eq!(t.array("C1").unwrap().0, "C1:C9", "{f}");
+            t.saved();
+        }
+    });
+}
+
 #[test]
 fn an_error_that_takes_other_cells_does_not_stop_saving() {
     en(|| {
@@ -682,6 +753,174 @@ fn a_whole_column_of_one_row_with_an_error_is_saved() {
             let b = std::sync::Arc::new(t.e.bytes(&t.l).unwrap());
             t.put("C5", "written");
             assert!(crate::edit::Editor::verify(&b, &t.l, |_| ()).is_err(), "{f}");
+        }
+    });
+}
+
+/// It makes something else of the error, and reads an array that is tried again when the file is opened.
+#[test]
+fn an_array_that_hides_the_error_of_an_unknown_function() {
+    en(|| {
+        for (f, seen) in [("=IFERROR(A1:A3*nobody(1),0)", "0/0/0"), ("=IFERROR(A1:A3*nobody(1),\"none\")", "none/none/none"), ("=ISERROR(A1:A3*nobody(1))", "TRUE/TRUE/TRUE"), ("=IFERROR(B1:B3,A1:A3*nobody(1))", "1/2/#NAME?")] {
+            let mut t = T::new(&[("A1", "=TRANSPOSE(nothere)"), ("B1", "1"), ("B2", "2"), ("B3", "=1/0"), ("C1", f)]);
+            assert_eq!(t.see("C1:C3"), seen, "{f}");
+            let r = t.saved();
+            assert_eq!((r.see("C1:C3"), r.array("C1").unwrap().0), (seen.into(), "C1:C3".into()), "{f}");
+        }
+        // What a file has of a function that is not known here is not changed for what is computed.
+        let mut t = T::new(&[("A1", "=TRANSPOSE(nothere)"), ("C1", "=IFERROR(A1:A3*nobody(1),0)")]);
+        let x = t.xml("xl/worksheets/sheet1.xml").replace("<v>0</v>", "<v>6</v>");
+        let mut q = Package::from_bytes(t.e.bytes(&t.l).unwrap()).unwrap();
+        q.set("xl/worksheets/sheet1.xml", x.into_bytes());
+        let mut r = open(q.write().unwrap());
+        assert_eq!(r.see("C1:C3"), "6/6/6");
+        assert_eq!(r.saved().see("C1:C3"), "6/6/6");
+    });
+}
+
+/// One that reads whole columns goes as far as the sheet does, also when what is written is in another column
+/// or another sheet, and comes back when that is taken away.
+#[test]
+fn a_whole_column_grows_with_the_sheet() {
+    en(|| {
+        for (first, f) in [("zone", "=A:A*2"), ("3", "=A:A*2"), ("=1/0", "=A:A")] {
+            let mut t = T::new(&[("A1", first), ("C1", f), ("G1", "=ROWS(C1#)")]);
+            assert_eq!((t.array("C1").unwrap().0, t.see("G1")), ("C1".into(), "1".into()), "{f}");
+            t.put("B9", "x");
+            assert_eq!((t.array("C1").unwrap().0, t.see("G1")), ("C1:C9".into(), "9".into()), "{f}");
+            let seen = t.see("A1:G12");
+            assert_eq!(t.saved().see("A1:G12"), seen, "{f}");
+            t.put("B9", "");
+            assert_eq!((t.array("C1").unwrap().0, t.see("G1")), ("C1".into(), "1".into()), "{f}");
+        }
+    });
+}
+/// Rows inserted through an array whose first cell has an error, which said that the file was damaged.
+#[test]
+fn rows_go_through_an_array_with_an_error_first() {
+    en(|| {
+        for (first, f) in [("zone", "=A:A*2"), ("zone", "=A1:A2*2"), ("=1/0", "=A1:A2*2"), ("7", "=A1:A2*2")] {
+            for n in [1, 3] {
+                let mut t = T::new(&[("A1", first), ("A2", "5"), ("C1", f)]);
+                let was = t.see("A1:C2");
+                t.e.insert(&mut t.l, 0, crate::edit::Axis2::Rows, 1, n).unwrap_or_else(|e| panic!("{first} {f}: {e}"));
+                let last = 2 + n;
+                assert_eq!((t.array("C1").unwrap().0, t.see(&format!("C{last}"))), (format!("C1:C{last}"), "10".into()), "{first} {f}");
+                let seen = t.see("A1:C9");
+                assert_eq!(t.saved().see("A1:C9"), seen, "{first} {f}");
+                t.e.insert(&mut t.l, 0, crate::edit::Axis2::Rows, 1, -n).unwrap();
+                assert_eq!(t.see("A1:C2"), was, "{first} {f}");
+                t.e.insert(&mut t.l, 0, crate::edit::Axis2::Rows, 1, n).unwrap();
+                t.e.undo(&mut t.l, false).unwrap();
+                assert_eq!(t.see("A1:C2"), was, "{first} {f}");
+            }
+        }
+    });
+}
+/// Whatever is done to a sheet with an array that shows errors, with its place free or taken: nothing says that the
+/// workbook is damaged, what is saved is what is seen and undoing leaves what there was.
+#[test]
+fn any_edit_goes_through_an_array_with_errors() {
+    type Edit = (&'static str, fn(&mut Editor, &mut Workbook) -> Result<(), String>);
+    let edits: &[Edit] = &[
+        ("rows", |e, l| e.insert(l, 0, Axis2::Rows, 1, 2)),
+        ("rows out", |e, l| e.insert(l, 0, Axis2::Rows, 2, -2)),
+        ("rows apart", |e, l| e.whole(l, (0, a1("A2:A5")), |e, l| e.insert_rows_at(l, 0, vec![1, 4]))),
+        ("rows out apart", |e, l| e.remove_rows_at(l, 0, vec![1, 4])),
+        ("columns", |e, l| e.insert(l, 0, Axis2::Columns, 1, 1)),
+        ("columns out", |e, l| e.insert(l, 0, Axis2::Columns, 1, -1)),
+        ("the first column out", |e, l| e.insert(l, 0, Axis2::Columns, 0, -1)),
+        ("cells down", |e, l| e.insert_cells(l, 0, a1("A2:B3"), Axis2::Rows)),
+        ("cells right", |e, l| e.insert_cells(l, 0, a1("A2:A3"), Axis2::Columns)),
+        ("cells up", |e, l| e.remove_cells(l, 0, a1("A2:B3"), Axis2::Rows)),
+        ("cells left", |e, l| e.remove_cells(l, 0, a1("A2:A3"), Axis2::Columns)),
+        ("sort", |e, l| e.sort(l, 0, a1("A2:B6"), 0, true)),
+        ("repeated", |e, l| e.remove_duplicates(l, 0, a1("A1:B6"), &[1], true).map(drop)),
+        ("merge", |e, l| e.merge(l, 0, a1("A8:B9"))),
+        ("merge over it", |e, l| e.merge(l, 0, a1("D2:E3"))),
+        ("table", |e, l| e.create_table(l, 0, a1("A1:B6"), true, None).map(drop)),
+        ("table and rows", |e, l| {
+            e.create_table(l, 0, a1("A1:B6"), true, None)?;
+            e.insert(l, 0, Axis2::Rows, 2, 1)
+        }),
+        ("pivot", |e, l| {
+            let d = crate::pivot::Definition { rows: vec![1], values: vec![crate::pivot::Data::new(0, crate::pivot::Function::Sum)], ..crate::pivot::Definition::fresh(0, a1("A1:B6")) };
+            e.create_pivot(l, &d, crate::pivot_edit::Target::NewSheet).map(drop)
+        }),
+        ("copy the sheet", |e, l| e.copy_sheet(l, 0).map(drop)),
+        ("sheet out", |e, l| e.remove_sheet(l, 1)),
+        ("move the sheet", |e, l| e.move_sheet(l, 0, 1)),
+        ("rename", |e, l| e.rename(l, 0, "Other")),
+        ("drag", |e, l| e.drag_cells(l, 0, a1("A2:A3"), a1("G2:G3"), false).map(drop)),
+    ];
+    en(|| {
+        let mut wrong = vec![];
+        for f in ["=A1:A3*2", "=A:A*2", "=1/A1:A4", "=A1:B3/(A1:B3-1)*NOBODY(A4)", "=IFERROR(A1:A4/0,B1:B2)", "=NOBODY(1)*A1:A3", "=Sheet2!A1:B3*A1"] {
+            for taken in [None, Some("D3"), Some("E2")] {
+                for (name, edit) in edits {
+                    let mut t = T::new(&[("A1", "zone"), ("B1", "kind"), ("A2", "1"), ("B2", "x"), ("A3", "2"), ("B3", "y"), ("A5", "4"), ("B5", "x"), ("A6", "3"), ("B6", "z")]);
+                    t.e.add_sheet(&mut t.l, 0).unwrap();
+                    if let Some(p) = taken {
+                        t.put(p, "here");
+                    }
+                    t.put("D1", f);
+                    let what = format!("{f}, {taken:?}, {name}");
+                    let was = t.see("A1:H12");
+                    let done = t.e.done.len();
+                    match edit(&mut t.e, &mut t.l) {
+                        Err(x) if x.contains("dañado") => wrong.push(format!("{what}: {x}")),
+                        Err(x) => println!("{what}: {x}"),
+                        Ok(()) => {
+                            let k = t.saved();
+                            for (a, b) in t.l.sheets.iter().zip(&k.l.sheets) {
+                                let see = |l: &Workbook, h: &crate::Sheet| (0..14).flat_map(|f| (0..9).map(move |c| (f, c))).map(|(f, c)| l.visible(h, f, c)).collect::<Vec<_>>().join("|");
+                                let (x, y) = (see(&t.l, a), see(&k.l, b));
+                                if x != y {
+                                    wrong.push(format!("{what}, saved:\n  {x}\n  {y}"));
+                                }
+                            }
+                        }
+                    }
+                    while t.e.done.len() > done {
+                        t.e.undo(&mut t.l, false).unwrap();
+                    }
+                    if t.see("A1:H12") != was {
+                        wrong.push(format!("{what}, undone:\n  {was}\n  {}", t.see("A1:H12")));
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}\n{}", wrong.len(), wrong.join("\n"));
+    });
+}
+/// The formulas that look at an array with an error get another result when its rows move: it has to go to the file, that
+/// otherwise is not the workbook and is not saved.
+#[test]
+fn what_looks_at_an_array_is_saved_after_moving_it() {
+    let edits: [(&str, Axis2, u32, i64); 6] = [("a row", Axis2::Rows, 1, 1), ("a row out", Axis2::Rows, 1, -1), ("the last row out", Axis2::Rows, 2, -1), ("the first row out", Axis2::Rows, 0, -1), ("a column out", Axis2::Columns, 0, -1), ("a column", Axis2::Columns, 1, 1)];
+    en(|| {
+        for f in ["=A1:A3*2", "=1/A1:A3", "=A:A*2"] {
+            for look in ["=COUNT(D1:D9)", "=COUNT(D:D)", "=SUM(IFERROR(D1:D9,0))", "=SUM(D2:D3)", "=SUM(D2:D9)", "=AVERAGE(D2:D3)", "=MAX(D3:D9)", "=ROWS(D1:D3)", "=IFERROR(D1,0)+B1", "=D2+1", "=COUNT(D1:D3)+COLUMN(C1)", "=OFFSET(A1,1,1)"] {
+                for (name, axis, en, n) in edits {
+                    for opened in [true, false] {
+                        let what = format!("{f}, {look}, {name}, {opened}");
+                        let mut t = T::new(&[("A1", "zone"), ("B1", "4"), ("A2", "5"), ("A3", "6"), ("D1", f), ("G12", look)]);
+                        t.e.add_sheet(&mut t.l, 0).unwrap();
+                        t.e.write(&mut t.l, 1, vec![(0, 0, "=COUNT(Sheet1!D1:D9)".into()), (1, 0, "=Sheet1!D2".into())]).unwrap();
+                        let k = t.saved();
+                        if opened {
+                            t = k;
+                        }
+                        t.e.insert(&mut t.l, 0, axis, en, n).unwrap_or_else(|x| panic!("{what}: {x}"));
+                        let b = t.e.bytes(&t.l).unwrap_or_else(|x| panic!("{what}: {x}"));
+                        let k = open(b);
+                        let other = |t: &T| [0, 1].map(|f| t.l.visible(&t.l.sheets[1], f, 0).to_string());
+                        assert_eq!((t.see("A1:H14"), other(&t)), (k.see("A1:H14"), other(&k)), "{what}");
+                        let whole = t.e.recalculate_all(&mut t.l).map(|_| (t.see("A1:H14"), other(&t))).unwrap();
+                        assert_eq!((k.see("A1:H14"), other(&k)), whole, "{what}, computed again");
+                    }
+                }
+            }
         }
     });
 }

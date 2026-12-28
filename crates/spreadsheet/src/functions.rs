@@ -400,6 +400,9 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool, l
         t = crate::arrays::without_signs(&t);
     }
     let v = tokens(&t);
+    if stuck(&v) {
+        return Err("la fórmula no está bien escrita".into());
+    }
     let (params, bare) = let_params(&v);
     let mut o = String::new();
     for (i, x) in v.iter().enumerate() {
@@ -459,6 +462,27 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool, l
     let e = crate::parse::parse(&o).ok_or("la fórmula no está bien escrita")?;
     arguments(&e, cv)?;
     Ok(o)
+}
+/// Whether there are two references with nothing between them, as in `1:1A1`. The intersection is a space,
+/// and nobody writes it any other way. Only what is typed is looked at: a file is read as it comes.
+fn stuck(v: &[Token]) -> bool {
+    // What goes after the brackets of a table, as in `T[a]B1`. After those of a workbook goes its sheet.
+    let after_table = |t: &str| {
+        let own = !t.starts_with('[') || t.starts_with("[@") || t.starts_with("[#");
+        own && !t.ends_with([']', '!'])
+    };
+    let ends = |x: &Token| match x {
+        Token::Ident(t) => !t.ends_with('!'),
+        // `#REF!A1`: its sheet is gone.
+        Token::Error(e) => !e.eq_ignore_ascii_case("#REF!"),
+        Token::Op(o) => matches!(*o, ")" | "}" | SPILLED),
+        Token::Num(_) | Token::Str(_) => true,
+    };
+    v.iter().enumerate().any(|(i, x)| match x {
+        Token::Ident(t) if !t.starts_with('\'') && t.contains('[') && after_table(t) => true,
+        Token::Ident(t) => i > 0 && !t.ends_with('!') && ends(&v[i - 1]),
+        _ => false,
+    })
 }
 /// Names given by LET and LAMBDA, which in the file have `_xlpm.` in front, and the places
 /// where MAP and company take a function, which may be the bare name of one.
@@ -732,6 +756,22 @@ mod tests {
             assert!(from_local(f).is_ok(), "{f}");
         }
         assert_eq!(from_local("=T['[a']]").as_deref(), Ok("T['[a']]"));
+    }
+    #[test]
+    fn two_references_need_something_between_them() {
+        use ooxml::regional::EN_US;
+        for f in ["=1:1A1", "=[@a]$B$2A1(1:1)", "=[@a]$B$2", "=T[a]B1", "=T[[#Data],[a]]B1", "=INDEX(A1:B2,1,1)A1", "=(A1)B1", "=A1#B1", "=SUM(1:1A1)", "=\"a\"A1", "=#N/A A1B(", "={1,2}A1"] {
+            assert!(from_regional(f, &EN_US).is_err(), "{f}");
+        }
+        for f in ["A1 B1", "A1:B3 B1:B9", "T[a] B1", "(A1:B3) B1", "SUM(1:1 A:A)", "Sheet2!A1", "'a b'!A1", "Sheet2!1:1 A1", "[1]Sheet2!A1", "'[1]a b'!A1", "2026!A1", "T[[a]:[b]]", "SUM(Sheet1:Sheet3!A1)", "LAMBDA(x,x+1)(2)"] {
+            assert!(from_regional(&format!("={f}"), &EN_US).is_ok(), "{f}: {:?}", from_regional(&format!("={f}"), &EN_US));
+        }
+        for f in ["#REF!A1", "[1]!name", "[1]name"] {
+            assert!(!super::stuck(&super::tokens(f)), "{f}");
+        }
+        for f in ["=[@a]", "=[@a]*2", "=[@[a b]] B1", "=A1# B1", "=T[@a]"] {
+            assert!(from_regional(f, &EN_US).is_ok(), "{f}: {:?}", from_regional(f, &EN_US));
+        }
     }
     #[test]
     fn moves() {
