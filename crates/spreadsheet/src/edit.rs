@@ -2371,8 +2371,12 @@ impl Editor {
         let b = self.file(l)?;
         match Self::check(b, l, &then) {
             Err(e) if e != crate::changes::UNREADABLE => {
+                // In another one: if it is not enough, the next time has to fail as well.
+                let mut again = self.fork().ok_or_else(|| e.clone())?;
+                again.write_all_results(l);
+                let made = Self::check_again(again.file(l)?, l, then).map_err(|_| e)?;
                 self.write_all_results(l);
-                Self::check(self.file(l)?, l, then).map_err(|_| e)
+                Ok(made)
             }
             r => r,
         }
@@ -2386,6 +2390,13 @@ impl Editor {
         if let Some(c) = h.cell_mut(to.0, to.1) {
             (c.kind, c.datum) = (x.kind, x.datum);
         }
+    }
+    /// The same with a formula, and what it gives.
+    #[cfg(test)]
+    pub(crate) fn spoil_formula(l: &mut Workbook, i: usize, at: (u32, u32), t: &str, gives: f64) {
+        let h = Arc::make_mut(&mut l.sheets[i]);
+        let c = *h.cell(at.0, at.1).unwrap();
+        h.set_many(vec![(at.0, at.1, Some(Cell { kind: Kind::Num, datum: gives.to_bits(), ..c }), Some(crate::Formula::Own(t.into())))]);
     }
     /// Every result goes to the file as it is here, and not only those known to have changed: what is
     /// tried when the file does not say the same as the workbook.
@@ -2462,7 +2473,7 @@ impl Editor {
             Err(e) if e != crate::changes::UNREADABLE => {
                 let mut again = again.ok_or_else(|| e.clone())?;
                 again.write_all_results(l);
-                Self::check(again.file(l)?, l, |_| ()).map(|x| x.0).map_err(|_| e)
+                Self::check_again(again.file(l)?, l, |_| ()).map(|x| x.0).map_err(|_| e)
             }
             r => r,
         }
@@ -2510,7 +2521,7 @@ impl Editor {
             Err(e) => {
                 let mut again = again.ok_or_else(|| e.clone())?;
                 again.write_all_results(l);
-                Self::check(again.file(l)?, l, |_| ()).map(|x| (x.0, without)).map_err(|_| e)
+                Self::check_again(again.file(l)?, l, |_| ()).map(|x| (x.0, without)).map_err(|_| e)
             }
             r => r.map(|()| (Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), without)),
         }
@@ -2526,6 +2537,19 @@ impl Editor {
     fn check<T>(b: Arc<Vec<u8>>, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<(Vec<u8>, T)> {
         let t = Self::verify(&b, l, then)?;
         Ok((Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), t))
+    }
+    /// The same after writing all the results: with them, a cell with another formula in the file would no
+    /// longer be told by what it gives.
+    fn check_again<T>(b: Arc<Vec<u8>>, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<(Vec<u8>, T)> {
+        let r = Workbook::from_package(&mut Package::from_shared(b.clone()).map_err(err)?, &mut |_| {}).map_err(err)?;
+        let other = |(x, y): (&Arc<crate::Sheet>, &Arc<crate::Sheet>)| {
+            x.formulas.len() != y.formulas.len() || x.formulas.iter().any(|c| x.formula(c.0, c.1 as u32) != y.formula(c.0, c.1 as u32))
+        };
+        if l.sheets.iter().zip(&r.sheets).any(other) {
+            return Err("other formulas".into());
+        }
+        drop(r);
+        Self::check(b, l, then)
     }
     pub(crate) fn verify<T>(b: &Arc<Vec<u8>>, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<T> {
         // It is read again in full before touching the user's file.

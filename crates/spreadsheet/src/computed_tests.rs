@@ -292,3 +292,41 @@ fn a_blank_row_does_not_compute_sums_again() {
         assert!(crate::structure::looks_at_places(&l, 0, &crate::structure::Op::Shift { axis: Axis2::Rows, en: 500, n: 1 }).iter().all(|p| p.1 == 3));
     });
 }
+/// If the file does not say the same as the workbook, only results are put right: another number, another text or
+/// another formula stops it from being saved, whoever makes the file.
+#[test]
+fn only_results_are_written_again() {
+    with_regional(Regional::EnUs, || {
+        type Spoil = fn(&mut Workbook);
+        let cases: [(&str, bool, Spoil); 6] = [
+            ("nothing", true, |_| {}),
+            ("a result", true, |l| Editor::spoil(l, 0, (2, 3), (1, 3))),
+            ("a number", false, |l| Editor::spoil(l, 0, (2, 0), (1, 0))),
+            ("a text", false, |l| Editor::spoil(l, 0, (2, 2), (1, 2))),
+            ("a text for a number", false, |l| Editor::spoil(l, 0, (2, 2), (1, 0))),
+            ("a formula and its result", false, |l| Editor::spoil_formula(l, 0, (1, 3), "A2*7", 7.)),
+        ];
+        for (what, good, spoil) in cases {
+            let (l, mut e) = book(false, false);
+            // Only what changes from here on is known to have changed.
+            let b = e.bytes(&l).unwrap();
+            let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+            let mut e = Editor::new(b, false).unwrap();
+            e.write(&mut l, 0, vec![(20, 0, "1".into())]).unwrap();
+            spoil(&mut l);
+            let made = [e.fork().unwrap().into_bytes(&l), e.fork().unwrap().into_bytes_or_without(&mut l.clone()).map(|x| x.0), e.bytes_and(&l, |_| ()).map(|x| x.0), e.bytes_and(&l, |_| ()).map(|x| x.0)];
+            for b in made {
+                assert_eq!(b.is_ok(), good, "{what}: {:?}", b.err());
+                if let Ok(b) = b {
+                    let r = Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+                    assert_eq!(r.visible(&r.sheets[0], 1, 3), l.visible(&l.sheets[0], 1, 3), "{what}");
+                }
+            }
+            // The copy to be recovered is made, with what is seen.
+            let b = e.into_copy(&mut l.clone()).unwrap().0;
+            let r = Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+            let row = |l: &Workbook| (0..4).map(|c| (l.visible(&l.sheets[0], 1, c), l.sheets[0].formula(1, c))).collect::<Vec<_>>();
+            assert_eq!(row(&r), row(&l), "{what}");
+        }
+    });
+}
