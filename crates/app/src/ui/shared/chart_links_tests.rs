@@ -408,6 +408,8 @@ fn jobs(b: &mut Bench, file: PathBuf) -> Vec<Job> {
     let all = b.app.linked_charts().unwrap();
     let charts = b.app.charts_of(&all, &mut MOST_READ.clone());
     let target = all[0].1.target.clone();
+    // As the application gives it: on a Mac the folder of what is temporary is behind a link.
+    let file = file.parent().unwrap().canonicalize().unwrap().join(file.file_name().unwrap());
     vec![Job { target, file, new: None, charts: all.into_iter().zip(charts).map(|((at, l), g)| (at, l.part, g.unwrap())).collect() }]
 }
 #[test]
@@ -464,7 +466,8 @@ fn what_is_read_at_once_has_limits() {
         let mut v = jobs(&mut b, file.clone());
         let half = v[0].charts.split_off(2);
         let target = v[0].target.clone();
-        v.push(Job { target, file: file.clone(), new: None, charts: half });
+        let again = v[0].file.clone();
+        v.push(Job { target, file: again, new: None, charts: half });
         let r = read(v, 0, Limits { bytes: size * 2 - 1, cells: MOST_IN_ALL }, &never);
         assert!(r.0[0].charts.is_ok() && r.0[1].charts.as_ref().is_err_and(|e| e == FULL));
         // And those that were not even taken from the document.
