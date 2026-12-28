@@ -57,6 +57,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- **RustyCalc: a chart made from a table grows with it**, as in Excel: rows typed below, inserted, pasted or taken away change its categories, its values, the bubbles and the error bars, and the sparklines, also those of other sheets. Only when the series was the whole column; it is one step to undo with the row.
+- RustyCalc: several rows pasted right below a table become part of it, as the ones typed did.
+- RustyWriter: Finish & Merge of a letter just opened waited for its data and did nothing more: the PDF, the document or the printing had to be asked for twice.
+- RustyWriter: Repeat Header Rows with the cursor far from the first row looked on and repeated nothing. Now it says where the cursor has to be.
+- The dialogs say in the color of the text, and not in that of the errors, that something went well.
 - **RustyCalc: a pivot table made from a table (Insert > Table) counts the rows added to it when it is refreshed**, as in Excel. They were left out without a word. One saved before offers to include them, and the totals row of a table is no longer counted as data.
 - **RustyCalc: Data > Refresh All also refreshes the pivot tables**, all of them and in one step. It only brought the data from HTML and XML files, and the pivot tables kept their old figures.
 - **ODS and ODT that LibreOffice has saved again keep the colors of their letters.** The white titles of a table opened in black: LibreOffice leaves beside a color the name of another one of the theme, and that one was used.

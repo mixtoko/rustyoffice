@@ -131,6 +131,9 @@ fn transpose_formula(t: &str, o: Range, begin: (u32, u32), de: (u32, u32), a: (u
 
 impl Editor {
     pub fn paste_special(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, p: Special) -> R<Range> {
+        self.pasted_in_tables(l, i, en, |s, l| s.paste_only_special(l, i, en, what, p))
+    }
+    fn paste_only_special(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, p: Special) -> R<Range> {
         if p.what == Paste::Widths {
             return self.paste_widths(l, i, en, what);
         }

@@ -160,6 +160,7 @@ pub mod autoformat;
 pub mod table_styles;
 pub mod tables;
 mod tables_edit;
+mod table_charts;
 pub mod theme_edit;
 mod tables_ods;
 mod lists_grow;

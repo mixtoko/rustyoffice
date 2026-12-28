@@ -1407,6 +1407,9 @@ impl Editor {
     }
     /// Pastes what was copied with formulas and formats. Returns the cells written.
     pub fn paste(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, values: bool) -> R<Range> {
+        self.pasted_in_tables(l, i, en, |s, l| s.paste_only(l, i, en, what, values))
+    }
+    fn paste_only(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, values: bool) -> R<Range> {
         let (o, id) = (what.range, self.id);
         let whole = (o.f1 - o.f0 == MAX_ROWS - 1, o.c1 - o.c0 == MAX_COLS - 1);
         let h = &l.sheets[what.sheet.min(l.sheets.len() - 1)];
