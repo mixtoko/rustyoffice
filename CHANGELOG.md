@@ -20,7 +20,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: inserting rows through an array whose first cell shows an error no longer says that the file is damaged and does nothing.
 - RustyCalc: a workbook is saved after inserting or removing rows that an array with an error goes through, when another formula reads that array; before it could be refused, or the file kept the result there was before.
 - RustyCalc: inserting rows or columns computes again what looks for a place in a whole column or row, `=MATCH(3,A:A,0)` or `=INDEX(A:A,3)`: it kept the result there was before. So did `SUMIF` with one cell to sum from and `FORMULATEXT`.
-- RustyCalc: the formulas that read a table, `=SUM(Sales[amount])`, are computed again when the table is given another size, and those of other sheets when its sheet is deleted.
+- RustyCalc: the formulas that read a table, `=SUM(Sales[amount])`, are computed again when the table is given another size or gets a row with Tab, and those of other sheets when its sheet is deleted.
 - RustyCalc: `SHEET` and `SHEETS` are computed again when sheets are added, copied, moved or deleted.
 - RustyCalc: when what was going to be saved does not say the same as the workbook, all its results are written again before giving up; and the copy to be recovered is made even so, if it can be opened.
 - RustyWriter: a drop cap in a heading numbered by its style no longer takes a number for itself, which moved those of all the headings after it.

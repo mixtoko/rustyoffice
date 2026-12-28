@@ -209,6 +209,8 @@ pub struct Editor {
     pub(crate) moving: bool,
     /// The results of the multiple operations are being computed.
     pub(crate) in_tables: bool,
+    /// Formulas that read tables that have other cells now, to be computed with the change being made.
+    pub(crate) resized: Vec<Pos>,
     /// How the results of long columns were before the change being made, if it wants them apart.
     were: Option<Vec<Were>>,
     /// Some table may differ from its part.
@@ -401,7 +403,7 @@ impl Editor {
     fn from_parts(mut package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
         package.watch_media();
-        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, unselected: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, wrote: Default::default(), id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, were: None, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), shots: Default::default(), cameras: false, lost_cameras: vec![], rules_left: false, author: "".into(), untracked: false, grown: None }
+        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, unselected: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, wrote: Default::default(), id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, resized: vec![], were: None, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), shots: Default::default(), cameras: false, lost_cameras: vec![], rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     /// The pictures outside of the workbook that it names.
     pub fn linked_names(&mut self) -> Vec<String> {
@@ -578,7 +580,7 @@ impl Editor {
             self.wrote.clear();
         }
         self.within += 1;
-        let done = f(self, l).and_then(|_| match before.workbook.sheets.get(i) {
+        let done = f(self, l).map(|()| self.recompute_resized(l)).and_then(|_| match before.workbook.sheets.get(i) {
             Some(old) if drawn == self.drawn && l.sheets.get(i).is_some_and(|h| !Arc::ptr_eq(h, old)) => self.follow_cells(l, i, old),
             _ => Ok(()),
         });
@@ -599,6 +601,7 @@ impl Editor {
             }
             Err(e) => {
                 self.set_state(l, before);
+                self.resized.clear();
                 self.lost_cameras.clear();
                 self.watching = watching;
                 self.moved.truncate(moved);
@@ -748,6 +751,8 @@ impl Editor {
             What::Tables(v, i, t) => {
                 let now: Vec<Snapshot> = v.iter().map(|f| l.sheets[f.pos.0].snapshot(f.pos)).collect();
                 let old = self.swap_tables(l, i, t);
+                // Their results are among what is restored.
+                self.resized.clear();
                 self.restore(l, v);
                 self.late_after(l, &different(l, &now));
                 What::Tables(now, i, old)
@@ -1000,6 +1005,9 @@ impl Editor {
         } else if !formulas.is_empty() {
             self.graph = Some(Graph::new(l));
         }
+        let resized = self.take_resized(l);
+        changed.extend(&resized);
+        redo.extend(resized);
         // The same for whoever depends on them.
         let mut what = if l.sheets.iter().all(|h| h.arrays.is_empty()) {
             self.graph.as_ref().map(|g| g.affected(l, &changed)).unwrap_or_default()
@@ -2312,6 +2320,7 @@ impl Editor {
             wrote: Default::default(),
             moving: false,
             in_tables: false,
+            resized: vec![],
             were: None,
             cut: vec![],
             renaming: false,

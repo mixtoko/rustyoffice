@@ -9,6 +9,12 @@ use ooxml::regional::{with_regional, Regional};
 use ooxml::Package;
 
 type Edit = (&'static str, fn(&mut Editor, &mut Workbook) -> Result<(), String>);
+/// They leave more than one step.
+const EDITS_OF_SEVERAL: &[&str] = &["a filter", "a filter and a row", "a filter taken off", "a group closed", "Tab in the last cell"];
+fn last_row(e: &mut Editor, l: &mut Workbook) -> Result<(u32, u32), String> {
+    let c = l.sheets[0].tables.last().ok_or("no table")?.range.c1;
+    e.next_table_row(l, 0, (8, c))?.ok_or("no table".into())
+}
 fn r(t: &str) -> Range {
     Range::read(t).unwrap()
 }
@@ -19,7 +25,7 @@ const FORMULAS: &[&str] = &[
     "=COUNTIF($C:C,\"x\")", "=COUNTIF($A:A,\"\")", "=SUMIF($C:C,\"x\",$B:B)", "=SUMIF($C:C,\"x\",$B1)", "=SUMIFS($B:B,$C:C,\"x\",$A:A,\">1\")", "=AVERAGEIF($C:C,\"x\",$B:B)", "=SUMPRODUCT(($C1:C9=\"x\")*ROW($C1:C9))",
     "=OFFSET($A1,2,1)", "=SUM(OFFSET($A1,1,0,3,1))", "=OFFSET($A:A,2,0,1,1)", "=INDIRECT(\"$A3\")", "=SUM(INDIRECT(\"$A2:A4\"))", "=ROW($A3)", "=ROW()", "=COLUMN($B1)", "=ROWS($A2:A6)", "=COLUMNS($A1:C1)", "=CELL(\"row\",$A3)",
     "=CELL(\"address\",$A3)", "=ADDRESS(ROW($A3),1)", "=SUBTOTAL(9,$B2:B9)", "=SUBTOTAL(109,$B2:B9)", "=SUBTOTAL(103,$C2:C9)", "=AGGREGATE(9,5,$B2:B9)", "=AGGREGATE(9,5,$B:B)", "=SUBTOTAL(109,$B:B)", "=SUM(Total)", "=Total",
-    "=INDEX(Whole,3)", "=MATCH(3,Whole,0)", "=ROWS(Total)", "=SUM(Sales[amount])", "=ROWS(Sales)", "=INDEX(Sales[amount],2)", "=INDEX(Sales,2,1)", "=COUNTA(Sales[#All])", "=INDEX($A2:B9,2,1)", "=MATCH(3,$A2:A9,0)", "=LARGE($A:A,2)",
+    "=INDEX(Whole,3)", "=MATCH(3,Whole,0)", "=ROWS(Total)", "=SUM(Sales[amount])", "=ROWS(Sales)", "=ROWS(Sales[amount])", "=COUNTBLANK(Sales[amount])", "=ROWS(Sales[kind])", "=INDEX(Sales[amount],2)", "=INDEX(Sales,2,1)", "=COUNTA(Sales[#All])", "=INDEX($A2:B9,2,1)", "=MATCH(3,$A2:A9,0)", "=LARGE($A:A,2)",
     "=MEDIAN($A:A)", "=$A3", "=SUM($A2,$A4)", "=COUNT($A:A)+COUNTA($C:C)", "=SUM($3:3 $A:A)", "=MAX(IF($C1:C9=\"x\",$B1:B9))", "=FORMULATEXT($D3)", "=ISFORMULA($D3)", "=SHEETS()", "=SHEET()", "=SHEET(Data!A1)",
     "=TEXTJOIN(\"-\",TRUE,$A:A)", "=CHOOSE(2,$A2,$A3)", "=SUM($A2:INDEX($A:A,4))", "=AREAS(($A1:A2,$B1))", "=COUNT(OFFSET($A1,0,0,COUNTA($A:A),1))", "=ISBLANK($A5)", "=IFERROR(MATCH(99,$A:A,0),MATCH(5,$A:A,0))", "=LET(k,$A:A,INDEX(k,3))",
     "=NPV(0.1,$B2:B9)", "=RANK(3,$A2:A9)", "=SUMSQ($A:A)", "=FREQUENCY($A:A,3)", "=INDEX(FREQUENCY($A:A,{2,4}),2)", "=DSUM($A1:C9,\"amount\",$F1:F2)", "=TRIMMEAN($A:A,0.2)", "=GETPIVOTDATA(\"x\",$A1)",
@@ -81,7 +87,7 @@ const EDITS: &[Edit] = &[
     ("another name", |e, l| e.define_name(l, Some(("Total", None)), "Total", None, "Data!$B$3:$B$5")),
     ("a table wider", |e, l| {
         let k = l.sheets[0].tables.len().checked_sub(1).ok_or("no table")?;
-        e.resize_table(l, 0, k, r("A1:D7"))
+        e.resize_table(l, 0, k, r("A1:C7"))
     }),
     ("a table narrower", |e, l| {
         let k = l.sheets[0].tables.len().checked_sub(1).ok_or("no table")?;
@@ -99,12 +105,13 @@ const EDITS: &[Edit] = &[
     }),
     ("another title", |e, l| e.write(l, 0, vec![(0, 1, "money".into())])),
     ("a row below", |e, l| e.write(l, 0, vec![(9, 0, "9".into()), (9, 1, "90".into()), (9, 2, "x".into())])),
+    ("a number below", |e, l| e.write(l, 0, vec![(9, 0, "9".into())])),
     ("a row pasted below", |e, l| {
         let c = Editor::copy(l, 0, r("A3:D4"), String::new(), false);
         e.paste(l, 0, r("A10"), &c, false).map(drop)
     }),
-    ("Tab in the last cell", |e, l| e.next_table_row(l, 0, (8, 3)).and_then(|p| p.ok_or("no table".into())).and_then(|p| e.write(l, 0, vec![(p.0, 1, "90".into())]))),
-    ("only Tab in the last cell", |e, l| e.next_table_row(l, 0, (8, 3)).and_then(|p| p.ok_or("no table".into())).map(drop)),
+    ("Tab in the last cell", |e, l| last_row(e, l).and_then(|p| e.write(l, 0, vec![(p.0, 1, "90".into())]))),
+    ("only Tab in the last cell", |e, l| last_row(e, l).map(drop)),
     ("undone", |e, l| {
         e.insert(l, 0, Axis2::Rows, 2, 1)?;
         e.undo(l, false).map(drop).ok_or("nothing".into())
@@ -125,7 +132,7 @@ const EDITS: &[Edit] = &[
         e.table_to_range(l, 0, k)
     }),
 ];
-fn book(table: bool) -> (Workbook, Editor) {
+fn book(table: bool, plain: bool) -> (Workbook, Editor) {
     let b = crate::blank::template("Data").write().unwrap();
     let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
     let mut e = Editor::new(b, false).unwrap();
@@ -143,6 +150,10 @@ fn book(table: bool) -> (Workbook, Editor) {
         let k = l.sheets[0].tables.len() - 1;
         let s = Settings { name: "Sales".into(), ..Settings::of(&l.sheets[0].tables[k]) };
         e.set_table(&mut l, 0, k, &s).unwrap();
+        if plain {
+            // Without a column that is computed, nothing is written in a new row.
+            e.resize_table(&mut l, 0, k, r("A1:C9")).unwrap();
+        }
     }
     e.define_name(&mut l, None, "Total", None, "Data!$B$2:$B$9").unwrap();
     e.define_name(&mut l, None, "Whole", None, "Data!$A:$A").unwrap();
@@ -201,38 +212,42 @@ fn wrong(l: &mut Workbook, e: &mut Editor, what: &str, bad: &mut Vec<String>) {
     e.recalculate_all(l).unwrap();
     tell(&now, &seen(l), "computed");
 }
+fn filled(table: bool, plain: bool, arrays: Option<&'static str>, bad: &mut Vec<String>) -> (Workbook, Editor) {
+    let (mut l, mut e) = book(table, plain);
+    let put = |t: &str, own: bool| t.replace('$', if own { "" } else { "Data!" });
+    for (i, col) in [(0usize, 8u32), (1, 2)] {
+        let list: Vec<&str> = arrays.map_or(FORMULAS.to_vec(), |a| vec![a]);
+        let list = list.iter().filter(|t| table || !t.contains("Sales"));
+        // Below what is edited, but for the arrays of whole columns.
+        let top = if arrays.is_some() { 0 } else { 30 };
+        for (k, t) in list.enumerate() {
+            if let Err(x) = e.write(&mut l, i, vec![(top + k as u32, col, put(t, i == 0))]) {
+                bad.push(format!("{i} {t}: {x}"));
+            }
+        }
+    }
+    if arrays.is_none() {
+        let def = |f: &str| Definition { kind: "expression".into(), formulas: vec![f.into()], ..Default::default() };
+        let look = Some(crate::rules::Format { fill: Some(0xFFC7CE), ..Default::default() });
+        let rule = |a: &str, f: &str| NewRule { ranges: vec![r(a)], source: RuleSource::New(def(f), look.clone()) };
+        e.conditional(&mut l, 0, vec![rule("A2:A9", "ROW(A2)=MATCH(3,A:A,0)"), rule("B2:B9", "B2>AVERAGE(B:B)"), rule("C2:C9", "C2=INDEX(C:C,3)")]).unwrap();
+        e.conditional(&mut l, 1, vec![rule("A1:A9", "INDEX(Data!A:A,ROW(A1))=3")]).unwrap();
+        e.validate(&mut l, 1, r("A12"), Some(Validation { class: Class::List, f1: "Data!$C$2:$C$5".into(), dropdown: true, ..Default::default() })).unwrap();
+        e.insert_chart(&mut l, 1, r("A1:B1"), 0).ok();
+        e.insert_chart(&mut l, 0, r("A1:B9"), 0).unwrap();
+    }
+    (l, e)
+}
 #[test]
 fn any_edit_leaves_what_computing_everything_gives() {
     with_regional(Regional::EnUs, || {
         let mut bad = vec![];
-        for table in [false, true] {
+        for (table, plain) in [(false, false), (true, false), (true, true)] {
             for (name, edit) in EDITS {
                 // Each formula with a step of its own is slow: all of them go in the same workbook, and the arrays apart.
                 for arrays in [None].into_iter().chain(ARRAYS.iter().map(Some)) {
-                    let (mut l, mut e) = book(table);
-                    let put = |t: &str, own: bool| t.replace('$', if own { "" } else { "Data!" });
-                    for (i, col) in [(0usize, 8u32), (1, 2)] {
-                        let list: Vec<&str> = arrays.map_or(FORMULAS.to_vec(), |a| vec![*a]);
-                        let list = list.iter().filter(|t| table || !t.contains("Sales"));
-                        // Below what is edited, but for the arrays of whole columns.
-                        let top = if arrays.is_some() { 0 } else { 30 };
-                        for (k, t) in list.enumerate() {
-                            if let Err(x) = e.write(&mut l, i, vec![(top + k as u32, col, put(t, i == 0))]) {
-                                bad.push(format!("{i} {t}: {x}"));
-                            }
-                        }
-                    }
-                    if arrays.is_none() {
-                        let def = |f: &str| Definition { kind: "expression".into(), formulas: vec![f.into()], ..Default::default() };
-                        let look = Some(crate::rules::Format { fill: Some(0xFFC7CE), ..Default::default() });
-                        let rule = |a: &str, f: &str| NewRule { ranges: vec![r(a)], source: RuleSource::New(def(f), look.clone()) };
-                        e.conditional(&mut l, 0, vec![rule("A2:A9", "ROW(A2)=MATCH(3,A:A,0)"), rule("B2:B9", "B2>AVERAGE(B:B)"), rule("C2:C9", "C2=INDEX(C:C,3)")]).unwrap();
-                        e.conditional(&mut l, 1, vec![rule("A1:A9", "INDEX(Data!A:A,ROW(A1))=3")]).unwrap();
-                        e.validate(&mut l, 1, r("A12"), Some(Validation { class: Class::List, f1: "Data!$C$2:$C$5".into(), dropdown: true, ..Default::default() })).unwrap();
-                        e.insert_chart(&mut l, 1, r("A1:B1"), 0).ok();
-                        e.insert_chart(&mut l, 0, r("A1:B9"), 0).unwrap();
-                    }
-                    let what = format!("{name}{}{}", if table { ", table" } else { "" }, arrays.map_or(String::new(), |a| format!(", {a}")));
+                    let (mut l, mut e) = filled(table, plain, arrays.copied(), &mut bad);
+                    let what = format!("{name}{}{}", if plain { ", plain table" } else if table { ", table" } else { "" }, arrays.map_or(String::new(), |a| format!(", {a}")));
                     let done = edit(&mut e, &mut l);
                     if let Err(x) = done {
                         println!("{what}: {x}");
@@ -240,6 +255,20 @@ fn any_edit_leaves_what_computing_everything_gives() {
                         continue;
                     }
                     wrong(&mut l, &mut e, &what, &mut bad);
+                    // And undone, what there was.
+                    if arrays.is_none() {
+                        let (mut l, mut e) = filled(table, plain, None, &mut bad);
+                        let was = seen(&l);
+                        let version = e.version();
+                        edit(&mut e, &mut l).unwrap();
+                        if e.version() != version {
+                            e.undo(&mut l, false);
+                        }
+                        let now = seen(&l);
+                        if *name != "undone" && now != was && !EDITS_OF_SEVERAL.contains(name) {
+                            bad.push(format!("{what}, undone: {:?}", now.iter().filter(|x| !was.contains(x)).take(4).collect::<Vec<_>>()));
+                        }
+                    }
                 }
             }
         }
@@ -250,7 +279,7 @@ fn any_edit_leaves_what_computing_everything_gives() {
 #[test]
 fn a_blank_row_does_not_compute_sums_again() {
     with_regional(Regional::EnUs, || {
-        let (mut l, mut e) = book(false);
+        let (mut l, mut e) = book(false, false);
         let same = ["=SUM($A:A)", "=SUMIFS($B:B,$C:C,\"x\")", "=SUMIF($C:C,\"x\",$B:B)", "=MAX(COUNT($A:A),2)", "=AVERAGE($A:A,$B3)"];
         let other = ["=INDEX($A:A,3)", "=SUM($A:A*1)", "=SUMIFS($B:B,Far!C:C,\"x\")", "=SUMIF($C:C,\"x\",$B1)", "=SUM(INDEX($A:A,2):INDEX($A:A,4))", "=NEWONE($A:A)", "=SUMPRODUCT(($A:A=3)*Far!B:B)"];
         for (c, list) in [(5, &same[..]), (6, &other[..])] {

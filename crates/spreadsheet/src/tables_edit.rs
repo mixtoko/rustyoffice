@@ -159,6 +159,9 @@ impl Editor {
     /// Puts `t` as the tables of sheet `i` and gives back the ones it had; the formulas that read
     /// whole columns follow.
     pub(crate) fn swap_tables(&mut self, l: &mut Workbook, i: usize, t: Vec<Table>) -> Vec<Table> {
+        if self.graph.is_none() && l.sheets[i].tables.iter().zip(&t).any(|(a, b)| a.range != b.range) {
+            self.graph = Some(self.take_graph(l));
+        }
         let old = std::mem::replace(&mut Arc::make_mut(&mut l.sheets[i]).tables, t);
         self.tables_dirty = true;
         let Some(g) = self.graph.as_mut() else { return old };
@@ -179,8 +182,16 @@ impl Editor {
         }
         v.light_sort();
         v.dedup();
-        v.into_iter().for_each(|p| g.change(l, p));
+        v.iter().for_each(|p| g.change(l, *p));
+        // They have other cells, though nothing is written in them: `=ROWS(Sales[amount])`.
+        self.resized.extend(v);
         old
+    }
+    /// The formulas that read tables with other cells now.
+    pub(crate) fn take_resized(&mut self, l: &Workbook) -> Vec<Pos> {
+        let mut v = std::mem::take(&mut self.resized);
+        v.retain(|p| l.sheets.get(p.0).and_then(|h| h.cell(p.1, p.2)).is_some_and(|c| c.formula));
+        v
     }
     /// Writes contents without the checks that protect the headers of tables.
     fn put(&mut self, l: &mut Workbook, i: usize, v: Vec<(u32, u32, Content)>) -> R<()> {
@@ -802,19 +813,12 @@ impl Editor {
             if t.totals {
                 s.switch_totals(l, i, k, true)?;
             }
-            s.recompute_readers(l, &t.name);
             Ok(())
         })
     }
-    /// The formulas that name a table, which has other cells now.
-    fn recompute_readers(&mut self, l: &mut Workbook, table: &str) {
-        let table: crate::structure::Names = [table.to_lowercase()].into();
-        let names = crate::structure::names_that(l, &|t| crate::structure::uses(t, &table));
-        let reads = |t: &str| crate::structure::uses(t, &table) || crate::structure::uses(t, &names);
-        let mut what: Vec<Pos> = vec![];
-        for (j, h) in l.sheets.iter().enumerate() {
-            what.extend(h.formulas.iter().filter(|x| h.formula(x.0, x.1 as u32).is_some_and(|t| reads(&t))).map(|x| (j, x.0, x.1 as u32)));
-        }
+    /// Computes them, if writing something has not done it.
+    pub(crate) fn recompute_resized(&mut self, l: &mut Workbook) {
+        let mut what = self.take_resized(l);
         if what.is_empty() {
             return;
         }
