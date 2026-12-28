@@ -25,6 +25,8 @@ use empty_fields::Target;
 pub const MAX_CONTENTS: usize = 1 << 20;
 /// Field dictionaries visited, at most, and how deep the field tree may go.
 const MAX_VISITS: usize = 1 << 16;
+/// Bytes read of a text.
+const MAX_TEXT: usize = 4096;
 const MAX_DEPTH: usize = 16;
 /// The boxes added over a signed page take, together, no more than one part in these of what is
 /// seen of it: eleven of 180 by 60 points in an A4 or a Letter.
@@ -80,7 +82,7 @@ fn header(b: &[u8]) -> usize {
 /// A text string (7.9.2.2): UTF-16BE or UTF-8 with their marks, else PDFDocEncoding (taken
 /// as Latin-1, which it is for letters).
 pub fn text(b: &[u8]) -> String {
-    let b = &b[..b.len().min(4096)];
+    let b = &b[..b.len().min(MAX_TEXT)];
     if let Some(u) = b.strip_prefix(&[0xFE, 0xFF]) {
         let v: Vec<u16> = u.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
         return String::from_utf16_lossy(&v);
@@ -134,7 +136,9 @@ fn forbids(f: &File, d: &Dict) -> bool {
 /// A `/Reference` that allows no changes: a certification or a lock of the fields (12.8.2.2
 /// and 12.8.2.4) whose permission is 1.
 fn locks(f: &File, o: &Obj) -> bool {
-    o.as_array().unwrap_or_default().iter().take(MAX_FIELDS).any(|r| {
+    let a = o.as_array().unwrap_or_default();
+    // What is not looked at may be one.
+    a.len() > MAX_FIELDS || a.iter().any(|r| {
         let r = f.resolve(r);
         let Some(r) = r.as_dict() else { return false };
         let Some(m) = r.get(b"TransformMethod") else { return false };
@@ -476,7 +480,7 @@ fn plain_dict(o: &Obj) -> Option<&Dict> {
 }
 
 /// An annotation that is neither shown nor printed.
-fn hidden(d: &Dict) -> bool {
+pub(crate) fn hidden(d: &Dict) -> bool {
     matches!(d.get(b"F"), Some(Obj::Int(f @ 0..=1023)) if f & 2 != 0)
 }
 
@@ -1302,6 +1306,8 @@ fn generation(data: &[u8], off: usize) -> Option<u32> {
 /// drawing: signing it signs those too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Unseen {
+    /// Pages or annotations beyond those that are read: there may be anything in them.
+    NotRead,
     /// Annotations with an appearance of their own, drawn over the pages; not the boxes of a
     /// form that show, for sure, what their field says (`forms::agreed`).
     Annotations,
@@ -1324,9 +1330,14 @@ pub fn unseen(b: &[u8], password: Option<&str>) -> Result<Vec<Unseen>, Error> {
 /// The same, knowing the numbers of the signatures that hold: their boxes are what they signed,
 /// and are drawn here.
 pub fn unseen_besides(b: &[u8], password: Option<&str>, hold: &[u32]) -> Result<Vec<Unseen>, Error> {
-    let f = File::open(b.to_vec(), password)?;
+    let mut doc = crate::Document { file: File::open(b.to_vec(), password)?, pages: vec![], pages_cut: false };
+    doc.collect_pages();
+    let f = &doc.file;
     let cat = f.catalog();
     let mut found = HashSet::new();
+    if doc.pages_cut {
+        found.insert(Unseen::NotRead);
+    }
     if cat.get(b"OCProperties").is_some() {
         found.insert(Unseen::Layers);
     }
@@ -1338,34 +1349,49 @@ pub fn unseen_besides(b: &[u8], password: Option<&str>, hold: &[u32]) -> Result<
         found.insert(Unseen::Xfa);
     }
     let mut stack: Vec<Obj> = cat.get(b"Pages").cloned().into_iter().collect();
-    // Nodes, lists and annotations, each looked at once.
+    // Nodes, lists and annotations, each looked at once as what it is: the same object can be several things.
     let mut seen = HashSet::new();
-    let mut first = |x: &Obj| ref_num(Some(x)).is_none_or(|n| seen.insert(n));
+    let mut first = |what: u8, x: &Obj| ref_num(Some(x)).is_none_or(|n| seen.insert((what, n)));
+    const NODE: u8 = 0;
+    const KIDS: u8 = 1;
+    const LIST: u8 = 2;
+    const NOTE: u8 = 3;
     let mut visits = 0;
     // The boxes of the form that show what their field says, once one is found.
     let agreed = OnceCell::new();
     while let Some(x) = stack.pop() {
         visits += 1;
         if visits > MAX_COMPARED {
+            found.insert(Unseen::NotRead);
             break;
         }
-        if !first(&x) {
+        if !first(NODE, &x) {
             continue;
         }
         let x = f.resolve(&x);
         let Some(d) = x.as_dict() else { continue };
-        if let Some(k) = d.get(b"Kids") {
-            if first(k) {
-                stack.extend(f.resolve(k).as_array().unwrap_or_default().iter().take(MAX_COMPARED).cloned());
+        // A node may say that it is a page and have both: what a reader does with it is not known.
+        if let Some(k) = d.get(b"Kids").filter(|k| first(KIDS, k)) {
+            let k = f.resolve(k);
+            let k = k.as_array().unwrap_or_default();
+            if k.len() > MAX_COMPARED {
+                found.insert(Unseen::NotRead);
             }
-            continue;
+            stack.extend(k.iter().take(MAX_COMPARED).cloned());
         }
         if d.get(b"AA").is_some() {
             found.insert(Unseen::Actions);
         }
-        let Some(annots) = d.get(b"Annots").filter(|a| first(a)) else { continue };
-        for a in f.resolve(annots).as_array().unwrap_or_default().iter().take(MAX_COMPARED) {
-            if !first(a) {
+        let Some(annots) = d.get(b"Annots").filter(|a| first(LIST, a)) else { continue };
+        let annots = f.resolve(annots);
+        let annots = annots.as_array().unwrap_or_default();
+        // All of them count together, or many pages with a long list each would take forever.
+        visits += annots.len();
+        if visits > MAX_COMPARED {
+            found.insert(Unseen::NotRead);
+        }
+        for a in annots.iter().take(MAX_COMPARED) {
+            if !first(NOTE, a) {
                 continue;
             }
             let n = ref_num(Some(a));
@@ -1390,10 +1416,10 @@ pub fn unseen_besides(b: &[u8], password: Option<&str>, hold: &[u32]) -> Result<
         }
     }
     let budget = Budget::new(MAX_COMPARISON);
-    if Places::find(f.data(), &budget).and_then(|p| p.agree(&f, &budget)).is_err() {
+    if Places::find(f.data(), &budget).and_then(|p| p.agree(f, &budget)).is_err() {
         found.insert(Unseen::Leftovers);
     }
-    Ok([Unseen::Annotations, Unseen::Layers, Unseen::Xfa, Unseen::Actions, Unseen::Leftovers].into_iter().filter(|u| found.contains(u)).collect())
+    Ok([Unseen::NotRead, Unseen::Annotations, Unseen::Layers, Unseen::Xfa, Unseen::Actions, Unseen::Leftovers].into_iter().filter(|u| found.contains(u)).collect())
 }
 
 /// What a new signature dictionary says, besides the signature itself.

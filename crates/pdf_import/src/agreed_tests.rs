@@ -299,3 +299,132 @@ fn signing_a_filled_form_only_adds() {
         assert!(prepare(&c, None, &new(), None).is_ok() == may && agreed(&c).is_empty());
     }
 }
+
+/// A box over another, or out of the page, is not seen however well it agrees.
+#[test]
+fn a_box_that_is_covered_or_out_of_the_page_is_told() {
+    let b = filled();
+    let at = |b: &[u8], n: u32, r: [i64; 4]| with(b, n, |d| d.insert(b"Rect", Obj::Array(r.map(Obj::Int).to_vec())));
+    let page = |b: &[u8], k: &[u8], v: Obj| with(b, 3, |d| d.insert(k, v.clone()));
+    // The page shows less than it has.
+    let crop = |r: [i64; 4]| page(&b, b"CropBox", Obj::Array(r.map(Obj::Int).to_vec()));
+    assert_eq!(agreed(&crop([0, 0, 612, 792])), all());
+    assert!(!agreed(&crop([0, 0, 612, 710])).contains(&TEXT) && told(&crop([0, 0, 612, 710])));
+    assert!(told(&crop([100, 0, 612, 792])));
+    // All of it out of the sheet: moved, its drawing is still the one of its value.
+    let out = at(&b, TEXT, [50, 900, 210, 920]);
+    assert_eq!(agreed(&out).len(), all().len() - 1);
+    assert!(told(&out));
+    // The box that comes later covers it, and not the other way round.
+    let over = at(&b, COMB, [50, 700, 210, 720]);
+    let v = agreed(&over);
+    assert!(!v.contains(&TEXT) && v.contains(&COMB) && told(&over), "{v:?}");
+    let under = page(&over, b"Annots", Obj::Array([8, 4, 5, 6, 7, 10].map(|n| Obj::Ref(n, 0)).to_vec()));
+    assert!(agreed(&under).contains(&TEXT) && !agreed(&under).contains(&COMB));
+    // Those of a table share their border.
+    assert_eq!(agreed(&at(&b, COMB, [50, 680, 210, 700])), all());
+    assert_eq!(agreed(&at(&b, COMB, [50, 681, 210, 701])), all());
+    // Other annotations: a link with its border is painted, and the window of a comment is not.
+    let note = |more: &str| {
+        let f = File::open(b.clone(), None).unwrap();
+        let mut up = Update::new(&b, &f).unwrap();
+        let mut d = Dict::default();
+        d.insert(b"Subtype", Obj::Name(more.as_bytes().to_vec()));
+        d.insert(b"Rect", Obj::Array([40, 690, 220, 730].map(Obj::Int).to_vec()));
+        let k = up.add_sealed(&Obj::Dict(d)).unwrap();
+        let mut p = dict_of(&f, 3).unwrap();
+        let mut v = p.get(b"Annots").unwrap().as_array().unwrap().to_vec();
+        v.push(Obj::Ref(k, 0));
+        p.insert(b"Annots", Obj::Array(v));
+        up.set(3, 0, &Obj::Dict(p)).unwrap();
+        (up.finish("test").unwrap().0, k)
+    };
+    let (link, k) = note("Link");
+    assert!(!agreed(&link).contains(&TEXT) && told(&link));
+    assert!(!told(&with(&link, k, |d| d.insert(b"Border", Obj::Array(vec![Obj::Int(0); 3])))));
+    assert!(!told(&with(&link, k, |d| d.insert(b"F", Obj::Int(2)))));
+    assert!(!told(&note("Popup").0));
+    assert!(!agreed(&note("Square").0).contains(&TEXT));
+    // Twice in the page.
+    let twice = page(&b, b"Annots", Obj::Array([4, 5, 6, 7, 8, 10, 4].map(|n| Obj::Ref(n, 0)).to_vec()));
+    assert!(!agreed(&twice).contains(&TEXT));
+}
+
+/// The name of a field is also that of one that has others below, which may say another value.
+#[test]
+fn a_name_that_a_branch_also_has_is_told() {
+    let w = |r: &str, more: &str| format!("<</Type/Annot/Subtype/Widget/F 4/Rect[{r}]{more}>>").into_bytes();
+    let make = |fields: &str, five: &str, seven: &str| {
+        let b = assemble(&[
+            format!("<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[{fields}]/DA(/Helv 0 Tf 0 g)/DR<</Font<</Helv 8 0 R>>>>>>>>").into_bytes(),
+            b"<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_vec(),
+            b"<</Type/Page/Parent 2 0 R/Annots[4 0 R 6 0 R 7 0 R]>>".to_vec(),
+            w("50 700 210 720", "/T(amount)/FT/Tx"),
+            five.as_bytes().to_vec(),
+            w("50 600 210 620", "/Parent 5 0 R/T(more)/FT/Tx"),
+            w("50 500 210 520", seven),
+            b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>".to_vec(),
+        ], "/Root 1 0 R");
+        filled_with(&b, &[(4, Value::Text("1000".into()))])
+    };
+    // A form with levels, as most have.
+    let b = make("4 0 R 5 0 R", "<</T(other)/Kids[6 0 R 7 0 R]>>", "/Parent 5 0 R/T(last)/FT/Tx");
+    assert_eq!(agreed(&b), [4, 6, 7].into());
+    assert!(!told(&b));
+    // The one that holds others has the name of a field, and says another value.
+    let b = make("4 0 R 5 0 R", "<</T(amount)/V(9000)/Kids[6 0 R 7 0 R]>>", "/Parent 5 0 R/T(last)/FT/Tx");
+    assert!(!agreed(&b).contains(&4) && told(&b));
+    // A box without a name among fields: what it shows is of nobody.
+    let b = make("4 0 R 5 0 R", "<</T(amount)/FT/Tx/V(9000)/Kids[6 0 R 7 0 R]>>", "/Parent 5 0 R");
+    assert!(agreed(&b).is_empty() && told(&b));
+    assert!(fields(&b, None).unwrap().skipped > 0);
+}
+
+/// A default appearance too long to be read whole: what is left out may turn the letters white.
+#[test]
+fn a_long_default_appearance_is_not_legible() {
+    let long = |n: usize| format!("/Helv 12 Tf 0 g{}", " ".repeat(n - 15));
+    let own = |da: &str| {
+        let b = with(&empty(), TEXT, |d| d.insert(b"DA", s(da)));
+        agreed(&filled_with(&b, &[(TEXT, Value::Text("1000".into()))])).contains(&TEXT)
+    };
+    let form = |da: &str| {
+        let b = with(&empty(), 1, |d| {
+            let mut a = d.get(b"AcroForm").unwrap().as_dict().unwrap().clone();
+            a.insert(b"DA", s(da));
+            d.insert(b"AcroForm", Obj::Dict(a));
+        });
+        agreed(&filled_with(&b, &[(TEXT, Value::Text("1000".into()))])).contains(&TEXT)
+    };
+    for f in [&own as &dyn Fn(&str) -> bool, &form] {
+        assert!(f(&long(1000)));
+        assert!(!f(&(long(1000) + " 1 g")));
+    }
+}
+
+/// Thousands of boxes in one page, looked at in a short time.
+#[test]
+fn many_boxes_are_compared_quickly() {
+    let n = 10_000;
+    let refs: String = (4..4 + n).map(|i| format!("{i} 0 R ")).collect();
+    let mut objs = vec![
+        format!("<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[{refs}]/DA(/Helv 0 Tf 0 g)>>>>").into_bytes(),
+        b"<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 2000 2000]>>".to_vec(),
+        format!("<</Type/Page/Parent 2 0 R/Annots[{refs}]>>").into_bytes(),
+    ];
+    objs.extend((0..n).map(|i| {
+        let (x, y) = (i % 100 * 20, i / 100 * 20);
+        format!("<</Type/Annot/Subtype/Widget/F 4/T(f{i})/FT/Tx/Rect[{x} {y} {} {}]>>", x + 20, y + 20).into_bytes()
+    }));
+    let b = assemble(&objs, "/Root 1 0 R");
+    let t = testdir::CpuTimer::start();
+    assert_eq!(agreed(&b).len(), n);
+    let s = t.elapsed().as_secs_f64();
+    assert!(s < 20., "{s}");
+}
+
+/// The usual forms have no boxes that are of no field.
+#[test]
+fn the_form_of_another_program_is_read_whole() {
+    assert_eq!(fields(include_bytes!("../tests/fixtures/libreoffice-form.pdf"), None).unwrap().skipped, 0);
+}

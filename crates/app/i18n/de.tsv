@@ -1285,6 +1285,10 @@ Documento combinado con {}: guárdalo donde quieras	Dokument mit {} zusammengef�
 Hecho: «Combinado {}», {}	Fertig: „Zusammengeführt {}“, {}
 Hoja: {}	Tabelle: {}
 No se encuentra {}: elige dónde están los datos	{} wurde nicht gefunden: Wählen Sie, wo sich die Daten befinden
+¿Leer los datos de este archivo?	Die Daten aus dieser Datei lesen?
+Leer	Lesen
+El documento dice que los datos para combinar están ahí.	Laut dem Dokument befinden sich dort die Daten für den Seriendruck.
+{} no se lee por seguridad: elige dónde están los datos	{} wird aus Sicherheitsgründen nicht gelesen: Wählen Sie, wo sich die Daten befinden
 No se ha podido enlazar: {}	Verknüpfung nicht möglich: {}
 No se puede combinar: {}	Zusammenführen nicht möglich: {}
 PDF de {} páginas guardado en {}	PDF mit {} Seiten gespeichert in {}
@@ -3424,6 +3428,8 @@ RustyOffice no sabe leer ese certificado	RustyOffice kann dieses Zertifikat nich
 RustyOffice no sabe firmar este documento	RustyOffice kann dieses Dokument nicht signieren
 Sin firmar: {}	Nicht signiert: {}
 Y {} firmas más	Und {} weitere Signaturen
+De las que no se muestran, 1 no es válida o no se sabe comprobar	Von den nicht angezeigten ist 1 ungültig oder kann nicht geprüft werden
+De las que no se muestran, {} no son válidas o no se saben comprobar	Von den nicht angezeigten sind {} ungültig oder können nicht geprüft werden
 Ya se está firmando un documento	Es wird bereits ein Dokument signiert
 alguien sin nombre	jemand ohne Namen
 caducado	abgelaufen
@@ -3444,6 +3450,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	Das Passwort wird ni
 Para firmarlo tal como está: Firmar PDF existente…	Um es so zu signieren, wie es ist: Vorhandenes PDF signieren…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Dies sind die Signaturen der ursprünglichen PDF-Datei: Was hier geändert wird, wird als Zeichnung gespeichert, ohne sie.
 Acciones o JavaScript que se ejecutan al abrirlo	Aktionen oder JavaScript, die beim Öffnen ausgeführt werden
+Páginas u otras partes que no se han leído aquí	Seiten oder andere Teile, die hier nicht gelesen wurden
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Verborgene Objekte, die andere Programme anzeigen würden, wenn der Index der Datei beschädigt würde
 Anotaciones que otros programas dibujan sobre las páginas	Anmerkungen, die andere Programme über die Seiten zeichnen
 Antes de firmar el PDF	Vor dem Signieren des PDF

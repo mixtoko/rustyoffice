@@ -1285,6 +1285,10 @@ Documento combinado con {}: guárdalo donde quieras	Document combinat amb {}: de
 Hecho: «Combinado {}», {}	Fet: «Combinat {}», {}
 Hoja: {}	Full: {}
 No se encuentra {}: elige dónde están los datos	No es troba {}: trieu on són les dades
+¿Leer los datos de este archivo?	Voleu llegir les dades d'este fitxer?
+Leer	Llig
+El documento dice que los datos para combinar están ahí.	El document diu que les dades per a combinar són ací.
+{} no se lee por seguridad: elige dónde están los datos	{} no es llig per seguretat: trieu on són les dades
 No se ha podido enlazar: {}	No s'ha pogut enllaçar: {}
 No se puede combinar: {}	No es pot combinar: {}
 PDF de {} páginas guardado en {}	S'ha desat un PDF de {} pàgines a {}
@@ -3424,6 +3428,8 @@ RustyOffice no sabe leer ese certificado	RustyOffice no sap llegir aquest certif
 RustyOffice no sabe firmar este documento	RustyOffice no sap signar aquest document
 Sin firmar: {}	Sense signar: {}
 Y {} firmas más	I {} signatures més
+De las que no se muestran, 1 no es válida o no se sabe comprobar	De les que no es mostren, 1 no és vàlida o no es pot comprovar
+De las que no se muestran, {} no son válidas o no se saben comprobar	De les que no es mostren, {} no són vàlides o no es poden comprovar
 Ya se está firmando un documento	Ja s'està signant un document
 alguien sin nombre	algú sense nom
 caducado	caducat
@@ -3444,6 +3450,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	La contrasenya no es
 Para firmarlo tal como está: Firmar PDF existente…	Per signar-lo tal com és: Signa un PDF existent…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Són les signatures del fitxer PDF original: el que es canviï aquí es desa com a dibuix, sense elles.
 Acciones o JavaScript que se ejecutan al abrirlo	Accions o JavaScript que s'executen en obrir-lo
+Páginas u otras partes que no se han leído aquí	Pàgines o altres parts que no s'han llegit ací
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Objectes ocults, que altres programes mostrarien si l'índex del fitxer es malmetera
 Anotaciones que otros programas dibujan sobre las páginas	Anotacions que altres programes dibuixen sobre les pàgines
 Antes de firmar el PDF	Abans de signar el PDF

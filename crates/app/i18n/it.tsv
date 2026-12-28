@@ -1285,6 +1285,10 @@ Documento combinado con {}: guárdalo donde quieras	Documento unito con {}: salv
 Hecho: «Combinado {}», {}	Fatto: «Unito {}», {}
 Hoja: {}	Foglio: {}
 No se encuentra {}: elige dónde están los datos	{} non trovato: scegli dove sono i dati
+¿Leer los datos de este archivo?	Leggere i dati di questo file?
+Leer	Leggi
+El documento dice que los datos para combinar están ahí.	Il documento dice che i dati da unire sono lì.
+{} no se lee por seguridad: elige dónde están los datos	{} non viene letto per sicurezza: scegli dove sono i dati
 No se ha podido enlazar: {}	Impossibile collegare: {}
 No se puede combinar: {}	Impossibile unire: {}
 PDF de {} páginas guardado en {}	PDF di {} pagine salvato in {}
@@ -3424,6 +3428,8 @@ RustyOffice no sabe leer ese certificado	RustyOffice non sa leggere quel certifi
 RustyOffice no sabe firmar este documento	RustyOffice non sa firmare questo documento
 Sin firmar: {}	Non firmato: {}
 Y {} firmas más	E altre {} firme
+De las que no se muestran, 1 no es válida o no se sabe comprobar	Tra quelle non mostrate, 1 non è valida o non si può verificare
+De las que no se muestran, {} no son válidas o no se saben comprobar	Tra quelle non mostrate, {} non sono valide o non si possono verificare
 Ya se está firmando un documento	Un documento è già in corso di firma
 alguien sin nombre	qualcuno senza nome
 caducado	scaduto
@@ -3444,6 +3450,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	La password non vien
 Para firmarlo tal como está: Firmar PDF existente…	Per firmarlo così com'è: Firma PDF esistente…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Sono le firme del file PDF originale: ciò che si modifica qui viene salvato come disegno, senza di esse.
 Acciones o JavaScript que se ejecutan al abrirlo	Azioni o JavaScript eseguiti all'apertura
+Páginas u otras partes que no se han leído aquí	Pagine o altre parti che qui non sono state lette
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Oggetti nascosti, che altri programmi mostrerebbero se l'indice del file si danneggiasse
 Anotaciones que otros programas dibujan sobre las páginas	Annotazioni che altri programmi disegnano sulle pagine
 Antes de firmar el PDF	Prima di firmare il PDF

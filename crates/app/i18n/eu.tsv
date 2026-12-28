@@ -1257,6 +1257,10 @@ Documento combinado con {}: guárdalo donde quieras	Dokumentua {} datuekin konbi
 Hecho: «Combinado {}», {}	Eginda: “Konbinatua {}”, {}
 Hoja: {}	Orria: {}
 No se encuentra {}: elige dónde están los datos	Ez da {} aurkitzen: aukeratu non dauden datuak
+¿Leer los datos de este archivo?	Fitxategi honetako datuak irakurri?
+Leer	Irakurri
+El documento dice que los datos para combinar están ahí.	Dokumentuak dio konbinatzeko datuak hor daudela.
+{} no se lee por seguridad: elige dónde están los datos	{} ez da irakurtzen segurtasunagatik: aukeratu non dauden datuak
 No se ha podido enlazar: {}	Ezin izan da estekatu: {}
 No se puede combinar: {}	Ezin da konbinatu: {}
 PDF de {} páginas guardado en {}	{} orriko PDFa hemen gorde da: {}
@@ -3362,6 +3366,8 @@ RustyOffice no sabe leer ese certificado	RustyOffice-k ez daki ziurtagiri hori i
 RustyOffice no sabe firmar este documento	RustyOffice-k ez daki dokumentu hau sinatzen
 Sin firmar: {}	Sinatu gabe: {}
 Y {} firmas más	Eta beste {} sinadura
+De las que no se muestran, 1 no es válida o no se sabe comprobar	Erakusten ez direnen artean, 1 ez da baliozkoa edo ezin da egiaztatu
+De las que no se muestran, {} no son válidas o no se saben comprobar	Erakusten ez direnen artean, {} ez dira baliozkoak edo ezin dira egiaztatu
 Ya se está firmando un documento	Dagoeneko dokumentu bat sinatzen ari da
 alguien sin nombre	izenik gabeko norbait
 caducado	iraungita
@@ -3381,6 +3387,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	Pasahitza ez da gord
 Para firmarlo tal como está: Firmar PDF existente…	Dagoen bezala sinatzeko: Sinatu lehendik dagoen PDFa…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Jatorrizko PDF fitxategiaren sinadurak dira: hemen aldatzen dena marrazki gisa gordetzen da, sinadurarik gabe.
 Acciones o JavaScript que se ejecutan al abrirlo	Irekitzean exekutatzen diren ekintzak edo JavaScript kodea
+Páginas u otras partes que no se han leído aquí	Hemen irakurri ez diren orriak edo beste zati batzuk
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Ezkutuko objektuak, fitxategiaren aurkibidea hondatuko balitz beste programa batzuek erakutsiko lituzketenak
 Anotaciones que otros programas dibujan sobre las páginas	Beste programa batzuek orrien gainean marrazten dituzten oharpenak
 Antes de firmar el PDF	PDFa sinatu aurretik

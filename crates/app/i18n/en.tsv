@@ -1287,6 +1287,10 @@ Documento combinado con {}: guárdalo donde quieras	Document merged with {}: sav
 Hecho: «Combinado {}», {}	Done: “Merged {}”, {}
 Hoja: {}	Sheet: {}
 No se encuentra {}: elige dónde están los datos	{} cannot be found: choose where the data is
+¿Leer los datos de este archivo?	Read the data in this file?
+Leer	Read
+El documento dice que los datos para combinar están ahí.	The document says that the data to merge is there.
+{} no se lee por seguridad: elige dónde están los datos	{} is not read for security reasons: choose where the data is
 No se ha podido enlazar: {}	Could not link: {}
 No se puede combinar: {}	Cannot merge: {}
 PDF de {} páginas guardado en {}	{}-page PDF saved to {}
@@ -3424,6 +3428,8 @@ RustyOffice no sabe leer ese certificado	RustyOffice cannot read that certificat
 RustyOffice no sabe firmar este documento	RustyOffice cannot sign this document
 Sin firmar: {}	Not signed: {}
 Y {} firmas más	And {} more signatures
+De las que no se muestran, 1 no es válida o no se sabe comprobar	Of those not shown, 1 is not valid or cannot be checked
+De las que no se muestran, {} no son válidas o no se saben comprobar	Of those not shown, {} are not valid or cannot be checked
 Ya se está firmando un documento	A document is already being signed
 alguien sin nombre	someone without a name
 caducado	expired
@@ -3444,6 +3450,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	The password is not 
 Para firmarlo tal como está: Firmar PDF existente…	To sign it as it is: Sign Existing PDF…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	These are the signatures of the original PDF file: whatever is changed here is saved as a drawing, without them.
 Acciones o JavaScript que se ejecutan al abrirlo	Actions or JavaScript run when it opens
+Páginas u otras partes que no se han leído aquí	Pages or other parts that were not read here
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Hidden objects, which other programs would show if the index of the file were damaged
 Anotaciones que otros programas dibujan sobre las páginas	Annotations other programs draw over the pages
 Antes de firmar el PDF	Before Signing the PDF

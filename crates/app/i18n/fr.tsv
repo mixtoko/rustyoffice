@@ -1285,6 +1285,10 @@ Documento combinado con {}: guárdalo donde quieras	Document fusionné avec {} 
 Hecho: «Combinado {}», {}	Terminé : « Fusionné {} », {}
 Hoja: {}	Feuille : {}
 No se encuentra {}: elige dónde están los datos	{} est introuvable : choisissez où se trouvent les données
+¿Leer los datos de este archivo?	Lire les données de ce fichier ?
+Leer	Lire
+El documento dice que los datos para combinar están ahí.	Le document indique que les données à fusionner s'y trouvent.
+{} no se lee por seguridad: elige dónde están los datos	{} n'est pas lu par sécurité : choisissez où se trouvent les données
 No se ha podido enlazar: {}	Impossible de lier : {}
 No se puede combinar: {}	Fusion impossible : {}
 PDF de {} páginas guardado en {}	PDF de {} pages enregistré dans {}
@@ -3424,6 +3428,8 @@ RustyOffice no sabe leer ese certificado	RustyOffice ne sait pas lire ce certifi
 RustyOffice no sabe firmar este documento	RustyOffice ne sait pas signer ce document
 Sin firmar: {}	Non signé : {}
 Y {} firmas más	Et {} signatures de plus
+De las que no se muestran, 1 no es válida o no se sabe comprobar	Parmi celles qui ne sont pas affichées, 1 n'est pas valable ou ne peut pas être vérifiée
+De las que no se muestran, {} no son válidas o no se saben comprobar	Parmi celles qui ne sont pas affichées, {} ne sont pas valables ou ne peuvent pas être vérifiées
 Ya se está firmando un documento	Un document est déjà en cours de signature
 alguien sin nombre	quelqu'un sans nom
 caducado	expiré
@@ -3444,6 +3450,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	Le mot de passe n'es
 Para firmarlo tal como está: Firmar PDF existente…	Pour le signer tel quel : Signer le PDF existant…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Ce sont les signatures du fichier PDF d'origine : ce qui est modifié ici est enregistré comme dessin, sans elles.
 Acciones o JavaScript que se ejecutan al abrirlo	Des actions ou du JavaScript exécutés à l'ouverture
+Páginas u otras partes que no se han leído aquí	Des pages ou d'autres parties qui n'ont pas été lues ici
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Des objets cachés, que d'autres programmes afficheraient si l'index du fichier était endommagé
 Anotaciones que otros programas dibujan sobre las páginas	Des annotations que d'autres programmes dessinent sur les pages
 Antes de firmar el PDF	Avant de signer le PDF

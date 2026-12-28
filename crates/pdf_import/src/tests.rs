@@ -743,3 +743,61 @@ fn letters_of_type_3_fonts_are_drawn() {
     let (v, w) = open(b"10 0 d0 BT /F 5 Tf (bbbb) Tj ET", b"BT /F 20 Tf 50 700 Td (bb) Tj ET");
     assert!(v.is_empty() && w.iter().any(|x| x.contains("faltan letras")), "{w:?}");
 }
+
+/// Whether something of the content is missing is told, and not what is only drawn in a simpler way.
+#[test]
+fn what_is_not_drawn_is_marked() {
+    let of = |o: &[Vec<u8>]| to_odg(assemble(o, "/Root 1 0 R"), None, &Options { installed: Some(&|_| false), ..Default::default() }).unwrap();
+    let whole = |c: Converted, what: &str| assert!(!c.incomplete, "{what}: {:?}", c.warnings);
+    let cut = |c: Converted, what: &str| assert!(c.incomplete && !c.warnings.is_empty(), "{what}: {:?}", c.warnings);
+    let page = |content: &str| {
+        let mut o = sample_objects();
+        o[3] = stream("", content.as_bytes());
+        o
+    };
+    whole(of(&sample_objects()), "the usual");
+    whole(of(&page("")), "blank");
+    for f in ["libreoffice-draw.pdf", "libreoffice-writer.pdf", "libreoffice-form.pdf"] {
+        whole(to_odg(fixture(f), None, &Options::default()).unwrap(), f);
+    }
+    whole(to_odg(suite_pdf("Uno dos", None), None, &Options::default()).unwrap(), "the suite");
+    cut(of(&page(&"1 1 m 9 9 l S 5 5 2 2 re f\n".repeat(content::MAX_ITEMS / 2 + 1))), "too many objects");
+    cut(of(&page(&format!("{} 72 700 100 50 re f", "0 ".repeat(100)))), "too many operands");
+    cut(of(&page(&"q ".repeat(300))), "too many states");
+    // The content, a form or a picture that cannot be read.
+    let mut o = sample_objects();
+    o[3] = stream("/Filter/NoSuch", b"x");
+    cut(of(&o), "content");
+    o[2] = String::from_utf8(o[2].clone()).unwrap().replace("/Contents 4 0 R", "/Contents[4 0 R 4 0 R]").into_bytes();
+    cut(of(&o), "one of the contents");
+    let mut o = page("/Im1 Do");
+    o[6] = stream("/Type/XObject/Subtype/Form/BBox[0 0 9 9]/Filter/NoSuch", b"x");
+    cut(of(&o), "form");
+    let mut o = page("q 50 0 0 50 300 600 cm /Im1 Do Q");
+    o[6] = stream("/Type/XObject/Subtype/Image/Width 4/Height 4/BitsPerComponent 8/ColorSpace/DeviceRGB/Filter/NoSuch", b"x");
+    cut(of(&o), "picture");
+    // A form inside itself too many times.
+    let mut o = page("/Im1 Do");
+    o[6] = stream("/Type/XObject/Subtype/Form/BBox[0 0 900 900]/Resources<</XObject<</Im1 7 0 R>>>>", b"/Im1 Do");
+    cut(of(&o), "nested");
+    // A cell that would be drawn too many times: there may be text in it.
+    let mut o = page("/Pattern cs /P1 scn 0 0 600 700 re f");
+    o[2] = String::from_utf8(o[2].clone()).unwrap().replace("/XObject", "/Pattern<</P1 10 0 R>>/XObject").into_bytes();
+    o.push(stream("/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 5 5]/XStep 5/YStep 5/Resources<<>>", b"0 0 2 2 re f"));
+    cut(of(&o), "pattern");
+    // Annotations.
+    let with = |a: &str| {
+        let mut o = page("");
+        o[2] = String::from_utf8(o[2].clone()).unwrap().replace("/Contents", &format!("/Annots[{a}]/Contents")).into_bytes();
+        of(&o)
+    };
+    whole(with("<</Type/Annot/Subtype/Link/Rect[9 9 99 99]/Dest[3 0 R/Fit]>>"), "link");
+    whole(with("<</Type/Annot/Subtype/Square/Rect[9 9 99 99]>>"), "square");
+    cut(with("<</Type/Annot/Subtype/Stamp/Rect[9 9 99 99]>>"), "stamp");
+    cut(with(&"<</Type/Annot/Subtype/Link/Rect[9 9 99 99]>>".repeat(annots::MAX_ANNOTS + 1)), "too many annotations");
+    // Only some of the pages.
+    let two = sized_pdf(&[("", 100., 100.), ("", 100., 100.)]);
+    let d = Document::open(two, None).unwrap();
+    assert!(convert(&d, 0..1, &Options::default()).incomplete && convert(&d, 1..2, &Options::default()).incomplete);
+    assert!(!convert(&d, 0..2, &Options::default()).incomplete);
+}

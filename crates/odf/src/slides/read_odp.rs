@@ -1012,7 +1012,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         for e in content.elems() {
             if o.len() > 20_000 {
-                p.warnings.insert("hay demasiadas formas en una diapositiva".into());
+                p.warnings.insert(super::TOO_MANY.into());
                 return;
             }
             match &*e.n {

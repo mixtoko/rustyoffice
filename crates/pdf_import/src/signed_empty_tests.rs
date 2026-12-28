@@ -247,3 +247,70 @@ fn numbers_written_in_another_way_are_the_same() {
     other[i] = b'7';
     assert!(crate::write::check_signed(&b, &other, None).is_err());
 }
+
+/// What a form requires and is not understood cannot be met.
+#[test]
+fn a_requirement_that_cannot_be_read_is_refused() {
+    for (sv, why) in [
+        ("/SV 7", OTHER_KIND),
+        ("/SV[<</Ff 1>>]", OTHER_KIND),
+        ("/SV<</Ff(1)/Filter/Other.Handler>>", OTHER_KIND),
+        ("/SV<</Ff 1/Filter 7>>", OTHER_KIND),
+        ("/SV<</Ff 2/SubFilter[7 8]>>", OTHER_KIND),
+        ("/SV<</Ff 2/SubFilter<<>>>>", OTHER_KIND),
+        ("/SV<</Ff 4/V(x)>>", OTHER_KIND),
+        ("/SV<</Ff 32/AddRevInfo 1>>", OTHER_KIND),
+        ("/SV<</Ff 64/DigestMethod 7>>", OTHER_KIND),
+        ("/SV<</Ff 128/LockDocument(true)>>", OTHER_KIND),
+        ("/SV<</Ff 128/LockDocument/auto>>", OTHER_KIND),
+        ("/SV<</Ff 8/Reasons[/Apruebo 7]>>", OTHER_REASON),
+        ("/SV<</Ff 8/Reasons 7>>", OTHER_REASON),
+        ("/SV<</MDP[]>>", CERTIFIES),
+        ("/SV<</MDP<</P(2)>>>>", CERTIFIES),
+        ("/SV<</TimeStamp 7>>", TIMESTAMP),
+        ("/SV<</TimeStamp<</Ff(1)>>>>", TIMESTAMP),
+        ("/SV<</Cert 7>>", OTHER_CERTIFICATE),
+        ("/SV<</Cert<</Ff(1)/Subject[<0909>]>>>>", OTHER_CERTIFICATE),
+        ("/SV<</Cert<</Ff 1/Subject 7>>>>", OTHER_CERTIFICATE),
+    ] {
+        assert_eq!(refused(&one(sv)), why, "{sv}");
+    }
+    // What is not required, or is not there.
+    for sv in ["/SV null", "/SV 99 0 R", "/SV<<>>", "/SV<</Ff 0/Filter 7/SubFilter 7/V(x)/DigestMethod 7/Reasons 7/AddRevInfo 7>>", "/SV<</Ff 111/MDP null/Cert null>>", "/SV<</MDP<<>>/Cert<<>>/TimeStamp<<>>>>"] {
+        assert!(sign(&one(sv), 5).is_ok(), "{sv}");
+    }
+}
+
+/// A lock with more than is read of it locks.
+#[test]
+fn a_lock_that_is_not_read_whole_locks() {
+    let after = |reference: &str, name: &str| {
+        let sig = format!("<</Type/Sig/Filter/Adobe.PPKLite/SubFilter/ETSI.CAdES.detached/ByteRange[0 1 2 3]/Contents<00>/Reference[{reference}]>>");
+        let b = form("5 0 R 7 0 R", "5 0 R 7 0 R", &[&field("uno", "/V 6 0 R"), &sig, &field(name, "")]);
+        let doc = Document::open(b.clone(), None).unwrap();
+        locked_by(&doc.file, &fields(&b, None).unwrap().fields, &targets(&doc, Some(7))[0].said.name)
+    };
+    let lock = |s: &str| format!("<</TransformMethod/FieldMDP/TransformParams<<{s}>>>>");
+    let names = |n: usize| "(otro)".repeat(n);
+    assert!(!after(&lock("/Action/Include/Fields[(otro)]"), "dos") && after(&lock("/Action/Include/Fields[(otro)(dos)]"), "dos"));
+    // The one that names it is past the last one that is read.
+    let other = lock("/Action/Include/Fields[(otro)]");
+    assert!(!after(&other.repeat(MAX_LIST), "dos"));
+    assert!(after(&(other.repeat(MAX_LIST) + &lock("/Action/All")), "dos"));
+    assert!(!after(&lock(&format!("/Action/Include/Fields[{}]", names(MAX_VISITS))), "dos"));
+    assert!(after(&lock(&format!("/Action/Include/Fields[{}(dos)]", names(MAX_VISITS))), "dos"));
+    assert!(after(&lock(&format!("/Action/Exclude/Fields[(dos){}]", names(MAX_VISITS))), "dos"));
+    // Names that are cut.
+    let long = "n".repeat(MAX_TEXT);
+    assert!(after(&lock(&format!("/Action/Include/Fields[({long}n)]")), &(long.clone() + "n")));
+    assert!(after(&lock(&format!("/Action/Exclude/Fields[({long}m)]")), &(long + "n")));
+    // The permission to change nothing, among many others.
+    let sig = |n: usize| crate::object::parse(format!("[{}<</TransformMethod/DocMDP/TransformParams<</P 1>>>>]", other.repeat(n)).as_bytes()).unwrap();
+    let f = File::open(one(""), None).unwrap();
+    assert!(locks(&f, &sig(1)) && locks(&f, &sig(MAX_FIELDS)));
+    // And as many signatures as are read. (The catalog says nothing of locks.)
+    let some = |object| Field { object, ..Default::default() };
+    assert!(!locked_by(&f, &vec![some(Some(1)); MAX_FIELDS - 1], "dos") && locked_by(&f, &vec![some(Some(1)); MAX_FIELDS], "dos"));
+    // One that is not an object of its own, or is not there: what it locks is not known.
+    assert!(locked_by(&f, &[some(None)], "dos") && locked_by(&f, &[some(Some(9999))], "dos"));
+}
