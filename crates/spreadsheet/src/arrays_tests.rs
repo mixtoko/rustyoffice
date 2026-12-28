@@ -668,3 +668,20 @@ fn an_error_that_takes_other_cells_does_not_stop_saving() {
         assert!(crate::edit::Editor::verify(&std::sync::Arc::new(b), &t.l, |_| ()).is_err());
     });
 }
+
+/// One of a whole column that had one row, with an error, takes more when it is read: they are its own
+/// cells, whatever they say, and the workbook is saved. What is not of an array is looked at as always.
+#[test]
+fn a_whole_column_of_one_row_with_an_error_is_saved() {
+    en(|| {
+        for (first, f) in [("zone", "=A:A*2"), ("=1/0", "=A:A"), ("=nothere", "=A:A"), ("zone", "=A:A*nobody(1)")] {
+            let mut t = T::new(&[("A1", first), ("C1", f), ("B9", "x"), ("D12", "mine")]);
+            let r = t.saved();
+            assert_eq!((r.see("A1:C1"), r.see("B9"), r.see("D12")), (t.see("A1:C1"), "x".into(), "mine".into()), "{f}");
+            assert_eq!(r.l.sheets[0].formula(0, 2).as_deref(), t.l.sheets[0].formula(0, 2).as_deref(), "{f}");
+            let b = std::sync::Arc::new(t.e.bytes(&t.l).unwrap());
+            t.put("C5", "written");
+            assert!(crate::edit::Editor::verify(&b, &t.l, |_| ()).is_err(), "{f}");
+        }
+    });
+}
