@@ -1374,7 +1374,8 @@ impl Editor {
         self.package.refresh();
         let warnings = std::mem::take(&mut l.warnings);
         let mut charts = std::mem::take(&mut self.charts);
-        let kept = crate::in_place::Kept { charts: Some(&mut charts), ..self.kept(l) };
+        let mut computed = vec![];
+        let kept = crate::in_place::Kept { charts: Some(&mut charts), computed: Some(&mut computed), ..self.kept(l) };
         let unknown: Vec<usize> = l.sheets.iter().map(|h| h.no_value.len()).collect();
         let mut n = Workbook::read_again(&mut self.package, &mut |_| {}, kept).map_err(err)?;
         self.charts = charts;
@@ -1396,13 +1397,15 @@ impl Editor {
         for ((k, h), was) in self.k.iter_mut().zip(&n.sheets).zip(unknown) {
             k.results &= h.no_value.len() == was;
         }
-        #[cfg(test)]
-        self.check_waiting(&n);
         self.forget_graph();
         self.late.moved();
         self.stale.all = true;
         self.compute = true;
         *l = n;
+        // An array that is tried again gives another result to the formulas that look at it: the parts have the one before.
+        self.computed_on_reading(l, &computed);
+        #[cfg(test)]
+        self.check_waiting(l);
         Ok(())
     }
     /// Whether something of the sheet says its place in a way that is not followed: a control, or a
