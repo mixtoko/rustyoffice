@@ -18,6 +18,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: when saving a CSV to which sheets have been added, it is said which one is saved.
 - RustyWriter, RustyImpress and RustyDraw: *Linked Charts* is in the ribbon tab of a chart. In a narrow window it was only in a menu inside another.
 - RustyCalc: inserting rows through an array whose first cell shows an error no longer says that the file is damaged and does nothing.
+- RustyCalc: a workbook is saved after inserting or removing rows that an array with an error goes through, when another formula reads that array; before it could be refused, or the file kept the result there was before.
 - RustyWriter: a drop cap in a heading numbered by its style no longer takes a number for itself, which moved those of all the headings after it.
 - RustyWriter: the pictures behind paragraphs, tables and cells of an ODT are no longer lost when it is saved. They are still not shown.
 - RustyImpress and RustyDraw: a change to the letters of a shape made right after another change, before the window was painted, no longer leaves the slide as it was seen before that one.

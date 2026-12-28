@@ -900,7 +900,7 @@ fn what_looks_at_an_array_is_saved_after_moving_it() {
     let edits: [(&str, Axis2, u32, i64); 6] = [("a row", Axis2::Rows, 1, 1), ("a row out", Axis2::Rows, 1, -1), ("the last row out", Axis2::Rows, 2, -1), ("the first row out", Axis2::Rows, 0, -1), ("a column out", Axis2::Columns, 0, -1), ("a column", Axis2::Columns, 1, 1)];
     en(|| {
         for f in ["=A1:A3*2", "=1/A1:A3", "=A:A*2"] {
-            for look in ["=COUNT(D1:D9)", "=COUNT(D:D)", "=SUM(IFERROR(D1:D9,0))", "=ROWS(D1:D3)", "=IFERROR(D1,0)+B1", "=D2+1", "=COUNT(D1:D3)+COLUMN(C1)", "=OFFSET(A1,1,1)"] {
+            for look in ["=COUNT(D1:D9)", "=COUNT(D:D)", "=SUM(IFERROR(D1:D9,0))", "=SUM(D2:D3)", "=SUM(D2:D9)", "=AVERAGE(D2:D3)", "=MAX(D3:D9)", "=ROWS(D1:D3)", "=IFERROR(D1,0)+B1", "=D2+1", "=COUNT(D1:D3)+COLUMN(C1)", "=OFFSET(A1,1,1)"] {
                 for (name, axis, en, n) in edits {
                     for opened in [true, false] {
                         let what = format!("{f}, {look}, {name}, {opened}");
@@ -916,7 +916,7 @@ fn what_looks_at_an_array_is_saved_after_moving_it() {
                         let k = open(b);
                         let other = |t: &T| [0, 1].map(|f| t.l.visible(&t.l.sheets[1], f, 0).to_string());
                         assert_eq!((t.see("A1:H14"), other(&t)), (k.see("A1:H14"), other(&k)), "{what}");
-                        let whole = t.e.recalculate(&mut t.l).map(|_| (t.see("A1:H14"), other(&t))).unwrap();
+                        let whole = t.e.recalculate_all(&mut t.l).map(|_| (t.see("A1:H14"), other(&t))).unwrap();
                         assert_eq!((k.see("A1:H14"), other(&k)), whole, "{what}, computed again");
                     }
                 }
