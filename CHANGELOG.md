@@ -11,6 +11,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: a workbook can be saved with a formula that fills several cells, calls a function that does not exist and reads another formula that has no room (`#SPILL!`).
 - RustyCalc: AutoSum with a whole row selected near the end of the sheet no longer stops the program for more than a minute.
 - RustyCalc: a formula that fills several cells and calls a function that RustyCalc does not have keeps, on opening the file, the values it had in all of them. When it read another formula with an error, only the first was left, and one written here as `=IFERROR(A1:A3*NOBODY(1),0)` could not be saved.
+- RustyCalc: `FILTER` with an error as its condition gives that error, and not `#VALUE!`.
 - RustyCalc: a workbook with thousands of sheets with threaded comments opens in a moment, instead of taking longer and longer with each one.
 - RustyCalc: when saving a CSV to which sheets have been added, it is said which one is saved.
 - RustyWriter, RustyImpress and RustyDraw: *Linked Charts* is in the ribbon tab of a chart. In a narrow window it was only in a menu inside another.

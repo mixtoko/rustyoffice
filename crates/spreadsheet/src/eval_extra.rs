@@ -1214,6 +1214,10 @@ impl<'a> Ctx<'a> {
                 let (m, inc) = (self.matrix(&a[0])?, self.matrix(&a[1])?);
                 let by_rows = inc.c == 1 && inc.f == m.f;
                 if !by_rows && !(inc.f == 1 && inc.c == m.c) {
+                    // One error for all of them is what it says, and not that they are not as many.
+                    if let [Error(e)] = inc.v[..] {
+                        return Err(e);
+                    }
                     return Err(VALUE);
                 }
                 let mut on = Vec::with_capacity(inc.v.len());
