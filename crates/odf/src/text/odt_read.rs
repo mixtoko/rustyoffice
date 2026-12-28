@@ -2680,13 +2680,16 @@ impl<'a> Reader<'a> {
     }
     /// Those of the styles, that have to be known before they are read.
     fn pictures_behind(&mut self, styles: &'a E) {
+        // Many styles may have the same one.
+        let mut names: HashMap<usize, Option<String>> = HashMap::new();
         for s in [self.content, styles].iter().flat_map(|r| r.elems()).filter(|e| e.is("office:styles") || e.is("office:automatic-styles")).flat_map(|e| e.elems()).filter(|s| has_picture_behind(s)) {
             // One that is not in the file is not here to be kept.
             let inside = |h: &str| self.q.as_ref().is_some_and(|q| q.exists(h.trim_start_matches("./")));
             let here = super::behind::of(s).filter(|(_, i)| i.child("office:binary-data").is_some() || i.attr("xlink:href").is_some_and(inside));
             let kept = here.and_then(|(p, i)| {
                 let m = self.middle(i)?;
-                Some((p, super::behind::keep(&mut self.doc, m, p, i)?))
+                let name = names.entry(m).or_insert_with(|| super::behind::name(&mut self.doc, m));
+                Some((p, super::behind::keep(name.as_ref()?, p, i)))
             });
             match kept {
                 Some((p, k)) => {

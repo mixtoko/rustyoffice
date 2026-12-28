@@ -11,7 +11,7 @@ pub const ATTR: &str = "ro:behind";
 const NAME: &str = "behind-";
 const PLACED: [&str; 4] = ["style:repeat", "style:position", "style:filter-name", "draw:opacity"];
 /// Most pictures of a document that go this way, and what all of them take.
-const MOST: usize = 500;
+pub const MOST: usize = 500;
 const MAX_BYTES: usize = 64 << 20;
 
 /// The element of a style that has one, if it has.
@@ -25,26 +25,29 @@ pub fn of(style: &E) -> Option<(&E, &E)> {
     let p = style.child(props)?;
     Some((p, p.child("style:background-image")?))
 }
-/// What is kept of it. `None` if there are too many.
-pub fn keep(d: &mut Doc, m: usize, props: &E, image: &E) -> Option<String> {
-    let data = &d.media.get(m)?.1;
-    let ext = d.media[m].0.rsplit_once('.').map_or("png", |x| x.1);
+/// How the picture `m` of the document is called in the DOCX, where it is going to be. `None` if there are too many.
+pub fn name(d: &mut Doc, m: usize) -> Option<String> {
+    let (own, data) = d.media.get(m)?;
+    let all: usize = d.behind.iter().filter_map(|b| d.media.get(b.1)).map(|m| m.1.len()).sum();
+    if d.behind.len() >= MOST || all + data.len() > MAX_BYTES {
+        return None;
+    }
     let mut h = std::collections::hash_map::DefaultHasher::new();
     data.hash(&mut h);
-    let name = format!("{NAME}{:016x}.{ext}", h.finish());
+    let name = format!("{NAME}{:016x}.{}", h.finish(), own.rsplit_once('.').map_or("png", |x| x.1));
     if !d.behind.iter().any(|b| b.0 == name) {
-        let all: usize = d.behind.iter().filter_map(|b| d.media.get(b.1)).map(|m| m.1.len()).sum();
-        if d.behind.len() >= MOST || all + data.len() > MAX_BYTES {
-            return None;
-        }
         d.behind.push((name.clone(), m));
     }
-    let mut o = name;
+    Some(name)
+}
+/// What is kept of one: the picture, called `name`, and how it is.
+pub fn keep(name: &str, props: &E, image: &E) -> String {
+    let mut o = name.to_string();
     for k in PLACED {
         let _ = write!(o, "|{}", image.attr(k).filter(|v| v.len() < 60 && !v.contains('|')).unwrap_or(""));
     }
     let _ = write!(o, "|{}", under(props.attr("fo:background-color").and_then(super::odt_read::hex).as_deref()));
-    Some(o)
+    o
 }
 fn under(color: Option<&str>) -> String {
     color.unwrap_or("").to_ascii_uppercase()

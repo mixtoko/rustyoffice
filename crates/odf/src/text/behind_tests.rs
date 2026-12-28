@@ -80,3 +80,17 @@ fn one_that_is_not_there_is_not_written() {
     well_formed(&odt);
     assert_eq!(images(&odt), [Vec::<String>::new(), vec![]]);
 }
+
+/// Many styles with the same picture, of some size: it is looked at once.
+#[test]
+fn many_with_the_same_one() {
+    let autos: String = (0..20_000).map(|i| format!(r#"<style:style style:name="P{i}" style:family="paragraph"><style:paragraph-properties>{}</style:paragraph-properties></style:style>"#, image(""))).collect();
+    let mut q = ooxml::Package::from_bytes(odt("", &autos, r#"<text:p text:style-name="P7">a</text:p>"#, "")).unwrap();
+    let mut big = PNG.to_vec();
+    big.resize(4 << 20, 7);
+    q.set("Pictures/a.png", big);
+    let t = testdir::CpuTimer::start();
+    let docx = to_docx(&q.write().unwrap()).unwrap();
+    assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+    assert_eq!(docx.warnings.len(), 1);
+}
