@@ -120,6 +120,7 @@ pub use arrange::{Look, Series};
 mod pane;
 pub use pane::{Object, ObjectKind};
 mod links;
+mod said_fields;
 mod refill;
 mod text_clip;
 pub use text_clip::TextClip;
@@ -322,6 +323,8 @@ pub struct Editor {
     base: u64,
     /// Goes up with the file name or the author.
     names_version: u64,
+    /// The file or the author are not those there were on opening it.
+    names_changed: bool,
     saved: u64,
     next_version: u64,
     next_sid: u32,
@@ -621,6 +624,7 @@ impl Editor {
             next: 1,
             base: 0,
             names_version: 0,
+            names_changed: false,
             saved: 0,
             next_version: n + 1,
             next_sid: next_sid + 1,
@@ -2011,6 +2015,7 @@ impl Editor {
             next: self.next,
             base: self.base,
             names_version: self.names_version,
+            names_changed: self.names_changed,
             saved: self.saved,
             next_version: self.next_version,
             next_sid: self.next_sid,
@@ -2235,6 +2240,7 @@ impl Editor {
         if !deleted.is_empty() || self.leads_nowhere {
             self.without_dead_links(&current, &mut aside);
         }
+        self.say_fields(&mut aside);
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.q);
         let b = self.q.write_linked().map_err(err);

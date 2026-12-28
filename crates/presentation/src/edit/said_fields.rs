@@ -1,0 +1,71 @@
+//! How many slides there are, what each one is called, its file and its author, in the fields that say it:
+//! here and in LibreOffice they are worked out, but PowerPoint does not know them and shows the text that is
+//! saved, which has to be the one of now.
+use super::*;
+
+/// What is saved for those that are not known here nor asked for: the folders of the file.
+fn with_folders(kind: &str) -> bool {
+    matches!(kind, "file" | "file1")
+}
+struct Now {
+    count: usize,
+    path: Option<String>,
+    author: Option<String>,
+}
+impl Now {
+    /// The text of a field in the slide `title`, or in a master if there is none.
+    fn text(&self, kind: &str, title: Option<&str>) -> Option<String> {
+        match kind {
+            "slidecount" => Some(self.count.to_string()),
+            "slidename" => title.map(String::from),
+            "author" => self.author.clone(),
+            k if crate::names::is_name(k) && !with_folders(k) => Some(crate::names::of_file(self.path.as_deref()?, k)),
+            _ => None,
+        }
+        .filter(|t| !t.trim().is_empty())
+    }
+}
+/// Puts them in a slide, or in a master or a layout. Whether any changed.
+fn put_said(x: &mut Tree, now: &Now, number: i64) -> bool {
+    let named = x.root.is("sld").then(|| crate::names::called(&x.root.to_node(), number));
+    let mut changed = false;
+    x.root.walk_mut(&mut |f| {
+        if !f.is("fld") {
+            return;
+        }
+        let Some(text) = f.attr("type").and_then(|k| now.text(&k, named.as_deref())) else { return };
+        if let Some(t) = f.child_mut("t").filter(|t| t.text() != text) {
+            t.children = vec![Child::T(ooxml::tree::escape(&text).into())];
+            changed = true;
+        }
+    });
+    changed
+}
+
+impl Editor {
+    /// Leaves them in the package as they are now; `aside` gets what there was. Only in what has changed, or
+    /// everywhere if there are more or fewer slides, or the file or the author are others.
+    pub(super) fn say_fields(&mut self, aside: &mut Vec<(String, Option<links::Change>)>) {
+        let all = self.names_changed || self.num() != self.originals.len();
+        let now = Now { count: self.num(), path: self.q.path.as_deref().map(String::from), author: self.q.author.clone() };
+        let first = self.reader.first;
+        let mut parts: Vec<(String, i64)> = self.state.slides.iter().enumerate().filter(|(_, d)| all || d.changed || d.fresh).map(|(i, d)| (d.part.clone(), first + i as i64)).collect();
+        if all || self.state.generation > 0 {
+            let of = |q: &mut Package, p: &str, kind: &str| q.relationships(p).into_values().filter(|r| r.kind == kind && !r.external).map(|r| r.target).collect::<Vec<_>>();
+            for m in of(&mut self.q, &self.pres_part, "slideMaster") {
+                parts.extend(of(&mut self.q, &m, "slideLayout").into_iter().chain([m]).map(|p| (p, first)));
+            }
+        }
+        for (p, number) in parts {
+            let Some(b) = self.q.part(&p).ok().filter(|b| std::str::from_utf8(b).is_ok_and(|x| ["slidecount", "slidename", "\"author\"", "\"file"].iter().any(|k| x.contains(k)))) else { continue };
+            let Some(mut x) = Tree::read(&b).ok() else { continue };
+            if !put_said(&mut x, &now, number) {
+                continue;
+            }
+            let before = self.q.changes.get(&key(&p)).cloned();
+            let name = before.as_ref().map_or_else(|| p.clone(), |c| c.0.clone());
+            self.q.set(&name, x.write());
+            aside.push((key(&p), before));
+        }
+    }
+}
