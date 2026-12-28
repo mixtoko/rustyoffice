@@ -293,7 +293,8 @@ impl ReadState<'_> {
         } else {
             *filled += size;
         }
-        if a.is_dynamic() && kind == Kind::Error && self.retry.borrow().last() != Some(&(n, c)) {
+        // The error may stand for `#SPILL!` or `#CALC!`, which have one cell. One with more is as it was left.
+        if a.is_dynamic() && a.range.is_single() && kind == Kind::Error && self.retry.borrow().last() != Some(&(n, c)) {
             self.retry.borrow_mut().push((n, c));
         }
         h.arrays.set(a.anchor(), Some(*a));
@@ -905,7 +906,7 @@ impl ReadState<'_> {
             if let Some(old) = kept {
                 h.adopt(old);
                 self.left.set(self.left.get().saturating_sub(h.num_cells() as u64));
-                self.retry.borrow_mut().extend(h.arrays.iter().filter(|a| a.is_dynamic()).map(|a| a.anchor()).filter(|p| h.cell(p.0, p.1).is_some_and(|c| c.kind == Kind::Error)));
+                self.retry.borrow_mut().extend(h.arrays.iter().filter(|a| a.is_dynamic() && a.range.is_single()).map(|a| a.anchor()).filter(|p| h.cell(p.0, p.1).is_some_and(|c| c.kind == Kind::Error)));
                 return Ok(());
             }
             if !h.merged.is_empty() && !autos.is_empty() {

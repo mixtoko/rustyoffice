@@ -700,3 +700,23 @@ fn an_array_with_an_unknown_function_reads_one_without_room() {
         }
     });
 }
+
+/// How far a whole column goes depends on the last row with something anywhere: what is typed further down
+/// does not change the array until it is computed again, and the workbook is saved with the cells it had.
+#[test]
+fn a_whole_column_with_an_error_first_is_saved() {
+    en(|| {
+        for (first, f) in [("zone", "=A:A*2"), ("=1/0", "=A:A"), ("=nothere", "=A:A"), ("1", "=A:A*nobody(1)")] {
+            let mut t = T::new(&[("A1", first), ("A2", "2"), ("A3", "3"), ("C1", f)]);
+            let was = t.array("C1").unwrap().0;
+            assert_eq!(was, "C1:C3", "{f}");
+            t.put("B9", "x");
+            let seen = t.see("A1:C12");
+            let mut t = t.saved();
+            assert_eq!((t.see("A1:C12"), t.array("C1").unwrap().0), (seen, was), "{f}");
+            t.put("A3", "4");
+            assert_eq!(t.array("C1").unwrap().0, "C1:C9", "{f}");
+            t.saved();
+        }
+    });
+}
