@@ -434,6 +434,10 @@ impl Desk {
             _ => {}
         }
         self.settle();
+        // Something may not be possible, but nothing that is done to a good document makes of it a broken file.
+        if let Some(n) = self.app.tabs.iter().filter_map(|t| t.note.as_ref()).find(|n| n.contains("dañado o no es válido")) {
+            panic!("a change says: {n}");
+        }
     }
     /// Some keys fill whole columns: a book like that is only undone, or there would be time for nothing else.
     fn is_huge(&mut self) -> bool {
@@ -744,6 +748,11 @@ mod tests {
         }
     }
     /// Each kind of array, with something that does not exist, over cells with something and with room or without it.
+    /// Rows put through an array whose first cell has an error.
+    #[test]
+    fn rows_through_an_array_with_an_error() {
+        run("xlsx es xlsx\nt:zona\nk:Enter\nt:5\nk:Enter\nk:^Home\nk:Right\nt:=A1:A2*2\nk:Enter\na:rows\nk:^z\na:rows");
+    }
     #[test]
     fn arrays_with_what_does_not_exist() {
         for ext in ["xlsx", "ods"] {
