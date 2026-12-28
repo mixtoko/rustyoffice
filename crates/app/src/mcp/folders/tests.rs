@@ -291,16 +291,18 @@ mod links {
         assert_eq!((r.unwrap_err(), std::fs::read(&p).unwrap()), (No::Changed, b"of others".to_vec()));
         assert!(super::inside_of(&d.join("in")).iter().all(|n| !n.contains("rustyoffice")));
         // If in the end it is not changed, its copy goes away, and only that one.
+        let others = std::cell::RefCell::new(vec![]);
         let r = f.replace("a.txt", text, &|_| {
             let p = p.clone();
-            std::thread::spawn(move || (0..400).for_each(|i| {
+            let t = std::thread::spawn(move || (0..400).for_each(|i| {
                 let _ = std::fs::write(&p, format!("of others {i}"));
                 std::thread::sleep(std::time::Duration::from_micros(50));
             }));
+            others.borrow_mut().push(t);
             std::thread::sleep(std::time::Duration::from_millis(2));
             true
         }, b"x", true);
-        std::thread::sleep(std::time::Duration::from_millis(200));
+        others.into_inner().into_iter().for_each(|t| t.join().unwrap());
         assert_eq!((r.unwrap_err(), super::copies(&d.join("in"))), (No::Changed, vec!["new".to_string()]));
         std::fs::write(&p, "of others").unwrap();
         // SAFETY: it only says who we are. To root nothing is read-only.

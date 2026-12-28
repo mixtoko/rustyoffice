@@ -658,7 +658,10 @@ fn what_would_be_lost_is_asked() {
         let mut q = ooxml::Package::open(&p).unwrap();
         let part = q.names().find(|n| n.contains("encabezado")).unwrap().to_string();
         q.set(&part, format!(r#"<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">{x}</w:hdr>"#).into_bytes());
-        std::fs::write(&p, q.write().unwrap()).unwrap();
+        let b = q.write().unwrap();
+        // It has the file open, and on Windows it could not be replaced.
+        drop(q);
+        std::fs::write(&p, b).unwrap();
         let r = revision(&c.good("inspect", &format!(r#"{{"path":"{n}"}}"#)));
         let call = |more: &str| format!(r#"{{"path":"{n}","revision":"{r}","edits":[{{"action":"set_header","center":"New"{more}}}]}}"#);
         if asks {
