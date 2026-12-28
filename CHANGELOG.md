@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: deleting, moving or cutting text takes with it the entries of the alphabetical index that it has. They stayed where the text was, so the index listed words that were no longer there or on another page, and a moved text had its entry twice. Copying a line no longer copies the entries of the next one.
+- RustyWriter: a cross-reference to a note goes on showing its number after the text with the note is moved.
+- RustyWriter: with the changes tracked, a cross-reference to a figure that is moved follows it to its new place, and does not take the text that is struck out.
 - OpenDocument: a small file with a chart that says to repeat its rows, in a hundred series, takes less than half the memory.
 - RustyCalc: a function that does not exist and is given a range, `=IFERROR(SUMM(A1:A2),7)`, gives the same in every workbook. In one without names or filters the whole formula was `#NAME?`, and it could be something else when the file was opened again. What such a function is given is no longer looked at: `=SUMM(1/0)` is `#NAME?`.
 - RustyCalc: `=SUM(A:A 3:3)`, what a column and a row share, can be typed in that order too, and is worked out in the files that have it.
