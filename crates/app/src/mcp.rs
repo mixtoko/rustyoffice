@@ -228,7 +228,10 @@ impl Server {
             // There is only one page of them.
             ("tools/list", _) => Step::Answer(result(id, era, object! {"tools": tools::list(self.read_only)}, true)),
             ("tools/call", _) => {
-                let Some(tool) = params.get("name").str().and_then(Tool::named) else { return wrong(WRONG_PARAMS, "There is no such tool.", Json::Null) };
+                let Some(tool) = params.get("name").str().and_then(Tool::named) else {
+                    let known: Vec<&str> = tools::TOOLS.iter().filter(|t| !(self.read_only && t.writes)).map(|t| t.name).collect();
+                    return wrong(WRONG_PARAMS, &format!("There is no such tool. There are: {}.", known.join(", ")), Json::Null);
+                };
                 let arguments = if params.get("arguments").is_null() { object! {} } else { params.get("arguments").clone() };
                 let said = |e: &str| Step::Answer(self.told(id, era, Err(e.into())));
                 if let Err(e) = tool.check(&arguments) {
@@ -599,7 +602,7 @@ fn refused(e: &No, what: &str) -> String {
         (No::Missing, _) => format!("There is no such {what}. Use list_files to see what there is."),
         (No::Exists, _) => "The output already exists, and nothing is written over. Choose another name.".into(),
         (No::Kind, "folder") => "That is not a folder.".into(),
-        (No::Kind, _) => format!("The {what} is not a file."),
+        (No::Kind, _) => format!("The {what} is not a file. It has to be only one: list_files gives those of a folder."),
         (No::Name, "folder") => "That name cannot be used: hidden folders are not reached.".into(),
         (No::Name, "output") => "That name cannot be used for the output: it must not be hidden, and its extension must be one of those that convert says.".into(),
         (No::Name, _) => "That name cannot be used: it is hidden, or it is not a kind of document that RustyOffice opens.".into(),

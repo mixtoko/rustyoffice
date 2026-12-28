@@ -18,7 +18,13 @@ pub fn picture_of(file: &Path, output: &Path, n: usize, sheet: Option<&str>, ran
             let only = range.map(crate::mcp::range).transpose()?;
             let i = crate::mcp::sheet(workbook, sheet)?;
             let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            of_sheets = SheetPages::new(workbook.clone(), *edited, &[i], &name, &AtomicBool::new(false), only);
+            let mut l = workbook.clone();
+            if only.is_some() {
+                // Not as it would be printed: what is asked for whole, as far as it can be read.
+                let p = &mut std::sync::Arc::make_mut(&mut l.sheets[i]).print;
+                *p = spreadsheet::Print { paper: PART, gridlines: p.gridlines, headings: p.headings, without: p.without, ..Default::default() };
+            }
+            of_sheets = SheetPages::new(l, *edited, &[i], &name, &AtomicBool::new(false), only);
             &of_sheets
         }
     };
@@ -27,11 +33,20 @@ pub fn picture_of(file: &Path, output: &Path, n: usize, sheet: Option<&str>, ran
         return Err(if all == 0 { "There is nothing to see there.".into() } else { format!("There is no such page: the last one is {all}.") });
     }
     let page = pages.page(n - 1).ok_or("There is nothing to see there.")?;
-    let k = size / page.width.max(page.height).max(1.);
-    let (w, h) = (((page.width * k).round() as u32).max(1), ((page.height * k).round() as u32).max(1));
-    let mut px = vec![0xFFFFFFu32; w as usize * h as usize];
-    let mut l = Canvas::new(&mut px, w as usize, h as usize);
-    render::canvas::Painter::default().paint(&mut l, &page.commands, k, 0., 0.);
+    let mut painter = render::canvas::Painter::default();
+    let mut paint = |[x, y, width, height]: [f32; 4], size: f32| {
+        let k = size / width.max(height).max(1.);
+        let (w, h) = (((width * k).round() as u32).max(1), ((height * k).round() as u32).max(1));
+        let mut px = vec![WHITE; w as usize * h as usize];
+        painter.paint(&mut Canvas::new(&mut px, w as usize, h as usize), &page.commands, k, -x * k, -y * k);
+        (px, w, h, k)
+    };
+    let mut part = [0., 0., page.width, page.height];
+    if range.is_some() {
+        let (px, w, _, k) = paint(part, 700.);
+        part = inked(&px, w as usize, k).unwrap_or(part);
+    }
+    let (px, w, h, _) = paint(part, size);
     let b = render::image_write::png(&render::canvas::rgb8(&px), w, h, image::ExtendedColorType::Rgb8).ok_or("There is no memory for that picture.")?;
     std::fs::write(output, b).map_err(|e| e.to_string())?;
     Ok((all, w, h))
@@ -209,6 +224,22 @@ impl Open {
         }
     }
 }
+
+const WHITE: u32 = 0xFFFFFF;
+/// The paper for a part of a sheet, in points: what is larger goes in several.
+const PART: (f32, f32) = (1400., 1400.);
+/// Where there is something in a picture, at `k` pixels each point, with some white around it.
+fn inked(px: &[u32], w: usize, k: f32) -> Option<[f32; 4]> {
+    let rows = || px.chunks(w);
+    let some = |r: &[u32]| r.iter().any(|p| *p != WHITE);
+    let (top, end) = (rows().position(some)?, rows().rposition(some)?);
+    let left = rows().filter_map(|r| r.iter().position(|p| *p != WHITE)).min()?;
+    let right = rows().filter_map(|r| r.iter().rposition(|p| *p != WHITE)).max()?;
+    let at = |n: usize| (n as f32 / k - AROUND).max(0.);
+    let (x, y) = (at(left), at(top));
+    Some([x, y, (right + 1) as f32 / k + AROUND - x, (end + 1) as f32 / k + AROUND - y])
+}
+const AROUND: f32 = 6.;
 
 #[cfg(test)]
 #[test]
