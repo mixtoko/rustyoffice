@@ -69,3 +69,45 @@ impl Editor {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As many slides as nobody has, all with what has to be said again: twice as many take twice as long.
+    #[test]
+    fn thousands_of_slides() {
+        let mut e = Editor::blank();
+        e.set_path(Some("/x/Old.pptx"));
+        let id = e.insert_text_box(0, [100., 300., 600., 50.]).unwrap();
+        let mut body = 0;
+        for f in [TextField::Count, TextField::File] {
+            body = e.insert_field(0, id, body, BodyPos::default(), BodyPos::default(), f, &[]).unwrap().0;
+        }
+        while e.num() < 2000 {
+            let v: Vec<usize> = (0..e.num().min(2000 - e.num())).collect();
+            e.duplicate_slides(&v).unwrap();
+        }
+        let mut e = Editor::new(e.bytes().unwrap()).unwrap();
+        e.set_path(Some("/x/Old.pptx"));
+        let mut time = |name: &str| {
+            e.set_path(Some(name));
+            let mut aside = vec![];
+            let t = testdir::CpuTimer::start();
+            e.say_fields(&mut aside);
+            let took = t.elapsed();
+            let n = aside.len();
+            for (k, was) in aside {
+                match was {
+                    Some(c) => _ = e.q.changes.insert(k, c),
+                    None => _ = e.q.changes.remove(&k),
+                }
+            }
+            (n, took)
+        };
+        let (n, took) = time("/x/New.pptx");
+        println!("{took:?}");
+        assert_eq!(n, 2000);
+        assert!(took.as_secs() < 10, "{took:?}");
+    }
+}

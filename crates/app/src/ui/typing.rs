@@ -196,6 +196,7 @@ impl Typist {
         let mut d = self.open(&path);
         d.paint(&mut self.px);
         let after = d.said();
+        let (before, after) = if ext == "odt" { (notes_alone(before), notes_alone(after)) } else { (before, after) };
         if matches!(ext, "csv" | "tsv") && chosen.is_some_and(|x| x != d.reading()) {
             // The file does not say how somebody chose to read it: opened again, it is guessed.
         } else if matches!(ext, "csv" | "tsv") {
@@ -337,6 +338,19 @@ impl Typist {
         self.files.insert(ext.into(), b.clone());
         b
     }
+}
+
+/// In ODF the number of a note is not in its text, but always at its start and with a space after it: what
+/// was typed before that number, in the same paragraph or in others, comes back after it. The notes, that go
+/// after the text, are told as one, without spaces and without what a number is made of.
+fn notes_alone(mut v: Vec<String>) -> Vec<String> {
+    let of_number = |c: char| c.is_ascii_digit() || "ivxlc".contains(c);
+    let is_note = |s: &String| s.strip_prefix('[').and_then(|r| r.split_once("] ")).is_some_and(|(n, _)| !n.is_empty() && n.chars().all(of_number));
+    if let Some(i) = v.iter().position(is_note) {
+        let notes: String = v.drain(i..).collect();
+        v.push(notes.chars().filter(|c| !c.is_whitespace() && !of_number(*c)).collect());
+    }
+    v
 }
 
 #[track_caller]
