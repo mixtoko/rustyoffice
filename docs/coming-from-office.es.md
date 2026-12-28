@@ -18,7 +18,7 @@ Qué es igual, qué se llama de otra forma, qué pasa con tus archivos y qué no
 3. **Elige los atajos.** Empiezan los de RustyOffice, que son casi los de LibreOffice en español. En **Herramientas > Preferencias…**, pestaña *General*, *Atajos de teclado*, puedes poner los de LibreOffice tal cual o los de Microsoft Office. Los más comunes (Ctrl+C, Ctrl+Z, Ctrl+P) no cambian; otros sí, como F12 para guardar con otro nombre. **Ayuda > Atajos de teclado** enseña los que funcionan.
 4. **Si no encuentras algo, escribe su nombre.** Pulsa Mayús+Esc (**Ayuda > Buscar una orden…**) y escríbelo como lo conoces: «Inmovilizar paneles», «Combinar y centrar». Entiende los nombres de Microsoft Office y de LibreOffice.
 5. **Si no sabes cómo se hace algo, pulsa F1.** Es una [guía por tareas](guide.es.md), con botones que hacen los pasos.
-6. **Prueba primero con copias.** RustyOffice es una alfa. Abre unos cuantos archivos tuyos, míralos, cambia algo, guarda con otro nombre y abre el resultado en el programa que tenías.
+6. **Prueba primero con copias.** RustyOffice es una beta. Abre unos cuantos archivos tuyos, míralos, cambia algo, guarda con otro nombre y abre el resultado en el programa que tenías.
 
 ## Tus archivos
 
