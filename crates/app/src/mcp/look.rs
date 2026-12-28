@@ -100,6 +100,9 @@ impl Doc {
     pub fn open(p: &Path) -> Result<Doc, String> {
         let e = |e: ooxml::Error| e.to_string();
         let done = |what, warnings| Ok(Doc { what, warnings, fonts: Fonts::default() });
+        if p.extension().is_some_and(|e| ["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff", "svg"].iter().any(|x| e.eq_ignore_ascii_case(x))) {
+            return Err("This is a picture, not a document: view shows it.".into());
+        }
         if crate::ui::class(p) == crate::ui::Class::Csv {
             let l = spreadsheet::csv::open(p).map_err(e)?;
             let w = l.warnings.clone();
@@ -221,7 +224,11 @@ impl Doc {
             v.push(x);
         }
         let merged: Vec<Json> = h.merged.iter().filter(|m| m.f0 <= r.f1 && m.f1 >= r.f0 && m.c0 <= r.c1 && m.c1 >= r.c0).take(MOST).map(|m| m.a1().into()).collect();
-        Ok(brief(object! {"sheet": h.name.as_str(), "range": r.a1(), "in_use": all.a1(), "cells": v, "merged": merged, "next_range": next, "not_read_whole": h.truncated}))
+        // Those of what has been read: the others come with their cells.
+        let end = next.as_ref().map_or(r.f1, |_| row);
+        let seen = h.comments.iter().filter(|x| (r.f0..=end).contains(&x.0 .0) && (r.c0..=r.c1).contains(&x.0 .1));
+        let comments: Vec<Json> = seen.take(MOST).map(|((f, c), t)| object! {"cell": Range::single(*f, *c).a1(), "text": cut(t, 2000)}).collect();
+        Ok(brief(object! {"sheet": h.name.as_str(), "range": r.a1(), "in_use": all.a1(), "cells": v, "merged": merged, "comments": comments, "next_range": next, "not_read_whole": h.truncated}))
     }
 
     pub fn slides(&mut self, args: &Json) -> Result<Json, String> {
@@ -351,7 +358,7 @@ fn one_cell(l: &Workbook, h: &Sheet, (f, c): (u32, &spreadsheet::Cell), formula:
         "value": value,
         "text": Some(cut(shown.trim(), LONG)).filter(|s| !same && !s.is_empty()),
         "formula": formula.map(|x| format!("={}", cut(&x, LONG))),
-        "format": Some(format.code()).filter(|x| c.kind == Kind::Num && !format.is_general() && !x.is_empty()),
+        "format": Some(format.local_code()).filter(|x| c.kind == Kind::Num && !format.is_general() && !x.is_empty()),
     };
     // A value that is false is still a value.
     match v {
@@ -508,10 +515,16 @@ fn inspect_text(d: &Document, f: &mut Fonts) -> Json {
 
 fn slide(e: &mut presentation::edit::Editor, i: usize, f: &mut Fonts) -> Json {
     let lines = |e: &mut presentation::edit::Editor, body: u32| -> Vec<String> { e.lines_of(i, body).unwrap_or_default().iter().map(|l| cut(&clean(l), LONG)).collect() };
-    let mut v = vec![];
+    let (main, mut v) = (e.main_shape(i), vec![]);
     for s in e.draw(i, f).map_or(vec![], |x| x.1).into_iter().take(500) {
         let label = e.shape_label(i, s.id);
-        let text = s.text.as_ref().map_or(vec![], |t| lines(e, t.body));
+        let mut text = s.text.as_ref().map_or(vec![], |t| lines(e, t.body));
+        if let (Some(t), true) = (&s.text, main == Some(s.id)) {
+            // As they are written: two spaces are a level.
+            for (l, n) in text.iter_mut().zip(e.levels_of(i, t.body)) {
+                l.insert_str(0, &"  ".repeat(n.into()));
+            }
+        }
         let mut rows: Vec<Vec<Json>> = vec![];
         for c in &s.cells {
             rows.resize_with(rows.len().max(c.row + 1), Vec::new);
@@ -532,7 +545,8 @@ fn slide(e: &mut presentation::edit::Editor, i: usize, f: &mut Fonts) -> Json {
         }));
     }
     let title = e.title(i);
-    brief(object! {"slide": i + 1, "title": Some(title).filter(|t| !t.is_empty()), "hidden": e.hidden(i), "shapes": v, "notes": Some(cut(&e.notes(i), LONG)).filter(|n| !n.trim().is_empty())})
+    let comments: Vec<Json> = e.comments(i).iter().take(MOST).map(|c| object! {"author": cut(&c.author, SHORT), "text": cut(&c.text, 2000)}).collect();
+    brief(object! {"slide": i + 1, "title": Some(title).filter(|t| !t.is_empty()), "hidden": e.hidden(i), "shapes": v, "notes": Some(cut(&e.notes(i), LONG)).filter(|n| !n.trim().is_empty()), "comments": comments})
 }
 
 /// A match with some letters on each side.

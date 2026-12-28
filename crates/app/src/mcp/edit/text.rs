@@ -44,7 +44,7 @@ fn put_markdown(e: &mut Editor, at: TextPos, text: &str) -> R<Selection> {
     let (b, _) = plain::to_docx(text.as_bytes(), Format::Markdown)?;
     let q = ooxml::Package::from_bytes(b).map_err(|e| e.to_string())?;
     let new = compare::run(e.snapshot(), q, Task::Insert)?;
-    e.insert_document(point(at), new)
+    e.insert_document_in_list(point(at), new)
 }
 /// From a paragraph to another one.
 fn stretch(e: &Editor, a: &Json) -> R<Selection> {
@@ -102,6 +102,12 @@ pub fn begin(e: &mut Editor, tracked: bool, author: &str) -> bool {
     e.doc.track_changes = tracked || e.tracking_is_fixed();
     e.unrecorded = false;
     was
+}
+
+/// The paragraph `id`, which has to be in a cell.
+fn in_table(e: &Editor, a: &Json) -> R<u32> {
+    let p = paragraph(e, a, "id")?;
+    if e.in_table(p) { Ok(p) } else { Err("That paragraph is not in a table. Give the id of one of the cells of the table, as read_text gives it.".into()) }
 }
 
 pub fn one(o: &mut Open, name: &str, a: &Json) -> R<Json> {
@@ -189,7 +195,10 @@ pub fn one(o: &mut Open, name: &str, a: &Json) -> R<Json> {
             let s = stretch(e, a)?;
             let mut v = vec![];
             if let Some(n) = a.get("style").str() {
-                let id = e.style_called(n).ok_or_else(|| format!("There is no style \"{}\". inspect says those in use.", short(n)))?;
+                let id = e.style_called(n).ok_or_else(|| {
+                    let all: Vec<String> = e.list_styles().into_iter().filter(|s| !s.character).take(40).map(|s| s.id.trim_start_matches('+').to_string()).collect();
+                    format!("There is no style \"{}\". There are: {}.", short(n), all.join(", "))
+                })?;
                 v.push(ParaFormat::Style(id));
             }
             v.extend(a.get("align").str().map(|x| {
@@ -210,6 +219,14 @@ pub fn one(o: &mut Open, name: &str, a: &Json) -> R<Json> {
                 return Err("Say what to change: style, align, list, line_spacing, space_before, space_after, page_break_before or keep_with_next.".into());
             }
             v.iter().try_for_each(|f| e.paragraphs_with(s, f).map(drop))?;
+            if a.get("list").str().is_some_and(|l| l != "none") {
+                // Beside a list of the same kind they are more items of it.
+                let mut all = vec![s.0.p];
+                while let Some(n) = all.last().filter(|p| **p != s.1.p).and_then(|p| e.neighbor(*p, 1)) {
+                    all.push(n);
+                }
+                e.join_beside(s, &all)?;
+            }
         }
         "insert_table" => {
             let rows = grid(a, "rows");
@@ -235,16 +252,16 @@ pub fn one(o: &mut Open, name: &str, a: &Json) -> R<Json> {
             }
         }
         "insert_rows" | "insert_columns" => {
-            let p = paragraph(e, a, "id")?;
+            let p = in_table(e, a)?;
             let after = a.get("where").str() != Some("before");
             e.insert_many(TextPos { p, i: 0 }, name == "insert_columns", after, a.get("count").int().unwrap_or(1) as usize)?;
         }
         "delete_row" | "delete_column" => {
-            let p = paragraph(e, a, "id")?;
+            let p = in_table(e, a)?;
             e.table(TextPos { p, i: 0 }, name == "delete_column", true)?;
         }
         "delete_table" => {
-            let p = paragraph(e, a, "id")?;
+            let p = in_table(e, a)?;
             e.remove_table(TextPos { p, i: 0 })?;
         }
         "insert_chart" => {

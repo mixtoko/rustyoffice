@@ -306,11 +306,20 @@ fn kept(before: &[u8], after: &[u8], password: Option<&str>, signed: bool) -> Re
         Obj::Dict(d) => Obj::Dict(Dict(d.0.iter().filter(|(k, _)| !CHANGE.contains(&&k[..]) && !(signed && TAGS.contains(&&k[..]))).cloned().collect())),
         o => o.clone(),
     };
+    // `160.` is written again as `160`: the same number.
+    fn plain(o: &Obj) -> Obj {
+        match o {
+            Obj::Real(v) if v.fract() == 0. && v.abs() < 1e15 => Obj::Int(*v as i64),
+            Obj::Array(a) => Obj::Array(a.iter().map(plain).collect()),
+            Obj::Dict(d) => Obj::Dict(Dict(d.0.iter().map(|(k, v)| (k.clone(), plain(v))).collect())),
+            o => o.clone(),
+        }
+    }
     for n in old.entries().keys() {
         let (a, b) = (old.get(*n), new.get(*n));
         let same = match (a.as_deref(), b.as_deref()) {
-            (Some(Obj::Array(a)), Some(Obj::Array(b))) if signed => b.starts_with(a),
-            (Some(a), Some(b)) => a == b || rest(a) == rest(b),
+            (Some(Obj::Array(a)), Some(Obj::Array(b))) if signed => b.starts_with(a) || b.len() >= a.len() && a.iter().zip(b).all(|(a, b)| plain(a) == plain(b)),
+            (Some(a), Some(b)) => a == b || plain(&rest(a)) == plain(&rest(b)),
             // What could not be read before is nothing to keep.
             (a, _) => a.is_none(),
         };

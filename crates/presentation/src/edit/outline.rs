@@ -195,6 +195,15 @@ impl Editor {
             body: b.and_then(|b| r.find(b)).map(paragraphs),
         }
     }
+    /// The shape whose text is the main one of a slide, which is the body of `outline`.
+    pub fn main_shape(&mut self, i: usize) -> Option<u32> {
+        shapes(&self.xml(i).ok()?.0.root).1
+    }
+    /// The level of each of the paragraphs of a text, as `lines_of` gives them.
+    pub fn levels_of(&mut self, i: usize, body: u32) -> Vec<u8> {
+        let Ok(x) = self.xml(i) else { return vec![] };
+        x.0.root.find(body).map_or(vec![], |b| b.elems().filter(|e| e.is("p")).map(level).collect())
+    }
     /// Writes a slide's outline; `typing` joins the change with the previous typing in this slide.
     /// A part the slide has no placeholder for is left out.
     pub fn set_outline(&mut self, i: usize, o: &OutlineSlide, typing: bool) -> R<()> {
