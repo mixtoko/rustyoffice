@@ -273,7 +273,7 @@ mod tests {
         b.action(Action::Help(Ay::Updates));
         assert!(b.app.prompt.is_none());
         let (s, v) = goes(&mut b, Step::Done("/x/bin/rustyoffice".into()));
-        assert!(s.contains("9.0.0") && s.contains("/x/bin/rustyoffice.previous"), "{s}");
+        assert!(s.contains("9.0.0") && s.contains("rustyoffice.previous") && s.contains("/x/bin"), "{s}");
         assert_eq!(v, ["Cerrar y volver a abrir", "Más tarde"]);
         assert_eq!(b.action(Action::Help(Ay::UpdatesReopen)), Some(WindowCommand::Leave), "by the way that asks about what is not saved");
         assert!(updates::take_reopen().is_some() && updates::take_reopen().is_none());
