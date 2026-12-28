@@ -174,7 +174,17 @@ fn shows_at_random() {
     let seeds = std::env::var("SHOW_SEEDS").ok().and_then(|s| s.split_once("..").map(|(a, b)| a.parse().unwrap()..b.parse().unwrap())).unwrap_or(0..24u64);
     let mut bad = vec![];
     for seed in seeds {
-        let r = std::panic::catch_unwind(|| one(seed));
+        // Its slides may say the time: what was drawn before the minute changed is not what there is
+        // after it. Only then is it tried again.
+        let minute = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() / 60;
+        let mut r;
+        loop {
+            let began = minute();
+            r = std::panic::catch_unwind(|| one(seed));
+            if matches!(r, Ok(Ok(()))) || began == minute() {
+                break;
+            }
+        }
         match r {
             Ok(Ok(())) => {}
             Ok(Err(s)) => bad.push(format!("{seed}: {s}")),
