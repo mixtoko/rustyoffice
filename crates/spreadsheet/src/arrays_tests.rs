@@ -755,3 +755,24 @@ fn a_whole_column_of_one_row_with_an_error_is_saved() {
         }
     });
 }
+
+/// It makes something else of the error, and reads an array that is tried again when the file is opened.
+#[test]
+fn an_array_that_hides_the_error_of_an_unknown_function() {
+    en(|| {
+        for (f, seen) in [("=IFERROR(A1:A3*nobody(1),0)", "0/0/0"), ("=IFERROR(A1:A3*nobody(1),\"none\")", "none/none/none"), ("=ISERROR(A1:A3*nobody(1))", "TRUE/TRUE/TRUE"), ("=IFERROR(B1:B3,A1:A3*nobody(1))", "1/2/#NAME?")] {
+            let mut t = T::new(&[("A1", "=TRANSPOSE(nothere)"), ("B1", "1"), ("B2", "2"), ("B3", "=1/0"), ("C1", f)]);
+            assert_eq!(t.see("C1:C3"), seen, "{f}");
+            let r = t.saved();
+            assert_eq!((r.see("C1:C3"), r.array("C1").unwrap().0), (seen.into(), "C1:C3".into()), "{f}");
+        }
+        // What a file has of a function that is not known here is not changed for what is computed.
+        let mut t = T::new(&[("A1", "=TRANSPOSE(nothere)"), ("C1", "=IFERROR(A1:A3*nobody(1),0)")]);
+        let x = t.xml("xl/worksheets/sheet1.xml").replace("<v>0</v>", "<v>6</v>");
+        let mut q = Package::from_bytes(t.e.bytes(&t.l).unwrap()).unwrap();
+        q.set("xl/worksheets/sheet1.xml", x.into_bytes());
+        let mut r = open(q.write().unwrap());
+        assert_eq!(r.see("C1:C3"), "6/6/6");
+        assert_eq!(r.saved().see("C1:C3"), "6/6/6");
+    });
+}

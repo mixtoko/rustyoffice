@@ -1493,7 +1493,14 @@ impl Workbook {
         crate::slicers::resolve(q, &part, &mut l, &parts);
         let mut sin: Vec<_> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.no_value.iter().map(move |p| (i, p.0, p.1))).collect();
         if !retry.is_empty() {
-            sin.extend(recalc::Graph::new(&l).affected(&l, &retry));
+            // An array with a function that is not known here cannot be computed better than what the file says,
+            // but for an error, which may stand for another.
+            let stays = |&(i, f, c): &(usize, u32, u32)| {
+                let h = &l.sheets[i];
+                let wide = h.arrays.covering(f, c).is_some_and(|a| a.is_dynamic() && !a.range.is_single());
+                wide && !h.no_value.contains(&(f, c)) && h.cell(f, c).is_some_and(|x| x.kind != Kind::Error) && h.formula(f, c).is_some_and(|t| crate::functions::unknown_function(&t, &|n| l.defined(n)).is_some())
+            };
+            sin.extend(recalc::Graph::new(&l).affected(&l, &retry).into_iter().filter(|p| !stays(p)));
             sin.extend(retry);
         }
         if !sin.is_empty() {
