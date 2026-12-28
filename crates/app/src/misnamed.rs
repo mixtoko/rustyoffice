@@ -142,13 +142,14 @@ fn of_odf(k: odf::Kind) -> &'static str {
         odf::Kind::Drawing => "odg",
     }
 }
-/// The same with the list of all its parts.
-fn of_whole_zip(p: &Path) -> Option<&'static str> {
+/// The same with the list of all its parts. If it has the main ones of several programs, it is what its name says.
+fn of_whole_zip(p: &Path, own: u8) -> Option<&'static str> {
     let mut q = ooxml::Package::open(p).ok()?;
-    for (part, e) in [("word/document.xml", "docx"), ("xl/workbook.xml", "xlsx"), ("xl/workbook.bin", "xlsb"), ("ppt/presentation.xml", "pptx")] {
-        if q.exists(part) {
-            return Some(e);
-        }
+    let all = [("word/document.xml", "docx"), ("xl/workbook.xml", "xlsx"), ("xl/workbook.bin", "xlsb"), ("ppt/presentation.xml", "pptx")];
+    let mut there = all.iter().filter(|x| q.exists(x.0)).map(|x| x.1).collect::<Vec<_>>();
+    there.sort_by_key(|e| family(e) != own);
+    if let Some(e) = there.first() {
+        return Some(e);
     }
     let m = q.head("mimetype", 100).ok()?;
     let m = String::from_utf8_lossy(&m);
@@ -195,8 +196,9 @@ fn what(p: &Path, b: &[u8]) -> Option<&'static str> {
     };
     let zip = || match of_zip(b) {
         Some(e) if own != 0 && family(e) == own => None,
-        Some(e) => Some(e),
-        None => of_whole_zip(p).filter(|e| own == 0 || family(e) != own),
+        Some(e) if own == 0 => Some(e),
+        // One part of another program is not enough: some leave theirs in what they write.
+        e => of_whole_zip(p, own).or(e).filter(|e| own == 0 || family(e) != own),
     };
     let modern = |t: &'static str| match is {
         Is::Zip => zip(),
@@ -375,6 +377,11 @@ mod tests {
         let inside = zip(&[("word/embeddings/a.xlsx", &zip(&[("xl/workbook.xml", &b"<a/>"[..])])[..]), ("word/document.xml", b"<a/>")]);
         assert_eq!((seen(&d, "b.docx", &inside), seen(&d, "b.xlsx", &inside)), (None, Some("docx")));
         assert_eq!(seen(&d, "c.docx", &zip(&[("photo.txt", &b"x"[..])])), None);
+        // Something of another program before its own parts, and even its main one.
+        let mixed = zip(&[("word/footnotes.xml", &b"<a/>"[..]), ("xl/workbook.xml", b"<a/>")]);
+        assert_eq!((seen(&d, "d.xlsx", &mixed), seen(&d, "d.pptx", &mixed)), (None, Some("xlsx")));
+        let both = zip(&[("word/document.xml", &b"<a/>"[..]), ("xl/workbook.xml", b"<a/>")]);
+        assert_eq!((seen(&d, "e.xlsx", &both), seen(&d, "e.docx", &both)), (None, None));
     }
     /// Whatever there is, it is known at once.
     #[test]

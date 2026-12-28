@@ -153,6 +153,7 @@ impl Typist {
         d.save(&path);
         d.paint(&mut self.px);
         let before = d.said();
+        let chosen = Some(d.reading()).filter(|x| *x != read);
         self.breaks = ext == "odt" && d.breaks();
         self.fonts = std::mem::take(&mut d.app.fonts);
         drop(d);
@@ -160,7 +161,9 @@ impl Typist {
         let mut d = self.open(&path);
         d.paint(&mut self.px);
         let after = d.said();
-        if matches!(ext, "csv" | "tsv") {
+        if matches!(ext, "csv" | "tsv") && chosen.is_some_and(|x| x != d.reading()) {
+            // The file does not say how somebody chose to read it: opened again, it is guessed.
+        } else if matches!(ext, "csv" | "tsv") {
             // A CSV does not say what is a number: `2.5` typed as text is read as one, and shown
             // with the comma of the language. And one with many digits is written whole, though
             // the cell shows it rounded.
@@ -207,7 +210,8 @@ impl Typist {
             let cells = matches!(kind, "xlsx" | "csv" | "tsv");
             let formula = |v: Vec<String>| if cells { v.iter().map(|s| s.split('\t').map(one).collect::<Vec<_>>().join("\t")).collect() } else { v };
             // What follows a lost reference with nothing between them was never a formula: it may be read as one.
-            let never = |s: &str| s.starts_with('=') && s.contains("REF!'");
+            // Nor a word stuck to a column in brackets: the names around it may come back in English.
+            let never = |s: &str| s.starts_with('=') && (s.contains("REF!'") || s.split(']').skip(1).any(|x| x.starts_with(char::is_alphabetic)));
             let after: Vec<String> = after.iter().enumerate().map(|(i, r)| {
                 let was: Vec<&str> = before.get(i).map_or(vec![], |b| b.split('\t').collect());
                 r.split('\t').enumerate().map(|(k, c)| was.get(k).filter(|w| cells && never(w)).copied().unwrap_or(c)).collect::<Vec<_>>().join("\t")
