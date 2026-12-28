@@ -19,6 +19,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter, RustyImpress and RustyDraw: *Linked Charts* is in the ribbon tab of a chart. In a narrow window it was only in a menu inside another.
 - RustyWriter: a drop cap in a heading numbered by its style no longer takes a number for itself, which moved those of all the headings after it.
 - RustyWriter: the pictures behind paragraphs, tables and cells of an ODT are no longer lost when it is saved. They are still not shown.
+- RustyDraw: opening a PDF shows the box of a field that is still to be signed or filled in, when the field says its border or its background.
 - RustyWriter: a search with the cursor in a header or a footer begins there, and not in the text of the page.
 
 ## [0.14.0-beta] - 2026-12-28
