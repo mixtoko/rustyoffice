@@ -787,3 +787,30 @@ fn what_looks_at_an_array_after_removing_a_row() {
         }
     }
 }
+/// Whole columns and whole rows with a space between them, in any order, computed by it.
+#[test]
+#[ignore]
+fn whole_columns_and_whole_rows_cross() {
+    let lo = Lo::new("cross");
+    let all = ["=SUMA(B:B 3:3)", "=SUMA(3:3 B:B)", "=SUMA(A:B 2:4)", "=SUMA(A1:B4 $3:3)", "=SUMA(1:1 2:2)"];
+    let b = edited(|e, l| e.write(l, 0, all.iter().enumerate().map(|(k, t)| (9 + k as u32, 4, t.to_string())).collect()).unwrap());
+    let ours = book(&b);
+    let seen = |l: &Workbook| (0..all.len()).map(|k| l.visible(&l.sheets[0], 9 + k as u32, 4).to_string()).collect::<Vec<_>>();
+    assert_eq!(seen(&ours), ["20", "20", "60", "20", "#¡NULO!"]);
+    let ods = odf::sheets::from_xlsx(&b).unwrap().bytes;
+    assert_eq!(seen(&book(&odf::sheets::to_xlsx(&ods).unwrap().bytes)), seen(&ours));
+    // Without their results, for it to work them out.
+    let mut p = ooxml::Package::from_bytes(b).unwrap();
+    let part = "xl/worksheets/sheet1.xml";
+    let mut x = String::from_utf8(p.part(part).unwrap().to_vec()).unwrap();
+    while let Some(i) = x.find("</f><v>") {
+        let end = i + x[i..].find("</v>").unwrap() + 4;
+        x.replace_range(i + 4..end, "");
+    }
+    p.set(part, x.into_bytes());
+    let csv = String::from_utf8(lo.convert(&p.write().unwrap(), "xlsx", "csv")).unwrap();
+    let theirs: Vec<&str> = csv.lines().skip(9).filter_map(|x| x.split(',').nth(4)).collect();
+    println!("{theirs:?}");
+    assert_eq!(theirs[..4], ["20", "20", "60", "20"]);
+    assert!(theirs[4].starts_with(['#', 'E']), "{theirs:?}");
+}

@@ -195,7 +195,12 @@ impl<'a> Parser<'a> {
     fn reference(&mut self) -> Option<Expr> {
         let is_ref = |e: &Expr| matches!(e, Expr::R(_) | Expr::Name(_)) || da_ref(e);
         let mut a = self.corner()?;
-        while is_ref(&a) && matches!(self.v.get(self.i), Some(Token::Ident(_))) {
+        // Whole rows begin with a number: `A:A 3:3`.
+        while is_ref(&a) && match self.v.get(self.i) {
+            Some(Token::Ident(_)) => true,
+            Some(Token::Num(_)) => read_ref(&self.v, self.i).is_some(),
+            _ => false,
+        } {
             a = Expr::F(" ".into(), vec![a, self.corner().filter(is_ref)?]);
             self.chained()?;
         }

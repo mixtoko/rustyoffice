@@ -924,3 +924,60 @@ fn what_looks_at_an_array_is_saved_after_moving_it() {
         }
     });
 }
+/// A function that does not exist, given a range: the result is the same in a workbook with names and without them.
+#[test]
+fn a_range_in_a_function_that_does_not_exist() {
+    en(|| {
+        for (f, want) in [
+            ("=OFFSET(A1,0,0,3,1)/0+SUMM(A1:A3)", "#VALUE!/#VALUE!/#VALUE!/"),
+            ("=OFFSET(B1,0,0,3,1)*SUMM(A1:A3)", "#NAME?/#NAME?/#NAME?/"),
+            ("=IFERROR(SUMM(A1:A2),7)+OFFSET(B1,0,0,3,1)", "#VALUE!/9/14/"),
+            ("=IFERROR(SUMM(A1:A2),7)", "7///"),
+            ("=COUNT(OFFSET(B1,0,0,3,1)*SUMM(A1:A3))", "0///"),
+            ("=SUMM(A1:A3)", "#NAME?///"),
+            ("=SUM(B2:B3)+SUMM(A1:A3)", "#NAME?///"),
+        ] {
+            for named in [false, true] {
+                let mut t = T::new(&[("A1", "zone"), ("B1", "n"), ("A2", "South"), ("B2", "2"), ("A3", "East"), ("B3", "7")]);
+                if named {
+                    t.e.define_name(&mut t.l, None, "other", None, "Sheet1!$B$2").unwrap();
+                }
+                t.put("A15", f);
+                assert_eq!(t.see("A15:A18"), want, "{f} {named}");
+                assert_eq!(t.saved().see("A15:A18"), want, "{f} {named}, saved");
+                t.e.recalculate_all(&mut t.l).unwrap();
+                assert_eq!(t.see("A15:A18"), want, "{f} {named}, computed again");
+            }
+        }
+    });
+}
+/// One that reads what it fills and calls a function that does not exist shows a 0, before saving it and after.
+#[test]
+fn a_circular_one_with_a_function_that_does_not_exist() {
+    en(|| {
+        for f in ["=SORT(TRANSPOSE(A1:C1)*my.udf(A1))", "=TRANSPOSE(A1:C1)*my.udf(A1:A3)", "=A2:A4+my.udf(A1)", "=my.udf(A1:A3)", "=A1+my.udf(1)"] {
+            for named in [false, true] {
+                let mut t = T::new(&[("B1", "4"), ("C1", "5")]);
+                if named {
+                    t.e.define_name(&mut t.l, None, "other", None, "Sheet1!$B$2").unwrap();
+                }
+                t.put("A1", f);
+                let was = t.see("A1:C4");
+                assert_eq!((was.as_str(), t.saved().see("A1:C4")), ("0|4|5/||/||/||", was.clone()), "{f} {named}");
+            }
+        }
+    });
+}
+/// What a whole column and whole rows share, in any order.
+#[test]
+fn whole_columns_and_whole_rows_cross() {
+    en(|| {
+        for (f, before, after) in [("=SUM(A:A 3:3)", "4", "5"), ("=SUM(3:3 A:A)", "4", "5"), ("=SUM(A:B 2:3)", "30", "31"), ("=SUM(A2:C3 $3:3)", "20", "21"), ("=SUM(1:1 2:2)", "#NULL!", "#NULL!"), ("=A:A 3:3", "4", "5")] {
+            let mut t = T::new(&[("A1", "1"), ("A2", "2"), ("A3", "4"), ("B2", "8"), ("B3", "16"), ("E9", f)]);
+            assert_eq!((t.see("E9").as_str(), t.shown("E9").as_str()), (before, f));
+            t.put("A3", "5");
+            let k = t.saved();
+            assert_eq!((t.see("E9").as_str(), k.see("E9").as_str(), k.shown("E9").as_str()), (after, after, f));
+        }
+    });
+}
