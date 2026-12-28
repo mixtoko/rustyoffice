@@ -461,4 +461,15 @@ fn the_rows_of_the_titles_from_the_ribbon() {
         b.app.make(part(Part::HeaderRows));
         assert_eq!(xml(&mut b).contains("tblHeader"), on);
     }
+    // Marked alone, one further down would not repeat: it is said, and nothing changes.
+    let text = |b: &mut Bench, t: &str| vw(b).pages[0].texts.iter().find(|x| &*x.shape.text == t).unwrap().source.p;
+    let table = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>uno</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>dos</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>";
+    let mut b = opened(table);
+    for (at, many) in [("dos", 0), ("uno", 1), ("dos", 2)] {
+        let p = text(&mut b, at);
+        vw(&mut b).cursor_at(document::edit::TextPos { p, i: 0 });
+        b.app.make(part(Part::HeaderRows));
+        assert_eq!(xml(&mut b).matches("<w:tblHeader").count(), many, "{at}");
+        assert_eq!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains("primera fila")), many == 0, "{at}");
+    }
 }
