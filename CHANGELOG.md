@@ -62,6 +62,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: in ODS, a function that does not exist keeps the letters it was typed with, instead of coming back in upper case.
 - RustyCalc: a formula that fills several cells and calls a function that does not exist can be saved, and without room for them it still says so when it is opened again.
 - RustyCalc: two references with nothing between them (`=1:1A1`) are not taken when typed, as in Excel and LibreOffice. A file that has them opens and is saved as before.
+- The server for AI agents answers a message that is too long with the `id` of its request, so that who sent it knows which one failed.
 - **RustyWriter: dragging the line between two table columns that are both very narrow no longer closes the program.** They keep the width they have.
 - RustyWriter: an arrow key does not close the program if the text has changed and its cursor was left inside an accented letter.
 - **RustyWriter: the numbers of a list no longer jump because the header has items of the same list**, after a section break and when saving as ODT: the header counts by itself.

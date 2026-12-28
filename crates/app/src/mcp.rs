@@ -12,12 +12,14 @@ mod folders;
 mod job;
 mod json;
 mod look;
+mod outline;
 mod tools;
 mod worker;
 
 use folders::{Folders, No};
 use job::{Fail, Private, Said, Stop};
 use json::{object, Json};
+use outline::Outline;
 pub(crate) use look::{range, sheet};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -169,6 +171,16 @@ impl Server {
         // Those of before write a null where there is no name.
         Step::Answer(error(self.agreed().map(|_| &Json::Null), code, message, Json::Null))
     }
+    /// What to do with one that was too long. Its name is given, if it is known, for whoever waits for it.
+    fn too_long(&self, m: &Outline) -> Step {
+        const WHY: &str = "The message is too long.";
+        let m = m.read().unwrap_or(Json::Null);
+        let asks = m.get("method").str().is_some() && m.get("jsonrpc").str() == Some("2.0");
+        if asks && is_name(m.get("id")) {
+            return Step::Answer(error(Some(m.get("id")), NOT_REQUEST, WHY, Json::Null));
+        }
+        self.unreadable(NOT_REQUEST, WHY)
+    }
     /// What to do with a line.
     pub fn read(&self, line: &[u8]) -> Step {
         let Ok(s) = std::str::from_utf8(line) else { return self.unreadable(NOT_JSON, "The message is not UTF-8.") };
@@ -180,11 +192,7 @@ impl Server {
             Err(e) => return self.unreadable(NOT_JSON, &format!("The message is not JSON: {e}.")),
         };
         let id = m.get("id");
-        let named = match id {
-            Json::Int(_) => true,
-            Json::Str(s) => s.len() <= 256,
-            _ => false,
-        };
+        let named = is_name(id);
         let Some(method) = m.get("method").str() else {
             // An answer to something that was never asked, or nothing known.
             let answer = named && (!m.get("result").is_null() || !m.get("error").is_null());
@@ -620,10 +628,18 @@ fn date(t: SystemTime) -> String {
     format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", s / 3600 % 24, s / 60 % 60, s % 60)
 }
 
-/// The next line, without its end. `Err`: it was too long, and has been skipped.
-fn line(r: &mut impl BufRead, b: &mut Vec<u8>) -> std::io::Result<Option<Result<(), ()>>> {
+/// Whether it can be the `id` of a request.
+fn is_name(id: &Json) -> bool {
+    match id {
+        Json::Int(_) => true,
+        Json::Str(s) => s.len() <= 256,
+        _ => false,
+    }
+}
+/// The next line, without its end. `Err`: it was too long, and only its outline is left.
+fn line(r: &mut impl BufRead, b: &mut Vec<u8>) -> std::io::Result<Option<Result<(), Outline>>> {
     b.clear();
-    let mut long = false;
+    let mut long: Option<Outline> = None;
     loop {
         let some = match r.fill_buf() {
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
@@ -634,13 +650,16 @@ fn line(r: &mut impl BufRead, b: &mut Vec<u8>) -> std::io::Result<Option<Result<
             return Ok(None);
         }
         let (n, end) = some.iter().position(|b| *b == b'\n').map_or((some.len(), false), |i| (i, true));
-        long |= b.len() + n > LONGEST;
-        if !long {
-            b.extend_from_slice(&some[..n]);
+        if long.is_none() && b.len() + n > LONGEST {
+            long.insert(Outline::default()).add(b);
+        }
+        match &mut long {
+            Some(o) => o.add(&some[..n]),
+            None => b.extend_from_slice(&some[..n]),
         }
         r.consume(n + end as usize);
         if end {
-            return Ok(Some(if long { Err(()) } else { Ok(()) }));
+            return Ok(Some(long.map_or(Ok(()), Err)));
         }
     }
 }
@@ -680,7 +699,7 @@ pub fn main(a: &[OsString]) -> ! {
     while let Ok(Some(l)) = line(&mut input, &mut b) {
         let step = match l {
             Ok(()) => s.read(&b),
-            Err(()) => s.unreadable(NOT_REQUEST, "The message is too long."),
+            Err(o) => s.too_long(&o),
         };
         // One long message is not kept for ever.
         b.shrink_to(1 << 16);
