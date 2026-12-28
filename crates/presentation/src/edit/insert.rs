@@ -88,7 +88,8 @@ impl Editor {
     /// Who wrote the document, once it is changed in its properties.
     pub fn set_author(&mut self, author: &str) {
         if self.q.author.as_deref() != Some(author) {
-            self.names_changed = true;
+            // The first time it is only told who it was.
+            self.names_changed |= self.q.author.is_some();
             self.q.author = Some(author.into());
             self.names_version += 1;
         }

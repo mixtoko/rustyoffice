@@ -57,7 +57,7 @@ impl Editor {
             }
         }
         for (p, number) in parts {
-            let Some(b) = self.q.part(&p).ok().filter(|b| std::str::from_utf8(b).is_ok_and(|x| ["slidecount", "slidename", "\"author\"", "\"file"].iter().any(|k| x.contains(k)))) else { continue };
+            let Some(b) = self.q.part(&p).ok().filter(|b| std::str::from_utf8(b).is_ok_and(|x| x.contains("fld ") && ["slidecount", "slidename", "\"author\"", "\"file"].iter().any(|k| x.contains(k)))) else { continue };
             let Some(mut x) = Tree::read(&b).ok() else { continue };
             if !put_said(&mut x, &now, number) {
                 continue;
