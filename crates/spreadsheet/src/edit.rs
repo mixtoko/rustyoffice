@@ -2601,10 +2601,13 @@ fn distinct(a: &Workbook, b: &Workbook) -> Option<String> {
         // An array with an error may take other cells when it is read, if what it lacks is not known
         // there. Its formula is what matters: those cells do not stop the workbook from being saved.
         let astray = arrays_astray(x, y);
-        let filled = |f: u32, c: &Cell| !c.formula && matches!(c.kind, Kind::Error | Kind::Blank) && [x, y].iter().any(|h| h.arrays.covering(f, c.col as u32).is_some_and(|a| astray.contains(&a.anchor())));
-        let useful = |(f, c): &(u32, &Cell)| (c.kind != Kind::Blank || c.style != 0 || c.formula) && !unknown(*f, c) && !(!astray.is_empty() && filled(*f, c));
-        let mut p = x.in_range(all).filter(useful);
-        let mut q = y.in_range(all).filter(useful);
+        // Those are the ones it fills in the sheet where they are, whatever they say: something written
+        // where only the other sheet has the array is lost if it is not there.
+        let by = |h: &Sheet, f: u32, c: &Cell| h.arrays.covering(f, c.col as u32).is_some_and(|a| astray.contains(&a.anchor()));
+        let filled = |h: &Sheet, f: u32, c: &Cell| !c.formula && (by(h, f, c) || c.kind == Kind::Blank && (by(x, f, c) || by(y, f, c)));
+        let useful = |h: &Sheet, f: u32, c: &Cell| (c.kind != Kind::Blank || c.style != 0 || c.formula) && !unknown(f, c) && !(!astray.is_empty() && filled(h, f, c));
+        let mut p = x.in_range(all).filter(|(f, c)| useful(x, *f, c));
+        let mut q = y.in_range(all).filter(|(f, c)| useful(y, *f, c));
         loop {
             let (m, n) = (p.next(), q.next());
             let same = match (&m, &n) {

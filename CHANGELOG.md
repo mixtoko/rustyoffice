@@ -58,6 +58,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- **RustyCalc: a workbook can be saved with a formula that reads a whole column whose first cell is a text or an error (`=A:A*2` with a heading), after writing further down in the sheet.** The check before saving failed.
 - RustyWriter: in ODT and RTF, the letters of a drop cap followed by another drop cap no longer end up in the same paragraph as the ones after them.
 - RustyCalc: in ODS, a function that does not exist keeps the letters it was typed with, instead of coming back in upper case.
 - **RustyCalc: a workbook with a formula that fills several cells and calls a function that does not exist, such as a misspelt name, can be saved.** The check before saving failed and nothing was written until the formula was changed. Without room for its cells, it still says so when it is opened again.
