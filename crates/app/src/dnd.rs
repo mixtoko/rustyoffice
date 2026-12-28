@@ -232,7 +232,7 @@ mod tests {
         there.set_read_timeout(Some(std::time::Duration::from_secs(20))).unwrap();
         let (tx, rx) = std::sync::mpsc::channel::<()>();
         // SAFETY: the connection lives until the end of the test.
-        unsafe { listen(cx.backend().display_ptr().cast(), move |_, _| drop(tx.send(()))) };
+        unsafe { listen(cx.backend().display_ptr().cast(), move |_, _| _ = tx.send(())) };
         // It is waiting for the answer to what it asked.
         there.read_exact(&mut [0; 12]).unwrap();
         // SAFETY: as before.
