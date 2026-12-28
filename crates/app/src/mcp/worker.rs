@@ -62,7 +62,7 @@ pub fn main() -> ! {
     let here = std::env::current_dir().ok().filter(|d| ours(d));
     crate::settings::keep_in_memory();
     let mut line = String::new();
-    let good = std::io::stdin().lock().take(LONGEST).read_line(&mut line).is_ok();
+    let good = std::io::stdin().lock().take(LONGEST).read_line(&mut line).is_ok_and(|n| n > 0);
     let ask = Json::read(&line).unwrap_or(Json::Null);
     let dir = ask.get("folder").str().map(PathBuf::from);
     // Windows does not remove the folder in which a process is.
@@ -88,7 +88,12 @@ pub fn main() -> ! {
             std::process::exit(1);
         }
     });
-    let answer = std::thread::Builder::new().stack_size(STACK).spawn(move || match dir.filter(|_| good) {
+    // Whoever started this ended before asking: there is nothing to answer, and the copy goes away before this does.
+    if !good {
+        clean();
+        std::process::exit(1);
+    }
+    let answer = std::thread::Builder::new().stack_size(STACK).spawn(move || match dir {
         Some(d) => done(&ask, &d),
         None => Err("nothing was asked".into()),
     });

@@ -1253,10 +1253,11 @@ impl App {
 }
 
 /// The numbers before a place of a column or of a row, up to it: the blank cells between them and the
-/// place are skipped. After a subtotal only what it does not add yet, and right after one, the subtotals.
-fn numbers_before<'a>(to: u32, cell: impl Fn(u32) -> Option<&'a ::spreadsheet::Cell>, subtotal: impl Fn(u32) -> bool) -> Option<Vec<(u32, u32)>> {
+/// place are skipped, at once those after `used`, where the sheet has no more. After a subtotal only what it does
+/// not add yet, and right after one, the subtotals.
+fn numbers_before<'a>(to: u32, used: u32, cell: impl Fn(u32) -> Option<&'a ::spreadsheet::Cell>, subtotal: impl Fn(u32) -> bool) -> Option<Vec<(u32, u32)>> {
     let kind = |k: u32| cell(k).map_or(Kind::Blank, |x| x.kind);
-    let mut e = to;
+    let mut e = to.min(used);
     while e > 0 && kind(e - 1) == Kind::Blank {
         e -= 1;
     }
@@ -1281,21 +1282,38 @@ fn numbers_before<'a>(to: u32, cell: impl Fn(u32) -> Option<&'a ::spreadsheet::C
 }
 /// The numbers over a cell that its total takes.
 fn above(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Option<Vec<Range>> {
-    let v = numbers_before(f, |k| h.cell(k, c), |k| subtotal(h, k, c, false))?;
+    above_from(h, f, c, h.used.0)
+}
+/// The same, knowing that there is nothing from the row `used` to it.
+fn above_from(h: &::spreadsheet::Sheet, f: u32, c: u32, used: u32) -> Option<Vec<Range>> {
+    let v = numbers_before(f, used, |k| h.cell(k, c), |k| subtotal(h, k, c, false))?;
     Some(v.into_iter().map(|(a, b)| Range { f0: a, c0: c, f1: b, c1: c }).collect())
 }
 /// The numbers on the left of a cell that its total takes.
 fn beside(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Option<Vec<Range>> {
-    let v = numbers_before(c, |k| h.cell(f, k), |k| subtotal(h, f, k, true))?;
+    beside_from(h, f, c, h.used.1)
+}
+fn beside_from(h: &::spreadsheet::Sheet, f: u32, c: u32, used: u32) -> Option<Vec<Range>> {
+    let v = numbers_before(c, used, |k| h.cell(f, k), |k| subtotal(h, f, k, true))?;
     Some(v.into_iter().map(|(a, b)| Range { f0: f, c0: a, f1: f, c1: b }).collect())
 }
 /// The totals of a selection that is all blank: each row adds what it has on its left, or each column
 /// what it has over it, whichever goes along the selection; only the first of its columns or rows has them.
 fn totals_in_blanks(h: &::spreadsheet::Sheet, r: Range) -> Vec<(u32, u32, Vec<Range>)> {
-    let under = || (r.c0..=r.c1).filter_map(|c| Some((r.f0, c, above(h, r.f0, c)?))).collect::<Vec<_>>();
+    // Only the columns, or the rows, that have something before, and where it ends: the selection may be a whole
+    // row at the end of the sheet.
+    let ends = |before: Option<Range>, down: bool| {
+        let mut v = std::collections::BTreeMap::new();
+        for (f, x) in before.into_iter().flat_map(|b| h.in_range(b)).filter(|x| x.1.kind != Kind::Blank) {
+            let (k, at) = if down { (x.col as u32, f) } else { (f, x.col as u32) };
+            let end: &mut u32 = v.entry(k).or_default();
+            *end = (at + 1).max(*end);
+        }
+        v
+    };
+    let under = || ends(r.f0.checked_sub(1).map(|f1| Range { f0: 0, f1, ..r }), true).into_iter().filter_map(|(c, end)| Some((r.f0, c, above_from(h, r.f0, c, end)?))).collect::<Vec<_>>();
     let along = || {
-        let last = r.f1.min(h.used.0.saturating_sub(1));
-        let mut v: Vec<_> = (r.f0..=last).filter_map(|f| Some((f, r.c0, beside(h, f, r.c0)?))).collect();
+        let mut v: Vec<_> = ends(r.c0.checked_sub(1).map(|c1| Range { c0: 0, c1, ..r }), false).into_iter().filter_map(|(f, end)| Some((f, r.c0, beside_from(h, f, r.c0, end)?))).collect();
         // One that begins with blanks adds from the same column as the others.
         let first = v.iter().filter(|x| x.2.len() == 1).map(|x| x.2[0].c0).min().unwrap_or(0);
         for (f, _, z) in v.iter_mut().filter(|x| x.2.len() == 1) {

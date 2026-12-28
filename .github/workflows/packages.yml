@@ -446,7 +446,7 @@ jobs:
           - arch: arm64
             os: windows-11-arm
     # It takes about 10 minutes; a machine that stops answering must not hold the release.
-    timeout-minutes: 30
+    timeout-minutes: 20
     runs-on: ${{ matrix.os }}
     defaults:
       run:

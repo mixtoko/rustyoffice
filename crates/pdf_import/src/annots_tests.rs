@@ -23,6 +23,26 @@ fn form(dict: &str, c: &str) -> Vec<u8> {
     stream(&format!("/Type/XObject/Subtype/Form{dict}"), c.as_bytes())
 }
 
+/// The box of a field that nobody has filled in or signed is seen if the field says how it is, and no other.
+#[test]
+fn the_box_of_an_empty_field_is_seen() {
+    let boxes = |more: &str| {
+        let (x, w) = read(page("0 0 0 rg 0 0 1 1 re f", "", &[&format!("<</Subtype/Widget/F 4/Rect[100 100 300 160]{more}>>")], &[]));
+        assert!(w.is_empty() && !x.contains("<text:span"), "{more}: {w:?} {x}");
+        (x.contains("#ddeeff"), x.contains("svg:stroke-color=\"#ff0000\""))
+    };
+    let mk = "/MK<</BC[1 0 0]/BG[.8667 .9333 1]>>";
+    assert_eq!(boxes(&format!("/FT/Sig{mk}")), (true, true));
+    assert_eq!(boxes("/FT/Sig/MK<</BC[1 0 0]>>"), (false, true));
+    assert_eq!(boxes(&format!("/FT/Tx{mk}")), (true, true));
+    assert_eq!(boxes("/FT/Sig"), (false, false));
+    assert_eq!(boxes("/FT/Sig/MK<</BC[]>>"), (false, false));
+    // Signed without being seen, a button, and one that says that it draws nothing.
+    assert_eq!(boxes(&format!("/FT/Sig/V<</Type/Sig>>{mk}")), (false, false));
+    assert_eq!(boxes(&format!("/FT/Btn{mk}")), (false, false));
+    assert_eq!(boxes(&format!("/FT/Sig{mk}/AP<<>>")), (false, false));
+}
+
 #[test]
 fn a_filled_form_and_the_marks_on_it_are_seen() {
     let (x, w) = read(hostile::form());

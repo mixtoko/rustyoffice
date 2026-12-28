@@ -1461,6 +1461,7 @@ Ese campo no filtra la tabla dinámica	Quel campo non filtra la tabella pivot
 Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Gli oggetti collegati a un altro file restano come immagine: salvando si perde a quale file puntano.
 OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument non conserva l'indirizzo delle immagini che sono anche dentro il documento.
 Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Le immagini di sfondo di paragrafi, tabelle e riquadri non vengono mostrate e si perdono salvando.
+Las imágenes de fondo de párrafos y tablas no se ven, pero se conservan al guardar en ODT.	Le immagini di sfondo di paragrafi e tabelle non vengono mostrate, ma si conservano salvando in ODT.
 La imagen enlazada de un encabezado o pie de página se pierde al guardar.	L'immagine collegata di un'intestazione o di un piè di pagina si perde salvando.
 el campo de firma es de solo lectura	il campo firma è di sola lettura
 el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	il campo firma richiede di certificare il documento, cosa che RustyOffice non sa fare

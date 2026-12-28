@@ -1223,6 +1223,8 @@ pub struct Doc {
     pub comments: Vec<Comment>,
     /// Name (with extension) and contents.
     pub media: Vec<(String, Vec<u8>)>,
+    /// Those behind paragraphs, tables and cells (`behind`): what they are called there, and their index in `media`.
+    pub behind: Vec<(String, usize)>,
     pub title: Option<String>,
     pub author: Option<String>,
     /// The other properties, by their name in `docProps/core.xml` (`properties`).

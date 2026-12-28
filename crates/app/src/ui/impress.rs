@@ -244,6 +244,8 @@ impl SlidesView {
     }
 }
 
+/// The version of a `Sheet` that was not drawn again after a change: no slide has it.
+const LATE: u64 = u64::MAX;
 /// The slide being edited, drawn with its shapes recorded.
 pub(super) struct Sheet {
     i: usize,
@@ -586,6 +588,10 @@ impl SlidesView {
         for x in h.shapes.iter_mut().skip(k + 1) {
             x.commands = ((x.commands.0 as isize + d) as usize, (x.commands.1 as isize + d) as usize);
         }
+        // With other changes still to be drawn, that shape alone is not all there is to see.
+        if h.show == LATE {
+            return;
+        }
         h.show = show;
         let p = h.page.clone();
         if self.editor.as_ref().is_some_and(|e| e.flat().is_none()) {
@@ -877,6 +883,12 @@ impl App {
         let p = self.tabs.get_mut(self.current)?;
         let View::Slides(v) = &mut p.view else { return None };
         v.note_place(true);
+        // Two changes may come before the window is painted, as with two keys pressed fast.
+        if let (Some(e), Some(h)) = (&v.editor, &mut v.sheet) {
+            if h.show != e.version(h.i) {
+                h.show = LATE;
+            }
+        }
         let r = catch_unwind(AssertUnwindSafe(|| f(v, &mut self.fonts))).unwrap_or_else(|_| Err("no se ha podido hacer".into()));
         v.note_place(false);
         v.touched();

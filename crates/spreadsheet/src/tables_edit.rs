@@ -159,6 +159,9 @@ impl Editor {
     /// Puts `t` as the tables of sheet `i` and gives back the ones it had; the formulas that read
     /// whole columns follow.
     pub(crate) fn swap_tables(&mut self, l: &mut Workbook, i: usize, t: Vec<Table>) -> Vec<Table> {
+        if self.graph.is_none() && l.sheets[i].tables.iter().zip(&t).any(|(a, b)| a.range != b.range) {
+            self.graph = Some(self.take_graph(l));
+        }
         let old = std::mem::replace(&mut Arc::make_mut(&mut l.sheets[i]).tables, t);
         self.tables_dirty = true;
         let Some(g) = self.graph.as_mut() else { return old };
@@ -179,8 +182,16 @@ impl Editor {
         }
         v.light_sort();
         v.dedup();
-        v.into_iter().for_each(|p| g.change(l, p));
+        v.iter().for_each(|p| g.change(l, *p));
+        // They have other cells, though nothing is written in them: `=ROWS(Sales[amount])`.
+        self.resized.extend(v);
         old
+    }
+    /// The formulas that read tables with other cells now.
+    pub(crate) fn take_resized(&mut self, l: &Workbook) -> Vec<Pos> {
+        let mut v = std::mem::take(&mut self.resized);
+        v.retain(|p| l.sheets.get(p.0).and_then(|h| h.cell(p.1, p.2)).is_some_and(|c| c.formula));
+        v
     }
     /// Writes contents without the checks that protect the headers of tables.
     fn put(&mut self, l: &mut Workbook, i: usize, v: Vec<(u32, u32, Content)>) -> R<()> {
@@ -804,6 +815,19 @@ impl Editor {
             }
             Ok(())
         })
+    }
+    /// Computes them, if writing something has not done it.
+    pub(crate) fn recompute_resized(&mut self, l: &mut Workbook) {
+        let mut what = self.take_resized(l);
+        if what.is_empty() {
+            return;
+        }
+        let g = self.take_graph(l);
+        what.extend(g.affected(l, &what));
+        what.light_sort();
+        what.dedup();
+        self.graph = Some(g);
+        self.recompute(l, &what, &mut vec![]);
     }
 
     /// Turns the table into normal cells: its look stays as cell formats and its formulas get

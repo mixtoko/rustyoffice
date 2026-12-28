@@ -75,6 +75,38 @@ const CELLS: (u32, u32) = (60, 30);
 /// Cells of a book that is not gone on with.
 const HUGE: usize = 200_000;
 
+/// Functions, names and sheets that there are not, or that have been misspelt.
+const MISSING: &[&str] = &["PRICE(1)", "PRICE(A1:A3)", "PRICE()", "xSUM(1)", "my.udf(A1)", "NEW.FUNCTION(\"x\")", "SUMM(A1:A3)", "notthere", "Sheet9!A1", "Sheet9!A1:A3", "'No sheet'!B2", "SUM(PRICE(1))", "PRICE(NA())"];
+/// What fills several cells.
+const MANY: &[&str] = &["A1:A3", "B1:C3", "SEQUENCE(3)", "SEQUENCE(2;3)", "{1;2;3}", "UNIQUE(A1:A5)", "SORT(A1:A3)", "TRANSPOSE(A1:C1)", "OFFSET(A1;0;0;3;1)"];
+/// `N` is what fills cells, `M` what there is not.
+const ARRAYS: &[&str] = &[
+    "N*M", "M*N", "N&M", "N^M", "N+M/0", "N/(N-1)*M", "N/0+M", "SQRT(-N)*M", "IF(N>1;M;0)", "IF(N>1;M;1/0)", "IFERROR(N*M;0)", "N*NA()+M", "FILTER(N;M)", "SORT(N*M)", "UNIQUE(N)+M", "TRANSPOSE(M)", "LET(x;N;x*M)",
+    "LET(x;N;y*2)", "MAP(N;LAMBDA(x;x*M))", "BYROW(N;LAMBDA(r;M))", "VSTACK(N;M)", "HSTACK(N;\"x\";M)", "XLOOKUP(N;B1:B3;M)", "TODAY()+N*M", "@N*M", "SUM(N*M)", "N*VLOOKUP(\"zz\";A1:C3;2;0)+M", "N", "M",
+];
+/// A formula that fills several cells with something in it that does not exist: a book has to be saved with
+/// it too. `below` gives a number less than another.
+pub fn array_formula(below: &mut dyn FnMut(usize) -> usize, separator: char) -> String {
+    let whole = ARRAYS[below(ARRAYS.len())];
+    let (many, missing) = (MANY[below(MANY.len())], MISSING[below(MISSING.len())]);
+    let mut o = String::from("=");
+    for w in whole.split_inclusive(|c: char| !c.is_alphanumeric()) {
+        let (word, sign) = w.split_at(w.trim_end_matches(|c: char| !c.is_alphanumeric()).len());
+        o.push_str(match word {
+            "N" => many,
+            "M" => missing,
+            w => w,
+        });
+        o.push_str(sign);
+    }
+    // The rows of a constant have the same sign everywhere.
+    let mut inside = false;
+    o.chars().map(|c| {
+        inside = c == '{' || inside && c != '}';
+        if c == ';' && !inside { separator } else { c }
+    }).collect()
+}
+
 /// Keeps from one script to the next what is slow to load.
 #[derive(Default)]
 pub struct Typist {
@@ -177,7 +209,11 @@ impl Typist {
                 let (w, n, d) = (whole.trim().parse::<f64>().ok()?, n.parse::<u32>().ok()?, d.parse::<u32>().ok().filter(|d| *d > 0)?);
                 Some(w + n as f64 / d as f64 * if whole.trim_start().starts_with('-') { -1. } else { 1. })
             };
-            let round = |s: &str| s.trim().parse::<f64>().ok().or_else(|| fraction(s)).filter(|x| x.is_finite()).map_or_else(|| text(s), |x| format!("{x:.8e}"));
+            // `8007-` typed is a text, and in a file it is a negative, as other programs export them.
+            let after_it = |s: &str| s.trim().strip_suffix('-').filter(|x| x.starts_with(|c: char| c.is_ascii_digit()))?.parse::<f64>().ok().map(|x| -x);
+            // And `20€-`, an amount: it comes back as `-20€`.
+            let owed = |s: &str| amount(s).then(|| s.trim().strip_suffix('-').map(|x| format!("-{}", x.trim()))).flatten();
+            let round = |s: &str| s.trim().parse::<f64>().ok().or_else(|| after_it(s)).or_else(|| fraction(s)).filter(|x| x.is_finite()).map_or_else(|| owed(s).unwrap_or_else(|| text(s)), |x| format!("{x:.8e}"));
             let plain = |v: Vec<String>| v.iter().map(|s| s.replace(',', ".").split('\t').map(round).collect::<Vec<_>>().join("\t")).collect::<Vec<_>>();
             // The cell shows as many figures as fit in it: `0.00041132` for 10/12/2026 divided.
             let shown = |a: &str, b: &str| {
@@ -400,6 +436,10 @@ impl Desk {
             _ => {}
         }
         self.settle();
+        // Something may not be possible, but nothing that is done to a good document makes of it a broken file.
+        if let Some(n) = self.app.tabs.iter().filter_map(|t| t.note.as_ref()).find(|n| n.contains("dañado")) {
+            panic!("a change says: {n}");
+        }
     }
     /// Some keys fill whole columns: a book like that is only undone, or there would be time for nothing else.
     fn is_huge(&mut self) -> bool {
@@ -707,6 +747,48 @@ mod tests {
             "tsv it tsv\nc:65,457\nt:x\nk:Enter",
         ] {
             run(s);
+        }
+    }
+    /// Each kind of array, with something that does not exist, over cells with something and with room or without it.
+    /// Rows put through an array whose first cell has an error.
+    #[test]
+    fn rows_through_an_array_with_an_error() {
+        run("xlsx es xlsx\nt:zona\nk:Enter\nt:5\nk:Enter\nk:^Home\nk:Right\nt:=A1:A2*2\nk:Enter\na:rows\nk:^z\na:rows");
+    }
+    /// A shape duplicated and the letters of the other one changed before the window is painted: both are seen.
+    #[test]
+    fn two_changes_before_painting() {
+        crate::settings::keep_in_memory();
+        lang::set_global(Lang::En);
+        let mut d = Typist::default().new_one("pptx");
+        let mut px = vec![];
+        d.paint(&mut px);
+        let here = Path::new("/nowhere");
+        ["k:Enter", "t:h"].iter().for_each(|s| d.step(s, here));
+        d.paint(&mut px);
+        let seen = |d: &mut Desk| d.app.slides().unwrap().shapes().len();
+        let was = seen(&mut d);
+        ["k:Esc", "k:^d", "k:Tab", "k:^i"].iter().for_each(|s| d.step(s, here));
+        d.paint(&mut px);
+        assert_eq!(seen(&mut d), was + 1);
+    }
+    #[test]
+    fn arrays_with_what_does_not_exist() {
+        for ext in ["xlsx", "ods"] {
+            for k in 0..ARRAYS.len() {
+                // Another thing each time, and always the same ones.
+                let mut n = k * 7 + 3;
+                let mut asked = 0;
+                let mut below = |most: usize| {
+                    asked += 1;
+                    n = n * 31 + 17;
+                    if asked == 1 { k } else { n % most }
+                };
+                let f = array_formula(&mut below, ';');
+                for taken in ["", "k:Down\nt:7\nk:Up\nk:Up\n"] {
+                    run(&format!("xlsx es {ext}\np:1\t2\ta|2\t3\tb|3\t4\tc\nk:^Home\nk:Right\nk:Right\nk:Right\nk:Right\n{taken}t:{f}\nk:Enter\nk:Esc\ns:\nk:Down"));
+                }
+            }
         }
     }
     #[test]

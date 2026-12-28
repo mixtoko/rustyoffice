@@ -468,14 +468,14 @@ pub(crate) fn request_calc(q: &mut Package, workbook: &str) -> Result<(), Error>
     })
 }
 
-type Names = std::collections::HashSet<String>;
+pub(crate) type Names = std::collections::HashSet<String>;
 /// Whether a formula may use some of those names, in lower case. Looked up word by word: there may be
 /// thousands of names and of formulas.
-fn uses(t: &str, names: &Names) -> bool {
+pub(crate) fn uses(t: &str, names: &Names) -> bool {
     !names.is_empty() && t.to_lowercase().split(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '.' | '\\' | '?'))).any(|w| names.contains(w))
 }
 /// The defined names that `is` says, and those that use them.
-fn names_that(l: &Workbook, is: &dyn Fn(&str) -> bool) -> Names {
+pub(crate) fn names_that(l: &Workbook, is: &dyn Fn(&str) -> bool) -> Names {
     let mut names: Names = l.names.iter().filter(|n| is(&n.formula)).map(|n| n.name.to_lowercase()).collect();
     // One name of another, of another… is as far as anybody goes.
     for _ in 0..8 {
@@ -520,9 +520,82 @@ fn some_ref(t: &str, own: bool, sheet: &str, is: &dyn Fn(Range) -> bool) -> Opti
 }
 /// Whether the result of a formula may depend on where the cells are.
 pub(crate) fn looks(t: &str) -> bool {
-    const WORDS: [&str; 8] = ["ROW", "COLUMN", "OFFSET", "INDIRECT", "COUNTBLANK", "CELL(", "ADDRESS", "COUNTIF"];
+    const WORDS: [&str; 9] = ["ROW", "COLUMN", "OFFSET", "INDIRECT", "COUNTBLANK", "CELL(", "ADDRESS", "COUNTIF", "FORMULATEXT"];
     let b = t.as_bytes();
-    (0..b.len()).any(|i| matches!(b[i] | 32, b'r' | b'c' | b'o' | b'i' | b'a') && WORDS.iter().any(|w| b.get(i..i + w.len()).is_some_and(|x| x.eq_ignore_ascii_case(w.as_bytes()))))
+    (0..b.len()).any(|i| matches!(b[i] | 32, b'r' | b'c' | b'o' | b'i' | b'a' | b'f') && WORDS.iter().any(|w| b.get(i..i + w.len()).is_some_and(|x| x.eq_ignore_ascii_case(w.as_bytes()))))
+}
+/// Whether empty rows, or columns, among the whole ones that a formula reads in the sheet `name` leave its
+/// result as it is: they go straight to a function that does not say where it finds what it finds. Anything
+/// else is computed again.
+fn same_with_blanks(t: &str, own: bool, name: &str, whole: &dyn Fn(Range) -> bool) -> bool {
+    const ANY: [&str; 8] = ["SUM", "COUNT", "COUNTA", "AVERAGE", "MAX", "MIN", "MEDIAN", "SUBTOTAL"];
+    // These go through their ranges at the same time.
+    const PAIRED: [&str; 6] = ["SUMIF", "AVERAGEIF", "SUMIFS", "AVERAGEIFS", "MAXIFS", "MINIFS"];
+    let v = tokens(t);
+    let (mut inside, mut here, mut i) = (vec![], own, 0);
+    // Whether some pair has whole ones, and whether there is any other range.
+    let (mut paired, mut other) = (false, false);
+    while i < v.len() {
+        match &v[i] {
+            Token::Ident(t) if t.ends_with('!') => {
+                here = sheet_name(t).to_lowercase() == name.to_lowercase();
+                i += 1;
+                continue;
+            }
+            Token::Op("(") => inside.push(if let Some(Token::Ident(t)) = i.checked_sub(1).map(|k| &v[k]) { t.to_uppercase() } else { String::new() }),
+            Token::Op(")") => drop(inside.pop()),
+            _ => {}
+        }
+        match read_ref(&v, i).filter(|_| v.get(i + 1) != Some(&Token::Op("("))) {
+            Some((a, b, n)) => {
+                let is = here && whole(crate::parse::bbox(&a, &b));
+                if is {
+                    // With its sheet before, or not.
+                    let first = i - (i > 0 && matches!(v[i - 1], Token::Ident(t) if t.ends_with('!'))) as usize;
+                    let f = inside.last().map_or("", |f| f.trim_start_matches("_XLFN."));
+                    paired |= PAIRED.contains(&f);
+                    let alone = first > 0 && matches!(v[first - 1], Token::Op("(" | ",")) && matches!(v.get(i + n), Some(Token::Op(")" | ",")));
+                    if !alone || !ANY.contains(&f) && !PAIRED.contains(&f) {
+                        return false;
+                    }
+                }
+                other |= !is && (n > 1 || sums_from_one(&v, i, &inside));
+                i += n;
+            }
+            None => i += 1,
+        }
+        here = own;
+    }
+    !(paired && other)
+}
+/// Whether what is at `i` may be the cell from which `SUMIF` sums as many as it looks at.
+fn sums_from_one(v: &[Token], i: usize, inside: &[String]) -> bool {
+    inside.last().is_some_and(|f| f == "SUMIF" || f == "AVERAGEIF") && v.get(i + 1) == Some(&Token::Op(")"))
+}
+/// The same for a formula. That cell says nothing of the others that are read.
+fn sums_from_a_cell(t: &str) -> bool {
+    if !t.as_bytes().windows(6).any(|x| x.eq_ignore_ascii_case(b"SUMIF(") || x.eq_ignore_ascii_case(b"AGEIF(")) {
+        return false;
+    }
+    let v = tokens(t);
+    let mut inside: Vec<(String, usize)> = vec![];
+    for i in 0..v.len() {
+        match &v[i] {
+            Token::Op("(") => inside.push((if let Some(Token::Ident(t)) = i.checked_sub(1).map(|k| &v[k]) { t.to_uppercase() } else { String::new() }, 0)),
+            Token::Op(")") => drop(inside.pop()),
+            Token::Op(",") => {
+                if let Some(x) = inside.last_mut() {
+                    x.1 += 1;
+                    let at = i + 1 + matches!(v.get(i + 1), Some(Token::Ident(t)) if t.ends_with('!')) as usize;
+                    if x.1 == 2 && matches!(&*x.0, "SUMIF" | "AVERAGEIF") && read_ref(&v, at).is_some_and(|x| x.2 == 1) {
+                        return true;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    false
 }
 /// Formulas whose result depends on where the cells are, or that will read more cells than they did, or
 /// fewer, after `op` on sheet `i`.
@@ -531,26 +604,38 @@ pub(crate) fn looks_at_places(l: &Workbook, i: usize, op: &Op) -> Vec<Pos> {
     let other_size = |r: Range| move_range(r, op).is_none_or(|q| (q.f1 - q.f0, q.c1 - q.c0) != (r.f1 - r.f0, r.c1 - r.c0));
     // Only what goes breaks a reference to one cell.
     let grows = matches!(op, Op::Shift { n, .. } if *n > 0) || matches!(op, Op::Rows(_));
+    // What an insertion among the cells there are does to the whole ones: they are as many, and in other places.
+    let used = l.sheets[i].used;
+    let whole = |r: Range| match op {
+        Op::Shift { axis: Axis2::Rows, en, n } if *n > 0 => *en < used.0 && r.f0 == 0 && r.f1 == MAX_ROWS - 1,
+        Op::Shift { axis: Axis2::Columns, en, n } if *n > 0 => *en < used.1 && r.c0 == 0 && r.c1 == MAX_COLS - 1,
+        Op::Rows(v) => v.first().is_some_and(|f| *f < used.0) && r.f0 == 0 && r.f1 == MAX_ROWS - 1,
+        _ => false,
+    };
     let resized = |t: &str, own: bool| {
         if !t.contains(':') && (grows || names_none(t, op)) || !own && !t.contains('!') {
             return false;
         }
-        let (mut found, mut pairs) = (false, 0);
+        let (mut found, mut moved_plain, mut pairs) = (false, false, 0);
         let plain = crate::plain::rewrite(t, true, |_, x| {
             pairs += x.b.is_some() as usize;
-            found |= x.of(name, own) && other_size(x.range());
+            if x.of(name, own) {
+                found |= other_size(x.range());
+                moved_plain |= whole(x.range());
+            }
         }).is_some();
+        let moved = |moved: bool| moved && !same_with_blanks(t, own, name, &whole);
         // With a `:` that is not of two cells, `A1:INDEX(…)`, what is between them is not known.
         if plain && t.matches(':').count() == pairs {
-            return found;
+            return found || moved(moved_plain);
         }
-        found || some_ref(t, own, name, &other_size).unwrap_or_else(|| fix(t, own, name, op).is_some())
+        found || some_ref(t, own, name, &other_size).unwrap_or_else(|| fix(t, own, name, op).is_some()) || moved(some_ref(t, own, name, &whole) != Some(false))
     };
     // A whole table may be named without brackets.
     let tables: Names = l.sheets[i].tables.iter().filter(|t| other_size(t.range)).map(|t| t.name.to_lowercase()).collect();
     let of_table = |t: &str| !tables.is_empty() && (t.contains('[') || uses(t, &tables));
     let names = names_that(l, &|t| resized(t, false) || of_table(t));
-    let depends = |t: &str, own: bool| resized(t, own) || of_table(t) || uses(t, &names);
+    let depends = |t: &str, own: bool| resized(t, own) || of_table(t) || uses(t, &names) || sums_from_a_cell(t);
     let mut v = vec![];
     for (j, h) in l.sheets.iter().enumerate() {
         // All the cells of a shared one have the same functions.
@@ -1374,7 +1459,8 @@ impl Editor {
         self.package.refresh();
         let warnings = std::mem::take(&mut l.warnings);
         let mut charts = std::mem::take(&mut self.charts);
-        let kept = crate::in_place::Kept { charts: Some(&mut charts), ..self.kept(l) };
+        let mut computed = vec![];
+        let kept = crate::in_place::Kept { charts: Some(&mut charts), computed: Some(&mut computed), ..self.kept(l) };
         let unknown: Vec<usize> = l.sheets.iter().map(|h| h.no_value.len()).collect();
         let mut n = Workbook::read_again(&mut self.package, &mut |_| {}, kept).map_err(err)?;
         self.charts = charts;
@@ -1385,21 +1471,26 @@ impl Editor {
         crate::changes::rebind(&mut n, &l.texts);
         self.parts = crate::reader::parts(&mut self.package, &self.workbook_part).map_err(err)?;
         self.k = self.parts.iter().map(|p| waiting.remove(p).unwrap_or_default()).collect();
-        // The part of these does not have their cells: they can only be the ones there were.
-        if !waiting.is_empty() || self.k.iter().enumerate().any(|(j, k)| k.moved.as_ref().is_some_and(|m| n.sheets.get(j).is_none_or(|h| h.truncated || h.rows.len() != m.count))) {
+        // The part of these does not have their cells: they can only be the ones there were. With arrays, which the
+        // part does not have either, there may be more rows or fewer: one with an error is tried again when it is
+        // read, and it may fill other cells.
+        let same = |h: &crate::Sheet, m: &crate::later::Moved| !h.truncated && (h.rows.len() == m.count || !h.arrays.is_empty());
+        if !waiting.is_empty() || self.k.iter().enumerate().any(|(j, k)| k.moved.as_ref().is_some_and(|m| n.sheets.get(j).is_none_or(|h| !same(h, m)))) {
             return Err(err(Error::Corrupt("hoja no válida".into())));
         }
         // Some that had no result may have it since it was read.
         for ((k, h), was) in self.k.iter_mut().zip(&n.sheets).zip(unknown) {
             k.results &= h.no_value.len() == was;
         }
-        #[cfg(test)]
-        self.check_waiting(&n);
         self.forget_graph();
         self.late.moved();
         self.stale.all = true;
         self.compute = true;
         *l = n;
+        // An array that is tried again gives another result to the formulas that look at it: the parts have the one before.
+        self.computed_on_reading(l, &computed);
+        #[cfg(test)]
+        self.check_waiting(l);
         Ok(())
     }
     /// Whether something of the sheet says its place in a way that is not followed: a control, or a
@@ -1780,6 +1871,7 @@ impl Editor {
             if following + 1 < l.sheets.len() {
                 s.reread(l)?;
                 s.compute_waiting(l, waiting);
+                s.recompute_spans(l);
                 return Ok(());
             }
             // At the end nothing moves: adding it is enough, without reading the whole workbook again.
@@ -1787,6 +1879,7 @@ impl Editor {
             s.parts.push(part);
             s.k.push(Changes::default());
             s.compute_waiting(l, waiting);
+            s.recompute_spans(l);
             Ok(())
         })?;
         Ok(following + 1)
@@ -1834,7 +1927,8 @@ impl Editor {
             s.track_sheet_gone(l, i)?;
             let name = l.sheets[i].name.clone();
             // Formulas that used the sheet: they will give #¡REF!.
-            let lost = |t: &str| fix(t, false, &name, gone).is_some();
+            let tables: Names = l.sheets[i].tables.iter().map(|t| t.name.to_lowercase()).collect();
+            let lost = |t: &str| fix(t, false, &name, gone).is_some() || uses(t, &tables);
             let names = names_that(l, &lost);
             let lost = &|t: &str| lost(t) || uses(t, &names);
             let what: Vec<Pos> = l.sheets.iter().enumerate().filter(|x| x.0 != i).flat_map(|(j, h)| h.formulas.iter().filter(move |x| h.formula(x.0, x.1 as u32).is_some_and(|t| lost(&t))).map(move |x| (j, x.0, x.1 as u32))).collect();

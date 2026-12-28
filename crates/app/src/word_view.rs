@@ -144,6 +144,14 @@ fn beside(last: Option<[f32; 4]>, b: [f32; 4]) -> [f32; 4] {
     }
 }
 
+/// Whether that text of the page is of its header or its footer.
+fn in_edges(editing: Option<&edit::EditState>, p: &Page, txt: usize) -> bool {
+    p.texts.get(txt).is_some_and(|t| match editing {
+        Some(e) if t.source.p != 0 => e.ed.in_story(t.source.p),
+        _ => t.y + t.h <= p.margin[0] || t.y >= p.height - p.margin[2],
+    })
+}
+
 impl WordView {
     pub fn fresh(p: Vec<Page>) -> Self {
         let mut v = WordView { zoom: 1., ..Default::default() };
@@ -688,8 +696,11 @@ impl WordView {
     pub fn find(&mut self, what: &str) {
         self.find_matches(what);
         // From the cursor on or, without one, from what is in view.
-        let here = self.sel.map(|(a, b)| a.min(b)).map_or((self.page_at(self.y), 0, 0), |a| (a.page_idx, a.txt, a.byte));
-        self.which = self.matches.iter().position(|h| h.1.first().is_some_and(|q| (h.0, q.0, q.1) >= here)).unwrap_or(0);
+        // A header or a footer goes after the text of its page: it is only for who is in one.
+        let place = |page: usize, txt: usize, byte: usize| (page, self.pages.get(page).is_some_and(|p| in_edges(self.editing.as_deref(), p, txt)), txt, byte);
+        let here = self.sel.map(|(a, b)| a.min(b)).map_or((self.page_at(self.y), false, 0, 0), |a| place(a.page_idx, a.txt, a.byte));
+        let from_here = |h: (usize, bool, usize, usize)| h >= here && (h.0 > here.0 || h.1 == here.1);
+        self.which = self.matches.iter().position(|h| h.1.first().is_some_and(|q| from_here(place(h.0, q.0, q.1)))).unwrap_or(0);
         self.show();
     }
     /// Searches again after a change, without moving the view.
@@ -753,13 +764,8 @@ impl WordView {
                 }
             }
             // The header and the footer come before the text in the page: they are left for the end.
-            let editing = self.editing.as_ref();
-            self.matches[first..].light_sort_by_key(|h| {
-                h.1.first().and_then(|q| p.texts.get(q.0)).is_some_and(|t| match editing {
-                    Some(e) if t.source.p != 0 => e.ed.in_story(t.source.p),
-                    _ => t.y + t.h <= p.margin[0] || t.y >= p.height - p.margin[2],
-                })
-            });
+            let editing = self.editing.as_deref();
+            self.matches[first..].light_sort_by_key(|h| h.1.first().is_some_and(|q| in_edges(editing, p, q.0)));
         }
     }
     pub fn next(&mut self, d: i32) {

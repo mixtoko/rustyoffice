@@ -88,6 +88,11 @@ fn text(r: &mut Rng) -> String {
 
 /// A formula somebody got right, or not.
 fn formula(r: &mut Rng) -> String {
+    if r.one_in(3) {
+        // In English its arguments go apart with commas.
+        let separator = *r.pick(&[';', ';', ',']);
+        return rustyoffice::typing::array_formula(&mut |n| r.below(n), separator);
+    }
     let mut o = String::from("=");
     for _ in 0..1 + r.below(10) {
         o.push_str(r.pick(PIECES));

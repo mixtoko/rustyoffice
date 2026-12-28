@@ -211,6 +211,7 @@ fn new_functions() {
     near("INDEX(FREQUENCY(A1:A8,{0,5,10}),2)", 2.);
     near("SUM(_xlfn.SEQUENCE(3)*2)", 12.);
     assert_eq!(c("_xlfn._xlws.FILTER(A1:A8,A1:A8>1000)"), Some(Error(CALC)));
+    assert_eq!(c("_xlfn._xlws.FILTER(A1:A8,1/0)"), Some(Error(DIV0)));
     // Several cells in a single one: it needs to spill, nothing is made up.
     assert_eq!(c("_xlfn._xlws.SORT(A1:A8)"), None);
     assert_eq!(c("_xlfn.SEQUENCE(3)+1"), None);

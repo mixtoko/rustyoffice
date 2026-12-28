@@ -162,6 +162,9 @@ fn what_is_lost_is_said() {
     assert!(docx.warnings.iter().any(|w| w == super::OBJECT), "{:?}", docx.warnings);
     let behind = r#"<style:style style:name="P" style:family="paragraph"><style:paragraph-properties><style:background-image xlink:href="Pictures/a.png"/></style:paragraph-properties></style:style>"#;
     let docx = crate::text::to_docx(&odt("", behind, "<text:p text:style-name=\"P\">a</text:p>", "")).unwrap();
+    assert_eq!(docx.warnings, ["Las imágenes de fondo de párrafos y tablas no se ven, pero se conservan al guardar en ODT."]);
+    // One that is not in the file.
+    let docx = crate::text::to_docx(&odt("", &behind.replace("a.png", "none.png"), "<text:p text:style-name=\"P\">a</text:p>", "")).unwrap();
     assert_eq!(docx.warnings, ["Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar."]);
     // One inside and outside: the picture stays.
     let docx = crate::text::to_docx(&odt("", "", &format!("<text:p>{}</text:p>", frame("Pictures/a.png", "")), "")).unwrap();

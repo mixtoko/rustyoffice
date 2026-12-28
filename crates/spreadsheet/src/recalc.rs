@@ -382,6 +382,9 @@ struct Run {
     changed: Vec<(usize, Range)>,
     /// How the results of `changed` were, if they are not wanted one by one in `photos`.
     were: Option<Vec<Were>>,
+    /// Arrays that have other values in the cells they had. Whoever reads them is computed again, but they
+    /// leave no room for the ones that wait for it.
+    same_cells: Vec<(usize, Range)>,
 }
 /// The result of an array on its way to its cells. No values: it cannot be computed.
 struct Laid {
@@ -434,7 +437,7 @@ pub(crate) fn complete_apart(l: &mut Workbook, what: &[Pos], graph: Option<&Grap
 fn rounds(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, run: &mut Run) -> Vec<Pos> {
     let mut deltas = pass(l, what, run);
     let mut more: Vec<Pos> = vec![];
-    if !deltas.is_empty() {
+    if !deltas.is_empty() || !run.same_cells.is_empty() {
         // Whoever reads the cells that an array takes or leaves, and the arrays waiting for them.
         let own = if graph.is_none() { Some(Graph::new(l)) } else { None };
         let graph = graph.or(own.as_ref());
@@ -443,6 +446,7 @@ fn rounds(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, run: &mut Run) 
         let mut last = false;
         for k in 0.. {
             let free = waiting(l, &deltas);
+            deltas.append(&mut run.same_cells);
             deltas.extend(free.iter().map(|p| (p.0, Range::single(p.1, p.2))));
             let mut next = graph.map(|g| g.reach(l, &deltas, false)).unwrap_or_default();
             next.extend(free);
@@ -457,7 +461,7 @@ fn rounds(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, run: &mut Run) 
             }
             deltas = pass(l, &next, run);
             more.extend(next);
-            if deltas.is_empty() || last {
+            if deltas.is_empty() && run.same_cells.is_empty() || last {
                 break;
             }
         }
@@ -622,7 +626,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             }
             // It would read the cells it fills.
             let to = Range { f1: p.1.saturating_add(size.0 - 1), c1: p.2.saturating_add(size.1 - 1), f0: p.1, c0: p.2 };
-            if dynamic && res.is_some() && !to.is_single() && n.refs.iter().any(|r| r.reads(p.0) && intersect(r.range, to).is_some()) {
+            if dynamic && res.is_some() && !to.is_single() && reads_itself(n, p, to) {
                 (res, circular) = (None, true);
             }
             stack.pop();
@@ -686,15 +690,17 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
 }
 /// A dynamic array that calls a function that does not exist, if its error is only that: the cells
 /// it takes are known all the same, and whether they are free. A file has `#VALUE!` for `#SPILL!`
-/// and `#CALC!`; any other error in it stays, unless it is the one it gives.
+/// and `#CALC!`; any other error in it stays, unless it is the one it gives. With no value in the file,
+/// all that is known of it is whether it reads what it fills: then it was saved like that for being circular.
 fn array_of_names(l: &Workbook, p: Pos, own: Range, n: &Node, bad: &Maps) -> Option<((u32, u32), Vec<Value>)> {
     use crate::eval::{CALC, NAME, SPILL, VALUE};
     let h = &*l.sheets[p.0];
     let e = n.e.as_ref()?;
-    let Value::Error(is) = crate::eval::cell_value(l, h, p.1, p.2) else { return None };
-    if h.no_value.contains(&(p.1, p.2)) {
-        return None;
-    }
+    let is = match crate::eval::cell_value(l, h, p.1, p.2) {
+        _ if h.no_value.contains(&(p.1, p.2)) => None,
+        Value::Error(is) => Some(is),
+        _ => return None,
+    };
     crate::functions::unknown_function(&h.formula(p.1, p.2)?, &|n| l.defined(n))?;
     let mut x = Ctx::new(l, h, (p.1, p.2), n.base);
     x.without_result = Some(bad);
@@ -705,13 +711,20 @@ fn array_of_names(l: &Workbook, p: Pos, own: Range, n: &Node, bad: &Maps) -> Opt
     let size = (u32::try_from(f).ok()?, u32::try_from(c).ok()?);
     let to = Range { f0: p.1, c0: p.2, f1: p.1.saturating_add(size.0 - 1), c1: p.2.saturating_add(size.1 - 1) };
     let first = v.first()?;
+    let Some(is) = is else {
+        return (!to.is_single() && reads_itself(n, p, to)).then_some((size, v));
+    };
     let so = match is {
-        VALUE => [CALC, VALUE].map(Value::Error).contains(first) || !to.is_single() && !fits(h, own, to),
+        VALUE => [CALC, SPILL, VALUE].map(Value::Error).contains(first) || !to.is_single() && !fits(h, own, to),
         NAME | SPILL | CALC => true,
         // What it reads may have another error before.
         _ => *first == Value::Error(is),
     };
     so.then_some((size, v))
+}
+/// Whether the formula of `p` reads any of those cells of its sheet.
+fn reads_itself(n: &Node, p: Pos, to: Range) -> bool {
+    n.refs.iter().any(|r| r.reads(p.0) && intersect(r.range, to).is_some())
 }
 /// Whether the cells that an array wants are free.
 fn fits(h: &Sheet, own: Range, to: Range) -> bool {
@@ -806,7 +819,7 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
             }
             // Those that read it have been computed before.
             if several && changed && !moved {
-                deltas.push((i, a.range));
+                run.same_cells.push((i, a.range));
             }
         }
         h.set_many(items);
