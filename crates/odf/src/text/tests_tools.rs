@@ -224,6 +224,29 @@ fn a_page_break_inside_what_has_a_number() {
     }
 }
 
+/// Headings with the number of their style, among others that say the same list themselves: one count.
+#[test]
+fn numbers_of_the_style_and_of_the_paragraph_are_one_count() {
+    let styles = "<w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:pPr><w:numPr><w:numId w:val=\"1\"/></w:numPr><w:outlineLvl w:val=\"0\"/></w:pPr></w:style>";
+    let p = |own: bool| format!("<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/>{}</w:pPr><w:r><w:t>a</w:t></w:r></w:p>", if own { "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>" } else { "" });
+    let numbers = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>";
+    let b = super::tests_roundtrip::docx(&[false, true, true, false, true].map(p).concat(), styles, "", numbers, "");
+    let marks = |b: &[u8]| {
+        let e = document::edit::Editor::new(b.to_vec()).unwrap();
+        let mut v = vec![];
+        document::paragraphs(&e.doc.sections[0].blocks, &mut |p| v.extend(p.mark.as_ref().map(|m| m.text.to_string())));
+        v.join(" ")
+    };
+    let rtf = String::from_utf8(to_rtf(&b, &mut |_, _| None).unwrap().bytes).unwrap();
+    let said: Vec<_> = rtf.split("{\\listtext ").skip(1).map(|x| x.split('\\').next().unwrap()).collect();
+    assert_eq!(said.join(" "), "1. 2. 3. 4. 5.", "{rtf}");
+    let mut b = b;
+    for round in 0..3 {
+        assert_eq!(marks(&b), "1. 2. 3. 4. 5.", "{round}");
+        b = to_docx(&from_docx(&b).unwrap().bytes).unwrap().bytes;
+    }
+}
+
 /// A header with the list of the text: each one counts by itself, there and back.
 #[test]
 fn lists_of_a_header_count_apart() {

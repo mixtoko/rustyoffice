@@ -167,6 +167,8 @@ struct RtfWriter<'a> {
     full: HashMap<String, Rc<Full>>,
     nums: Vec<Num>,
     instances: HashMap<(usize, u32), usize>,
+    /// The numbering that the styles of each list go on with: the first one of its paragraphs.
+    of_styles: HashMap<usize, u32>,
     /// The words of the change that is open.
     change: Option<String>,
     /// Tables open around the text.
@@ -204,6 +206,7 @@ pub fn write(d: &Doc) -> (String, Vec<&'static str>) {
         full: HashMap::new(),
         nums: vec![],
         instances: HashMap::new(),
+        of_styles: HashMap::new(),
         change: None,
         depth: 0,
         hidden: vec![],
@@ -230,6 +233,13 @@ pub fn write(d: &Doc) -> (String, Vec<&'static str>) {
         let k = if zero == Some(&s.id) { &mut 0 } else if s.kind == StyleKind::Paragraph { &mut n } else { &mut c };
         w.numbers.insert(&s.id, *k);
         *k += 1;
+    }
+    for s in &d.sections {
+        super::references::each_paragraph(&s.blocks, &mut |p| {
+            if let Some(l) = p.list.as_ref().filter(|l| !l.unnumbered) {
+                w.of_styles.entry(l.list).or_insert(l.instance);
+            }
+        });
     }
     let sheet = w.stylesheet();
     let body = w.body();
@@ -563,6 +573,7 @@ impl<'a> RtfWriter<'a> {
     /// `\ls` of a numbering: those that go on counting share it.
     fn num(&mut self, list: usize, instance: u32, restart: Option<(u8, u32)>) -> Option<usize> {
         let levels = &self.d.lists.get(list)?.levels;
+        let instance = if instance == u32::MAX { self.of_styles.get(&list).copied().unwrap_or(instance) } else { instance };
         if let (Some(n), None) = (self.instances.get(&(list, instance)), restart) {
             return Some(*n);
         }
