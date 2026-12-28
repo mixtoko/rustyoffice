@@ -162,8 +162,10 @@ impl Editor {
     /// Sheets have come, gone or changed places: what sums from one to another changes, and what finds them by their name.
     pub(crate) fn recompute_spans(&mut self, l: &mut Workbook) {
         let mut what: Vec<Pos> = vec![];
+        let of_sheets = |t: &str| has_span(t) || ["INDIRECT(", "SHEET(", "SHEETS("].iter().any(|w| t.contains(w));
+        let names = crate::structure::names_that(l, &of_sheets);
         for (i, h) in l.sheets.iter().enumerate() {
-            what.extend(h.formulas.iter().filter(|(f, c, _)| h.formula(*f, *c as u32).is_some_and(|t| has_span(&t) || t.contains("INDIRECT("))).map(|(f, c, _)| (i, *f, *c as u32)));
+            what.extend(h.formulas.iter().filter(|(f, c, _)| h.formula(*f, *c as u32).is_some_and(|t| of_sheets(&t) || crate::structure::uses(&t, &names))).map(|(f, c, _)| (i, *f, *c as u32)));
         }
         if what.is_empty() {
             return;

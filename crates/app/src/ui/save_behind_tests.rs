@@ -461,3 +461,40 @@ fn a_change_that_breaks_leaves_the_workbook() {
     let s = said(&p);
     assert!(s.contains("change 1") && s.contains("change 5") && !s.contains("apart"));
 }
+/// If the file did not say the same as the workbook, all the results are written before giving up; if that is not
+/// enough nothing is saved, and the copy to be recovered has what is seen.
+#[test]
+fn a_file_that_does_not_say_the_same() {
+    use ::spreadsheet::edit::Editor;
+    let shown = |b: Vec<u8>, c: u32| {
+        let l = Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+        l.visible(&l.sheets[0], 0, c)
+    };
+    for behind in [false, true] {
+        let (t, p, mut b) = opened("not-the-same", "xlsx");
+        let save = |b: &mut Bench| if behind { b.action(Action::Save); b.app.finish_saving() } else { _ = b.app.write_to(p.clone()) };
+        // The result of G1 is the one of G2, and only what is seen knows it.
+        change(&mut b, 1);
+        b.app.edit(|_, v| { Editor::spoil(&mut v.workbook, 0, (1, 6), (0, 6)); Ok(()) });
+        save(&mut b);
+        assert!(!b.app.tabs[0].is_modified(), "{behind}: {:?}", b.app.tabs[0].note);
+        assert_eq!(shown(std::fs::read(&p).unwrap(), 6), "12", "{behind}");
+        // B1 is not even a formula.
+        change(&mut b, 2);
+        b.app.edit(|_, v| { Editor::spoil(&mut v.workbook, 0, (1, 1), (0, 1)); Ok(()) });
+        let was = std::fs::read(&p).unwrap();
+        save(&mut b);
+        assert!(b.app.tabs[0].is_modified() && b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains("comprobación")), "{behind}: {:?}", b.app.tabs[0].note);
+        assert!(std::fs::read(&p).unwrap() == was, "{behind}");
+        // The copy waits for whoever reads that.
+        b.app.reply(Action::Cancelled);
+        b.app.tabs[0].note = None;
+        b.app.common.recovery.activity = None;
+        b.app.recovery_tick();
+        b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(20));
+        b.paint();
+        let copy = std::fs::read_dir(t.join("copies")).unwrap().flatten().find(|e| e.path().extension().is_some_and(|x| x == "xlsx")).expect("a copy").path();
+        assert_eq!(shown(std::fs::read(copy).unwrap(), 1), "6", "{behind}");
+        assert_eq!(b.app.tabs[0].note, None, "{behind}");
+    }
+}

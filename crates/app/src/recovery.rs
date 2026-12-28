@@ -580,6 +580,19 @@ mod tests {
     }
 
     /// Two start at once and are offered the same copy: one has it, and whatever the other does nothing is lost.
+    /// The copy there was stays if another one cannot be made.
+    #[test]
+    fn a_copy_that_fails_leaves_the_one_before() {
+        let d = folder("fails");
+        let mut a = Store::with_pid(d.clone(), 4_100_019, 1);
+        a.save(1, info("/a.docx", "docx"), b"good".to_vec());
+        a.save_with(1, info("/a.docx", "docx"), Box::new(|| Err("no".into())));
+        a.wait(Duration::from_secs(9));
+        assert_eq!(a.failures().len(), 1);
+        drop(a);
+        let v = Store::new(d).orphans();
+        assert_eq!(Store::read(&v[0]).unwrap(), b"good");
+    }
     #[test]
     fn only_one_has_it() {
         for discards in [false, true] {

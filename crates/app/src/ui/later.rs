@@ -71,7 +71,7 @@ impl Tab {
                         if let Some(d) = folder {
                             e.place_books(&mut l, &d);
                         }
-                        let made = if without { e.into_bytes_or_without(&mut l) } else { e.into_bytes(&l).map(|b| (b, false)) };
+                        let made = if copy.is_some() { e.into_copy(&mut l) } else if without { e.into_bytes_or_without(&mut l) } else { e.into_bytes(&l).map(|b| (b, false)) };
                         match left.filter(|_| copy.is_some()) {
                             Some(t) => made.map(|(b, without)| (super::unaccepted::put(b, &t), without)),
                             None => made,
