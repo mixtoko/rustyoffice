@@ -7,6 +7,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - RustyCalc: two references with nothing between them (`=1:1A1`) are not taken when typed, as in Excel and LibreOffice. A file that has them opens and is saved as before.
 - The server for AI agents answers a message that is too long with the `id` of its request, so that who sent it knows which one failed.
+- RustyCalc: a formula that fills several cells and calls a function that does not exist fills the same cells in a workbook with names or a filter, and one that reads the cells it fills is still 0 when it is opened again.
 - RustyCalc: when saving a CSV to which sheets have been added, it is said which one is saved.
 - RustyWriter, RustyImpress and RustyDraw: *Linked Charts* is in the ribbon tab of a chart. In a narrow window it was only in a menu inside another.
 - RustyWriter: a search with the cursor in a header or a footer begins there, and not in the text of the page.

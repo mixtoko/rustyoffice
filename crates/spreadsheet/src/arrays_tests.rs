@@ -650,3 +650,38 @@ fn an_array_with_an_unknown_function_and_another_error() {
         }
     });
 }
+
+/// One that reads the cells it would fill is a 0, and it is so when it is opened again, though what
+/// it calls does not exist. A file that says nothing of one that does not read itself shows its text.
+#[test]
+fn a_circular_array_with_an_unknown_function() {
+    en(|| {
+        for f in ["=B1:C3*2", "=B1:C3*nobody(1)", "=UNIQUE(B1:C3)+nobody(1)"] {
+            let mut t = T::new(&[("B1", "1"), ("B2", "2"), ("B3", "3"), ("A1", f)]);
+            assert_eq!(t.see("A1:B3"), "0|1/|2/|3", "{f}");
+            assert_eq!(t.saved().see("A1:B3"), "0|1/|2/|3", "{f}");
+        }
+        let mut t = T::new(&[("E1", "1"), ("A1", "=E1:E3*nobody(1)")]);
+        let x = t.xml("xl/worksheets/sheet1.xml").replace("<v>#NAME?</v>", "");
+        let mut q = Package::from_bytes(t.e.bytes(&t.l).unwrap()).unwrap();
+        q.set("xl/worksheets/sheet1.xml", x.into_bytes());
+        assert_eq!(open(q.write().unwrap()).see("A1"), "=E1:E3*nobody(1)");
+    });
+}
+
+/// It takes the same cells when the workbook has names, as one with a filter does: a name might be a function.
+#[test]
+fn an_unknown_function_in_a_workbook_with_names() {
+    en(|| {
+        let mut t = T::new(&[("E1", "1")]);
+        t.e.define_name(&mut t.l, None, "rate", None, "Sheet1!$E$1").unwrap();
+        t.e.define_name(&mut t.l, None, "broken", None, "LAMBDA(x,x/0)").unwrap();
+        t.put("A1", "=SEQUENCE(3)+nobody(1)");
+        t.put("B1", "=SEQUENCE(3)*broken(1)");
+        t.put("C2", "x");
+        t.put("C1", "=SEQUENCE(3)+nobody(1)");
+        let seen = "#NAME?|#DIV/0!|#SPILL!/#NAME?|#DIV/0!|x/#NAME?|#DIV/0!|";
+        assert_eq!(t.see("A1:C3"), seen);
+        assert_eq!(t.saved().see("A1:C3"), seen);
+    });
+}
