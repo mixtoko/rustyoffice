@@ -547,8 +547,24 @@ const MAX_EACH: usize = 16;
 #[track_caller]
 pub(crate) fn whole(what: &str, from: Option<&[u8]>, b: &[u8]) {
     if from.is_none_or(sound) {
-        testdir::package::check(what, b);
+        let mut v = testdir::package::problems(b);
+        if let Some(f) = from {
+            but_missing(f, &mut v);
+        }
+        assert!(v.is_empty(), "{what}: other programs may not open it\n  {}", v.join("\n  "));
     }
+}
+/// A picture that an ODF named without having it goes through an OOXML as a link that says so, and goes back
+/// as it was: other programs leave its place empty.
+fn but_missing(office: &[u8], v: &mut Vec<String>) {
+    if v.is_empty() {
+        return;
+    }
+    let rels: Vec<String> = testdir::package::parts(office).unwrap_or_default().into_iter().filter(|p| p.0.ends_with(".rels")).map(|p| String::from_utf8_lossy(&p.1).into_owned()).collect();
+    v.retain(|p| {
+        let name = p.split_once(": ").and_then(|p| p.1.strip_suffix(" is not there"));
+        name.is_none_or(|n| !rels.iter().any(|r| r.contains(&format!("\"{}{}\"", ooxml::tree::escape(n), ooxml::outside::MISSING))))
+    });
 }
 fn sound(b: &[u8]) -> bool {
     let inside = |v: Vec<(String, Vec<u8>)>| v.iter().all(|(_, d)| !d.starts_with(b"PK") || testdir::package::problems(d).is_empty());
@@ -1148,6 +1164,20 @@ fn signatures(b: &[u8]) -> bool {
                 panic!("signing a PDF: {e}");
             }
         }
+        // Those of its fields that wait for it.
+        for e in pdf_import::signed::empty(b, None).unwrap_or_default().iter().take(4) {
+            assert!(e.place.is_none_or(|[l, t, r, b]| 0. <= l && l < r && r <= 1. && 0. <= t && t < b && b <= 1.), "the box of a field out of its page");
+            let new = pdf_import::signed::New { field: Some(e.object), reason: e.reasons.first().cloned(), hash: "SHA256".into(), ..new() };
+            if let Ok(p) = pdf_import::signed::prepare(b, None, &new, Some(&look)) {
+                assert!(e.problem.is_none(), "a field that asks for what cannot be done was signed");
+                let out = p.finish(&[0x30, 0]).expect("room for a signature");
+                assert!(out.starts_with(b), "signing a field of a PDF changes what it was");
+                if let Err(e) = pdf_import::check_signed(b, &out, None) {
+                    panic!("signing a field of a PDF: {e}");
+                }
+                assert!(pdf_import::signed::empty(&out, None).is_ok_and(|v| v.iter().all(|x| x.object != e.object)), "a field that was signed is still to be signed");
+            }
+        }
         assert!(start.elapsed().as_secs() < 10, "the signatures of a PDF take too long");
         return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
     }
@@ -1399,6 +1429,7 @@ fn odf(b: &[u8]) -> bool {
                 let known = testdir::package::parts(b).is_ok();
                 v.retain(|p| !p.starts_with("Chart ") || said(p).is_none_or(|t| known && !before.contains(&t)));
             }
+            but_missing(&office, &mut v);
             assert!(v.is_empty(), "OOXML of an ODF to ODF: other programs may not open it\n  {}", v.join("\n  "));
         }
         versions(b, &c.bytes);
@@ -1925,7 +1956,12 @@ fn sheets(b: &[u8]) -> bool {
     }
     fronts(&xlsx, &l, good);
     // Each change is written and checked: a few bytes may be a million rows.
-    let small = |mut q: Package| q.part("xl/worksheets/sheet1.xml").is_ok_and(|b| b.len() < 1 << 20).then_some(q);
+    // And a chart of half a MB takes no time by itself, but it does in each of those changes.
+    let small = |mut q: Package| {
+        let charts = q.names().filter(|n| n.starts_with("xl/charts/")).map(str::to_string).collect::<Vec<_>>();
+        let charts = charts.iter().filter_map(|n| Some(q.part(n).ok()?.len())).sum::<usize>();
+        (charts < 1 << 18 && q.part("xl/worksheets/sheet1.xml").is_ok_and(|b| b.len() < 1 << 20)).then_some(q)
+    };
     if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(small).and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
         talked(&mut e, l.clone(), good);
         rows_and_columns(&mut e, l.clone(), good);

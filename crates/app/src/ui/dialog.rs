@@ -449,6 +449,8 @@ pub(super) struct Dialog {
     scroll: f32,
     shown: Option<u8>,
     pub note: Option<String>,
+    /// The note, if it says that something went well: it is not in the color of the errors.
+    good: Option<String>,
     /// Controls that take focus, in order, with the current choice and how many options they have.
     order: Vec<(u8, Kind, usize, usize)>,
     bboxes: HashMap<u8, Rect>,
@@ -523,7 +525,7 @@ impl Dialog {
     }
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
-        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), followed: HashMap::new(), across: None, sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), numbers: HashMap::new(), named: None, last_field: None, previous: None, next: None, close: false, returns: None, only_on_top: false, typed: Spelled::default(), by_key: false, written: vec![] };
+        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), followed: HashMap::new(), across: None, sights: HashMap::new(), scroll: 0., shown: None, note: None, good: None, order: vec![], bboxes: HashMap::new(), numbers: HashMap::new(), named: None, last_field: None, previous: None, next: None, close: false, returns: None, only_on_top: false, typed: Spelled::default(), by_key: false, written: vec![] };
         if let Some(c) = d.fields.get_mut(&focus) {
             c.all();
         }
@@ -693,6 +695,18 @@ impl Dialog {
         self.order.iter().any(|x| x.0 == self.focus && x.1.is_text()).then_some(self.focus)
     }
     // For the forms that keep their own fields (`writer_layout::dialog`).
+    /// Says that something went well, or how it goes.
+    pub fn say(&mut self, note: impl Into<String>) {
+        self.tell(note.into(), true);
+    }
+    /// The same, or what went wrong.
+    pub fn tell(&mut self, note: String, good: bool) {
+        self.good = good.then(|| note.clone());
+        self.note = Some(note);
+    }
+    fn went_well(&self) -> bool {
+        self.note.is_some() && self.note == self.good
+    }
     pub fn show(&mut self, what: Box<dyn Content>, focus: u8, note: Option<String>) {
         (self.what, self.focus, self.note) = (what, focus, note);
     }
@@ -1293,8 +1307,9 @@ impl App {
             d.scroll = 0.;
             self.dialog_rows(o, d, rows, x + 16., y + 46., [x, w], t);
         }
+        let color = if d.went_well() { t.text } else { self.wrong_color() };
         for (i, l) in note.iter().enumerate() {
-            self.raw_label(o, l, x + 16., y + 46. + room + 10. + i as f32 * 18., SIZE, self.wrong_color(), false);
+            self.raw_label(o, l, x + 16., y + 46. + room + 10. + i as f32 * 18., SIZE, color, false);
         }
         // Buttons at the bottom right: the first one is the accept button.
         let yb = y + h - 42.;

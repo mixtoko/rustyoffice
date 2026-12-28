@@ -1603,6 +1603,10 @@ impl SheetView {
                     shapes::draw(&s, b, z, &mut self.letters, None, theme, f, o);
                 }
                 let data = match &d.camera {
+                    None if d.outside.is_some() => {
+                        render::stub(o, f, x, y, w, h, d.outside.as_deref().unwrap_or(""));
+                        cameras::Seen::Drawn
+                    }
                     Some(c) => self.camera(c, d, b, f, o),
                     None => cameras::Seen::Picture(d.data.clone()),
                 };

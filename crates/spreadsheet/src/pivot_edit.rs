@@ -80,6 +80,15 @@ pub(crate) fn date(s: &str) -> Option<f64> {
 
 use crate::pivot::MOST_PAGES;
 
+/// What came of computing all the pivot tables again.
+#[derive(Default, Debug)]
+pub struct PivotsAgain {
+    pub done: usize,
+    /// Why the first one that could not be done was not.
+    pub failed: Option<String>,
+    /// Some source has rows written under it, which are not counted.
+    pub below: bool,
+}
 impl Editor {
     /// Pivot table that holds that cell, by its number in the sheet.
     pub fn pivot_at(l: &Workbook, sheet: usize, f: u32, c: u32) -> Option<usize> {
@@ -280,7 +289,7 @@ impl Editor {
             let name = (1..).map(|n| format!("{base}{n}")).find(|n| !s.pivot_names().contains(n)).unwrap_or_default();
             let (cache, id) = match cache {
                 Some(c) => c.clone(),
-                None => cache.insert(s.new_cache(l, d, calc, None)?).clone(),
+                None => cache.insert(s.new_cache(l, d, calc, d.table_name(l))?).clone(),
             };
             let part = free(&s.package, "xl/pivotTables/pivotTable");
             let x = table_xml(&name, id, d, &fields(l, d), &crate::pivot::titles(l, d), calc, location);
@@ -378,6 +387,20 @@ impl Editor {
         Ok((part, id))
     }
 
+    /// Computes all the tables of the workbook again, as Refresh All does. The ones that cannot be are left as they were.
+    pub fn refresh_pivots(&mut self, l: &mut Workbook) -> PivotsAgain {
+        let mut r = PivotsAgain::default();
+        for i in 0..l.sheets.len() {
+            for k in 0..l.sheets[i].pivots.len() {
+                r.below |= self.read_pivot(l, i, k).is_ok_and(|d| d.rows_below(l) > 0);
+                match self.refresh_pivot(l, i, k) {
+                    Ok(()) => r.done += 1,
+                    Err(e) => r.failed = r.failed.take().or(Some(e)),
+                }
+            }
+        }
+        r
+    }
     /// Computes the table again from its source.
     pub fn refresh_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize) -> R<()> {
         crate::protection::allowed(l.sheets.get(sheet).ok_or("No existe esa hoja")?, crate::protection::Permission::PivotTables)?;
@@ -486,7 +509,7 @@ impl Editor {
         let none = (BTreeMap::new(), vec![]);
         let regrouped = (&d.grouped, &d.extra) != g.def.as_ref().map_or((&none.0, &none.1), |o| (&o.grouped, &o.extra));
         self.keep_slicers(l, &g, d, shared && regrouped)?;
-        let named = g.named.as_deref().filter(|_| g.def.as_ref().is_ok_and(|o| (o.sheet, o.origin) == (d.sheet, d.origin)));
+        let named = if g.def.as_ref().is_ok_and(|o| (o.sheet, o.origin) == (d.sheet, d.origin)) { g.named.clone() } else { d.table_name(l).map(String::from) };
         self.whole(l, (sheet, g.location), |s, l| {
             let location = s.set_cells(l, sheet, (before.f0, before.c0), Some((k, before)), &calc, d)?;
             let (names, titles) = (fields(l, d), crate::pivot::titles(l, d));
@@ -499,7 +522,7 @@ impl Editor {
                 }
                 counted = Some(now);
             } else if shared {
-                let (c, id) = s.new_cache(l, d, &calc, named)?;
+                let (c, id) = s.new_cache(l, d, &calc, named.as_deref())?;
                 edit(&mut s.package, &g.part, |a| {
                     a.root.set_attr("cacheId", &id.to_string());
                     Ok(())
@@ -530,7 +553,7 @@ impl Editor {
                         add_part(&mut s.package, &g.cache, &p, format!("{HEADER}<pivotCacheRecords xmlns=\"{M}\" xmlns:r=\"{RNS}\" count=\"0\"/>").into_bytes(), "pivotCacheRecords", &format!("{KIND}.pivotCacheRecords+xml")).map_err(err)?
                     }
                 };
-                s.package.set(&g.cache, xml_cache(l, d, &calc, &rid, named)?.into_bytes());
+                s.package.set(&g.cache, xml_cache(l, d, &calc, &rid, named.as_deref())?.into_bytes());
             }
             let style = s.pivot_style_made(l, &d.style)?;
             edit(&mut s.package, &g.part, |a| {
@@ -1192,7 +1215,7 @@ pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<(Definition
         (Some(r), _) => (ws.attr("sheet").and_then(|s| l.sheet_index(s)).ok_or("La hoja de origen ya no existe")?, r),
         (None, Some(n)) => {
             if let Some((i, t)) = l.sheets.iter().enumerate().find_map(|(i, h)| h.tables.iter().find(|t| t.name.eq_ignore_ascii_case(n)).map(|t| (i, t))) {
-                (i, t.range)
+                (i, crate::pivot::rows_of(t))
             } else {
                 let nm = l.names.iter().find(|x| x.name.eq_ignore_ascii_case(n)).ok_or("El origen de la tabla dinámica ya no existe")?;
                 let (h, r) = nm.formula.rsplit_once('!').ok_or("El origen de la tabla dinámica no es un rango")?;

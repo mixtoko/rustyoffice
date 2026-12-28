@@ -82,8 +82,27 @@ pub(in super::super) struct Bringing {
     pub(in super::super) fetch: Option<Fetch>,
     /// Read again, waiting for whether they go over other cells.
     waiting: Option<(u64, Got)>,
+    /// What is being read is all of it, and the pivot tables go after.
+    all: bool,
 }
 
+/// What is said of the pivot tables computed again, if there was any.
+fn pivots_said(p: &::spreadsheet::PivotsAgain) -> Option<String> {
+    let done = match p.done {
+        0 => None,
+        1 => Some(said("Tabla dinámica actualizada")),
+        n => Some(trf!("{} tablas dinámicas actualizadas", n)),
+    };
+    let but = match &p.failed {
+        Some(e) => Some(said(e)),
+        // Left out, but not without a word.
+        None => p.below.then(|| said("Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú")),
+    };
+    match (done, but) {
+        (Some(a), Some(b)) => Some(format!("{a}. {b}")),
+        (a, b) => a.or(b),
+    }
+}
 fn said(e: &str) -> String {
     crate::lang::tr(e).to_string()
 }
@@ -406,8 +425,8 @@ impl Content for Address {
 struct Reading;
 /// It has been read.
 struct Done;
-/// It is in the sheet, with what is said of it.
-pub(super) struct Refreshed(pub String);
+/// It is in the sheet, with what is said of it, and if all went well.
+pub(super) struct Refreshed(pub String, pub bool);
 impl Content for Reading {
     fn title(&self) -> String {
         "Leyendo…".into()
@@ -476,7 +495,7 @@ impl Content for Accept {
             *self = Accept::of(next, self.only.take());
             return Err(String::new());
         }
-        app.read_again(links)
+        app.read_again(links, self.only.is_none())
     }
 }
 impl Accept {
@@ -618,7 +637,7 @@ impl App {
         }
         let ask = self.not_accepted(&links);
         if ask.is_empty() {
-            return self.read_again(links).map(|()| None);
+            return self.read_again(links, false).map(|()| None);
         }
         Ok(Some(Dialog::new(self.current_tab(), Box::new(Accept::of(ask, Some(links))), vec![], CANCEL)))
     }
@@ -636,18 +655,27 @@ impl App {
         }
         let (links, others) = self.brought_links();
         if links.is_empty() {
+            // Most workbooks have nothing from outside, and what is refreshed are their pivot tables.
+            if self.sheet_view().is_some_and(|v| ::spreadsheet::census::Census::whole(&v.workbook).pivots > 0) {
+                match self.dialog_edit(|e, v| Ok(e.refresh_pivots(&mut v.workbook))) {
+                    Ok(p) => self.notify(pivots_said(&p).unwrap_or_default()),
+                    Err(e) => self.notify(e),
+                }
+                return;
+            }
             return self.notify(if others > 0 { "Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están" } else { "No hay datos traídos de un archivo HTML o XML" });
         }
         let ask = self.not_accepted(&links);
         if !ask.is_empty() {
             return self.open_dialog(Box::new(Accept::of(ask, None)), vec![], CANCEL);
         }
-        if let Err(e) = self.read_again(links) {
+        if let Err(e) = self.read_again(links, true) {
             self.notify(e);
         }
     }
     /// Reads them in another thread: each file once.
-    fn read_again(&mut self, links: Vec<Link>) -> Result<(), String> {
+    fn read_again(&mut self, links: Vec<Link>, all: bool) -> Result<(), String> {
+        self.brought.all = all;
         let tab = self.current_tab();
         // Only what has been accepted, whatever the workbook says.
         let from: Vec<_> = links.into_iter().map(|k| (self.brought.accepted.get(&(tab, k.target.clone())).cloned(), k)).collect();
@@ -782,8 +810,18 @@ impl App {
         }
         let cut = good.iter().any(|x| x.1.cut);
         let n = good.len();
-        if n > 0 {
-            if let Err(e) = self.dialog_edit(|e, v| e.refresh_brought(&mut v.workbook, &good)) {
+        // The pivot tables may be of what has just come: after it, and in the same step.
+        let mut pivots = None;
+        if n > 0 || self.brought.all {
+            let all = self.brought.all;
+            let r = self.dialog_edit(|e, v| {
+                if n > 0 {
+                    e.refresh_brought(&mut v.workbook, &good)?;
+                }
+                pivots = all.then(|| e.refresh_pivots(&mut v.workbook));
+                Ok(())
+            });
+            if let Err(e) = r {
                 failed.push(said(&e));
             }
         }
@@ -794,8 +832,12 @@ impl App {
             None if n == 1 => said("1 tabla actualizada"),
             None => trf!("{} tablas actualizadas", n),
         };
+        let t = match pivots.as_ref().and_then(pivots_said) {
+            Some(p) => format!("{t}. {p}"),
+            None => t,
+        };
         self.tabs[i].note = Some(t.clone());
-        self.give_dialog(tab, Box::new(Refreshed(t)));
+        self.give_dialog(tab, Box::new(Refreshed(t, failed.is_empty() && !cut && pivots.is_none_or(|p| p.failed.is_none() && !p.below))));
         self.current = here;
     }
 

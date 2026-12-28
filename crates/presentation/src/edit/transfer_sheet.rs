@@ -9,7 +9,8 @@ const SLIDE: &str = "http://schemas.openxmlformats.org/presentationml/2006/main"
 /// A shape of a sheet. Its XML has the prefixes `xdr`, `a` and `r`, and does not declare them.
 pub struct SheetShape {
     pub xml: String,
-    /// Identifiers with the pictures they are of (extension and bytes) and with the links.
+    /// Identifiers with the pictures they are of (extension and bytes) and with the links, which are also
+    /// the addresses of the pictures that are outside.
     pub pictures: Vec<(String, String, Vec<u8>)>,
     pub links: Vec<(String, String)>,
     /// Identifiers with the charts they are of (their part and their workbook).
@@ -38,7 +39,9 @@ fn packed(xml: &str, pictures: &[(String, String, Vec<u8>)], links: &[(String, S
         relationship(id, "image", &format!("image.{ext}"), false, b);
     }
     for (id, to) in links {
-        relationship(id, "hyperlink", to, true, &[]);
+        // That of a picture that is outside is named so by its `a:blip`.
+        let kind = if xml.contains(&format!(" r:link=\"{id}\"")) { "image" } else { "hyperlink" };
+        relationship(id, kind, to, true, &[]);
     }
     for (id, xml, book) in charts {
         chart_record(&mut o, id, xml, book);
@@ -88,7 +91,7 @@ impl SheetShape {
             let data = f.next().unwrap_or_default();
             match (kind.as_str(), external == "1") {
                 ("image", false) => pictures.push((id, target.rsplit_once('.')?.1.to_ascii_lowercase(), data.to_vec())),
-                ("hyperlink", true) => links.push((id, target)),
+                ("hyperlink" | "image", true) => links.push((id, target)),
                 _ => return None,
             }
         }

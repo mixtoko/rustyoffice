@@ -89,7 +89,7 @@ pub(crate) use odt_read::{base64, clip_of, extension};
 
 /// ODT (or its template, or a `.fodt`) to DOCX, in memory.
 pub fn to_docx(odf: &[u8]) -> ConvResult {
-    crate::allowance::whole(|| to_docx_inside(odf))
+    crate::allowance::whole_of(odf, || to_docx_inside(odf))
 }
 fn to_docx_inside(odf: &[u8]) -> ConvResult {
     let doc = odt_read::read(odf)?;
@@ -99,7 +99,7 @@ fn to_docx_inside(odf: &[u8]) -> ConvResult {
 
 /// The same for a DOCX that goes as it is to other programs, inside another file.
 pub(crate) fn to_docx_for_others(odf: &[u8]) -> ConvResult {
-    crate::allowance::whole(|| to_docx_for_others_inside(odf))
+    crate::allowance::whole_of(odf, || to_docx_for_others_inside(odf))
 }
 fn to_docx_for_others_inside(odf: &[u8]) -> ConvResult {
     let doc = odt_read::read(odf)?;
@@ -171,6 +171,9 @@ pub fn to_rtf(ooxml: &[u8], paint: PaintChart) -> ConvResult {
 /// The same and, if there are tracked changes, whether `again`, which makes a DOCX of the RTF, gives
 /// them back: [`changes::NOT_THE_SAME`] says it if it does not.
 pub fn to_rtf_checked(ooxml: &[u8], paint: PaintChart, again: Option<fn(&[u8]) -> Option<Vec<u8>>>) -> ConvResult {
+    crate::allowance::whole(|| to_rtf_inside(ooxml, paint, again))
+}
+fn to_rtf_inside(ooxml: &[u8], paint: PaintChart, again: Option<fn(&[u8]) -> Option<Vec<u8>>>) -> ConvResult {
     let mut doc = docx_read::read_painting(ooxml, Some(paint))?;
     let was = again.filter(|_| doc.has_changes()).map(|f| (f, [true, false].map(|a| doc.decided(a))));
     doc.ends_before();

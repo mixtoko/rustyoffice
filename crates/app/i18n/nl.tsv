@@ -4500,7 +4500,7 @@ Exacto {} pt	Exact {} pt
 Mínimo {} pt	Minstens {} pt
 Usuario	Gebruiker
 Campo	Veld
-Imagen externa	Gekoppelde afbeelding
+Imagen enlazada	Gekoppelde afbeelding
 Imagen {} no compatible	Niet-ondersteunde afbeelding ({})
 Objeto incrustado	Ingesloten object
 Escenario	Scenario
@@ -6524,6 +6524,19 @@ Recuperar lo que se pueda	Herstellen wat kan
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	Dit zijn OneNote-notities, die RustyOffice niet opent. Exporteer ze in OneNote naar Word of pdf.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	‘{}’ is eigenlijk {} en is zo geopend. Kies een andere naam om wijzigingen op te slaan
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	‘{}’ is een webpagina. Als je die hebt gedownload, kan het een melding van de website zijn en niet het bestand dat je wilde
+Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú	Er staan rijen onder de gegevens van een draaitabel die niet worden meegeteld: vernieuw de tabel via het menu om ze op te nemen
+{} tablas dinámicas actualizadas	{} draaitabellen vernieuwd
+Campo «{}»	Veld ‘{}’
+Campo «{}» (página {})	Veld ‘{}’ (pagina {})
+El comentario tiene que ser uno de estos: {}	De opmerking moet een van deze zijn: {}
+Ese campo no admite comentario	Dat veld staat geen opmerking toe
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Dat veld heeft geen zichtbaar kader: de handtekening is niet te zien op de pagina.
+Firmar en	Ondertekenen in
+Pulsa sobre otro campo de la página para firmar en él.	Klik op een ander veld op de pagina om daarin te ondertekenen.
+Sin recuadro	Geen kader
+Un recuadro nuevo	Een nieuw kader
+sin nombre	zonder naam
+Los títulos se repiten desde la primera fila: pon ahí el cursor o elige las filas desde ella	Titels worden herhaald vanaf de eerste rij: plaats de cursor daar of kies de rijen vanaf die rij
 Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Verplaats RustyOffice eerst naar de map Programma’s en open het opnieuw: het staat nu op een plek die elke keer verandert.
 Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Let op: u hebt uw hele persoonlijke map gekozen, een map die deze bevat of een hele schijf. De agent ziet alle documenten daarin. Kies liever een kleinere map.
 Añade una carpeta para ver lo que hay que copiar.	Voeg een map toe om te zien wat u moet kopiëren.

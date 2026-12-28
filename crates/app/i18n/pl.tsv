@@ -4500,7 +4500,7 @@ Exacto {} pt	Dokładnie {} pt
 Mínimo {} pt	Co najmniej {} pt
 Usuario	Użytkownik
 Campo	Pole
-Imagen externa	Obraz zewnętrzny
+Imagen enlazada	Połączony obraz
 Imagen {} no compatible	Nieobsługiwany obraz {}
 Objeto incrustado	Obiekt osadzony
 Escenario	Scenariusz
@@ -6524,6 +6524,19 @@ Recuperar lo que se pueda	Odzyskaj, co się da
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	To notatki programu OneNote, których RustyOffice nie otwiera. W OneNote wyeksportuj je do Worda lub PDF.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	„{}” to w rzeczywistości {} i tak go otwarto. Aby zapisać zmiany, wybierz inną nazwę
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	„{}” to strona internetowa. Jeśli ją pobrano, może to być komunikat witryny, a nie plik, o który chodziło
+Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú	Pod danymi tabeli przestawnej są wiersze, które nie są liczone: aby je uwzględnić, odśwież ją z jej menu
+{} tablas dinámicas actualizadas	Odświeżone tabele przestawne: {}
+Campo «{}»	Pole „{}”
+Campo «{}» (página {})	Pole „{}” (strona {})
+El comentario tiene que ser uno de estos: {}	Komentarz musi być jednym z tych: {}
+Ese campo no admite comentario	To pole nie dopuszcza komentarza
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	To pole nie ma widocznej ramki: podpis nie będzie widoczny na stronie.
+Firmar en	Podpisz w
+Pulsa sobre otro campo de la página para firmar en él.	Kliknij inne pole na stronie, aby w nim podpisać.
+Sin recuadro	Bez ramki
+Un recuadro nuevo	Nowa ramka
+sin nombre	bez nazwy
+Los títulos se repiten desde la primera fila: pon ahí el cursor o elige las filas desde ella	Nagłówki powtarzają się od pierwszego wiersza: umieść tam kursor lub wybierz wiersze, zaczynając od niego
 Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Najpierw przenieś RustyOffice do folderu Aplikacje i otwórz go ponownie: teraz znajduje się w miejscu, które za każdym razem się zmienia.
 Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Uwaga: wybrano cały folder domowy, folder, który go zawiera, albo cały dysk. Agent zobaczy wszystkie znajdujące się tam dokumenty. Lepiej wybrać mniejszy folder.
 Añade una carpeta para ver lo que hay que copiar.	Dodaj folder, aby zobaczyć, co skopiować.

@@ -109,6 +109,16 @@ fn panel_preview_and_generate() {
     assert_eq!(b2.action(c(Oc::Open)), None);
     b2.wait();
     assert_eq!(b2.app.merge.as_ref().unwrap().selected.len(), 3);
+    // What is asked for before the data have been read is done as soon as they are.
+    for q in [What::Pdf, What::Folder] {
+        let mut b = Bench::new();
+        b.app.open(doc.clone());
+        b.wait();
+        assert_eq!(b.app.merge_with_data(Oc::Generate(q)), None);
+        let asked = b.wait_for(|e| matches!(e, Event::Merge(Message::Data { .. })));
+        assert!(matches!(asked, Some(WindowCommand::Merge(Request { what, .. })) if what == q));
+        assert!(b.app.merge.as_ref().unwrap().waiting.is_none());
+    }
     std::fs::remove_file(&data).unwrap();
     let mut b3 = Bench::new();
     b3.app.open(doc);

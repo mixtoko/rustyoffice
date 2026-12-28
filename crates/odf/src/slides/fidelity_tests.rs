@@ -288,9 +288,10 @@ fn picture_bullets_both_ways() {
     let x = part(&pptx, "ppt/slides/slide1.xml");
     let k = x.find("<a:buBlip><a:blip r:embed=\"").unwrap_or_else(|| panic!("{x}"));
     let size: i64 = x[..k].rsplit("<a:buSzPct val=\"").next().unwrap().split('"').next().unwrap().parse().unwrap();
-    assert!((99_000..=101_000).contains(&size) && x.contains("<a:buChar char=\"•\"/>"), "{x}");
+    assert!((99_000..=101_000).contains(&size) && x.contains("<a:buBlip><a:blip r:link=\""), "{x}");
     let x = part(&super::from_pptx(&pptx).unwrap().bytes, "content.xml");
-    assert!(x.contains("<text:list-level-style-image text:level=\"1\" xlink:href=\"Pictures/") && x.contains("fo:width=\"0.98") && x.contains("fo:height=\"0.49"), "{x}");
+    // The one that is not there is still named.
+    assert!(x.contains("xlink:href=\"Pictures/no.png\"") && x.contains("<text:list-level-style-image text:level=\"1\" xlink:href=\"Pictures/") && x.contains("fo:width=\"0.98") && x.contains("fo:height=\"0.49"), "{x}");
 }
 
 /// Each slide keeps the format of its date, whatever that of its master.
@@ -341,4 +342,58 @@ fn the_field_of_the_title_shows_it_in_libreoffice() {
     // It is not a name of its own: with another title, the field follows it.
     let mut e = Editor::new(super::to_pptx(&odp).unwrap().bytes).unwrap();
     assert_eq!((1..3).map(|i| e.nombre_pagina(i)).collect::<Vec<_>>(), [None, None]);
+}
+
+/// With only the title slide, which has none, the footer is in the master, as LibreOffice has it, and
+/// it is that of the slides that come after it once the ODP is opened again.
+#[test]
+fn an_odp_with_only_its_title_slide_keeps_the_footer_to_come() {
+    use presentation::edit::{Editor, Footer, FooterDate};
+    let texts = |e: &mut Editor, i: usize| e.page(i, &mut render::Fonts::default()).unwrap().texts.iter().map(|t| t.shape.text.clone()).collect::<Vec<_>>().join("|");
+    let again = |e: &mut Editor| {
+        let odp = super::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+        (Editor::new(super::to_pptx(&odp).unwrap().bytes).unwrap(), odp)
+    };
+    let new = |e: &mut Editor, at: usize| {
+        // The one with a title and contents.
+        e.new_slide(Some(at), 1).unwrap()
+    };
+    for f in [
+        Footer { date: Some(FooterDate::Fixed("May <3>".into())), number: true, text: Some("Helios".into()) },
+        Footer { date: Some(FooterDate::Auto(3)), number: false, text: None },
+        Footer { date: Some(FooterDate::Auto(12)), number: false, text: None },
+        Footer { date: None, number: true, text: None },
+        Footer { date: None, number: false, text: Some("Helios".into()) },
+    ] {
+        let mut e = Editor::blank();
+        e.set_footer(&[0], &f, true).unwrap();
+        let (mut e, odp) = again(&mut e);
+        if f.text.is_some() {
+            assert!(part(&odp, "styles.xml").contains("Helios") && !part(&odp, "content.xml").contains("Helios"));
+        }
+        assert_eq!((e.footer(0), e.footer_to_come()), (Footer::default(), f.clone()));
+        // And once more, and to a PPTX.
+        let (mut e, _) = again(&mut e);
+        assert_eq!(e.footer_to_come(), f);
+        assert!(!texts(&mut e, 0).contains("Helios"));
+        let one = new(&mut e, 0);
+        assert_eq!(e.footer(one), f);
+        assert_eq!(texts(&mut e, one).contains("Helios"), f.text.is_some());
+        // Those that come after the slides there are, too.
+        let (mut e, _) = again(&mut e);
+        let two = new(&mut e, 1);
+        assert_eq!((e.footer(0), e.footer(two)), (Footer::default(), f.clone()));
+    }
+    // Asked for in the ODP, and taken away there.
+    let (mut e, _) = again(&mut Editor::blank());
+    let f = Footer { date: None, number: true, text: Some("Helios".into()) };
+    e.set_footer(&[0], &f, true).unwrap();
+    let (mut e, _) = again(&mut e);
+    assert_eq!(e.footer_to_come(), f);
+    e.set_footer(&[0], &Footer::default(), true).unwrap();
+    let (mut e, odp) = again(&mut e);
+    assert_eq!(e.footer_to_come(), Footer::default());
+    assert!(!part(&odp, "styles.xml").contains("Helios"));
+    let one = new(&mut e, 0);
+    assert_eq!(e.footer(one), Footer::default());
 }

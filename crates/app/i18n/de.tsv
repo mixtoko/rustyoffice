@@ -4564,7 +4564,7 @@ Exacto {} pt	Genau {} pt
 Mínimo {} pt	Mindestens {} pt
 Usuario	Benutzer
 Campo	Feld
-Imagen externa	Verknüpftes Bild
+Imagen enlazada	Verknüpftes Bild
 Imagen {} no compatible	Nicht unterstütztes Bild ({})
 Objeto incrustado	Eingebettetes Objekt
 Escenario	Szenario
@@ -6588,6 +6588,19 @@ Recuperar lo que se pueda	Lesbares wiederherstellen
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	Das sind OneNote-Notizen, die RustyOffice nicht öffnet. Exportieren Sie sie in OneNote als Word oder PDF.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	„{}“ ist in Wirklichkeit {} und wurde so geöffnet. Wählen Sie einen anderen Namen, um Änderungen zu speichern
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	„{}“ ist eine Webseite. Wenn Sie sie heruntergeladen haben, ist es vielleicht ein Hinweis der Website und nicht die gewünschte Datei
+Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú	Unter den Daten einer Pivot-Tabelle stehen Zeilen, die nicht mitgezählt werden: Um sie aufzunehmen, aktualisieren Sie sie über ihr Menü
+{} tablas dinámicas actualizadas	{} Pivot-Tabellen aktualisiert
+Campo «{}»	Feld „{}“
+Campo «{}» (página {})	Feld „{}“ (Seite {})
+El comentario tiene que ser uno de estos: {}	Der Kommentar muss einer von diesen sein: {}
+Ese campo no admite comentario	Dieses Feld lässt keinen Kommentar zu
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Dieses Feld ist nicht sichtbar: Die Signatur wird auf der Seite nicht zu sehen sein.
+Firmar en	Signieren in
+Pulsa sobre otro campo de la página para firmar en él.	Klicken Sie auf ein anderes Feld der Seite, um darin zu signieren.
+Sin recuadro	Ohne sichtbares Feld
+Un recuadro nuevo	Ein neues Feld
+sin nombre	ohne Namen
+Los títulos se repiten desde la primera fila: pon ahí el cursor o elige las filas desde ella	Überschriften wiederholen sich ab der ersten Zeile: Setzen Sie den Cursor dorthin oder wählen Sie die Zeilen ab dieser aus
 Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Verschieben Sie RustyOffice zuerst in den Ordner „Programme“ und öffnen Sie es erneut: Es liegt jetzt an einem Ort, der sich jedes Mal ändert.
 Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Achtung: Sie haben Ihren gesamten persönlichen Ordner, einen übergeordneten Ordner oder ein ganzes Laufwerk gewählt. Der Agent sieht alle Dokumente darin. Besser ist ein kleinerer Ordner.
 Añade una carpeta para ver lo que hay que copiar.	Fügen Sie einen Ordner hinzu, um zu sehen, was zu kopieren ist.

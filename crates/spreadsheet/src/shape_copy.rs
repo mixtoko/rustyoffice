@@ -28,6 +28,7 @@ const PICTURES: [(&str, &str); 6] = [("png", "image/png"), ("jpeg", "image/jpeg"
 pub enum Reference {
     /// Its extension and its bytes.
     Picture(String, Vec<u8>),
+    /// That of a picture too, if an `a:blip` has it as its `r:link`.
     Link(String),
     Chart(ChartCopy),
 }
@@ -208,7 +209,7 @@ impl Editor {
                 continue;
             }
             let r = rels.get(&id)?;
-            let what = if (r.external || r.target.starts_with('#')) && r.kind == "hyperlink" {
+            let what = if (r.external || r.target.starts_with('#')) && r.kind == "hyperlink" || r.external && r.kind == "image" {
                 Reference::Link(r.target.clone())
             } else if !r.external && r.kind == "image" {
                 let ext = r.target.rsplit_once('.')?.1.to_ascii_lowercase();
@@ -364,7 +365,11 @@ impl Editor {
                                 }
                             }
                         }
-                        Reference::Link(to) => e.link_of_drawing(&drawing, to)?,
+                        Reference::Link(to) => {
+                            let mut outside = false;
+                            x.walk(&mut |x| outside |= x.is("blip") && x.attr("r:link").as_deref() == Some(id));
+                            e.address_of_drawing(&drawing, to, if outside { "image" } else { "hyperlink" })?
+                        }
                         Reference::Chart(_) => {
                             let (id, g) = charts.next().ok_or_else(bad)?;
                             frames.insert(id.clone(), g);
@@ -439,7 +444,10 @@ impl Editor {
     }
     /// The relationship of the drawing with an address. Returns its id.
     pub(crate) fn link_of_drawing(&mut self, drawing: &str, to: &str) -> R<String> {
-        let id = ooxml::parts::add_relationship(&mut self.package, drawing, "", "hyperlink").map_err(err)?;
+        self.address_of_drawing(drawing, to, "hyperlink")
+    }
+    fn address_of_drawing(&mut self, drawing: &str, to: &str, kind: &str) -> R<String> {
+        let id = ooxml::parts::add_relationship(&mut self.package, drawing, "", kind).map_err(err)?;
         edit(&mut self.package, &rels_path(drawing), |a| {
             if let Some(r) = a.root.elems_mut().find(|r| r.attr("Id").as_deref() == Some(&id)) {
                 r.set_attr("Target", to);
@@ -509,6 +517,24 @@ mod tests {
         let mut what: Vec<_> = y.references.into_iter().map(|r| r.1).collect();
         what.light_sort_by_key(|w| matches!(w, Reference::Link(_)));
         assert_eq!(what, [Reference::Picture("png".into(), png), Reference::Link("https://example.org/?a=1&b=2".into())]);
+    }
+    /// A picture that is outside is copied by its address, which is not that of a link.
+    #[test]
+    fn a_picture_that_is_outside() {
+        let to = "https://example.invalid/a.png?x=1&y=2";
+        let xml = "<xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"8\" name=\"F\"><a:hlinkClick r:id=\"rId9\"/></xdr:cNvPr><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:link=\"rId4\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"476250\" cy=\"476250\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>";
+        let references = vec![("rId4".into(), Reference::Link(to.into())), ("rId9".into(), Reference::Link("https://example.org/".into()))];
+        let x = LooseShape { xml: xml.into(), references: references.clone(), size: (50., 50.) };
+        let (mut l, mut e) = workbook(&[""]);
+        for times in 1..3 {
+            e.paste_shape(&mut l, 0, (1, 1), &x, "D").unwrap();
+            l = reread(&mut e, &l);
+            let seen = l.sheets[0].objects.iter().filter(|o| matches!(&o.content, crate::Content::Image(p) if p.outside.as_deref().is_some_and(|s| s.ends_with(to)))).count();
+            assert_eq!((seen, l.sheets[0].objects.len()), (times, times));
+            let mut again: Vec<_> = e.loose_shape(&l, 0, times - 1).unwrap().references.into_iter().map(|r| r.1).collect();
+            again.light_sort_by_key(|w| matches!(w, Reference::Link(t) if t == "https://example.org/"));
+            assert_eq!(again, references.iter().map(|r| r.1.clone()).collect::<Vec<_>>());
+        }
     }
     #[test]
     fn what_is_not_a_shape_is_not_pasted() {

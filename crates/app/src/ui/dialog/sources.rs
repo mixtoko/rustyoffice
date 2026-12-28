@@ -39,7 +39,7 @@ impl Sources {
         }
         *self = Sources::read(app, self.selected);
         self.show(d);
-        d.note = Some("Origen cambiado. Los datos siguen como estaban hasta que actualices".into());
+        d.say("Origen cambiado. Los datos siguen como estaban hasta que actualices");
         true
     }
     fn forget(&mut self, app: &mut App, d: &mut Dialog, v: &[Link]) {
@@ -47,7 +47,7 @@ impl Sources {
             Ok(()) => {
                 *self = Sources::read(app, self.selected);
                 self.show(d);
-                d.note = Some("Los datos se quedan en la hoja y ya no se actualizan".into());
+                d.say("Los datos se quedan en la hoja y ya no se actualizan");
             }
             Err(e) => d.note = Some(e),
         }
@@ -98,7 +98,7 @@ impl Content for Sources {
             (Act::Button(UPDATE), Some(k)) => match app.refresh_some(vec![k]) {
                 // It is asked over this one, which is there again after it.
                 Ok(next @ Some(_)) => d.next = next.map(Box::new),
-                Ok(None) => d.note = Some("Leyendo…".into()),
+                Ok(None) => d.say("Leyendo…"),
                 Err(e) => d.note = Some(e),
             },
             (Act::Button(FILE), Some(_)) if app.can_edit() => app.ask_dialog_file(),
@@ -128,7 +128,7 @@ impl Content for Sources {
             Ok(p) => p,
             Err(x) => {
                 if let Ok(r) = x.downcast::<brought::Refreshed>() {
-                    d.note = Some(r.0);
+                    d.tell(r.0, r.1);
                 }
                 return;
             }

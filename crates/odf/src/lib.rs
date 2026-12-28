@@ -8,6 +8,7 @@ mod chart;
 pub mod macros;
 mod names;
 pub mod objects;
+mod outside;
 pub mod sheets;
 pub mod slides;
 mod sound;

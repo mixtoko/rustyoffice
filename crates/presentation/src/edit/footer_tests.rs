@@ -79,3 +79,43 @@ fn a_drawing_shows_its_footer() {
     let p = e.page(0, &mut Fonts::default()).unwrap();
     assert!(p.texts.iter().all(|t| t.x > 0. && t.x < w && t.y > h * 0.8 && t.y < h), "at the foot of the page");
 }
+
+/// With only the title slide there was nowhere to put it, and it was lost without a word.
+#[test]
+fn the_slides_to_come_have_the_footer_asked_for_with_only_a_title_slide() {
+    let f = Footer { date: Some(FooterDate::Fixed("May <3>".into())), number: true, text: Some("Own &[title]".into()) };
+    let mut e = Editor::blank();
+    let k = e.layout_with(&["title", "obj"]);
+    e.set_footer(&[0], &f, true).unwrap();
+    assert_eq!((e.footer(0), e.footer_to_come()), (Footer::default(), f.clone()));
+    // It is saved with the presentation, as PowerPoint does, and the title slide does not show it.
+    let b = e.bytes().unwrap();
+    let mut q = Package::from_bytes(b.clone()).unwrap();
+    let x = String::from_utf8(q.part("ppt/slideLayouts/slideLayout2.xml").unwrap()).unwrap();
+    assert!(x.contains("<p:hf hdr=\"0\"/>") && x.contains("May &lt;3&gt;"), "{x}");
+    let mut e2 = Editor::new(b).unwrap();
+    assert!(!texts(&mut e2, 0).contains("May"));
+    for e in [&mut e, &mut e2] {
+        let one = e.new_slide(Some(0), k).unwrap();
+        assert_eq!(e.footer(one), f);
+        assert!(texts(e, one).contains("May <3>"));
+        // Those others say what there is from then on.
+        e.set_footer(&[0, 1], &Footer::default(), true).unwrap();
+        let two = e.new_slide(Some(1), k).unwrap();
+        assert_eq!(e.footer(two), Footer::default());
+        for _ in 0..3 {
+            assert!(e.undo(false));
+        }
+        assert_eq!((e.num(), e.footer_to_come()), (1, f.clone()));
+    }
+    // One step, and taken away by asking for none.
+    assert!(e.undo(false));
+    assert_eq!(e.footer_to_come(), Footer::default());
+    let n = Footer { number: true, ..Default::default() };
+    e2.set_footer(&[0], &n, true).unwrap();
+    assert_eq!(e2.footer_to_come(), n);
+    e2.set_footer(&[0], &Footer::default(), true).unwrap();
+    assert_eq!(e2.footer_to_come(), Footer::default());
+    let one = e2.new_slide(Some(0), k).unwrap();
+    assert_eq!(e2.footer(one), Footer::default());
+}

@@ -4564,7 +4564,7 @@ Exacto {} pt	Exacte {} pt
 Mínimo {} pt	Mínim {} pt
 Usuario	Usuari
 Campo	Camp
-Imagen externa	Imatge externa
+Imagen enlazada	Imatge enllaçada
 Imagen {} no compatible	Imatge {} no compatible
 Objeto incrustado	Objecte incrustat
 Escenario	Escenari
@@ -6588,6 +6588,19 @@ Recuperar lo que se pueda	Recupera el que es pugui
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	Són notes d'OneNote, que RustyOffice no obre. A OneNote, exporta-les a Word o a PDF.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	«{}» és en realitat {}, i així s'ha obert. Per desar canvis, tria un altre nom
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	«{}» és una pàgina web. Si l'has baixada, pot ser un avís del web i no el fitxer que volies
+Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú	Hi ha files sota les dades d'una taula dinàmica que no es compten: per incloure-les, actualitzeu-la des del seu menú
+{} tablas dinámicas actualizadas	{} taules dinàmiques actualitzades
+Campo «{}»	Camp «{}»
+Campo «{}» (página {})	Camp «{}» (pàgina {})
+El comentario tiene que ser uno de estos: {}	El comentari ha de ser un d’aquests: {}
+Ese campo no admite comentario	Aquest camp no admet comentari
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Aquest camp no té un requadre visible: la signatura no es veurà a la pàgina.
+Firmar en	Signar a
+Pulsa sobre otro campo de la página para firmar en él.	Prem un altre camp de la pàgina per signar-hi.
+Sin recuadro	Sense requadre
+Un recuadro nuevo	Un requadre nou
+sin nombre	sense nom
+Los títulos se repiten desde la primera fila: pon ahí el cursor o elige las filas desde ella	Els títols es repeteixen des de la primera fila: posa-hi el cursor o tria les files des d'ella
 Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Abans, porta RustyOffice a la carpeta Aplicacions i torna a obrir-lo: ara és en un lloc que canvia cada vegada.
 Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Atenció: has triat tota la teva carpeta personal, una que la conté o un disc sencer. L’agent veurà tots els documents que hi hagi. És millor triar-ne una de més petita.
 Añade una carpeta para ver lo que hay que copiar.	Afegeix una carpeta per veure què cal copiar.

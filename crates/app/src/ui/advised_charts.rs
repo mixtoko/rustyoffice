@@ -70,7 +70,7 @@ impl App {
                 // With a single cell, all the data around it.
                 Ok(match self.ranges() {
                     v if v.len() > 1 => v,
-                    _ if (r.f0, r.c0) == (r.f1, r.c1) => vec![super::sheet::whole_block(&h, f, c)],
+                    _ if (r.f0, r.c0) == (r.f1, r.c1) => vec![super::sheet::drawn_block(&h, f, c)],
                     _ => vec![r],
                 })
             }

@@ -1626,6 +1626,9 @@ pub fn pt(v: f32) -> String {
 /// By it LibreOffice measures the indents of a paragraph with borders to its text, as Word, and not to
 /// the border, as ODF does and we write them.
 pub const TO_THE_TEXT: &str = "InvertBorderSpacing";
+/// Without it LibreOffice measures the letters for its printer, and the lines end elsewhere. It writes it
+/// in all of its texts, and only one that asks for the printer says `disabled`: a rule that is false.
+pub const NO_PRINTER: &str = "PrinterIndependentLayout";
 /// Whether the grid of the page is that of its tables too (`Doc::grid_in_tables`).
 pub const GRID_IN_TABLES: &str = "AdjustTableLineHeightsToGridHeight";
 /// Settings of an ODT that change how it is laid out, with what LibreOffice gives them in a text

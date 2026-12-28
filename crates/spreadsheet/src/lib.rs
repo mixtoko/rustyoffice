@@ -89,7 +89,7 @@ mod pivot_points;
 mod pivot_styles;
 mod places;
 mod plain;
-pub use pivot_edit::Target;
+pub use pivot_edit::{PivotsAgain, Target};
 mod in_place;
 mod bulk;
 mod later;
@@ -161,6 +161,7 @@ pub mod autoformat;
 pub mod table_styles;
 pub mod tables;
 mod tables_edit;
+mod table_charts;
 pub mod theme_edit;
 mod tables_ods;
 mod lists_grow;
@@ -550,6 +551,8 @@ pub struct Picture {
     pub link: Option<Arc<ObjectLink>>,
     /// The cells it shows, if it is a live picture of some.
     pub camera: Option<Arc<cameras::Camera>>,
+    /// What is seen in its place, if it is outside of the book and nobody has read it.
+    pub outside: Option<Arc<str>>,
     /// Its background and its border, as those of a rectangle, if it has any.
     pub frame: Option<Arc<shapes::Shape>>,
 }
