@@ -241,7 +241,7 @@ pub struct Controls {
     open: Vec<Open>,
     next: u32,
 }
-struct Open {
+pub struct Open {
     section: NamedSection,
     /// Where its content starts, once something has been written in it.
     from: Option<usize>,
@@ -270,6 +270,13 @@ impl Controls {
         if let Some(x) = self.open.pop() {
             finish(&x, o);
         }
+    }
+    /// For another part of the document, such as a header: none is open there. They come `back` after it.
+    pub fn apart(&mut self) -> Vec<Open> {
+        std::mem::take(&mut self.open)
+    }
+    pub fn back(&mut self, around: Vec<Open>) {
+        self.open = around;
     }
     pub fn is_empty(&self) -> bool {
         self.open.is_empty()

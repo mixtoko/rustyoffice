@@ -91,6 +91,26 @@ fn over_pages_and_columns() {
     assert!(e.named_sections().is_empty());
 }
 
+/// The header of a page that comes inside a named section is not in it: its control was opened in the
+/// header and closed in the text, and the document was read as damaged, without what followed.
+#[test]
+fn a_header_inside_a_section() {
+    let head = r#"<style:header><text:section text:name="Suya"><text:p>arriba</text:p></text:section></style:header>"#;
+    let masters = MASTER_PAGES.replace("style:page-layout-name=\"pm2\"/>", &format!("style:page-layout-name=\"pm2\">{head}</style:master-page>"));
+    for hidden in ["", r#" text:display="none""#] {
+        let body = format!(r#"<text:p>a</text:p><text:section text:name="Larga"{hidden}><text:p>b</text:p><text:p text:style-name="PO">c</text:p></text:section><text:p>d</text:p>"#);
+        let b = to_docx(&odt("", AUTOS, &body, &masters)).unwrap().bytes;
+        well_formed(&b);
+        let mut e = Editor::new(b).unwrap();
+        assert!(!e.doc.warnings.iter().any(|w| w == crate::CUT), "{:?}", e.doc.warnings);
+        assert_eq!(texts(&e).last().map(String::as_str), Some("d"));
+        let again = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+        assert!(part(&again, "styles.xml").contains("arriba"));
+        let l = content(&again);
+        assert!(section(&l, "Larga").contains(">c<") && !section(&l, "Larga").contains(">d<"), "{l}");
+    }
+}
+
 #[test]
 fn hidden_at_the_start_or_everything() {
     let hidden = r#"<text:section text:name="H" text:display="none"><text:p>nada</text:p></text:section>"#;

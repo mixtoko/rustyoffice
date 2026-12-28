@@ -147,7 +147,17 @@ pub fn symbol(c: char) -> char {
     }
 }
 
+/// How far each list has counted.
+type Count = (HashMap<i64, [Option<i64>; 9]>, HashSet<(i64, usize)>);
+
 impl Numbering {
+    /// Counts from the beginning, for a text apart from the rest: what there was, for [`Numbering::count_on`].
+    pub(crate) fn own_count(&mut self) -> Count {
+        (std::mem::take(&mut self.counts), std::mem::take(&mut self.started))
+    }
+    pub(crate) fn count_on(&mut self, c: Count) {
+        (self.counts, self.started) = c;
+    }
     pub fn read(n: &Node) -> Numbering {
         let mut s = Numbering::default();
         s.pictures = n.all_items("numPicBullet").take(MAX_PICTURES).filter_map(|b| Some((b.num("numPicBulletId")?, bullet(b)?))).collect();

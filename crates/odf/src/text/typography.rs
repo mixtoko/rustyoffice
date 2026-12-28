@@ -225,6 +225,7 @@ pub fn split_drop_cap(p: &Paragraph) -> Option<(Paragraph, Paragraph)> {
         pp: PropP { drop_cap: Some(DropCap { letters: 0, ..d }), before: Some(0.), after: Some(0.), line_spacing: Some(LineRule::Exact(d.lines as f32 * line)), ..Default::default() },
         pc: PropC::default(),
         list: None,
+        counted: None,
         ins: cap,
         before: None,
         mark: None,

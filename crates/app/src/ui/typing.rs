@@ -303,7 +303,9 @@ impl Typist {
 #[track_caller]
 fn same(what: &str, before: &[String], after: &[String]) {
     if let Some((i, (a, b))) = before.iter().zip(after).enumerate().find(|(_, (a, b))| a != b) {
-        panic!("{what}: line {i} was {a:?} and is {b:?}");
+        // With what is around it, to find it in the document.
+        let near = |v: &[String]| v[i.saturating_sub(12)..v.len().min(i + 12)].join(" / ");
+        panic!("{what}: line {i} was {a:?} and is {b:?}\nwas: {}\nis:  {}", near(before), near(after));
     }
     if before.len() != after.len() {
         panic!("{what}: there were {} lines and there are {}", before.len(), after.len());
@@ -422,6 +424,8 @@ impl Desk {
                 }
             }
             Some(WindowCommand::Paste) => self.app.paste_from(&mut self.clipboard),
+            // Nobody gives a name.
+            Some(WindowCommand::SaveAs { .. }) => self.app.wants_pdf = false,
             _ => {}
         }
     }
@@ -557,7 +561,7 @@ impl Desk {
     fn said(&mut self) -> Vec<String> {
         // During a show the shapes known are not those of the slide asked for.
         self.app.end_show();
-        let _ = match self.app.view() {
+        let loaded = match self.app.view() {
             Some(View::Word(_)) => self.app.load_word(),
             Some(View::Slides(_)) => self.app.load_slides(),
             _ => Ok(()),
@@ -565,7 +569,7 @@ impl Desk {
         let current = self.app.current;
         match self.app.tabs.get_mut(current).map(|t| &mut t.view) {
             Some(View::Word(v)) => {
-                let Some(d) = v.document() else { panic!("the document cannot be edited") };
+                let Some(d) = v.document() else { panic!("the document cannot be edited: {loaded:?}, {:?}", self.app.tabs[current].warnings) };
                 let (t, _) = document::plain::from_document(d, document::plain::Format::Text, None, "");
                 // A page break (`\f`) is not text in ODF, but something of the paragraph after it:
                 // there may be an empty one more, or less.
@@ -588,7 +592,7 @@ impl Desk {
                 let Some(View::Slides(v)) = self.app.tabs.get_mut(current).map(|t| &mut t.view) else { return vec![] };
                 let bodies: Vec<u32> = v.shapes().iter().flat_map(|f| f.text.iter().chain(f.cells.iter().map(|c| &c.text))).map(|t| t.body).filter(|b| *b != 0).collect();
                 let i = v.current;
-                let Some(e) = v.editor.as_mut() else { panic!("the slides cannot be edited") };
+                let Some(e) = v.editor.as_mut() else { panic!("the slides cannot be edited: {loaded:?}") };
                 // Of the others only that they are there: the shapes known are those in view.
                 let mut o = vec![format!("{} slides", e.num())];
                 if i == 0 {

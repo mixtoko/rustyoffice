@@ -71,6 +71,26 @@ fn glimpse_matches_full() {
     assert_eq!(v.len(), 1);
 }
 
+/// The section of the last milestones is taken away, and what is on the screen is looked at before
+/// all is laid out again.
+#[test]
+fn glimpse_without_a_section_that_was_there() {
+    let text = |n: u32| (0..200).map(|i| Block::Paragraph(para(&format!("párrafo {i} con algo de texto para llenar la línea entera y un poco más"), n + i))).collect();
+    let section = |n| Section { width: 300., height: 300., margin: [20.; 4], blocks: text(n), ..Default::default() };
+    let mut d = Document { sections: vec![section(1), section(1000), section(2000)], default_tab: 36., ..Default::default() };
+    let mut f = render::Fonts::default();
+    while d.sections.len() > 1 {
+        let (p, h) = layout_editable(&d, &mut f);
+        d.sections.pop();
+        let (now, _) = layout_editable(&d, &mut f);
+        for from in [now.len() - 1, now.len(), p.len() - 1] {
+            let (at, v) = preview(&d, &mut f, from, 3, &h).unwrap();
+            assert!(at == from && v.len() == now.len().saturating_sub(from).min(3), "{from} of {}: {}", now.len(), v.len());
+            assert!(v.iter().zip(&now[from.min(now.len())..]).all(|(a, b)| a.text() == b.text()));
+        }
+    }
+}
+
 #[test]
 fn page_borders_watermark_and_column_line() {
     use render::Command;

@@ -58,6 +58,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- **RustyWriter: dragging the line between two table columns that are both very narrow no longer closes the program.** They keep the width they have.
+- RustyWriter: an arrow key does not close the program if the text has changed and its cursor was left inside an accented letter.
+- **RustyWriter: the numbers of a list no longer jump because the header has items of the same list**, after a section break and when saving as ODT: the header counts by itself.
+- **RustyWriter: an ODT with a named section that goes on over a change of page style opens whole.** If the pages after the change had a header or a footer, it was taken for a damaged file: what came after was missing, and it could not be edited. The file was right, also when saved here.
+- RustyWriter: a numbered heading with a page break inside does not get a second number when saved as ODT.
+- **RustyWriter: numbered headings keep their numbers in ODT and RTF** when some take the number from their style and others have it of their own, or start again at 1. They were counted apart, or the new beginning was lost.
 - RustyWriter: with Track Changes on, a document inserted from a file is noted down as inserted. It went in as if it had always been there.
 - **RustyCalc: a chart made from a table grows with it**, as in Excel: rows typed below, inserted, pasted or taken away change its categories, its values, the bubbles and the error bars, and the sparklines, also those of other sheets. Only when the series was the whole column; it is one step to undo with the row.
 - RustyCalc: several rows pasted right below a table become part of it, as the ones typed did.

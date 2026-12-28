@@ -1728,7 +1728,10 @@ impl DocReader<'_> {
                             let new_items = self.q.relationships(&r);
                             let ant = std::mem::replace(&mut self.rels, new_items);
                             let fields = std::mem::take(&mut self.fields);
+                            // Its lists are its own: the text goes on counting as if they were not there.
+                            let count = self.n.own_count();
                             let b = self.blocks(&h, &[]);
+                            self.n.count_on(count);
                             self.fields = fields;
                             self.rels = ant;
                             b
@@ -2295,6 +2298,22 @@ mod tests {
         crate::all_paragraphs(&d, &mut |p| v.extend(p.chunks.iter().filter_map(|t| match &t.content { RunContent::Text(s) => Some((s.clone(), t.prop.comment.as_ref()?.to_string())), _ => None })));
         v.sort_by(|a, b| a.1.cmp(&b.1));
         assert_eq!(v, [("celda", "0"), ("nota", "1"), ("encabezado", "2")].map(|x| (x.0.to_string(), x.1.to_string())));
+    }
+    /// The numbers of a header are not of the text, that goes on with its own in the next section.
+    #[test]
+    fn lists_of_a_header_count_apart() {
+        let item = |n: u32| format!("<w:p><w:pPr><w:numPr><w:ilvl w:val='0'/><w:numId w:val='{n}'/></w:numPr></w:pPr><w:r><w:t>a</w:t></w:r></w:p>");
+        let section = "<w:sectPr><w:headerReference w:type='default' r:id='header'/></w:sectPr>";
+        let body = format!("{}<w:p><w:pPr>{section}</w:pPr></w:p>{}{}{section}", item(1).repeat(2), item(1), item(2).repeat(2));
+        let numbers = "<w:numbering><w:abstractNum w:abstractNumId='0'><w:lvl w:ilvl='0'><w:start w:val='1'/><w:numFmt w:val='decimal'/><w:lvlText w:val='%1.'/></w:lvl></w:abstractNum><w:num w:numId='1'><w:abstractNumId w:val='0'/></w:num><w:num w:numId='2'><w:abstractNumId w:val='0'/><w:lvlOverride w:ilvl='0'><w:startOverride w:val='1'/></w:lvlOverride></w:num></w:numbering>";
+        let d = doc(&body, &[("header", "h.xml", &format!("<w:hdr>{}{}</w:hdr>", item(1).repeat(3), item(2))), ("numbering", "n.xml", numbers)]);
+        let marks = |b: &[Block]| {
+            let mut v = vec![];
+            crate::paragraphs(b, &mut |p| v.extend(p.mark.as_ref().map(|m| m.text.to_string())));
+            v.join(" ")
+        };
+        assert_eq!(d.sections.iter().map(|s| marks(&s.blocks)).collect::<Vec<_>>(), ["1. 2.", "3. 1. 2."]);
+        assert_eq!(marks(d.sections[1].headers[0].as_ref().unwrap()), "1. 2. 3. 1.");
     }
     /// Made on purpose to take long: the time grows with the file, not with its square.
     #[test]
