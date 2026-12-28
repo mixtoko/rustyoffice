@@ -1385,8 +1385,10 @@ impl Editor {
         crate::changes::rebind(&mut n, &l.texts);
         self.parts = crate::reader::parts(&mut self.package, &self.workbook_part).map_err(err)?;
         self.k = self.parts.iter().map(|p| waiting.remove(p).unwrap_or_default()).collect();
-        // The part of these does not have their cells: they can only be the ones there were.
-        if !waiting.is_empty() || self.k.iter().enumerate().any(|(j, k)| k.moved.as_ref().is_some_and(|m| n.sheets.get(j).is_none_or(|h| h.truncated || h.rows.len() != m.count))) {
+        // The part of these does not have their cells: they can only be the ones there were, and the rows
+        // that an array with an error, which is tried again when it is read, has filled now.
+        let same = |h: &crate::Sheet, m: &crate::later::Moved| !h.truncated && (h.rows.len() == m.count || h.rows.len() > m.count && !h.arrays.is_empty());
+        if !waiting.is_empty() || self.k.iter().enumerate().any(|(j, k)| k.moved.as_ref().is_some_and(|m| n.sheets.get(j).is_none_or(|h| !same(h, m)))) {
             return Err(err(Error::Corrupt("hoja no válida".into())));
         }
         // Some that had no result may have it since it was read.

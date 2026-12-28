@@ -17,6 +17,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: a formula that fills several cells and reads a whole column (`=A:A*2`) gets longer or shorter as soon as the sheet does, and not the next time it is computed.
 - RustyCalc: when saving a CSV to which sheets have been added, it is said which one is saved.
 - RustyWriter, RustyImpress and RustyDraw: *Linked Charts* is in the ribbon tab of a chart. In a narrow window it was only in a menu inside another.
+- RustyCalc: inserting rows through an array whose first cell shows an error no longer says that the file is damaged and does nothing.
 - RustyWriter: a drop cap in a heading numbered by its style no longer takes a number for itself, which moved those of all the headings after it.
 - RustyWriter: the pictures behind paragraphs, tables and cells of an ODT are no longer lost when it is saved. They are still not shown.
 - RustyDraw: opening a PDF shows the box of a field that is still to be signed or filled in, when the field says its border or its background.

@@ -795,3 +795,25 @@ fn a_whole_column_grows_with_the_sheet() {
         }
     });
 }
+/// Rows inserted through an array whose first cell has an error, which said that the file was damaged.
+#[test]
+fn rows_go_through_an_array_with_an_error_first() {
+    en(|| {
+        for (first, f) in [("zone", "=A:A*2"), ("zone", "=A1:A2*2"), ("=1/0", "=A1:A2*2"), ("7", "=A1:A2*2")] {
+            for n in [1, 3] {
+                let mut t = T::new(&[("A1", first), ("A2", "5"), ("C1", f)]);
+                let was = t.see("A1:C2");
+                t.e.insert(&mut t.l, 0, crate::edit::Axis2::Rows, 1, n).unwrap_or_else(|e| panic!("{first} {f}: {e}"));
+                let last = 2 + n;
+                assert_eq!((t.array("C1").unwrap().0, t.see(&format!("C{last}"))), (format!("C1:C{last}"), "10".into()), "{first} {f}");
+                let seen = t.see("A1:C9");
+                assert_eq!(t.saved().see("A1:C9"), seen, "{first} {f}");
+                t.e.insert(&mut t.l, 0, crate::edit::Axis2::Rows, 1, -n).unwrap();
+                assert_eq!(t.see("A1:C2"), was, "{first} {f}");
+                t.e.insert(&mut t.l, 0, crate::edit::Axis2::Rows, 1, n).unwrap();
+                t.e.undo(&mut t.l, false).unwrap();
+                assert_eq!(t.see("A1:C2"), was, "{first} {f}");
+            }
+        }
+    });
+}
