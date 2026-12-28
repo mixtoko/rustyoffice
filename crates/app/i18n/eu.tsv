@@ -6558,3 +6558,22 @@ Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las 
 Conectar un agente de IA…	Konektatu AA agente bat…
 Carpetas para el agente	Agentearentzako karpetak
 La hoja que se guarda es «{}».	Gordetzen den orria «{}» da.
+¿Buscar versiones nuevas una vez por semana?	Bertsio berriak astean behin bilatu?
+Solo se pregunta a GitHub cuáles hay. Se cambia cuando quieras en Preferencias.	GitHubi zeintzuk dauden bakarrik galdetzen zaio. Nahi duzunean alda dezakezu Hobespenetan.
+Buscar versiones nuevas una vez por semana	Bilatu bertsio berriak astean behin
+Buscar actualizaciones…	Bilatu eguneratzeak…
+Buscando versiones nuevas…	Bertsio berriak bilatzen…
+Se pregunta a GitHub qué versiones hay. No se envía nada tuyo.	GitHubi zein bertsio dauden galdetzen zaio. Ez da zure ezer bidaltzen.
+No se ha podido buscar	Ezin izan da bilatu
+Ya tienes la última versión	Azken bertsioa duzu
+Tienes la {}.	{} duzu.
+RustyOffice {} está disponible	RustyOffice {} eskuragarri dago
+Versión importante: RustyOffice {}	Bertsio garrantzitsua: RustyOffice {}
+Omitir esta versión	Saltatu bertsio hau
+Ver en la web	Ikusi webean
+Versión {}: buscar actualizaciones	{} bertsioa: bilatu eguneratzeak
+Corrige fallos que pueden perder datos o dar resultados equivocados.	Datuak galtzea edo emaitza okerrak ematea eragin dezaketen akatsak zuzentzen ditu.
+Descarga el paquete de la web e instálalo con: {}	Deskargatu paketea webetik eta instalatu honekin: {}
+La respuesta de GitHub no se entiende	GitHuben erantzuna ez da ulertzen
+No hay conexión con GitHub	Ez dago GitHubekin konexiorik
+No se sabe qué versión es esta	Ez dakigu zein den bertsio hau

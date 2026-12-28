@@ -10,7 +10,7 @@ pub(crate) mod connect;
 mod edit;
 mod folders;
 mod job;
-mod json;
+pub(crate) mod json;
 mod look;
 mod outline;
 mod tools;

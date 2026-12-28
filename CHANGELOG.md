@@ -4,6 +4,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- RustyOffice can look for new versions once a week, if you say so: the launcher asks the first time, and without a yes nothing is asked of anybody. It only asks GitHub which versions there are, and sends nothing of yours. It says what is new in the one it finds, and when it corrects lost data or wrong results. In Preferences it is turned on and off, and Help > Check for Updates does it at any time. Installed with a package of the system, nothing is asked, and it says the command that installs the new one.
+
 ### Fixed
 - RustyCalc: inserting rows or columns computes again what looks for a place in a whole column or row, `=MATCH(3,A:A,0)` or `=INDEX(A:A,3)`: it kept the result there was before. So did `SUMIF` with one cell to sum from and `FORMULATEXT`.
 - RustyCalc: the formulas that read a table, `=SUM(Sales[amount])`, are computed again when the table is given another size or gets a row with Tab, and those of other sheets when its sheet is deleted.

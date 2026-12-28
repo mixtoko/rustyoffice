@@ -1,5 +1,6 @@
 ; Inno Setup script for RustyOffice. Built by windows.sh, which passes:
 ;   /DVersion=…  /DArch=x64|arm64  /DSrc=<folder with the files>  /DOut=<output folder>
+;   /DMark=<file that says that this installer put it there>
 ; Installs per user by default (no administrator needed), adds a Start menu shortcut
 ; per component and offers every document type in "Open with" without taking the
 ; default from any other program.
@@ -40,6 +41,7 @@ WizardStyle=modern
 
 [Files]
 Source: "{#Src}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "{#Mark}"; DestDir: "{app}"; DestName: "installed-from.txt"; Flags: ignoreversion
 
 #include "registry.iss"
 

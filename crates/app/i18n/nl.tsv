@@ -6558,3 +6558,22 @@ Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las 
 Conectar un agente de IA…	Een AI-agent verbinden…
 Carpetas para el agente	Mappen voor de agent
 La hoja que se guarda es «{}».	Het werkblad dat wordt opgeslagen is ‘{}’.
+¿Buscar versiones nuevas una vez por semana?	Eén keer per week naar nieuwe versies zoeken?
+Solo se pregunta a GitHub cuáles hay. Se cambia cuando quieras en Preferencias.	Er wordt GitHub alleen gevraagd welke er zijn. U kunt dit altijd wijzigen in Voorkeuren.
+Buscar versiones nuevas una vez por semana	Eén keer per week naar nieuwe versies zoeken
+Buscar actualizaciones…	Naar updates zoeken…
+Buscando versiones nuevas…	Nieuwe versies zoeken…
+Se pregunta a GitHub qué versiones hay. No se envía nada tuyo.	Er wordt GitHub gevraagd welke versies er zijn. Er wordt niets van u verzonden.
+No se ha podido buscar	Zoeken is mislukt
+Ya tienes la última versión	U hebt de nieuwste versie
+Tienes la {}.	U hebt {}.
+RustyOffice {} está disponible	RustyOffice {} is beschikbaar
+Versión importante: RustyOffice {}	Belangrijke versie: RustyOffice {}
+Omitir esta versión	Deze versie overslaan
+Ver en la web	Op het web bekijken
+Versión {}: buscar actualizaciones	Versie {}: naar updates zoeken
+Corrige fallos que pueden perder datos o dar resultados equivocados.	Deze versie herstelt fouten die gegevens kunnen verliezen of verkeerde resultaten kunnen geven.
+Descarga el paquete de la web e instálalo con: {}	Download het pakket van het web en installeer het met: {}
+La respuesta de GitHub no se entiende	Het antwoord van GitHub is niet te begrijpen
+No hay conexión con GitHub	Er is geen verbinding met GitHub
+No se sabe qué versión es esta	Het is niet bekend welke versie dit is

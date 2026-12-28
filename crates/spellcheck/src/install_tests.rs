@@ -277,6 +277,7 @@ fn downloads_only_over_https_and_can_be_cancelled() {
     // Refused before anything runs: no network in tests.
     for u in ["http://example.com/a.dic", "file:///etc/passwd", "https://a b", "-K/etc/x"] {
         assert_eq!(curl(u, 10).unwrap_err(), "dirección no válida", "{u}");
+        assert_eq!(curl_direct(u, 10, 1, &AtomicBool::new(false)).unwrap_err(), "dirección no válida".into(), "{u}");
     }
     let cancel = AtomicBool::new(true);
     assert_eq!(curl_cancellable("https://example.invalid/x.dic", 10, &cancel).unwrap_err(), CANCELLED);

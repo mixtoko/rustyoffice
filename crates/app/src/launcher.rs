@@ -9,6 +9,8 @@ use crate::{inside, Rect, Theme};
 use render::{Fonts, Canvas, Command, Painter};
 use std::path::PathBuf;
 
+mod news;
+
 const PANEL: f32 = 248.;
 const ROW_H: f32 = 52.;
 const LIST_TOP: f32 = 58.;
@@ -25,6 +27,8 @@ enum Button {
     /// The donate link at the bottom of the panel.
     Donate,
     Warning(support::Piece),
+    /// About new versions.
+    News(news::Press),
 }
 
 pub struct Launcher {
@@ -57,6 +61,8 @@ pub struct Launcher {
     donate: Option<&'static str>,
     /// The donate banner of this session, at the bottom.
     warning: bool,
+    news: news::News,
+    sender: EventSender,
 }
 
 impl Launcher {
@@ -70,7 +76,7 @@ impl Launcher {
         list.splice(0..0, first);
         // Checking whether they exist can take a while (network drives): in another thread.
         let paths: Vec<PathBuf> = list.iter().map(|r| r.path.clone()).collect();
-        let em = sender;
+        let em = sender.clone();
         std::thread::spawn(move || em(Event::Exist(paths.iter().map(|r| r.is_file()).collect())));
         Launcher {
             fonts: Fonts::default(),
@@ -92,6 +98,8 @@ impl Launcher {
             pending: vec![],
             donate: support::link(support::DONATE_URL),
             warning: support::banner_at_start(),
+            news: news::News::at_start(),
+            sender,
         }
     }
     fn theme(&self) -> &'static Theme {
@@ -127,6 +135,7 @@ impl Launcher {
             // The gallery has a tab per component: it opens in a RustyWriter window.
             Button::Templates => self.deliver(vec![(Component::Writer, vec![dispatch::TEMPLATES.into()])]),
             Button::Donate => self.donate.map(|u| WindowCommand::OpenExternal(u.into())),
+            Button::News(p) => self.press_news(p),
             Button::Warning(p) => {
                 self.warning = false;
                 match p {
@@ -332,7 +341,15 @@ impl Launcher {
             return;
         }
         let v = trf!("Versión {}", support::VERSION);
-        self.label(o, &v, 22., y, 12.5, t.muted, false);
+        // It looks for a newer one.
+        let c = [18., y - 11., self.width(&v, 12.5) + 8., 22.];
+        let look = Button::News(news::Press::Look);
+        let color = if inside(c, self.mouse.0, self.mouse.1) || self.focus == Some(look) { t.accent } else { t.muted };
+        let w = self.label(o, &v, 22., y, 12.5, color, false);
+        if color == t.accent {
+            o.push(Command::Rect { x: 22., y: y + 7., w, h: 1., color });
+        }
+        self.areas.push((c, look));
         let Some(_) = self.donate else { return };
         let w = self.width(support::LABEL, 12.5);
         let x = PANEL - 22. - w;
@@ -585,13 +602,18 @@ impl crate::window::Screen for Launcher {
         crate::ui::access::begin(aw, ah, e);
         let mut o = vec![];
         // The banner takes the bottom: the rest is laid out as in a shorter window.
-        let warning = if self.warning && self.donate.is_some() { support::height(&mut self.fonts, &support::DONATIONS, aw) } else { 0. };
-        let ah = ah - warning;
+        let end = ah;
+        let news = self.news_height(aw, ah);
+        let warning = if news == 0. && self.warning && self.donate.is_some() { support::height(&mut self.fonts, &support::DONATIONS, aw) } else { 0. };
+        let ah = ah - warning - news;
         self.panel(&mut o, ah, t);
         self.list(&mut o, aw, ah, t);
         if warning > 0. {
             let z = support::paint(&mut o, &mut self.fonts, &support::DONATIONS, 0., ah, aw, self.mouse, t);
             self.areas.extend(z.into_iter().map(|(c, p)| (c, Button::Warning(p))));
+        }
+        if news > 0. {
+            self.paint_news(&mut o, ah, aw, end, t);
         }
         if let Some(n) = self.note.clone() {
             o.push(Command::Rect { x: PANEL, y: ah - 34., w: aw - PANEL, h: 34., color: t.warning });
@@ -625,7 +647,11 @@ impl crate::window::Screen for Launcher {
                 self.dropping = false;
                 return self.distribute(v);
             }
-            Event::Exist(v) if v.len() == self.list.len() => self.exists = v,
+            Event::Exist(v) if v.len() == self.list.len() => {
+                self.exists = v;
+                self.look_for_versions();
+            }
+            Event::Versions(a) => self.versions_event(*a),
             Event::Dark(o) => self.dark = o,
             Event::Dragging(b) => self.dropping = b,
             _ => {}
@@ -642,7 +668,8 @@ impl crate::window::Screen for Launcher {
                 Button::Pin(i) if self.rows.get(*i).is_some_and(|k| *k < self.pinned) => crate::lang::tr("Quitar de los fijados").to_string(),
                 Button::Pin(_) => crate::lang::tr("Fijar en la lista").to_string(),
                 Button::Templates => crate::lang::tr("Plantillas").to_string(),
-                Button::Warning(support::Piece::Close) => crate::lang::tr("Cerrar").to_string(),
+                Button::News(news::Press::Look) => trf!("Versión {}: buscar actualizaciones", support::VERSION),
+                Button::Warning(support::Piece::Close) | Button::News(news::Press::Answer(support::Piece::Close)) => crate::lang::tr("Cerrar").to_string(),
                 _ => String::new(),
             }))
             .collect();
@@ -686,7 +713,7 @@ impl crate::window::Screen for Launcher {
         match k {
             // Through the buttons of the panel and then the list, and around.
             Key::Tab => {
-                let ring: Vec<Option<Button>> = self.areas.iter().map(|z| z.1).filter(|b| matches!(b, Button::New(_) | Button::Templates | Button::Open | Button::Donate)).map(Some).chain((n > 0).then_some(None)).collect();
+                let ring: Vec<Option<Button>> = self.areas.iter().map(|z| z.1).filter(|b| matches!(b, Button::New(_) | Button::Templates | Button::Open | Button::Donate | Button::News(_))).map(Some).chain((n > 0).then_some(None)).collect();
                 let now = if self.focus.is_none() && self.selected.is_none() { None } else { ring.iter().position(|b| *b == self.focus) };
                 let k = ring.len();
                 if k == 0 {
@@ -832,17 +859,20 @@ mod tests {
     fn everything_whole() {
         use crate::lang::{set_global, Lang};
         let mut bad = vec![];
-        for (n, banner, dark) in [(0, false, false), (3, true, true), (30, true, false)] {
+        for (n, banner, dark, news) in [(0, false, false, 0), (3, true, true, 0), (30, true, false, 0), (3, true, false, 1), (3, false, true, 2), (0, false, false, 3)] {
             let (mut l, _rx) = launcher(list(n));
+            l.news = news::News::sample(news);
             (l.warning, l.dark) = (banner, dark);
             for (w, h) in [(760, 480), (560, 440), (1500, 1000)] {
                 for lang in Lang::ALL {
                     set_global(lang);
+                    // Its details are in the language.
+                    l.news = news::News::sample(news);
                     let f = crate::ui::sweep::look_at(w as f32, h as f32, || {
                         l.paint(&mut vec![0; w * h], w, h, 1.);
                         (l.areas.clone(), l.theme().line)
                     });
-                    bad.extend(f.into_iter().map(|(k, d)| format!("{k} [{n} {lang:?} {w}x{h}] {d}")));
+                    bad.extend(f.into_iter().map(|(k, d)| format!("{k} [{n} {news} {lang:?} {w}x{h}] {d}")));
                 }
             }
         }
@@ -1029,6 +1059,47 @@ mod tests {
         l.donate = support::link("");
         paint(&mut l);
         assert!(!l.areas.iter().any(|z| matches!(z.1, Button::Warning(_)) || z.1 == Button::Donate));
+    }
+    #[test]
+    fn whether_to_look_for_versions() {
+        let (mut l, rx) = launcher(vec![]);
+        let answer = |p| Button::News(news::Press::Answer(p));
+        paint(&mut l);
+        assert!(!l.areas.iter().any(|z| z.1 == answer(support::Piece::Donate)));
+        for p in [support::Piece::Donate, support::Piece::DontShow, support::Piece::Close] {
+            (l.news, l.warning) = (news::News::sample(1), true);
+            paint(&mut l);
+            assert!(!l.areas.iter().any(|z| matches!(z.1, Button::Warning(_))), "one thing at a time");
+            let (x, y) = center(&l, answer(p));
+            assert_eq!(l.press(x, y, Mods::default(), 1), None);
+            assert!(!l.news.ask && l.note.is_none());
+        }
+        // By hand, and here there is no network.
+        paint(&mut l);
+        let (x, y) = center(&l, Button::News(news::Press::Look));
+        assert_eq!(l.press(x, y, Mods::default(), 1), None);
+        assert!(l.note.is_some());
+        while l.note.is_some() {
+            let e = rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap_or_else(|_| panic!("no answer"));
+            l.handle_event(e);
+        }
+    }
+    #[test]
+    fn a_newer_version() {
+        let (mut l, _rx) = launcher(vec![]);
+        for urgent in [false, true] {
+            l.handle_event(Event::Versions(Box::new(Ok(crate::updates::example(urgent)))));
+            paint(&mut l);
+            let (x, y) = center(&l, Button::News(news::Press::Web));
+            assert_eq!(l.press(x, y, Mods::default(), 1), Some(WindowCommand::OpenExternal("https://github.com/mixtoko/rustyoffice/releases/tag/v9.0.0".into())));
+            assert!(l.news.found.is_some(), "it stays, to skip it or to look again");
+            let (x, y) = center(&l, Button::News(if urgent { news::Press::Skip } else { news::Press::Later }));
+            assert_eq!(l.press(x, y, Mods::default(), 1), None);
+            assert!(l.news.found.is_none());
+        }
+        // Nobody asked: what fails is not said.
+        l.handle_event(Event::Versions(Box::new(Err("x".into()))));
+        assert!(l.note.is_none());
     }
     #[test]
     fn long_list_scrolls() {

@@ -21,9 +21,12 @@ for f in LICENSE README.md; do sed 's/$/\r/' "$f" > "$S/${f%.md}.txt"; done
 cp crates/render/fonts/LICENSE-* "$S/licenses/"
 sed "s/\$/\\r/" THIRD-PARTY-LICENSES.txt > "$S/licenses/THIRD-PARTY-LICENSES.txt"
 (cd "$T" && 7z a -tzip -mx=9 -bso0 "$OUT/$P.zip" "$P")
+# What each installer leaves beside the program, not in the .zip: the program looks at it
+# (updates/installed.rs) to know which one can put a new version over it.
+echo exe > "$T/installed-from.txt"
 "$HOST" --package inno > tools/packaging/registry.iss
 ISCC=${ISCC:-"/c/Program Files (x86)/Inno Setup 6/ISCC.exe"}
-"$ISCC" //Q "//DVersion=$V" "//DArch=$ARCH" "//DSrc=$(cygpath -w "$S")" "//DOut=$(cygpath -w "$OUT")" tools/packaging/windows.iss
+"$ISCC" //Q "//DVersion=$V" "//DArch=$ARCH" "//DSrc=$(cygpath -w "$S")" "//DOut=$(cygpath -w "$OUT")" "//DMark=$(cygpath -w "$T/installed-from.txt")" tools/packaging/windows.iss
 rm -f tools/packaging/registry.iss
 tools/packaging/msi.sh "$V" "$ARCH" "$S" "$HOST" "$OUT"
 if [ -n "${OLD_MSI_DIR:-}" ]; then

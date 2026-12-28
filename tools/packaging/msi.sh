@@ -23,10 +23,12 @@ nupkg wixtoolset.ui.wixext 5ef2c707614b9f70b6bbadd2d4abcb4124efee215e9b16bfbc801
 "$HOST" --package wix > "$T/registry.wxs"
 # The licence page only shows RTF.
 { printf '{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Segoe UI;}}\\fs18\n'; sed 's/\r$//; s/[\\{}]/\\&/g; s/$/\\par/' LICENSE; printf '}\n'; } > "$T/license.rtf"
+# As in windows.sh.
+echo msi > "$T/installed-from.txt"
 win() { cygpath -w "$1"; }
 export DOTNET_ROLL_FORWARD=Major DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 dotnet "$(win "$T/wix/tools/net6.0/any/wix.dll")" build -nologo -arch "$ARCH" -pdbtype none \
   -ext "$(win "$T/wixtoolset.ui.wixext/wixext5/WixToolset.UI.wixext.dll")" -intermediatefolder "$(win "$T/obj")" \
-  -d "Version=$V" -d "MsiVersion=$(version_number "$V")" -d "Src=$(win "$S")" -d "License=$(win "$T/license.rtf")" \
+  -d "Version=$V" -d "MsiVersion=$(version_number "$V")" -d "Src=$(win "$S")" -d "License=$(win "$T/license.rtf")" -d "Mark=$(win "$T/installed-from.txt")" \
   -o "$(win "$OUT")\\rustyoffice-$V-windows-$ARCH.msi" "$(win tools/packaging/windows.wxs)" "$(win "$T/registry.wxs")"
 ls -l "$OUT"/*.msi

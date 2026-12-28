@@ -6624,3 +6624,22 @@ Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las 
 Conectar un agente de IA…	Connect an AI Agent…
 Carpetas para el agente	Folders for the agent
 La hoja que se guarda es «{}».	The sheet that is saved is “{}”.
+¿Buscar versiones nuevas una vez por semana?	Look for new versions once a week?
+Solo se pregunta a GitHub cuáles hay. Se cambia cuando quieras en Preferencias.	It only asks GitHub which ones there are. Change it whenever you like in Preferences.
+Buscar versiones nuevas una vez por semana	Look for new versions once a week
+Buscar actualizaciones…	Check for Updates…
+Buscando versiones nuevas…	Looking for new versions…
+Se pregunta a GitHub qué versiones hay. No se envía nada tuyo.	GitHub is asked which versions there are. Nothing of yours is sent.
+No se ha podido buscar	Could not check for updates
+Ya tienes la última versión	You have the latest version
+Tienes la {}.	You have {}.
+RustyOffice {} está disponible	RustyOffice {} is available
+Versión importante: RustyOffice {}	Important version: RustyOffice {}
+Omitir esta versión	Skip This Version
+Ver en la web	View on the Web
+Versión {}: buscar actualizaciones	Version {}: check for updates
+Corrige fallos que pueden perder datos o dar resultados equivocados.	It fixes faults that can lose data or give wrong results.
+Descarga el paquete de la web e instálalo con: {}	Download the package from the web and install it with: {}
+La respuesta de GitHub no se entiende	The answer from GitHub is not understood
+No hay conexión con GitHub	There is no connection to GitHub
+No se sabe qué versión es esta	It is not known which version this is

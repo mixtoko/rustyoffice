@@ -50,6 +50,10 @@ mod dispatch;
 #[cfg(test)]
 mod ui_symbols;
 mod text;
+#[cfg(not(feature = "typing"))]
+mod updates;
+#[cfg(feature = "typing")]
+pub mod updates;
 mod window;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod x11_clipboard;
@@ -154,7 +158,9 @@ fn save_theme(dark: bool) {
 fn saved_theme() -> Option<bool> {
     let t = theme_setting_path().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
     support::read_settings(&t);
-    ui::offer::read_settings(&settings::current());
+    let a = settings::current();
+    ui::offer::read_settings(&a);
+    updates::read_settings(&a);
     t.lines().find_map(|l| match l.trim() {
         "oscuro" => Some(true),
         "claro" => Some(false),
@@ -196,10 +202,12 @@ Para desarrollo y paquetes:
   --screenshot ARCHIVO SALIDA.png [--component C] [--size ANxAL] [--scale E]
             [--zoom Z] [--sheet N] [--scroll PX] [--find TEXTO] [--dark]
             [--script PASOS] [--donation-banner] [--ribbon-offer] [--recover]
+            [--updates ask|found|urgent]
             dibuja la ventana en una imagen sin abrirla (ARCHIVO puede ser
             +xlsx, +docx, +pptx u +odg, uno nuevo, o - para ninguno; con --component
             rustyoffice, el lanzador; --donation-banner enseña el aviso de
-            donativos del arranque, y --ribbon-offer la pregunta de la cinta)
+            donativos del arranque, --ribbon-offer la pregunta de la cinta, y --updates
+            la de las versiones nuevas o el aviso de una)
   --desktop-entry C PROGRAMA
             escribe el .desktop del componente (lo usa install.sh)
   --components
@@ -236,10 +244,12 @@ For development and packaging:
   --screenshot FILE OUTPUT.png [--component C] [--size WxH] [--scale S]
             [--zoom Z] [--sheet N] [--scroll PX] [--find TEXT] [--dark]
             [--script STEPS] [--donation-banner] [--ribbon-offer] [--recover]
+            [--updates ask|found|urgent]
             draw the window into an image without opening it (FILE can be
             +xlsx, +docx, +pptx or +odg for a new one, or - for none; with
             --component rustyoffice, the launcher; --donation-banner shows the
-            donation banner and --ribbon-offer the question about the ribbon)
+            donation banner, --ribbon-offer the question about the ribbon, and
+            --updates the one about new versions or the notice of one)
   --desktop-entry C PROGRAM
             write the component's .desktop file (used by install.sh)
   --components
@@ -692,6 +702,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     let e = num("--scale").unwrap_or(1.) * settings::ui_scale();
     // Off by default, so screenshots and click coordinates stay the same.
     support::show_at_start(a.iter().any(|x| x == "--donation-banner"));
+    updates::show_at_start(op("--updates"));
     ui::offer::show_at_start(a.iter().any(|x| x == "--ribbon-offer"));
     if launcher {
         use window::Screen;
