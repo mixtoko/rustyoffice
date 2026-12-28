@@ -22,12 +22,12 @@
 
 ![RustyWriter, RustyCalc, RustyImpress and RustyDraw](docs/images/hero.png)
 
-> **Status: alpha.** v0.13.0-alpha is the latest release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
+> **Status: beta.** v0.14.0-beta is the latest release. RustyOffice handles everyday documents, and what was planned for 1.0.0 is in: from here on, the work is on faults. Keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
 
 ## In a minute
 - **What it is:** a text processor, a spreadsheet, presentations and drawings in one small program that opens at once. Free software, for Windows, macOS and Linux, without an account and without sending your documents anywhere.
 - **Who it is for:** anyone who opens, writes and prints letters, reports, accounts and slides, also those that come in `.docx`, `.xlsx`, `.pptx` or OpenDocument, and wants it fast or has an old computer.
-- **Who it is not for yet:** those who depend on macros, databases or writing several people at once in the cloud, and those who cannot keep a copy of what matters: it is an alpha. [What does not work](#status-and-roadmap).
+- **Who it is not for yet:** those who depend on macros, databases or writing several people at once in the cloud, and those who cannot keep a copy of what matters: it is a beta. [What does not work](#status-and-roadmap).
 - **To start:** get [the package for your system](#download), press F1 for the [guide](docs/guide.md), and if you come from another suite, see [where everything is](docs/coming-from-office.md).
 
 ## The suite
@@ -45,7 +45,7 @@ What is only opened can be edited too: saving it offers the modern format instea
 
 ## Why RustyOffice
 - **Fast.** A document is on screen in tens of milliseconds, and a 100,000-row spreadsheet in about 0.3 seconds. Only what is visible gets drawn, and nothing runs while you are not doing anything.
-- **Light.** One 48 MB program for the whole suite, a 24 MB download, and tens of megabytes of memory with a document open.
+- **Light.** One 50 MB program for the whole suite, a 25 MB download, and tens of megabytes of memory with a document open.
 - **Safe saving.** Edits are applied to the original file: parts RustyOffice does not understand are copied byte for byte, the new file is read back to check it before it replaces the old one, and the swap is atomic. If another program changed the file in the meantime, RustyOffice asks first.
 - **Your files, as they are.** Word, Excel and PowerPoint formats are the native ones, not an import.
 
@@ -66,10 +66,10 @@ What is only opened can be edited too: saving it offers the modern format instea
 | 50 slides with photos (pptx) | **RustyOffice** | **0.01 s** | **0.07 s** | **48 MB** | 0 |
 | | LibreOffice | 1.27 s | 1.47 s | 555 MB | 1 |
 
-| Size | RustyOffice 0.13.0-alpha | LibreOffice 26.8.3 (Arch package) |
+| Size | RustyOffice 0.14.0-beta | LibreOffice 26.8.3 (Arch package) |
 |---|---:|---:|
-| Download | 23.0 MiB (`.tar.gz`) | 148.6 MiB |
-| Installed | 46.2 MiB | 424.5 MiB, plus the system libraries it needs |
+| Download | 23.7 MiB (`.tar.gz`) | 148.6 MiB |
+| Installed | 47.7 MiB | 424.5 MiB, plus the system libraries it needs |
 
 <details>
 <summary>How this was measured</summary>
@@ -244,7 +244,7 @@ cd rustyoffice
 On Windows and macOS, `cargo build --release -p rustyoffice` builds `target/release/rustyoffice`; the packages are made by `tools/packaging/` (see `.github/workflows/release.yml`).
 
 ## Status and roadmap
-RustyOffice is an alpha: it handles everyday documents, but expect rough edges. What it does not do, with what affects most people first:
+RustyOffice is a beta: it handles everyday documents, but expect rough edges. What it does not do, with what affects most people first:
 
 **Before relying on it**
 - It has not been tested with Microsoft Office itself: what it writes is checked with LibreOffice. Keep a copy of what matters.

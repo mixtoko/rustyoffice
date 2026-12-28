@@ -91,6 +91,8 @@ pub struct Count {
     most: Cell<u64>,
     /// The result cannot be trusted: the formula has to be shown.
     doubtful: Cell<bool>,
+    /// A function that does not exist is `#NAME?`, whoever wrote it.
+    pub(crate) only_names: Cell<bool>,
     depth: Cell<u32>,
     /// LAMBDA calls one inside another, and where the stack was at the first one.
     calls: Cell<(u32, usize)>,
@@ -102,7 +104,7 @@ pub struct Count {
 const MAX_CELLS: u64 = 5_000_000;
 impl Default for Count {
     fn default() -> Count {
-        Count { cells: Cell::new(0), most: Cell::new(MAX_CELLS), doubtful: Cell::new(false), depth: Cell::new(0), calls: Cell::new((0, 0)), endless: Cell::new(false), is_missing: Cell::new(None) }
+        Count { cells: Cell::new(0), most: Cell::new(MAX_CELLS), doubtful: Cell::new(false), only_names: Cell::new(false), depth: Cell::new(0), calls: Cell::new((0, 0)), endless: Cell::new(false), is_missing: Cell::new(None) }
     }
 }
 impl Count {
@@ -454,7 +456,8 @@ impl<'a> Ctx<'a> {
     }
     /// A function that nobody knows: unless it was misspelt here, it may be of another program.
     fn unknown_call(&self, n: &str) {
-        if !self.workbook.misspelt.has(&n.to_uppercase()) {
+        let u = n.to_uppercase();
+        if !(self.workbook.misspelt.has(&u) || self.count.only_names.get() && crate::catalog::by_en_name(&u).is_none()) {
             self.doubt();
         }
     }
