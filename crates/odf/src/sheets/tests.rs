@@ -1758,3 +1758,17 @@ fn the_looks_of_shapes_go_to_ods() {
         back = to_xlsx(&from_xlsx(&back).unwrap().bytes).unwrap().bytes;
     }
 }
+
+/// A function that nobody knows is as it was written, and the known ones are in upper case.
+#[test]
+fn an_unknown_function_keeps_its_letters() {
+    use super::formulas::{to_excel, to_odf};
+    for f in ["SUMteh(TEH10:C61)", "sumthe(1)+SUM(A1)", "Año.x(1)"] {
+        assert_eq!(to_excel(&to_odf(f, 0, 0).unwrap()).unwrap(), f);
+    }
+    assert_eq!(to_excel("of:=sum([.A1];Bin2Dec(1))").unwrap(), "SUM(A1,BIN2DEC(1))");
+    assert_eq!(to_excel("of:=com.microsoft.xlookup(1)+legacy.chidist(1;2)+unichar(1)").unwrap(), "_xlfn.XLOOKUP(1)+CHIDIST(1,2)+_xlfn.UNICHAR(1)");
+    for x in spreadsheet::catalog::every() {
+        assert_eq!(to_excel(&format!("of:={}(1)", x.english.to_lowercase())).unwrap(), to_excel(&format!("of:={}(1)", x.english)).unwrap());
+    }
+}

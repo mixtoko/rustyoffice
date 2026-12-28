@@ -34,6 +34,7 @@ pub(crate) use write_ods::style_id;
 mod pivot;
 mod protection;
 mod print_options;
+mod function_names;
 mod header_footer;
 mod color_filter;
 mod date_filter;
