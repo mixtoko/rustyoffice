@@ -192,10 +192,11 @@ start() {
     fi
     pids+=($!)
 }
-# The process of a component.
+# The process of a component: not the one that unpacked it, which says the same and waits for it.
 program() {
     local p
     for p in $(ours); do
+        [ "$(readlink "/proc/$p/exe" 2>/dev/null || true)" != "$app" ] || continue
         if [[ "$({ tr '\0' ' ' <"/proc/$p/cmdline"; } 2>/dev/null || true)" == *"--component $1 "* ]]; then
             echo "$p"
             return
@@ -372,7 +373,7 @@ name=X2
 mode=800x700
 app-ids=rustycalc
 I
-    timeout -k 5 1700 weston --backend=x11 --renderer=pixman --shell=kiosk --config="$run/weston.ini" --socket="$socket" --idle-time=0 >&3 2>&3 3>&- &
+    timeout -k 5 1700 weston --backend=x11 --renderer=pixman --shell=kiosk --config="$run/weston.ini" --socket="$socket" --output-count=2 --idle-time=0 >&3 2>&3 3>&- &
     weston=$!
     if ! until_so 20 test -S "$XDG_RUNTIME_DIR/$socket" || ! until_so 20 both_outputs; then
         echo "weston did not start, or not with its two outputs" >&2
