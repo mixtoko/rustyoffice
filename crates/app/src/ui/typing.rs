@@ -753,6 +753,23 @@ mod tests {
     fn rows_through_an_array_with_an_error() {
         run("xlsx es xlsx\nt:zona\nk:Enter\nt:5\nk:Enter\nk:^Home\nk:Right\nt:=A1:A2*2\nk:Enter\na:rows\nk:^z\na:rows");
     }
+    /// A shape duplicated and the letters of the other one changed before the window is painted: both are seen.
+    #[test]
+    fn two_changes_before_painting() {
+        crate::settings::keep_in_memory();
+        lang::set_global(Lang::En);
+        let mut d = Typist::default().new_one("pptx");
+        let mut px = vec![];
+        d.paint(&mut px);
+        let here = Path::new("/nowhere");
+        ["k:Enter", "t:h"].iter().for_each(|s| d.step(s, here));
+        d.paint(&mut px);
+        let seen = |d: &mut Desk| d.app.slides().unwrap().shapes().len();
+        let was = seen(&mut d);
+        ["k:Esc", "k:^d", "k:Tab", "k:^i"].iter().for_each(|s| d.step(s, here));
+        d.paint(&mut px);
+        assert_eq!(seen(&mut d), was + 1);
+    }
     #[test]
     fn arrays_with_what_does_not_exist() {
         for ext in ["xlsx", "ods"] {

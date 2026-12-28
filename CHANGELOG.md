@@ -20,6 +20,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: inserting rows through an array whose first cell shows an error no longer says that the file is damaged and does nothing.
 - RustyWriter: a drop cap in a heading numbered by its style no longer takes a number for itself, which moved those of all the headings after it.
 - RustyWriter: the pictures behind paragraphs, tables and cells of an ODT are no longer lost when it is saved. They are still not shown.
+- RustyImpress and RustyDraw: a change to the letters of a shape made right after another change, before the window was painted, no longer leaves the slide as it was seen before that one.
 - RustyDraw: opening a PDF shows the box of a field that is still to be signed or filled in, when the field says its border or its background.
 - RustyWriter: a search with the cursor in a header or a footer begins there, and not in the text of the page.
 
