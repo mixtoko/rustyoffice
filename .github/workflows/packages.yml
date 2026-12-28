@@ -516,6 +516,41 @@ jobs:
           V: ${{ needs.version.outputs.version }}
           EXPECT_VERSION: ${{ needs.version.outputs.version }}
 
+  # Its windows opened and closed on X11 and on Wayland: nothing of it may stay, and what it opened has
+  # to go on. The tag has the same commit as the release branch, already tried.
+  window-appimage:
+    name: Window of the AppImage
+    needs: linux
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-x86_64
+          path: dist
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb openbox xdotool weston imagemagick fuse3 fontconfig fonts-dejavu-core libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxi6 libxrandr2
+      - name: Close its windows
+        timeout-minutes: 20
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$WINDOW_PICTURES"
+          tools/window/appimage.sh dist/*.AppImage
+        env:
+          WINDOW_PICTURES: ${{ runner.temp }}/seen
+      - name: What was on the screen when something failed
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: seen-appimage
+          path: ${{ runner.temp }}/seen
+          retention-days: 5
+          if-no-files-found: ignore
+
   # Its window opened and used. The tag has the same commit as the release branch, already tried.
   window:
     name: Window
