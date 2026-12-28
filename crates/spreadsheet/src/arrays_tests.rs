@@ -702,15 +702,16 @@ fn an_array_with_an_unknown_function_reads_one_without_room() {
 }
 
 /// How far a whole column goes depends on the last row with something anywhere: what is typed further down
-/// does not change the array until it is computed again, and the workbook is saved with the cells it had.
+/// makes the array longer, and the workbook is saved with those cells.
 #[test]
 fn a_whole_column_with_an_error_first_is_saved() {
     en(|| {
         for (first, f) in [("zone", "=A:A*2"), ("=1/0", "=A:A"), ("=nothere", "=A:A"), ("1", "=A:A*nobody(1)")] {
             let mut t = T::new(&[("A1", first), ("A2", "2"), ("A3", "3"), ("C1", f)]);
-            let was = t.array("C1").unwrap().0;
-            assert_eq!(was, "C1:C3", "{f}");
+            assert_eq!(t.array("C1").unwrap().0, "C1:C3", "{f}");
             t.put("B9", "x");
+            let was = t.array("C1").unwrap().0;
+            assert_eq!(was, "C1:C9", "{f}");
             let seen = t.see("A1:C12");
             let mut t = t.saved();
             assert_eq!((t.see("A1:C12"), t.array("C1").unwrap().0), (seen, was), "{f}");
@@ -774,5 +775,23 @@ fn an_array_that_hides_the_error_of_an_unknown_function() {
         let mut r = open(q.write().unwrap());
         assert_eq!(r.see("C1:C3"), "6/6/6");
         assert_eq!(r.saved().see("C1:C3"), "6/6/6");
+    });
+}
+
+/// One that reads whole columns goes as far as the sheet does, also when what is written is in another column
+/// or another sheet, and comes back when that is taken away.
+#[test]
+fn a_whole_column_grows_with_the_sheet() {
+    en(|| {
+        for (first, f) in [("zone", "=A:A*2"), ("3", "=A:A*2"), ("=1/0", "=A:A")] {
+            let mut t = T::new(&[("A1", first), ("C1", f), ("G1", "=ROWS(C1#)")]);
+            assert_eq!((t.array("C1").unwrap().0, t.see("G1")), ("C1".into(), "1".into()), "{f}");
+            t.put("B9", "x");
+            assert_eq!((t.array("C1").unwrap().0, t.see("G1")), ("C1:C9".into(), "9".into()), "{f}");
+            let seen = t.see("A1:G12");
+            assert_eq!(t.saved().see("A1:G12"), seen, "{f}");
+            t.put("B9", "");
+            assert_eq!((t.array("C1").unwrap().0, t.see("G1")), ("C1".into(), "1".into()), "{f}");
+        }
     });
 }
