@@ -531,13 +531,16 @@ impl Editor {
     }
     /// The language of the text at a place, or of what is typed in an empty paragraph, if it has its own.
     pub fn language_at(&self, at: TextPos) -> Option<String> {
-        let p = self.paragraph(at.p)?;
+        Self::language_in(self.paragraph(at.p)?, at.i)
+    }
+    /// The same, with the paragraph at hand.
+    pub(super) fn language_in(p: &Paragraph, i: u32) -> Option<String> {
         let mut end = 0;
         let here = p.chunks.iter().find(|t| {
             if let crate::RunContent::Text(x) = &t.content {
                 end += x.len() as u32;
             }
-            at.i <= end
+            i <= end
         });
         let empty = p.chunks.is_empty().then_some(p.end.lang);
         here.into_iter().chain(p.chunks.first()).map(|t| t.prop.lang).chain(empty).find_map(crate::lang::name).map(|l| l.to_string())

@@ -28,6 +28,8 @@ fn val<'a>(e: &'a E, n: &str) -> Option<&'a str> {
 }
 
 struct OpenField {
+    /// If its mark says that it does not change.
+    locked: Option<String>,
     instr: String,
     result: bool,
     from: usize,
@@ -1200,7 +1202,7 @@ impl L<'_, '_> {
                     end_link(o);
                 }
                 "w:fldSimple" => {
-                    let instr = x.attr("w:instr").unwrap_or("");
+                    let instr = &*as_locked(x.attr("w:instr").unwrap_or(""), x.attr("w:fldLock"));
                     let mut v = vec![];
                     self.inline(x, &mut v);
                     v = super::changes::flat(v, &[]);
@@ -1480,11 +1482,12 @@ impl L<'_, '_> {
                     }
                 }
                 "w:fldChar" => match x.attr("w:fldCharType") {
-                    Some("begin") => self.fields.push(OpenField { instr: String::new(), result: false, from: o.len(), kind: None, link: false, more: None, form: x.child("w:ffData").and_then(super::forms::from_ffdata) }),
+                    Some("begin") => self.fields.push(OpenField { instr: String::new(), locked: x.attr("w:fldLock").map(String::from), result: false, from: o.len(), kind: None, link: false, more: None, form: x.child("w:ffData").and_then(super::forms::from_ffdata) }),
                     Some("separate") => {
                         if let Some(c) = self.fields.last_mut() {
                             c.result = true;
                             c.from = o.len();
+                            c.instr = as_locked(&c.instr, c.locked.as_deref()).into_owned();
                             let instr = c.instr.clone();
                             let kind = self.kind(&instr).filter(|k| !self.in_index(k));
                             let Some(c) = self.fields.last_mut() else { continue };
@@ -2409,6 +2412,19 @@ fn apart(instr: &str) -> bool {
 pub(super) fn with_path(field: &str) -> bool {
     let mut w = field.split_whitespace();
     w.next().is_some_and(|n| n.eq_ignore_ascii_case("FILENAME")) && w.any(|x| x.eq_ignore_ascii_case("\\p"))
+}
+/// The instruction of a field; that of a date that is locked, as the fixed one that OpenDocument has.
+fn as_locked<'a>(instr: &'a str, lock: Option<&str>) -> std::borrow::Cow<'a, str> {
+    let name = instr.split_whitespace().next().unwrap_or("").to_ascii_uppercase();
+    let element = match name.as_str() {
+        "DATE" => "text:date",
+        "TIME" => "text:time",
+        _ => return instr.into(),
+    };
+    if lock.is_none_or(|l| matches!(l, "0" | "false" | "off")) {
+        return instr.into();
+    }
+    ooxml::word_fields::odf_field(element, std::iter::once(("text:fixed".into(), "true".into()))).into()
 }
 /// If a field that ODF has says something else that it has not: how its letters are, for example.
 fn says_more(instr: &str) -> bool {

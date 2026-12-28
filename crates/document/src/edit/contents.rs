@@ -589,7 +589,7 @@ impl Editor {
         for p in self.doc.sections.iter().flat_map(|s| &s.blocks) {
             let Block::Paragraph(p) = p else { continue };
             let Some(n) = styles.get(&p.prop.style).map(|l| l.saturating_sub(1)).or(p.prop.outline.filter(|n| *n < levels)) else { continue };
-            let t: String = seen(p).split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
+            let t: String = seen(p, &self.doc.field_data).split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
             if t.is_empty() || p.id == 0 {
                 continue;
             }
@@ -1023,7 +1023,7 @@ impl Editor {
             .body_elems()
             .into_iter()
             .filter(|x| fields(x).iter().any(|c| super::legends::is_sequence(&instruction(x, c), &name)))
-            .filter_map(|x| Some(Entry { level: 0, p: x.id, number: String::new(), text: seen(shown.get(&x.id)?) }))
+            .filter_map(|x| Some(Entry { level: 0, p: x.id, number: String::new(), text: seen(shown.get(&x.id)?, &self.doc.field_data) }))
             .collect();
         let current = self.current_table_of_figures(&name);
         let place = if current.is_none() { Some(self.index_place(sel)?) } else { None };
@@ -1053,13 +1053,18 @@ impl Editor {
         r.map(|s| self.valid(s))
     }
 }
-/// The text of a paragraph without what is struck out, which an index does not list.
-fn seen(p: &Paragraph) -> String {
-    let gone = |c: &&Run| c.prop.change.as_ref().is_some_and(|r| r.kind == RevisionKind::Deleted);
-    if !p.chunks.iter().any(|c| gone(&c)) {
+/// The text of a paragraph without what is struck out, which an index does not list, and with what the
+/// fields that say something of the document show.
+fn seen(p: &Paragraph, d: &crate::fields::FieldData) -> String {
+    let gone = |c: &Run| c.prop.change.as_ref().is_some_and(|r| r.kind == RevisionKind::Deleted);
+    if !p.chunks.iter().any(|c| gone(c) || matches!(c.content, RunContent::Field(_))) {
         return p.text();
     }
-    Paragraph { chunks: p.chunks.iter().filter(|c| !gone(c)).cloned().collect(), ..p.clone() }.text()
+    let chunks = p.chunks.iter().filter(|c| !gone(c)).map(|c| match &c.content {
+        RunContent::Field(f) => Run { content: RunContent::Text(f.value(d, &crate::lang::name(c.prop.lang).unwrap_or_default()).into()), ..c.clone() },
+        _ => c.clone(),
+    });
+    Paragraph { chunks: chunks.collect(), ..p.clone() }.text()
 }
 /// The sequence a `TOC \c "name"` lists.
 fn figures_of(instr: &str) -> Option<String> {

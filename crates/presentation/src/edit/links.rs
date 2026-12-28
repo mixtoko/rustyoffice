@@ -197,7 +197,7 @@ impl Editor {
     }
 }
 /// A part changed in the package.
-type Change = (String, Option<Arc<Vec<u8>>>);
+pub(super) type Change = (String, Option<Arc<Vec<u8>>>);
 /// Takes away the links to slides that are not in `current`. Returns whether there were any.
 pub(super) fn drop_dead_links(xml: &mut Tree, rels: &mut Tree, dir: &str, current: &HashSet<String>) -> bool {
     let dead: Vec<String> = list_rels(rels, dir).into_iter().filter(|(_, r)| r.kind == "slide" && !r.external && !current.contains(&key(&r.target))).map(|r| r.0).collect();

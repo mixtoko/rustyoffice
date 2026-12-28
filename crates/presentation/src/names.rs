@@ -40,12 +40,17 @@ fn title(x: &Node) -> Option<String> {
     (!t.is_empty()).then_some(t)
 }
 
+/// What a slide is called where it is said: with nothing to call it, by its number.
+pub(crate) fn called(x: &Node, number: i64) -> String {
+    title(x).unwrap_or_else(|| number.to_string())
+}
+
 impl Engine<'_> {
     /// What a naming field shows; `None` if only its stored text is known.
     pub(crate) fn name_field(&mut self, kind: &str, number: i64) -> Option<String> {
         if kind == "slidename" {
             let p = self.slide.as_ref().filter(|p| p.node.is("sld"))?;
-            return Some(title(&p.node).unwrap_or_else(|| number.to_string()));
+            return Some(called(&p.node, number));
         }
         self.named = true;
         if kind == "author" {

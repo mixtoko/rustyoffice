@@ -139,6 +139,22 @@ pub(super) fn settle(xml: &Tree, rels: &mut Tree, dir: &str, sids: &HashMap<Stri
     changed.then_some(new)
 }
 
+/// The zooms of a slide that comes from another presentation go where its links do: the numbers they have are
+/// those of the slides there. One whose slide has not come goes nowhere.
+fn received(xml: &mut Tree, rels: &Tree, dir: &str, sids: &HashMap<String, u32>) {
+    let links = list_rels(rels, dir);
+    xml.root.walk_mut(&mut |e| {
+        if !is_pair(e) {
+            return;
+        }
+        let to = e.child("Fallback").and_then(|f| first(f, "hlinkClick")).and_then(|h| links.get(&h.attr("id")?)).filter(|r| !r.external && r.kind == "slide").and_then(|r| sids.get(&key(&r.target))).copied().unwrap_or(0);
+        if let Some(o) = first_mut(e, "sldZmObj").filter(|o| o.attr("sldId") != Some(to.to_string())) {
+            o.set_attr("sldId", &to.to_string());
+            o.set_attr("cId", "0");
+        }
+    });
+}
+
 /// The relationship of the picture of a zoom, and the names of the spaces it is written with.
 struct Look<'a> {
     a: &'a str,
@@ -229,6 +245,16 @@ pub(super) fn fit_frame(f: &mut Elem, to: [f32; 4]) {
 }
 
 impl Editor {
+    /// Leaves those of some slides that have just come going where they went.
+    pub(super) fn receive_zooms(&mut self, new: std::ops::Range<usize>) {
+        let sids: HashMap<String, u32> = self.state.slides.iter().map(|d| (key(&d.part), d.sid)).collect();
+        for d in &mut self.state.slides[new] {
+            let d = Arc::make_mut(d);
+            if let Some((xml, rels)) = d.x.as_deref_mut().filter(|x| has_pairs(&x.0.root)) {
+                received(xml, rels, dir_of(&d.part), &sids);
+            }
+        }
+    }
     /// The zooms of a slide whose slides are there.
     pub fn zooms(&mut self, i: usize) -> Vec<Zoom> {
         let Ok(x) = self.xml(i) else { return vec![] };

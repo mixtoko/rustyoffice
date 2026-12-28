@@ -88,6 +88,7 @@ mod part_columns;
 mod page_setup;
 mod legends;
 mod hidden_marks;
+mod data_fields;
 use hidden_marks::{drop_marks, Taken};
 pub use legends::{sequence_name, CaptionLook};
 pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
@@ -5098,6 +5099,9 @@ impl Editor {
         self.q.refresh();
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
+        for (name, t) in self.with_data_fields() {
+            self.q.set(&name, t.write());
+        }
         self.save_tracking();
     }
     /// The texts and the comments of a document, of those that are marked in this one.

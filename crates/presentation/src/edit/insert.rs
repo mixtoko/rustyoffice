@@ -77,6 +77,7 @@ impl Editor {
     /// Where the document is, for the fields that say it.
     pub fn set_path(&mut self, path: Option<&str>) {
         if self.q.path.as_deref() != path {
+            self.names_changed |= self.q.path.is_some();
             self.q.path = path.map(Into::into);
             self.names_version += 1;
         }
@@ -87,6 +88,8 @@ impl Editor {
     /// Who wrote the document, once it is changed in its properties.
     pub fn set_author(&mut self, author: &str) {
         if self.q.author.as_deref() != Some(author) {
+            // The first time it is only told who it was.
+            self.names_changed |= self.q.author.is_some();
             self.q.author = Some(author.into());
             self.names_version += 1;
         }
