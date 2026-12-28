@@ -552,3 +552,36 @@ fn notes_do_not_wait_for_the_rest() {
     assert!(waited > 2, "{waited}");
     assert!(v.bytes().unwrap() == w.bytes().unwrap());
 }
+
+/// A change of the whole document that also changes the text where the cursor is, out of sight: the cursor
+/// is in that text as it is now, and the arrows and what is typed go where they have to.
+#[test]
+fn the_cursor_out_of_sight_goes_on_in_its_text() {
+    let b = long();
+    let mut f = Fonts::default();
+    for (accept, keys) in [(false, "<x"), (false, ">x"), (false, "S<"), (false, "bx"), (true, "<x"), (false, "x")] {
+        let (mut v, mut w) = (view(&b, &mut f), view(&b, &mut f));
+        v.wake_with(|| || ());
+        let s = place(&w, w.pages.len() - 5);
+        for v in [&mut v, &mut w] {
+            v.set_sel((s, s));
+            v.editing.as_mut().unwrap().ed.doc.track_changes = true;
+            v.write(&mut f, "aüñç漢字").unwrap();
+            v.editing.as_mut().unwrap().ed.doc.track_changes = false;
+            v.finish_layout();
+            v.move_cursor(Key::Left, false, false);
+            v.scroll_to(true, 0.);
+            v.edit_background(&mut f, |e, s| e.resolve_all_changes(s, accept)).unwrap();
+            for c in keys.chars() {
+                match c {
+                    '<' | '>' | 'S' => _ = v.move_cursor(if c == '>' { Key::Right } else { Key::Left }, c == 'S', false),
+                    'b' => v.edit(&mut f, |e, s| e.delete_forward(s.1, -1, false)).unwrap(),
+                    _ => v.write(&mut f, "x").unwrap(),
+                }
+            }
+        }
+        v.finish_layout();
+        assert_eq!(v.selection().ok(), w.selection().ok(), "{accept} {keys}");
+        assert!(shown(&v.pages) == shown(&w.pages), "{accept} {keys}");
+    }
+}

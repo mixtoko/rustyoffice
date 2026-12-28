@@ -58,6 +58,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - **RustyWriter: dragging the line between two table columns that are both very narrow no longer closes the program.** They keep the width they have.
+- RustyWriter: an arrow key does not close the program if the text has changed and its cursor was left inside an accented letter.
+- **RustyWriter: the numbers of a list no longer jump because the header has items of the same list**, after a section break and when saving as ODT: the header counts by itself.
 - RustyWriter: a picture in the line that does not fit beside a floating object goes under it, as in LibreOffice. It ran over the object or out of the page.
 - **RustyWriter: an ODT whose text is damaged no longer opens as a blank document**, which saving left without its text.
 - RustyCalc: a CSV in UTF-16 that does not say so, as some programs write them, is read right. It had a blank between every two letters.

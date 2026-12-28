@@ -129,3 +129,15 @@ fn moved_text_is_seen_struck() {
     let v: Vec<_> = p.chunks.iter().map(|r| (matches!(&r.content, RunContent::Text(t) if &**t == "b"), r.prop.change.as_ref().map(|c| c.kind))).collect();
     assert!(v.iter().any(|x| x.0 && x.1 == Some(crate::RevisionKind::Deleted)), "{v:?}");
 }
+
+/// A place that is no longer between two letters does not stop anything, whichever the way and by words too.
+#[test]
+fn from_the_middle_of_a_letter() {
+    let t = "a\u{fc}b \u{6f22}\u{5b57} \u{1f642}";
+    for i in 0..=t.len() {
+        for (d, word) in [(1, false), (-1, false), (1, true), (-1, true)] {
+            assert!(t.is_char_boundary(skip(t, i, d, word)), "{i} {d} {word}");
+        }
+    }
+    assert_eq!((skip(t, 2, 1, false), skip(t, 2, -1, false)), (3, 0));
+}
