@@ -1921,7 +1921,12 @@ fn sheets(b: &[u8]) -> bool {
     }
     fronts(&xlsx, &l, good);
     // Each change is written and checked: a few bytes may be a million rows.
-    let small = |mut q: Package| q.part("xl/worksheets/sheet1.xml").is_ok_and(|b| b.len() < 1 << 20).then_some(q);
+    // And a chart of half a MB takes no time by itself, but it does in each of those changes.
+    let small = |mut q: Package| {
+        let charts = q.names().filter(|n| n.starts_with("xl/charts/")).map(str::to_string).collect::<Vec<_>>();
+        let charts = charts.iter().filter_map(|n| Some(q.part(n).ok()?.len())).sum::<usize>();
+        (charts < 1 << 18 && q.part("xl/worksheets/sheet1.xml").is_ok_and(|b| b.len() < 1 << 20)).then_some(q)
+    };
     if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(small).and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
         talked(&mut e, l.clone(), good);
         rows_and_columns(&mut e, l.clone(), good);

@@ -1373,3 +1373,17 @@ fn a_circular_formula_of_a_file_keeps_its_result() {
     e.undo(&mut l, false).unwrap();
     assert_eq!(["A1", "B1", "C1"].map(|p| ve(&l, 0, p)), ["4", "11", "7"]);
 }
+/// The error that a file has in a formula that calls what nobody knows is not lost for trying to work it out again,
+/// nor is what reads it.
+#[test]
+fn an_error_of_a_file_that_cannot_be_worked_out_stays() {
+    for t in ["=WENN(#¡DIV/0!^(SOMME(9999999999%)))", "=#¡DIV/0!^SOMME(1)", "=1/0+SOMME(1)", "=WENN(1/0)"] {
+        let (mut l, mut e) = empty();
+        put(&mut e, &mut l, &[("A1", t), ("B1", "=A1+1"), ("C1", "=IFERROR(A1,\"no\")")]);
+        let seen = |l: &Workbook| ["A1", "B1", "C1"].map(|p| (ve(l, 0, p), f(l, 0, p)));
+        assert_eq!(seen(&l).map(|x| x.0), ["#¡DIV/0!", "#¡DIV/0!", "no"], "{t}");
+        let (l2, _) = open(&e.bytes(&l).unwrap());
+        assert_eq!(seen(&l2), seen(&l), "{t}");
+        assert!(l2.sheets[0].no_value.is_empty());
+    }
+}
