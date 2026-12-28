@@ -425,8 +425,8 @@ impl Content for Address {
 struct Reading;
 /// It has been read.
 struct Done;
-/// It is in the sheet, with what is said of it.
-pub(super) struct Refreshed(pub String);
+/// It is in the sheet, with what is said of it, and if all went well.
+pub(super) struct Refreshed(pub String, pub bool);
 impl Content for Reading {
     fn title(&self) -> String {
         "Leyendo…".into()
@@ -837,7 +837,7 @@ impl App {
             None => t,
         };
         self.tabs[i].note = Some(t.clone());
-        self.give_dialog(tab, Box::new(Refreshed(t)));
+        self.give_dialog(tab, Box::new(Refreshed(t, failed.is_empty() && !cut && pivots.is_none_or(|p| p.failed.is_none() && !p.below))));
         self.current = here;
     }
 

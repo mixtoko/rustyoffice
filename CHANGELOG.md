@@ -57,6 +57,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- **RustyCalc: a chart made from a table grows with it**, as in Excel: rows typed below, inserted, pasted or taken away change its categories, its values, the bubbles and the error bars, and the sparklines, also those of other sheets. Only when the series was the whole column; it is one step to undo with the row.
+- RustyCalc: several rows pasted right below a table become part of it, as the ones typed did.
+- RustyWriter: Finish & Merge of a letter just opened waited for its data and did nothing more: the PDF, the document or the printing had to be asked for twice.
+- RustyWriter: Repeat Header Rows with the cursor far from the first row looked on and repeated nothing. Now it says where the cursor has to be.
+- The dialogs say in the color of the text, and not in that of the errors, that something went well.
 - **RustyImpress: the footer, the date and the number asked for in Header and Footer are no longer lost when there is only the title slide** and it is not to show them, as in a template of your own. The slides that come later have them, also once the presentation is opened again, be it a PPTX, a POTX or an ODP.
 - RustyImpress: a new slide in an ODP has the footer, the date and the number of the others, as in a PPTX.
 - **Sign PDF: a form with a signature field is signed in it**, in its box, instead of in a new one that left the field empty. With several, the field is chosen by its name and page or on the page itself, and a new box is still possible. What the form asks for is done (the fields to lock, the kind of signature, the reason), and what RustyOffice cannot do is said instead of signing wrongly.

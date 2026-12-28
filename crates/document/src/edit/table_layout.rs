@@ -131,6 +131,10 @@ impl Editor {
         let pr = f.child("trPr");
         Some((pr.is_some_and(|x| x.child("tblHeader").is_some()), pr.is_some_and(|x| x.child("cantSplit").is_some())))
     }
+    /// Whether the chosen rows would repeat as titles: those of every page are the first ones, with no gap.
+    pub fn may_repeat(&self, sel: Selection) -> bool {
+        self.cell_range(sel).is_ok_and(|(t, fs, ..)| rows(&t.table).take_while(|(i, _)| !fs.contains(i)).all(|(_, f)| f.child("trPr").is_some_and(|p| super::table_tools::is_on(p, "tblHeader"))))
+    }
     /// Position of the cursor's cell in its row.
     pub fn column_of(&self, p: u32) -> Option<usize> {
         self.in_table_of(p).ok().map(|t| t.cell)

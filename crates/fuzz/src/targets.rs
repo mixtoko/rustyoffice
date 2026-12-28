@@ -531,8 +531,24 @@ const MAX_EACH: usize = 16;
 #[track_caller]
 pub(crate) fn whole(what: &str, from: Option<&[u8]>, b: &[u8]) {
     if from.is_none_or(sound) {
-        testdir::package::check(what, b);
+        let mut v = testdir::package::problems(b);
+        if let Some(f) = from {
+            but_missing(f, &mut v);
+        }
+        assert!(v.is_empty(), "{what}: other programs may not open it\n  {}", v.join("\n  "));
     }
+}
+/// A picture that an ODF named without having it goes through an OOXML as a link that says so, and goes back
+/// as it was: other programs leave its place empty.
+fn but_missing(office: &[u8], v: &mut Vec<String>) {
+    if v.is_empty() {
+        return;
+    }
+    let rels: Vec<String> = testdir::package::parts(office).unwrap_or_default().into_iter().filter(|p| p.0.ends_with(".rels")).map(|p| String::from_utf8_lossy(&p.1).into_owned()).collect();
+    v.retain(|p| {
+        let name = p.split_once(": ").and_then(|p| p.1.strip_suffix(" is not there"));
+        name.is_none_or(|n| !rels.iter().any(|r| r.contains(&format!("\"{}{}\"", ooxml::tree::escape(n), ooxml::outside::MISSING))))
+    });
 }
 fn sound(b: &[u8]) -> bool {
     let inside = |v: Vec<(String, Vec<u8>)>| v.iter().all(|(_, d)| !d.starts_with(b"PK") || testdir::package::problems(d).is_empty());
@@ -1395,6 +1411,7 @@ fn odf(b: &[u8]) -> bool {
                 let known = testdir::package::parts(b).is_ok();
                 v.retain(|p| !p.starts_with("Chart ") || said(p).is_none_or(|t| known && !before.contains(&t)));
             }
+            but_missing(&office, &mut v);
             assert!(v.is_empty(), "OOXML of an ODF to ODF: other programs may not open it\n  {}", v.join("\n  "));
         }
         versions(b, &c.bytes);
