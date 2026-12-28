@@ -23,13 +23,19 @@ pub struct Plan {
     pub reopen: bool,
     /// Only the step of this name, to find which one costs.
     pub only: Option<String>,
+    /// With it the day lasts so many minutes, whatever the steps, and it looks each so many. Each time the
+    /// document is saved, closed and opened as [`Plan::reopen`] says, and the first one is begun
+    /// again: at each look `fresh` there is the same open as at the first one.
+    pub minutes: Option<(usize, usize)>,
+    /// The document to work on, of a copy, instead of a small one.
+    pub file: Option<PathBuf>,
 }
 /// Whoever measures.
 pub trait Watch {
     /// A step is about to begin.
     fn begin(&mut self);
-    /// It ended; its name.
-    fn end(&mut self, what: &str);
+    /// It ended; its name, and what it did.
+    fn end(&mut self, what: &str, did: &str);
     /// So many steps are done and nothing is waiting; what the document has.
     fn look(&mut self, step: usize, has: &str);
 }
@@ -78,6 +84,8 @@ struct Day {
     n: usize,
     /// What the last step did, to tell it if it fails.
     did: String,
+    /// The document was given: it is not cut down to a size.
+    large: bool,
 }
 type Do = fn(&mut Day);
 
@@ -121,7 +129,11 @@ impl Typist {
             _ => "odg",
         };
         let main = dir.join(format!("main.{}", p.ext));
-        std::fs::write(&main, self.file(if p.ext == "tsv" { "tsv" } else { kind }, &p.ext, dir)).expect("the document is written");
+        let first = match &p.file {
+            Some(f) => std::fs::read(f).expect("the document is read"),
+            None => self.file(if p.ext == "tsv" { "tsv" } else { kind }, &p.ext, dir),
+        };
+        std::fs::write(&main, &first).expect("the document is written");
         let others = [("docx", "docx"), ("docx", "odt"), ("xlsx", "xlsx"), ("xlsx", "ods"), ("pptx", "pptx"), ("pptx", "odp"), ("odg", "odg"), ("csv", "csv")].into_iter().map(|(k, e)| {
             let f = dir.join(format!("other.{e}"));
             let _ = std::fs::write(&f, self.file(k, e, dir));
@@ -137,7 +149,7 @@ impl Typist {
         let mut d = self.open(&main);
         d.app.start_recovery_with(crate::recovery::Store::new(dir.join("recovery")));
         let menu = menus::every(d.app.menus_kind()).into_iter().filter(|(_, a)| !NOT_CHOSEN.iter().any(|x| format!("{a:?})").contains(x))).collect();
-        let mut y = Day { d, px: vec![], r: Dice((p.seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1).into()), dir: dir.into(), main, others, pictures, menu, n: 0, did: String::new() };
+        let mut y = Day { d, px: vec![], r: Dice((p.seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1).into()), dir: dir.into(), main, others, pictures, menu, n: 0, did: String::new(), large: p.file.is_some() };
         let own = match kind {
             "docx" => TEXT,
             "xlsx" | "csv" => CELLS_DO,
@@ -157,7 +169,13 @@ impl Typist {
         let total: usize = all.iter().map(|x| x.0).sum();
         y.quiet();
         y.look(w);
-        for n in 1..=p.steps {
+        let began = Instant::now();
+        let mut looked = 0;
+        for n in 1.. {
+            let minute = began.elapsed().as_secs() as usize / 60;
+            if p.minutes.map_or(n > p.steps, |m| minute >= m.0) {
+                break;
+            }
             y.n = n;
             let mut k = y.r.below(total);
             let (_, name, f) = *all.iter().find(|x| if k < x.0 { true } else { k -= x.0; false }).unwrap_or(&all[0]);
@@ -165,14 +183,32 @@ impl Typist {
             w.begin();
             f(&mut y);
             y.paint();
-            w.end(name);
+            w.end(name, &y.did);
             y.back();
             if n % 7 == 0 {
                 w.begin();
                 y.autosave();
-                w.end("recovery");
+                w.end("recovery", "");
             }
             y.trim(w);
+            if let Some((_, each)) = p.minutes {
+                if minute / each.max(1) > looked {
+                    looked = minute / each.max(1);
+                    y.quiet();
+                    y.look(w);
+                    y.undone_and_redone(w);
+                    y.copy_read();
+                    y.reopened();
+                    y.close_this();
+                    std::fs::write(&y.main, &first).expect("the document is written");
+                    y.d.app.open(y.main.clone());
+                    y.d.app.accept_csv();
+                    y.quiet();
+                    let has = y.has();
+                    w.look(n, &format!("{has}, fresh at minute {minute}"));
+                }
+                continue;
+            }
             if n % p.every == 0 {
                 y.quiet();
                 y.look(w);
@@ -428,6 +464,9 @@ impl Day {
     fn other(&mut self) {
         let k = self.r.below(self.others.len());
         let f = self.others[k].clone();
+        // What a menu made in another thread, a new document, comes before.
+        self.quiet();
+        self.back();
         self.did = f.display().to_string();
         self.d.app.open(f);
         self.d.app.accept_csv();
@@ -448,7 +487,7 @@ impl Day {
         }
         self.paint();
         self.close_this();
-        assert_eq!(self.d.app.tabs.len(), 1, "it is not closed");
+        assert_eq!(self.d.app.tabs.len(), 1, "step {}: it is not closed: {}, {:?}", self.n, self.did, self.d.app.tabs.iter().map(|t| &t.title).collect::<Vec<_>>());
     }
     fn picture(&mut self) {
         let k = self.r.below(self.pictures.len());
@@ -631,6 +670,9 @@ impl Day {
 
     /// Takes away what is more than there was to be.
     fn trim(&mut self, w: &mut dyn Watch) {
+        if self.large {
+            return;
+        }
         let a = &mut self.d.app;
         match a.tabs.first().map(|t| &t.view) {
             Some(View::Word(v)) => {
@@ -641,7 +683,7 @@ impl Day {
                     self.key("^+End");
                     self.key("Delete");
                     self.paint();
-                    w.end("trim");
+                    w.end("trim", "");
                 }
             }
             Some(View::Sheet(v)) if v.workbook.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > MOST.3 => {
@@ -672,11 +714,11 @@ impl Day {
         let before = self.said();
         w.begin();
         let n = self.d.undo_all(false, MAX_UNDO);
-        w.end("undo all");
+        w.end("undo all", "");
         self.paint();
         w.begin();
         self.d.undo_all(true, n);
-        w.end("redo all");
+        w.end("redo all", "");
         self.paint();
         same(&format!("step {}, redone", self.n), &before, &self.said());
     }
