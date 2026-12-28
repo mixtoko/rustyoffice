@@ -56,7 +56,7 @@ fn of_a_text() {
     assert!(v.len() == 4 && v[1].starts_with("Pictures/imagen"), "{v:?}");
     assert_eq!([&v[0], &v[2], &v[3]], ["../photos/b.png", "file:///srv/c.jpg", WEB]);
     let x = part(&back.bytes, "content.xml");
-    assert!(x.matches("<svg:desc>Un gato</svg:desc>").count() == 4 && x.contains("rect(0.5"), "{x}");
+    assert!(x.matches("<svg:desc>Un gato</svg:desc>").count() == 4 && x.contains("rect(14.17pt, 28.35pt, 7.09pt, 21.26pt)"), "{x}");
     assert_eq!(part(&back.bytes, "META-INF/manifest.xml").matches("Pictures/").count(), 1);
 }
 /// Bullets, the background of the page and the filling of a shape.

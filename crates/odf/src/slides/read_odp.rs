@@ -1258,7 +1258,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                         Some(o) => p.set_object(&mut f, o),
                         None if has_object => {
                             crate::outside::object(inside);
-                            drop(p.warnings.insert("los objetos incrustados se convierten en imágenes".into()));
+                            p.warnings.insert("los objetos incrustados se convierten en imágenes".into());
                         }
                         None => {}
                     }

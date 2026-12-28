@@ -47,7 +47,7 @@ fn gather(v: Vec<What>, make: &dyn Fn(Option<usize>) -> Result<Vec<u8>, String>)
         }
     }
     let far = o.iter().find(|s| matches!(s.name, "picture" | "pictures")).map(|s| linked(&s.ooxml));
-    o.extend(far.map(|ooxml| Sample { name: "linked-picture", ooxml, expect: vec![(ADDRESS, 1)], words: vec![] }));
+    o.extend(far.map(|ooxml| Sample { name: "linked-picture", ooxml, expect: vec![("/nowhere/cat.png", 1)], words: vec![] }));
     o.push(Sample { name: "everything", ooxml: done(None), expect, words: v.iter().flat_map(|f| f.2).copied().collect() });
     o
 }
