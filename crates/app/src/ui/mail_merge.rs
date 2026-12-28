@@ -113,6 +113,8 @@ pub(super) struct Panel {
     mail: Option<mail::Mail>,
     work: Option<Job>,
     note: Option<String>,
+    /// What was asked for before the data were there: it is done when they are.
+    waiting: Option<Oc>,
     list: Rect,
     /// The document that is being made is to be printed.
     print: bool,
@@ -142,6 +144,7 @@ impl Panel {
             mail: None,
             work: None,
             note: None,
+            waiting: None,
             list: [0.; 4],
             print: false,
         }
@@ -330,6 +333,19 @@ impl App {
             }
         }
         None
+    }
+    /// What the ribbon asks for. The document may know its data, but they are not read until they are
+    /// needed: it is done as soon as they are.
+    pub(super) fn merge_with_data(&mut self, o: Oc) -> Option<WindowCommand> {
+        if self.merge_origin().is_some() {
+            return self.merge_cmd(o);
+        }
+        let r = self.merge_cmd(Oc::Open);
+        let tab = self.tabs.get(self.current).map(|p| p.id);
+        if let Some(p) = self.merge.as_mut().filter(|p| p.loading && Some(p.tab) == tab) {
+            p.waiting = Some(o);
+        }
+        r
     }
     fn open_merge(&mut self) -> Option<WindowCommand> {
         if !matches!(self.view(), Some(View::Word(v)) if v.slides.is_none()) {
@@ -541,6 +557,7 @@ impl App {
             Message::Data { tab, num, r } => {
                 let p = self.merge.as_mut().filter(|p| p.tab == tab && p.num == num)?;
                 p.loading = false;
+                let waiting = p.waiting.take();
                 match r {
                     Ok(c) => {
                         p.marked = vec![true; c.data.rows()];
@@ -561,6 +578,10 @@ impl App {
                         }
                         if preview {
                             self.show_merge_record();
+                        }
+                        // Not if another document is being seen by now.
+                        if let Some(o) = waiting.filter(|_| self.merge_origin().is_some()) {
+                            return self.merge_cmd(o);
                         }
                     }
                     Err(e) => p.note = Some(e),

@@ -42,10 +42,10 @@ impl Content for OwnWords {
                 let Some(w) = self.words.get(self.selected).cloned() else { return };
                 let r = app.rev().remove_word(&w);
                 app.spell.fields.forget();
-                d.note = Some(match r {
-                    Ok(()) => trf!("Quitada: {}", w),
-                    Err(e) => e,
-                });
+                match r {
+                    Ok(()) => d.say(trf!("Quitada: {}", w)),
+                    Err(e) => d.note = Some(e),
+                }
                 self.words = own_words(app);
                 self.selected = self.selected.min(self.words.len().saturating_sub(1));
             }
