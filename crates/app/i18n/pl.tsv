@@ -6603,3 +6603,5 @@ No se han podido poner los archivos de la versión nueva	Nie udało się umieśc
 Ya se está instalando una versión nueva	Nowa wersja jest już instalowana
 La firma de la versión no es válida	Podpis wersji jest nieprawidłowy
 La lista de la versión no tiene este paquete	Lista wersji nie zawiera tego pakietu
+No se puede volver a abrir solo. Ciérralo y ábrelo tú.	Nie może otworzyć się ponownie sam. Zamknij go i otwórz.
+La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.	Poprzednia wersja nie mogła wrócić na swoje miejsce. Jest cała w {}. Możesz jej stamtąd używać albo pobrać nową ze strony.

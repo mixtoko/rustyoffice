@@ -61,15 +61,22 @@ pub fn release_file(url: &str, max: u64, cancel: &AtomicBool, got: &dyn Fn(u64))
     ::spellcheck::install::curl_sent(url, &STORES, max, cancel, got).map_err(|e| of_github(e).text)
 }
 /// Opens this program again, in the version that was just put in its place.
-pub fn reopen(program: &Path, component: &str, files: &[PathBuf]) -> Result<(), String> {
+pub fn reopen(program: &Path, component: &str, files: &[PathBuf], unpacks: Option<&Path>) -> Result<(), String> {
     through()?;
+    order_to_reopen(program, component, files, unpacks).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+fn order_to_reopen(program: &Path, component: &str, files: &[PathBuf], unpacks: Option<&Path>) -> std::process::Command {
     let mut c = std::process::Command::new(program);
-    // An AppImage that had to be asked to unpack itself needs it again.
-    if std::env::current_exe().is_ok_and(|e| e.components().any(|c| c.as_os_str().to_string_lossy().starts_with("appimage_extracted_"))) {
-        c.env("APPIMAGE_EXTRACT_AND_RUN", "1");
+    if let Some(d) = unpacks {
+        c.env("APPIMAGE_EXTRACT_AND_RUN", "1").env("TMPDIR", d);
     }
     let null = std::process::Stdio::null;
-    c.arg("--component").arg(component).args(files).stdin(null()).stdout(null()).stderr(null()).spawn().map(|_| ()).map_err(|e| e.to_string())
+    c.arg("--component").arg(component).args(files).stdin(null()).stdout(null()).stderr(null());
+    c
+}
+/// Whether this program is an AppImage that had to be asked to unpack itself: the next one needs it again.
+pub fn unpacked() -> bool {
+    std::env::current_exe().is_ok_and(|e| e.components().any(|c| c.as_os_str().to_string_lossy().starts_with("appimage_extracted_")))
 }
 
 /// The dialogs to choose files. They wait: call them from a thread of their own.
@@ -118,6 +125,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn it_unpacks_where_it_is_told() {
+        let env = |d| order_to_reopen(Path::new("/x"), "rustyoffice", &[], d).get_envs().map(|(k, v)| (k.to_owned(), v.map(|v| v.to_owned()))).collect::<Vec<_>>();
+        assert_eq!(env(None), []);
+        assert_eq!(env(Some(Path::new("/d"))), [("APPIMAGE_EXTRACT_AND_RUN".into(), Some("1".into())), ("TMPDIR".into(), Some("/d".into()))]);
+    }
+    #[test]
     fn shut_in_the_tests() {
         // Even if something else in the program says there is a window.
         assert!(!is_open());
@@ -128,7 +141,7 @@ mod tests {
         assert_eq!(download("https://example.invalid/x", 10, &AtomicBool::new(false)), Err(SHUT.into()));
         assert_eq!(versions("https://example.invalid/x", 10, 1, &AtomicBool::new(false)), Err(SHUT.into()));
         assert_eq!(release_file("https://example.invalid/x", 10, &AtomicBool::new(false), &|_| ()), Err(SHUT.into()));
-        assert_eq!(reopen(Path::new("/x"), "rustyoffice", &[]), Err(SHUT.into()));
+        assert_eq!(reopen(Path::new("/x"), "rustyoffice", &[], None), Err(SHUT.into()));
         assert!(ASKED.load(Relaxed) >= 9);
     }
 

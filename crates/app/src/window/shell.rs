@@ -376,6 +376,7 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
         end(self.frames.iter_mut().map(|f| &mut f.app), self.agreed);
         crate::file_lock::finish();
         crate::ui::wait_for_the_last();
+        crate::updates::install::wait(std::time::Duration::from_secs(90));
         if let Some(r) = &self.socket {
             let _ = std::fs::remove_file(r);
         }

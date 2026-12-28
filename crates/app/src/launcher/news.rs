@@ -71,9 +71,9 @@ impl News {
                     Step::Getting(..) => &[("Cancelar", Press::Stop)],
                     Step::Installing => &[],
                     Step::Done(_) => &[("Cerrar y volver a abrir", Press::Reopen), ("Más tarde", Press::Later)],
-                    Step::Failed(_) => &[("Ver en la web", Press::Web), ("Más tarde", Press::Later)],
+                    Step::Failed(_) | Step::Broken(_) => &[("Ver en la web", Press::Web), ("Más tarde", Press::Later)],
                 });
-                c.warns = matches!(s, Step::Failed(_));
+                c.warns = matches!(s, Step::Failed(_) | Step::Broken(_));
                 if let Step::Getting(n, all) = s {
                     c.part = Some((*n as f32 / (*all).max(1) as f32).min(1.));
                 }
@@ -186,7 +186,10 @@ impl Launcher {
             Press::Stop => self.news.stop.store(true, Relaxed),
             Press::Reopen => {
                 let Some(Step::Done(p)) = &self.news.step else { return None };
-                updates::reopen(p.clone(), Component::Office.id(), vec![]);
+                if let Err(e) = updates::reopen(p.clone(), Component::Office.id(), vec![]) {
+                    self.note = Some(e);
+                    return None;
+                }
                 return Some(WindowCommand::Leave);
             }
             Press::Web => return self.news.found.as_ref().map(|f| WindowCommand::OpenExternal(release::page(&f.version))),

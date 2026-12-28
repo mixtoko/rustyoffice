@@ -20,6 +20,10 @@ fn package_with(program: &[u8], before: &str, then: &str) -> Vec<u8> {
     gzip(&[entry(&format!("{top}/"), b'5', 0o755, b""), entry(&format!("{top}/bin/rustyoffice"), b'0', 0o755, program), entry(&format!("{top}/bin/rustycalc"), b'2', 0o777, b""), entry(&format!("{top}/install.sh"), b'0', 0o755, sh.as_bytes())].concat())
 }
 
+fn done(s: Step) -> PathBuf {
+    if let Step::Done(p) = s { p } else { panic!("{s:?}") }
+}
+
 struct Place {
     dir: testdir::TempDir,
     kind: Kind,
@@ -85,7 +89,7 @@ impl Place {
     }
     fn run_with(&self, fetch: Fetch) -> Result<PathBuf, String> {
         let key = Signer::new(7).public();
-        Job { own: &Version::read("1.0.0-alpha").unwrap(), kind: &self.kind, version: &self.version(), size: self.size, keys: &[&key], state: &self.dir.join("state"), fetch, say: &|s| self.said.borrow_mut().push(s), cancel: &self.cancel }.run()
+        Job { own: &Version::read("1.0.0-alpha").unwrap(), kind: &self.kind, version: &self.version(), size: self.size, keys: &[&key], state: &self.dir.join("state"), fetch, say: &|s| self.said.borrow_mut().push(s), cancel: &self.cancel }.run().map(done)
     }
     fn run(&self) -> Result<PathBuf, String> {
         self.run_with(&|n, m, g| self.serve(n, m, g))
@@ -174,7 +178,7 @@ fn what_is_not_as_it_should() {
 #[test]
 fn without_a_key_nothing_is_installed() {
     let p = Place::new("no-key", false);
-    let r = Job { own: &Version::read("1.0.0-alpha").unwrap(), kind: &p.kind, version: &p.version(), size: p.size, keys: &[], state: &p.dir, fetch: &|_, _, _| panic!(), say: &|_| (), cancel: &p.cancel }.run();
+    let r = Job { own: &Version::read("1.0.0-alpha").unwrap(), kind: &p.kind, version: &p.version(), size: p.size, keys: &[], state: &p.dir, fetch: &|_, _, _| panic!(), say: &|_| (), cancel: &p.cancel }.run().map(done);
     assert!(r.is_err());
     p.unchanged();
     // Nor where it is not put from here.
@@ -290,7 +294,7 @@ fn never_an_older_one() {
         let v = |s: &str| Version::read(s).unwrap();
         let key = Signer::new(7).public();
         for own in ["2.0.0-beta", "2.0.0-rc.1", "2.0.0", "3.0.0-alpha", "1.0.0"] {
-            let r = Job { own: &v(own), kind: &p.kind, version: &p.version(), size: p.size, keys: &[&key], state: &p.dir.join("state"), fetch: &|_, _, _| panic!("nothing is downloaded"), say: &|_| (), cancel: &p.cancel }.run();
+            let r = Job { own: &v(own), kind: &p.kind, version: &p.version(), size: p.size, keys: &[&key], state: &p.dir.join("state"), fetch: &|_, _, _| panic!("nothing is downloaded"), say: &|_| (), cancel: &p.cancel }.run().map(done);
             assert_eq!(r, Err(NOT_NEWER.into()), "{own}");
             p.unchanged();
         }
@@ -347,9 +351,8 @@ fn killed_at_any_step() {
             assert!(is_new || there == "RustyOffice 1.0.0-beta", "{how} {n}: {there}");
             if is_new {
                 assert_eq!(p.says(&previous(&p.own)), "RustyOffice 1.0.0-beta", "{how} {n}");
-                assert_ne!(how, "sh1");
             } else {
-                assert_ne!(how, "sh2");
+                assert!(!how.starts_with("sh"), "the program goes before its installer");
                 p.run().unwrap();
                 assert_eq!(p.says(&p.own), format!("RustyOffice {NEW}"), "{how} {n}: and the next time");
                 p.clean();
@@ -359,4 +362,92 @@ fn killed_at_any_step() {
             }
         }
     }
+}
+
+/// An AppImage without FUSE: when it is asked to, it unpacks itself in `TMPDIR`, keeps what is already
+/// there, runs it, and removes it. It says where.
+fn needs_unpacking(v: &str, log: &Path) -> Vec<u8> {
+    format!(
+        "#!/bin/sh\nd=${{TMPDIR:-/tmp}}/appimage_extracted_1\necho \"$d $(stat -c %a \"$(dirname \"${{TMPDIR:-/tmp}}\")\")\" >> '{}'\n[ \"$1\" = --appimage-extract-and-run ] || exit 127\nmkdir -p \"$d\"\n[ -e \"$d/AppRun\" ] || echo \"echo 'RustyOffice {v}'\" > \"$d/AppRun\"\nsh \"$d/AppRun\"\nrm -rf \"$d\"\n",
+        log.display()
+    )
+    .into_bytes()
+}
+#[test]
+fn it_unpacks_where_nobody_else_writes() {
+    let mut p = Place::new("no-fuse", false);
+    let log = p.dir.join("log");
+    fs::write(&p.own, needs_unpacking("1.0.0-beta", &log)).unwrap();
+    p.put(needs_unpacking(NEW, &log));
+    assert_eq!(p.run().unwrap(), p.own);
+    let said = fs::read_to_string(&log).unwrap();
+    // The one there was and the new one, each asked twice.
+    assert_eq!(said.lines().count(), 4, "{said}");
+    let start = p.own.with_file_name(PRIVATE);
+    for l in said.lines() {
+        // Neither where another person could have left something, nor where the one that is open is.
+        assert!(l.starts_with(start.to_str().unwrap()) && l.ends_with("/temp/appimage_extracted_1 700"), "{l}");
+    }
+    p.clean();
+}
+/// The one that is being asked leaves another program that goes on with its output.
+#[test]
+fn one_that_does_not_close_its_output() {
+    let d = testdir::TempDir::new("says");
+    fs::create_dir_all(&*d).unwrap();
+    let new = |n: &str, s: &str| {
+        write(&d.join(n), format!("#!/bin/sh\n{s}\n").as_bytes(), true).unwrap();
+        d.join(n)
+    };
+    let most = Duration::from_millis(1500);
+    let start = Instant::now();
+    assert_eq!(says_in(&new("a", "sleep 40 &\necho 'RustyOffice 1.0.0'"), &[], &d, TO_SAY), Version::read("1.0.0"));
+    assert_eq!(says_in(&new("b", "sleep 40 &"), &[], &d, most), None);
+    let pid = d.join("pid");
+    assert_eq!(says_in(&new("c", &format!("sleep 40 &\necho $! > '{}'\nwait", pid.display())), &[], &d, most), None);
+    assert!(start.elapsed().as_secs() < 30);
+    // And it is stopped with what it started.
+    let pid: i32 = fs::read_to_string(pid).unwrap().trim().parse().unwrap();
+    for i in 0.. {
+        let state = fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+        if state.is_empty() || state.contains(") Z") {
+            break;
+        }
+        assert!(i < 500, "{state}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+#[test]
+fn the_old_one_cannot_go_back() {
+    let mut p = Place::new("broken", true);
+    p.put(package(&program(NEW), "rm \"$2/bin/rustyoffice\"; mkdir -p \"$2/bin/rustyoffice/x\"; exit 1"));
+    let key = Signer::new(7).public();
+    let r = Job { own: &Version::read("1.0.0-alpha").unwrap(), kind: &p.kind, version: &p.version(), size: p.size, keys: &[&key], state: &p.dir.join("state"), fetch: &|n, m, g| p.serve(n, m, g), say: &|_| (), cancel: &p.cancel }.run();
+    let old = previous(&p.own);
+    assert_eq!(r, Ok(Step::Broken(old.clone())));
+    assert_eq!(p.says(&old), "RustyOffice 1.0.0-beta");
+    let said = crate::updates::said(&p.version(), &Step::Broken(old.clone())).1.join(" ");
+    assert!(said.contains(old.to_str().unwrap()) && !said.contains("sigue en su sitio"), "{said}");
+}
+/// The program that started it ends, and `install.sh` goes on: another one waits for its turn.
+#[test]
+fn its_installer_keeps_the_turn() {
+    let d = testdir::TempDir::new("turn");
+    let first = only(&d).unwrap();
+    let mut c = Command::new("sleep").arg("30").stdin(Stdio::from(first.try_clone().unwrap())).spawn().unwrap();
+    drop(first);
+    assert!(only(&d).is_err());
+    c.kill().unwrap();
+    c.wait().unwrap();
+    assert!(only(&d).is_ok());
+}
+#[test]
+fn quitting_waits_for_it() {
+    let busy = Busy::new();
+    let start = Instant::now();
+    wait(Duration::from_millis(100));
+    assert!(start.elapsed() >= Duration::from_millis(100), "no longer than that");
+    let t = std::thread::spawn(|| wait(Duration::from_secs(60)));
+    drop(busy);
+    t.join().unwrap();
 }

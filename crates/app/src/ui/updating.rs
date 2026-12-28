@@ -149,7 +149,7 @@ impl App {
             Step::Getting(..) => vec![("Cancelar", STOP)],
             Step::Installing => vec![("Cerrar", Action::Cancelled)],
             Step::Done(_) => vec![("Cerrar y volver a abrir", Action::Help(Ay::UpdatesReopen)), LATER],
-            Step::Failed(_) => vec![WEB, ("Cerrar", Action::Cancelled)],
+            Step::Failed(_) | Step::Broken(_) => vec![WEB, ("Cerrar", Action::Cancelled)],
         };
         file::Prompt { de: None, text, detail: lines.join("\n"), buttons }
     }
@@ -162,10 +162,10 @@ impl App {
             Step::Getting(..) => {}
             Step::Installing => self.asking.installing = true,
             Step::Done(p) => self.asking.installed = Some(p.clone()),
-            Step::Failed(_) => {}
+            Step::Failed(_) | Step::Broken(_) => {}
         }
         let new = self.updating_prompt(&f, &s);
-        let ended = matches!(s, Step::Done(_) | Step::Failed(_));
+        let ended = !matches!(s, Step::Getting(..) | Step::Installing);
         if ended {
             self.asking.installing = false;
             self.asking.stop = None;
@@ -188,7 +188,10 @@ impl App {
     pub(super) fn updates_reopen(&mut self) -> Option<WindowCommand> {
         let p = self.asking.installed.clone()?;
         let files = self.tabs.iter().map(|t| t.path.clone()).filter(|p| p.is_absolute() && p.is_file()).collect();
-        updates::reopen(p, self.suite.component.id(), files);
+        if let Err(e) = updates::reopen(p, self.suite.component.id(), files) {
+            self.notify(e);
+            return None;
+        }
         Some(WindowCommand::Leave)
     }
     pub(super) fn updates_page(&mut self) -> Option<WindowCommand> {

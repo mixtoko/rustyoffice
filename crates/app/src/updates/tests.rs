@@ -135,3 +135,28 @@ fn only_one_says_it() {
     // In the tests nobody looks.
     look_quietly(|_| panic!());
 }
+
+/// What an AppImage that unpacks itself is given to open again.
+#[cfg(unix)]
+#[test]
+fn a_folder_that_is_only_ours() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = testdir::TempDir::new("own-folder");
+    let f = d.join("state/appimage");
+    assert_eq!(own_folder(&f), Some(f.clone()));
+    assert_eq!(std::fs::metadata(&f).unwrap().permissions().mode() & 0o777, 0o700);
+    assert_eq!(own_folder(&f), Some(f.clone()), "and the next time");
+    std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o770)).unwrap();
+    assert_eq!(own_folder(&f), None, "somebody else could write there");
+    std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let link = d.join("link");
+    std::os::unix::fs::symlink(&f, &link).unwrap();
+    assert_eq!(own_folder(&link), None);
+    std::fs::write(d.join("file"), "").unwrap();
+    assert_eq!(own_folder(&d.join("file")), None);
+    // Of somebody else.
+    // SAFETY: it only says who we are.
+    if unsafe { libc::geteuid() } != 0 {
+        assert_eq!(own_folder(Path::new("/root")), None);
+    }
+}

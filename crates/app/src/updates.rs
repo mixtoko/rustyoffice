@@ -319,7 +319,7 @@ pub fn install(f: &Found, cancel: Arc<AtomicBool>, say: impl Fn(install::Step) +
             (None, _) | (_, None) => Err("No se encuentra el programa instalado".into()),
             (Some(state), Some(own)) => install::Job { own: &own, kind: &installed::kind(), version: &version, size, keys: signed::KEYS, state: &state, fetch: &fetch, say: &say, cancel: &cancel }.run(),
         };
-        say(r.map_or_else(install::Step::Failed, install::Step::Done));
+        say(r.unwrap_or_else(install::Step::Failed));
     });
 }
 
@@ -328,16 +328,39 @@ pub struct Reopen {
     program: PathBuf,
     component: &'static str,
     files: Vec<PathBuf>,
+    /// Where an AppImage unpacks itself, if this one had to.
+    unpacks: Option<PathBuf>,
 }
 impl Reopen {
     pub fn open(self) {
-        let _ = crate::outside::reopen(&self.program, self.component, &self.files);
+        let _ = crate::outside::reopen(&self.program, self.component, &self.files, self.unpacks.as_deref());
     }
 }
 static REOPEN: Mutex<Option<Reopen>> = Mutex::new(None);
-/// To be said just before asking to quit.
-pub fn reopen(program: PathBuf, component: &'static str, files: Vec<PathBuf>) {
-    *REOPEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(Reopen { program, component, files });
+/// To be said just before asking to quit, which is not done if it fails.
+pub fn reopen(program: PathBuf, component: &'static str, files: Vec<PathBuf>) -> Result<(), String> {
+    let unpacks = if crate::outside::unpacked() { Some(settings::state_dir().and_then(|d| own_folder(&d.join("appimage"))).ok_or("No se puede volver a abrir solo. Ciérralo y ábrelo tú.")?) } else { None };
+    *REOPEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(Reopen { program, component, files, unpacks });
+    Ok(())
+}
+/// A folder, made now if it was not there, where only this person writes. An AppImage believes what it finds
+/// where it unpacks itself.
+fn own_folder(d: &Path) -> Option<PathBuf> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+        std::fs::create_dir_all(d.parent()?).ok()?;
+        let _ = std::fs::DirBuilder::new().mode(0o700).create(d);
+        // Of a link, what it is and not where it leads.
+        let m = std::fs::symlink_metadata(d).ok()?;
+        // SAFETY: it only says who we are.
+        (m.is_dir() && m.uid() == unsafe { libc::geteuid() } && m.mode() & 0o777 == 0o700).then(|| d.to_path_buf())
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = d;
+        None
+    }
 }
 pub fn take_reopen() -> Option<Reopen> {
     REOPEN.lock().unwrap_or_else(|e| e.into_inner()).take()
@@ -352,6 +375,7 @@ pub fn said(v: &Version, s: &install::Step) -> (String, Vec<String>) {
         Installing => (trf!("Instalando RustyOffice {}…", v), vec![tr("Es un momento. Tus documentos siguen abiertos.")]),
         Done(p) => (trf!("RustyOffice {} está instalado", v), vec![tr("Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado."), trf!("La versión anterior queda en {}", install::previous(p).display())]),
         Failed(e) => (tr("No se ha podido instalar"), vec![crate::lang::message(e).into_owned(), tr("La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.")]),
+        Broken(p) => (tr("No se ha podido instalar"), vec![trf!("La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.", p.display())]),
     }
 }
 

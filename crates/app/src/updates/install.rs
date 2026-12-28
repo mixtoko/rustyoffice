@@ -10,7 +10,9 @@ use signatures::crypto::Hash;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed, Ordering::SeqCst};
+use std::time::{Duration, Instant};
 
 /// No package comes near this.
 pub const LARGEST: u64 = 400 << 20;
@@ -25,7 +27,10 @@ pub enum Step {
     Installing,
     /// The program that has to be opened now.
     Done(PathBuf),
+    /// Nothing has changed.
     Failed(String),
+    /// The one there was could not be put back: it is whole in this other file.
+    Broken(PathBuf),
 }
 
 /// The file of a version for whoever has it installed like this; none if it is not put from here.
@@ -58,8 +63,8 @@ pub struct Job<'a> {
     pub cancel: &'a AtomicBool,
 }
 impl Job<'_> {
-    /// The program that has to be opened now, or why there is no new one.
-    pub fn run(&self) -> Result<PathBuf, String> {
+    /// How it ended, or why nothing has changed.
+    pub fn run(&self) -> Result<Step, String> {
         let name = file(self.kind, self.version).ok_or("Esta instalación no se actualiza desde aquí")?;
         if self.keys.is_empty() || self.size == 0 || self.size > LARGEST {
             return Err("Esta instalación no se actualiza desde aquí".into());
@@ -68,14 +73,14 @@ impl Job<'_> {
         if !super::release::suits(self.own, self.version) {
             return Err(NOT_NEWER.into());
         }
-        let _only = only(self.state)?;
+        let only = only(self.state)?;
+        // Before downloading anything: whether it can be written there. What is started here unpacks in it.
+        let folder = Private::new(program(self.kind)?.parent().unwrap_or(Path::new("/")))?;
         // Another window may have put another one since this one started.
-        if !version_of(&program(self.kind)?).is_some_and(|there| super::release::suits(&there, self.version)) {
+        if !version_of(&program(self.kind)?, &folder).is_some_and(|there| super::release::suits(&there, self.version)) {
             return Err(NOT_NEWER.into());
         }
         step();
-        // Before downloading anything: whether it can be written there.
-        let folder = Private::new(program(self.kind)?.parent().unwrap_or(Path::new("/")))?;
         let small = |n: &str, max| (self.fetch)(n, max, &|_| ());
         let sum = signed::sum(&small(signed::LIST, signed::LONGEST_LIST)?, &small(signed::SIGNATURE, signed::LONGEST_SIGNATURE)?, self.keys, &name)?;
         (self.say)(Step::Getting(0, self.size));
@@ -86,11 +91,12 @@ impl Job<'_> {
         if self.cancel.load(Relaxed) {
             return Err(crate::outside::SHUT.into());
         }
+        let _busy = Busy::new();
         (self.say)(Step::Installing);
         step();
         match self.kind {
-            Kind::AppImage(f) => image(&folder, f, &b, self.version),
-            Kind::Archive(prefix) => archive(&folder, prefix, &b, &name, self.version),
+            Kind::AppImage(f) => image(&folder, f, &b, self.version).map(Step::Done),
+            Kind::Archive(prefix) => archive(&folder, prefix, &b, &name, self.version, &only),
             _ => Err("Esta instalación no se actualiza desde aquí".into()),
         }
     }
@@ -117,6 +123,28 @@ fn only(state: &Path) -> Result<File, String> {
         std::thread::sleep(std::time::Duration::from_millis(25));
     }
     Err("Ya se está instalando una versión nueva".into())
+}
+/// While files are being changed.
+struct Busy;
+static BUSY: AtomicUsize = AtomicUsize::new(0);
+impl Busy {
+    fn new() -> Busy {
+        BUSY.fetch_add(1, SeqCst);
+        Busy
+    }
+}
+impl Drop for Busy {
+    fn drop(&mut self) {
+        BUSY.fetch_sub(1, SeqCst);
+    }
+}
+/// The program is ending: what is being put in its place is ended first. If it takes too long it is cut,
+/// which leaves a whole program all the same.
+pub fn wait(most: Duration) {
+    let start = Instant::now();
+    while BUSY.load(SeqCst) > 0 && start.elapsed() < most {
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 fn why(e: &std::io::Error) -> String {
     match e.kind() {
@@ -179,40 +207,69 @@ pub fn previous(f: &Path) -> PathBuf {
 }
 
 /// The version that a program says that it is, if it starts here: it may need a newer system than this one.
-fn version_of(program: &Path) -> Option<Version> {
+/// An AppImage unpacks or mounts itself in `TMPDIR`, in a folder whose name anybody can know, and believes
+/// what it finds there: it is given one where nobody else can write, and which no program that is open uses.
+fn version_of(program: &Path, folder: &Private) -> Option<Version> {
+    let temp = folder.0.join("temp");
+    let _ = fs::create_dir(&temp);
     // Without FUSE, an AppImage has to be asked to unpack itself.
-    says(program, &[]).or_else(|| if program.extension().is_some_and(|e| e == "AppImage") || program.ends_with("new") { says(program, &["--appimage-extract-and-run"]) } else { None })
+    says(program, &[], &temp).or_else(|| if program.extension().is_some_and(|e| e == "AppImage") || program.ends_with("new") { says(program, &["--appimage-extract-and-run"], &temp) } else { None })
 }
-fn says(program: &Path, args: &[&str]) -> Option<Version> {
-    use std::process::{Command, Stdio};
+/// How long a program has to say its version, and `install.sh` to end.
+const TO_SAY: Duration = Duration::from_secs(30);
+const TO_PUT: Duration = Duration::from_secs(60);
+fn says(program: &Path, args: &[&str], temp: &Path) -> Option<Version> {
+    says_in(program, args, temp, TO_SAY)
+}
+fn says_in(program: &Path, args: &[&str], temp: &Path, most: Duration) -> Option<Version> {
+    let start = Instant::now();
     let mut order = Command::new(program);
-    order.args(args).arg("--version").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    order.args(args).arg("--version").env("TMPDIR", temp).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    alone(&mut order);
     let mut c = order.spawn();
     for _ in 0..50 {
         // Another program that was starting then still has it open to write.
         if !matches!(&c, Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy) {
             break;
         }
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(20));
         c = order.spawn();
     }
     let mut c = c.ok()?;
-    if !ended(&mut c, 30) {
+    let out = c.stdout.take()?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    // It may leave another program with the same pipe open, which would never end.
+    std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = std::io::BufRead::read_line(&mut std::io::BufReader::new(std::io::Read::take(out, 200)), &mut s);
+        let _ = tx.send(s);
+    });
+    if !ended(&mut c, most.saturating_sub(start.elapsed())) {
         return None;
     }
-    let mut s = String::new();
-    // It said one line, which fits in the pipe.
-    std::io::Read::read_to_string(&mut std::io::Read::take(c.stdout.take()?, 200), &mut s).ok()?;
+    let s = rx.recv_timeout(most.saturating_sub(start.elapsed())).ok()?;
     Version::own(s.trim().strip_prefix("RustyOffice ")?)
 }
-/// Waits for a program, and stops it if it takes longer. Whether it ended well.
-fn ended(c: &mut std::process::Child, seconds: u64) -> bool {
-    let start = std::time::Instant::now();
+/// So that it can be stopped with all that it started.
+fn alone(c: &mut Command) {
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(c, 0);
+    #[cfg(not(unix))]
+    let _ = c;
+}
+/// Waits for a program that is `alone`, and stops it if it takes longer. Whether it ended well.
+fn ended(c: &mut Child, most: Duration) -> bool {
+    let start = Instant::now();
     loop {
         match c.try_wait() {
             Ok(Some(s)) => return s.success(),
-            Ok(None) if start.elapsed().as_secs() < seconds => std::thread::sleep(std::time::Duration::from_millis(20)),
+            Ok(None) if start.elapsed() < most => std::thread::sleep(Duration::from_millis(20)),
             _ => {
+                // SAFETY: its group, whose number is still its own because nobody has waited for it.
+                #[cfg(unix)]
+                unsafe {
+                    libc::kill(-(c.id() as i32), libc::SIGKILL)
+                };
                 let _ = c.kill();
                 let _ = c.wait();
                 return false;
@@ -231,7 +288,7 @@ fn image(folder: &Private, f: &Path, b: &[u8], v: &Version) -> Result<PathBuf, S
     if !same(&new, b) {
         return Err("La descarga está dañada o cambiada".into());
     }
-    if version_of(&new).as_ref() != Some(v) {
+    if version_of(&new, folder).as_ref() != Some(v) {
         return Err(DOES_NOT_START.into());
     }
     keep(&f, &old)?;
@@ -250,7 +307,7 @@ fn settle(f: &Path) {
     }
 }
 
-fn archive(folder: &Private, prefix: &Path, b: &[u8], name: &str, v: &Version) -> Result<PathBuf, String> {
+fn archive(folder: &Private, prefix: &Path, b: &[u8], name: &str, v: &Version, only: &File) -> Result<Step, String> {
     const DAMAGED: &str = "La descarga está dañada o cambiada";
     let tar = super::unpack::inflate(b).ok_or(DAMAGED)?;
     let files = super::unpack::files(&tar, name.trim_end_matches(".tar.gz")).ok_or(DAMAGED)?;
@@ -262,11 +319,13 @@ fn archive(folder: &Private, prefix: &Path, b: &[u8], name: &str, v: &Version) -
         step();
     }
     let program = files.iter().find(|f| f.path == "bin/rustyoffice").ok_or(DAMAGED)?.content;
-    if version_of(&top.join("bin/rustyoffice")).as_ref() != Some(v) {
+    if version_of(&top.join("bin/rustyoffice"), folder).as_ref() != Some(v) {
         return Err(DOES_NOT_START.into());
     }
     let own = prefix.join("bin/rustyoffice");
-    let (old, back) = (folder.0.join("old"), folder.0.join("back"));
+    let (old, back, put) = (folder.0.join("old"), folder.0.join("back"), folder.0.join("put"));
+    write(&put, program, true)?;
+    step();
     keep(&own, &old)?;
     step();
     keep(&own, &back)?;
@@ -277,19 +336,29 @@ fn archive(folder: &Private, prefix: &Path, b: &[u8], name: &str, v: &Version) -
     if !files.iter().all(|f| same(&top.join(f.path), f.content)) {
         return Err(DAMAGED.into());
     }
-    // It puts the program in one step, and its icons and menu entries. It is the one that people run.
-    let mut c = std::process::Command::new("/bin/sh");
-    c.arg(top.join("install.sh")).arg("--prefix").arg(prefix).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-    let put = c.spawn().is_ok_and(|mut c| ended(&mut c, 120)) && same(&own, program);
+    // The program first, which is already whole in the disk: if the power goes there is one or the other.
+    fs::rename(&put, &own).map_err(|e| why(&e))?;
+    settle(&own);
     step();
-    if !put {
+    // And its icons and menu entries, with what people run. What says that this is being done goes with it:
+    // it is not free until it ends, although this program ends before.
+    let mut c = Command::new("/bin/sh");
+    c.arg(top.join("install.sh")).arg("--prefix").arg(prefix).stdout(Stdio::null()).stderr(Stdio::null());
+    c.stdin(only.try_clone().map_or_else(|_| Stdio::null(), Stdio::from));
+    alone(&mut c);
+    let good = c.spawn().is_ok_and(|mut c| ended(&mut c, TO_PUT)) && same(&own, program);
+    step();
+    if !good {
+        // The menu entries may be those of the new one, which open the same program.
         let _ = fs::remove_file(prefix.join("bin/rustyoffice.new"));
-        fs::rename(&back, &own).map_err(|e| why(&e))?;
+        if fs::rename(&back, &own).is_err() {
+            return Ok(Step::Broken(previous(&own)));
+        }
         settle(&own);
         return Err("No se han podido poner los archivos de la versión nueva".into());
     }
     settle(&own);
-    Ok(own)
+    Ok(Step::Done(own))
 }
 
 #[cfg(all(test, target_os = "linux"))]

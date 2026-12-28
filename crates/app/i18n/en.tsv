@@ -6669,3 +6669,5 @@ No se han podido poner los archivos de la versión nueva	The files of the new ve
 Ya se está instalando una versión nueva	A new version is already being installed
 La firma de la versión no es válida	The signature of the version is not valid
 La lista de la versión no tiene este paquete	The list of the version does not have this package
+No se puede volver a abrir solo. Ciérralo y ábrelo tú.	It cannot open again by itself. Close it and open it yourself.
+La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.	The version you had could not go back to its place. It is whole in {}. You can use it from there or download the new one from the website.

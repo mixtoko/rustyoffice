@@ -45,7 +45,12 @@ if [ -n "$QUITAR" ]; then
   exit
 fi
 mkdir -p "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/icons/hicolor/scalable/apps" "$PREFIX/share/metainfo" "$PREFIX/share/doc/rustyoffice"
+# To the disk before it takes the place of the other, in case the power goes. Not every sync takes files.
+to_disk() { sync "$1" 2>/dev/null || sync || true; }
+# What it reads, whole or nothing.
+put() { cat > "$1.new"; to_disk "$1.new"; mv -f "$1.new" "$1"; }
 cp "$HERE/bin/rustyoffice" "$PREFIX/bin/rustyoffice.new"
+to_disk "$PREFIX/bin/rustyoffice.new"
 mv -f "$PREFIX/bin/rustyoffice.new" "$PREFIX/bin/rustyoffice"
 for id in $IDS; do
   [ "$id" = rustyoffice ] || ln -sfn rustyoffice "$PREFIX/bin/$id"
@@ -56,7 +61,7 @@ done
 cp "$HERE"/share/metainfo/*.xml "$PREFIX/share/metainfo/"
 cp "$HERE"/share/doc/rustyoffice/* "$PREFIX/share/doc/rustyoffice/"
 # So that the program knows how it was installed, to look for new versions.
-echo tar.gz > "$PREFIX/share/doc/rustyoffice/installed-from.txt"
+echo tar.gz | put "$PREFIX/share/doc/rustyoffice/installed-from.txt"
 refrescar
 echo "RustyOffice installed in $PREFIX/bin ($(echo $IDS | tr ' ' ','))"
 INSTALL
