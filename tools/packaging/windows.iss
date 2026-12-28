@@ -47,8 +47,15 @@ Source: "{#Mark}"; DestDir: "{app}"; DestName: "installed-from.txt"; Flags: igno
 
 [Run]
 Filename: "{app}\rustyoffice.exe"; Description: "Open RustyOffice"; Flags: nowait postinstall skipifsilent
+; The program itself started this installer, and people were using it.
+Filename: "{app}\rustyoffice.exe"; Flags: nowait runasoriginaluser; Check: Reopens
 
 [Code]
+function Reopens: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:REOPEN|0}') = '1');
+end;
+
 { The MSI package uses the same folder and registry entries: only one of them at a time. }
 function InitializeSetup: Boolean;
 begin

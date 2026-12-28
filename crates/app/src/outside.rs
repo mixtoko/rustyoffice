@@ -78,6 +78,12 @@ fn order_to_reopen(program: &Path, component: &str, files: &[PathBuf], unpacks: 
 pub fn unpacked() -> bool {
     std::env::current_exe().is_ok_and(|e| e.components().any(|c| c.as_os_str().to_string_lossy().starts_with("appimage_extracted_")))
 }
+/// Runs an installer that was checked, without waiting: this program is ending.
+pub fn run_installer(program: &Path, args: &[std::ffi::OsString]) -> Result<(), String> {
+    through()?;
+    let null = std::process::Stdio::null;
+    std::process::Command::new(program).args(args).stdin(null()).stdout(null()).stderr(null()).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
 
 /// The dialogs to choose files. They wait: call them from a thread of their own.
 #[derive(Clone, Default)]
@@ -142,7 +148,8 @@ mod tests {
         assert_eq!(versions("https://example.invalid/x", 10, 1, &AtomicBool::new(false)), Err(SHUT.into()));
         assert_eq!(release_file("https://example.invalid/x", 10, &AtomicBool::new(false), &|_| ()), Err(SHUT.into()));
         assert_eq!(reopen(Path::new("/x"), "rustyoffice", &[], None), Err(SHUT.into()));
-        assert!(ASKED.load(Relaxed) >= 9);
+        assert_eq!(run_installer(Path::new("/x"), &[]), Err(SHUT.into()));
+        assert!(ASKED.load(Relaxed) >= 10);
     }
 
     #[test]

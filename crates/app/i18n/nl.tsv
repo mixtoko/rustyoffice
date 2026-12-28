@@ -6605,3 +6605,10 @@ La firma de la versión no es válida	De handtekening van de versie is niet geld
 La lista de la versión no tiene este paquete	De lijst van de versie bevat dit pakket niet
 No se puede volver a abrir solo. Ciérralo y ábrelo tú.	Het kan niet vanzelf opnieuw openen. Sluit het en open het zelf.
 La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.	De versie die u had, kon niet worden teruggezet. Ze staat volledig in {}. U kunt haar daar gebruiken of de nieuwe van de website downloaden.
+Cerrar e instalar	Sluiten en installeren
+Aquí no se puede cambiar sin tu ayuda: en la ventana que se ha abierto, arrastra RustyOffice a Aplicaciones.	Hier kan het niet zonder uw hulp worden vervangen: sleep RustyOffice in het geopende venster naar Programma’s.
+Cierra antes {}: no se puede cambiar un programa que está abierto.	Sluit eerst {}: een geopend programma kan niet worden vervangen.
+RustyOffice {} está descargado	RustyOffice {} is gedownload
+RustyOffice {} está listo para instalar	RustyOffice {} is klaar om te installeren
+Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	RustyOffice wordt gesloten, nadat is gevraagd naar wat niet is opgeslagen, en het installatieprogramma wordt geopend.
+Si no se vuelve a abrir solo al terminar, ábrelo tú.	Als het daarna niet vanzelf weer opent, open het dan zelf.

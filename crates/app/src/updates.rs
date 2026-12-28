@@ -3,6 +3,7 @@
 //! which versions there are, and nothing about this program or whoever uses it goes with the question.
 pub mod install;
 pub mod installed;
+pub mod others;
 pub mod release;
 pub mod signed;
 pub mod unpack;
@@ -237,11 +238,22 @@ fn says(f: &Path) -> Option<std::fs::File> {
     f.try_lock().ok()?;
     Some(f)
 }
+/// This program has started and painted: on Windows and macOS, what an installation left goes.
+pub fn started() {
+    static DONE: AtomicBool = AtomicBool::new(false);
+    if !cfg!(any(windows, target_os = "macos")) || !crate::outside::is_open() || DONE.swap(true, Relaxed) {
+        return;
+    }
+    std::thread::spawn(|| settings::state_dir().map(|d| others::tidy(&installed::kind(), &d)));
+}
 /// The window of a document was painted: looks, in another thread, for what there is to say. Once for all
 /// the windows of the program. If versions are not to be looked for, nothing is done at all.
 pub fn look_quietly(say: impl FnOnce(Sign) + Send + 'static) {
     static DONE: AtomicBool = AtomicBool::new(false);
-    if START.load(Relaxed) == 0 || !crate::outside::is_open() || DONE.swap(true, Relaxed) {
+    if !crate::outside::is_open() || DONE.swap(true, Relaxed) {
+        return;
+    }
+    if START.load(Relaxed) == 0 {
         return;
     }
     std::thread::spawn(move || {
@@ -317,30 +329,46 @@ pub fn install(f: &Found, cancel: Arc<AtomicBool>, say: impl Fn(install::Step) +
         let fetch = |name: &str, max: u64, got: &dyn Fn(u64)| crate::outside::release_file(&format!("{}/releases/download/v{version}/{name}", crate::support::REPOSITORY), max, &cancel, got);
         let r = match (settings::state_dir(), own()) {
             (None, _) | (_, None) => Err("No se encuentra el programa instalado".into()),
-            (Some(state), Some(own)) => install::Job { own: &own, kind: &installed::kind(), version: &version, size, keys: signed::KEYS, state: &state, fetch: &fetch, say: &say, cancel: &cancel }.run(),
+            (Some(state), Some(own)) => install::Job { own: &own, kind: &installed::kind(), version: &version, size, keys: signed::KEYS, state: &state, fetch: &fetch, say: &say, cancel: &cancel, open: &|f| crate::outside::open(f.as_os_str()), tools: &Default::default() }.run(),
         };
         say(r.unwrap_or_else(install::Step::Failed));
     });
 }
 
-/// What is opened when the program ends, to go on with a version that was just installed.
-pub struct Reopen {
-    program: PathBuf,
-    component: &'static str,
-    files: Vec<PathBuf>,
-    /// Where an AppImage unpacks itself, if this one had to.
-    unpacks: Option<PathBuf>,
+/// What is done when the program ends, to go on with a new version.
+pub enum Reopen {
+    /// It is already in its place. `unpacks`: where an AppImage unpacks itself, if this one had to.
+    Open { program: PathBuf, component: &'static str, files: Vec<PathBuf>, unpacks: Option<PathBuf> },
+    Install(others::Waiting),
 }
 impl Reopen {
     pub fn open(self) {
-        let _ = crate::outside::reopen(&self.program, self.component, &self.files, self.unpacks.as_deref());
+        let _ = match self {
+            Reopen::Open { program, component, files, unpacks } => crate::outside::reopen(&program, component, &files, unpacks.as_deref()),
+            // It is still being read when this program has ended: the next one to start removes it.
+            Reopen::Install(i) => i.run().map(|()| std::mem::forget(i)),
+        };
     }
 }
 static REOPEN: Mutex<Option<Reopen>> = Mutex::new(None);
-/// To be said just before asking to quit, which is not done if it fails.
-pub fn reopen(program: PathBuf, component: &'static str, files: Vec<PathBuf>) -> Result<(), String> {
-    let unpacks = if crate::outside::unpacked() { Some(settings::state_dir().and_then(|d| own_folder(&d.join("appimage"))).ok_or("No se puede volver a abrir solo. Ciérralo y ábrelo tú.")?) } else { None };
-    *REOPEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(Reopen { program, component, files, unpacks });
+/// To be said just before asking to quit, which is not done if it fails. An installer cannot change a file
+/// that is being used, and nobody else would ask about what is not saved in another program.
+pub fn reopen(s: &install::Step, own: crate::component::Component, files: Vec<PathBuf>) -> Result<(), String> {
+    let r = match s {
+        install::Step::Done(p) => {
+            let unpacks = if crate::outside::unpacked() { Some(settings::state_dir().and_then(|d| own_folder(&d.join("appimage"))).ok_or("No se puede volver a abrir solo. Ciérralo y ábrelo tú.")?) } else { None };
+            Reopen::Open { program: p.clone(), component: own.id(), files, unpacks }
+        }
+        install::Step::Ready(i) => {
+            let others: Vec<&str> = crate::component::ALL.into_iter().filter(|c| *c != own && !cfg!(test) && crate::dispatch::is_open(*c)).map(|c| c.name()).collect();
+            if !others.is_empty() {
+                return Err(trf!("Cierra antes {}: no se puede cambiar un programa que está abierto.", others.join(", ")));
+            }
+            Reopen::Install(i.clone())
+        }
+        _ => return Err(crate::outside::SHUT.into()),
+    };
+    *REOPEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
     Ok(())
 }
 /// A folder, made now if it was not there, where only this person writes. An AppImage believes what it finds
@@ -373,6 +401,10 @@ pub fn said(v: &Version, s: &install::Step) -> (String, Vec<String>) {
     match s {
         Getting(n, all) => (trf!("Descargando RustyOffice {}…", v), vec![trf!("{} de {} MB", n >> 20, (all >> 20).max(1))]),
         Installing => (trf!("Instalando RustyOffice {}…", v), vec![tr("Es un momento. Tus documentos siguen abiertos.")]),
+        Ready(_) => (trf!("RustyOffice {} está listo para instalar", v), vec![tr("Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador."), tr("Si no se vuelve a abrir solo al terminar, ábrelo tú.")]),
+        Opened => (trf!("RustyOffice {} está descargado", v), vec![tr("Aquí no se puede cambiar sin tu ayuda: en la ventana que se ha abierto, arrastra RustyOffice a Aplicaciones.")]),
+        // On a Mac the old one goes when the new one starts.
+        Done(p) if p.ends_with("Contents/MacOS/rustyoffice") => (trf!("RustyOffice {} está instalado", v), vec![tr("Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado.")]),
         Done(p) => (trf!("RustyOffice {} está instalado", v), vec![tr("Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado."), trf!("La versión anterior queda en {}", install::previous(p).display())]),
         Failed(e) => (tr("No se ha podido instalar"), vec![crate::lang::message(e).into_owned(), tr("La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.")]),
         Broken(p) => (tr("No se ha podido instalar"), vec![trf!("La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.", p.display())]),

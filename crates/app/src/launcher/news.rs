@@ -71,6 +71,8 @@ impl News {
                     Step::Getting(..) => &[("Cancelar", Press::Stop)],
                     Step::Installing => &[],
                     Step::Done(_) => &[("Cerrar y volver a abrir", Press::Reopen), ("Más tarde", Press::Later)],
+                    Step::Ready(_) => &[("Cerrar e instalar", Press::Reopen), ("Más tarde", Press::Later)],
+                    Step::Opened => &[("Cerrar", Press::Later)],
                     Step::Failed(_) | Step::Broken(_) => &[("Ver en la web", Press::Web), ("Más tarde", Press::Later)],
                 });
                 c.warns = matches!(s, Step::Failed(_) | Step::Broken(_));
@@ -125,6 +127,7 @@ const LINE: f32 = 18.;
 impl Launcher {
     /// The window is there: now, without making it wait.
     pub(super) fn look_for_versions(&mut self) {
+        updates::started();
         if std::mem::take(&mut self.news.look) {
             let em = self.sender.clone();
             std::thread::spawn(move || {
@@ -185,8 +188,7 @@ impl Launcher {
             }
             Press::Stop => self.news.stop.store(true, Relaxed),
             Press::Reopen => {
-                let Some(Step::Done(p)) = &self.news.step else { return None };
-                if let Err(e) = updates::reopen(p.clone(), Component::Office.id(), vec![]) {
+                if let Err(e) = updates::reopen(self.news.step.as_ref()?, Component::Office, vec![]) {
                     self.note = Some(e);
                     return None;
                 }
@@ -199,7 +201,7 @@ impl Launcher {
                 }
             }
             Press::Later => {
-                self.news.found = None;
+                (self.news.found, self.news.step) = (None, None);
                 updates::later();
             }
         }

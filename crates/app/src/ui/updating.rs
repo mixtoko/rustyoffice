@@ -15,7 +15,7 @@ pub(super) struct Asking {
     /// then nobody is writing.
     sign: Option<Sign>,
     signed: bool,
-    installed: Option<PathBuf>,
+    installed: Option<Step>,
 }
 
 const STOP: Action = Action::Help(Ay::UpdatesStop);
@@ -77,6 +77,7 @@ impl App {
 
     pub(crate) fn look_for_updates_quietly(&self) {
         let em = self.sender.clone();
+        updates::started();
         updates::look_quietly(move |s| em(Event::Sign(s)));
     }
     pub(crate) fn updates_sign(&mut self, s: Sign) {
@@ -149,6 +150,8 @@ impl App {
             Step::Getting(..) => vec![("Cancelar", STOP)],
             Step::Installing => vec![("Cerrar", Action::Cancelled)],
             Step::Done(_) => vec![("Cerrar y volver a abrir", Action::Help(Ay::UpdatesReopen)), LATER],
+            Step::Ready(_) => vec![("Cerrar e instalar", Action::Help(Ay::UpdatesReopen)), LATER],
+            Step::Opened => vec![("Cerrar", Action::Cancelled)],
             Step::Failed(_) | Step::Broken(_) => vec![WEB, ("Cerrar", Action::Cancelled)],
         };
         file::Prompt { de: None, text, detail: lines.join("\n"), buttons }
@@ -161,8 +164,8 @@ impl App {
             Step::Getting(..) if !there => return self.updates_stop(),
             Step::Getting(..) => {}
             Step::Installing => self.asking.installing = true,
-            Step::Done(p) => self.asking.installed = Some(p.clone()),
-            Step::Failed(_) | Step::Broken(_) => {}
+            Step::Done(_) | Step::Ready(_) => self.asking.installed = Some(s.clone()),
+            Step::Opened | Step::Failed(_) | Step::Broken(_) => {}
         }
         let new = self.updating_prompt(&f, &s);
         let ended = !matches!(s, Step::Getting(..) | Step::Installing);
@@ -186,9 +189,9 @@ impl App {
     }
     /// Everything is closed, asking about what is not saved, and the new one opens.
     pub(super) fn updates_reopen(&mut self) -> Option<WindowCommand> {
-        let p = self.asking.installed.clone()?;
+        let s = self.asking.installed.clone()?;
         let files = self.tabs.iter().map(|t| t.path.clone()).filter(|p| p.is_absolute() && p.is_file()).collect();
-        if let Err(e) = updates::reopen(p, self.suite.component.id(), files) {
+        if let Err(e) = updates::reopen(&s, self.suite.component, files) {
             self.notify(e);
             return None;
         }
@@ -274,6 +277,14 @@ mod tests {
         assert_eq!(v, ["Cerrar y volver a abrir", "Más tarde"]);
         assert_eq!(b.action(Action::Help(Ay::UpdatesReopen)), Some(WindowCommand::Leave), "by the way that asks about what is not saved");
         assert!(updates::take_reopen().is_some() && updates::take_reopen().is_none());
+    }
+    #[test]
+    fn it_is_put_by_hand() {
+        let mut b = installing();
+        let (s, v) = goes(&mut b, Step::Opened);
+        assert!(s.contains("Aplicaciones"), "{s}");
+        assert_eq!(v, ["Cerrar"]);
+        assert!(b.app.asking.installed.is_none());
     }
     #[test]
     fn it_fails_or_is_left() {
