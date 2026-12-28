@@ -149,11 +149,13 @@ impl Editor {
         }
         let last = v.len() - 1;
         if v[last].is("p") {
+            drop_marks(&mut v[last], &self.fonts(b.p), (0, b.i), Taken::Last, false);
             delete_in(&mut v[last], &self.fonts(b.p), b.i, self.len(b.p));
         } else {
             v.push(Elem::new(0, &format!("{}:p", self.pre)));
         }
         if v[0].is("p") {
+            drop_marks(&mut v[0], &self.fonts(a.p), (a.i, self.len(a.p)), Taken::First, false);
             delete_in(&mut v[0], &self.fonts(a.p), 0, a.i);
         } else {
             v.insert(0, Elem::new(0, &format!("{}:p", self.pre)));
@@ -204,6 +206,7 @@ impl Editor {
         let (kept, at) = if k.from_paragraph {
             let (mut e, f) = (take(k.first), self.fonts(a.p));
             let empty = anchors::empty_anchors(&e);
+            drop_marks(&mut e, &f, (a.i, len(&f)), Taken::First, true);
             delete_in(&mut e, &f, a.i, len(&f));
             e.children.extend(half(k.first + 1..=k.last));
             anchors::drop_emptied(&mut e, &empty);
@@ -211,6 +214,7 @@ impl Editor {
         } else if k.stays.is_some() {
             let (mut e, f) = (take(k.last), self.fonts(b.p));
             let empty = anchors::empty_anchors(&e);
+            drop_marks(&mut e, &f, (0, b.i), Taken::Last, true);
             delete_in(&mut e, &f, 0, b.i);
             let start = after_ppr(&e);
             e.children.splice(start..start, half(k.first..=k.last - 1));
