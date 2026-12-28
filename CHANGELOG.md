@@ -4,6 +4,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+- RustyCalc: two references with nothing between them (`=1:1A1`) are not taken when typed, as in Excel and LibreOffice. A file that has them opens and is saved as before.
+- The server for AI agents answers a message that is too long with the `id` of its request, so that who sent it knows which one failed.
+- RustyCalc: when saving a CSV to which sheets have been added, it is said which one is saved.
+
 ## [0.14.0-beta] - 2026-12-28
 
 The first beta. What was planned for 1.0.0 is in; from here on, the work is on faults.
@@ -65,8 +70,6 @@ The first beta. What was planned for 1.0.0 is in; from here on, the work is on f
 - RustyWriter: in ODT and RTF, the letters of a drop cap followed by another drop cap no longer end up in the same paragraph as the ones after them.
 - RustyCalc: in ODS, a function that does not exist keeps the letters it was typed with, instead of coming back in upper case.
 - RustyCalc: a formula that fills several cells and calls a function that does not exist can be saved, and without room for them it still says so when it is opened again.
-- RustyCalc: two references with nothing between them (`=1:1A1`) are not taken when typed, as in Excel and LibreOffice. A file that has them opens and is saved as before.
-- The server for AI agents answers a message that is too long with the `id` of its request, so that who sent it knows which one failed.
 - **RustyCalc: a workbook with a formula that fills several cells and calls a function that does not exist, such as a misspelt name, can be saved.** The check before saving failed and nothing was written until the formula was changed. Without room for its cells, it still says so when it is opened again.
 - **RustyWriter: dragging the line between two table columns that are both very narrow no longer closes the program.** They keep the width they have.
 - RustyWriter: an arrow key does not close the program if the text has changed and its cursor was left inside an accented letter.

@@ -2467,8 +2467,11 @@ impl Editor {
     }
     /// The CSV it came from with the first sheet as it is now, if it came from one.
     pub fn csv_bytes(&self, l: &Workbook) -> Option<Vec<u8>> {
-        let i = self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0);
-        self.csv.as_ref().or(self.from_csv.as_ref()).map(|c| c.write(l, i))
+        self.csv.as_ref().or(self.from_csv.as_ref()).map(|c| c.write(l, self.csv_sheet()))
+    }
+    /// The sheet that goes in it: the one that it brought, wherever it is now.
+    pub fn csv_sheet(&self) -> usize {
+        self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0)
     }
     /// The CSV that is on disk, for a workbook that was one (a recovered copy).
     pub fn set_csv(&mut self, b: Vec<u8>, tabs: bool) {

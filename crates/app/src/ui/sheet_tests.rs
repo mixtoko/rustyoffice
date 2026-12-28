@@ -1000,3 +1000,36 @@ fn sorting_leaves_the_titles_where_they_are() {
     b.app.make(Action::Sort(true));
     assert_eq!(column(&b, 5), format!("Name Tea Milk Coffee {last}"));
 }
+
+/// Of a CSV with more sheets now, it is said which one is saved, and that is the one, wherever it is.
+#[test]
+fn a_csv_with_more_sheets_says_which_one_is_saved() {
+    let dir = testdir::TempDir::new("csv-which-sheet");
+    let path = dir.join("v.csv");
+    std::fs::write(&path, "a;b\n1;2\n").unwrap();
+    let mut b = Bench::new();
+    b.app.open(path.clone());
+    b.wait();
+    let detail = |b: &mut Bench| {
+        b.key(Key::Char('s'), true);
+        b.app.prompt.as_ref().map(|p| p.detail.clone()).unwrap_or_default()
+    };
+    b.enter("x");
+    b.app.make(Action::Bold);
+    assert!(!detail(&mut b).contains('\u{ab}'));
+    b.key(Key::Esc, false);
+    b.app.make(Action::RenameSheet(0));
+    b.enter("Datos");
+    b.action(Action::NewSheet);
+    b.enter("other");
+    assert_eq!(b.sheet().idx, 1);
+    let said = "La hoja que se guarda es \u{ab}Datos\u{bb}.";
+    let d = detail(&mut b);
+    assert!(d.starts_with(said) && d.contains("solo guarda una hoja"), "{d}");
+    b.key(Key::Esc, false);
+    b.app.edit(|e, v| e.move_sheet(&mut v.workbook, 0, 1)).unwrap();
+    let d = detail(&mut b);
+    assert!(d.starts_with(said), "{d}");
+    b.app.reply(Action::KeepCsv);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "x;b\n1;2\n");
+}
