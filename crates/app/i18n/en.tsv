@@ -6603,3 +6603,23 @@ Sin recuadro	No box
 Un recuadro nuevo	A new box
 sin nombre	unnamed
 Los títulos se repiten desde la primera fila: pon ahí el cursor o elige las filas desde ella	Headings repeat from the first row: put the cursor there or choose the rows starting from it
+Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	First move RustyOffice to the Applications folder and open it again: it is now in a place that changes every time.
+Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Warning: you have chosen your whole home folder, one that contains it or an entire disk. The agent will see all the documents inside. It is better to choose a smaller one.
+Añade una carpeta para ver lo que hay que copiar.	Add a folder to see what to copy.
+Bloque de configuración	Settings block
+Carpetas	Folders
+Conectar un agente de IA	Connect an AI agent
+Copiado	Copied
+Copiar el bloque	Copy the block
+Copiar la orden	Copy the command
+El nombre de una carpeta tiene signos que la terminal de Windows entendería de otra manera. Usa el bloque	The name of a folder has signs that the Windows terminal would read in another way. Use the block
+El nombre de esa carpeta no se puede escribir en la configuración	The name of that folder cannot be written in the settings
+Lo que lea puede llegar a la empresa que da ese servicio. Y un documento puede llevar escritas instrucciones para engañar al agente: elige solo las carpetas que hagan falta y revisa lo que haga.	What it reads may reach the company that provides that service. And a document may contain instructions written to deceive the agent: choose only the folders that are needed and check what it does.
+No se sabe dónde está instalado este programa.	It is not known where this program is installed.
+O la orden, si la pide	Or the command, if it asks for it
+Para la configuración del agente	For the settings of the agent
+RustyOffice no tiene permiso para llegar a esa carpeta desde fuera de esta ventana. Elige una de tu carpeta personal	RustyOffice has no permission to reach that folder from outside this window. Choose one in your home folder
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, crear otros y cambiar los que hay, y nada de fuera de ellas.	An AI program that speaks MCP will be able to search, read and view the documents in the folders you choose, create others and change the existing ones, and nothing outside them.
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, y nada de fuera de ellas. No podrá crearlos ni cambiarlos.	An AI program that speaks MCP will be able to search, read and view the documents in the folders you choose, and nothing outside them. It will not be able to create or change them.
+Conectar un agente de IA…	Connect an AI Agent…
+Carpetas para el agente	Folders for the agent

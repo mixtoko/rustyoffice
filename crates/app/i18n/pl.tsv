@@ -6537,3 +6537,23 @@ Sin recuadro	Bez ramki
 Un recuadro nuevo	Nowa ramka
 sin nombre	bez nazwy
 Los títulos se repiten desde la primera fila: pon ahí el cursor o elige las filas desde ella	Nagłówki powtarzają się od pierwszego wiersza: umieść tam kursor lub wybierz wiersze, zaczynając od niego
+Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Najpierw przenieś RustyOffice do folderu Aplikacje i otwórz go ponownie: teraz znajduje się w miejscu, które za każdym razem się zmienia.
+Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Uwaga: wybrano cały folder domowy, folder, który go zawiera, albo cały dysk. Agent zobaczy wszystkie znajdujące się tam dokumenty. Lepiej wybrać mniejszy folder.
+Añade una carpeta para ver lo que hay que copiar.	Dodaj folder, aby zobaczyć, co skopiować.
+Bloque de configuración	Blok konfiguracji
+Carpetas	Foldery
+Conectar un agente de IA	Podłącz agenta AI
+Copiado	Skopiowano
+Copiar el bloque	Kopiuj blok
+Copiar la orden	Kopiuj polecenie
+El nombre de una carpeta tiene signos que la terminal de Windows entendería de otra manera. Usa el bloque	Nazwa folderu zawiera znaki, które terminal systemu Windows zrozumiałby inaczej. Użyj bloku
+El nombre de esa carpeta no se puede escribir en la configuración	Nazwy tego folderu nie można zapisać w konfiguracji
+Lo que lea puede llegar a la empresa que da ese servicio. Y un documento puede llevar escritas instrucciones para engañar al agente: elige solo las carpetas que hagan falta y revisa lo que haga.	To, co przeczyta, może trafić do firmy świadczącej tę usługę. Dokument może też zawierać instrukcje napisane po to, by oszukać agenta: wybierz tylko potrzebne foldery i sprawdzaj, co robi.
+No se sabe dónde está instalado este programa.	Nie wiadomo, gdzie zainstalowano ten program.
+O la orden, si la pide	Albo polecenie, jeśli o nie poprosi
+Para la configuración del agente	Do konfiguracji agenta
+RustyOffice no tiene permiso para llegar a esa carpeta desde fuera de esta ventana. Elige una de tu carpeta personal	RustyOffice nie ma uprawnień do tego folderu poza tym oknem. Wybierz folder w swoim folderze domowym
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, crear otros y cambiar los que hay, y nada de fuera de ellas.	Program AI obsługujący MCP będzie mógł wyszukiwać, czytać i oglądać dokumenty w wybranych folderach, tworzyć nowe i zmieniać istniejące, i nic poza nimi.
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, y nada de fuera de ellas. No podrá crearlos ni cambiarlos.	Program AI obsługujący MCP będzie mógł wyszukiwać, czytać i oglądać dokumenty w wybranych folderach, i nic poza nimi. Nie będzie mógł ich tworzyć ani zmieniać.
+Conectar un agente de IA…	Podłącz agenta AI…
+Carpetas para el agente	Foldery dla agenta

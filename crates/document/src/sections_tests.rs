@@ -236,6 +236,33 @@ fn a_whole_document() {
     assert_eq!(lines(&e).len(), 2);
     Editor::new(e.bytes().unwrap()).unwrap();
 }
+/// One that goes in while the changes are noted down is a change more: it can be taken out again.
+#[test]
+fn a_whole_document_as_a_change() {
+    let bytes = editor_with(&paragraphs(&["one", "two"])).bytes().unwrap();
+    for (accept, says) in [(true, vec!["ab", "one", "two", "c"]), (false, vec!["ab", "c"])] {
+        let mut e = editor_with(&paragraphs(&["ab", "c"]));
+        e.doc.track_changes = true;
+        let p = TextPos { p: at(&e, "ab").p, i: 2 };
+        let q = ooxml::Package::from_bytes(bytes.clone()).unwrap();
+        let new = run(e.snapshot(), q, Task::Insert).unwrap();
+        e.insert_document((p, p), new).unwrap();
+        assert_eq!(lines(&e), ["ab", "one", "two", "c"]);
+        let s = (e.start(), e.start());
+        e.resolve_all_changes(s, accept).unwrap();
+        assert_eq!(lines(&e), says);
+        assert_eq!(lines(&Editor::new(e.bytes().unwrap()).unwrap()), says);
+    }
+}
+#[test]
+fn styles_by_name() {
+    let mut e = editor_with(&paragraphs(&["a"]));
+    let s = (e.start(), e.start());
+    let id = e.style_called("heading 1").unwrap();
+    e.paragraphs_with(s, &ParaFormat::Style(id)).unwrap();
+    assert!(e.style_called("Heading 1").is_some_and(|i| !i.starts_with('+')));
+    assert_eq!(e.style_called("nothing like it"), None);
+}
 #[test]
 fn text_taken_elsewhere() {
     let mut e = editor_with(&paragraphs(&["uno dos tres", "cuatro", "cinco"]));

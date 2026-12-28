@@ -1039,6 +1039,10 @@ impl App {
     pub fn signatures_pending(&self) -> bool {
         self.signing.pending.iter().any(|id| self.tabs.iter().any(|p| p.id == *id && !p.is_loading))
     }
+    /// The first tab is going to be saved without its signatures, and nobody has to be asked.
+    pub(super) fn leave_signatures(&mut self) {
+        self.signing.agreed = self.tabs.first().map(|p| p.id);
+    }
     /// What the signatures of the first tab are worth, as the bar says it.
     pub fn signatures_summary(&self) -> Option<String> {
         let r = self.signing.reports.get(&self.tabs.first()?.id).filter(|r| r.is_signed())?;

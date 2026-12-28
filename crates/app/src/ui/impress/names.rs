@@ -14,7 +14,7 @@ pub(in crate::ui) fn tell(p: &mut Tab) {
     };
     let View::Slides(v) = &mut p.view else { return };
     let Some(e) = v.editor.as_mut() else { return };
-    let path = p.path.to_string_lossy();
+    let path = crate::mcp::shown(&p.path).to_string_lossy();
     // One never saved goes by the name of its tab.
     e.set_path(Some(if path.is_empty() { &p.title } else { &path }));
     if let Some(a) = author {

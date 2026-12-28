@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **The suite can be used by AI agents**, with a server of the Model Context Protocol in the program itself: `rustyoffice --mcp --folder FOLDER`. An agent lists the documents of the folders given and no others, reads texts, workbooks and slides by parts, searches in them, sees any page as a picture and converts to other formats, PDF included, in a new file. It also makes documents and changes them with the same editors as the window: paragraphs, styles, tables, pictures, charts and comments; cells, formulas with their result and their errors, formats, sorting, filters and sheets; slides with their layouts and notes. In texts, what it changes is noted down as tracked changes unless it is told otherwise. A call does all its orders or none, and a file is only written over if it is still the one that the agent read and nobody has it open; with copies on saving turned on, the one before is kept. It deletes no file and writes no formula that reaches outside the workbook. With `--read-only` it writes nothing. There is no AI in the program, nor does it use the network. *Help > Connect an AI Agent…* gives the text for the settings of the agent, with the folders that are chosen and read-only unless told otherwise; it changes nothing in other programs. [How to connect it, what it can do and what to watch](docs/mcp.md).
 - **RustyWriter and RustyCalc: writing by hand over the page or the sheet** with a pencil, a highlighter and an eraser (Insert > Draw by Hand), with their colors and widths: to sign or to point at something. Each line is a shape that LibreOffice, Word and Excel show, and it is saved in DOCX, ODT, XLSX and ODS.
 - RustyImpress and RustyDraw: the slides are seen in greys or in black and white (View > Color or Grayscale), to know how they will be printed. The document does not change.
 - **RustyCalc: Report Filter Pages** (Data > Pivot Table), a sheet with the table for each value of one of its filters, up to 100.
@@ -57,6 +58,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- RustyWriter: with Track Changes on, a document inserted from a file is noted down as inserted. It went in as if it had always been there.
 - **RustyCalc: a chart made from a table grows with it**, as in Excel: rows typed below, inserted, pasted or taken away change its categories, its values, the bubbles and the error bars, and the sparklines, also those of other sheets. Only when the series was the whole column; it is one step to undo with the row.
 - RustyCalc: several rows pasted right below a table become part of it, as the ones typed did.
 - RustyWriter: Finish & Merge of a letter just opened waited for its data and did nothing more: the PDF, the document or the printing had to be asked for twice.

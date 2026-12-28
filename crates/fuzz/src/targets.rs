@@ -44,9 +44,12 @@ pub enum Target {
     /// Files of every kind opened by the whole app and written in other formats, PDF too (`convert.rs`).
     #[cfg(feature = "typing")]
     Convert,
+    /// Messages to the server for agents, with a folder of documents (`mcp.rs`).
+    #[cfg(feature = "typing")]
+    Mcp,
 }
 
-pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Embedded, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing, #[cfg(feature = "typing")] Target::Convert];
+pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Embedded, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing, #[cfg(feature = "typing")] Target::Convert, #[cfg(feature = "typing")] Target::Mcp];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -70,6 +73,8 @@ impl Target {
             Target::Typing => "typing",
             #[cfg(feature = "typing")]
             Target::Convert => "convert",
+            #[cfg(feature = "typing")]
+            Target::Mcp => "mcp",
         }
     }
     pub fn from_name(n: &str) -> Option<Target> {
@@ -110,6 +115,8 @@ impl Target {
             Target::Typing => crate::typing::seeds(),
             #[cfg(feature = "typing")]
             Target::Convert => crate::convert::seeds(),
+            #[cfg(feature = "typing")]
+            Target::Mcp => crate::mcp::seeds(),
         }
     }
     /// Values the format gives meaning to, for the XML mutator.
@@ -117,6 +124,8 @@ impl Target {
         match self {
             #[cfg(feature = "typing")]
             Target::Typing => &[],
+            #[cfg(feature = "typing")]
+            Target::Mcp => crate::mcp::WORDS,
             #[cfg(feature = "typing")]
             Target::Convert => &[
                 "0", "-1", "1", "4294967295", "1e308", "NaN", "", "rId1", "p:fade", "p:push", "p14:dur", "advTm", "advClick", "fast", "slow", "l", "r", "u", "d", "in", "out", "horz", "vert", "indefinite", "PT0S", "PT99999999S", "-5pt", "0cm", "1e308cm", "A1", "A1:XFD1048576",
@@ -468,6 +477,13 @@ impl Target {
                 let t = r.pick(self.dict()).as_bytes();
                 b.splice(at..cut, t.iter().copied());
             }
+            #[cfg(feature = "typing")]
+            Target::Mcp if k < 8 => {
+                let at = r.below(b.len() + 1);
+                let cut = (at + r.below(12)).min(b.len());
+                let t = r.pick(self.dict()).as_bytes();
+                b.splice(at..cut, t.iter().copied());
+            }
             Target::Clipboard if b.starts_with(b"<") && k < 7 => mutate::xml(r, b, self.dict()),
             Target::Clipboard if b.starts_with(mutate::CLIPPED) => mutate::clipped(r, b, other, self.dict()),
             _ if zip => mutate::zip_package(r, b, other, self.dict()),
@@ -811,6 +827,8 @@ impl Runner {
             Target::Typing => self.typing(b),
             #[cfg(feature = "typing")]
             Target::Convert => crate::convert::run(b, &self.home.get_or_insert_with(Home::new).0),
+            #[cfg(feature = "typing")]
+            Target::Mcp => crate::mcp::run(b, &self.home.get_or_insert_with(Home::new).0),
         }
     }
 

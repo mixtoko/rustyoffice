@@ -380,6 +380,8 @@ pub struct Editor {
     pub new_format: search::Format,
     /// Next change or comment identifier; 0 if it has not been looked up yet.
     next_rev: u64,
+    /// The first of the changes that are of the author, if it is not enough that they have the name: see `own_from_now`.
+    own_from: u64,
     /// Something has been done that the tracked changes do not say, though they are on.
     pub unrecorded: bool,
     /// The step that gave a shape its first letters: the next ones go with them.
@@ -1517,6 +1519,7 @@ impl Editor {
             new_format: Default::default(),
             within: None,
             next_rev: 0,
+            own_from: 0,
             unrecorded: false,
             typed_in: None,
             over_link: None,
@@ -5015,6 +5018,7 @@ impl Editor {
             new_format: _,
             within: _,
             next_rev: _,
+            own_from: _,
             unrecorded: _,
             first_words: _,
             #[cfg(test)]

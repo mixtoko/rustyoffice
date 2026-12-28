@@ -68,6 +68,7 @@ pub mod paste;
 pub mod tabs;
 pub mod data;
 pub mod csv;
+pub mod outward;
 mod csv_save;
 pub mod csv_reading;
 mod csv_values;
