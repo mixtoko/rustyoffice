@@ -40,6 +40,10 @@ pub(crate) struct State {
     deep: usize,
     read: usize,
     written: usize,
+    /// The addresses of `outside`, for all of it.
+    links: Vec<String>,
+    /// What is said of all of it, once.
+    notes: Vec<&'static str>,
     full: bool,
     texts: Shared<str>,
     bits: Shared<[crate::text::word_kept::Bit]>,
@@ -78,10 +82,33 @@ pub(crate) fn whole(f: impl FnOnce() -> crate::ConvResult) -> crate::ConvResult 
     STATE.with_borrow_mut(|s| s.deep += 1);
     let _inside = Inside;
     let mut c = f()?;
-    if STATE.with_borrow(|s| s.deep == 1 && s.full) {
-        c.warnings.push(FULL.into());
-    }
+    c.bytes = crate::outside::settle(c.bytes)?;
+    STATE.with_borrow(|s| if s.deep == 1 {
+        c.warnings.extend(s.notes.iter().map(|n| n.to_string()));
+        c.warnings.extend(s.full.then(|| FULL.to_string()));
+    });
     Ok(c)
+}
+/// Something that the document loses, to be said at the end.
+pub(crate) fn say(note: &'static str) {
+    STATE.with_borrow_mut(|s| if s.deep > 0 && !s.notes.contains(&note) {
+        s.notes.push(note);
+    });
+}
+/// The number of an address that is only named, among those of this conversion. None out of one.
+pub(crate) fn linked(target: String, most: usize) -> Option<usize> {
+    STATE.with_borrow_mut(|s| {
+        if let Some(i) = s.links.iter().position(|l| *l == target) {
+            return Some(i);
+        }
+        (s.deep > 0 && s.links.len() < most).then(|| {
+            s.links.push(target);
+            s.links.len() - 1
+        })
+    })
+}
+pub(crate) fn links() -> Vec<String> {
+    STATE.with_borrow(|s| s.links.clone())
 }
 /// Whether that many bytes more of these can be written.
 pub(crate) fn write(n: usize) -> bool {

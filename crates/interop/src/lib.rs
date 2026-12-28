@@ -46,8 +46,28 @@ fn gather(v: Vec<What>, make: &dyn Fn(Option<usize>) -> Result<Vec<u8>, String>)
             None => expect.push((n, *k)),
         }
     }
+    let far = o.iter().find(|s| matches!(s.name, "picture" | "pictures")).map(|s| linked(&s.ooxml));
+    o.extend(far.map(|ooxml| Sample { name: "linked-picture", ooxml, expect: vec![(ADDRESS, 1)], words: vec![] }));
     o.push(Sample { name: "everything", ooxml: done(None), expect, words: v.iter().flat_map(|f| f.2).copied().collect() });
     o
+}
+
+/// Where the picture of the sample `linked-picture` is: nowhere.
+const ADDRESS: &str = "file:///nowhere/cat.png";
+/// The same document with its first picture out of it.
+fn linked(ooxml: &[u8]) -> Vec<u8> {
+    let mut q = ooxml::Package::from_bytes(ooxml.to_vec()).unwrap();
+    let part = ["word/document.xml", "xl/drawings/drawing1.xml", "ppt/slides/slide1.xml"].into_iter().find(|n| q.exists(n)).expect("a part with pictures");
+    let id = ooxml::parts::add_relationship(&mut q, part, "", "image").unwrap();
+    let rels = ooxml::parts::rels_path(part);
+    let r = String::from_utf8(q.part(&rels).unwrap()).unwrap();
+    let at = r.find(&format!("Id=\"{id}\"")).unwrap();
+    q.set(&rels, format!("{}{}", &r[..at], r[at..].replacen("Target=\"/\"", &format!("Target=\"{ADDRESS}\" TargetMode=\"External\""), 1)).into_bytes());
+    let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+    let from = x.find(" r:embed=\"").unwrap();
+    let to = from + 10 + x[from + 10..].find('"').unwrap() + 1;
+    q.set(part, format!("{} r:link=\"{id}\"{}", &x[..from], &x[to..]).into_bytes());
+    q.write().unwrap()
 }
 
 /// What the diagrams say.

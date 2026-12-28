@@ -549,6 +549,8 @@ pub struct Picture {
     pub link: Option<Arc<ObjectLink>>,
     /// The cells it shows, if it is a live picture of some.
     pub camera: Option<Arc<cameras::Camera>>,
+    /// What is seen in its place, if it is outside of the book and nobody has read it.
+    pub outside: Option<Arc<str>>,
     /// Its background and its border, as those of a rectangle, if it has any.
     pub frame: Option<Arc<shapes::Shape>>,
 }

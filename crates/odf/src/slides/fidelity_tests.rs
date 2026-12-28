@@ -288,9 +288,10 @@ fn picture_bullets_both_ways() {
     let x = part(&pptx, "ppt/slides/slide1.xml");
     let k = x.find("<a:buBlip><a:blip r:embed=\"").unwrap_or_else(|| panic!("{x}"));
     let size: i64 = x[..k].rsplit("<a:buSzPct val=\"").next().unwrap().split('"').next().unwrap().parse().unwrap();
-    assert!((99_000..=101_000).contains(&size) && x.contains("<a:buChar char=\"•\"/>"), "{x}");
+    assert!((99_000..=101_000).contains(&size) && x.contains("<a:buBlip><a:blip r:link=\""), "{x}");
     let x = part(&super::from_pptx(&pptx).unwrap().bytes, "content.xml");
-    assert!(x.contains("<text:list-level-style-image text:level=\"1\" xlink:href=\"Pictures/") && x.contains("fo:width=\"0.98") && x.contains("fo:height=\"0.49"), "{x}");
+    // The one that is not there is still named.
+    assert!(x.contains("xlink:href=\"Pictures/no.png\"") && x.contains("<text:list-level-style-image text:level=\"1\" xlink:href=\"Pictures/") && x.contains("fo:width=\"0.98") && x.contains("fo:height=\"0.49"), "{x}");
 }
 
 /// Each slide keeps the format of its date, whatever that of its master.

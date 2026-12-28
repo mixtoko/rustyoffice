@@ -199,7 +199,6 @@ no es un documento de Word	kein Word-Dokument
 contenido demasiado anidado, no visible	Inhalt zu tief verschachtelt, nicht angezeigt
 contenido incrustado no visible	eingebetteter Inhalt nicht angezeigt
 campo sin cerrar: puede faltar o sobrar texto	nicht geschlossenes Feld: Text kann fehlen oder überzählig sein
-imagen externa no descargada	externes Bild nicht heruntergeladen
 objeto incrustado no visible	eingebettetes Objekt nicht angezeigt
 forma antigua no visible	alte Form nicht angezeigt
 control de cambios mostrado como aceptado	Änderungsverfolgung als angenommen angezeigt
@@ -288,7 +287,6 @@ algunas animaciones se cambian por la más parecida	einige Animationen werden du
 hay demasiadas formas en una diapositiva	auf einer Folie gibt es zu viele Formen
 los objetos 3D no se convierten	3D-Objekte werden nicht umgewandelt
 los controles no se convierten	Steuerelemente werden nicht umgewandelt
-las imágenes enlazadas fuera del archivo no se convierten	außerhalb der Datei verknüpfte Bilder werden nicht umgewandelt
 los objetos y vídeos sin imagen de muestra no se convierten	Objekte und Videos ohne Vorschaubild werden nicht umgewandelt
 El archivo no es una presentación de PowerPoint.	Die Datei ist keine PowerPoint-Präsentation.
 alguna diapositiva está dañada y sale vacía	eine Folie ist beschädigt und bleibt leer
@@ -1460,3 +1458,6 @@ Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreO
 no hay nada dibujado	es ist nichts gezeichnet
 El ancho tiene que estar entre 1 y 1790 píxeles	Die Breite muss zwischen 1 und 1790 Pixeln liegen
 Ese campo no filtra la tabla dinámica	Dieses Feld filtert die Pivot-Tabelle nicht
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Mit einer anderen Datei verknüpfte Objekte bleiben nur als Bild erhalten: Beim Speichern geht verloren, auf welche Datei sie verweisen.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument speichert die Adresse von Bildern nicht, die auch im Dokument enthalten sind.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Hintergrundbilder von Absätzen, Tabellen und Rahmen werden nicht angezeigt und gehen beim Speichern verloren.

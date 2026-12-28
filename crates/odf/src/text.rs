@@ -171,6 +171,9 @@ pub fn to_rtf(ooxml: &[u8], paint: PaintChart) -> ConvResult {
 /// The same and, if there are tracked changes, whether `again`, which makes a DOCX of the RTF, gives
 /// them back: [`changes::NOT_THE_SAME`] says it if it does not.
 pub fn to_rtf_checked(ooxml: &[u8], paint: PaintChart, again: Option<fn(&[u8]) -> Option<Vec<u8>>>) -> ConvResult {
+    crate::allowance::whole(|| to_rtf_inside(ooxml, paint, again))
+}
+fn to_rtf_inside(ooxml: &[u8], paint: PaintChart, again: Option<fn(&[u8]) -> Option<Vec<u8>>>) -> ConvResult {
     let mut doc = docx_read::read_painting(ooxml, Some(paint))?;
     let was = again.filter(|_| doc.has_changes()).map(|f| (f, [true, false].map(|a| doc.decided(a))));
     doc.ends_before();

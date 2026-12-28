@@ -13,6 +13,29 @@ pub const MAX: usize = 200;
 const MAX_NAME: usize = 4096;
 const MAX_PARTS: usize = 20_000;
 
+/// After the name of a picture that should be inside of the document and is not there.
+pub const MISSING: &str = "#missing";
+/// Said of a document with some that are not shown.
+pub const UNSEEN: &str = "Las imágenes enlazadas fuera del documento no se ven.";
+const LOST: &str = "Falta alguna imagen dentro del archivo.";
+
+/// What is said of the document that has one that is not shown.
+pub fn warning(target: &str) -> &'static str {
+    if target.ends_with(MISSING) { LOST } else { UNSEEN }
+}
+/// What its box says: what it is, and where it is.
+pub fn label(target: &str) -> String {
+    match target.strip_suffix(MISSING) {
+        Some(t) => format!("{}: {t}", crate::word("Imagen no encontrada")),
+        None => format!("{}: {target}", crate::word("Imagen enlazada")),
+    }
+}
+
+/// The relationship of the picture of an `a:blip`: the one that the document has, or else the one outside.
+pub fn named(blip: &crate::xml::Node) -> Option<&str> {
+    blip.rel("embed").filter(|i| !i.is_empty()).or(blip.rel("link"))
+}
+
 impl Package {
     /// The pictures outside that some part of the document names, in order and each one once.
     pub fn linked_names(&mut self) -> Vec<String> {
@@ -21,7 +44,7 @@ impl Package {
         let mut v: Vec<String> = vec![];
         for p in parts {
             for r in self.relationships(&p).into_values() {
-                if r.external && r.kind == "image" && r.target.len() <= MAX_NAME && !v.contains(&r.target) {
+                if r.external && r.kind == "image" && !r.target.ends_with(MISSING) && r.target.len() <= MAX_NAME && !v.contains(&r.target) {
                     v.push(r.target);
                     if v.len() == MAX {
                         return v;

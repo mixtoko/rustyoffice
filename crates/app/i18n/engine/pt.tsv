@@ -200,7 +200,6 @@ no es un documento de Word	não é um documento do Word
 contenido demasiado anidado, no visible	conteúdo demasiado aninhado, não mostrado
 contenido incrustado no visible	conteúdo incorporado não mostrado
 campo sin cerrar: puede faltar o sobrar texto	campo por fechar: pode faltar ou sobrar texto
-imagen externa no descargada	imagem externa não descarregada
 objeto incrustado no visible	objeto incorporado não mostrado
 forma antigua no visible	forma antiga não mostrada
 control de cambios mostrado como aceptado	controlo de alterações mostrado como aceite
@@ -289,7 +288,6 @@ algunas animaciones se cambian por la más parecida	algumas animações são tro
 hay demasiadas formas en una diapositiva	há demasiadas formas num diapositivo
 los objetos 3D no se convierten	os objetos 3D não são convertidos
 los controles no se convierten	os controlos não são convertidos
-las imágenes enlazadas fuera del archivo no se convierten	as imagens ligadas fora do ficheiro não são convertidas
 los objetos y vídeos sin imagen de muestra no se convierten	os objetos e vídeos sem imagem de pré-visualização não são convertidos
 El archivo no es una presentación de PowerPoint.	O ficheiro não é uma apresentação do PowerPoint.
 alguna diapositiva está dañada y sale vacía	algum diapositivo está danificado e fica vazio
@@ -1460,3 +1458,6 @@ Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreO
 no hay nada dibujado	não há nada desenhado
 El ancho tiene que estar entre 1 y 1790 píxeles	A largura tem de estar entre 1 e 1790 píxeis
 Ese campo no filtra la tabla dinámica	Esse campo não filtra a tabela dinâmica
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Os objetos ligados a outro ficheiro ficam apenas como imagem: ao guardar perde-se para que ficheiro apontam.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	O OpenDocument não guarda o endereço das imagens que também estão dentro do documento.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	As imagens de fundo de parágrafos, tabelas e caixas não são mostradas e perdem-se ao guardar.

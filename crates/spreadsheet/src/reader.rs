@@ -1164,14 +1164,21 @@ impl Pictures {
 }
 /// Bytes of all the pictures of a workbook, each one once.
 const MAX_PICTURES: usize = 1 << 30;
-fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme) -> Content {
+fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme, warnings: &mut Vec<String>) -> Content {
     // Without its PNG, the SVG it was made from.
-    let r = x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b)).or(b.rel("link"))).and_then(|i| rels.get(i));
+    let r = x.find("blip").and_then(|b| b.rel("embed").filter(|i| !i.is_empty()).or(ooxml::parts::svg_blip(b)).or(b.rel("link"))).and_then(|i| rels.get(i));
     let outside = r.filter(|r| r.external).and_then(|r| p.linked(&r.target));
     let camera = crate::cameras::of(x);
+    let unseen = r.filter(|r| r.external && outside.is_none() && camera.is_none());
+    if let Some(r) = unseen {
+        let w = ooxml::outside::warning(&r.target);
+        if !warnings.iter().any(|x| x == w) {
+            warnings.push(w.into());
+        }
+    }
     match r {
-        Some(r) if !r.external || outside.is_some() => {
-            let Some(data) = outside.or_else(|| cache.files.get(p, &r.target)).or_else(|| camera.is_some().then(Default::default)) else { return Content::Other("Imagen dañada".into()) };
+        Some(r) if !r.external || outside.is_some() || unseen.is_some() => {
+            let Some(data) = outside.or_else(|| cache.files.get(p, &r.target).filter(|_| !r.external)).or_else(|| (camera.is_some() || unseen.is_some()).then(Default::default)) else { return Content::Other("Imagen dañada".into()) };
             let fill = x.child("blipFill");
             let frame = x.path(&["spPr", "xfrm"]);
             let over = |k: &str| frame.is_some_and(|f| matches!(f.attr(k), Some("1" | "true")));
@@ -1184,12 +1191,13 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
                 link: crate::ObjectLink::read(x, rels),
                 turn: frame.and_then(|f| f.num::<f32>("rot")).filter(|r| r.is_finite()).map_or(0., |r| (r / 60_000.).rem_euclid(360.)),
                 camera,
+                outside: unseen.map(|r| ooxml::outside::label(&r.target).into()),
                 frame: crate::shapes::Shape::frame(x, theme),
             })
         }
         // It is seen without the picture of the file.
         _ if camera.is_some() => Content::Image(crate::Picture { camera, frame: crate::shapes::Shape::frame(x, theme), ..Default::default() }),
-        _ => Content::Other(ooxml::word("Imagen externa").into()),
+        _ => Content::Other(ooxml::word("Imagen no encontrada").into()),
     }
 }
 /// The chart that a frame shows.
@@ -1210,7 +1218,7 @@ fn member(x: &Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pi
             Content::Other("Objeto no compatible".into())
         });
     }
-    if x.is("pic") { picture(x, p, rels, cache, theme) } else { Content::Shape(crate::shapes::Shape::read(x, theme).linked(x, rels).into()) }
+    if x.is("pic") { picture(x, p, rels, cache, theme, warnings) } else { Content::Shape(crate::shapes::Shape::read(x, theme).linked(x, rels).into()) }
 }
 /// One object of a drawing: `a` is its anchor, and `i` its place in it.
 #[allow(clippy::too_many_arguments)]
@@ -1299,7 +1307,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         return;
     }
     let content = if let Some(x) = a.child("pic") {
-        picture(x, p, rels, cache, theme)
+        picture(x, p, rels, cache, theme, &mut h.warnings)
     } else if let Some(x) = a.child("graphicFrame").or_else(|| modern_chart(a)) {
         match chart_in(x, p, rels, cache, theme, &mut h.warnings) {
             Some(g) => g,

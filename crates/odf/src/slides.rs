@@ -366,6 +366,13 @@ impl<'b> Zip<'b> {
         }
         Some(name)
     }
+    /// The name of what stands here for something outside of the file, which ends as said.
+    pub fn outside(&mut self, stand: Option<crate::outside::Stand>, ext: &str) -> Option<String> {
+        let (i, b) = stand?;
+        let name = format!("\0outside {i}.{ext}");
+        self.made.entry(name.clone()).or_insert(Made::Whole(b));
+        Some(name)
+    }
     /// What the picture of an object is.
     pub fn stand(&mut self, part: &str) -> Stand {
         if let Some(s) = self.stands.get(part) {
@@ -452,7 +459,7 @@ impl<'b> Zip<'b> {
         Some(v)
     }
     pub fn exists(&self, n: &str) -> bool {
-        self.z.index_for_name(n.trim_start_matches('/')).is_some()
+        self.made.contains_key(n) || self.z.index_for_name(n.trim_start_matches('/')).is_some()
     }
     /// Copies an entry to the output ZIP under another name, without decompressing it.
     pub fn copy(&mut self, n: &str, a: &str, w: &mut zip::ZipWriter<Cursor<Vec<u8>>>) -> bool {

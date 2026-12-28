@@ -640,10 +640,10 @@ fn the_page_has_its_background() {
     let (x, s) = shapes(&picture);
     assert!(x.contains("<a:tile") && x.contains("123456"), "{x}");
     assert_eq!(s, [(16, 26), (16, 2)]);
-    // The old way; a picture that is not there; and a page without room.
+    // The old way; a picture that is not there, which is only named; and a page without room.
     let (x, _) = shapes(&page("", r#"<style:background-image xlink:href="Pictures/a.png" style:repeat="no-repeat" style:position="center"/>"#, "", header));
     assert_eq!(x.matches("<a:blip ").count(), 1, "{x}");
-    assert_eq!(shapes(&page("", r#"<style:background-image xlink:href="Pictures/no.png"/>"#, "", "")).0.matches("<a:blip ").count(), 0);
+    assert_eq!(shapes(&page("", r#"<style:background-image xlink:href="Pictures/no.png"/>"#, "", "")).0.matches("<a:blip r:link=").count(), 1);
     shapes(&page(r#"fo:margin-left="900cm" draw:fill="gradient" draw:fill-gradient-name="G""#, "", "", header));
     // How the copies are drawn: many times, once in its place, and once all over the page.
     let drawn = |b: &[u8]| -> Vec<[f32; 6]> {

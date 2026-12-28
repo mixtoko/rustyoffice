@@ -121,11 +121,35 @@ pub fn stub(o: &mut Vec<Command>, f: &mut Fonts, x: f32, y: f32, w: f32, h: f32,
     let face = f.find("Carlito", false, false);
     // The text comes from the file (a name, a format): what fits in the box is plenty.
     let text = text.char_indices().nth(MAX_STUB).map_or(text, |(i, _)| &text[..i]);
-    let shape = f.shape_text(&face, text);
-    let an = shape.width * size;
+    let whole = f.shape_text(&face, text).width;
+    let room = (w - 4.).max(1.);
+    // One that does not fit in a line goes in several, with smaller letters if they have to be.
+    let split = |size: f32| if whole * size <= room { vec![text] } else { lines(text, (text.chars().count() as f32 * room / (whole * size)) as usize) };
+    let size = [size, 10., 8., 6.].into_iter().filter(|s| *s <= size).find(|s| split(*s).len() as f32 * s * 1.2 <= h).unwrap_or(size.min(6.));
+    let mut v = split(size);
+    v.truncate(((h / (size * 1.2)) as usize).max(1));
     o.push(Command::Clip { x, y, w, h });
-    o.push(Command::Text { x: x + ((w - an) / 2.).max(2.), y: y + h / 2. + size * 0.35, size, color: 0x606060, shape, rotation: 0. });
+    let top = y + h / 2. - (v.len() - 1) as f32 * size * 0.6;
+    for (i, line) in v.into_iter().enumerate() {
+        let shape = f.shape_text(&face, line);
+        let an = shape.width * size;
+        o.push(Command::Text { x: x + ((w - an) / 2.).max(2.), y: top + i as f32 * size * 1.2 + size * 0.35, size, color: 0x606060, shape, rotation: 0. });
+    }
     o.push(Command::EndClip);
+}
+
+/// A text in pieces of up to so many letters, that end where a word or a folder does if there is one near.
+fn lines(mut s: &str, most: usize) -> Vec<&str> {
+    let mut v = vec![];
+    while let Some((end, _)) = s.char_indices().nth(most.max(1)) {
+        let near = s[..end].rfind([' ', '/']).map(|i| i + 1).filter(|i| *i * 2 > end).unwrap_or(end);
+        v.push(s[..near].trim_end());
+        s = s[near..].trim_start();
+    }
+    if !s.is_empty() || v.is_empty() {
+        v.push(s);
+    }
+    v
 }
 
 #[cfg(test)]
@@ -140,5 +164,19 @@ mod tests {
             _ => None,
         });
         assert!(n.is_some_and(|n| n <= MAX_STUB), "{n:?}");
+    }
+    #[test]
+    fn stub_text_in_lines() {
+        let said = |text: &str, w: f32| {
+            let mut o = vec![];
+            stub(&mut o, &mut Fonts::default(), 0., 0., w, 60., text);
+            o.iter().filter(|c| matches!(c, Command::Text { y, .. } if (0. ..60.).contains(y))).count()
+        };
+        let address = "Picture: https://example.invalid/some/photo.png";
+        assert_eq!((said("Picture", 100.), said(address, 1000.)), (1, 1));
+        assert!((2..8).contains(&said(address, 80.)));
+        assert_eq!(lines("one two/three", 9), ["one two/", "three"]);
+        assert_eq!(lines("éééé", 0), ["é", "é", "é", "é"]);
+        assert_eq!(lines("", 3), [""]);
     }
 }
