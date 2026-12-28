@@ -13,6 +13,34 @@ pub const MAX: usize = 200;
 const MAX_NAME: usize = 4096;
 const MAX_PARTS: usize = 20_000;
 
+/// After the name of a picture that should be inside of the document and is not there.
+pub const MISSING: &str = "#missing";
+/// Said of a document with some that are not shown.
+pub const UNSEEN: &str = "Las imágenes enlazadas fuera del documento no se ven.";
+const LOST: &str = "Falta alguna imagen dentro del archivo.";
+
+/// What is said of the document that has one that is not shown.
+pub fn warning(target: &str) -> &'static str {
+    if target.ends_with(MISSING) { LOST } else { UNSEEN }
+}
+/// What its box says: what it is, and where it is.
+pub fn label(target: &str) -> String {
+    let (what, t) = match target.strip_suffix(MISSING) {
+        Some(t) => (crate::word("Imagen no encontrada"), t),
+        None => (crate::word("Imagen enlazada"), target),
+    };
+    // It is painted: an address of a MB would be so each time.
+    match (t.char_indices().nth(150), t.char_indices().nth_back(49)) {
+        (Some((a, _)), Some((b, _))) if b > a => format!("{what}: {}…{}", &t[..a], &t[b..]),
+        _ => format!("{what}: {t}"),
+    }
+}
+
+/// The relationship of the picture of an `a:blip`: the one that the document has, or else the one outside.
+pub fn named(blip: &crate::xml::Node) -> Option<&str> {
+    blip.rel("embed").filter(|i| !i.is_empty()).or(blip.rel("link"))
+}
+
 impl Package {
     /// The pictures outside that some part of the document names, in order and each one once.
     pub fn linked_names(&mut self) -> Vec<String> {
@@ -21,7 +49,7 @@ impl Package {
         let mut v: Vec<String> = vec![];
         for p in parts {
             for r in self.relationships(&p).into_values() {
-                if r.external && r.kind == "image" && r.target.len() <= MAX_NAME && !v.contains(&r.target) {
+                if r.external && r.kind == "image" && !r.target.ends_with(MISSING) && r.target.len() <= MAX_NAME && !v.contains(&r.target) {
                     v.push(r.target);
                     if v.len() == MAX {
                         return v;
@@ -43,6 +71,14 @@ impl Package {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_endless_address_is_said_short() {
+        let t = label(&format!("http://a/{}/é.png", "é".repeat(100_000)));
+        assert!(t.chars().count() < 260 && t.contains("http://a/é") && t.contains('…') && t.ends_with("/é.png"), "{t}");
+        for n in [0, 49, 50, 150, 199, 200, 201] {
+            assert!(label(&"é".repeat(n)).chars().filter(|c| *c == 'é').count() == n.min(200), "{n}");
+        }
+    }
 
     #[test]
     fn they_are_named_and_never_saved() {

@@ -775,6 +775,14 @@ pub fn by_es_name(n: &str) -> Option<&'static Function> {
 pub fn by_locale_name(n: &str) -> Option<&'static Function> {
     by_name(n, ooxml::regional::current())
 }
+/// By its name in any of the languages.
+pub(crate) fn in_any_language(n: &str) -> Option<&'static Function> {
+    use Language::*;
+    let u = strip_accents(n);
+    let i = index();
+    let of = |l| local_names(l).by_name.get(&u).map(|k| &i.every[*k]);
+    by_es_name(&u).or_else(|| [Fr, De, It, Pt, PtBr, Gl, Eu, Nl, Pl, Ca].into_iter().find_map(of))
+}
 /// [`by_locale_name`] with those conventions.
 pub fn by_name(n: &str, cv: &ooxml::regional::Conventions) -> Option<&'static Function> {
     let u = n.to_uppercase();

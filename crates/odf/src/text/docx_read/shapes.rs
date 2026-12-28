@@ -227,7 +227,7 @@ impl L<'_, '_> {
         }
         let rels = &self.rels;
         let s = self.shapes.as_mut()?;
-        let read = s.read(node, &|id| rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
+        let read = s.read(node, &|id| rels.get(id).map(|r| (r.target.clone(), r.external)));
         let notes = s.warnings();
         let charts = s.charts().into_iter().map(Chart::from).collect();
         for w in notes.into_iter().filter(|w| !(whole && crate::slides::only_in_slides(w, loses))) {

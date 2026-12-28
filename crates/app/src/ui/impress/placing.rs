@@ -4,7 +4,7 @@ use super::*;
 
 /// How what is inserted fits in the placeholder.
 #[derive(Clone, Copy)]
-pub(in crate::ui) enum Fit {
+pub(crate) enum Fit {
     /// Whole and in proportion, no larger than its own size in points.
     Natural(f32, f32),
     /// As wide as it and this tall, from the top.

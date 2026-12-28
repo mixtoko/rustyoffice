@@ -135,6 +135,9 @@ fn it_reads_its_workbook_only_when_asked_and_in_any_format() {
             assert_eq!(first(&mut b), Some(30.), "{name}");
             save(&mut b, &dir.join(name));
             assert_eq!(update(&mut b), "1 gráfico actualizado");
+            // In the color of the errors it would seem that it went wrong.
+            b.paint();
+            assert_eq!(b.pixels_of(b.app.wrong_color()), 0);
             assert!(!b.app.tabs[0].is_modified(), "{name}");
             // Without the workbook it goes on as it is.
             std::fs::remove_file(&book).unwrap();
@@ -142,6 +145,8 @@ fn it_reads_its_workbook_only_when_asked_and_in_any_format() {
             list(&mut b);
             b.app.dialog_action(Act::Button(UPDATE));
             assert!(said(&b).contains("Ninguno de esos libros"), "{name} {}", said(&b));
+            b.paint();
+            assert!(b.pixels_of(b.app.wrong_color()) > 0);
             b.app.dialog_action(Act::Cancel);
             assert_eq!((first(&mut b), b.app.tabs[0].is_modified()), (Some(30.), false), "{name}");
             // And with its data inside there is no link left, nor a trace of the path.
@@ -403,6 +408,8 @@ fn jobs(b: &mut Bench, file: PathBuf) -> Vec<Job> {
     let all = b.app.linked_charts().unwrap();
     let charts = b.app.charts_of(&all, &mut MOST_READ.clone());
     let target = all[0].1.target.clone();
+    // As the application gives it: on a Mac the folder of what is temporary is behind a link.
+    let file = file.parent().unwrap().canonicalize().unwrap().join(file.file_name().unwrap());
     vec![Job { target, file, new: None, charts: all.into_iter().zip(charts).map(|((at, l), g)| (at, l.part, g.unwrap())).collect() }]
 }
 #[test]
@@ -450,7 +457,8 @@ fn what_is_read_at_once_has_limits() {
         let one = u64::MAX - l;
         // Of the four, two.
         let r = read(v, 0, Limits { bytes: size, cells: one * 2 + 1 }, &never);
-        let s = b.app.put_chart_books(r);
+        let (s, good) = b.app.put_chart_books(r);
+        assert!(!good);
         assert!(s.starts_with("2 gráficos actualizados. ") && s.contains(FULL) && s.contains("y 1 más") && s.contains("Se queda lo que hay"), "{s}");
         assert_eq!(firsts(&mut b), [Some(30.), Some(30.), Some(3.), Some(3.)]);
         b.app.make(Action::Undo);
@@ -458,11 +466,12 @@ fn what_is_read_at_once_has_limits() {
         let mut v = jobs(&mut b, file.clone());
         let half = v[0].charts.split_off(2);
         let target = v[0].target.clone();
-        v.push(Job { target, file: file.clone(), new: None, charts: half });
+        let again = v[0].file.clone();
+        v.push(Job { target, file: again, new: None, charts: half });
         let r = read(v, 0, Limits { bytes: size * 2 - 1, cells: MOST_IN_ALL }, &never);
         assert!(r.0[0].charts.is_ok() && r.0[1].charts.as_ref().is_err_and(|e| e == FULL));
         // And those that were not even taken from the document.
-        let s = b.app.put_chart_books(ChartsRead(vec![], 3));
+        let (s, _) = b.app.put_chart_books(ChartsRead(vec![], 3));
         assert!(s.contains(FULL) && s.contains("y 2 más"), "{s}");
         assert_eq!(firsts(&mut b), [Some(3.); 4]);
     }

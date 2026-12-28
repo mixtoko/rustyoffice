@@ -398,7 +398,15 @@ impl Editor {
             let after = whole && at.1.i > 0;
             e.put_patch(at, p, |e, mut new| {
                 let (parent, i, x) = e.place(at.1.p)?;
-                let empty = whole && !after && len == 0 && !ends_section(&x) && !x.elems().any(|y| !y.is("pPr"));
+                let tracked = e.doc.track_changes;
+                if tracked {
+                    for y in &mut new {
+                        if let Child::E(y) = y {
+                            e.mark_pasted(std::slice::from_mut(y), false);
+                        }
+                    }
+                }
+                let empty = !tracked && whole && !after && len == 0 && !ends_section(&x) && !x.elems().any(|y| !y.is("pPr"));
                 // What follows the cursor must still be there to go on writing.
                 let ends_well = matches!(new.last(), Some(Child::E(y)) if y.is("p"));
                 let target = new.iter().rev().find_map(|h| if let Child::E(y) = h { y.is("p").then_some(y.id) } else { None });

@@ -37,6 +37,7 @@ Theme	modu iluna; modu argia; gai beltza
 Shared(FullScreen)	ezkutatu barrak; ezkutatu zinta
 Ribbon(Use(true))	fitxadun interfazea; erakutsi zinta
 Help(Guide)	eskuliburua; erabiltzailearen gida; tutoriala
+Help(Agents)	mcp; adimen artifiziala; laguntzailea; copilot; chatgpt; claude
 Help(About)	bertsioa; produktuaren informazioa
 Image	txertatu irudia; irudia fitxategitik; irudiak
 Signing(ExportSigned)	sinadura digitala; sinatu dokumentua; ziurtagiria

@@ -323,9 +323,14 @@ impl Editor {
             self.renaming = false;
             return Some(r.and_then(|_| self.fill_column(l, i, (f, c))));
         };
+        let linked = match self.linked_to_tables(l, i) {
+            Ok(v) => v,
+            Err(e) => return Some(Err(e)),
+        };
         let r = self.joined(l, |s, l| {
             s.dress_new_rows(l, i, &new)?;
-            s.write_grown(l, i, v, new, extra, names)
+            s.write_grown(l, i, v, new, extra, names)?;
+            s.follow_tables(l, i, linked)
         });
         Some(r.and_then(|_| one.map_or(Ok(()), |p| self.fill_column(l, i, p))))
     }
@@ -736,6 +741,9 @@ impl Editor {
 
     /// Gives the table another range: its header stays in the same row.
     pub fn resize_table(&mut self, l: &mut Workbook, i: usize, k: usize, r: Range) -> R<()> {
+        self.with_table_charts(l, i, |s, l| s.resize_only_table(l, i, k, r))
+    }
+    fn resize_only_table(&mut self, l: &mut Workbook, i: usize, k: usize, r: Range) -> R<()> {
         let t = l.sheets.get(i).and_then(|h| h.tables.get(k)).cloned().ok_or("Esa tabla ya no existe")?;
         if r.f0 != t.range.f0 {
             return Err("La primera fila de la tabla tiene que seguir en su sitio".into());

@@ -1840,6 +1840,20 @@ pub fn signature_document() -> Vec<u8> {
     z.finish().unwrap().into_inner()
 }
 
+/// A PDF with fields to be signed: with a box, apart from it, and with what they ask for.
+fn form_to_sign() -> Vec<u8> {
+    let objs = [
+        "<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R 5 0 R 7 0 R]/SigFlags 1>>>>",
+        "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 600 800]/Rotate 90>>",
+        "<</Type/Page/Parent 2 0 R/Annots[4 0 R 6 0 R 7 0 R]>>",
+        "<</Type/Annot/Subtype/Widget/FT/Sig/T(one)/Rect[60 80 240 160]/F 4/P 3 0 R/SV<</Ff 74/SubFilter[/adbe.pkcs7.detached]/Reasons[(Yes)(No)]/DigestMethod[(SHA256)]>>>>",
+        "<</FT/Sig/T(two)/Kids[6 0 R]/Lock<</Type/SigFieldLock/Action/Include/Fields[(two)]/P 2>>>>",
+        "<</Type/Annot/Subtype/Widget/Parent 5 0 R/Rect[300 80 480 160]/F 4/P 3 0 R>>",
+        "<</Type/Annot/Subtype/Widget/FT/Sig/T(three)/Rect[0 0 0 0]/P 3 0 R/SV<</Cert<</Ff 1/Subject[<00>]>>/MDP<</P 0>>/TimeStamp<</Ff 0>>>>>>",
+    ];
+    pdf_import::hostile::assemble(&objs.map(|s| s.as_bytes().to_vec()), "")
+}
+
 /// Signed ODF and OOXML packages (signed here with the test keys, and one laid out by
 /// LibreOffice), and the test .p12 files of every kind.
 pub fn signatures() -> Vec<Vec<u8>> {
@@ -1863,6 +1877,7 @@ pub fn signatures() -> Vec<Vec<u8>> {
         twice,
         docx,
         signature_data!("libreoffice-xmlsec1.odt").to_vec(),
+        form_to_sign(),
         signature_data!("user-aes.p12").to_vec(),
         signature_data!("user-legacy.p12").to_vec(),
         signature_data!("user-3des-rc2.p12").to_vec(),

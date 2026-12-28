@@ -208,6 +208,15 @@ fn usual(e: &mut Styles, default: &str, pp: &str, rp: &str) -> Option<(PropP, Pr
 }
 
 impl Editor {
+    /// The paragraph style with that identifier or with that name, as the file has it, for `ParaFormat::Style`:
+    /// one of the document, or one of the usual ones (`Heading 1`) that it does not have yet.
+    pub fn style_called(&mut self, name: &str) -> Option<String> {
+        let name = name.trim();
+        let n = self.styles_node().unwrap_or_default();
+        let all: Vec<(&str, &str)> = n.all_items("style").filter(|s| s.attr("type") == Some("paragraph")).filter_map(|s| Some((s.attr("styleId")?, s.child("name").and_then(|x| x.attr("val")).unwrap_or_default()))).collect();
+        let known = all.iter().find(|s| s.0 == name).or_else(|| all.iter().find(|s| s.1.eq_ignore_ascii_case(name)));
+        known.map(|s| s.0.to_string()).or_else(|| super::STYLES.iter().find(|s| s.0.eq_ignore_ascii_case(name) && !s.2.is_empty()).map(|s| format!("+{}", s.0)))
+    }
     /// `styles.xml` as it is now, also if it has already been changed here.
     pub(super) fn styles_node(&mut self) -> Option<Node> {
         let p = self.part_of("styles")?;

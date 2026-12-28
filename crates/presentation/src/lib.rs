@@ -599,7 +599,7 @@ impl Engine<'_> {
             if let Some(b) = self.q.linked(&r.target).filter(|b| render::canvas::is_supported_image(b)) {
                 return Some(b);
             }
-            self.warnings.insert("imagen externa no descargada".into());
+            self.warnings.insert(ooxml::outside::warning(&r.target).into());
             return None;
         }
         self.image_part(&r.target)
@@ -827,7 +827,7 @@ impl Slide<'_, '_> {
             }
             "blipFill" => {
                 let b = f.child("blip")?;
-                let data = b.rel("embed").or(b.rel("link")).and_then(|i| self.m.image(rels, i));
+                let data = ooxml::outside::named(b).and_then(|i| self.m.image(rels, i));
                 // Without its PNG, or with one that cannot be shown, the SVG it was made from.
                 let data = data.or_else(|| self.m.image(rels, ooxml::parts::svg_blip(b)?));
                 let Some(mut data) = data else { return Some(None) };
@@ -1129,7 +1129,8 @@ impl Slide<'_, '_> {
             Some(b) => match self.single_fill(b, None, bbox, rels) {
                 Some(None) => {
                     let mut d = vec![];
-                    render::stub(&mut d, self.m.fonts, g.x, g.y, g.w, g.h, ooxml::word("Imagen no compatible"));
+                    let outside = b.child("blip").and_then(ooxml::outside::named).and_then(|i| rels.get(i)).filter(|r| r.external).map(|r| ooxml::outside::label(&r.target));
+                    render::stub(&mut d, self.m.fonts, g.x, g.y, g.w, g.h, outside.as_deref().unwrap_or(ooxml::word("Imagen no compatible")));
                     o.cmds.append(&mut d);
                     return;
                 }

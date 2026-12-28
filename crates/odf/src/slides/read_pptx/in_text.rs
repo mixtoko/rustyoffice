@@ -17,14 +17,16 @@ impl<'b> Shapes<'b> {
     }
 
     /// The shape inside `tree`, written with the names of a slide. `target` is the part of a
-    /// relationship.
-    pub fn read(&mut self, tree: Node, target: &dyn Fn(&str) -> Option<String>) -> Option<Shape> {
+    /// relationship, or the address outside of the document.
+    pub fn read(&mut self, tree: Node, target: &dyn Fn(&str) -> Option<(String, bool)>) -> Option<Shape> {
         let mut rels = HashMap::new();
         tree.walk(&mut |n| {
-            if let Some((id, target)) = n.rel("embed").and_then(|i| Some((i, target(i)?))) {
-                rels.insert(id.to_string(), Rel { kind: "image".into(), target, external: false });
+            for k in ["embed", "link"] {
+                if let Some((id, (target, external))) = n.rel(k).and_then(|i| Some((i, target(i)?))) {
+                    rels.insert(id.to_string(), Rel { kind: "image".into(), target, external });
+                }
             }
-            if let Some((id, target)) = n.rel("id").filter(|_| n.is("chart")).and_then(|i| Some((i, target(i)?))) {
+            if let Some((id, (target, _))) = n.rel("id").filter(|_| n.is("chart")).and_then(|i| Some((i, target(i).filter(|t| !t.1)?))) {
                 rels.insert(id.to_string(), Rel { kind: "chart".into(), target, external: false });
             }
         });

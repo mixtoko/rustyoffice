@@ -54,7 +54,7 @@ Lo que conviene saber antes de fiarte:
 | **La nube y escribir varios a la vez** (OneDrive, SharePoint, Google Drive) | Trabaja en la carpeta que tu programa de la nube guarda en el ordenador, de uno en uno. Para juntar lo que han escrito varios: control de cambios, comentarios, **Archivo > Comparar documento…** y **Archivo > Combinar documento…** (en RustyWriter) |
 | **Correo, calendario, notas** (Outlook, OneNote) | No son parte de la suite. **Archivo > Enviar por correo…** abre tu programa de correo con el documento adjunto |
 | **Versiones para móvil, tableta y navegador** | Solo hay para Windows, macOS y Linux |
-| **Traducir, dictar, asistentes** | No hay: ningún documento sale de tu ordenador |
+| **Traducir, dictar, asistentes** (Copilot) | No hay IA dentro, y RustyOffice no envía ningún documento a ninguna parte. Puedes conectar el agente que ya uses, a las carpetas que elijas: **Ayuda > Conectar un agente de IA…** ([cómo, y qué vigilar](mcp.es.md)) |
 | **Gráficos de mapa, modelos 3D, imágenes buscadas en internet** | No se hacen aquí. Inserta la imagen desde un archivo |
 | **Hojas de gráfico** (un gráfico que ocupa toda una hoja) e imagen de fondo en la hoja | Pon el gráfico en una hoja normal |
 | **Análisis rápido** en RustyCalc | **Insertar > Gráficos recomendados…**, **Formato > Formato condicional** y la suma de lo elegido en la barra de estado |

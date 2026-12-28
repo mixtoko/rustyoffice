@@ -92,6 +92,12 @@ impl Editor {
         self.shift_cells(l, i, r, axis, false)
     }
     fn shift_cells(&mut self, l: &mut Workbook, i: usize, r: Range, axis: Axis2, insert: bool) -> R<()> {
+        if !insert || axis != Axis2::Rows {
+            return self.shift_only_cells(l, i, r, axis, insert);
+        }
+        self.with_table_charts(l, i, |s, l| s.shift_only_cells(l, i, r, axis, insert))
+    }
+    fn shift_only_cells(&mut self, l: &mut Workbook, i: usize, r: Range, axis: Axis2, insert: bool) -> R<()> {
         let rows = axis == Axis2::Rows;
         let (en, end, band, max) = if rows { (r.f0, r.f1, (r.c0, r.c1), MAX_ROWS) } else { (r.c0, r.c1, (r.f0, r.f1), MAX_COLS) };
         let k = end - en + 1;

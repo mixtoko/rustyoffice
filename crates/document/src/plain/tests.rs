@@ -125,6 +125,9 @@ fn pages_of_any_kind() {
     assert_eq!(w.len(), 1);
     // Dangerous links are not links.
     assert_eq!(html("<a href=\"javascript:x()\">y</a>"), "<p>y</p>");
+    for to in [r"\\\\host\\x", "//host/x", r"/\\host/x"] {
+        assert_eq!(html(&format!("<a href=\"{to}\">y</a>")), "<p>y</p>", "{to}");
+    }
 }
 
 #[test]

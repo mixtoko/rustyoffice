@@ -287,6 +287,10 @@ fn is_safe_link(l: &str) -> bool {
     if l.is_empty() || l.len() > 4000 || l.contains(|c: char| c.is_whitespace() || c.is_control()) {
         return false;
     }
+    // The name of another computer: opening it tells it who the user is.
+    if l.len() > 1 && l.bytes().take(2).all(|b| matches!(b, b'/' | b'\\')) {
+        return false;
+    }
     match l.find([':', '/', '?', '#']) {
         Some(i) if l[i..].starts_with(':') => ["http", "https", "mailto", "ftp", "tel"].contains(&l[..i].to_ascii_lowercase().as_str()),
         _ => true,

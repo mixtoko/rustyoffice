@@ -44,9 +44,12 @@ pub enum Target {
     /// Files of every kind opened by the whole app and written in other formats, PDF too (`convert.rs`).
     #[cfg(feature = "typing")]
     Convert,
+    /// Messages to the server for agents, with a folder of documents (`mcp.rs`).
+    #[cfg(feature = "typing")]
+    Mcp,
 }
 
-pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Embedded, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing, #[cfg(feature = "typing")] Target::Convert];
+pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Embedded, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing, #[cfg(feature = "typing")] Target::Convert, #[cfg(feature = "typing")] Target::Mcp];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -70,6 +73,8 @@ impl Target {
             Target::Typing => "typing",
             #[cfg(feature = "typing")]
             Target::Convert => "convert",
+            #[cfg(feature = "typing")]
+            Target::Mcp => "mcp",
         }
     }
     pub fn from_name(n: &str) -> Option<Target> {
@@ -110,6 +115,8 @@ impl Target {
             Target::Typing => crate::typing::seeds(),
             #[cfg(feature = "typing")]
             Target::Convert => crate::convert::seeds(),
+            #[cfg(feature = "typing")]
+            Target::Mcp => crate::mcp::seeds(),
         }
     }
     /// Values the format gives meaning to, for the XML mutator.
@@ -117,6 +124,8 @@ impl Target {
         match self {
             #[cfg(feature = "typing")]
             Target::Typing => &[],
+            #[cfg(feature = "typing")]
+            Target::Mcp => crate::mcp::WORDS,
             #[cfg(feature = "typing")]
             Target::Convert => &[
                 "0", "-1", "1", "4294967295", "1e308", "NaN", "", "rId1", "p:fade", "p:push", "p14:dur", "advTm", "advClick", "fast", "slow", "l", "r", "u", "d", "in", "out", "horz", "vert", "indefinite", "PT0S", "PT99999999S", "-5pt", "0cm", "1e308cm", "A1", "A1:XFD1048576",
@@ -468,6 +477,13 @@ impl Target {
                 let t = r.pick(self.dict()).as_bytes();
                 b.splice(at..cut, t.iter().copied());
             }
+            #[cfg(feature = "typing")]
+            Target::Mcp if k < 8 => {
+                let at = r.below(b.len() + 1);
+                let cut = (at + r.below(12)).min(b.len());
+                let t = r.pick(self.dict()).as_bytes();
+                b.splice(at..cut, t.iter().copied());
+            }
             Target::Clipboard if b.starts_with(b"<") && k < 7 => mutate::xml(r, b, self.dict()),
             Target::Clipboard if b.starts_with(mutate::CLIPPED) => mutate::clipped(r, b, other, self.dict()),
             _ if zip => mutate::zip_package(r, b, other, self.dict()),
@@ -531,8 +547,24 @@ const MAX_EACH: usize = 16;
 #[track_caller]
 pub(crate) fn whole(what: &str, from: Option<&[u8]>, b: &[u8]) {
     if from.is_none_or(sound) {
-        testdir::package::check(what, b);
+        let mut v = testdir::package::problems(b);
+        if let Some(f) = from {
+            but_missing(f, &mut v);
+        }
+        assert!(v.is_empty(), "{what}: other programs may not open it\n  {}", v.join("\n  "));
     }
+}
+/// A picture that an ODF named without having it goes through an OOXML as a link that says so, and goes back
+/// as it was: other programs leave its place empty.
+fn but_missing(office: &[u8], v: &mut Vec<String>) {
+    if v.is_empty() {
+        return;
+    }
+    let rels: Vec<String> = testdir::package::parts(office).unwrap_or_default().into_iter().filter(|p| p.0.ends_with(".rels")).map(|p| String::from_utf8_lossy(&p.1).into_owned()).collect();
+    v.retain(|p| {
+        let name = p.split_once(": ").and_then(|p| p.1.strip_suffix(" is not there"));
+        name.is_none_or(|n| !rels.iter().any(|r| r.contains(&format!("\"{}{}\"", ooxml::tree::escape(n), ooxml::outside::MISSING))))
+    });
 }
 fn sound(b: &[u8]) -> bool {
     let inside = |v: Vec<(String, Vec<u8>)>| v.iter().all(|(_, d)| !d.starts_with(b"PK") || testdir::package::problems(d).is_empty());
@@ -795,6 +827,8 @@ impl Runner {
             Target::Typing => self.typing(b),
             #[cfg(feature = "typing")]
             Target::Convert => crate::convert::run(b, &self.home.get_or_insert_with(Home::new).0),
+            #[cfg(feature = "typing")]
+            Target::Mcp => crate::mcp::run(b, &self.home.get_or_insert_with(Home::new).0),
         }
     }
 
@@ -1130,6 +1164,20 @@ fn signatures(b: &[u8]) -> bool {
                 panic!("signing a PDF: {e}");
             }
         }
+        // Those of its fields that wait for it.
+        for e in pdf_import::signed::empty(b, None).unwrap_or_default().iter().take(4) {
+            assert!(e.place.is_none_or(|[l, t, r, b]| 0. <= l && l < r && r <= 1. && 0. <= t && t < b && b <= 1.), "the box of a field out of its page");
+            let new = pdf_import::signed::New { field: Some(e.object), reason: e.reasons.first().cloned(), hash: "SHA256".into(), ..new() };
+            if let Ok(p) = pdf_import::signed::prepare(b, None, &new, Some(&look)) {
+                assert!(e.problem.is_none(), "a field that asks for what cannot be done was signed");
+                let out = p.finish(&[0x30, 0]).expect("room for a signature");
+                assert!(out.starts_with(b), "signing a field of a PDF changes what it was");
+                if let Err(e) = pdf_import::check_signed(b, &out, None) {
+                    panic!("signing a field of a PDF: {e}");
+                }
+                assert!(pdf_import::signed::empty(&out, None).is_ok_and(|v| v.iter().all(|x| x.object != e.object)), "a field that was signed is still to be signed");
+            }
+        }
         assert!(start.elapsed().as_secs() < 10, "the signatures of a PDF take too long");
         return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
     }
@@ -1381,6 +1429,7 @@ fn odf(b: &[u8]) -> bool {
                 let known = testdir::package::parts(b).is_ok();
                 v.retain(|p| !p.starts_with("Chart ") || said(p).is_none_or(|t| known && !before.contains(&t)));
             }
+            but_missing(&office, &mut v);
             assert!(v.is_empty(), "OOXML of an ODF to ODF: other programs may not open it\n  {}", v.join("\n  "));
         }
         versions(b, &c.bytes);

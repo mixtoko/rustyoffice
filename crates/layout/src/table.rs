@@ -525,9 +525,21 @@ impl Engine<'_> {
                 d.cmds.push(Command::Clip { x, y, w: c.w, h });
             }
             let pieces = if repeat { c.pieces.clone() } else { std::mem::take(&mut c.pieces) };
-            for p in pieces.into_iter().map(drawn) {
+            for p in pieces {
+                let inner = p.row.is_some();
+                let mut p = drawn(p);
                 notes.extend(&p.notes);
                 let a = p.height;
+                // The bar of a changed line goes in the margin of the page, not in the cell beside it.
+                let from = if inner { 0 } else { p.d.cmds.len().saturating_sub(1) };
+                for k in (from..p.d.cmds.len()).rev() {
+                    if let Command::Line { x0, x1, y0, y1, color: 0x404040, thickness, dash } = p.d.cmds[k] {
+                        if x0 == crate::paragraph::BAR && x1 == x0 {
+                            p.d.cmds.remove(k);
+                            borders.push(Command::Line { x0, x1, y0: y0 + cy, y1: y1 + cy, color: 0x404040, thickness, dash });
+                        }
+                    }
+                }
                 d.put(p.d, x + c.margin[3], cy);
                 cy += a;
             }

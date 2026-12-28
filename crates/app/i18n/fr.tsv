@@ -4564,7 +4564,7 @@ Exacto {} pt	Exactement {} pt
 Mínimo {} pt	Au moins {} pt
 Usuario	Utilisateur
 Campo	Champ
-Imagen externa	Image liée
+Imagen enlazada	Image liée
 Imagen {} no compatible	Image {} non prise en charge
 Objeto incrustado	Objet incorporé
 Escenario	Scénario
@@ -6588,3 +6588,36 @@ Recuperar lo que se pueda	Récupérer ce qui peut l'être
 Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	Ce sont des notes OneNote, que RustyOffice n'ouvre pas. Dans OneNote, exportez-les en Word ou en PDF.
 «{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	« {} » est en réalité {}, et a été ouvert comme tel. Pour enregistrer des modifications, choisissez un autre nom
 «{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	« {} » est une page web. Si vous l'avez téléchargée, c'est peut-être un message du site et non le fichier voulu
+Hay filas debajo de los datos de una tabla dinámica que no se cuentan: para incluirlas, actualízala desde su menú	Il y a sous les données d'un tableau croisé dynamique des lignes qui ne sont pas comptées : pour les inclure, actualisez-le depuis son menu
+{} tablas dinámicas actualizadas	{} tableaux croisés dynamiques actualisés
+Campo «{}»	Champ « {} »
+Campo «{}» (página {})	Champ « {} » (page {})
+El comentario tiene que ser uno de estos: {}	Le commentaire doit être l’un de ceux-ci : {}
+Ese campo no admite comentario	Ce champ n’admet pas de commentaire
+Ese campo no tiene un recuadro que se vea: la firma no se verá en la página.	Ce champ n’a pas de cadre visible : la signature ne se verra pas sur la page.
+Firmar en	Signer dans
+Pulsa sobre otro campo de la página para firmar en él.	Cliquez sur un autre champ de la page pour y signer.
+Sin recuadro	Sans cadre
+Un recuadro nuevo	Un nouveau cadre
+sin nombre	sans nom
+Los títulos se repiten desde la primera fila: pon ahí el cursor o elige las filas desde ella	Les titres se répètent à partir de la première ligne : placez-y le curseur ou sélectionnez les lignes à partir de celle-ci
+Antes, lleva RustyOffice a la carpeta Aplicaciones y vuelve a abrirlo: ahora está en un lugar que cambia cada vez.	Déplacez d’abord RustyOffice dans le dossier Applications et rouvrez-le : il se trouve à un endroit qui change à chaque fois.
+Atención: has elegido tu carpeta personal entera, una que la contiene o un disco completo. El agente verá todos los documentos que haya dentro. Es mejor elegir una más pequeña.	Attention : vous avez choisi tout votre dossier personnel, un dossier qui le contient ou un disque entier. L’agent verra tous les documents qui s’y trouvent. Mieux vaut en choisir un plus petit.
+Añade una carpeta para ver lo que hay que copiar.	Ajoutez un dossier pour voir ce qu’il faut copier.
+Bloque de configuración	Bloc de configuration
+Carpetas	Dossiers
+Conectar un agente de IA	Connecter un agent IA
+Copiado	Copié
+Copiar el bloque	Copier le bloc
+Copiar la orden	Copier la commande
+El nombre de una carpeta tiene signos que la terminal de Windows entendería de otra manera. Usa el bloque	Le nom d’un dossier contient des signes que le terminal de Windows comprendrait autrement. Utilisez le bloc
+El nombre de esa carpeta no se puede escribir en la configuración	Le nom de ce dossier ne peut pas être écrit dans la configuration
+Lo que lea puede llegar a la empresa que da ese servicio. Y un documento puede llevar escritas instrucciones para engañar al agente: elige solo las carpetas que hagan falta y revisa lo que haga.	Ce qu’il lit peut parvenir à l’entreprise qui fournit ce service. Et un document peut contenir des instructions écrites pour tromper l’agent : ne choisissez que les dossiers nécessaires et vérifiez ce qu’il fait.
+No se sabe dónde está instalado este programa.	On ne sait pas où ce programme est installé.
+O la orden, si la pide	Ou la commande, s’il la demande
+Para la configuración del agente	Pour la configuration de l’agent
+RustyOffice no tiene permiso para llegar a esa carpeta desde fuera de esta ventana. Elige una de tu carpeta personal	RustyOffice n’a pas l’autorisation d’accéder à ce dossier en dehors de cette fenêtre. Choisissez-en un dans votre dossier personnel
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, crear otros y cambiar los que hay, y nada de fuera de ellas.	Un programme d’IA qui parle MCP pourra rechercher, lire et voir les documents des dossiers choisis, en créer d’autres et modifier ceux qui existent, et rien en dehors.
+Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las carpetas que elijas, y nada de fuera de ellas. No podrá crearlos ni cambiarlos.	Un programme d’IA qui parle MCP pourra rechercher, lire et voir les documents des dossiers choisis, et rien en dehors. Il ne pourra ni en créer ni les modifier.
+Conectar un agente de IA…	Connecter un agent IA…
+Carpetas para el agente	Dossiers pour l’agent

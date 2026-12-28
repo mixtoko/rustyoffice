@@ -264,7 +264,7 @@ impl App {
             },
             None => {
                 let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
-                let origin = if (r.f0, r.c0) == (r.f1, r.c1) { super::sheet::whole_block(&h, f, c) } else { Range { f1: r.f1.min(h.used.0.max(1) - 1), c1: r.c1.min(h.used.1.max(1) - 1), ..r } };
+                let origin = if let Some(t) = ::spreadsheet::pivot::source_at(&h, r) { t } else if (r.f0, r.c0) == (r.f1, r.c1) { super::sheet::whole_block(&h, f, c) } else { Range { f1: r.f1.min(h.used.0.max(1) - 1), c1: r.c1.min(h.used.1.max(1) - 1), ..r } };
                 // Chosen beyond the data, nothing is left.
                 if origin.f1 <= origin.f0 || origin.c1 < origin.c0 {
                     return self.notify("Pon el cursor en una tabla con títulos y datos, o elígela entera");
@@ -294,6 +294,10 @@ impl App {
     }
     /// The definition of a table with the rows under its source, and how many they are.
     fn pivot_growth(&mut self, h: usize, k: usize) -> Option<(Definition, u32)> {
+        // Also when it is the first thing done with the file.
+        if !self.can_edit() {
+            return None;
+        }
         let p = self.tabs.get_mut(self.current)?;
         let (View::Sheet(v), Some(e)) = (&p.view, &mut p.editor) else { return None };
         let mut d = e.read_pivot(&v.workbook, h, k).ok()?;

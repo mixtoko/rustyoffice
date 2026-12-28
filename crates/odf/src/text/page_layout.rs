@@ -84,12 +84,17 @@ impl First {
         a.layout = Some(Arc::new(self.layout.clone()));
         b.layout = Some(l.clone());
         for p in [&mut a, &mut b] {
-            let seen = stamp(d, p);
-            if let Some(l) = &mut p.layout {
-                Arc::make_mut(l).seen = seen;
-            }
+            seen_now(d, p);
         }
         Some((a, b))
+    }
+}
+
+/// Its layout goes back with the page as it is now.
+pub fn seen_now(d: &Doc, p: &mut Page) {
+    let seen = stamp(d, p);
+    if let Some(l) = &mut p.layout {
+        Arc::make_mut(l).seen = seen;
     }
 }
 
@@ -152,6 +157,11 @@ impl Layout {
         let (u, xml) = Some(l).filter(|l| l.len() <= MAX + 10)?.split_once(' ')?;
         let whole = format!("<style:page-layout xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" style:page-usage=\"{}\">{xml}</style:page-layout>", usage(Some(u)).unwrap_or("all"));
         Layout::read(&super::dom::read(whole.as_bytes()).ok()?)
+    }
+    /// The columns it says. Those of a section of the text are not here.
+    pub fn columns(&self) -> u32 {
+        let n = self.xml.split_once(" fo:column-count=\"").and_then(|(_, x)| x.split('"').next()?.parse().ok());
+        n.unwrap_or(1).clamp(1, 16)
     }
     /// Whether the page is still as it was.
     pub fn holds(&self, d: &Doc, p: &Page) -> bool {

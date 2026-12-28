@@ -898,8 +898,8 @@ impl DocReader<'_> {
             if let Some(data) = self.q.linked(&r.target).filter(|b| compatible(b)) {
                 return Drawing::Image { data, clip: [0.; 4], look: Default::default() };
             }
-            self.warn("imagen externa no descargada");
-            return Drawing::Stub(ooxml::word("Imagen externa").into());
+            self.warn(ooxml::outside::warning(&r.target));
+            return Drawing::Stub(ooxml::outside::label(&r.target).into());
         }
         if !self.images.contains_key(&r.target) {
             let b = self.q.shared(&r.target).ok().filter(|b| compatible(b));
@@ -926,7 +926,7 @@ impl DocReader<'_> {
         let f = n.child("blipFill");
         let blip = f.and_then(|f| f.child("blip"));
         let svg = blip.and_then(ooxml::parts::svg_blip);
-        let Some(id) = blip.and_then(|b| b.rel("embed").or(b.rel("link"))).or(svg) else {
+        let Some(id) = blip.and_then(ooxml::outside::named).or(svg) else {
             return Drawing::Stub(ooxml::word("Imagen").into());
         };
         let mut d = self.image(id);

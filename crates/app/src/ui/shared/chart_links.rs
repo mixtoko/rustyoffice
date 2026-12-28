@@ -278,13 +278,13 @@ impl Content for Links {
             Act::Button(BREAK) => {
                 let all = app.linked_charts().unwrap_or_default();
                 let of: Vec<_> = all.into_iter().filter(|c| c.1.target == self.list[k].target).map(|c| c.0).collect();
-                d.note = Some(match app.break_charts(&of) {
+                match app.break_charts(&of) {
                     Ok((n, left)) => {
                         let done = if n == 1 { crate::lang::tr("1 gráfico con sus datos dentro").to_string() } else { trf!("{} gráficos con sus datos dentro", n) };
-                        if left == 0 { done } else { format!("{done}. {}", trf!("Siguen vinculados: {}. Sus datos no caben de una vez", left)) }
+                        d.tell(if left == 0 { done } else { format!("{done}. {}", trf!("Siguen vinculados: {}. Sus datos no caben de una vez", left)) }, left == 0);
                     }
-                    Err(e) => e,
-                });
+                    Err(e) => d.note = Some(e),
+                }
                 self.reread(app.linked_charts().unwrap_or_default(), None);
             }
             _ => {}
@@ -320,7 +320,8 @@ impl Content for Links {
         };
         let Ok(r) = x.downcast::<ChartsRead>() else { return };
         self.working = false;
-        d.note = Some(app.put_chart_books(*r));
+        let (said, good) = app.put_chart_books(*r);
+        d.tell(said, good);
         self.reread(app.linked_charts().unwrap_or_default(), None);
     }
 }
@@ -415,7 +416,7 @@ impl App {
         charts.unwrap_or_default()
     }
     /// Puts what has been read, as one step, and says how it went. What could not be stays as it was.
-    fn put_chart_books(&mut self, ChartsRead(v, lost): ChartsRead) -> String {
+    fn put_chart_books(&mut self, ChartsRead(v, lost): ChartsRead) -> (String, bool) {
         let (mut good, mut failed, mut new) = (0, vec![], vec![]);
         failed.resize_with(lost, || crate::lang::tr(FULL).to_string());
         let now: HashMap<ChartPlace, Linked> = self.linked_charts().unwrap_or_default().into_iter().collect();
@@ -441,16 +442,16 @@ impl App {
             }
         }
         if !new.is_empty() && !self.set_charts(new) {
-            return self.tabs.get(self.current).and_then(|t| t.note.clone()).unwrap_or_else(|| crate::lang::tr("No se ha podido hacer").into());
+            return (self.tabs.get(self.current).and_then(|t| t.note.clone()).unwrap_or_else(|| crate::lang::tr("No se ha podido hacer").into()), false);
         }
         let done = match good {
             1 => crate::lang::tr("1 gráfico actualizado").to_string(),
             n => trf!("{} gráficos actualizados", n),
         };
-        let Some(e) = failed.first() else { return done };
+        let Some(e) = failed.first() else { return (done, true) };
         let e = if failed.len() == 1 { e.clone() } else { format!("{e} ({})", trf!("y {} más", failed.len() - 1)) };
         let e = format!("{e}. {}", crate::lang::tr("Se queda lo que hay."));
-        if good == 0 { e } else { format!("{done}. {e}") }
+        (if good == 0 { e } else { format!("{done}. {e}") }, false)
     }
     /// Leaves inside the document the data that those charts show. How many, and how many are left for another time.
     fn break_charts(&mut self, v: &[ChartPlace]) -> Result<(usize, usize), String> {

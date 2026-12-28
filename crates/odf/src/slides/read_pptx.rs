@@ -391,7 +391,11 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
         let r = self.z.read(n).and_then(|b| Node::read(&b).ok()).map(|mut node| {
             let rels = self.rels_path(n);
-            super::pictures::name_bullets(&mut node, &|id| rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
+            let z = std::cell::RefCell::new(&mut *self.z);
+            super::pictures::name_bullets(&mut node, &|id| {
+                let r = rels.get(id)?;
+                if r.external { z.borrow_mut().outside(crate::outside::of_ooxml(&r.target), "png") } else { Some(r.target.clone()) }
+            });
             Rc::new(Part { node, rels })
         });
         self.parts.insert(n.into(), r.clone());
@@ -425,7 +429,11 @@ impl<'z, 'b> Reader<'z, 'b> {
     }
 
     fn middle(&mut self, rels: &HashMap<String, Rel>, id: &str) -> Option<usize> {
-        let r = rels.get(id).filter(|r| !r.external)?;
+        let r = rels.get(id)?;
+        if r.external {
+            let ext = if r.kind == "image" { "png" } else { super::media::kind_of(&r.target, r.kind != "audio") };
+            return self.z.outside(crate::outside::of_ooxml(&r.target), ext).map(|n| self.p.middle(&n));
+        }
         if !self.z.exists(&r.target) {
             return None;
         }
@@ -436,6 +444,7 @@ impl<'z, 'b> Reader<'z, 'b> {
     /// transparent colour.
     fn blip(&mut self, rels: &HashMap<String, Rel>, blip: &Node, id: &str) -> Option<usize> {
         let r = rels.get(id).filter(|r| !r.external);
+        crate::outside::both(blip.rel("embed"), blip.rel("link"));
         match ooxml::picture::Look::of(blip).clear.and_then(|c| self.z.cleared(&r?.target, c)) {
             Some(n) => Some(self.p.middle(&n)),
             None => self.middle(rels, id),
@@ -459,7 +468,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 Fill::Gradient(gradient(f, &c.theme, ph)?)
             }
             "blipFill" => {
-                let mut m = f.child("blip").and_then(|b| self.blip(rels, b, b.rel("embed")?))?;
+                let mut m = f.child("blip").and_then(|b| self.blip(rels, b, ooxml::outside::named(b)?))?;
                 let clip = ooxml::picture::crop_of(f);
                 if clip != [0.; 4] {
                     let whole = self.p.media[m].origin.clone();
@@ -591,7 +600,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             self.p.new_shapes = d.and_then(|d| super::new_shapes::NewShapes::from_pptx(self.fill(&d, c, &Default::default(), None), d.child("ln").and_then(|l| self.line(l, c, None))));
         }
         let name = c.layout.as_ref().and_then(|d| d.node.child("cSld")?.attr("name")).filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| ooxml::numbered("Patrón", n));
-        let mut master_def = Master { name: format!("{name} {n}"), colors: c.format.as_ref().map(|_| c.theme.colors), own: ppt_kept::of(&ppt_kept::MASTER, c.master.as_ref().map(|m| &m.node)), ..Default::default() };
+        let mut master_def = Master { name: format!("{name} {n}"), colors: c.format.as_ref().map(|_| c.theme.colors), own: [&c.master, &c.layout].into_iter().find_map(|m| ppt_kept::of(&ppt_kept::MASTER, m.as_ref().map(|m| &m.node))), ..Default::default() };
         let layers: Vec<Rc<Part>> = [c.layout.clone(), c.master.clone()].into_iter().flatten().collect();
         master_def.background = layers.iter().find_map(|p| p.node.path(&["cSld", "bg"]).map(|_| p.clone())).and_then(|p| self.background(&p, c));
         let ve = |n: &Node| !matches!(n.attr("showMasterSp"), Some("0" | "false"));
@@ -903,7 +912,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let bf = s.child("blipFill")?;
                 let blip = bf.child("blip");
                 let svg = blip.and_then(ooxml::parts::svg_blip).filter(|i| part.rels.get(*i).and_then(|r| self.z.read(&r.target)).is_some_and(|b| render::svg::readable(&b)));
-                let Some(m) = blip.and_then(|b| self.blip(&part.rels, b, svg.or(b.rel("embed"))?)) else {
+                let Some(m) = blip.and_then(|b| self.blip(&part.rels, b, svg.or(ooxml::outside::named(b))?)) else {
                     self.p.warnings.insert("alguna imagen enlazada o dañada no se convierte".into());
                     return None;
                 };

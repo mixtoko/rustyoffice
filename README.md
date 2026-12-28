@@ -151,6 +151,7 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - A **menu bar** in the order of LibreOffice, several windows, and shortcuts you can change.
 - **Recovery copies**, autosave, templates, and find and replace with formats and regular expressions.
 - **Right-to-left text**, Fontwork, SVG, EPUB and RTF export, QR codes.
+- **AI agents**, if you want: a built-in MCP server lets the one you already use read and change the documents of the folders you choose. [How to connect it](docs/mcp.md).
 - **Screen readers**, keyboard access and high contrast themes.
 - **[Twelve interface languages](#languages)**: English, Spanish, French, German, Italian, Portuguese (Portugal and Brazil), Dutch, Polish, Catalan, Galician and Basque.
 

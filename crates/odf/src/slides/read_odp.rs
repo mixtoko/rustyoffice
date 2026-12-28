@@ -722,7 +722,7 @@ impl<'a, 'b> Odp<'a, 'b> {
 
     fn bullet_pictures(&mut self, e: &'a El, depth: usize, p: &mut Pres) {
         if e.is("text:list-level-style-image") {
-            if let Some((h, part)) = e.attr("xlink:href").and_then(|h| Some((h, internal_part(h, &self.zip.borrow().names)?))) {
+            if let Some((h, part)) = e.attr("xlink:href").and_then(|h| Some((h, self.picture(h)?))) {
                 self.bullets.insert(h, p.middle(&part));
             }
         } else if depth < 8 {
@@ -784,7 +784,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             }
             "bitmap" => {
                 let img = prop(c, kind, "draw:fill-image-name").and_then(|n| self.objects.get(&("draw:fill-image", n))).and_then(|i| i.attr("xlink:href"));
-                match img.and_then(|h| internal_part(h, &self.zip.borrow().names)) {
+                match img.and_then(|h| self.picture(h)) {
                     Some(h) => {
                         let own = self.zip.borrow_mut().natural_size(&h);
                         let tile = super::pictures::from_odf(&|k| prop(c, kind, k).map(String::from), own);
@@ -1076,11 +1076,17 @@ impl<'a, 'b> Odp<'a, 'b> {
             }
         }
     }
+    /// A picture, that may be outside of the file.
+    fn picture(&self, h: &str) -> Option<String> {
+        let inside = internal_part(h, &self.zip.borrow().names);
+        inside.or_else(|| self.zip.borrow_mut().outside(crate::outside::of_odf(h), "png"))
+    }
     /// The video or sound of a frame: LibreOffice puts a plugin in it, next to its picture.
     fn film(&self, e: &El, p: &mut Pres) -> Option<Box<super::media::Clip>> {
         let x = e.child("draw:plugin")?;
         let part = |h: &str| internal_part(h, &self.zip.borrow().names);
-        let Some(c) = x.attr("xlink:href").and_then(part) else {
+        let outside = |h: &str| self.zip.borrow_mut().outside(crate::outside::of_odf(h), super::media::kind_of(h, true));
+        let Some(c) = x.attr("xlink:href").and_then(|h| part(h).or_else(|| Some(h).filter(|h| crate::outside::is_out(h)).and_then(outside))) else {
             p.warnings.insert("los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija".into());
             return None;
         };
@@ -1233,9 +1239,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                     p.charts.push(c);
                     f.fill = None;
                     f.line = None;
-                } else if let Some(img) = image_of(e, &mut |h| self.zip.borrow_mut().read(h).is_some_and(|b| render::svg::readable(&b))).filter(|i| e.child("draw:plugin").is_none() || i.attr("xlink:href").is_some_and(|h| internal_part(h, &self.zip.borrow().names).is_some())) {
-                    let Some(h) = img.attr("xlink:href").and_then(|h| internal_part(h, &self.zip.borrow().names)) else {
-                        p.warnings.insert("las imágenes enlazadas fuera del archivo no se convierten".into());
+                } else if let Some(img) = image_of(e, &mut |h| self.zip.borrow_mut().read(h).is_some_and(|b| render::svg::readable(&b))).filter(|i| e.child("draw:plugin").is_none() || i.attr("xlink:href").is_some_and(|h| crate::outside::is_out(h) || internal_part(h, &self.zip.borrow().names).is_some())) {
+                    let Some(h) = img.attr("xlink:href").and_then(|h| self.picture(h)) else {
+                        p.warnings.insert(ooxml::outside::UNSEEN.trim_end_matches('.').into());
                         return None;
                     };
                     let size = (f.bbox.w as f32 / 12_700., f.bbox.h as f32 / 12_700.);
@@ -1250,7 +1256,10 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     match object {
                         Some(o) => p.set_object(&mut f, o),
-                        None if has_object => drop(p.warnings.insert("los objetos incrustados se convierten en imágenes".into())),
+                        None if has_object => {
+                            crate::outside::object(inside);
+                            p.warnings.insert("los objetos incrustados se convierten en imágenes".into());
+                        }
                         None => {}
                     }
                     f.clip = self.film(e, p);
@@ -1779,7 +1788,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                         *space = false;
                     }
                     "text:date" | "presentation:date-time" => {
-                        o.push(Run::Field(Field::Date(self.date_format(x).unwrap_or(super::dates::DATE)), x.text(), con(letter)));
+                        let own = x.attr("ro:date").and_then(|n| n.parse().ok()).filter(|n| (1..super::dates::TIME).contains(n));
+                        o.push(Run::Field(Field::Date(self.date_format(x).or(own).unwrap_or(super::dates::DATE)), x.text(), con(letter)));
                         *space = false;
                     }
                     "text:time" => {

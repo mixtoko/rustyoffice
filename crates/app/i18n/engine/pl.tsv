@@ -195,7 +195,6 @@ no es un documento de Word	to nie jest dokument programu Word
 contenido demasiado anidado, no visible	zbyt głęboko zagnieżdżona zawartość, niewidoczna
 contenido incrustado no visible	osadzona zawartość niewidoczna
 campo sin cerrar: puede faltar o sobrar texto	niezamknięte pole: może brakować tekstu lub być go za dużo
-imagen externa no descargada	nie pobrano obrazu zewnętrznego
 objeto incrustado no visible	osadzony obiekt niewidoczny
 forma antigua no visible	dawny kształt niewidoczny
 control de cambios mostrado como aceptado	zarejestrowane zmiany pokazano jako zaakceptowane
@@ -282,7 +281,6 @@ algunas animaciones se cambian por la más parecida	niektóre animacje są zast�
 hay demasiadas formas en una diapositiva	na slajdzie jest za dużo kształtów
 los objetos 3D no se convierten	obiekty 3D nie są przekształcane
 los controles no se convierten	formanty nie są przekształcane
-las imágenes enlazadas fuera del archivo no se convierten	obrazy połączone spoza pliku nie są przekształcane
 los objetos y vídeos sin imagen de muestra no se convierten	obiekty i wideo bez obrazu podglądu nie są przekształcane
 El archivo no es una presentación de PowerPoint.	Plik nie jest prezentacją programu PowerPoint.
 alguna diapositiva está dañada y sale vacía	jeden ze slajdów jest uszkodzony i pozostaje pusty
@@ -1440,3 +1438,15 @@ Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreO
 no hay nada dibujado	nic nie narysowano
 El ancho tiene que estar entre 1 y 1790 píxeles	Szerokość musi mieścić się między 1 a 1790 pikseli
 Ese campo no filtra la tabla dinámica	To pole nie filtruje tabeli przestawnej
+Los objetos enlazados a otro archivo se quedan en su imagen: al guardar se pierde a qué archivo apuntan.	Obiekty połączone z innym plikiem pozostają tylko jako obraz: przy zapisie ginie informacja, na który plik wskazują.
+OpenDocument no guarda la dirección de las imágenes que también están dentro del documento.	OpenDocument nie zachowuje adresu obrazów, które są też wewnątrz dokumentu.
+Las imágenes de fondo de párrafos, tablas y cuadros no se ven, y se pierden al guardar.	Obrazy tła akapitów, tabel i ramek nie są wyświetlane i giną przy zapisie.
+La imagen enlazada de un encabezado o pie de página se pierde al guardar.	Połączony obraz nagłówka lub stopki ginie przy zapisie.
+el campo de firma es de solo lectura	pole podpisu jest tylko do odczytu
+el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	pole podpisu wymaga certyfikowania dokumentu, czego RustyOffice nie potrafi
+el campo de firma exige otro motivo	pole podpisu wymaga innego powodu
+el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	pole podpisu wymaga znacznika czasu, którego RustyOffice nie potrafi dodać
+el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	pole podpisu wymaga rodzaju podpisu, którego RustyOffice nie potrafi złożyć
+el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	pole podpisu dopuszcza tylko niektóre certyfikaty i nie można zapewnić, że ten do nich należy
+el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	pole podpisu ma kilka ramek i RustyOffice nie potrafi go podpisać
+ese campo de firma ya no está o ya está firmado	tego pola podpisu już nie ma albo jest już podpisane

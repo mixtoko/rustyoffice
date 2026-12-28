@@ -96,6 +96,11 @@ fn is_device(name: &str) -> bool {
     let n = name.split('.').next().unwrap_or("").trim_end().to_uppercase();
     matches!(n.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$" | "CLOCK$") || ["COM", "LPT"].iter().any(|p| n.strip_prefix(p).is_some_and(|d| matches!(d.chars().next(), Some('0'..='9' | '¹' | '²' | '³')) && d.chars().count() == 1))
 }
+/// Names that on Windows are not what they seem: streams, devices, and those that lose their end.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn bad_on_windows(n: &str) -> bool {
+    n.contains([':', '*', '?', '"', '<', '>', '|', '\\']) || n.ends_with(['.', ' ']) || is_device(n)
+}
 /// Characters that are not seen or that change the order of the others.
 pub fn is_hidden_mark(c: char) -> bool {
     c.is_control() || matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}') || (0xfff9..=0xfffb).contains(&(c as u32))
