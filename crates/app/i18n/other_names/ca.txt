@@ -46,6 +46,12 @@ Signing(ExportSigned)	signatura digital; signa el document; certificat
 Size(-1)	redueix la lletra
 Size(1)	augmenta la lletra
 =calc
+Shared(Pencil(Hold(Pencil)))	signar; signatura a mà; tinta; forma lliure
+Shared(Pencil(Hold(Marker)))	ressaltador; retolador
+Dialog(Calc(More(FormulaBar)))	amagar la barra de fórmules; línia d’entrada
+Dialog(Calc(More(UsualWidth)))	amplada estàndard
+Dialog(Calc(More(Census)))	comptar cel·les; estadístiques del full
+Data(FilterPages)	mostrar pàgines de filtre d’informes; un full per valor
 Dialog(Calc(More(Handy(EmptyRows))))	elimina files buides
 Dialog(Calc(More(Handy(Trim))))	elimina espais
 Dialog(Calc(More(Quick(Merge { rows: true }))))	combina horitzontalment; uneix per files
@@ -132,6 +138,8 @@ Habit(PasteOnly(5))	enllaça les cel·les
 Dialog(Calc(More(Theme)))	temes
 ObjectsPane(Toggle)	subfinestra de selecció; navegador; amagar un objecte
 =writer
+Shared(Pencil(Hold(Pencil)))	signar; signatura a mà; tinta; forma lliure
+Shared(Pencil(Hold(Marker)))	ressaltador; retolador
 WriterLayout(More(Lines(Cut)))	uneix paràgrafs
 WriterLayout(More(Lines(One)))	ajunta línies
 WriterLayout(More(Lines(Blank)))	elimina paràgrafs buits
@@ -198,6 +206,8 @@ MailMerge(Find)	cerca un registre; troba un destinatari
 MailMerge(Shade)	ombreig dels camps
 Shared(Object(Picture))	enganxament especial; mapa de bits
 =impress
+Impress(Tone(Grey))	veure en grisos; tons de gris
+Impress(Tone(BlackWhite))	blanc i negre pur
 Shared(File(NotesToText(true)))	crea documents
 Shared(File(NotesToText(false)))	exporta notes
 Ribbon(Part(Slides(Show(0))))	visualització del moderador; dues pantalles; mode presentador
@@ -277,6 +287,8 @@ Impress(Extra(Obj(Deck(SummaryZoom))))	índex amb miniatures; resum amb seccions
 Impress(Extra(Obj(Deck(SectionZoom))))	secció amb miniatura
 Impress(Extra(Obj(Deck(Album))))	àlbum de fotografies
 =draw
+Impress(Tone(Grey))	veure en grisos; tons de gris
+Impress(Tone(BlackWhite))	blanc i negre pur
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	format del fons; estils de fons; color de fons; imatge de fons; canviar el fons
 Impress(Master(Colors))	variants; colors del tema; lletres del tema

@@ -23,8 +23,12 @@ pub struct FormField {
     pub name: String,
     pub kind: FieldKind,
     pub read_only: bool,
+    /// It takes a date written like this, as the scripts of the PDF forms say it.
+    pub date: Option<String>,
     /// Size of the letters.
     pub size: f32,
+    /// How wide it can be without touching what follows.
+    pub room: f32,
     /// Paragraph it is in, to tag it.
     pub paragraph: u32,
 }
@@ -75,6 +79,9 @@ fn label(f: &Source, [first, from, until]: [u32; 3], bbox: [f32; 4], pages: &[Pa
 /// How many fields without a name get one: looking around each takes a while, and in a form there are a few.
 const MAX_NAMED: usize = 2000;
 
+/// What a field leaves free at the edge of the page.
+const EDGE: f32 = 20.;
+
 /// Where each field is on the pages: the boxes of its text on the page it starts on.
 pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField> {
     // Texts of each paragraph: page and position.
@@ -121,6 +128,10 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
             });
         }
         let Some((page, mut bbox, size)) = found else { continue };
+        let date = match &f.kind {
+            FormKind::Date { picture, language } => script_picture(picture, language),
+            _ => None,
+        };
         let kind = match &f.kind {
             FormKind::Check(on) => FieldKind::Check(*on),
             FormKind::List { items, free } => FieldKind::Choice { chosen: items.iter().position(|x| x == text), items: items.clone(), free: *free },
@@ -135,6 +146,11 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
         if bbox[2] < min {
             bbox[2] = min;
         }
+        let right = bbox[0] + bbox[2];
+        let follows = |t: &&layout::PageText| t.y < bbox[1] + bbox[3] && t.y + t.h > bbox[1] && t.x + t.w > right + 0.5;
+        // Only the first ones: each one looks at the whole page.
+        let next = if v.len() < MAX_NAMED { pages[page].texts.iter().filter(follows).map(|t| t.x).min_by(f32::total_cmp) } else { Some(right) };
+        let room = (next.unwrap_or(pages[page].width - EDGE) - 1. - bbox[0]).max(bbox[2]);
         let base = if f.name.trim().is_empty() {
             let near = |k: Option<usize>| k.and_then(|k| sorted.get(k)).filter(|x| x.0.start.p == f.start.p);
             let from = near(at.checked_sub(1)).map_or(0, |x| if x.0.end.p == f.start.p { x.0.end.i } else { 0 });
@@ -148,7 +164,7 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
         let k = names.entry(base.clone()).or_insert(0);
         *k += 1;
         let name = if *k == 1 { base } else { format!("{base}_{k}") };
-        v.push(FormField { page, bbox, name, kind, read_only: f.locked, size: size.clamp(4., 24.), paragraph: f.start.p });
+        v.push(FormField { page, bbox, name, kind, read_only: f.locked, date, size: size.clamp(4., 24.), room, paragraph: f.start.p });
     }
     // A name made for a repeat may be someone's own name: those get one more number.
     let mut seen: HashMap<String, usize> = HashMap::new();
@@ -161,42 +177,149 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
     v
 }
 
-/// Text in the Windows code page of the standard fonts, as a hexadecimal string.
-fn win_ansi(s: &str) -> String {
+/// The character of a code of the Windows code page of the standard fonts.
+pub(crate) fn windows(code: u8) -> Option<char> {
+    const ODD: [u16; 32] = [
+        0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017D, 0, //
+        0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178,
+    ];
+    match code {
+        0x20..=0x7E | 0xA0..=0xFF => Some(code as char),
+        0x80..=0x9F => char::from_u32(ODD[code as usize - 0x80] as u32).filter(|c| *c != '\0'),
+        _ => None,
+    }
+}
+/// Text in that code page, as a hexadecimal string. `None`: it has something else.
+fn win_ansi(s: &str) -> Option<String> {
     let mut o = String::from("<");
-    for c in s.chars().take(500) {
-        let b = match c as u32 {
-            0x20..=0x7E | 0xA0..=0xFF => c as u32 as u8,
-            0x20AC => 0x80,
-            0x2013 => 0x96,
-            0x2014 => 0x97,
-            0x2018 => 0x91,
-            0x2019 => 0x92,
-            0x201C => 0x93,
-            0x201D => 0x94,
-            0x2022 => 0x95,
-            0x2026 => 0x85,
-            _ => b'?',
+    for c in s.chars() {
+        let b = match c {
+            ' '..='~' | '\u{A0}'..='\u{FF}' => c as u8,
+            c => (0x80..=0x9F).find(|b| windows(*b) == Some(c))?,
         };
         let _ = write!(o, "{b:02X}");
     }
-    o + ">"
+    Some(o + ">")
+}
+
+/// The picture of a date (`dd/MM/yyyy`) as the scripts of the PDF forms write it (`dd/mm/yyyy`): only
+/// those that everybody writes the same, with numbers or with the names of the months in English.
+fn script_picture(picture: &str, language: &str) -> Option<String> {
+    let english = language.get(..2).is_some_and(|l| l.eq_ignore_ascii_case("en"));
+    let (mut o, mut parts) = (String::new(), [0; 3]);
+    let mut rest = picture.trim();
+    while let Some(c) = rest.chars().next() {
+        let n = rest.chars().take_while(|x| *x == c).count();
+        match (c, n) {
+            ('d', 1 | 2) => parts[0] += 1,
+            ('M', 1 | 2) => parts[1] += 1,
+            ('M', 3 | 4) if english => parts[1] += 1,
+            ('y', 2 | 4) => parts[2] += 1,
+            (' ' | '/' | '-' | '.' | ',', _) => {}
+            _ => return None,
+        }
+        o.extend(std::iter::repeat_n(c.to_ascii_lowercase(), n));
+        rest = &rest[n * c.len_utf8()..];
+    }
+    (parts == [1; 3]).then_some(o)
+}
+
+impl FieldKind {
+    /// The text it shows, if it is one.
+    fn text(&self) -> Option<&str> {
+        match self {
+            FieldKind::Text(t) => Some(t),
+            FieldKind::Choice { items, chosen, .. } => Some(chosen.and_then(|i| items.get(i)).map_or("", |s| s)),
+            FieldKind::Check(_) => None,
+        }
+    }
+}
+
+/// Size of the letters of a field and where they stand, from its bottom.
+fn letters(f: &FormField) -> (f32, f32) {
+    let bh = f.bbox[3].max(1.);
+    let size = f.size.min(bh * 0.8).max(4.);
+    (size, ((bh - size) / 2. + size * 0.22).max(0.5))
+}
+
+impl crate::State<'_> {
+    /// The font the fields are typed in: one that every reader has, or in an archive one that is
+    /// in the file. `None` if there is none that can be.
+    pub(crate) fn typed_in(&mut self) -> Option<usize> {
+        if self.helv.is_none() {
+            self.helv = if self.note_drawing.is_none() {
+                Some(self.w.object("<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"))
+            } else {
+                let fonts = self.metafile_fonts.get_or_insert_with(Default::default);
+                ["Liberation Sans", "Carlito"].iter().find_map(|n| crate::fonts::to_type(&fonts.find(n, false, false), &mut self.w))
+            };
+        }
+        self.helv
+    }
+    /// The field with its text whole, which is not as wide in the font it is typed in as in that of the
+    /// page: wider if there is room, and if not with smaller letters.
+    pub(crate) fn fitted(&mut self, f: &FormField) -> FormField {
+        let mut f = f.clone();
+        let Some(t) = f.kind.text().filter(|t| !t.is_empty()) else { return f };
+        let t: String = t.chars().take(500).collect();
+        let fonts = self.metafile_fonts.get_or_insert_with(Default::default);
+        let face = fonts.find("Liberation Sans", false, false);
+        let ems = fonts.shape_text(&face, &t).width;
+        // What is left at each side.
+        let wanted = ems * letters(&f).0 + 4.5;
+        f.bbox[2] = f.bbox[2].max(wanted.min(f.room));
+        if f.bbox[2] < wanted && ems > 0. {
+            // Not so small that it cannot be read: a text that long is seen by moving along it.
+            f.size = ((f.bbox[2] - 4.5) / ems).clamp(f.size * 0.6, f.size).max(4.);
+        }
+        f
+    }
+    /// How the text of a field looks if it has letters that font does not: with the fonts that have
+    /// them, as the text of the pages.
+    pub(crate) fn other_letters(&mut self, f: &FormField) -> Option<(Vec<u8>, String)> {
+        let t: String = f.kind.text()?.chars().take(500).collect();
+        if win_ansi(&t).is_some() {
+            return None;
+        }
+        let fonts = self.metafile_fonts.get_or_insert_with(Default::default);
+        let face = fonts.find("Liberation Sans", false, false);
+        let shape = fonts.shape_text(&face, &t);
+        let (size, base) = letters(f);
+        let (mut s, mut used) = (crate::Content::default(), crate::Letters::default());
+        s.push_str("0 g ");
+        self.text(&mut s, &mut used, (2., base), size, &shape, 0.);
+        Some((s.0, used.all.iter().map(|(k, v)| format!("/{k} {v} 0 R")).collect()))
+    }
 }
 
 /// Writes the appearance and the field; returns the annotation's dictionary without `>>`,
 /// so that the caller can add what it needs.
-pub(crate) fn widget(w: &mut Writer, f: &FormField, height: f32, page: usize, helv: usize) -> String {
+/// `helv`: the font it is typed in; `other`: its text drawn with others, and which. `archive`: it runs nothing.
+pub(crate) fn widget(w: &mut Writer, f: &FormField, height: f32, page: usize, helv: usize, other: Option<(Vec<u8>, String)>, archive: bool) -> String {
     let (bw, bh) = (f.bbox[2].max(1.), f.bbox[3].max(1.));
     let frame = format!("1 g 0 0 {} {} re f .55 G .6 w .3 .3 {} {} re S", n(bw), n(bh), n(bw - 0.6), n(bh - 0.6));
-    let form = |w: &mut Writer, body: &str| w.stream(&format!("/Type/XObject/Subtype/Form/BBox[0 0 {} {}]/Resources<</Font<</Helv {helv} 0 R>>>>", n(bw), n(bh)), body.as_bytes());
+    let form = |w: &mut Writer, body: &[u8], fonts: &str| w.stream(&format!("/Type/XObject/Subtype/Form/BBox[0 0 {} {}]/Resources<</Font<</Helv {helv} 0 R{fonts}>>>>", n(bw), n(bh)), body);
     let text_look = |w: &mut Writer, t: &str| {
-        let size = f.size.min(bh * 0.8).max(4.);
-        let base = ((bh - size) / 2. + size * 0.22).max(0.5);
-        form(w, &format!("/Tx BMC q {frame} BT /Helv {} Tf 0 g 2 {} Td {} Tj ET Q EMC", n(size), n(base), win_ansi(t)))
+        let (size, base) = letters(f);
+        let t: String = t.chars().take(500).collect();
+        let (body, fonts) = match win_ansi(&t) {
+            Some(t) => (format!("BT /Helv {} Tf 0 g 2 {} Td {t} Tj ET", n(size), n(base)).into_bytes(), String::new()),
+            None => other.clone().unwrap_or_default(),
+        };
+        form(w, &[format!("/Tx BMC q {frame} ").as_bytes(), &body, b" Q EMC"].concat(), &fonts)
     };
     let mut flags = f.read_only as u32;
     let rect = crate::tags::rect(f.bbox, height);
-    let mut s = format!("<</Type/Annot/Subtype/Widget/F 4/P {page} 0 R/Rect{rect}/T {}/TU {}/MK<</BG[1]/BC[.55]>>", string(&f.name), string(&f.name));
+    let said = match &f.date {
+        Some(p) => format!("{} ({p})", f.name),
+        None => f.name.clone(),
+    };
+    let mut s = format!("<</Type/Annot/Subtype/Widget/F 4/P {page} 0 R/Rect{rect}/T {}/TU {}/MK<</BG[1]/BC[.55]>>", string(&f.name), string(&said));
+    if let Some(p) = f.date.as_deref().filter(|_| !archive) {
+        // What everybody understands, and only to write it well: nothing here runs it.
+        let run = |what: &str| format!("<</S/JavaScript/JS {}>>", string(&format!("AFDate_{what}Ex(\"{p}\");")));
+        let _ = write!(s, "/AA<</K{}/F{}>>", run("Keystroke"), run("Format"));
+    }
     match &f.kind {
         FieldKind::Text(t) => {
             let ap = text_look(w, t);
@@ -205,8 +328,8 @@ pub(crate) fn widget(w: &mut Writer, f: &FormField, height: f32, page: usize, he
         FieldKind::Check(on) => {
             let m = bw.min(bh);
             let check = format!("0 g {} w 1 J 1 j {} {} m {} {} l {} {} l S", n(m / 10.), n(m * 0.22), n(m * 0.52), n(m * 0.42), n(m * 0.28), n(m * 0.8), n(m * 0.76));
-            let yes = form(w, &format!("q {frame} {check} Q"));
-            let off = form(w, &format!("q {frame} Q"));
+            let yes = form(w, format!("q {frame} {check} Q").as_bytes(), "");
+            let off = form(w, format!("q {frame} Q").as_bytes(), "");
             let state = if *on { "Yes" } else { "Off" };
             let _ = write!(s, "/FT/Btn/V/{state}/AS/{state}/DA(/Helv 0 Tf 0 g)/AP<</N<</Yes {yes} 0 R/Off {off} 0 R>>>>");
         }
@@ -229,9 +352,4 @@ pub(crate) fn widget(w: &mut Writer, f: &FormField, height: f32, page: usize, he
         let _ = write!(s, "/Ff {flags}");
     }
     s
-}
-
-/// The font the fields are typed in.
-pub(crate) fn helvetica(w: &mut Writer) -> usize {
-    w.object("<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>")
 }

@@ -14,6 +14,7 @@ mod menus;
 mod objects;
 mod objects_pane;
 mod draw_over;
+mod pencil;
 mod picker;
 mod keys;
 mod letters;
@@ -135,6 +136,7 @@ mod calc_cells;
 mod cell_list;
 mod calc_more;
 mod calc_handy;
+mod calc_view;
 mod calc_quick;
 mod formula_refs;
 mod cameras;
@@ -721,6 +723,8 @@ enum Drag {
     Marquee { add: bool },
     /// Drawing a shape or a control over the cells.
     Draw,
+    /// Drawing by hand, or rubbing out what was drawn.
+    Pencil,
     /// Choosing in the text of a shape of a sheet.
     ShapeText,
     /// A range is being pointed at for a formula.
@@ -909,6 +913,7 @@ pub struct App {
     spell: spelling::Spelling,
     common: common::Common,
     writer_layout: writer_layout::WriterLayout,
+    pencil: pencil::Pencil,
     shared: shared::State,
     signing: signing::State,
     herr: tools::Tools,
@@ -1227,6 +1232,7 @@ impl App {
             spell,
             common: Default::default(),
             writer_layout: Default::default(),
+            pencil: Default::default(),
             shared: Default::default(),
             signing: Default::default(),
             herr: Default::default(),
@@ -1676,9 +1682,7 @@ impl App {
         let slides = matches!(self.view(), Some(View::Slides(_)));
         let full = self.is_full();
         let with_format = is_sheet || slides || matches!(self.view(), Some(View::Word(v)) if v.slides.is_none());
-        if is_sheet {
-            y += FORMULA_HEIGHT;
-        }
+        y += self.formula_height();
         if full {
             y = 0.;
         }
@@ -1768,7 +1772,7 @@ impl App {
         } else if with_format {
             self.format(&mut o, aw, t);
         }
-        if is_sheet && !full {
+        if self.formula_height() > 0. && !full {
             self.formula(&mut o, aw, t);
         }
         self.paint_notice(&mut o, aw, t);
@@ -1779,6 +1783,7 @@ impl App {
         }
         self.paint_aloud(&mut o, aw, t);
         // Under every dialog and menu.
+        self.paint_pencil(&mut o, t);
         self.paint_layout(&mut o, aw, ah, t);
         self.paint_merge(&mut o, aw, ah, t);
         if self.query.is_some() {
@@ -2910,6 +2915,10 @@ impl App {
             Drag::Object { grip, .. } => return self.objects_drag(grip, x, y),
             Drag::Marquee { .. } => return self.marquee_drag(x, y),
             Drag::Draw => return self.draw_over_drag(x, y),
+            Drag::Pencil => {
+                self.pencil_drag(self.mouse.0, y);
+                return (true, Cursor::Crosshair);
+            }
             Drag::ShapeText => {
                 self.shape_text_drag(x, y);
                 return (true, Cursor::Text);
@@ -2959,7 +2968,7 @@ impl App {
             Cursor::Arrow
         } else {
             match self.view() {
-                Some(View::Sheet(v)) if self.draws_over() && v.over_cells(x, y) => Cursor::Crosshair,
+                Some(View::Sheet(v)) if (self.draws_over() || self.draws_by_hand()) && v.over_cells(x, y) => Cursor::Crosshair,
                 Some(View::Sheet(v)) => {
                     if let Some(rows) = v.split_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
@@ -2982,7 +2991,7 @@ impl App {
                     }
                 }
                 Some(View::Word(v)) if v.is_reading() => if v.link_at(x, y).is_some() { Cursor::Hand } else if v.over_text(x, y) { Cursor::Text } else { Cursor::Arrow },
-                Some(View::Word(_)) if self.draws_shape() || self.links_box() => Cursor::Crosshair,
+                Some(View::Word(_)) if self.draws_shape() || self.links_box() || self.draws_by_hand() => Cursor::Crosshair,
                 Some(View::Word(v)) if v.on_blank(x, y) => Cursor::RowResize,
                 Some(View::Word(_)) if self.over_table_gap() => Cursor::Hand,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
@@ -3169,7 +3178,7 @@ impl App {
             return None;
         }
         self.press_sheet_pane(a, x, y);
-        if self.prompt.is_none() && self.draw_over_press(a, x, y) {
+        if self.prompt.is_none() && (self.draw_over_press(a, x, y) || self.pencil_press(a, x, y)) {
             return None;
         }
         if let Some(r) = self.shape_link_press(a, m, x, y, times) {
@@ -3369,6 +3378,7 @@ impl App {
             Drag::Object { grip, item, then, copies } => self.objects_release(grip, (item, then), copies, x, y),
             Drag::Marquee { add } => self.marquee_release(add, x, y),
             Drag::Draw => self.draw_over_release(x, y),
+            Drag::Pencil => self.pencil_release(),
             Drag::Fill(de) => {
                 let r = self.fill_target(de, x, y);
                 if let Some(v) = self.sheet_view() {
@@ -3727,7 +3737,7 @@ impl App {
         if self.data.opened() {
             return self.data_key(k, m, text);
         }
-        if self.draw_over_key(k) {
+        if self.draw_over_key(k) || self.pencil_key(k) {
             return None;
         }
         if self.chart_part_key(k, m) {

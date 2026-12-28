@@ -48,6 +48,7 @@ impl App {
         v.pick(vec![]);
         self.focus = None;
         self.calc.arrow = false;
+        self.drop_pencil();
         self.calc.drawing = Some(Drawing { tab, sheet, what, from: None });
         self.notify("Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.");
     }

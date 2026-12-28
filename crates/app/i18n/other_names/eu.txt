@@ -46,6 +46,12 @@ Signing(ExportSigned)	sinadura digitala; sinatu dokumentua; ziurtagiria
 Size(-1)	txikitu letra
 Size(1)	handitu letra
 =calc
+Shared(Pencil(Hold(Pencil)))	sinatu; eskuzko sinadura; tinta; forma librea
+Shared(Pencil(Hold(Marker)))	nabarmentzailea; errotuladorea
+Dialog(Calc(More(FormulaBar)))	ezkutatu formula-barra; sarrerako lerroa
+Dialog(Calc(More(UsualWidth)))	zabalera estandarra
+Dialog(Calc(More(Census)))	zenbatu gelaxkak; orriaren estatistikak
+Data(FilterPages)	erakutsi txosten-iragazkiaren orriak
 Dialog(Calc(More(Quick(Merge { rows: true }))))	batu horizontalki; batu errenkadaka
 Habit(PasteOnly(0))	itsatsi balioak; itsatsi formularik gabe
 Indent(1)	handitu koska; koska
@@ -129,6 +135,8 @@ Password(SaveAs)	jarri pasahitza
 Habit(PasteOnly(5))	estekatu gelaxkak
 ObjectsPane(Toggle)	hautapen-panela; nabigatzailea; ezkutatu objektua
 =writer
+Shared(Pencil(Hold(Pencil)))	sinatu; eskuzko sinadura; tinta; forma librea
+Shared(Pencil(Hold(Marker)))	nabarmentzailea; errotuladorea
 MenuColor(true)	nabarmendu; nabarmentzeko kolorea
 Writer(Paragraph)	koska; lehen lerroaren koska; tartea; lerroarteko aukerak
 LineSpacingMenu	lerroarte bikoitza; lerroen arteko tartea
@@ -188,6 +196,8 @@ MailMerge(Find)	bilatu erregistroa
 MailMerge(Shade)	eremuen itzaldura
 Shared(Object(Picture))	itsatsi berezia; bit-mapa
 =impress
+Impress(Tone(Grey))	ikusi grisetan
+Impress(Tone(BlackWhite))	zuri-beltz hutsa
 Ribbon(Part(Slides(Show(0))))	aurkezlearen ikuspegia; bi pantaila; aurkezle modua
 Print	esku-orriak; inprimatu oharrak; diapositibak orriko; inprimatu esku-orriak
 Shared(ToDiagram)	bihurtu smartart
@@ -264,6 +274,8 @@ Impress(Extra(Obj(Deck(Zoom))))	zooma; diapositibaren miniatura
 Impress(Extra(Obj(Deck(SummaryZoom))))	miniaturen aurkibidea
 Impress(Extra(Obj(Deck(SectionZoom))))	atalaren miniatura
 =draw
+Impress(Tone(Grey))	ikusi grisetan
+Impress(Tone(BlackWhite))	zuri-beltz hutsa
 Shared(ToDiagram)	bihurtu smartart
 Impress(Master(BackgroundMenu))	atzeko planoaren formatua; atzeko planoaren kolorea; atzeko planoko irudia; aldatu atzeko planoa
 Impress(Master(Colors))	aldaerak; gaiaren koloreak; gaiaren letra-tipoak

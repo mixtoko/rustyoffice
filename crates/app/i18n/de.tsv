@@ -3884,10 +3884,12 @@ ya existe {}	{} existiert bereits
 Marcar	Markieren
 No se puede rellenar: {}	Kann nicht ausgefüllt werden: {}
 Quien firmó el PDF no permite cambiarlo	Wer das PDF signiert hat, erlaubt keine Änderungen
+Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}	Schriften, die nicht im Buch sind, weil sie es nicht erlauben oder zu groß sind: {}
 Rellenar «{}»	„{}“ ausfüllen
 Los permisos del PDF no dejan rellenar el formulario	Die Berechtigungen des PDF lassen das Ausfüllen des Formulars nicht zu
 el archivo ha cambiado mientras se rellenaba	die Datei hat sich beim Ausfüllen geändert
 «{}» admite {} caracteres como mucho	„{}“ erlaubt höchstens {} Zeichen
+«{}» es una fecha: escríbela como {}	„{}“ ist ein Datum: schreiben Sie es wie {}
 * Hay que rellenarlo	* Pflichtfeld
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Dieses Formular berechnet oder prüft einige Felder mit Skripten, die RustyOffice nicht ausführt: Prüfen Sie diese Werte selbst.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Es hat Felder, die hier nicht ausgefüllt werden können: Sie bleiben, wie sie sind.
@@ -6497,6 +6499,31 @@ Resaltar los campos de combinación	Seriendruckfelder hervorheben
 Pegar como imagen	Als Bild einfügen
 Elige solo un objeto	Wählen Sie nur ein Objekt aus
 Lo que va en la línea del texto no se puede ocultar: cambia antes su ajuste	Was in der Textzeile steht, kann nicht ausgeblendet werden: Ändern Sie zuerst den Umbruch
+Celdas con datos	Zellen mit Daten
+Enlaces	Links
+Esta hoja	Dieses Blatt
+Estadísticas del libro	Arbeitsmappenstatistik
+Estadísticas del libro…	Arbeitsmappenstatistik…
+La tabla dinámica no tiene ningún campo en Filtros	Die Pivot-Tabelle hat kein Feld unter Filter
+Otros objetos	Andere Objekte
+Páginas de filtro de informe	Berichtsfilterseiten
+Páginas de filtro de informe…	Berichtsfilterseiten…
+Páginas de filtro	Filterseiten
+Se hace una hoja con la tabla para cada valor de este filtro.	Für jeden Wert dieses Filters wird ein Blatt mit der Tabelle erstellt.
+Se han hecho {} hojas	Erstellte Blätter: {}
+Se han hecho {} hojas: faltan {} valores, que ya no caben	Erstellte Blätter: {}. Nicht mehr aufgenommene Werte: {}
+Tablas dinámicas	Pivot-Tabellen
+Ancho predeterminado	Standardbreite
+Ancho predeterminado…	Standardbreite…
+El de las columnas que no tienen uno propio.	Die der Spalten ohne eigene Breite.
+Color o escala de grises	Farbe oder Graustufen
+En blanco y negro	Schwarzweiß
+En color	In Farbe
+En escala de grises	In Graustufen
+Goma de borrar	Radierer
+Grosor del lápiz	Stiftbreite
+Arrastra sobre las líneas dibujadas a mano para borrarlas. Esc lo deja	Über die von Hand gezeichneten Linien ziehen, um sie zu löschen. Esc beendet
+Rotulador	Textmarker
 el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	die Datei ist beschädigt: hier ist, was gelesen werden konnte. Das Original wird nicht geändert: Speichern Sie sie unter einem anderen Namen
 un PDF	eine PDF-Datei
 un archivo de texto	eine Textdatei

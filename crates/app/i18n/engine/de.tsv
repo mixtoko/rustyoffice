@@ -1457,3 +1457,6 @@ los permisos del PDF no dejan firmarlo	die Berechtigungen der PDF erlauben das S
 Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Die Verknüpfungen der Diagramme mit ihrer Arbeitsmappe werden gespeichert, aber andere Programme sehen sie nicht: nur das Diagramm mit den Daten, die es hat.
 Selecciona las líneas que quieres unir	Wählen Sie die Zeilen aus, die zusammengefügt werden sollen
 Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Ausgeblendete Bilder und Textfelder werden so in ODT gespeichert, aber LibreOffice zeigt sie an.
+no hay nada dibujado	es ist nichts gezeichnet
+El ancho tiene que estar entre 1 y 1790 píxeles	Die Breite muss zwischen 1 und 1790 Pixeln liegen
+Ese campo no filtra la tabla dinámica	Dieses Feld filtert die Pivot-Tabelle nicht

@@ -15,6 +15,7 @@ Calc >Herramientas/Idioma
 Calc >Hoja/Columnas
 Calc >Hoja/Filas
 Calc >Hoja/Rellenar celdas
+Calc >Insertar/Dibujar a mano
 Calc >Insertar/Nombres
 Calc >Insertar/Objeto
 Calc >Ver/Interfaz
@@ -45,6 +46,7 @@ Calc Data(DGroups(true))
 Calc Data(DOrder)
 Calc Data(Detail(false))
 Calc Data(Detail(true))
+Calc Data(FilterPages)
 Calc Data(FromFile)
 Calc Data(FromWeb)
 Calc Data(GoalSeek)
@@ -132,11 +134,13 @@ Calc Dialog(Calc(More(Case(Sentence))))
 Calc Dialog(Calc(More(Case(Title))))
 Calc Dialog(Calc(More(Case(Toggle))))
 Calc Dialog(Calc(More(Case(Upper))))
+Calc Dialog(Calc(More(Census)))
 Calc Dialog(Calc(More(Checkboxes(false))))
 Calc Dialog(Calc(More(Checkboxes(true))))
 Calc Dialog(Calc(More(Clear)))
 Calc Dialog(Calc(More(Colors)))
 Calc Dialog(Calc(More(FlashFill)))
+Calc Dialog(Calc(More(FormulaBar)))
 Calc Dialog(Calc(More(FromFile)))
 Calc Dialog(Calc(More(Handy(Cross))))
 Calc Dialog(Calc(More(Handy(EmptyRows))))
@@ -176,6 +180,7 @@ Calc Dialog(Calc(More(Special)))
 Calc Dialog(Calc(More(Theme)))
 Calc Dialog(Calc(More(Titles)))
 Calc Dialog(Calc(More(ToValues)))
+Calc Dialog(Calc(More(UsualWidth)))
 Calc Dialog(Calc(Split))
 Calc Dialog(Calc(ToggleAutoInput))
 Calc Dialog(DoSheet(Area(false)))
@@ -339,6 +344,11 @@ Calc Shared(Object(New(Sheet)))
 Calc Shared(Object(New(Slides)))
 Calc Shared(Object(New(Text)))
 Calc Shared(Palette)
+Calc Shared(Pencil(Colors))
+Calc Shared(Pencil(Hold(Eraser)))
+Calc Shared(Pencil(Hold(Marker)))
+Calc Shared(Pencil(Hold(Pencil)))
+Calc Shared(Pencil(Widths))
 Calc Shared(Qr)
 Calc Shared(Recolor)
 Calc Shared(Repeat)
@@ -390,6 +400,7 @@ Draw >Insertar/Dibujar a mano
 Draw >Insertar/Forma
 Draw >Insertar/Líneas
 Draw >Insertar/Objeto
+Draw >Ver/Color o escala de grises
 Draw >Ver/Interfaz
 Draw All
 Draw Bold
@@ -532,6 +543,9 @@ Draw Impress(Table(4))
 Draw Impress(Table(5))
 Draw Impress(ToFront(false))
 Draw Impress(ToFront(true))
+Draw Impress(Tone(BlackWhite))
+Draw Impress(Tone(Color))
+Draw Impress(Tone(Grey))
 Draw Impress(Ungroup)
 Draw Italic
 Draw Keys(Change)
@@ -680,6 +694,7 @@ Impress >Insertar/Forma
 Impress >Insertar/Objeto
 Impress >Insertar/Zoom
 Impress >Presentación/Grabar
+Impress >Ver/Color o escala de grises
 Impress >Ver/Interfaz
 Impress All
 Impress Bold
@@ -854,6 +869,9 @@ Impress Impress(Table(4))
 Impress Impress(Table(5))
 Impress Impress(ToFront(false))
 Impress Impress(ToFront(true))
+Impress Impress(Tone(BlackWhite))
+Impress Impress(Tone(Color))
+Impress Impress(Tone(Grey))
 Impress Impress(TransitionAll)
 Impress Impress(TransitionMenu)
 Impress Impress(Ungroup)
@@ -1011,6 +1029,7 @@ Writer >Formato/Listas
 Writer >Formato/Texto
 Writer >Herramientas/Arreglar las líneas
 Writer >Herramientas/Idioma
+Writer >Insertar/Dibujar a mano
 Writer >Insertar/Objeto
 Writer >Insertar/Salto de sección
 Writer >Tabla/Eliminar
@@ -1167,6 +1186,11 @@ Writer Shared(Object(Paste))
 Writer Shared(Object(Picture))
 Writer Shared(Palette)
 Writer Shared(PasteSpecial(Ask))
+Writer Shared(Pencil(Colors))
+Writer Shared(Pencil(Hold(Eraser)))
+Writer Shared(Pencil(Hold(Marker)))
+Writer Shared(Pencil(Hold(Pencil)))
+Writer Shared(Pencil(Widths))
 Writer Shared(Qr)
 Writer Shared(Reading(Toggle))
 Writer Shared(Recolor)

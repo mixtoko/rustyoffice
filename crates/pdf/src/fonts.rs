@@ -134,7 +134,7 @@ impl Font {
     fn truetype(&mut self, w: &mut Writer) {
         let f = self.face.font();
         let used: Vec<u16> = self.used.keys().copied().collect();
-        let data = crop(&f, &used);
+        let data = crop(&f, &used, None);
         let file = w.stream(&format!("/Length1 {}", data.len()), &data);
         let m = f.metrics(&[]);
         let k = 1000. / m.units_per_em.max(1) as f32;
@@ -203,6 +203,60 @@ impl Font {
             ),
         );
     }
+}
+
+/// A font to type with, whole for the letters of the Windows code page: one byte each. `None` if it
+/// lacks some, or it may not go in a document that is changed.
+pub fn to_type(face: &Face, w: &mut Writer) -> Option<usize> {
+    let f = face.font();
+    let whole = [b"glyf", b"loca", b"head", b"hhea", b"hmtx", b"maxp"].iter().all(|t| table(&f, t).is_some()) && table(&f, b"fvar").is_none();
+    // Installable, or editable once it is in the document.
+    let allowed = table(&f, b"OS/2").is_none_or(|t| matches!(u16_at(t, 8) & 15, 0 | 8));
+    if !whole || !allowed {
+        return None;
+    }
+    let map = f.charmap();
+    let (mut chars, mut widths) = (BTreeMap::new(), String::new());
+    let (m, glyphs) = (f.metrics(&[]), f.glyph_metrics(&[]));
+    let k = 1000. / m.units_per_em.max(1) as f32;
+    for code in 0x20..=0xFFu8 {
+        let c = crate::forms::windows(code);
+        let g = c.map_or(0, |c| map.map(c));
+        // A space that does not break the line and a hyphen that is not seen may be missing.
+        if g == 0 && c.is_some_and(|c| !matches!(c, '\u{A0}' | '\u{AD}')) {
+            return None;
+        }
+        if let Some(c) = c.filter(|_| g != 0) {
+            chars.insert(c as u16, g);
+        }
+        let _ = write!(widths, "{} ", n(if g == 0 { 0. } else { glyphs.advance_width(g) * k }));
+    }
+    let used: Vec<u16> = chars.values().copied().collect();
+    let data = crop(&f, &used, Some(charmap(&chars)));
+    let file = w.stream(&format!("/Length1 {}", data.len()), &data);
+    let family: String = face.family.chars().filter(char::is_ascii_alphanumeric).collect();
+    let name = format!("ROFORM+{family}");
+    let desc = w.object(&format!(
+        "<</Type/FontDescriptor/FontName/{name}/Flags 32/FontBBox[-500 {} 1500 {}]/ItalicAngle 0/Ascent {}/Descent {}/CapHeight {}/StemV 80/FontFile2 {file} 0 R>>",
+        n(-m.descent * k), n(m.ascent * k), n(m.ascent * k), n(-m.descent * k), n(m.cap_height * k)
+    ));
+    Some(w.object(&format!("<</Type/Font/Subtype/TrueType/BaseFont/{name}/Encoding/WinAnsiEncoding/FirstChar 32/LastChar 255/Widths[{}]/FontDescriptor {desc} 0 R>>", widths.trim_end())))
+}
+
+/// A `cmap` with these characters (Windows, Unicode): each one is a segment.
+fn charmap(chars: &BTreeMap<u16, u16>) -> Vec<u8> {
+    let all: Vec<(u16, u16)> = chars.iter().map(|(c, g)| (*c, g.wrapping_sub(*c))).chain([(0xFFFF, 1)]).collect();
+    let count = all.len() as u16;
+    let log = count.ilog2() as u16;
+    let search = 2 << log;
+    // How many tables, its platform, encoding and offset (four bytes); its format, length and language.
+    let mut o = vec![0, 1, 3, 1, 0, 12, 4, 16 + 8 * count, 0, 2 * count, search, log, 2 * count - search];
+    o.extend(all.iter().map(|s| s.0));
+    o.push(0);
+    o.extend(all.iter().map(|s| s.0));
+    o.extend(all.iter().map(|s| s.1));
+    o.extend(all.iter().map(|_| 0));
+    o.into_iter().flat_map(u16::to_be_bytes).collect()
 }
 
 fn path(s: &mut String, v: impl Iterator<Item = Command>) {
@@ -276,7 +330,8 @@ fn u32_at(b: &[u8], i: usize) -> u32 {
     b.get(i..i + 4).map_or(0, |b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
 }
 /// The font with the same glyph numbers and without the outlines of those not used.
-fn crop(f: &FontRef, used: &[u16]) -> Vec<u8> {
+/// `chars`: its table of characters.
+fn crop(f: &FontRef, used: &[u16], chars: Option<Vec<u8>>) -> Vec<u8> {
     let t = |n: &[u8; 4]| table(f, n).unwrap_or(&[]);
     let (glyf, loca, mut head) = (t(b"glyf"), t(b"loca"), t(b"head").to_vec());
     let len = u16_at(&head, 50) == 1;
@@ -325,6 +380,7 @@ fn crop(f: &FontRef, used: &[u16]) -> Vec<u8> {
         head[50..52].copy_from_slice(&1u16.to_be_bytes());
     }
     let mut v: Vec<(&[u8; 4], Vec<u8>)> = vec![(b"cvt ", t(b"cvt ").to_vec()), (b"fpgm", t(b"fpgm").to_vec()), (b"glyf", g2), (b"head", head), (b"hhea", t(b"hhea").to_vec()), (b"hmtx", t(b"hmtx").to_vec()), (b"loca", l2), (b"maxp", t(b"maxp").to_vec()), (b"prep", t(b"prep").to_vec())];
+    v.insert(0, (b"cmap", chars.unwrap_or_default()));
     v.retain(|x| !x.1.is_empty());
     let sum = |b: &[u8]| b.chunks(4).fold(0u32, |s, c| {
         let mut x = [0; 4];
@@ -395,7 +451,7 @@ mod tests {
         let (space, square) = (f.charmap().map(' '), f.charmap().map('A'));
         assert_eq!((space, square), (1, 2));
         for (used, empty) in [(vec![], true), (vec![space], true), (vec![space, square], false)] {
-            let small = crop(&f, &used);
+            let small = crop(&f, &used, None);
             let r = FontRef::from_index(&small, 0).unwrap();
             let glyf = table(&r, b"glyf").expect("the table is there");
             assert_eq!((glyf.iter().all(|b| *b == 0), glyf.len() % 4), (empty, 0), "{used:?}");

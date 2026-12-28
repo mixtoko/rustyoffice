@@ -428,7 +428,7 @@ impl App {
     fn access_base(&mut self, b: &mut Builder, notes: &Notes, l: &Layer, ah: f32) -> (Vec<NodeId>, Option<NodeId>) {
         let top = TAB_HEIGHT + BAR_HEIGHT;
         let format_end = top + self.format_height();
-        let formula_end = if matches!(self.view(), Some(View::Sheet(_))) { format_end + FORMULA_HEIGHT } else { format_end };
+        let formula_end = format_end + self.formula_height();
         let footer = if self.tabs.is_empty() { ah + 1. } else { ah - FOOTER_HEIGHT };
         // Which group each area and text goes to, by where it is.
         let group = |r: Rect| {

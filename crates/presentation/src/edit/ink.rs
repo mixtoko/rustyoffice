@@ -1,15 +1,8 @@
 //! What is drawn over the slides during the show, kept as freehand lines.
 use super::*;
 
-/// A line of the pen, in slide points. The highlighter is see-through.
-#[derive(Clone, Debug, PartialEq)]
-pub struct InkStroke {
-    pub points: Vec<(f32, f32)>,
-    pub color: u32,
-    pub width: f32,
-    /// From 0 to 1.
-    pub opacity: f32,
-}
+/// A line of the pen, in slide points.
+pub use ooxml::ink::Stroke as InkStroke;
 
 impl Editor {
     /// Adds the strokes of each slide as shapes, all in one step to undo.
@@ -33,8 +26,7 @@ impl Editor {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
-            let alpha = if s.opacity < 1. { format!("<{pa}:alpha val=\"{}\"/>", (s.opacity.clamp(0., 1.) * 100_000.).round() as i64) } else { String::new() };
-            let ln = x.0.from_text(&format!("<{pa}:ln w=\"{}\" cap=\"rnd\"><{pa}:solidFill><{pa}:srgbClr val=\"{:06X}\">{alpha}</{pa}:srgbClr></{pa}:solidFill><{pa}:round/></{pa}:ln>", emu(s.width.clamp(0.1, 200.)), s.color & 0xFFFFFF));
+            let ln = x.0.from_text(&s.line(&pa));
             let f = Self::shape_mut(&mut x.0, id)?;
             let sp = f.child_mut("spPr").ok_or("la forma está dañada")?;
             sp.remove("ln");

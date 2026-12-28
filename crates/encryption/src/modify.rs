@@ -30,7 +30,7 @@ pub enum Verifier {
     Pbkdf2 { salt: Vec<u8>, hash: Vec<u8>, iterations: u32 },
     /// Excel's 16-bit hash.
     Short(u16),
-    /// The password itself, as .doc keeps it.
+    /// The password itself, as .doc and .ppt keep it.
     Plain(Password),
     /// Something that cannot be checked here: no password opens it.
     Unknown,

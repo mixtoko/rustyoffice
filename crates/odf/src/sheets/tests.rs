@@ -1184,6 +1184,22 @@ fn the_usual_width_is_not_by_hand() {
     }
 }
 
+/// The one that is given to all the columns without one of their own.
+#[test]
+fn another_usual_width_round_trip() {
+    let x = to_xlsx(&ods(AUTO, BODY, "", "")).unwrap();
+    let mut l = workbook(&x.bytes);
+    let mut e = spreadsheet::edit::Editor::new(x.bytes, false).unwrap();
+    e.widths_of(&mut l, 0, &[(5, 6, 90.)]).unwrap();
+    e.usual_width(&mut l, 0, 130.).unwrap();
+    let saved = e.bytes(&l).unwrap();
+    let back = workbook(&to_xlsx(&from_xlsx(&saved).unwrap().bytes).unwrap().bytes);
+    for l in [&workbook(&saved), &back] {
+        assert!([(5, 90.), (12, 130.), (400, 130.)].iter().all(|(c, w)| (l.sheets[0].width.size(*c) - w).abs() < 1.5), "{:?}", [5, 12, 400].map(|c| l.sheets[0].width.size(c)));
+        assert!(!l.sheets[0].holds_width(12) && (l.sheets[0].width.default - 130.).abs() < 1.5);
+    }
+}
+
 /// LibreOffice says the width of all the columns: that of the last ones is the usual one, whatever it is.
 #[test]
 fn the_width_of_the_last_columns_is_the_usual_one() {

@@ -1,16 +1,17 @@
 //! «Password to modify» and «read-only recommended» of legacy files: the `FILESHARING` record
 //! of .xls ([MS-XLS] 2.4.118) and, in .doc, two bits of the FIB and the string of `SttbfAssoc`
-//! ([MS-DOC] 2.5.2 and 2.9.274), which holds the password as it was typed. A .ppt has none.
+//! ([MS-DOC] 2.5.2 and 2.9.274), which holds the password as it was typed. A .ppt keeps it like
+//! that too, and has no «read-only recommended».
 use crate::cfb::Cfb;
 use crate::reading::u16_;
-use crate::{doc, xls};
+use crate::{doc, ppt, xls};
 
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Modify {
     pub recommended: bool,
     /// Excel's 16-bit hash of the password.
     pub hash: Option<u16>,
-    /// The password itself, as Word keeps it.
+    /// The password itself, as Word and PowerPoint keep it.
     pub text: Option<String>,
 }
 
@@ -20,9 +21,9 @@ const EOF: u16 = 0x000A;
 const ASSOC: usize = 32;
 const PASSWORD: usize = 17;
 
-/// What a file without encryption says; nothing if it is not a .doc or .xls.
+/// What a file without encryption says; nothing if it is not a legacy file.
 pub fn read(b: &[u8]) -> Modify {
-    Cfb::open(b).ok().and_then(|c| workbook(&c).or_else(|| document(&c))).unwrap_or_default()
+    Cfb::open(b).ok().and_then(|c| workbook(&c).or_else(|| document(&c)).or_else(|| ppt::modify_password(&c).map(|s| Modify { text: Some(s), ..Modify::default() }))).unwrap_or_default()
 }
 
 fn workbook(c: &Cfb) -> Option<Modify> {

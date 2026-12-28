@@ -64,6 +64,9 @@ impl SlidesView {
         l.push_clip(lz[0] * e, lz[1] * e, lz[2] * e, lz[3] * e);
         self.paint_notes_page(l, e, t);
         self.paint_slide(l, painter, e);
+        if self.extra.tone != tone::Tone::Color {
+            l.grey(lz[0] * e, lz[1] * e, lz[2] * e, lz[3] * e);
+        }
         let mut o = vec![];
         self.layer(&mut o, t);
         self.badges(&mut o, f, t);
@@ -186,7 +189,7 @@ impl SlidesView {
             // What is being moved, in its place in the stack and offset.
             for s in prompts::stretches(cmds, a, &moved, &prompts.still, &prompts.moving) {
                 let d = if s.moves { d } else { (0., 0.) };
-                s.with(|c| painter.paint(l, c, ke, x0 + d.0 * ke, y0 + d.1 * ke));
+                s.with(|c| self.paint_toned(l, painter, c, (ke, x0 + d.0 * ke, y0 + d.1 * ke)));
             }
         }
         l.pop_clip();
@@ -207,7 +210,7 @@ impl SlidesView {
                 x < 0. || y < 0. || x > sw || y > sh
             });
             if let Some(cmds) = page.commands.get(fv.commands.0..fv.commands.1).filter(|_| out) {
-                painter.paint(l, cmds, ke, x0 + d.0 * ke, y0 + d.1 * ke);
+                self.paint_toned(l, painter, cmds, (ke, x0 + d.0 * ke, y0 + d.1 * ke));
             }
         }
     }

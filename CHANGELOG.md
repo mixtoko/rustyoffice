@@ -5,6 +5,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyWriter and RustyCalc: writing by hand over the page or the sheet** with a pencil, a highlighter and an eraser (Insert > Draw by Hand), with their colors and widths: to sign or to point at something. Each line is a shape that LibreOffice, Word and Excel show, and it is saved in DOCX, ODT, XLSX and ODS.
+- RustyImpress and RustyDraw: the slides are seen in greys or in black and white (View > Color or Grayscale), to know how they will be printed. The document does not change.
+- **RustyCalc: Report Filter Pages** (Data > Pivot Table), a sheet with the table for each value of one of its filters, up to 100.
+- RustyCalc: the default width of the columns (Format > Columns), the formula bar can be hidden (View), and what the workbook has: cells, formulas, tables, charts and more (Tools > Workbook Statistics).
+- **The password to modify of an old `.ppt` is asked for**, as that of a `.doc` or an `.xls`: until it is typed, the presentation can only be read. The ones PowerPoint encrypted only for having that password open without asking for another.
+- **PDF forms have dates, and can be PDF/A**: a date field of RustyWriter keeps its format in the PDF, the viewers that know it check what is typed, and RustyDraw does too when it fills in the form. Forms are no longer left out of PDF/A files: their fonts go inside.
+- **EPUB books carry their fonts, and equations are mathematics**: the fonts the document is seen with go inside, if their owner lets them and they are not too large (it says which ones are left out), and equations are MathML, which the reader draws and reads aloud, instead of plain text.
 - **A file that does not open says what happens and what to do**, instead of "damaged or not valid": empty, cut, damaged, too large, without permission, moved, a folder, or of a program that RustyOffice does not read (Pages, Numbers, Keynote, OneNote, Publisher, Access, WordPerfect, Visio…), with how to get it in a format that opens. Below, buttons to open another one, its folder, or see it with LibreOffice, also with the keyboard and for screen readers.
 - **Recover What Can Be Read**, for a DOCX, XLSX, PPTX or OpenDocument damaged in the middle. It is offered only if there is something, and the original is never written over.
 - **A file whose name says one kind and has another inside opens as what it is**, and says so: a workbook, a PDF, a web page or a picture called `.docx`. Saving asks for another name.
@@ -50,6 +57,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- **RustyImpress: the footer, the date and the number asked for in Header and Footer are no longer lost when there is only the title slide** and it is not to show them, as in a template of your own. The slides that come later have them, and a PPTX or a POTX keeps them as PowerPoint does.
+- An OpenDocument file with a password that asks for an absurd amount of work is refused at once. One of 2 KB took more than ten seconds.
+- RustyCalc: a formula of a file with an error and a function that RustyOffice does not know keeps the result that it had, and so does what reads it. The formula itself was shown.
+- RustyWriter: a picture in the line that does not fit beside a floating object goes under it, as in LibreOffice. It ran over the object or out of the page.
 - **RustyWriter: an ODT whose text is damaged no longer opens as a blank document**, which saving left without its text.
 - RustyCalc: a CSV in UTF-16 that does not say so, as some programs write them, is read right. It had a blank between every two letters.
 - RustyCalc: a formula written before the sheet that it names gets its result when that sheet is added. It stayed as #REF! until the file was opened again.

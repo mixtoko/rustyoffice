@@ -1437,3 +1437,6 @@ los permisos del PDF no dejan firmarlo	PDFaren baimenek ez dute sinatzen uzten
 Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Diagramek beren liburuarekin dituzten estekak gordetzen dira, baina beste programek ez dituzte ikusten: diagrama bakarrik, dituen datuekin.
 Selecciona las líneas que quieres unir	Hautatu elkartu nahi dituzun lerroak
 Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Ezkutuko irudiak eta testu-koadroak hala gordetzen dira ODTn, baina LibreOfficek erakutsi egiten ditu.
+no hay nada dibujado	ez dago ezer marraztuta
+El ancho tiene que estar entre 1 y 1790 píxeles	Zabalerak 1 eta 1790 pixel artekoa izan behar du
+Ese campo no filtra la tabla dinámica	Eremu horrek ez du taula dinamikoa iragazten

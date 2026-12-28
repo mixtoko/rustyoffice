@@ -17,6 +17,9 @@ pub mod writer;
 /// What Excel encrypts with when a workbook has its structure protected and no password to
 /// open: Excel and LibreOffice open such files without asking.
 pub const DEFAULT_PASSWORD: &str = "VelvetSweatshop";
+/// The same for PowerPoint, which encrypts so the presentations with a password to modify and
+/// none to open ([MS-OFFCRYPTO] 2.4.2.3).
+pub const DEFAULT_PASSWORD_SLIDES: &str = "/01Hannes Ruescher/01";
 /// The legacy programs take no more characters than these.
 const MAX_CHARS: usize = 15;
 
@@ -39,9 +42,15 @@ pub fn decrypt(b: &[u8], password: &str) -> Result<Vec<u8>> {
     protected::decrypt(b, &p, &mut *c).map_err(damaged)
 }
 
-/// A workbook encrypted with the default password, decrypted; `None` if it is not one.
+/// A workbook or a presentation encrypted with its default password, decrypted; `None` if it is
+/// not one.
 pub fn decrypt_default(b: &[u8]) -> Option<Vec<u8>> {
-    (protected::kind(b)? == Kind::Sheet).then(|| decrypt(b, DEFAULT_PASSWORD).ok())?
+    let password = match protected::kind(b)? {
+        Kind::Sheet => DEFAULT_PASSWORD,
+        Kind::Presentation => DEFAULT_PASSWORD_SLIDES,
+        _ => return None,
+    };
+    decrypt(b, password).ok()
 }
 
 /// The cipher of a header, with the password verified.
@@ -329,6 +338,38 @@ mod tests {
         assert!(translated(&decrypt_default(&f).unwrap()) == translated(XLS));
         let f = protect(DOC, Scheme::Xor, DEFAULT_PASSWORD).unwrap();
         assert_eq!(decrypt_default(&f), None);
+        let f = protect(PPT, Scheme::Api(40), DEFAULT_PASSWORD_SLIDES).unwrap();
+        assert!(translated(&decrypt_default(&f).unwrap()) == translated(PPT));
+        let f = protect(PPT, Scheme::Api(40), DEFAULT_PASSWORD).unwrap();
+        assert_eq!(decrypt_default(&f), None);
+    }
+
+    /// PowerPoint encrypts them with a password everybody knows; the one to modify is inside.
+    #[test]
+    fn presentations_with_a_password_to_modify() {
+        use crate::modify::{Modify, Verifier};
+        let plain = writer::ppt_to_modify(PPT, "clavé").unwrap();
+        let f = protect(&plain, Scheme::Api(128), DEFAULT_PASSWORD_SLIDES).unwrap();
+        assert_eq!(Modify::from_legacy(&f), Modify::default());
+        for b in [plain.clone(), decrypt_default(&f).unwrap()] {
+            let m = Modify::from_legacy(&b);
+            assert!(matches!(&m.verifier, Some(Verifier::Plain(p)) if p.as_str() == "clavé") && !m.recommended);
+            assert!(m.verifier.unwrap().check("clavé"));
+            assert!(translated(&b) == translated(PPT));
+        }
+        assert_eq!(Modify::from_legacy(PPT), Modify::default());
+        assert_eq!(Modify::from_legacy(&writer::ppt_to_modify(PPT, "").unwrap()), Modify::default());
+        // Too long a one is cut, and whatever is broken does not matter.
+        let long = writer::ppt_to_modify(PPT, &"x".repeat(5000)).unwrap();
+        assert!(Modify::from_legacy(&long).verifier.unwrap().check(&"x".repeat(255)));
+        let at = plain.windows(8).position(|w| w == [0x30, 0, 0xBA, 0x0F, 10, 0, 0, 0]).unwrap();
+        for i in at.saturating_sub(90)..at + 18 {
+            for x in [0, 0x7F, 0xFF] {
+                let mut b = plain.clone();
+                b[i] = x;
+                Modify::from_legacy(&b);
+            }
+        }
     }
 
     #[test]
