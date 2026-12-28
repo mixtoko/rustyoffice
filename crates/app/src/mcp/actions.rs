@@ -24,7 +24,7 @@ const MOST: i64 = 500;
 
 pub static TEXT: Set = Set {
     actions: &[
-        a("insert_text", "new paragraphs in Markdown (headings, tables, bold, lists: 1. or - beside a list goes on with it)", "puts new paragraphs, written in Markdown (headings, lists, tables, bold, italics, links). An item (1. or -) beside a list of the same kind is one more of that list, with its look and its number: that is how a clause is put between others", &["text"], &["after", "before"]),
+        a("insert_text", "Markdown (headings, tables, bold, lists: 1. or - beside a list goes on with it)", "puts new paragraphs, written in Markdown (headings, lists, tables, bold, italics, links). An item (1. or -) beside a list of the same kind is one more of that list, with its look and its number: that is how a clause is put between others", &["text"], &["after", "before"]),
         a("set_text", "the whole text of a paragraph or cell, keeping its format", "changes the whole text of a paragraph or of a cell, keeping its format; a line break stays inside the paragraph", &["id", "text"], &[]),
         a("replace_text", "everywhere, or only in id", "replaces a text wherever it is, or only in the paragraph id", &["find", "replace"], &["id", "match_case", "whole_word", "regex"]),
         a("delete_paragraphs", "from id to to, both included", "deletes from paragraph id to paragraph to, both included", &["id"], &["to"]),
