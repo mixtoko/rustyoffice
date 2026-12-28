@@ -522,9 +522,12 @@ fn an_application_changes_places() {
     assert_eq!(m.run(), Ok(Step::Done(m.p.own.clone())));
     assert!(m.p.says(&m.p.own).ends_with(NEW));
     assert_eq!(m.there(), [".RustyOffice.previous.app", "RustyOffice.app"]);
+    let said = || crate::updates::said(&m.p.version(), &Step::Done(m.p.own.clone())).1.join(" ");
+    assert!(said().contains("/.RustyOffice.previous.app"), "{}", said());
     assert_eq!(m.p.says(&m.app.with_file_name(".RustyOffice.previous.app").join("Contents/MacOS/rustyoffice")), "RustyOffice 1.0.0-beta");
     // The new one starts.
     others::tidy(&m.p.kind, &m.p.dir.join("state"));
+    assert!(!said().contains("previous"));
     assert_eq!(m.there(), ["RustyOffice.app"]);
 }
 #[test]
@@ -603,7 +606,7 @@ fn an_installer_waits() {
         let folder = p.dir.join("program");
         fs::create_dir(&folder).unwrap();
         write(&folder.join("rustyoffice.exe"), &program("1.0.0-beta"), true).unwrap();
-        p.kind = if msi { Kind::Msi(folder) } else { Kind::Setup(folder) };
+        p.kind = if msi { Kind::Msi(folder, false) } else { Kind::Setup(folder) };
         assert!(p.name().ends_with(if msi { "64.msi" } else { "64-setup.exe" }), "{}", p.name());
         let key = Signer::new(7).public();
         let run = |p: &Place| Job { own: &Version::read("1.0.0-alpha").unwrap(), kind: &p.kind, version: &p.version(), size: p.size, keys: &[&key], state: &p.dir.join("state"), fetch: &|n, m, g| p.serve(n, m, g), say: &|_| (), cancel: &p.cancel, open: &|_| panic!(), tools: &Tools::default() }.run();

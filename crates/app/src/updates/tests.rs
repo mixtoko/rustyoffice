@@ -212,3 +212,25 @@ fn it_forgets_where_it_unpacked() {
         assert!(s.success(), "{stays}");
     }
 }
+
+#[test]
+fn an_installer_that_does_not_start() {
+    use std::cell::RefCell;
+    let d = testdir::TempDir::new("no-installer");
+    for starts in [true, false] {
+        let i = others::sample(&d);
+        let folder = i.folder().to_path_buf();
+        let again = RefCell::new(vec![]);
+        let r = Reopen::Install { installer: i, program: "/there".into(), component: "rustycalc", files: vec!["/a".into()] };
+        r.open_with(&|_| if starts { Ok(()) } else { Err("x".into()) }, &|p, c, f, _| {
+            again.borrow_mut().push((p.to_path_buf(), c.to_string(), f.to_vec()));
+            Ok(())
+        });
+        if starts {
+            assert!(again.borrow().is_empty() && folder.exists(), "it is still being read");
+        } else {
+            assert_eq!(*again.borrow(), [(PathBuf::from("/there"), "rustycalc".to_string(), vec![PathBuf::from("/a")])], "the one there was");
+            assert!(!folder.exists());
+        }
+    }
+}

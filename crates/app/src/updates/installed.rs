@@ -13,8 +13,8 @@ pub enum Kind {
     Archive(PathBuf),
     /// The .exe installer: its folder.
     Setup(PathBuf),
-    /// The .msi package: its folder.
-    Msi(PathBuf),
+    /// The .msi package: its folder, and whether it is for the whole machine.
+    Msi(PathBuf, bool),
     /// The folder `RustyOffice.app`.
     Bundle(PathBuf),
     Flatpak,
@@ -35,7 +35,7 @@ impl Kind {
             Kind::AppImage(_) => "appimage",
             Kind::Archive(_) => "tar.gz",
             Kind::Setup(_) => "exe",
-            Kind::Msi(_) => "msi",
+            Kind::Msi(..) => "msi",
             Kind::Bundle(_) => "app",
             Kind::Flatpak => "flatpak",
             Kind::Snap => "snap",
@@ -72,7 +72,31 @@ pub fn kind() -> Kind {
     let Ok(exe) = std::env::current_exe().and_then(std::fs::canonicalize) else { return Kind::Unknown };
     let var = |k: &str| std::env::var_os(k).map(PathBuf::from);
     let system = if cfg!(windows) { System::Windows } else if cfg!(target_os = "macos") { System::Mac } else { System::Linux };
-    of(system, &exe, &var, Path::new("/"))
+    of(system, &exe, &var, &registered, Path::new("/"))
+}
+/// The version that the .msi package says that it put, for the whole machine or for this person.
+fn registered(machine: bool) -> Option<String> {
+    #[cfg(windows)]
+    return crate::platform::registry_text(machine, r"Software\RustyOffice\Installer", "Msi");
+    #[cfg(not(windows))]
+    {
+        let _ = machine;
+        None
+    }
+}
+/// The .msi that is in this folder. Another one is put where the package says, for whoever it is told: only
+/// if this one is there, and it is the one that Windows knows, is it changed for another. If not, there
+/// would be two.
+fn msi(d: &Path, var: &dyn Fn(&str) -> Option<PathBuf>, registered: &dyn Fn(bool) -> Option<String>) -> Kind {
+    let is = |k: &str, more: &str| var(k).filter(|p| p.is_absolute()).and_then(|p| p.join(more).canonicalize().ok()).is_some_and(|p| p == d);
+    let here = |machine| registered(machine).is_some_and(|v| v == crate::support::VERSION);
+    if ["ProgramW6432", "ProgramFiles"].iter().any(|k| is(k, "RustyOffice")) && here(true) {
+        Kind::Msi(d.into(), true)
+    } else if is("LOCALAPPDATA", "Programs/RustyOffice") && here(false) {
+        Kind::Msi(d.into(), false)
+    } else {
+        Kind::Unknown
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -81,14 +105,14 @@ enum System {
     Windows,
     Mac,
 }
-fn of(system: System, exe: &Path, var: &dyn Fn(&str) -> Option<PathBuf>, root: &Path) -> Kind {
+fn of(system: System, exe: &Path, var: &dyn Fn(&str) -> Option<PathBuf>, registered: &dyn Fn(bool) -> Option<String>, root: &Path) -> Kind {
     match system {
         System::Windows => {
             let Some(d) = exe.parent() else { return Kind::Unknown };
             match mark(d).as_deref() {
                 // Its uninstaller is there too, or it is a copy of the folder.
                 Some("exe") if d.join("unins000.exe").is_file() => Kind::Setup(d.into()),
-                Some("msi") => Kind::Msi(d.into()),
+                Some("msi") => msi(d, var, registered),
                 _ => Kind::Unknown,
             }
         }
@@ -173,7 +197,7 @@ mod tests {
         }
         fn kind(&self, s: System, exe: &str) -> Kind {
             let var = |k: &str| self.1.iter().find(|x| x.0 == k).map(|x| x.1.clone());
-            of(s, &self.path().join(exe), &var, &self.path())
+            of(s, &self.path().join(exe), &var, &|_| None, &self.path())
         }
     }
 
@@ -212,14 +236,34 @@ mod tests {
         assert_eq!(r.kind(Linux, "home/unpacked/bin/rustyoffice"), Kind::Unknown);
     }
     #[test]
+    fn the_msi_that_windows_knows() {
+        let mut r = Root::new("kind-msi");
+        for d in ["Program Files/RustyOffice", "Local/Programs/RustyOffice", "Other/RustyOffice"] {
+            r = r.with(&format!("{d}/installed-from.txt"), "msi");
+        }
+        let r = r.var("ProgramFiles", "Program Files").var("LOCALAPPDATA", "Local");
+        let own = crate::support::VERSION;
+        let kind = |d: &str, machine: &str, person: &str| {
+            let var = |k: &str| r.1.iter().find(|x| x.0 == k).map(|x| x.1.clone());
+            let registered = |m: bool| Some(if m { machine } else { person }.to_string()).filter(|s| !s.is_empty());
+            of(System::Windows, &r.path().join(d).join("rustyoffice.exe"), &var, &registered, Path::new("/"))
+        };
+        let (all, mine) = ("Program Files/RustyOffice", "Local/Programs/RustyOffice");
+        assert_eq!(kind(all, own, ""), Kind::Msi(r.path().join(all), true));
+        assert_eq!(kind(mine, "", own), Kind::Msi(r.path().join(mine), false));
+        // In another folder, of another version, for somebody else or without anything that says so.
+        for (d, machine, person) in [("Other/RustyOffice", own, own), (all, "0.0.1", ""), (all, "", own), (mine, own, ""), (mine, "", "0.0.1"), (all, "", ""), (mine, "", "")] {
+            assert_eq!(kind(d, machine, person), Kind::Unknown, "{d} {machine} {person}");
+        }
+    }
+    #[test]
     fn on_windows_and_macos() {
-        let r = Root::new("kind-windows").with("a/installed-from.txt", "exe\r\n").with("a/unins000.exe", "").with("b/installed-from.txt", "msi").with("c/installed-from.txt", "exe").with("d/README.txt", "");
+        let r = Root::new("kind-windows").with("a/installed-from.txt", "exe\r\n").with("a/unins000.exe", "").with("c/installed-from.txt", "exe").with("d/README.txt", "");
         assert_eq!(r.kind(System::Windows, "a/rustyoffice.exe"), Kind::Setup(r.path().join("a")));
-        assert_eq!(r.kind(System::Windows, "b/rustyoffice.exe"), Kind::Msi(r.path().join("b")));
         for d in ["c", "d"] {
             assert_eq!(r.kind(System::Windows, &format!("{d}/rustyoffice.exe")), Kind::Unknown, "{d}");
         }
-        let app = |s: &str| of(System::Mac, Path::new(s), &|_| None, Path::new("/"));
+        let app = |s: &str| of(System::Mac, Path::new(s), &|_| None, &|_| None, Path::new("/"));
         assert_eq!(app("/Applications/RustyOffice.app/Contents/MacOS/rustyoffice"), Kind::Bundle("/Applications/RustyOffice.app".into()));
         for s in ["/Volumes/RustyOffice 1/RustyOffice.app/Contents/MacOS/rustyoffice", "/private/var/folders/x/AppTranslocation/1/d/RustyOffice.app/Contents/MacOS/rustyoffice", "/usr/local/bin/rustyoffice", "/a.app/x/y/rustyoffice"] {
             assert_eq!(app(s), Kind::Unknown, "{s}");

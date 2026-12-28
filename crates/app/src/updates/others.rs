@@ -3,6 +3,7 @@
 use super::install::{alone, ended, same, settle, spawn, step, swap, version_of, why, write, Private, Step, DAMAGED, DOES_NOT_START};
 use super::installed::Kind;
 use super::version::Version;
+use std::ffi::OsString;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -13,7 +14,7 @@ use std::time::Duration;
 #[derive(Debug)]
 pub struct Installer {
     /// It is open while this is here. On Windows nobody can write in it nor remove it meanwhile.
-    _held: File,
+    held: File,
     file: PathBuf,
     /// Of a .msi: whether it is for the whole machine.
     msi: Option<bool>,
@@ -40,29 +41,28 @@ impl Installer {
         if there != b {
             return Err(DAMAGED.into());
         }
-        let msi = if let Kind::Msi(d) = kind { Some(of_the_machine(d, &|k| std::env::var_os(k).map(PathBuf::from))) } else { None };
-        Ok(Installer { _held: held, file, msi, _folder: folder })
+        let msi = if let Kind::Msi(_, machine) = kind { Some(*machine) } else { None };
+        Ok(Installer { held, file, msi, _folder: folder })
     }
-    /// What is run. They show how it goes, and ask what they have to ask; no program is closed by them.
-    fn order(&self, system: Option<PathBuf>) -> Option<(PathBuf, Vec<std::ffi::OsString>)> {
-        let Some(machine) = self.msi else {
-            return Some((self.file.clone(), ["/SP-", "/SILENT", "/NORESTART", "/NOCLOSEAPPLICATIONS", "/REOPEN=1"].map(Into::into).into()));
-        };
-        let program = system.filter(|p| p.is_absolute())?.join("System32").join("msiexec.exe");
-        let mut a: Vec<std::ffi::OsString> = vec!["/i".into(), self.file.clone().into(), "/qb".into(), "/norestart".into()];
-        if machine {
-            a.push("ALLUSERS=1".into());
-        }
-        Some((program, a))
+    fn order(&self, system: Option<PathBuf>) -> Option<(PathBuf, Vec<OsString>)> {
+        let program = if self.msi.is_some() { system.filter(|p| p.is_absolute())?.join("System32").join("msiexec.exe") } else { self.file.clone() };
+        Some((program, arguments(self.msi, &self.file)))
     }
+    /// It keeps the file open as its input until it ends: nobody can change it before it reads it.
     pub fn run(&self) -> Result<(), String> {
         let (p, a) = self.order(std::env::var_os("SystemRoot").map(PathBuf::from)).ok_or("No se encuentra el programa instalado")?;
-        crate::outside::run_installer(&p, &a)
+        crate::outside::run_installer(&p, &a, &self.held)
     }
 }
-/// Whether a folder is where Windows has the programs for everybody.
-fn of_the_machine(d: &Path, var: &dyn Fn(&str) -> Option<PathBuf>) -> bool {
-    ["ProgramFiles", "ProgramW6432"].iter().filter_map(|k| var(k)).filter(|p| p.is_absolute()).filter_map(|p| p.canonicalize().ok()).any(|p| d.starts_with(p))
+/// What an installer is told: of a .msi, whether it is for the whole machine. They show how it goes, and ask
+/// what they have to ask; no program is closed by them.
+pub fn arguments(msi: Option<bool>, file: &Path) -> Vec<OsString> {
+    let Some(machine) = msi else { return ["/SP-", "/SILENT", "/NORESTART", "/NOCLOSEAPPLICATIONS", "/REOPEN=1"].map(Into::into).into() };
+    let mut a: Vec<OsString> = vec!["/i".into(), file.into(), "/qb".into(), "/norestart".into(), "MSIRESTARTMANAGERCONTROL=Disable".into()];
+    if machine {
+        a.push("ALLUSERS=1".into());
+    }
+    a
 }
 
 /// The programs of macOS that are used.
@@ -95,7 +95,7 @@ impl Drop for Mounted<'_> {
 }
 const APP: &str = "RustyOffice.app";
 /// The application there was, until the new one has started.
-fn previous(app: &Path) -> PathBuf {
+pub(super) fn previous(app: &Path) -> PathBuf {
     app.with_file_name(".RustyOffice.previous.app")
 }
 
@@ -173,6 +173,17 @@ pub fn tidy(kind: &Kind, state: &Path) {
 
 /// What waits for this program to end.
 pub type Waiting = Arc<Installer>;
+#[cfg(test)]
+pub fn sample(d: &Path) -> Waiting {
+    fs::create_dir_all(d).unwrap();
+    Installer::new(Private::new(d).unwrap(), &Kind::Setup(d.into()), "a-setup.exe", b"MZ").unwrap().into()
+}
+#[cfg(test)]
+impl Installer {
+    pub fn folder(&self) -> &Path {
+        self._folder.path()
+    }
+}
 
 #[cfg(all(test, unix))]
 mod tests {
@@ -194,22 +205,11 @@ mod tests {
         assert_eq!(i.run(), Err(crate::outside::SHUT.into()), "nothing is run in the tests");
         drop(i);
         assert!(!f.exists() && !f.parent().unwrap().exists());
-        let i = new(Kind::Msi("/x".into()), "a.msi");
+        let i = new(Kind::Msi("/x".into(), false), "a.msi");
         assert_eq!(i.order(Some("/windows".into())).unwrap().0, Path::new("/windows/System32/msiexec.exe"));
         assert!(i.order(Some("windows".into())).is_none() && i.order(None).is_none(), "never one of another folder");
         assert!(!args(&i).contains(&"ALLUSERS=1".to_string()));
         assert!(args(&Installer { msi: Some(true), ..i }).contains(&"ALLUSERS=1".to_string()));
-    }
-    #[test]
-    fn for_the_machine_or_for_one() {
-        let d = testdir::TempDir::new("installer-place");
-        let all = d.join("Program Files");
-        fs::create_dir_all(all.join("RustyOffice")).unwrap();
-        fs::create_dir_all(d.join("Program Files 2")).unwrap();
-        let var = |k: &str| (k == "ProgramFiles").then(|| all.clone());
-        assert!(of_the_machine(&all.join("RustyOffice").canonicalize().unwrap(), &var));
-        assert!(!of_the_machine(&d.join("Program Files 2").canonicalize().unwrap(), &var));
-        assert!(!of_the_machine(&all, &|_| None));
     }
     /// With the programs of the system: an image like those that are published, over another application.
     #[cfg(target_os = "macos")]
@@ -241,5 +241,38 @@ mod tests {
         drop(folder);
         tidy(&Kind::Bundle(app.clone()), &d.join("state"));
         assert_eq!(fs::read_dir(app.parent().unwrap()).unwrap().count(), 1);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod held {
+    use super::*;
+    /// This program ends when the installer starts, and it has not read anything yet.
+    #[test]
+    fn nobody_changes_it_while_it_is_installed() {
+        let d = testdir::TempDir::new("held");
+        fs::create_dir_all(&*d).unwrap();
+        let i = Installer::new(Private::new(&d).unwrap(), &Kind::Setup("x".into()), "a-setup.exe", b"MZ").unwrap();
+        let f = i.file.clone();
+        let mut c = crate::outside::order_to_install(Path::new("ping"), &["-n".into(), "60".into(), "127.0.0.1".into()], &i.held).unwrap().spawn().unwrap();
+        let Installer { held, _folder: folder, .. } = i;
+        drop(held);
+        assert!(c.try_wait().unwrap().is_none(), "it goes on");
+        let other = d.join("other.exe");
+        fs::write(&other, b"XX").unwrap();
+        assert!(fs::rename(&f, f.with_file_name("b.exe")).is_err());
+        assert!(fs::rename(&other, &f).is_err());
+        assert!(fs::remove_file(&f).is_err());
+        assert!(fs::write(&f, b"XX").is_err());
+        assert!(fs::OpenOptions::new().append(true).open(&f).is_err());
+        assert!(fs::rename(folder.path(), d.join("moved")).is_err());
+        assert_eq!(fs::read(&f).unwrap(), b"MZ", "and it can be read");
+        c.kill().unwrap();
+        c.wait().unwrap();
+        // And when it ends it is free.
+        assert!((0..500).any(|_| {
+            std::thread::sleep(Duration::from_millis(20));
+            fs::remove_file(&f).is_ok()
+        }));
     }
 }

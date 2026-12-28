@@ -6678,3 +6678,4 @@ RustyOffice {} está descargado	RustyOffice {} is downloaded
 RustyOffice {} está listo para instalar	RustyOffice {} is ready to install
 Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	RustyOffice closes, asking first about anything not saved, and the installer opens.
 Si no se vuelve a abrir solo al terminar, ábrelo tú.	If it does not open again by itself at the end, open it yourself.
+La versión anterior queda en {} hasta que se abra la nueva	The previous version stays in {} until the new one is opened

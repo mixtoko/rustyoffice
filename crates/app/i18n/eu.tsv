@@ -6612,3 +6612,4 @@ RustyOffice {} está descargado	RustyOffice {} deskargatuta dago
 RustyOffice {} está listo para instalar	RustyOffice {} instalatzeko prest dago
 Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	RustyOffice itxi egiten da, gorde gabe dagoenaz galdetu ondoren, eta instalatzailea irekitzen da.
 Si no se vuelve a abrir solo al terminar, ábrelo tú.	Amaitzean bere kabuz berriro irekitzen ez bada, ireki zuk.
+La versión anterior queda en {} hasta que se abra la nueva	Aurreko bertsioa hemen geratzen da berria ireki arte: {}

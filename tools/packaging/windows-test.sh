@@ -86,7 +86,20 @@ if [ -n "${PREVIOUS_DIR:-}" ]; then
   printf '# RustyOffice settings\nfuente=Arial\nnombre=Ana\n' > "$MINE/ajustes"
   printf 'mixtoko\n' > "$MINE/dictionary.txt"
   sums=$(cd "$MINE" && sha256sum tema ajustes dictionary.txt)
-  setup "$D/rustyoffice-$V-windows-$ARCH-setup.exe"
+  # As the program itself does it, with what it says: it shows how it goes and opens the new one.
+  NEW=$D/rustyoffice-$V-windows-$ARCH-setup.exe
+  mapfile -t how < <("$T/zip/rustyoffice-$V-windows-$ARCH/rustyoffice.exe" --package update "$(cygpath -w "$NEW")" | tr -d '\r')
+  [ "${#how[@]}" -gt 2 ] || fail "the program does not say how it updates itself"
+  echo "${how[*]}"
+  # A question would wait for ever.
+  native timeout 300 "$NEW" "${how[@]}" "/LOG=$T/setup.log" < "$NEW" || { rc=$?; cat "$T/setup.log"; fail "the update exited with $rc"; }
+  running() { grep -qi rustyoffice.exe <<<"$(native tasklist /FI 'IMAGENAME eq rustyoffice.exe' /NH)"; }
+  for _ in $(seq 30); do running && break; sleep 1; done
+  running || fail "the update did not open the program again"
+  native taskkill /F /IM rustyoffice.exe >/dev/null
+  for _ in $(seq 30); do running || break; sleep 1; done
+  [ ! -e "$(cygpath -m "$PROGRAMFILES")/RustyOffice" ] || fail "the update of one person installed another for everybody"
+  echo "ok updated as the program does it"
   [ "$(entries)" = "$V" ] || fail "expected only version $V in Settings, found '$(entries)'"
   "$SMOKE" "$S" "$T/smoke-upgrade" "$DIR/rustyoffice.exe"
   shortcuts

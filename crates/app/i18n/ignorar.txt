@@ -563,3 +563,4 @@ AppImage
 RustyOffice 
 ProgramFiles
 SystemRoot
+Msi

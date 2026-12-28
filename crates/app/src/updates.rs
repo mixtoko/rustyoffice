@@ -374,16 +374,26 @@ pub fn install(f: &Found, cancel: Arc<AtomicBool>, say: impl Fn(install::Step) +
 pub enum Reopen {
     /// It is already in its place. `unpacks`: where an AppImage unpacks itself, if this one had to.
     Open { program: PathBuf, component: &'static str, files: Vec<PathBuf>, unpacks: Option<PathBuf> },
-    Install(others::Waiting),
+    /// An installer, and what there was, in case that it does not start.
+    Install { installer: others::Waiting, program: PathBuf, component: &'static str, files: Vec<PathBuf> },
 }
 impl Reopen {
     pub fn open(self) {
+        self.open_with(&others::Installer::run, &crate::outside::reopen);
+    }
+    fn open_with(self, install: &dyn Fn(&others::Installer) -> Result<(), String>, reopen: &dyn Fn(&Path, &str, &[PathBuf], Option<&Path>) -> Result<(), String>) {
         let _ = match self {
             // Somebody may have changed it since it was asked.
             Reopen::Open { unpacks: Some(d), .. } if own_folder(&d).is_none() => Err(String::new()),
-            Reopen::Open { program, component, files, unpacks } => crate::outside::reopen(&program, component, &files, unpacks.as_deref()),
+            Reopen::Open { program, component, files, unpacks } => reopen(&program, component, &files, unpacks.as_deref()),
             // It is still being read when this program has ended: the next one to start removes it.
-            Reopen::Install(i) => i.run().map(|()| std::mem::forget(i)),
+            Reopen::Install { installer, program, component, files } => match install(&installer) {
+                Ok(()) => {
+                    std::mem::forget(installer);
+                    Ok(())
+                }
+                Err(_) => reopen(&program, component, &files, None),
+            },
         };
     }
 }
@@ -401,7 +411,7 @@ pub fn reopen(s: &install::Step, own: crate::component::Component, files: Vec<Pa
             if !others.is_empty() {
                 return Err(trf!("Cierra antes {}: no se puede cambiar un programa que está abierto.", others.join(", ")));
             }
-            Reopen::Install(i.clone())
+            Reopen::Install { installer: i.clone(), program: std::env::current_exe().map_err(|e| e.to_string())?, component: own.id(), files }
         }
         _ => return Err(crate::outside::SHUT.into()),
     };
@@ -441,7 +451,13 @@ pub fn said(v: &Version, s: &install::Step) -> (String, Vec<String>) {
         Ready(_) => (trf!("RustyOffice {} está listo para instalar", v), vec![tr("Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador."), tr("Si no se vuelve a abrir solo al terminar, ábrelo tú.")]),
         Opened => (trf!("RustyOffice {} está descargado", v), vec![tr("Aquí no se puede cambiar sin tu ayuda: en la ventana que se ha abierto, arrastra RustyOffice a Aplicaciones.")]),
         // On a Mac the old one goes when the new one starts.
-        Done(p) if p.ends_with("Contents/MacOS/rustyoffice") => (trf!("RustyOffice {} está instalado", v), vec![tr("Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado.")]),
+        Done(p) if p.ends_with("Contents/MacOS/rustyoffice") => {
+            let mut l = vec![tr("Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado.")];
+            if let Some(old) = p.ancestors().nth(3).map(others::previous).filter(|d| d.is_dir()) {
+                l.push(trf!("La versión anterior queda en {} hasta que se abra la nueva", old.display()));
+            }
+            (trf!("RustyOffice {} está instalado", v), l)
+        }
         Done(p) => (trf!("RustyOffice {} está instalado", v), vec![tr("Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado."), trf!("La versión anterior queda en {}", install::previous(p).display())]),
         Failed(e) => (tr("No se ha podido instalar"), vec![crate::lang::message(e).into_owned(), tr("La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.")]),
         Broken(p) => (tr("No se ha podido instalar"), vec![trf!("La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.", p.display())]),

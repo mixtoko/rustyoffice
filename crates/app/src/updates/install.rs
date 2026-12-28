@@ -50,7 +50,7 @@ pub fn file(k: &Kind, v: &Version) -> Option<String> {
         Kind::AppImage(_) => Some(format!("RustyOffice-{v}-{cpu}.AppImage")),
         Kind::Archive(_) => Some(format!("rustyoffice-{v}-linux-{cpu}.tar.gz")),
         Kind::Setup(_) => Some(format!("rustyoffice-{v}-windows-{windows}-setup.exe")),
-        Kind::Msi(_) => Some(format!("rustyoffice-{v}-windows-{windows}.msi")),
+        Kind::Msi(..) => Some(format!("rustyoffice-{v}-windows-{windows}.msi")),
         Kind::Bundle(_) => Some(format!("rustyoffice-{v}-macos-universal.dmg")),
         _ => None,
     }
@@ -90,7 +90,7 @@ impl Job<'_> {
         // Before downloading anything: whether it can be written there. What is started here unpacks in it.
         let (folder, beside) = match self.kind {
             // It only waits there, and nobody else writes in what is this person's.
-            Kind::Setup(_) | Kind::Msi(_) => (Private::new(self.state)?, false),
+            Kind::Setup(_) | Kind::Msi(..) => (Private::new(self.state)?, false),
             // If it cannot, the person puts it from the disk image.
             Kind::Bundle(app) => app.parent().and_then(|d| Private::new(d).ok()).map_or_else(|| Private::new(self.state).map(|d| (d, false)), |d| Ok((d, true)))?,
             k => (Private::new(program(k)?.parent().unwrap_or(Path::new("/")))?, true),
@@ -116,7 +116,7 @@ impl Job<'_> {
         match self.kind {
             Kind::AppImage(f) => image(&folder, f, &b, self.version).map(Step::Done),
             Kind::Archive(prefix) => archive(&folder, prefix, &b, &name, self.version, &only),
-            Kind::Setup(_) | Kind::Msi(_) => Installer::new(folder, self.kind, &name, &b).map(|i| Step::Ready(i.into())),
+            Kind::Setup(_) | Kind::Msi(..) => Installer::new(folder, self.kind, &name, &b).map(|i| Step::Ready(i.into())),
             Kind::Bundle(app) => match beside.then(|| others::bundle(&folder, app, &b, self.version, self.tools)).transpose()?.flatten() {
                 Some(p) => Ok(Step::Done(p)),
                 None => others::by_hand(self.state, &name, &b, self.open),
@@ -131,7 +131,7 @@ fn program(k: &Kind) -> Result<PathBuf, String> {
         Kind::AppImage(f) => fs::canonicalize(f).ok(),
         Kind::Archive(p) => Some(p.join("bin/rustyoffice")).filter(|f| f.is_file()),
         Kind::Bundle(a) => Some(a.join("Contents/MacOS/rustyoffice")),
-        Kind::Setup(d) | Kind::Msi(d) => Some(d.join("rustyoffice.exe")),
+        Kind::Setup(d) | Kind::Msi(d, _) => Some(d.join("rustyoffice.exe")),
         _ => None,
     };
     f.ok_or_else(|| "No se encuentra el programa instalado".into())

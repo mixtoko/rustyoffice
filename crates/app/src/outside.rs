@@ -65,9 +65,9 @@ pub fn reopen(program: &Path, component: &str, files: &[PathBuf], unpacks: Optio
     through()?;
     detached(order_to_reopen(program, component, files, unpacks))
 }
-/// Starts a program that is not a child of this one: an AppImage that ends waits for all of its children.
+/// Starts a program that is not a child of this one, on Linux: an AppImage that ends waits for all of its children.
 fn detached(mut c: std::process::Command) -> Result<(), String> {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macos")))]
     // SAFETY: between the two it only asks for another process and ends the one in the middle, without
     // touching memory. If the program does not start, the last one says so in the usual way.
     unsafe {
@@ -79,9 +79,9 @@ fn detached(mut c: std::process::Command) -> Result<(), String> {
     }
     let mut c = c.spawn().map_err(|e| e.to_string())?;
     // The one in the middle, which has ended.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macos")))]
     let _ = c.wait();
-    #[cfg(not(unix))]
+    #[cfg(any(not(unix), target_os = "macos"))]
     let _ = &mut c;
     Ok(())
 }
@@ -99,10 +99,16 @@ pub fn unpacked() -> bool {
     std::env::current_exe().is_ok_and(|e| e.components().any(|c| c.as_os_str().to_string_lossy().starts_with("appimage_extracted_")))
 }
 /// Runs an installer that was checked, without waiting: this program is ending.
-pub fn run_installer(program: &Path, args: &[std::ffi::OsString]) -> Result<(), String> {
+pub fn run_installer(program: &Path, args: &[std::ffi::OsString], held: &std::fs::File) -> Result<(), String> {
     through()?;
+    order_to_install(program, args, held).and_then(|mut c| c.spawn()).map(|_| ()).map_err(|e| e.to_string())
+}
+/// With `held` as its input, which stays open for as long as it runs.
+pub(crate) fn order_to_install(program: &Path, args: &[std::ffi::OsString], held: &std::fs::File) -> std::io::Result<std::process::Command> {
     let null = std::process::Stdio::null;
-    std::process::Command::new(program).args(args).stdin(null()).stdout(null()).stderr(null()).spawn().map(|_| ()).map_err(|e| e.to_string())
+    let mut c = std::process::Command::new(program);
+    c.args(args).stdin(held.try_clone()?).stdout(null()).stderr(null());
+    Ok(c)
 }
 
 /// The dialogs to choose files. They wait: call them from a thread of their own.
@@ -151,7 +157,7 @@ mod tests {
     use super::*;
 
     /// In a program of the next test: it opens another, and ends as one that came from an AppImage.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     #[ignore = "it is started by the next one"]
     fn one_that_is_reopened() {
@@ -164,7 +170,7 @@ mod tests {
         assert!(detached(std::process::Command::new("/there is no such program")).is_err());
         crate::platform::at_exit();
     }
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn it_does_not_wait_for_the_new_one() {
         use std::os::unix::fs::PermissionsExt;
@@ -206,7 +212,7 @@ mod tests {
         assert_eq!(versions("https://example.invalid/x", 10, 1, &AtomicBool::new(false)), Err(SHUT.into()));
         assert_eq!(release_file("https://example.invalid/x", 10, &AtomicBool::new(false), &|_| ()), Err(SHUT.into()));
         assert_eq!(reopen(Path::new("/x"), "rustyoffice", &[], None), Err(SHUT.into()));
-        assert_eq!(run_installer(Path::new("/x"), &[]), Err(SHUT.into()));
+        assert_eq!(run_installer(Path::new("/x"), &[], &std::fs::File::open(std::env::current_exe().unwrap()).unwrap()), Err(SHUT.into()));
         assert!(ASKED.load(Relaxed) >= 10);
     }
 

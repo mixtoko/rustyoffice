@@ -21,6 +21,9 @@ struct Sent {
     event: Event,
 }
 
+/// What a version that is being put in its place has to end, when the program ends.
+const AT_THE_END: std::time::Duration = std::time::Duration::from_secs(90);
+
 struct Shell<P: Screen> {
     frames: Vec<Frame<P>>,
     /// The number for the next window, and how many times one has come to the front.
@@ -107,6 +110,7 @@ fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool
     if r.is_ok() {
         s.leave();
     }
+    crate::updates::install::wait(AT_THE_END);
     r
 }
 
@@ -403,7 +407,7 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
 impl<P: Screen> Shell<P> {
     /// The last thing: everything is saved, and nobody answers any more for this program.
     fn leave(&mut self) -> ! {
-        crate::updates::install::wait(std::time::Duration::from_secs(90));
+        crate::updates::install::wait(AT_THE_END);
         if let Some(r) = self.reopening.take().filter(|_| self.agreed) {
             r.open();
         }
