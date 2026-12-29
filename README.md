@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress and RustyDraw](docs/images/hero.png)
 
-> **Status: beta.** v0.14.2-beta is the latest release. RustyOffice handles everyday documents, and what was planned for 1.0.0 is in: from here on, the work is on faults. Keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
+> **Status: beta.** v0.14.3-beta is the latest release. RustyOffice handles everyday documents, and what was planned for 1.0.0 is in: from here on, the work is on faults. Keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
 
 ## In a minute
 - **What it is:** a text processor, a spreadsheet, presentations and drawings in one small program that opens at once. Free software, for Windows, macOS and Linux, without an account and without sending your documents anywhere.
@@ -45,7 +45,7 @@ What is only opened can be edited too: saving it offers the modern format instea
 
 ## Why RustyOffice
 - **Fast.** A document is on screen in tens of milliseconds, and a 100,000-row spreadsheet in about 0.2 seconds. Only what is visible gets drawn, and nothing runs while you are not doing anything.
-- **Light.** One 50 MB program for the whole suite, a 25 MB download, and tens of megabytes of memory with a document open.
+- **Light.** One 51 MB program for the whole suite, a 25 MB download, and tens of megabytes of memory with a document open.
 - **Safe saving.** Edits are applied to the original file: parts RustyOffice does not understand are copied byte for byte, the new file is read back to check it before it replaces the old one, and the swap is atomic. If another program changed the file in the meantime, RustyOffice asks first.
 - **Your files, as they are.** Word, Excel and PowerPoint formats are the native ones, not an import.
 
@@ -66,10 +66,10 @@ What is only opened can be edited too: saving it offers the modern format instea
 | 50 slides with photos (pptx) | **RustyOffice** | **0.02 s** | **0.12 s** | **51 MB** | 0 |
 | | LibreOffice | 1.33 s | 1.65 s | 276 MB | 0 |
 
-| Size | RustyOffice 0.14.2-beta | LibreOffice 26.8.3 (Arch package) |
+| Size | RustyOffice 0.14.3-beta | LibreOffice 26.8.3 (Arch package) |
 |---|---:|---:|
-| Download | 23.7 MiB (`.tar.gz`) | 148.6 MiB |
-| Installed | 47.7 MiB | 424.5 MiB, plus the system libraries it needs |
+| Download | 24.2 MiB (`.tar.gz`) | 148.6 MiB |
+| Installed | 48.7 MiB | 424.5 MiB, plus the system libraries it needs |
 
 <details>
 <summary>How this was measured</summary>
