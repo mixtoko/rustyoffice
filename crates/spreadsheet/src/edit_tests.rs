@@ -1236,6 +1236,37 @@ fn a_whole_column_takes_its_empty_cells() {
         assert_eq!(l.sheets[0].style(19, 4), l.sheets[0].style(if cut { 19 } else { 0 }, if cut { 4 } else { 2 }));
     }
 }
+/// One with a look of its own, whose last cell in the sheet has another: what is between is not filled with a cell
+/// in each row.
+#[test]
+fn a_whole_column_with_a_cell_at_the_end_is_not_filled() {
+    let column = |c: u32| Range { f0: 0, c0: c, f1: crate::MAX_ROWS - 1, c1: c };
+    for (how, at) in [(0, "C1"), (1, "C1"), (2, "C1"), (0, "C5"), (1, "C5"), (2, "C5")] {
+        let (mut l, mut e) = empty();
+        put(&mut e, &mut l, &[("A1", "1"), ("A3", "=A1+1"), ("C9000", "x"), ("C9001", "y")]);
+        e.style(&mut l, 0, column(0), &|_, _| vec![Restyle::Fill(Some(0xFFEE00))]).unwrap();
+        e.style(&mut l, 0, r("A1048570"), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        let (column_look, last) = (l.sheets[0].style(50, 0), l.sheets[0].style(1_048_569, 0));
+        assert!(column_look != 0 && last != column_look);
+        let c = match how {
+            0 => Editor::copy(&l, 0, column(0), String::new(), false),
+            1 => Editor::copy_later(&std::sync::Arc::new(l.clone()), 0, column(0), String::new(), false),
+            _ => Editor::copy(&l, 0, column(0), String::new(), true),
+        };
+        let f0 = r(at).f0;
+        e.paste(&mut l, 0, r(at), &c, false).unwrap();
+        let h = &l.sheets[0];
+        assert!(h.num_cells() < 20_000, "{how} {at}: {}", h.num_cells());
+        // What is written goes, with its look and that of the gaps; and the last one, if it fits.
+        assert_eq!([0, 1, 2].map(|f| h.style(f0 + f, 2)), [column_look; 3], "{how} {at}");
+        assert_eq!(h.style(1_048_569 + f0, 2), if f0 == 0 { last } else { h.style(1_048_569 + f0, 2) }, "{how} {at}");
+        assert_eq!(ve(&l, 0, &format!("C{}", f0 + 3)), "2", "{how} {at}");
+        // What was there is not left under it.
+        assert_eq!((ve(&l, 0, "C9000"), ve(&l, 0, "C9001")), (String::new(), String::new()), "{how} {at}");
+        e.undo(&mut l, false).unwrap();
+        assert_eq!((ve(&l, 0, "C9000"), ve(&l, 0, "A3"), l.sheets[0].style(f0, 2)), ("x".into(), "2".into(), 0), "{how} {at}");
+    }
+}
 /// Emptying a long sheet from its end, cell by cell, does not go through all of it each time.
 #[test]
 fn emptying_from_the_end_is_quick() {
@@ -1350,6 +1381,23 @@ fn a_function_that_does_not_exist_inside_another() {
     assert_eq!(ve(&l, 0, "C1"), "7");
     let again = saved(&mut e, &l);
     assert_eq!(all(&again), all(&l));
+}
+/// A range that ends in a name that nobody has defined, as in LibreOffice.
+#[test]
+fn a_range_to_a_name_that_does_not_exist() {
+    let (mut l, mut e) = empty();
+    let bad = "#¿NOMBRE?";
+    let v = [("A1", "3"), ("A2", "4"), ("B1", "=A1:A3A2"), ("B2", "=SUMA(A1:A3A2)"), ("B3", "=fin:A1"), ("B4", "=A1:A2 fin"), ("B5", "=FILAS(A1:A2:fin)"), ("C1", "=SI.ERROR(SUMA(A1:A3A2);7)"), ("C2", "=SI(0;A1:fin;4)"), ("C3", "=SUMA(A1:fin)")];
+    put(&mut e, &mut l, &v);
+    let seen = |l: &Workbook| ["B1", "B2", "B3", "B4", "B5", "C1", "C2", "C3"].map(|p| ve(l, 0, p));
+    assert_eq!(seen(&l), [bad, bad, bad, bad, bad, "7", "4", bad]);
+    let again = saved(&mut e, &l);
+    assert_eq!(all(&again), all(&l));
+    e.recalculate_all(&mut l).unwrap();
+    assert_eq!(seen(&l), [bad, bad, bad, bad, bad, "7", "4", bad]);
+    // Once there is one with that name, it is computed.
+    e.define_name(&mut l, None, "fin", None, "=Hoja1!$A$2").unwrap();
+    assert_eq!((ve(&l, 0, "C3"), ve(&l, 0, "B4"), ve(&l, 0, "B5"), ve(&l, 0, "B1")), ("7".into(), "4".into(), "2".into(), bad.into()));
 }
 /// The ones of a circle show 0, and not their text; who reads them is calculated with that.
 #[test]
