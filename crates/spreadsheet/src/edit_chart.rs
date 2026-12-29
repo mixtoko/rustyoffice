@@ -657,6 +657,24 @@ mod tests {
             assert!(y.contains("<c:ptCount val=\"20000\"/>") && y.matches("<c:v>was</c:v>").count() > 3000);
         }
     }
+    /// The labels that are in cells: what is inside of their extension is not of it, and Excel does not read a
+    /// file that says so.
+    #[test]
+    fn the_labels_that_are_in_cells_follow_them() {
+        let (mut l, mut e) = book();
+        e.insert_chart(&mut l, 0, Range::read("A1:B5").unwrap(), preset::COLUMNS).unwrap();
+        let part = e.package.names().find(|n| n.starts_with("xl/charts/chart")).unwrap().to_string();
+        let x = String::from_utf8(e.package.part(&part).unwrap()).unwrap();
+        let sheet = l.sheets[0].name.clone();
+        let labels = format!("<c:extLst><c:ext uri=\"{{02D57815-91ED-43cb-92C2-25804820EDAC}}\" xmlns:c15=\"http://schemas.microsoft.com/office/drawing/2012/chart\"><c15:datalabelsRange><c15:f>'{sheet}'!$F$1:$F$2</c15:f><c15:dlblRangeCache><c:ptCount val=\"2\"/><c:pt idx=\"0\"><c:v>a</c:v></c:pt></c15:dlblRangeCache></c15:datalabelsRange></c:ext></c:extLst>");
+        let at = x.find("</c:ser>").unwrap();
+        e.package.set(&part, [&x[..at], &labels, &x[at..]].concat().into_bytes());
+        e.write(&mut l, 0, vec![(0, 5, "one".into()), (1, 5, "two".into())]).unwrap();
+        e.refresh_charts(&l).unwrap();
+        let y = String::from_utf8(e.package.part(&part).unwrap()).unwrap();
+        let want = "<c15:dlblRangeCache><c:ptCount val=\"2\"/><c:pt idx=\"0\"><c:v>one</c:v></c:pt><c:pt idx=\"1\"><c:v>two</c:v></c:pt></c15:dlblRangeCache>";
+        assert!(y.contains(want), "{y}");
+    }
     /// How long the charts take of a saving.
     #[test]
     #[ignore = "it measures"]

@@ -432,6 +432,8 @@ fn text(t: &str, e: Style, s: &mut String) {
             // One letter per `mi`: that way each one gets the italic it should have.
             let v = variant(e, true).map(|v| format!(" mathvariant=\"{v}\"")).unwrap_or_default();
             let _ = write!(s, "<mi{v}>{}</mi>", escape(&c.to_string()));
+        } else if c == '&' {
+            // Where the lines are aligned, which is not a sign.
         } else if c == ' ' {
             s.push_str("<mspace width=\"0.5em\"/>");
         } else {

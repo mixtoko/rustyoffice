@@ -75,6 +75,8 @@ pub struct Shape {
     pub look: Option<Arc<Node>>,
     /// The picture that fills it, as `look` says.
     pub picture: Option<Arc<Vec<u8>>>,
+    /// What gives it its text, as a formula would say it: `$A$1`, or a name.
+    pub cell: Option<Arc<str>>,
 }
 /// Most links of the text of a shape.
 const MOST_LINKS: usize = 2000;
@@ -157,6 +159,7 @@ impl Shape {
             link: None,
             look: None,
             picture: None,
+            cell: None,
         }
     }
     /// The background and the border of a picture, as a rectangle.
@@ -262,6 +265,7 @@ impl Shape {
             link: None,
             look: sp.filter(|_| more).map(|s| Arc::new(s.clone())),
             picture: None,
+            cell: x.attr("textlink").filter(|t| !t.is_empty() && body.is_some() && !line).map(Arc::from),
         }
     }
     /// With where it and the links of its text lead, as the drawing it is in says. `x`: what it was read from.
@@ -579,6 +583,9 @@ impl Editor {
                 }
             }
             let letters = |s: &Shape| (s.text.clone(), s.color, s.size, s.bold, s.italic, s.across, s.down, s.warp.clone());
+            if old.text != new.text {
+                crate::linked_text::unlink(&mut x);
+            }
             if letters(&old) != letters(new) && !new.line && !crate::shape_text::change(a, &mut x, &old, new) {
                 let mut body = a.from_text(&new.body());
                 // WordArt stays bent, and turned letters turned.

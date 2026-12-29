@@ -28,7 +28,7 @@ fn place(e: &Editor, a: &Json) -> R<(TextPos, bool)> {
         (false, false) => Err("Give after or before, not both.".into()),
         (false, _) => Ok((tail(e, paragraph(e, a, "after")?), false)),
         (_, false) => Ok((TextPos { p: paragraph(e, a, "before")?, i: 0 }, true)),
-        _ => Ok((e.final_(), false)),
+        _ => Ok((e.end_of(e.start().p), false)),
     }
 }
 /// An empty paragraph there, for something that goes alone. It is put whole, as the text of another document:

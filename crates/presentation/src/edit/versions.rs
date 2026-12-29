@@ -130,7 +130,7 @@ fn each(words: &[u64]) -> impl Iterator<Item = u64> + '_ {
         if last.1 == 1 { *w } else { hash(&last) }
     })
 }
-fn hash(x: &(impl Hash + ?Sized)) -> u64 {
+pub(super) fn hash(x: &(impl Hash + ?Sized)) -> u64 {
     let mut h = DefaultHasher::new();
     x.hash(&mut h);
     h.finish()

@@ -1400,6 +1400,9 @@ las líneas dobles o triples se guardan, pero otros programas las enseñan senci
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	linie i litery z gradientem lub deseniem są zapisywane, ale inne programy pokazują je w jednym kolorze
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	akapity rozłożone są zapisywane, ale inne programy pokazują je wyjustowane
 Las guías fonéticas de las celdas no se guardan en ODS.	Oznaczenia fonetyczne komórek nie są zapisywane w ODS.
+La imagen de fondo de una hoja no se guarda en ODS.	Obraz tła arkusza nie jest zapisywany w ODS.
+Lo que hay dibujado encima de un gráfico no se guarda en ODS.	To, co narysowano na wykresie, nie jest zapisywane w ODS.
+Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.	Widoki arkusza poszczególnych osób i mapy XML programu Excel nie są zapisywane w ODS.
 Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	Desenie i gradienty komórek są zapisywane, ale inne programy pokazują je jako jednolity kolor.
 Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	Własne style tabel skoroszytu są zapisywane, ale inne programy pokazują tabelę bez stylu.
 Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	Ikony wybrane pojedynczo w formatowaniu warunkowym są zapisywane, ale inne programy pokazują ikony z ich zestawu.
@@ -1464,3 +1467,10 @@ Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se c
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Formanty formularza pozostają w pliku DOCX jako obraz: w innych programach nie można ich wypełnić.
 Los controles de formulario se guardan en RTF como una imagen.	Formanty formularza są zapisywane w RTF jako obraz.
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Lista formularza z własnymi wierszami jest pusta w programie Excel: tam pochodzą one tylko z komórek.
+Los controles de contenido que tienen una imagen, o filas o celdas de una tabla, se guardan en ODT como lo que tienen dentro.	Kontrolki zawartości, które mają obraz albo wiersze lub komórki tabeli, są zapisywane w ODT jako to, co mają w środku.
+Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.	Kontrolki ActiveX są zapisywane w ODT jako obraz: tam nie można ich już używać.
+Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.	Filmy internetowe są zapisywane w ODT jako ich obraz, bez filmu.
+Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.	Dokumenty, które dokument główny Worda ma w innych plikach, nie są zapisywane w ODT.
+en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	w pliku PPTX linie wymiarowe mają swój wymiar tylko w tym programie: w innych są strzałkami bez liczby
+la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	pismo odręczne i modele 3D są zapisywane jako obrazy: nie można już wymazać kresek ani obrócić modelu
+los controles ActiveX de las diapositivas se pierden	formanty ActiveX slajdów zostają utracone

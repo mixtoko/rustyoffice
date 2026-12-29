@@ -31,7 +31,7 @@ mod frame;
 mod letters;
 pub(crate) mod ppt_kept;
 mod caption;
-mod measured;
+pub mod measured;
 mod tips;
 pub(crate) mod look;
 pub(crate) mod outlines;

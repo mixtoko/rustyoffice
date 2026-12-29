@@ -1,5 +1,6 @@
 //! Sections: names for stretches of slides that follow one another (`p14:sectionLst`).
 use super::*;
+use ooxml::light_sort::LightSort as _;
 use ooxml::tree::escape;
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -116,7 +117,9 @@ impl Editor {
         }
     }
     fn fresh_section(&mut self, name: &str) -> Held {
-        let used: HashSet<&str> = self.state.slides.iter().filter_map(|d| d.section.as_ref()).map(|s| &*s.id).collect();
+        // Also those of the file with no slides, which are still in it.
+        let empty: Vec<String> = listed(&self.pres).into_iter().map(|s| s.0).collect();
+        let used: HashSet<&str> = self.state.slides.iter().filter_map(|d| d.section.as_ref()).map(|s| &*s.id).chain(empty.iter().map(String::as_str)).collect();
         let id = (1u32..).map(|k| format!("{{5EC71011-0000-4000-8000-{k:012X}}}")).find(|i| !used.contains(&**i)).unwrap_or_default();
         Some(Arc::new(Section { id, name: cut(name) }))
     }
@@ -221,6 +224,33 @@ impl Editor {
         if was.iter().filter(|s| !s.2.is_empty()).eq(now.iter()) {
             return;
         }
+        // One that had no slides stays, behind the one it was after. Without any other, there are none.
+        if !now.is_empty() {
+            let mut places: HashMap<String, usize> = now.iter().enumerate().map(|(k, s)| (s.0.clone(), k + 1)).collect();
+            let mut at = 0;
+            // By place, and in the order they were in.
+            let mut empty: Vec<(usize, (String, String, Vec<u32>))> = vec![];
+            for s in was {
+                match places.get(&s.0) {
+                    Some(k) => at = *k,
+                    None if s.2.is_empty() => {
+                        places.insert(s.0.clone(), at);
+                        empty.push((at, s));
+                    }
+                    None => {}
+                }
+            }
+            empty.light_sort_by_key(|e| e.0);
+            let mut empty = empty.into_iter().peekable();
+            let mut all = vec![];
+            for (k, s) in now.into_iter().map(Some).chain([None]).enumerate() {
+                while let Some((_, e)) = empty.next_if(|e| e.0 <= k) {
+                    all.push(e);
+                }
+                all.extend(s);
+            }
+            now = all;
+        }
         let pp = pres.root.prefix().to_string();
         let mut list = pres.root.child("extLst").cloned();
         if let Some(l) = &mut list {
@@ -304,6 +334,38 @@ mod tests {
         // The last slide of a section takes it along.
         e.delete_slide(6).unwrap();
         are(&e, &[(0, "First"), (3, "A & b")]);
+    }
+    /// PowerPoint keeps the sections that have no slides: they are not seen here, and stay.
+    #[test]
+    fn sections_without_slides_stay_in_their_place() {
+        let mut e = deck(4);
+        e.add_section(2, "B", "A").unwrap();
+        let b = e.bytes().unwrap();
+        let mut q = Package::from_bytes(b).unwrap();
+        let p = e.pres_part.clone();
+        let x = String::from_utf8(q.part(&p).unwrap()).unwrap();
+        let empty = |n: u32| format!("<p14:section name=\"Empty {n}\" id=\"{{5EC71011-0000-4000-8000-{n:012X}}}\"><p14:sldIdLst/></p14:section>");
+        let (a, z) = x.split_at(x.find("<p14:section ").unwrap());
+        let (y, z) = z.split_at(z.find("</p14:section>").unwrap() + 14);
+        q.set(&p, format!("{a}{}{y}{}{}{}", empty(7), empty(3), empty(4), z.replace("</p14:sectionLst>", &(empty(5) + "</p14:sectionLst>"))).into_bytes());
+        let b = q.write_linked().unwrap();
+        let names = |e: &mut Editor| listed(&in_file(e).1.pres).into_iter().map(|s| s.1).collect::<Vec<_>>().join(", ");
+        type Change = fn(&mut Editor);
+        let all: [(Change, &str); 6] = [
+            (|e| { e.duplicate(0).unwrap(); }, "Empty 7, A, Empty 3, Empty 4, B, Empty 5"),
+            (|e| e.move_slide(3, 0).unwrap(), "Empty 7, A, Empty 3, Empty 4, B, Empty 5"),
+            (|e| e.rename_section(0, "C").unwrap(), "Empty 7, C, Empty 3, Empty 4, B, Empty 5"),
+            (|e| e.remove_section(2).unwrap(), "Empty 7, A, Empty 3, Empty 4, Empty 5"),
+            // The new one does not take the identifier of one that is not seen.
+            (|e| (0..2).for_each(|_| e.add_section(1 + 2 * (e.sections().len() - 2), "N", "").unwrap()), "Empty 7, A, Empty 3, Empty 4, N, B, Empty 5, N"),
+            (|e| (0..2).for_each(|_| e.remove_section(0).unwrap()), ""),
+        ];
+        for (k, (change, want)) in all.iter().enumerate() {
+            let mut e = Editor::new(b.clone()).unwrap();
+            assert_eq!(e.sections().len(), 2);
+            change(&mut e);
+            assert_eq!(names(&mut e), *want, "{k}");
+        }
     }
     /// PowerPoint offers to repair a file whose sections name a slide that is not there, or lack one.
     #[test]

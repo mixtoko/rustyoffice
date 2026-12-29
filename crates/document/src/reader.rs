@@ -1,6 +1,6 @@
 use crate::ruby::{Ruby, RubyAlign, LONGEST};
 use crate::styles::{align, side, shadow, twips, Styles};
-use crate::numbering::{number, symbol, Numbering};
+use crate::numbering::{number, symbol, symbol_of, Numbering};
 use crate::*;
 use ooxml::contour::Contour;
 use ooxml::xml::Node;
@@ -484,7 +484,7 @@ impl DocReader<'_> {
                 self.e.apply_char(&mut c, r);
             }
             c.hidden = false;
-            if matches!(&*c.font, "Symbol" | "Wingdings" | "Wingdings 2" | "Wingdings 3" | "Webdings") {
+            if ooxml::symbol_fonts::is(&c.font) {
                 c.font = base.font.clone();
             }
             let picture = nv.picture.and_then(|i| self.bullet(i, c.size));
@@ -787,7 +787,7 @@ impl DocReader<'_> {
                     let k = x.attr("char").and_then(|h| u32::from_str_radix(h, 16).ok()).and_then(char::from_u32);
                     if let Some(k) = k {
                         let k = if (k as u32) < 0x100 { char::from_u32(0xF000 + k as u32).unwrap_or(k) } else { k };
-                        self.put(v, c, RunContent::Text(symbol(k).into()), x.id, false);
+                        self.put(v, c, RunContent::Text(x.attr("font").map_or_else(|| symbol(k), |f| symbol_of(f, k)).into()), x.id, false);
                     }
                 }
                 "footnoteReference" | "endnoteReference" => {

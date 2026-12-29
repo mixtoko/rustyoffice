@@ -293,6 +293,17 @@ fn it_writes_texts() {
     let t = c.good("read_text", r#"{"path":"long.docx"}"#);
     c.edit("edit_text", "long.docx", r#","track_changes":false"#, &format!(r#"[{{"action":"insert_page_break","before":"{}"}},{{"action":"insert_contents","before":"{}"}}]"#, id(&t, "Two"), id(&t, "One")));
     has(&c.good("read_text", r#"{"path":"long.docx"}"#), &[r"One\t1", r"Two\t2"]);
+    // Without saying where, it is the end of the text, and not of the last note nor of the footer.
+    for ext in ["docx", "odt"] {
+        let p = format!("notes.{ext}");
+        c.good("create_document", &format!(r#"{{"output":"{p}","text":"Only one\n"}}"#));
+        let only = id(&c.good("read_text", &format!(r#"{{"path":"{p}"}}"#)), "Only one");
+        c.edit("edit_text", &p, "", &format!(r#"[{{"action":"insert_footnote","id":"{only}","text":"A note"}},{{"action":"set_footer","center":"Foot"}}]"#));
+        c.edit("edit_text", &p, "", r#"[{"action":"insert_text","text":"At the end"},{"action":"insert_table","rows":[["Cell"]]},{"action":"insert_page_break"}]"#);
+        let t = c.good("read_text", &format!(r#"{{"path":"{p}"}}"#));
+        let at = |x: &str| t.find(x).unwrap_or_else(|| panic!("{x}: {t}"));
+        assert!(at("Only one") < at("At the end") && at("At the end") < at("Cell") && at("Cell") < at("A note"), "{t}");
+    }
     assert_eq!(c.end(), "");
     assert_eq!(names(&d.join("tmp")), [""; 0]);
     assert!(names(&d.join("docs")).iter().all(|n| !n.starts_with('.') && !n.contains(".bak")));

@@ -1420,6 +1420,9 @@ las líneas dobles o triples se guardan, pero otros programas las enseñan senci
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	les línies i les lletres amb degradat o trama es desen, però altres programes les mostren d’un sol color
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	els paràgrafs distribuïts de costat a costat es desen, però altres programes els mostren justificats
 Las guías fonéticas de las celdas no se guardan en ODS.	Les guies fonètiques de les cel·les no es desen en ODS.
+La imagen de fondo de una hoja no se guarda en ODS.	La imatge de fons d’un full no es desa en ODS.
+Lo que hay dibujado encima de un gráfico no se guarda en ODS.	El que hi ha dibuixat damunt d’un gràfic no es desa en ODS.
+Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.	Les vistes de full de cada persona i els mapes XML de l’Excel no es desen en ODS.
 Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	Les trames i els degradats de les cel·les es desen, però altres programes els mostren com un color llis.
 Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	Els estils de taula propis del llibre es desen, però altres programes mostren la taula sense estil.
 Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	Les icones triades una a una en un format condicional es desen, però altres programes mostren les del seu joc.
@@ -1484,3 +1487,10 @@ Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se c
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Els controls de formulari queden en un DOCX com una imatge: en altres programes no es poden emplenar.
 Los controles de formulario se guardan en RTF como una imagen.	Els controls de formulari es desen en RTF com una imatge.
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Una llista de formulari amb línies pròpies queda buida a l'Excel: allà només surten de cel·les.
+Los controles de contenido que tienen una imagen, o filas o celdas de una tabla, se guardan en ODT como lo que tienen dentro.	Els controls de contingut que tenen una imatge, o files o cel·les d'una taula, es desen en ODT com el que tenen a dins.
+Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.	Els controls ActiveX es desen en ODT com una imatge: allà ja no es poden fer servir.
+Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.	Els vídeos d'internet es desen en ODT com la seva imatge, sense el vídeo.
+Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.	Els documents que un document mestre de Word té en altres fitxers no es desen en ODT.
+en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	en un PPTX les línies de cota només tenen la mida en aquest programa: en els altres són fletxes sense xifra
+la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	la tinta i els models 3D es desen com a imatges: ja no es poden esborrar els traços ni girar el model
+los controles ActiveX de las diapositivas se pierden	els controls ActiveX de les diapositives es perden

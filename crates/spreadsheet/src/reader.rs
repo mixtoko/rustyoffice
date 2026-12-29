@@ -684,6 +684,7 @@ impl ReadState<'_> {
             let (mut heights, mut autos) = (vec![], vec![]);
             let mut default_width = 64f64;
             let mut cf_order = 0;
+            let mut checks = 0;
             let mut inside = false;
             let mut shell = None;
             loop {
@@ -876,7 +877,10 @@ impl ReadState<'_> {
                                 let v = conditional::read(&n, &|c| self.e.color(c), &mut h.warnings, &mut cf_order);
                                 h.conditional.extend(v);
                             }
-                            b"dataValidations" => h.validations = crate::validation::read(&n),
+                            b"dataValidations" => {
+                                checks = n.all_items("dataValidation").count() as u32;
+                                h.validations = crate::validation::read(&n);
+                            }
                             b"autoFilter" => h.filter = crate::filter::Filter::read(&n, &self.e.dxf),
                             b"drawing" => drawing = n.rel("id").map(String::from),
                             b"legacyDrawingHF" => logos = n.rel("id").map(String::from),
@@ -888,6 +892,7 @@ impl ReadState<'_> {
                                 if let Some(g) = &mut h.filter {
                                     g.read_any(&n, &self.e.dxf);
                                 }
+                                crate::validation::outside(&n, checks, &mut h.validations);
                                 conditional::extended(&n, &mut h.conditional, &|c| self.e.color(c));
                                 h.conditional.extend(conditional::outside(&n, &|c| self.e.color(c), &mut h.warnings, &mut cf_order));
                                 let mut others = false;

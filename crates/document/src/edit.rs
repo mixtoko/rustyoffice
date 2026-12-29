@@ -111,6 +111,8 @@ mod word_tests;
 #[cfg(test)]
 mod open_zones_tests;
 #[cfg(test)]
+mod from_word_tests;
+#[cfg(test)]
 mod guard_tests;
 mod hyphen_options;
 mod cell_formulas;
@@ -1168,7 +1170,7 @@ fn clear_changes(e: &mut Elem) {
             Child::E(x) if matches!(x.local(), "del" | "moveFrom") => {
                 e.children.remove(i);
             }
-            Child::E(x) if matches!(x.local(), "ins" | "moveTo") => {
+            Child::E(x) if changes::is_rev(x) => {
                 let v = std::mem::take(&mut x.children);
                 e.children.splice(i..i + 1, v);
             }

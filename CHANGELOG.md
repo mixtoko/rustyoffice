@@ -5,6 +5,40 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- AI agents can add text, tables, pictures and charts at the end of a document that has notes, a header or a footer without saying after which paragraph. It was refused.
+- RustyImpress: a slide that is duplicated, pasted or brought from another presentation keeps what is drawn in its notes: pictures, shapes and links. Only the text came.
+- RustyImpress: the sections of a PowerPoint presentation that have no slides stay when it is saved. Adding, moving or deleting any slide deleted them.
+- RustyImpress: a button of a slide master that leads to a slide keeps its link when both come from another presentation.
+- RustyImpress: it says when a link of the slides or shapes that are pasted or brought led to a slide that did not come. The link disappeared without a word.
+- RustyImpress and RustyDraw: shapes pasted in another window come also when an add-in had put its labels on them, and so do a zoom, ink, a 3D model or a picture with an artistic effect, as pictures. They were left out without a word. Of those that cannot come, such as SmartArt, it is said.
+- RustyImpress: it says when a new design takes away the pictures, texts or drawings of the slide master there was.
+- RustyImpress and RustyDraw: saving as PPTX says that other programs see dimension lines as arrows without a figure.
+- RustyImpress: a button that starts a custom show of a PowerPoint presentation still starts the same one after any change in the settings of the slide show. They were numbered again, and it could start another one or none.
+- RustyImpress: a link to a custom show does not start another one with the same number when its slide or its shape is pasted or brought in another presentation: it is taken away, and it says so.
+- RustyImpress: the guides of a PowerPoint presentation keep their colour when one is moved, added or deleted, and when the size of the slides changes.
+- RustyImpress: saving a PPTX as ODP says that the ActiveX controls of the slides are lost.
+- RustyImpress: saving a PPTX as ODP says that ink and 3D models become pictures, and that what is drawn on the notes and handout masters is lost.
+- RustyCalc: the copy of a sheet called as a column could be, such as `Jan`, has its own print area and titles. In a workbook of Excel they were of the other sheet, so the copy printed all of it.
+- RustyCalc: a shape linked to a cell shows what the cell says now, on the screen, on paper and in the file. It went on showing what it said when Excel saved the workbook. What is typed in one of them stays: Excel put the text of the cell back.
+- RustyCalc: changing a cell that gives its label to a point of a chart saves an XLSX that Excel can read.
+- RustyCalc: a formula that reads the cells of an array that is not calculated here, as that of `GROUPBY`, has no value either when its data change. It took them as empty, and a sum gave 0.
+- RustyCalc: the filters that each person has in a shared workbook, and the cells of an XML map, follow their rows and columns.
+- RustyCalc: saving as ODS says that the queries and connections, what is drawn on a chart, the background picture of a sheet, the sheet views of each person and the XML maps do not go.
+- RustyCalc: a table that is changed, as when a header is renamed, keeps how it was sorted; and filtering a list or a table leaves without a button the columns that did not show it.
+- RustyWriter: the signs that Word inserts from the Symbol and Wingdings fonts are the ones that they are: the micro of 10 μm was read as an m, and replacing the m took it away. LibreOffice shows those of Wingdings in an ODT too.
+- RustyWriter: the white letters that the shapes of Word have by their style go on being white in an ODT. They became black.
+- RustyWriter: a DOCX with a content control at the beginning of a paragraph, before a space, can be saved as ODT. It was refused.
+- Equations: in an ODT, the lines of Word aligned at a sign no longer have an ∧ and a question mark in LibreOffice, and what goes between the parts of a parenthesis is kept. It became a vertical line. An & of LibreOffice is its ∧.
+- RustyCalc: the validations that Excel keeps apart, as those with a list in another sheet, are there: their list is shown and what is typed is checked. They were not read, so another one could be set over them, and they stayed behind when their cells were cut or copied.
+- RustyCalc: the text of a shape linked to a cell, the ranges to consolidate, the parameters of a query and the sparklines follow the cells that they name when rows, columns or cells are moved, or a sheet gets another name. They went on naming the old place. The sparklines and the linked shapes of a copied sheet show the cells of the copy.
+- RustyCalc: cutting the source of a pivot table, or cells named in a calculated column of a table, is followed by them also when no formula uses those cells.
+- RustyCalc: a conditional format or a validation that is cut to another sheet goes on looking at the cells that were not cut. It looked at those of the new sheet.
+- RustyCalc: deleting rows with sparklines or notes leaves nothing of them in the XLSX. What was left could not be read by Excel.
+- RustyWriter: a freeform shape made in Word keeps its line when it is cut and pasted, or when the changes beside it are accepted or rejected. Its first point was deleted, and the shape could not be drawn any more.
+- RustyWriter: a drawing canvas of Word is saved in an ODT with all its shapes, texts and pictures. It was left empty without a word.
+- RustyWriter: a horizontal line of Word has its width in an ODT. It was so narrow that it was not seen.
+- RustyWriter: a check box of Word with signs of its own keeps them in an ODT and back.
+- RustyWriter: saving a DOCX as ODT says when ActiveX controls, online videos, the parts of a master document, or the content controls around pictures, rows and cells do not get there. It was not said.
 - RustyCalc: a shape filled with a picture is seen and printed with it, and keeps it when an ODS is saved, in tiles, stretched or once, and also from ODS to XLSX and back. It became a plain colour in an ODS, and in an XLSX it was not seen.
 - RustyCalc: the scenarios of an ODS keep the colour of their border, what is copied with them and which one is active when it is saved.
 - RustyCalc: saving an ODS as XLSX says when a form list has its own lines, which are empty in Excel. It was not said.

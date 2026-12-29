@@ -23,6 +23,7 @@ pub mod shapes;
 pub mod shown_dates;
 pub mod smartart;
 pub mod stand_in;
+pub mod symbol_fonts;
 pub mod theme;
 pub mod paper;
 pub mod header_pictures;

@@ -148,6 +148,8 @@ function Start-Office([string[]]$a, [string]$title, [int]$colours = 60) {
     $t = Get-Date
     $script:look = -1
     $drawn = Wait {
+        # What covers ours has colours too, and would be taken for the document.
+        [Native]::Guard()
         $n = (Look (Capture) $w).Colours
         $same = $n -gt $colours -and $n -eq $script:look
         $script:look = $n

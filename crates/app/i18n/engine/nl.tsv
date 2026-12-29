@@ -1400,6 +1400,9 @@ las líneas dobles o triples se guardan, pero otros programas las enseñan senci
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	lijnen en letters met een kleurverloop of patroon worden opgeslagen, maar andere programma's tonen ze in één kleur
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	verdeelde alinea's worden opgeslagen, maar andere programma's tonen ze uitgevuld
 Las guías fonéticas de las celdas no se guardan en ODS.	De fonetische hulp van de cellen wordt niet in ODS opgeslagen.
+La imagen de fondo de una hoja no se guarda en ODS.	De achtergrondafbeelding van een blad wordt niet in ODS opgeslagen.
+Lo que hay dibujado encima de un gráfico no se guarda en ODS.	Wat over een grafiek is getekend, wordt niet in ODS opgeslagen.
+Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.	De bladweergaven van elke persoon en de XML-toewijzingen van Excel worden niet in ODS opgeslagen.
 Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	De patronen en kleurverlopen van de cellen worden opgeslagen, maar andere programma's tonen ze als een effen kleur.
 Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	De eigen tabelstijlen van de werkmap worden opgeslagen, maar andere programma's tonen de tabel zonder stijl.
 Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	Pictogrammen die een voor een zijn gekozen in een voorwaardelijke opmaak, worden opgeslagen, maar andere programma's tonen die van hun set.
@@ -1464,3 +1467,10 @@ Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se c
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	De formulierbesturingselementen staan in een DOCX als afbeelding: in andere programma's kunnen ze niet worden ingevuld.
 Los controles de formulario se guardan en RTF como una imagen.	De formulierbesturingselementen worden in RTF opgeslagen als afbeelding.
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Een formulierlijst met eigen regels is leeg in Excel: daar komen ze alleen uit cellen.
+Los controles de contenido que tienen una imagen, o filas o celdas de una tabla, se guardan en ODT como lo que tienen dentro.	Inhoudsbesturingselementen met een afbeelding, of met rijen of cellen van een tabel, worden in ODT opgeslagen als wat erin staat.
+Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.	ActiveX-besturingselementen worden in ODT als afbeelding opgeslagen: daar zijn ze niet meer te gebruiken.
+Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.	Onlinevideo's worden in ODT opgeslagen als hun afbeelding, zonder de video.
+Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.	De documenten die een Word-hoofddocument in andere bestanden heeft, worden niet in ODT opgeslagen.
+en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	in een PPTX hebben maatlijnen hun maat alleen in dit programma: in andere zijn het pijlen zonder getal
+la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	inkt en 3D-modellen worden opgeslagen als afbeeldingen: de streken kunnen niet meer worden gewist en het model niet meer gedraaid
+los controles ActiveX de las diapositivas se pierden	de ActiveX-besturingselementen van de dia's gaan verloren

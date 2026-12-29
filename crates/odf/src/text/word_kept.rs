@@ -39,7 +39,7 @@ static FRAME: Place = Place {
     order: &[],
 };
 pub static CONTROL: Place = Place {
-    rows: &[("w:temporary", Whole), ("w:dataBinding", Whole), ("w15:dataBinding", Whole), ("w15:color", Whole), ("w15:appearance", Whole), ("w:text", Attrs(&["w:multiLine"])), ("w:group", Whole)],
+    rows: &[("w:temporary", Whole), ("w:dataBinding", Whole), ("w15:dataBinding", Whole), ("w15:color", Whole), ("w15:appearance", Whole), ("w:text", Attrs(&["w:multiLine"])), ("w:group", Whole), ("w14:checkbox", Whole)],
     #[rustfmt::skip]
     order: &[
         "w:rPr", "w:alias", "w:tag", "w:lock", "w:placeholder", "w:temporary", "w:showingPlcHdr", "w15:dataBinding", "w:dataBinding", "w15:color", "w15:appearance",
@@ -191,6 +191,8 @@ fn wanted(place: &Place, x: &E) -> bool {
     let val = x.attr("w:val");
     match x.n.as_str() {
         "w:shd" => !matches!(val, None | Some("clear" | "nil" | "solid")),
+        // With signs that are not those that everybody uses.
+        "w14:checkbox" => [("w14:checkedState", "2612"), ("w14:uncheckedState", "2610")].iter().any(|(n, usual)| x.child(n).is_some_and(|s| s.attr("w14:val") != Some(usual))),
         "w14:textFill" => x.child("w14:solidFill").is_none(),
         "w14:textOutline" => x.elems().any(|f| !f.is("w14:noFill")),
         "w:jc" => val.is_some_and(|v| v.ends_with("Kashida") || !std::ptr::eq(place, &PARAGRAPH)),

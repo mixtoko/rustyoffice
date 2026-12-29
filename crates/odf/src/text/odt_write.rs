@@ -1714,9 +1714,9 @@ impl OdtWriter<'_> {
                 }
                 Ins::FormStart(f) => {
                     let (a, b) = super::forms::odt(f);
+                    // Not all of them count as something before a space.
                     o.push_str(&a);
                     open.add(b);
-                    spacing = false;
                 }
                 Ins::FormEnd => open.close_form(o, "</text:a>"),
                 Ins::RubyStart(r) => {

@@ -1400,6 +1400,9 @@ las líneas dobles o triples se guardan, pero otros programas las enseñan senci
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	as liñas e as letras en degradado ou con trama gárdanse, pero outros programas amósanas dunha soa cor
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	os parágrafos distribuídos de lado a lado gárdanse, pero outros programas amósanos xustificados
 Las guías fonéticas de las celdas no se guardan en ODS.	As guías fonéticas das celas non se gardan en ODS.
+La imagen de fondo de una hoja no se guarda en ODS.	A imaxe de fondo dunha folla non se garda en ODS.
+Lo que hay dibujado encima de un gráfico no se guarda en ODS.	O que hai debuxado enriba dunha gráfica non se garda en ODS.
+Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.	As vistas de folla de cada persoa e os mapas XML de Excel non se gardan en ODS.
 Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	As tramas e os degradados das celas gárdanse, pero outros programas amósanos como unha cor lisa.
 Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	Os estilos de táboa propios do libro gárdanse, pero outros programas amosan a táboa sen estilo.
 Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	As iconas elixidas unha a unha nun formato condicional gárdanse, pero outros programas amosan as do seu xogo.
@@ -1464,3 +1467,10 @@ Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se c
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Os controis de formulario quedan nun DOCX como unha imaxe: noutros programas non se poden cubrir.
 Los controles de formulario se guardan en RTF como una imagen.	Os controis de formulario gárdanse en RTF como unha imaxe.
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Unha lista de formulario con liñas propias queda baleira en Excel: alí só saen de celas.
+Los controles de contenido que tienen una imagen, o filas o celdas de una tabla, se guardan en ODT como lo que tienen dentro.	Os controis de contido que teñen unha imaxe, ou filas ou celas dunha táboa, gárdanse en ODT como o que teñen dentro.
+Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.	Os controis ActiveX gárdanse en ODT como unha imaxe: alí xa non se poden usar.
+Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.	Os vídeos de internet gárdanse en ODT como a súa imaxe, sen o vídeo.
+Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.	Os documentos que un documento mestre de Word ten noutros ficheiros non se gardan en ODT.
+en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	nun PPTX as liñas de cota só teñen a súa medida neste programa: nos demais son frechas sen cifra
+la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	a tinta e os modelos 3D gárdanse como imaxes: xa non se poden borrar os trazos nin xirar o modelo
+los controles ActiveX de las diapositivas se pierden	os controis ActiveX das diapositivas pérdense
