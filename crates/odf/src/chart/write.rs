@@ -20,7 +20,11 @@ struct Styles {
 impl Styles {
     /// Name of the style with those properties (`chart:…`, `draw:…` and `fo:…` attributes).
     fn name(&mut self, chart: &str, graphic: &str, text: &str, code: Option<&str>) -> String {
-        let data = code.and_then(|c| self.format(c)).map(|d| format!(" style:data-style-name=\"{d}\"")).unwrap_or_default();
+        // The labels have one for the percentages, and another one for the values.
+        let number = |k: &str| chart.contains(&format!(" chart:data-label-number=\"{k}\""));
+        let percent = number("percentage") || number("value-and-percentage") && code.is_some_and(|c| c.contains('%'));
+        let which = if percent { "percentage-data" } else { "data" };
+        let data = code.and_then(|c| self.format(c)).map(|d| format!(" style:{which}-style-name=\"{d}\"")).unwrap_or_default();
         let mut body = String::new();
         for (tag, v) in [("chart", chart), ("graphic", graphic), ("text", text)] {
             if let Some((attrs, inside)) = v.split_once('\0') {

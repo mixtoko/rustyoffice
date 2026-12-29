@@ -3385,7 +3385,6 @@ impl Xlsx {
         const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         self.write_changes();
         let cells = self.cell_styles_xml();
-        let font0 = self.fonts.first().cloned().unwrap_or_default();
         let mut fonts: Vec<String> = self.fonts.iter().filter_map(|f| f.name.clone()).collect();
         fonts.light_sort();
         fonts.dedup();
@@ -3434,8 +3433,6 @@ impl Xlsx {
         );
         // Styles: the "Default" one carries the font of Excel's style 0.
         let x0 = self.xfs.first().cloned().unwrap_or_default();
-        let f0 = self.fonts.get(x0.font).cloned().unwrap_or(font0);
-        let text0 = Self::text_props(&f0, None);
         let [c0, p0, letters0] = self.looks(&x0);
         let mut common = String::new();
         let data0 = self.data_xml("N0Defecto", x0.format).map(|x| {
@@ -3456,7 +3453,6 @@ impl Xlsx {
         }
         auto_est.push_str(&super::header_footer::styles(&self.header_looks));
         // Conditional formatting styles.
-        let base = Some(&f0);
         for i in std::mem::take(&mut self.used_dxfs) {
             if self.named_of_dxf(i).is_some() {
                 continue;
@@ -3507,7 +3503,6 @@ impl Xlsx {
                 if let Some(c) = f.color {
                     t.push_str(&format!(" fo:color=\"{}\"{}", hex(c), said("char", c)));
                 }
-                let _ = base;
                 if !t.is_empty() {
                     common.push_str(&format!("<style:text-properties{t}/>"));
                 }
@@ -3518,10 +3513,11 @@ impl Xlsx {
         let common = self.new_shapes.map(|n| n.default_style()).unwrap_or_default() + &as_elements(common) + &if self.themed { crate::theme_color::theme(&self.theme.colors) } else { String::new() };
         let markers: String = if self.shapes > 0 { std::iter::once(super::shapes::MARKER).chain(self.gradients.values().map(String::as_str)).collect() } else { String::new() };
         let rows = self.row_default.map(|h| format!("<style:default-style style:family=\"table-row\"><style:table-row-properties style:row-height=\"{h}pt\" style:use-optimal-row-height=\"true\"/></style:default-style>")).unwrap_or_default();
-        let own0 = as_elements(format!("<style:text-properties{letters0}/>"));
-        let text0 = as_elements(format!("<style:text-properties{text0}/>"));
+        // Only there: LibreOffice gives what "Default" says to the cells where a conditional format is
+        // in force, over the letter that they have.
+        let text0 = as_elements(format!("<style:text-properties{letters0}/>"));
         let styles = format!(
-            "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles>{markers}{rows}<style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/>{text0}</style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}{own0}</style:style>{common}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
+            "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles>{markers}{rows}<style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/>{text0}</style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}</style:style>{common}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
             data0.as_ref().map(|d| format!(" style:data-style-name=\"{d}\"")).unwrap_or_default(),
             if c0.is_empty() { String::new() } else { as_elements(format!("<style:table-cell-properties{c0}/>")) },
             if p0.is_empty() { String::new() } else { format!("<style:paragraph-properties{p0}/>") },

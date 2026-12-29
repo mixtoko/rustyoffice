@@ -96,6 +96,27 @@ fn what_odf_does_not_say_of_axes_bubbles_and_errors() {
     let x = more(part(&format!("<c:plotArea><c:bubbleChart><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>{}{}{}</c:ser>{size}{AX}</c:bubbleChart>{}</c:plotArea>", numbers("xVal", "A"), numbers("yVal", "B"), numbers("bubbleSize", "C"), axes(""))));
     assert!(x.contains(size), "{x}");
 }
+/// ODF tells the format of the percentages from that of the values.
+#[test]
+fn the_format_of_the_percentages() {
+    let round = |shown: &str, code: &str| {
+        let labels = format!("<c:dLbls><c:numFmt formatCode=\"{code}\" sourceLinked=\"0\"/>{shown}</c:dLbls>");
+        let p = part(&format!("<c:plotArea><c:pieChart>{}</c:pieChart></c:plotArea>", ser(0, &labels)));
+        let o = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+        let x = to_ooxml(&Node::read(o.as_bytes()).unwrap(), SHEET).unwrap().xml;
+        (o.contains("style:percentage-data-style-name="), x.contains(&format!("<c:numFmt formatCode=\"{code}\" sourceLinked=\"0\"/>")), o)
+    };
+    let (value, percent) = ("<c:showVal val=\"1\"/>", "<c:showPercent val=\"1\"/>");
+    for (shown, code, apart) in [(percent.to_string(), "0.0%", true), (value.to_string(), "0.00", false), (format!("{value}{percent}"), "0.0%", true), (format!("{value}{percent}"), "0.00", false)] {
+        let (a, b, _) = round(&shown, code);
+        assert_eq!((a, b), (apart, true), "{shown} {code}");
+    }
+    // As it was written before, and a format of values, which is not that of the percentages.
+    let o = round(percent, "0.0%").2.replace("percentage-data-style-name", "data-style-name");
+    assert!(to_ooxml(&Node::read(o.as_bytes()).unwrap(), SHEET).unwrap().xml.contains("formatCode=\"0.0%\""));
+    let o = round(value, "0.00").2.replace("data-label-number=\"value\"", "data-label-number=\"percentage\"");
+    assert!(!to_ooxml(&Node::read(o.as_bytes()).unwrap(), SHEET).unwrap().xml.contains("formatCode=\"0.00\""));
+}
 /// Other programs, as those that make a workbook with a script, write only where the values are.
 #[test]
 fn the_points_of_a_chart_without_its_values() {

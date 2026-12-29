@@ -1201,6 +1201,18 @@ fn the_widths_go_by_the_letter_of_the_default_style() {
     }
 }
 
+/// What the usual style says of the letter, LibreOffice gives it to the cells with a conditional format in force.
+#[test]
+fn the_default_style_leaves_the_letter_to_the_usual_one() {
+    let x = to_xlsx(&sample()).unwrap().bytes;
+    let mut p = Package::from_bytes(from_xlsx(&x).unwrap().bytes).unwrap();
+    let s = p.xml("styles.xml").unwrap();
+    let styles = s.child("styles").unwrap();
+    let own = styles.all_items("style").find(|n| n.attr("name") == Some("Default")).unwrap();
+    assert!(own.child("text-properties").is_none());
+    let usual = styles.all_items("default-style").find(|n| n.attr("family") == Some("table-cell")).unwrap();
+    assert!(usual.child("text-properties").is_some_and(|t| t.attr("font-size").is_some()));
+}
 /// The one that is given to all the columns without one of their own.
 #[test]
 fn another_usual_width_round_trip() {

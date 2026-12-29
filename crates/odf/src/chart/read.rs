@@ -1097,7 +1097,16 @@ impl<'a> R<'a> {
             _ => "",
         };
         let pos = if pos.is_empty() || self.solid.is_some() { String::new() } else { format!("<c:dLblPos val=\"{pos}\"/>") };
-        let code = self.format(n);
+        let of_percent = || {
+            let own = self.style(n)?.attr("percentage-data-style-name").and_then(|d| numbers::code(d, &self.formats));
+            // As RustyOffice wrote it before.
+            own.or_else(|| Some(self.format(n)).filter(|c| c.contains('%')))
+        };
+        let code = match (value, percent) {
+            (_, false) => self.format(n),
+            (false, true) => of_percent().unwrap_or_else(|| "General".into()),
+            (true, true) => of_percent().unwrap_or_else(|| self.format(n)),
+        };
         let code = if code == "General" { String::new() } else { format!("<c:numFmt formatCode=\"{}\" sourceLinked=\"0\"/>", escaped(&code)) };
         let sep = self.props(n, "chart-properties").and_then(|p| p.child("label-separator")).map(|s| s.children.iter().map(text).collect::<Vec<_>>().join("\n")).filter(|s| !s.is_empty() && s.len() < 20);
         let sep = sep.map(|s| format!("<c:separator>{}</c:separator>", escaped(&s))).unwrap_or_default();
