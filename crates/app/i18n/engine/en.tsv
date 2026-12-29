@@ -1485,3 +1485,7 @@ Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se c
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	The form controls are left as a picture in a DOCX: they cannot be filled in with other programs.
 Los controles de formulario se guardan en RTF como una imagen.	The form controls are saved in RTF as a picture.
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	A form list with its own lines is empty in Excel: there they only come from cells.
+Los controles de contenido que tienen una imagen, o filas o celdas de una tabla, se guardan en ODT como lo que tienen dentro.	Content controls that hold a picture, or rows or cells of a table, are saved in ODT as what they have inside.
+Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.	ActiveX controls are saved in ODT as a picture: they can no longer be used there.
+Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.	Online videos are saved in ODT as their picture, without the video.
+Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.	The documents that a Word master document has in other files are not saved in ODT.

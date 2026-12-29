@@ -345,7 +345,7 @@ impl Editor {
             crate::paragraphs(v, &mut |p| if id == 0 { id = p.id });
             let mut other = v.len() > 1 || self.header_text_of(p, footer, Pages::Usual).more;
             if id != 0 {
-                self.root(id).walk(&mut |x| other |= matches!(x.local(), "hyperlink" | "sdt") || matches!(x.local(), "ins" | "del" | "moveFrom" | "moveTo" | "rPrChange" | "pPrChange") && !self.is_own(x));
+                self.root(id).walk(&mut |x| other |= matches!(x.local(), "hyperlink" | "sdt") || (changes::is_rev(x) || matches!(x.local(), "rPrChange" | "pPrChange")) && !self.is_own(x));
             }
             other
         };

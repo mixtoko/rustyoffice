@@ -1464,3 +1464,7 @@ Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se c
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Formanty formularza pozostają w pliku DOCX jako obraz: w innych programach nie można ich wypełnić.
 Los controles de formulario se guardan en RTF como una imagen.	Formanty formularza są zapisywane w RTF jako obraz.
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Lista formularza z własnymi wierszami jest pusta w programie Excel: tam pochodzą one tylko z komórek.
+Los controles de contenido que tienen una imagen, o filas o celdas de una tabla, se guardan en ODT como lo que tienen dentro.	Kontrolki zawartości, które mają obraz albo wiersze lub komórki tabeli, są zapisywane w ODT jako to, co mają w środku.
+Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.	Kontrolki ActiveX są zapisywane w ODT jako obraz: tam nie można ich już używać.
+Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.	Filmy internetowe są zapisywane w ODT jako ich obraz, bez filmu.
+Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.	Dokumenty, które dokument główny Worda ma w innych plikach, nie są zapisywane w ODT.

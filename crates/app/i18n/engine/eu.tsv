@@ -1464,3 +1464,7 @@ Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se c
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Inprimakiko kontrolak irudi gisa geratzen dira DOCX batean: beste programetan ezin dira bete.
 Los controles de formulario se guardan en RTF como una imagen.	Inprimakiko kontrolak irudi gisa gordetzen dira RTFn.
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Bere lerroak dituen inprimaki-zerrenda hutsik geratzen da Excel-en: han gelaxketatik bakarrik datoz.
+Los controles de contenido que tienen una imagen, o filas o celdas de una tabla, se guardan en ODT como lo que tienen dentro.	Irudi bat, edo taula bateko errenkadak edo gelaxkak dituzten eduki-kontrolak barruan dutena bezala gordetzen dira ODTn.
+Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.	ActiveX kontrolak irudi gisa gordetzen dira ODTn: han ezin dira gehiago erabili.
+Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.	Interneteko bideoak beren irudi gisa gordetzen dira ODTn, bideorik gabe.
+Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.	Word-eko dokumentu maisu batek beste fitxategi batzuetan dituen dokumentuak ez dira ODTn gordetzen.

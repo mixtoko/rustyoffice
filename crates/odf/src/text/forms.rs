@@ -156,7 +156,17 @@ pub fn docx(f: &Form) -> (String, &'static str) {
         }
     }
     put_from(&f.word, &CONTROL, start, &mut o);
+    if let (FormKind::Check(b), false) = (&f.kind, f.word.is_empty()) {
+        checked_now(&mut o, start, *b);
+    }
     (o + "</w:sdtPr><w:sdtContent>", "</w:sdtContent></w:sdt>")
+}
+
+/// The box that was kept with its own signs says whether it was checked then, and not now.
+fn checked_now(o: &mut String, start: usize, b: bool) {
+    let Some(at) = o[start..].find("<w14:checkbox").map(|i| start + i).and_then(|i| Some(i + o[i..].find('>')? + 1)) else { return };
+    let old = o[at..].find("<w14:checked ").map(|i| at + i).and_then(|i| Some(i..i + o[i..].find("/>")? + 2));
+    o.replace_range(old.unwrap_or(at..at), &format!("<w14:checked w14:val=\"{}\"/>", b as u8));
 }
 
 // ---------- ODT ----------

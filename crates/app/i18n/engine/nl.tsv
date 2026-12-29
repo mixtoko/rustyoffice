@@ -1464,3 +1464,7 @@ Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se c
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	De formulierbesturingselementen staan in een DOCX als afbeelding: in andere programma's kunnen ze niet worden ingevuld.
 Los controles de formulario se guardan en RTF como una imagen.	De formulierbesturingselementen worden in RTF opgeslagen als afbeelding.
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Een formulierlijst met eigen regels is leeg in Excel: daar komen ze alleen uit cellen.
+Los controles de contenido que tienen una imagen, o filas o celdas de una tabla, se guardan en ODT como lo que tienen dentro.	Inhoudsbesturingselementen met een afbeelding, of met rijen of cellen van een tabel, worden in ODT opgeslagen als wat erin staat.
+Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.	ActiveX-besturingselementen worden in ODT als afbeelding opgeslagen: daar zijn ze niet meer te gebruiken.
+Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.	Onlinevideo's worden in ODT opgeslagen als hun afbeelding, zonder de video.
+Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.	De documenten die een Word-hoofddocument in andere bestanden heeft, worden niet in ODT opgeslagen.
