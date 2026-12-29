@@ -2030,10 +2030,15 @@ impl<'a> Reader<'a> {
                     o.push(end.start(id));
                     if d.elems().all(|p| p.is("text:p") || p.is("text:h") || p.is("office:change-info")) {
                         let mut first = true;
+                        // How the first one was is of no use if its text goes on from another.
+                        let mut was = None;
+                        let alone = !super::deletions::stays(o) && !o.iter().any(|i| matches!(i, Ins::DeletedBreak(_)));
                         for p in d.elems().filter(|p| !p.is("office:change-info")) {
                             if !first {
                                 let next = self.look_of(p);
-                                o.push(Ins::DeletedBreak(Box::new(DeletedBreak { mark: end.clone(), next, was: None, between: vec![], bare: false })));
+                                o.push(Ins::DeletedBreak(Box::new(DeletedBreak { mark: end.clone(), next, was: was.take(), between: vec![], bare: false })));
+                            } else if alone {
+                                was = self.look_of(p);
                             }
                             first = false;
                             let mut e2 = true;
