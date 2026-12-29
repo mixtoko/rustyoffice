@@ -47,7 +47,7 @@ fn a_hidden_layer_does_not_hide_them() {
     let mut e = Editor::blank_drawing();
     let ids = e.insert_marks(&[(0, vec![A4])], "").unwrap();
     let mut l = e.layers();
-    l.push(Layer { name: "Notas".into(), visible: false, printable: false, locked: true });
+    l.push(Layer { name: "Notas".into(), visible: false, printable: false, locked: true, says: Default::default() });
     e.change_layers(l, &[]).unwrap();
     e.poner_capa(0, &ids, Some("Notas")).unwrap();
     assert!(e.page(0, &mut f).unwrap().commands.iter().all(|c| !matches!(c, render::Command::Figure(_))));

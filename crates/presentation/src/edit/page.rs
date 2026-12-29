@@ -22,6 +22,8 @@ pub struct Layer {
     pub visible: bool,
     pub printable: bool,
     pub locked: bool,
+    /// Its title and its description, which only LibreOffice Draw shows.
+    pub says: [String; 2],
 }
 
 /// What changed in `presentation.xml`; `None` is "as in the file".
@@ -54,7 +56,7 @@ pub(super) fn ext_list(pres: &mut Tree) -> &mut Elem {
 /// Layers carried in it.
 pub(crate) fn layers_in(pres: &Elem) -> Vec<Layer> {
     let Some(e) = own_ext(pres) else { return vec![] };
-    e.elems().filter(|l| l.is("layer")).take(256).filter_map(|l| Some(Layer { name: l.attr("name").filter(|n| !n.is_empty())?, visible: l.attr("visible").as_deref() != Some("0"), printable: l.attr("printable").as_deref() != Some("0"), locked: l.attr("locked").as_deref() == Some("1") })).collect()
+    e.elems().filter(|l| l.is("layer")).take(256).filter_map(|l| Some(Layer { name: l.attr("name").filter(|n| !n.is_empty())?, visible: l.attr("visible").as_deref() != Some("0"), printable: l.attr("printable").as_deref() != Some("0"), locked: l.attr("locked").as_deref() == Some("1"), says: ["title", "desc"].map(|k| l.attr(k).unwrap_or_default()) })).collect()
 }
 
 fn write_margins(pres: &mut Tree, m: [f32; 4]) {
@@ -127,7 +129,7 @@ impl Editor {
             let xml_escape = ooxml::tree::escape;
             let kept = scale != Scale::default();
             let scale = if kept { format!(" scale=\"{}\"", scale.written()) } else { String::new() };
-            let v: String = layers.iter().map(|l| format!("<ro:layer name=\"{}\" visible=\"{}\" printable=\"{}\" locked=\"{}\"/>", xml_escape(&l.name), l.visible as u8, l.printable as u8, l.locked as u8)).collect();
+            let v: String = layers.iter().map(|l| format!("<ro:layer name=\"{}\" visible=\"{}\" printable=\"{}\" locked=\"{}\"{}/>", xml_escape(&l.name), l.visible as u8, l.printable as u8, l.locked as u8, [" title", " desc"].iter().zip(&l.says).filter(|x| !x.1.is_empty()).map(|(k, v)| format!("{k}=\"{}\"", xml_escape(v))).collect::<String>())).collect();
             let ext = pres.from_text(&format!("<{}><ro:layers xmlns:ro=\"{ODF_URI}\"{scale}>{v}</ro:layers></{}>", n("ext uri=\"urn:rustyoffice:odf\""), n("ext")));
             let l = ext_list(pres);
             l.children.retain(|h| !matches!(h, Child::E(e) if e.is("ext") && e.attr("uri").as_deref() == Some(ODF_URI)));
@@ -364,7 +366,7 @@ mod tests {
         assert_eq!(e.nombre_pagina(0).as_deref(), Some("Plano"));
         let i = e.new_slide(Some(0), 0).unwrap();
         assert!(e.poner_nombre_pagina(i, "Plano").is_err());
-        e.poner_capas(vec![Layer { name: "Notas <1>".into(), visible: false, printable: true, locked: false }]).unwrap();
+        e.poner_capas(vec![Layer { name: "Notas <1>".into(), visible: false, printable: true, locked: false, says: Default::default() }]).unwrap();
         let s = pres_xml(e.bytes().unwrap());
         assert!(s.contains(&format!("cx=\"{}\"", emu(h))) && s.contains("<ro:layer name=\"Notas &lt;1&gt;\" visible=\"0\""), "{s}");
         // Read back from the file.
@@ -414,7 +416,7 @@ mod tests {
         let x = String::from_utf8(e.xml(0).unwrap().0.write()).unwrap();
         assert_eq!(x.matches("<ro:odf ").count(), 2, "{x}");
         let n = e.page(0, &mut f).unwrap().commands.len();
-        e.poner_capas(vec![Layer { name: "Notas".into(), visible: false, printable: true, locked: false }, Layer { name: "Fijas".into(), visible: true, printable: true, locked: true }]).unwrap();
+        e.poner_capas(vec![Layer { name: "Notas".into(), visible: false, printable: true, locked: false, says: Default::default() }, Layer { name: "Fijas".into(), visible: true, printable: true, locked: true, says: Default::default() }]).unwrap();
         let (p, v) = e.draw(0, &mut f).unwrap();
         assert!(p.commands.len() < n, "the hidden shape is not drawn");
         assert!(v.is_empty(), "neither is offered: one hidden, one locked");
@@ -449,7 +451,7 @@ mod tests {
         e.set_scale(s).unwrap();
         let r = Editor::new(e.bytes().unwrap()).unwrap();
         assert_eq!((r.scale(), r.layers().len(), r.reader.layers.scale), (s, 0, s));
-        e.poner_capas(vec![Layer { name: "A".into(), visible: false, printable: true, locked: false }]).unwrap();
+        e.poner_capas(vec![Layer { name: "A".into(), visible: false, printable: true, locked: false, says: Default::default() }]).unwrap();
         let mut r = Editor::new(e.bytes().unwrap()).unwrap();
         assert_eq!((r.scale(), r.layers().len()), (s, 1));
         r.set_scale(Scale::default()).unwrap();
