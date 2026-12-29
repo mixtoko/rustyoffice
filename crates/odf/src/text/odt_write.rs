@@ -1956,7 +1956,6 @@ impl OdtWriter<'_> {
     fn image(&mut self, im: &Image, o: &mut String) {
         self.picture(im, "", 0., o);
     }
-    /// `more` is what else its style has, and `turn` the degrees it is turned, clockwise.
     /// The attributes that tie a drawing to a new control, with its styles; `look` is what more they have.
     fn tied(&mut self, kept: &str, mut look: String) -> Option<String> {
         let (id, own) = self.forms.set(kept)?;
@@ -1985,6 +1984,7 @@ impl OdtWriter<'_> {
         let _ = write!(o, "<draw:control{}{attrs} draw:z-index=\"{z}\"{tied}>{said}</draw:control>", if im.name.is_empty() { String::new() } else { format!(" draw:name=\"{}\"", xml_escape(&im.name)) });
         true
     }
+    /// `more` is what else its style has, and `turn` the degrees it is turned, clockwise.
     pub(super) fn picture(&mut self, im: &Image, more: &str, turn: f64, o: &mut String) {
         // LibreOffice does not see those of a header, that go as a picture.
         if im.kept.control.as_deref().is_some_and(|c| !self.in_styles && self.control(im, c, o)) {

@@ -2499,6 +2499,9 @@ impl<'a> Reader<'a> {
     }
     /// A control of a form, as its picture.
     pub(super) fn control(&mut self, f: &'a E) -> Option<Ins> {
+        if !self.controls.has(f.attr("draw:control")) {
+            return None;
+        }
         let graphic = self.graphic(f);
         let mut text = vec![];
         let mut next = f.attr("draw:text-style-name").and_then(|n| self.style_el("paragraph", n));

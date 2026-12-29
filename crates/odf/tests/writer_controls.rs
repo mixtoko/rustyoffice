@@ -202,3 +202,24 @@ fn a_docx_cannot_bring_anything() {
         assert_eq!(x.matches("<draw:image ").count(), 1);
     }
 }
+
+/// Many drawings of one long control, styles with thousands of attributes and hours that there are not.
+#[test]
+fn a_hostile_file_takes_neither_memory_nor_time() {
+    let start = std::time::Instant::now();
+    let long = "a".repeat(50_000);
+    let forms = format!(r#"{FORM}<form:textarea form:name="t" xml:id="c1" form:id="c1" form:current-value="{long}"/><form:time form:name="h" xml:id="c2" form:id="c2" form:current-value="PT99999999999999H99999999999M1S"/></form:form>"#);
+    let made = to_docx(&odt(&forms, &(line("c2", "g") + &line("c1", "g").repeat(5_000)))).unwrap();
+    let x = part(&made.bytes, "word/document.xml");
+    assert!(x.len() < 20 << 20, "{}", x.len());
+    assert!(x.contains("ro:control=") && !made.warnings.is_empty());
+    let many: String = (0..20_000).map(|i| format!(" fo:x{}=\"{}\"", "abcdefghij".chars().cycle().skip(i % 10).take(1 + i / 10 % 200).collect::<String>() + &"k".repeat(i / 2_000), "v".repeat(200))).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+    let body = format!(r#"<text:p><draw:control text:anchor-type="as-char" draw:style-name="many" svg:width="5cm" svg:height="1cm" draw:control="c2"/></text:p>"#);
+    let file = odt(&forms, &body);
+    let mut q = ooxml::Package::from_bytes(file).unwrap();
+    let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    q.set("content.xml", c.replacen("</office:automatic-styles>", &format!(r#"<style:style style:name="many" style:family="graphic"><style:graphic-properties{many}/></style:style></office:automatic-styles>"#), 1).into_bytes());
+    let x = part(&to_docx(&q.write().unwrap()).unwrap().bytes, "word/document.xml");
+    assert!(x.len() < 1 << 20, "{}", x.len());
+    assert!(start.elapsed().as_secs() < 60);
+}

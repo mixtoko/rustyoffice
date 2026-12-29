@@ -24,6 +24,9 @@ const MARK: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" data-ro=\"control\
 const MAX: usize = 10_000;
 const MAX_FORMS: usize = 8;
 const MAX_STYLE: usize = 4_000;
+const MAX_LOOK: usize = 3 * MAX_STYLE;
+/// Attributes that are looked at in one.
+const MAX_ATTRIBUTES: usize = 80;
 /// Of a list or a text, what is drawn.
 const MAX_LINES: usize = 200;
 const MAX_LINE: usize = 500;
@@ -49,6 +52,8 @@ pub struct Found {
     all: HashMap<String, (String, Node)>,
     seen: HashSet<String>,
     left: usize,
+    /// What may still be given out, for many drawings may have the same one.
+    room: usize,
     lost: bool,
     /// Something is done with them: a macro or an address.
     macros: bool,
@@ -56,7 +61,7 @@ pub struct Found {
 }
 impl Found {
     pub fn read(forms: Option<&E>) -> Found {
-        let mut f = Found { left: MAX_ALL_KEPT, ..Default::default() };
+        let mut f = Found { left: MAX_ALL_KEPT, room: 2 * MAX_ALL_KEPT, ..Default::default() };
         if let Some(forms) = forms {
             f.form(forms, &mut vec![], &mut 0);
         }
@@ -91,15 +96,23 @@ impl Found {
             }
             self.macros |= c.child("office:event-listeners").is_some();
             *n += 1;
-            let whole = place_of(*n, within) + &within.iter().map(|w| w.1.as_str()).collect::<String>() + &x;
+            let place = place_of(*n, within);
+            let long = place.len() + within.iter().map(|w| w.1.len()).sum::<usize>() + x.len();
             match (c.attr("xml:id").or(c.attr("form:id")), node) {
-                (Some(id), Some(node)) if !x.is_empty() && whole.len() <= MAX_KEPT.min(self.left) && self.all.len() < MAX => {
-                    self.left -= whole.len();
+                (Some(id), Some(node)) if !x.is_empty() && long <= MAX_KEPT.min(self.left) && self.all.len() < MAX => {
+                    let whole = place + &within.iter().map(|w| w.1.as_str()).collect::<String>() + &x;
+                    self.left -= long;
                     self.all.insert(id.to_string(), (whole, node));
                 }
                 _ => self.lost = true,
             }
         }
+    }
+    /// Whether there is one with that name and room for it; if not, that is told.
+    pub fn has(&mut self, id: Option<&str>) -> bool {
+        let there = id.and_then(|id| self.all.get(id)).is_some_and(|c| c.0.len() + MAX_LOOK <= self.room);
+        self.lost |= !there;
+        there
     }
     /// What is kept of a control and its picture, with what its styles say and that size in points.
     pub fn at(&mut self, id: Option<&str>, look: &Look, size: (f32, f32)) -> Option<(Arc<str>, Vec<u8>)> {
@@ -109,6 +122,8 @@ impl Found {
             return None;
         };
         self.seen.insert(id.clone());
+        // Also what it costs to draw one that says little.
+        self.room = self.room.saturating_sub(x.len() + look.odf.len() + 256);
         Some(((x.clone() + &look.odf).into(), picture(n, look, size).into_bytes()))
     }
     /// What there is to say of them once all has been read. `kept`: the file has the macros, which are told apart.
@@ -171,7 +186,7 @@ impl Look {
     pub fn new(graphic: &[&E], text: &[&E], data: Option<&E>, font: impl Fn(&str) -> String) -> Look {
         let gather = |v: &[&E], n: &str| {
             let mut all = E { n: n.into(), ..Default::default() };
-            for a in v.iter().filter_map(|s| s.child(n)).flat_map(|p| &p.a) {
+            for a in v.iter().filter_map(|s| s.child(n)).flat_map(|p| p.a.iter().take(MAX_ATTRIBUTES)) {
                 if !all.a.iter().any(|x| x.0 == a.0) {
                     all.a.push(a.clone());
                 }
@@ -188,9 +203,12 @@ impl Look {
         }
         let mut odf = String::new();
         for e in [&g, &p, &t].into_iter().filter(|e| !e.a.is_empty()) {
-            let _ = write!(odf, "<{}", e.n);
-            attributes(e, &mut odf);
-            odf.push_str("/>");
+            let mut one = format!("<{}", e.n);
+            attributes(e, &mut one);
+            one.push_str("/>");
+            if odf.len() + one.len() <= MAX_LOOK - MAX_STYLE {
+                odf.push_str(&one);
+            }
         }
         let mut own = String::new();
         if let Some(d) = data {
@@ -427,7 +445,7 @@ fn three(v: &str) -> Option<[u32; 3]> {
                 '0'..='9' | '.' => digits.push(c),
                 _ => {
                     let i = "HMS".find(c)?;
-                    o[i] = std::mem::take(&mut digits).parse::<f32>().ok()? as u32;
+                    o[i] = std::mem::take(&mut digits).parse::<f32>().ok()?.min(9_999.) as u32;
                 }
             }
         }
