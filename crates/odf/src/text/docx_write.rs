@@ -226,11 +226,11 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
     for (i, s) in d.sections.iter().enumerate() {
         let sect = e.sect(s, i == 0, &mut rels);
         if i + 1 < n {
-            // The section ends in its last paragraph; if it ends in a table, in an empty one.
+            // The section ends in its last paragraph; if it ends in a table or in an empty line, in an empty one.
             open = super::named_sections::left_open(&open, &s.blocks);
             match s.blocks.split_last() {
                 // A named section cannot hold it.
-                Some((Block::P(p), rest)) if open.is_empty() => {
+                Some((Block::P(p), rest)) if open.is_empty() && !p.only_ends(rest.last()) => {
                     e.then = true;
                     e.blocks(rest, &mut body, &mut rels);
                     e.paragraph(p, &mut body, &mut rels, Some(&sect));

@@ -106,3 +106,31 @@ fn a_page_in_columns_with_endnotes_uses_sections() {
         assert_eq!(parts(&open(&to_docx(&o.bytes).unwrap().bytes)), before);
     }
 }
+
+/// The empty paragraph that ends a section before columns took no height here and was one more line in LibreOffice.
+#[test]
+fn what_ends_a_section_is_not_an_empty_line() {
+    let lines = |b: &[u8]| {
+        let x = String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part("content.xml").unwrap().to_vec()).unwrap();
+        x.matches("<text:p ").count() + x.matches("<text:p>").count()
+    };
+    let mut e = Editor::blank();
+    let s = e.write((e.start(), e.start()), "Title", &[]).unwrap();
+    let s = e.split(s).unwrap();
+    let s = e.section_break(s).unwrap();
+    e.write(s, "Below", &[]).unwrap();
+    let last = e.doc.sections.len() - 1;
+    let at = e.doc.sections.iter().map(|s| s.blocks.len()).collect::<Vec<_>>();
+    assert_eq!((last, at), (1, vec![2, 1]));
+    let odt = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    assert_eq!(lines(&odt), 2);
+    // An empty line of an ODT there is still one, here and once saved again.
+    let mut p = ooxml::Package::from_bytes(odt).unwrap();
+    let x = String::from_utf8(p.part("content.xml").unwrap().to_vec()).unwrap();
+    let k = x.find("</text:p>").unwrap() + "</text:p>".len();
+    p.set("content.xml", format!("{}<text:p/>{}", &x[..k], &x[k..]).into_bytes());
+    let docx = to_docx(&p.write().unwrap()).unwrap().bytes;
+    let d = open(&docx);
+    assert_eq!(d.sections[0].blocks.len(), 3);
+    assert_eq!(lines(&from_docx(&docx).unwrap().bytes), 3);
+}
