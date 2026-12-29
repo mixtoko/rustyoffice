@@ -2,7 +2,7 @@
 //! the same words as those of a slide.
 use super::dom::{self, Xml};
 use super::model::{Color, Gradient, Hatch, Rect};
-use super::{hatch, read_odp, read_pptx, write_odp, write_pptx};
+use super::{hatch, pictures, read_odp, read_pptx, write_odp, write_pptx};
 use ooxml::theme::Theme;
 use ooxml::xml::Node;
 use std::collections::BTreeMap;
@@ -88,6 +88,30 @@ pub(crate) fn to_odf(sp: &Node, theme: &Theme, b: &Rect, named: &mut BTreeMap<St
     let see = bg.filter(|c| c.alpha < 0.999).map_or(String::new(), |c| format!(" draw:opacity=\"{}%\"", (c.alpha * 100.).round()));
     Some(format!(" draw:fill=\"hatch\" draw:fill-hatch-name=\"{name}\" draw:fill-hatch-solid=\"{under}\"{see}"))
 }
+/// The attributes of the fill of one that has a picture. `path`: where it is in the ODS; `own`: its size.
+pub(crate) fn picture_to_odf(f: &Node, b: &Rect, path: &str, own: Option<(i64, i64)>, named: &mut BTreeMap<String, String>) -> String {
+    let area = if matches!(f.attr("rotWithShape"), Some("0" | "false")) { pictures::around(b) } else { [b.w, b.h] };
+    let tile = f.child("tile").map(|t| pictures::from_pptx(t, own)).or_else(|| pictures::once(f.path(&["stretch", "fillRect"])?, area));
+    let name = place(named, "fill-image", &format!("xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\">", dom::xml_escape(path)));
+    let see = f.path(&["blip", "alphaModFix"]).and_then(|a| a.num::<f32>("amt")).filter(|a| (0. ..99_900.).contains(a)).map_or(String::new(), |a| format!(" draw:opacity=\"{}%\"", (a / 1000.).round()));
+    format!(" draw:fill=\"bitmap\" draw:fill-image-name=\"{name}\"{see}{}", pictures::to_odf(tile.as_ref(), None, b))
+}
+/// The place of a fill with a picture, that is not known until the pictures are read.
+pub(crate) const PICTURE: &str = "<a:blipFill/>";
+/// What goes there, with the relationship of the picture and its size.
+pub(crate) fn picture_from_odf(prop: &Prop, b: &Rect, rel: &str, own: Option<(i64, i64)>) -> String {
+    // What names the picture says nothing of how it is.
+    let own_name = |k: &str| prop(k.split_once(':').map_or(k, |k| k.1));
+    let tile = pictures::from_odf(&own_name, own).map(|mut t| {
+        let sides = ["draw:fill-image-width", "draw:fill-image-height"].map(|k| (k, own_name(k)));
+        pictures::parts(&mut t, b, |k| sides.iter().find(|s| s.0 == k)?.1.as_deref());
+        t
+    });
+    write_pptx::blip_fill(rel, tile.as_ref(), alpha_of(prop), Some(pictures::around(b)))
+}
+fn alpha_of(prop: &Prop) -> f32 {
+    prop("opacity").and_then(|v| v.trim().strip_suffix('%')?.trim().parse::<f32>().ok()).filter(|a| a.is_finite()).map_or(1., |a| (a / 100.).clamp(0., 1.))
+}
 /// One with a name as [`from_odf`] reads it: the sheets are read without prefixes.
 pub(crate) fn written(n: &Node) -> String {
     let mut o = format!("<draw:{} xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\"", n.name);
@@ -111,7 +135,7 @@ pub(crate) fn written(n: &Node) -> String {
 /// The fill in OOXML of a shape that has a gradient, a hatch or a transparency that changes.
 pub(crate) fn from_odf(prop: &Prop, named: &Named, b: &Rect) -> Option<String> {
     let of = |k: &str, kind: &str| dom::read(named(kind, &prop(k)?)?.as_bytes()).ok();
-    let alpha = prop("opacity").and_then(|v| v.trim().strip_suffix('%')?.trim().parse::<f32>().ok()).filter(|a| a.is_finite()).map_or(1., |a| (a / 100.).clamp(0., 1.));
+    let alpha = alpha_of(prop);
     let color = || prop("fill-color").and_then(|c| read_odp::color(&c)).unwrap_or(0x729FCF);
     let mut x = Xml::default();
     match prop("fill").as_deref() {
@@ -120,6 +144,7 @@ pub(crate) fn from_odf(prop: &Prop, named: &Named, b: &Rect) -> Option<String> {
             let (h, name) = (hatch::from_odf(&of("fill-hatch-name", "hatch")?, under), prop("fill-hatch-name")?);
             write_pptx::pattern(&mut x, &h, pattern_of(&name, &h));
         }
+        Some("bitmap") => return prop("fill-image-name").and_then(|n| named("fill-image", &n)).map(|_| PICTURE.into()),
         fill => {
             let veil = prop("opacity-name").filter(|n| !n.is_empty()).and_then(|_| of("opacity-name", "opacity"));
             let mut g = match (fill, veil) {

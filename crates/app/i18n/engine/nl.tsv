@@ -1463,3 +1463,4 @@ Algún control de formulario se guarda en ODT como una imagen, que no se puede r
 Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	Wat de formulierbesturingselementen doen (macro's, adressen en gebeurtenissen) blijft niet behouden.
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	De formulierbesturingselementen staan in een DOCX als afbeelding: in andere programma's kunnen ze niet worden ingevuld.
 Los controles de formulario se guardan en RTF como una imagen.	De formulierbesturingselementen worden in RTF opgeslagen als afbeelding.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Een formulierlijst met eigen regels is leeg in Excel: daar komen ze alleen uit cellen.

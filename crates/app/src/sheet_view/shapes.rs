@@ -218,7 +218,7 @@ impl Letters {
         let key = ((round(w), round(h)), s.rotation, s.flip);
         let at = Arc::as_ptr(sp) as usize;
         if self.dressed.get(&at).is_none_or(|d| d.key != key) {
-            let mut a = document::art::alone(sp, theme, (s.fill, s.border), s.width / PT, s.join != ooxml::shapes::LineJoin::SHARP);
+            let mut a = document::art::alone(sp, theme, (s.fill, s.border), s.picture.clone(), s.width / PT, s.join != ooxml::shapes::LineJoin::SHARP);
             a.flip = s.flip;
             if s.line {
                 a.fill = None;

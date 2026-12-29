@@ -1463,3 +1463,4 @@ Algún control de formulario se guarda en ODT como una imagen, que no se puede r
 Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	To, co robią formanty formularza (makra, adresy i zdarzenia), nie jest zachowywane.
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Formanty formularza pozostają w pliku DOCX jako obraz: w innych programach nie można ich wypełnić.
 Los controles de formulario se guardan en RTF como una imagen.	Formanty formularza są zapisywane w RTF jako obraz.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Lista formularza z własnymi wierszami jest pusta w programie Excel: tam pochodzą one tylko z komórek.
