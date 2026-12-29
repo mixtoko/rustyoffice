@@ -336,3 +336,55 @@ fn what_stands_alone_begins_with_a_capital() {
     assert_eq!(sentence("informe.docx no se puede leer"), "informe.docx no se puede leer");
     assert_eq!(sentence(""), "");
 }
+/// The way of the clipboard, as the window does it: the sideways page goes with its chapter, here and
+/// not to another document.
+#[test]
+fn a_chapter_cut_and_pasted_keeps_its_page() {
+    let mut b = doc("Uno");
+    for t in ["Dos", "dos", "Tres"] {
+        b.app.edit_word(|e, s| e.split(s).and_then(|s| e.write(s, t, &[])));
+    }
+    let at = |e: &document::edit::Editor, t: &str| {
+        let mut p = e.start().p;
+        while e.logical(p) != t {
+            p = e.neighbor(p, 1).expect("the text");
+        }
+        TextPos { p, i: 0 }
+    };
+    let pages = |b: &mut Bench| {
+        let d = vw(b).document().unwrap();
+        let mut v = vec![];
+        for s in &d.sections {
+            let mut t = vec![];
+            document::paragraphs(&s.blocks, &mut |p| t.push(p.text()));
+            v.push((s.width > s.height, t.join("/")));
+        }
+        v
+    };
+    let told = |v: &[(bool, &str)]| v.iter().map(|x| (x.0, x.1.to_string())).collect::<Vec<_>>();
+    b.app.edit_word(|e, _| e.turned_page((at(e, "Dos"), at(e, "dos"))));
+    b.app.edit_word(|e, _| {
+        let s = at(e, "Dos");
+        e.set_header_text((s, s), false, &document::edit::HeaderText { zones: ["ancha".into(), String::new(), String::new()], ..Default::default() })
+    });
+    let was = pages(&mut b);
+    assert_eq!(was, told(&[(false, "Uno"), (true, "Dos/dos"), (false, "Tres")]));
+    b.app.edit_word(|e, _| Ok((at(e, "Dos"), at(e, "Tres"))));
+    b.paint();
+    let mut m = take(&mut b, Action::Cut);
+    assert_eq!(pages(&mut b), told(&[(false, "Uno"), (false, "Tres")]));
+    b.app.edit_word(|e, _| {
+        let s = at(e, "Uno");
+        Ok((s, s))
+    });
+    b.app.paste_from(&mut m);
+    b.paint();
+    assert_eq!(pages(&mut b), told(&[(true, "Dos/dos"), (false, "Uno"), (false, "Tres")]));
+    b.app.make(Action::Undo);
+    b.app.make(Action::Undo);
+    assert_eq!(pages(&mut b), was);
+    // In another document only its text.
+    let mut o = doc("");
+    o.app.paste_from(&mut m);
+    assert_eq!(pages(&mut o).iter().map(|p| p.0).collect::<Vec<_>>(), [false]);
+}

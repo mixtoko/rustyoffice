@@ -159,7 +159,7 @@ impl Editor {
             }
             let of = self.part_at(*id);
             if of != part {
-                run = self.carried(&Clip(vec![run], of, true), &part)?.0.pop().ok_or(NOT_FOUND)?;
+                run = self.carried(&Clip(vec![run], of, true, vec![]), &part)?.0.pop().ok_or(NOT_FOUND)?;
             }
             seen.push(run);
         }
@@ -167,7 +167,7 @@ impl Editor {
         p.remove_attr("paraId");
         p.remove_attr("textId");
         clear_changes(&mut p);
-        Ok(Clip(vec![p], part, true))
+        Ok(Clip(vec![p], part, true, vec![]))
     }
     /// A copy of each of these drawings, over it and hanging from the same place, and which are new.
     pub fn duplicate_objects(&mut self, sel: Selection, ids: &[u32]) -> R<(Selection, Vec<u32>)> {
@@ -378,7 +378,7 @@ impl Editor {
     }
     /// The relationships that a copy uses, and what identifies each.
     pub fn named_in(&mut self, c: &Clip) -> Vec<(String, u64)> {
-        let used = c.0.iter().flat_map(relationships_in).collect::<HashSet<_>>();
+        let used = c.0.iter().chain(c.3.iter().map(|s| &s.1)).flat_map(relationships_in).collect::<HashSet<_>>();
         if used.is_empty() {
             return vec![];
         }
@@ -438,7 +438,7 @@ impl Editor {
             if v.is_empty() {
                 return Err("no hay nada que pegar".into());
             }
-            let (s, ids) = e.paste_objects(sel, &Clip(v, e.part.clone(), partial))?;
+            let (s, ids) = e.paste_objects(sel, &Clip(v, e.part.clone(), partial, vec![]))?;
             Ok((s, ids, lost))
         })
     }

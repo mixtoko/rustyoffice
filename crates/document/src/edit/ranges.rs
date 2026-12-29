@@ -170,7 +170,7 @@ impl Editor {
                 }
             }
         }
-        (!o.is_empty()).then_some(Clip(o, from, true))
+        (!o.is_empty()).then_some(Clip(o, from, true, vec![]))
     }
     pub fn excerpt_ranges(&self, v: &[Selection]) -> Excerpt {
         let mut v = self.in_order(v.iter().copied()).into_iter().map(|s| self.excerpt(s));
