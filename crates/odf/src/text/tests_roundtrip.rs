@@ -377,7 +377,8 @@ fn a_change_of_format_of_a_paragraph_with_other_changes() {
         has(&d, &["<w:jc w:val=\"center\"/>", "<w:pPrChange", "<w:delText"]);
     }
 }
-/// LibreOffice does not always say what the format was, and a change may go over several paragraphs.
+/// LibreOffice does not say what the format was if there was none, and a change may go over several
+/// paragraphs.
 #[test]
 fn changes_of_format_of_other_programs() {
     let odt = from_docx(&docx("<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>one</w:t></w:r></w:p><w:p><w:r><w:t>two</w:t></w:r></w:p>", "", "", "", "")).unwrap().bytes;
@@ -390,7 +391,8 @@ fn changes_of_format_of_other_programs() {
     q.set("content.xml", c.into_bytes());
     let d = part(&to_docx(&q.write().unwrap()).unwrap().bytes, "word/document.xml");
     assert_eq!(d.matches("<w:rPrChange").count(), 2, "{d}");
-    has(&d, &["w:author=\"Eva\"", "<w:b/><w:bCs/></w:rPr></w:rPrChange></w:rPr><w:t xml:space=\"preserve\">one</w:t>"]);
+    has(&d, &["w:author=\"Eva\"", "<w:b/>", "<w:rPr></w:rPr></w:rPrChange></w:rPr><w:t xml:space=\"preserve\">one</w:t>"]);
+    assert_eq!(d.matches("<w:rPr></w:rPr></w:rPrChange>").count(), 2, "{d}");
 }
 const CELLS: &str = "<w:tblGrid><w:gridCol w:w=\"1500\"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr>";
 #[test]

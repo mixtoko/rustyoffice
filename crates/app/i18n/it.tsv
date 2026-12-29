@@ -1285,6 +1285,10 @@ Documento combinado con {}: guárdalo donde quieras	Documento unito con {}: salv
 Hecho: «Combinado {}», {}	Fatto: «Unito {}», {}
 Hoja: {}	Foglio: {}
 No se encuentra {}: elige dónde están los datos	{} non trovato: scegli dove sono i dati
+¿Leer los datos de este archivo?	Leggere i dati di questo file?
+Leer	Leggi
+El documento dice que los datos para combinar están ahí.	Il documento dice che i dati da unire sono lì.
+{} no se lee por seguridad: elige dónde están los datos	{} non viene letto per sicurezza: scegli dove sono i dati
 No se ha podido enlazar: {}	Impossibile collegare: {}
 No se puede combinar: {}	Impossibile unire: {}
 PDF de {} páginas guardado en {}	PDF di {} pagine salvato in {}
@@ -3424,6 +3428,8 @@ RustyOffice no sabe leer ese certificado	RustyOffice non sa leggere quel certifi
 RustyOffice no sabe firmar este documento	RustyOffice non sa firmare questo documento
 Sin firmar: {}	Non firmato: {}
 Y {} firmas más	E altre {} firme
+De las que no se muestran, 1 no es válida o no se sabe comprobar	Tra quelle non mostrate, 1 non è valida o non si può verificare
+De las que no se muestran, {} no son válidas o no se saben comprobar	Tra quelle non mostrate, {} non sono valide o non si possono verificare
 Ya se está firmando un documento	Un documento è già in corso di firma
 alguien sin nombre	qualcuno senza nome
 caducado	scaduto
@@ -3444,6 +3450,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	La password non vien
 Para firmarlo tal como está: Firmar PDF existente…	Per firmarlo così com'è: Firma PDF esistente…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Sono le firme del file PDF originale: ciò che si modifica qui viene salvato come disegno, senza di esse.
 Acciones o JavaScript que se ejecutan al abrirlo	Azioni o JavaScript eseguiti all'apertura
+Páginas u otras partes que no se han leído aquí	Pagine o altre parti che qui non sono state lette
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Oggetti nascosti, che altri programmi mostrerebbero se l'indice del file si danneggiasse
 Anotaciones que otros programas dibujan sobre las páginas	Annotazioni che altri programmi disegnano sulle pagine
 Antes de firmar el PDF	Prima di firmare il PDF
@@ -4739,6 +4746,7 @@ Copiar la ruta	Copia percorso
 Guardar como imagen…	Salva come immagine…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Alcune formattazioni condizionali o convalide sono in troppi pezzi: non hanno seguito le celle.
 {} con fórmula	{} con formula
+{} sin tocar, en filas que oculta el filtro	{} non modificate, in righe nascoste dal filtro
 menú::Sección	Sezione
 Añadir una sección…	Aggiungi sezione…
 Sección nueva	Nuova sezione
@@ -6622,3 +6630,67 @@ Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las 
 Conectar un agente de IA…	Collega un agente IA…
 Carpetas para el agente	Cartelle per l’agente
 La hoja que se guarda es «{}».	Il foglio che viene salvato è «{}».
+¿Buscar versiones nuevas una vez por semana?	Cercare nuove versioni una volta alla settimana?
+Solo se pregunta a GitHub cuáles hay. Se cambia cuando quieras en Preferencias.	Si chiede solo a GitHub quali ci sono. Si cambia quando vuoi nelle Preferenze.
+Buscar versiones nuevas una vez por semana	Cerca nuove versioni una volta alla settimana
+Buscar actualizaciones…	Cerca aggiornamenti…
+Buscando versiones nuevas…	Ricerca di nuove versioni…
+Se pregunta a GitHub qué versiones hay. No se envía nada tuyo.	Si chiede a GitHub quali versioni ci sono. Non si invia nulla di tuo.
+No se ha podido buscar	Ricerca non riuscita
+Ya tienes la última versión	Hai già l'ultima versione
+Tienes la {}.	Hai la {}.
+RustyOffice {} está disponible	RustyOffice {} è disponibile
+Versión importante: RustyOffice {}	Versione importante: RustyOffice {}
+Omitir esta versión	Salta questa versione
+Ver en la web	Vedi sul web
+Versión {}: buscar actualizaciones	Versione {}: cerca aggiornamenti
+Corrige fallos que pueden perder datos o dar resultados equivocados.	Corregge difetti che possono far perdere dati o dare risultati sbagliati.
+Descarga el paquete de la web e instálalo con: {}	Scarica il pacchetto dal web e installalo con: {}
+La respuesta de GitHub no se entiende	La risposta di GitHub non è comprensibile
+No hay conexión con GitHub	Nessuna connessione a GitHub
+No se sabe qué versión es esta	Non si sa quale versione sia questa
+Cerrar y volver a abrir	Chiudi e riapri
+Instalar	Installa
+El archivo todavía no está en GitHub. Inténtalo más tarde.	Il file non è ancora su GitHub. Riprova più tardi.
+GitHub no admite más consultas desde esta red por ahora. Inténtalo más tarde.	Per ora GitHub non accetta altre richieste da questa rete. Riprova più tardi.
+Versión nueva: {}	Nuova versione: {}
+¿Buscar versiones nuevas?	Cercare nuove versioni?
+Descargando RustyOffice {}…	Scaricamento di RustyOffice {}…
+El paquete para este sistema todavía no está subido. Se volverá a mirar mañana.	Il pacchetto per questo sistema non è ancora caricato. Si guarderà di nuovo domani.
+Es un momento. Tus documentos siguen abiertos.	Un momento. I tuoi documenti restano aperti.
+Instalando RustyOffice {}…	Installazione di RustyOffice {}…
+La versión anterior queda en {}	La versione precedente resta in {}
+La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.	La versione che avevi è ancora al suo posto. Puoi scaricare la nuova dal web.
+No se encuentra el programa instalado	Il programma installato non si trova
+No se ha podido instalar	Installazione non riuscita
+RustyOffice {} está instalado	RustyOffice {} è installato
+Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado.	Si userà alla prossima apertura. Prima di chiudere si chiede di ciò che non è salvato.
+{} de {} MB	{} di {} MB
+Esta instalación no se actualiza desde aquí	Questa installazione non si aggiorna da qui
+La descarga está dañada o cambiada	Il file scaricato è danneggiato o modificato
+La versión nueva no arranca en este sistema	La nuova versione non si avvia su questo sistema
+No es más nueva que la que está instalada	Non è più recente di quella installata
+No hay permiso para escribir donde está instalado	Manca il permesso di scrivere dove è installato
+No se han podido poner los archivos de la versión nueva	Non è stato possibile mettere i file della nuova versione
+Ya se está instalando una versión nueva	Una nuova versione è già in corso di installazione
+La firma de la versión no es válida	La firma della versione non è valida
+La lista de la versión no tiene este paquete	L'elenco della versione non contiene questo pacchetto
+No se puede volver a abrir solo. Ciérralo y ábrelo tú.	Non può riaprirsi da solo. Chiudilo e aprilo tu.
+La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.	La versione che avevi non è potuta tornare al suo posto. È intera in {}. Puoi usarla da lì o scaricare la nuova dal sito.
+Cerrar e instalar	Chiudi e installa
+Aquí no se puede cambiar sin tu ayuda: en la ventana que se ha abierto, arrastra RustyOffice a Aplicaciones.	Qui non si può cambiare senza il tuo aiuto: nella finestra che si è aperta, trascina RustyOffice in Applicazioni.
+Cierra antes {}: no se puede cambiar un programa que está abierto.	Chiudi prima {}: non si può cambiare un programma aperto.
+RustyOffice {} está descargado	RustyOffice {} è stato scaricato
+RustyOffice {} está listo para instalar	RustyOffice {} è pronto per l’installazione
+Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	RustyOffice si chiude, chiedendo prima di ciò che non è salvato, e si apre il programma di installazione.
+Si no se vuelve a abrir solo al terminar, ábrelo tú.	Se alla fine non si riapre da solo, aprilo tu.
+La versión anterior queda en {} hasta que se abra la nueva	La versione precedente resta in {} finché non si apre la nuova
+El archivo está cortado: le falta el final, y lo que hay no basta para enseñar nada. Vuelve a descargarlo o a copiarlo.	Il file è troncato: manca la fine, e quello che c'è non basta per mostrare nulla. Scaricalo o copialo di nuovo.
+El archivo está dañado: dentro solo hay ceros. Suele pasar cuando se interrumpe una copia. Vuelve a copiarlo del original.	Il file è danneggiato: dentro ci sono solo zeri. Di solito succede quando una copia viene interrotta. Copialo di nuovo dall'originale.
+El archivo está vacío: no tiene nada dentro. Si lo has copiado o descargado, prueba a hacerlo otra vez.	Il file è vuoto: non contiene nulla. Se lo hai copiato o scaricato, prova a farlo di nuovo.
+El archivo ya no está en su sitio. Puede que lo hayan borrado, movido o cambiado de nombre.	Il file non è più al suo posto. Forse è stato eliminato, spostato o rinominato.
+Es de un programa de Microsoft que RustyOffice no abre, o está dañado. Pide que lo guarden como DOCX, XLSX, PPTX o PDF.	È di un programma di Microsoft che RustyOffice non apre, o è danneggiato. Chiedi che lo salvino come DOCX, XLSX, PPTX o PDF.
+Es una carpeta, no un archivo. Ábrela y elige dentro el documento.	È una cartella, non un file. Aprila e scegli il documento al suo interno.
+La carpeta de este archivo ya no está. Si es de un disco externo o de la red, comprueba que esté conectado.	La cartella di questo file non c'è più. Se è su un disco esterno o in rete, controlla che sia collegato.
+No es un archivo que se pueda abrir.	Non è un file che si possa aprire.
+No se reconoce lo que tiene dentro: o está dañado, o es de otro programa. Si lo has descargado o te lo han enviado, consíguelo otra vez.	Non si riconosce quello che contiene: o è danneggiato, o è di un altro programma. Se lo hai scaricato o te lo hanno inviato, procuratelo di nuovo.

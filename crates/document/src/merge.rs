@@ -31,7 +31,13 @@ const OPTIONAL: char = '\u{E004}';
 const CELL: char = '\u{E005}';
 /// Around the number of a chain of text boxes.
 const LINK: char = '\u{E006}';
-const RESERVED: [char; 7] = [FIELD, FIELD_END, ID, BODY, OPTIONAL, CELL, LINK];
+/// Around the number of something that each copy has of its own: see [`own`].
+const OWN: char = '\u{E007}';
+/// Around what is only in the copies after the first one.
+const LATER: char = '\u{E008}';
+const RESERVED: [char; 9] = [FIELD, FIELD_END, ID, BODY, OPTIONAL, CELL, LINK, OWN, LATER];
+#[path = "merge_own.rs"]
+mod own;
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
@@ -527,7 +533,8 @@ fn c_of(c: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>, id: u32) ->
 
 // ---------- Data source in the settings ----------
 
-/// Data file linked to the document, saved as Word saves it.
+/// Data file linked to the document, saved as Word saves it. The one that a document says comes from whoever wrote
+/// it: its path is not to be touched, not even to see if it is there, before checking `read_target` and asking.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Origin {
     pub path: PathBuf,
@@ -537,9 +544,20 @@ pub struct Origin {
 fn settings(q: &mut Package, part: &str) -> Option<String> {
     q.relationships(part).into_values().find(|r| r.kind == "settings" && !r.external).map(|r| r.target)
 }
+/// A drive of Windows and its folder: `C:\x` or `C:/x`.
+fn has_drive(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && matches!(b[2], b'/' | b'\\')
+}
 fn to_url(p: &Path) -> String {
-    let mut o = String::from("file://");
-    for b in p.to_string_lossy().bytes() {
+    let s = p.to_string_lossy();
+    // `file:///C:/x` and `file://server/x`, as Windows writes them.
+    let (mut o, s) = match (has_drive(&s), s.strip_prefix("\\\\")) {
+        (true, _) => (format!("file:///{}", &s[..2]), s[2..].replace('\\', "/")),
+        (_, Some(r)) => ("file://".to_string(), r.replace('\\', "/")),
+        _ => ("file://".to_string(), s.to_string()),
+    };
+    for b in s.bytes() {
         if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) {
             o.push(b as char);
         } else {
@@ -548,9 +566,7 @@ fn to_url(p: &Path) -> String {
     }
     o
 }
-fn from_url(u: &str) -> Option<PathBuf> {
-    let s = u.strip_prefix("file://").unwrap_or(u);
-    let s = s.strip_prefix("localhost").unwrap_or(s);
+fn decoded(s: &str) -> Option<String> {
     let b = s.as_bytes();
     let mut o = Vec::with_capacity(b.len());
     let mut i = 0;
@@ -567,11 +583,29 @@ fn from_url(u: &str) -> Option<PathBuf> {
             }
         }
     }
-    let s = String::from_utf8(o).ok()?;
+    String::from_utf8(o).ok()
+}
+fn from_url(u: &str) -> Option<PathBuf> {
+    let s = match u.strip_prefix("file://") {
+        Some(r) => {
+            let r = decoded(r.strip_prefix("localhost").unwrap_or(r))?;
+            match r.strip_prefix('/') {
+                Some(d) if has_drive(d) => d.to_string(),
+                // Another computer.
+                _ if !r.is_empty() && !r.starts_with('/') && !has_drive(&r) => format!("//{r}"),
+                _ => r,
+            }
+        }
+        None => decoded(u)?,
+    };
     (!s.is_empty()).then(|| PathBuf::from(s))
 }
-/// The data source the document has saved, if it is a mail merge main document.
-pub fn read_source(q: &mut Package, part: &str) -> Option<Origin> {
+/// A path that is not an address, written so that it is read as it is.
+fn as_target(s: &str) -> String {
+    if s.get(..5).is_some_and(|x| x.eq_ignore_ascii_case("file:")) { s.to_string() } else { s.replace('%', "%25").replace('#', "%23") }
+}
+/// What the document says of where its data are, to be checked before touching anything, and the sheet.
+pub fn read_target(q: &mut Package, part: &str) -> Option<(String, Option<String>)> {
     let s = settings(q, part)?;
     let n = q.xml(&s).ok()?;
     let m = n.child("mailMerge")?;
@@ -579,13 +613,24 @@ pub fn read_source(q: &mut Package, part: &str) -> Option<Origin> {
     let rel = m.child("dataSource").and_then(|d| d.rel("id")).and_then(|i| q.relationships(&s).remove(i)).map(|r| r.target);
     let query = val("query").unwrap_or_default();
     let connection = val("connectString").unwrap_or_default();
-    let path = rel
-        .and_then(|r| from_url(&r))
-        .or_else(|| connection.split(';').find_map(|x| x.trim().strip_prefix("Data Source=")).and_then(from_url))
-        .or_else(|| query.split_once(" FROM ").map(|x| x.1.trim().trim_matches('`')).filter(|x| !x.ends_with('$')).and_then(from_url))?;
+    let good = |t: &String| from_url(t).is_some();
+    let target = rel
+        .filter(good)
+        .or_else(|| connection.split(';').find_map(|x| x.trim().strip_prefix("Data Source=")).map(as_target).filter(good))
+        .or_else(|| query.split_once(" FROM ").map(|x| x.1.trim().trim_matches('`')).filter(|x| !x.ends_with('$')).map(as_target).filter(good))?;
+    // Up to 0.14.1 a path of Windows was written as if its drive were a computer: `file://C%3A%5Cx`.
+    let target = match target.strip_prefix("file://").and_then(decoded).filter(|r| has_drive(r)) {
+        Some(_) => format!("file:///{}", &target[7..]),
+        None => target,
+    };
     // SELECT * FROM `Sheet1$`
     let sheet = query.split_once('`').and_then(|x| x.1.split_once('`')).map(|x| x.0.trim_end_matches('$').to_string()).filter(|h| !h.is_empty());
-    Some(Origin { path, sheet })
+    Some((target, sheet))
+}
+/// The data source the document has saved, if it is a mail merge main document.
+pub fn read_source(q: &mut Package, part: &str) -> Option<Origin> {
+    let (target, sheet) = read_target(q, part)?;
+    Some(Origin { path: from_url(&target)?, sheet })
 }
 /// Order of the settings that can go before `mailMerge`.
 const BEFORE_MAILMERGE: &[&str] = &[
@@ -663,6 +708,10 @@ enum Piece {
     Link(usize),
     /// Paragraph of a cell with only fields: it goes if they all come out empty.
     Optional(Vec<Piece>),
+    /// Number of a note, a list, a header or a footer of the copy.
+    Own(own::What, usize),
+    /// What the first copy does not have.
+    Later(Vec<Piece>),
     /// Cell that starts another record, and what it is when there are no more.
     Cell(Vec<Piece>, String),
 }
@@ -685,6 +734,8 @@ struct Cursor<'a> {
     at: usize,
     /// Number of the first chain of text boxes of the copy.
     links: usize,
+    /// Which copy it is, from 0.
+    copy: usize,
 }
 impl Cursor<'_> {
     /// What a field gives here.
@@ -731,9 +782,12 @@ pub struct Template {
     /// The last paragraph as is, and with the section break that separates one copy from the next.
     end: Vec<Block2>,
     break_end: Vec<Block2>,
-    after: String,
+    after: Vec<Piece>,
     /// Chains of text boxes in the body.
     links: usize,
+    /// `NEXT` fields in the body.
+    nexts: usize,
+    own: own::Own,
 }
 /// Removes what cannot be repeated in each copy and puts markers in the drawing identifiers.
 fn clear(e: &mut Elem) {
@@ -807,7 +861,7 @@ fn mark(e: &mut Elem, pre: &str, fields: &mut Vec<Field>) {
 fn pieces(s: &str) -> Vec<Piece> {
     let mut v = vec![];
     let mut r = s;
-    while let Some(i) = r.find([FIELD, ID, OPTIONAL, CELL, LINK]) {
+    while let Some(i) = r.find([FIELD, ID, OPTIONAL, CELL, LINK, OWN, LATER]) {
         v.push(Piece::Xml(r[..i].to_string()));
         if r[i..].starts_with([OPTIONAL, CELL]) {
             let (m, x) = r[i..].split_at(OPTIONAL.len_utf8());
@@ -820,6 +874,18 @@ fn pieces(s: &str) -> Vec<Piece> {
                 v.push(Piece::Optional(pieces(inside)));
                 r = x;
             }
+            continue;
+        }
+        if r[i..].starts_with(LATER) {
+            let (inside, x) = r[i + LATER.len_utf8()..].split_once(LATER).unwrap_or_default();
+            v.push(Piece::Later(pieces(inside)));
+            r = x;
+            continue;
+        }
+        if r[i..].starts_with(OWN) {
+            let (p, x) = own::read_mark(&r[i..]);
+            v.push(p);
+            r = x;
             continue;
         }
         if r[i..].starts_with(LINK) {
@@ -944,9 +1010,11 @@ impl Template {
         let links = mark_links(body);
         let mut fields = vec![];
         mark(body, &pre, &mut fields);
+        let nexts = fields.iter().filter(|c| c.next).count();
+        let mut q = Package::from_bytes(package.clone()).map_err(|e| e.to_string())?;
+        let own = own::Own::read(&mut q, part, body, &pre, &mut fields)?;
         if fields.iter().any(|c| c.condition.is_some()) {
-            let own = Package::from_bytes(package.clone()).map(|mut q| crate::fields::Custom::read(&mut q, part)).unwrap_or_default();
-            refresh_conditions(fields.iter_mut(), own);
+            refresh_conditions(fields.iter_mut(), crate::fields::Custom::read(&mut q, part));
         }
         mark_cells(body, &fields);
         let mut v: Vec<Elem> = std::mem::take(&mut body.children).into_iter().filter_map(|h| if let Child::E(e) = h { Some(e) } else { None }).collect();
@@ -997,7 +1065,7 @@ impl Template {
         body_elem.children = vec![Child::T(BODY.to_string().into()), Child::E(section)];
         let all = String::from_utf8(a.write()).map_err(|e| e.to_string())?;
         let (before, after) = all.split_once(BODY).ok_or("el documento no tiene cuerpo")?;
-        Ok(Template { package: Arc::new(package), part: part.to_string(), pre, fields, before: before.into(), body, end, break_end, after: after.into(), links })
+        Ok(Template { package: Arc::new(package), part: part.to_string(), pre, fields, before: before.into(), body, end, break_end, after: pieces(after), links, nexts, own })
     }
     /// Names of the fields it uses, without repeats.
     pub fn names(&self) -> Vec<String> {
@@ -1025,50 +1093,50 @@ impl Template {
             }
         }
     }
-    fn write(&self, v: &[Block2], c: &mut Cursor, id: &mut u32, o: &mut String) {
+    fn write(&self, v: &[Block2], c: &mut Cursor, s: &mut own::Out, o: &mut String) {
         for b in v {
             if b.optional {
-                self.write_optional(&b.pieces, c, id, o);
+                self.write_optional(&b.pieces, c, s, o);
             } else {
-                self.write_pieces(&b.pieces, c, id, o);
+                self.write_pieces(&b.pieces, c, s, o);
             }
         }
     }
-    fn write_optional(&self, v: &[Piece], c: &mut Cursor, id: &mut u32, o: &mut String) {
+    fn write_optional(&self, v: &[Piece], c: &mut Cursor, s: &mut own::Out, o: &mut String) {
         match c.empty(&self.fields, v) {
             (true, at) => c.at = at,
-            _ => self.write_pieces(v, c, id, o),
+            _ => self.write_pieces(v, c, s, o),
         }
     }
-    fn write_pieces(&self, v: &[Piece], c: &mut Cursor, id: &mut u32, o: &mut String) {
+    fn write_pieces(&self, v: &[Piece], c: &mut Cursor, s: &mut own::Out, o: &mut String) {
         for p in v {
             match p {
-                Piece::Xml(s) => o.push_str(s),
+                Piece::Xml(x) => o.push_str(x),
                 Piece::Field(k) => self.xml_value(&c.value(&self.fields, *k), o),
                 Piece::Id => {
-                    *o += &id.to_string();
-                    *id += 1;
+                    *o += &s.id.to_string();
+                    s.id += 1;
                 }
                 Piece::Link(k) => *o += &(c.links + k).to_string(),
-                Piece::Optional(v) => self.write_optional(v, c, id, o),
+                Piece::Optional(v) => self.write_optional(v, c, s, o),
                 // No records left: not even its fixed text.
                 Piece::Cell(_, empty) if c.at + 1 >= c.rows.len() => {
                     c.at = c.rows.len();
                     o.push_str(empty);
                 }
-                Piece::Cell(v, _) => self.write_pieces(v, c, id, o),
+                Piece::Cell(v, _) => self.write_pieces(v, c, s, o),
+                Piece::Own(w, k) => self.write_own(*w, *k, c, s, o),
+                Piece::Later(_) if c.copy == 0 => {}
+                Piece::Later(v) => self.write_pieces(v, c, s, o),
             }
         }
     }
     /// How many records each copy takes: one, and another for each `NEXT`.
     pub fn records_per_copy(&self) -> usize {
-        1 + self.fields.iter().filter(|c| c.next).count()
+        1 + self.nexts
     }
-    /// XML of the body of the copies of some records.
-    fn document(&self, d: &Data, rows: &[usize], advance: &mut dyn FnMut(usize) -> bool) -> Result<String, String> {
-        if rows.is_empty() {
-            return Err("no hay registros elegidos".into());
-        }
+    /// XML of the body of the copies of some records; what goes elsewhere is left in `s`.
+    fn document(&self, d: &Data, rows: &[usize], s: &mut own::Out, advance: &mut dyn FnMut(usize) -> bool) -> Result<String, String> {
         let cols: Vec<Option<usize>> = self.fields.iter().map(|c| d.column(&c.name)).collect();
         let mut names = HashMap::new();
         for c in self.fields.iter().filter(|c| c.condition.is_some()) {
@@ -1078,24 +1146,28 @@ impl Template {
         }
         let mut o = String::with_capacity(self.before.len() + self.after.len() + 4096 * rows.len().min(10_000));
         o.push_str(&self.before);
-        let mut id = 100_000u32;
         let by = self.records_per_copy();
         for i in (0..rows.len()).step_by(by) {
             if !advance(i) {
                 return Err("cancelado".into());
             }
-            let mut c = Cursor { data: d, cols: &cols, names: &names, rows, at: i, links: LINKS + i / by * self.links };
+            let mut c = Cursor { data: d, cols: &cols, names: &names, rows, at: i, links: LINKS + i / by * self.links, copy: i / by };
             // The number of a chain has 16 bits.
             if self.links > 0 && c.links + self.links > 65_535 {
                 return Err("el resultado sería demasiado grande: elige menos registros".into());
             }
-            self.write(&self.body, &mut c, &mut id, &mut o);
-            self.write(if i + by < rows.len() { &self.break_end } else { &self.end }, &mut c, &mut id, &mut o);
-            if o.len() > MAX_OUTPUT {
+            self.write_beside(&c, s);
+            self.write(&self.body, &mut c, s, &mut o);
+            if i + by < rows.len() {
+                self.write(&self.break_end, &mut c, s, &mut o);
+            } else {
+                self.write(&self.end, &mut c, s, &mut o);
+                self.write_pieces(&self.after, &mut c, s, &mut o);
+            }
+            if o.len() + s.weight() > MAX_OUTPUT {
                 return Err("el resultado sería demasiado grande: elige menos registros".into());
             }
         }
-        o.push_str(&self.after);
         Ok(o)
     }
     /// A document with one copy per record (or per several, with `NEXT`), in the given order,
@@ -1106,10 +1178,15 @@ impl Template {
     }
     /// The same, as [`crate::edit::Editor::held_bytes`]: to be turned into another format.
     pub fn generate_held(&self, d: &Data, rows: &[usize], advance: &mut dyn FnMut(usize) -> bool) -> Result<Vec<u8>, String> {
-        let x = self.document(d, rows, advance)?;
+        if rows.is_empty() {
+            return Err("no hay registros elegidos".into());
+        }
         let e = |e: Error| e.to_string();
         let mut q = Package::from_shared(self.package.clone()).map_err(e)?;
+        let mut s = self.own.begin(&mut q, &self.part, rows.len().div_ceil(self.records_per_copy()))?;
+        let x = self.document(d, rows, &mut s, advance)?;
         q.set(&self.part, x.into_bytes());
+        self.finish(&mut q, s);
         // The result is no longer a mail merge main document.
         set_source(&mut q, &self.part, None).map_err(e)?;
         let b = q.write_linked().map_err(e)?;

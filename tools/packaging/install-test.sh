@@ -138,6 +138,13 @@ nothing_left() {
   [ -z "$left" ] || fail "removing the package left: $left"
   echo "ok nothing left"
 }
+# The program knows how it was installed, which decides how it says that a new version is put.
+installed() {  # KIND PROGRAM...
+  local want=$1 is; shift
+  is=$("$@" --package installed)
+  [ "$is" = "$want" ] || fail "$* was installed by $want, and it says $is"
+  echo "ok it knows that it comes from $want"
+}
 # The package of an earlier version, and this one over it.
 upgrade() {  # OLD_FILE NEW_FILE
   local before now
@@ -191,6 +198,7 @@ libraries /usr/bin/rustyoffice
 desktop_files /usr/share/applications
 [ -s /usr/share/metainfo/io.github.mixtoko.rustyoffice.metainfo.xml ] || fail "no AppStream file"
 "$SMOKE" "$SAMPLES" /tmp/smoke-native rustyoffice
+installed "$FAMILY" rustyoffice
 # The component links open their component.
 "$SMOKE" "$SAMPLES" /tmp/smoke-link rustywriter >/dev/null
 pm_remove "$NAME"
@@ -215,7 +223,9 @@ pm_desktop_base >/dev/null
 T=$(mktemp -d)
 tar -C "$T" -xzf "$TAR"
 INSTALL=$(echo "$T"/rustyoffice-*/install.sh)
+installed unknown "$(dirname "$INSTALL")/bin/rustyoffice"
 "$INSTALL" --prefix /opt/rustyoffice
+installed tar.gz /opt/rustyoffice/bin/rustyoffice
 libraries /opt/rustyoffice/bin/rustyoffice
 desktop_files /opt/rustyoffice/share/applications
 "$SMOKE" "$SAMPLES" /tmp/smoke-tar /opt/rustyoffice/bin/rustyoffice
@@ -227,6 +237,14 @@ APP=$(one "RustyOffice-*-$ARCH.AppImage")
 step "$(basename "$APP") (no FUSE)"
 cp "$APP" /tmp/app.AppImage && chmod +x /tmp/app.AppImage
 (cd /tmp && "$SMOKE" "$SAMPLES" /tmp/smoke-appimage /tmp/app.AppImage --appimage-extract-and-run)
+installed appimage /tmp/app.AppImage --appimage-extract-and-run
+# An update gives it a folder of its own to unpack in: nothing of it may go to /tmp, where others write.
+# What it unpacked stays there: the program takes it away when it starts again.
+rm -rf /tmp/appimage_extracted_* && mkdir -m 700 /tmp/own-folder
+TMPDIR=/tmp/own-folder /tmp/app.AppImage --appimage-extract-and-run --version
+[ -x "$(echo /tmp/own-folder/appimage_extracted_*)/AppRun" ] || fail "the AppImage did not unpack in TMPDIR"
+[ -z "$(ls -d /tmp/appimage_extracted_* 2>/dev/null)" ] || fail "the AppImage unpacked in /tmp although TMPDIR is another"
+rm -rf /tmp/own-folder
 end
 
 echo

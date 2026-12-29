@@ -33,6 +33,8 @@ struct Table {
     rows: Vec<Vec<Cell>>,
     /// Range of the sheet each column was copied from, and where it starts.
     origins: HashMap<String, (usize, usize)>,
+    /// Cells that the file has, without those that only come from repeating them.
+    said: usize,
 }
 impl Table {
     fn read(t: &Node, mut left: usize) -> Table {
@@ -73,12 +75,14 @@ impl Table {
                 return v;
             }
             *left -= 1;
+            self.said += 1;
             v.push(Cell { levels: None, text: first(text).into(), value: finite(Some(value)) });
         }
         for c in n.children.iter().filter(|c| c.is("table-cell") || c.is("covered-table-cell")) {
             if let Some(d) = c.find("desc") {
                 self.origins.entry(key(&d.text)).or_insert((self.rows.len(), v.len()));
             }
+            self.said += 1;
             let value = c.attr("value").and_then(|x| finite(Some(x)));
             let t = c.children.iter().filter(|p| p.is("p")).map(text).collect::<Vec<_>>().join("\n");
             let t: Rc<str> = t.into();
@@ -97,6 +101,11 @@ impl Table {
             }
         }
         v
+    }
+    /// The points that its series can have. The categories go again in each series, with all their levels,
+    /// but each series has a cell of its own for each one: with many more points, it is that rows are repeated.
+    fn most_points(&self) -> usize {
+        MAX_POINTS.min(MAX_REPEATED + 8 * self.said)
     }
     fn at(&self, p: (usize, usize)) -> Option<&Cell> {
         self.rows.get(p.0)?.get(p.1)
@@ -313,7 +322,8 @@ fn as_modern(p: &Part, kind: usize, data: Data) -> Option<Part> {
 }
 fn usual(doc: &Node, ch: &Node, data: Data, room: &mut usize) -> Option<Part> {
     let area = ch.child("plot-area")?;
-    let mut r = R { styles: HashMap::new(), formats: HashMap::new(), table: ch.child("table").map(|t| Table::read(t, if *room == 0 { MAX_NAMES } else { MAX_CELLS })).unwrap_or_default(), data, plot: None, points_left: MAX_POINTS, room: *room, short: false, bytes_left: MAX_CHART_XML, cells_left: ooxml::chart::extras::MAX_TEXTS, vertical: false, written: 0, unlisted: vec![], dated: None, split: None, solid: None, deep: false };
+    let table = ch.child("table").map(|t| Table::read(t, if *room == 0 { MAX_NAMES } else { MAX_CELLS })).unwrap_or_default();
+    let mut r = R { styles: HashMap::new(), formats: HashMap::new(), points_left: table.most_points(), table, data, plot: None, room: *room, short: false, bytes_left: MAX_CHART_XML, cells_left: ooxml::chart::extras::MAX_TEXTS, vertical: false, written: 0, unlisted: vec![], dated: None, split: None, solid: None, deep: false };
     for group in ["styles", "automatic-styles"] {
         for s in doc.child(group).iter().flat_map(|x| &x.children) {
             let Some(n) = s.attr("style:name") else { continue };
@@ -394,7 +404,9 @@ fn usual(doc: &Node, ch: &Node, data: Data, room: &mut usize) -> Option<Part> {
         let kind = a.attr("axis-type");
         (kind == Some("date") || kind != Some("text") && ooxml::chart::dates::of_days(&code)).then_some(code)
     });
-    let common = area.all_items("series").find_map(|s| s.child("domain")).and_then(|d| d.attr("cell-range-address"));
+    // What a series does not say is as in the first that does.
+    let mut common = area.all_items("series").find(|s| s.child("domain").is_some()).into_iter().flat_map(|s| s.all_items("domain")).filter_map(|d| d.attr("cell-range-address"));
+    let common = [common.next(), common.next()];
     for (kind, secondary) in &done {
         let of: Vec<&Series> = series.iter().filter(|s| (s.kind, s.secondary) == (*kind, *secondary)).collect();
         r.group(&mut x, *kind, *secondary, &of, base, categories, common, &axes, three_d);
@@ -417,7 +429,8 @@ fn usual(doc: &Node, ch: &Node, data: Data, room: &mut usize) -> Option<Part> {
     }
     let before_look = x.len();
     if let Some(w) = area.child("wall").and_then(|w| r.props(w, "graphic-properties")).or_else(|| r.props(area, "graphic-properties")).filter(|_| !base.is_round()) {
-        x += &shape(Some(w), None);
+        // LibreOffice says nothing of the line of a wall when it has none.
+        x += &with_line(Some(w), None, if w.attr("stroke").is_some() { outline(Some(w), None) } else { "<a:ln><a:noFill/></a:ln>".into() });
     }
     if let Some(t) = ch.child("data-table").filter(|_| !base.is_round()) {
         let p = r.props(t, "chart-properties");
@@ -489,6 +502,9 @@ fn kind(class: &str) -> Option<Kind> {
 
 /// Fill and outline from `style:graphic-properties`. `fill`: the colour if none is given.
 fn shape(g: Option<&Node>, fill: Option<&str>) -> String {
+    with_line(g, fill, outline(g, None))
+}
+fn with_line(g: Option<&Node>, fill: Option<&str>, line: String) -> String {
     let a = |k: &str| g.and_then(|g| g.attr(k));
     let color = a("fill-color").and_then(color_hex).or(fill.map(String::from));
     let mut o = String::new();
@@ -497,7 +513,7 @@ fn shape(g: Option<&Node>, fill: Option<&str>) -> String {
         (_, Some(c)) => o += &solid(&c, a("opacity")),
         _ => {}
     }
-    o += &outline(g, None);
+    o += &line;
     if o.is_empty() { o } else { format!("<c:spPr>{o}</c:spPr>") }
 }
 fn solid(c: &str, opacity: Option<&str>) -> String {
@@ -734,7 +750,10 @@ impl<'a> R<'a> {
     // ---------- Series ----------
 
     #[allow(clippy::too_many_arguments)]
-    fn group(&mut self, x: &mut String, kind: Kind, secondary: bool, of: &[&Series], base: Kind, categories: Option<&str>, common: Option<&str>, axes: &[&'a Node], three_d: bool) {
+    fn group(&mut self, x: &mut String, kind: Kind, secondary: bool, of: &[&Series], base: Kind, categories: Option<&str>, common: [Option<&str>; 2], axes: &[&'a Node], three_d: bool) {
+        // LibreOffice leaves series without values behind those of a stock chart.
+        let with: Vec<&Series> = of.iter().copied().filter(|s| kind != Kind::Stock || s.n.attr("values-cell-range-address").is_some_and(|v| !v.trim().is_empty())).collect();
+        let of = if with.is_empty() { of } else { &with[..] };
         // Stacking is that of the columns when there are also lines.
         let stacks = matches!(kind, Kind::Bar | Kind::Area) || kind == Kind::Line && base == Kind::Line;
         let grouping = match (self.on("percentage"), self.on("stacked")) {
@@ -863,7 +882,7 @@ impl<'a> R<'a> {
         self.plot.and_then(|p| p.attr("interpolation")).is_some_and(|i| i != "none" && !i.starts_with("step"))
     }
 
-    fn series(&mut self, x: &mut String, s: &Series, kind: Kind, grouping: &str, categories: Option<&str>, common: Option<&str>) {
+    fn series(&mut self, x: &mut String, s: &Series, kind: Kind, grouping: &str, categories: Option<&str>, common: [Option<&str>; 2]) {
         let n = s.n;
         if n.attr("hide-legend") == Some("true") && !kind.is_round() {
             self.unlisted.push(self.written);
@@ -985,11 +1004,12 @@ impl<'a> R<'a> {
         if kind.is_xy() {
             let mut d = n.all_items("domain").filter_map(|d| d.attr("cell-range-address"));
             let (a, b) = (d.next(), d.next());
+            let (a, b) = if kind == Kind::Bubble { (a.or(common[0]), b.or(common[1])) } else { (a, b) };
             let (xs, ys, size) = match (kind, a, b) {
                 // Values are the size; the first domain, Y.
                 (Kind::Bubble, Some(y), Some(xs)) => (Some(xs), y, Some(values)),
                 (Kind::Bubble, Some(y), None) => (None, y, Some(values)),
-                (_, a, _) => (a.or(common), values, None),
+                (_, a, _) => (a.or(common[0]), values, None),
             };
             // Without numbers for them, the points go in order: with their categories, if there are.
             match (xs, categories) {

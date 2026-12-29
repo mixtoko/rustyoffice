@@ -43,6 +43,19 @@ fn the_box_of_an_empty_field_is_seen() {
     assert_eq!(boxes(&format!("/FT/Sig{mk}/AP<<>>")), (false, false));
 }
 
+/// Other programs take away how a list was drawn when they fill it in: it was seen with only the
+/// chosen one, or with nothing if there were several.
+#[test]
+fn a_list_that_is_not_drawn_has_its_options() {
+    for (v, marks) in [("/V(b)", 1), ("/V[(b)<FEFF0063>]", 2), ("", 0)] {
+        let field = format!("<</Subtype/Widget/F 4/FT/Ch/Ff 2097152/Rect[100 100 300 160]/DA(/Helv 9 Tf 0 g)/Opt[[(a)(One)][(b)(Two)][(c)(Three)]]{v}>>");
+        let (x, w) = read(page("0 0 0 rg 0 0 1 1 re f", "", &[&field], &[]));
+        assert!(w.is_empty() && ["One", "Two", "Three"].iter().all(|t| x.contains(t)), "{v}: {w:?} {x}");
+        // The band behind each of the chosen ones.
+        assert_eq!(x.matches("svg:height=\"10.35pt\"").count(), marks, "{v}: {x}");
+    }
+}
+
 #[test]
 fn a_filled_form_and_the_marks_on_it_are_seen() {
     let (x, w) = read(hostile::form());

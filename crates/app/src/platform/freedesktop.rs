@@ -78,10 +78,14 @@ pub fn outlive_x11(e: &ActiveEventLoop) {
         }
     }
 }
+/// Whether `at_exit` may take long.
+pub fn waits_at_exit() -> bool {
+    std::env::var_os("APPIMAGE").is_some()
+}
 /// Before the process ends. Inside an AppImage the files live in a mount that disappears
 /// when the first process ends: the windows it opened must end first.
 pub fn at_exit() {
-    if std::env::var_os("APPIMAGE").is_none() {
+    if !waits_at_exit() {
         return;
     }
     loop {
@@ -216,6 +220,16 @@ pub fn listen_drops(e: &ActiveEventLoop, f: impl Fn(usize, crate::ui::Event) + S
     if let Ok(RawDisplayHandle::Wayland(d)) = e.display_handle().map(|d| d.as_raw()) {
         // SAFETY: the connection lives until `exiting`, which ends the process.
         unsafe { crate::dnd::listen(d.display.as_ptr(), f) }
+    }
+}
+/// Takes away the windows for the desktop, although the process goes on for a while. Returns whether it is
+/// done; if not, it is once the event loop is gone.
+/// On Wayland a window only goes when the connection does, and it cannot be closed: other threads use it.
+pub fn hang_up(e: &ActiveEventLoop) -> bool {
+    match e.display_handle().map(|d| d.as_raw()) {
+        // SAFETY: the connection is open while there is an event loop.
+        Ok(RawDisplayHandle::Wayland(d)) => unsafe { crate::dnd::hang_up(d.display.as_ptr()) },
+        _ => false,
     }
 }
 /// What `listen_drops` calls a window.

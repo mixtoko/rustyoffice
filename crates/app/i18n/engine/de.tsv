@@ -1085,6 +1085,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	Spalten gehen nicht innerhalb einer Tabelle: wähle auch Text außerhalb aus
 la tabla es demasiado grande	die Tabelle ist zu groß
 las formas dibujadas en las páginas de notas se pierden	die auf den Notizenseiten gezeichneten Formen gehen verloren
+las formas dibujadas en los patrones de notas y de documentos se pierden	die auf dem Notizen- und dem Handzettelmaster gezeichneten Formen gehen verloren
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Die eigenen Tabellenformate der Arbeitsmappe werden in ODS nicht gespeichert: Die Tabelle kommt ohne Format zurück.
 el cuadro donde sigue el texto tiene que estar vacío	das Textfeld, in dem der Text weitergeht, muss leer sein
 el documento ya tiene demasiados cuadros enlazados	das Dokument hat bereits zu viele verknüpfte Textfelder
@@ -1428,7 +1429,7 @@ Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Filter nac
 Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Filter nach einem Monat oder Quartal eines beliebigen Jahres werden gespeichert, aber andere Programme zeigen sie nicht: Die Zeilen bleiben ausgeblendet.
 Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Filter wie „dieser Monat“ oder „über dem Durchschnitt“ werden gespeichert, aber andere Programme zeigen sie mit den jetzigen Daten oder dem jetzigen Durchschnitt.
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	Verknüpfungen ganzer Blätter mit einer anderen Datei und DDE-Verknüpfungen werden nicht gespeichert: Ihre letzten Werte bleiben.
-La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	Konsolidierung, automatische Teilergebnisse und Beschriftungsbereiche werden nicht gespeichert: Ihre Ergebnisse bleiben.
+La consolidación y los rangos de etiquetas no se guardan: quedan sus resultados.	Konsolidierung und Beschriftungsbereiche werden nicht gespeichert: Ihre Ergebnisse bleiben.
 El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	Das Dokument wiederholt zu oft, was nur sein ursprüngliches Format kennt: Ein Teil wird nicht gespeichert.
 la diapositiva no tiene diseño	die Folie hat kein Layout
 ese estilo no existe	dieses Format gibt es nicht
@@ -1471,3 +1472,15 @@ el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	das Signa
 el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	das Signaturfeld lässt nur bestimmte Zertifikate zu, und es ist nicht sicher, dass dieses dazugehört
 el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	das Signaturfeld ist mehrfach auf den Seiten vorhanden, und RustyOffice kann es nicht signieren
 ese campo de firma ya no está o ya está firmado	dieses Signaturfeld ist nicht mehr da oder schon signiert
+el servidor no admite más descargas por ahora: inténtalo más tarde	der Server nimmt vorerst keine Downloads mehr an: versuchen Sie es später noch einmal
+la descarga lleva a un servidor que no es de GitHub	der Download führt zu einem Server, der nicht zu GitHub gehört
+La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	Die Liste enthält Summen zwischen ihren Spalten, die danach falsch wären: Entfernen Sie sie zuerst, oder wählen Sie nur die Spalten einer Gruppe aus
+La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	Die Liste enthält Summen zwischen ihren Zeilen, die danach falsch wären: Entfernen Sie sie zuerst, oder wählen Sie nur die Zeilen einer Gruppe aus
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	Automatische Teilergebnisse eines Bereichs mit Filterschaltflächen werden nicht gespeichert: Ihre Ergebnisse bleiben.
+La imagen que rellena una forma no se guarda: queda un color.	Das Bild, das eine Form füllt, wird nicht gespeichert: Es bleibt eine Farbe.
+Algún control de formulario no se ha podido leer, y no se conserva.	Ein Formular-Steuerelement konnte nicht gelesen werden und bleibt nicht erhalten.
+Algún control de formulario se guarda en ODT como una imagen, que no se puede rellenar.	Ein Formular-Steuerelement wird in ODT als Bild gespeichert, das sich nicht ausfüllen lässt.
+Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	Was die Formular-Steuerelemente tun (Makros, Adressen und Ereignisse), bleibt nicht erhalten.
+Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Die Formular-Steuerelemente stehen in einer DOCX-Datei als Bild: in anderen Programmen lassen sie sich nicht ausfüllen.
+Los controles de formulario se guardan en RTF como una imagen.	Die Formular-Steuerelemente werden in RTF als Bild gespeichert.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Eine Formularliste mit eigenen Zeilen ist in Excel leer: Dort kommen sie nur aus Zellen.

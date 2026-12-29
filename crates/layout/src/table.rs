@@ -7,6 +7,8 @@ use document::*;
 
 #[derive(Clone, Debug)]
 pub(crate) struct LaidCell {
+    /// The line under the cell above, for one without a line there that is the first of a page.
+    pub above: Option<Side>,
     x: f32,
     w: f32,
     pieces: VecDeque<Piece>,
@@ -294,6 +296,7 @@ impl Engine<'_> {
             let below = if r + 1 == shown.len() { rule(Some(f), 2) } else { 0. };
             let mut c = f.before;
             let mut cx: f32 = an.iter().take(c).sum();
+            let (mut over, mut over_at) = r.checked_sub(1).and_then(|r| shown.get(r)).map_or(([].iter(), 0), |r| (r.cells.iter(), r.before));
             let mut m = LaidRow { height: f.height, exact: f.exact && f.height > 0., cant_split: f.cant_split, keep: keeps(f), last: r + 1 == shown.len(), cells: vec![] };
             for k in &f.cells {
                 let margin = [k.margin[0] + above, k.margin[1], k.margin[2] + below, k.margin[3]];
@@ -307,10 +310,16 @@ impl Engine<'_> {
                 };
                 self.over = outside;
                 let height = pieces.iter().map(|p| p.height).sum::<f32>() + margin[0] + margin[2];
+                // The cell above is the first one that ends after this one begins.
+                while let Some(q) = over.as_slice().first().filter(|q| over_at + q.columns <= c) {
+                    over_at += q.columns;
+                    over.next();
+                }
                 if !m.exact && k.union == UnionV::No {
                     m.height = m.height.max(height);
                 }
                 m.cells.push(LaidCell {
+                    above: over.as_slice().first().filter(|_| over_at < c + k.columns).and_then(|q| q.borders[2]),
                     x: cx,
                     w,
                     pieces,
@@ -488,6 +497,13 @@ impl Engine<'_> {
         }
     }
 
+    /// Row `i` is the first one of a page: the line that it shares with the row above is drawn here too.
+    pub(crate) fn begins(t: &mut LaidTable, i: usize) {
+        for c in t.rows.get_mut(i).into_iter().flat_map(|r| &mut r.cells) {
+            c.borders[0] = c.borders[0].or(c.above);
+        }
+    }
+
     /// Draws row `i`. Borders go separately so they end up above the shading.
     pub(crate) fn paint_row(t: &mut LaidTable, i: usize, d: &mut DrawList, borders: &mut Vec<Command>, notes: &mut Vec<usize>, y: f32, repeat: bool) {
         let most = t.rows[i].cells.iter().map(|c| c.spans).max().unwrap_or(1).min(1000);
@@ -614,6 +630,7 @@ impl Engine<'_> {
             }
             let m = c.margin[0] + c.margin[2];
             part.cells.push(LaidCell {
+                above: None,
                 x: c.x,
                 w: c.w,
                 height: pieces.iter().map(|p| p.height).sum::<f32>() + m,

@@ -1257,6 +1257,10 @@ Documento combinado con {}: guárdalo donde quieras	Document samengevoegd met {}
 Hecho: «Combinado {}», {}	Klaar: “Samengevoegd {}”, {}
 Hoja: {}	Werkblad: {}
 No se encuentra {}: elige dónde están los datos	{} kan niet worden gevonden: kies waar de gegevens staan
+¿Leer los datos de este archivo?	De gegevens van dit bestand lezen?
+Leer	Lezen
+El documento dice que los datos para combinar están ahí.	Volgens het document staan daar de gegevens om samen te voegen.
+{} no se lee por seguridad: elige dónde están los datos	{} wordt om veiligheidsredenen niet gelezen: kies waar de gegevens staan
 No se ha podido enlazar: {}	Kon niet koppelen: {}
 No se puede combinar: {}	Kan niet samenvoegen: {}
 PDF de {} páginas guardado en {}	PDF van {} pagina's opgeslagen in {}
@@ -3362,6 +3366,8 @@ RustyOffice no sabe leer ese certificado	RustyOffice kan dat certificaat niet le
 RustyOffice no sabe firmar este documento	RustyOffice kan dit document niet ondertekenen
 Sin firmar: {}	Niet ondertekend: {}
 Y {} firmas más	En nog {} handtekeningen
+De las que no se muestran, 1 no es válida o no se sabe comprobar	Van de niet getoonde is er 1 ongeldig of niet te controleren
+De las que no se muestran, {} no son válidas o no se saben comprobar	Van de niet getoonde zijn er {} ongeldig of niet te controleren
 Ya se está firmando un documento	Er wordt al een document ondertekend
 alguien sin nombre	iemand zonder naam
 caducado	verlopen
@@ -3381,6 +3387,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	Het wachtwoord wordt
 Para firmarlo tal como está: Firmar PDF existente…	Om te ondertekenen zoals het is: Bestaande PDF ondertekenen…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Dit zijn de handtekeningen van het oorspronkelijke PDF-bestand: wat u hier wijzigt, wordt als tekening opgeslagen, zonder handtekeningen.
 Acciones o JavaScript que se ejecutan al abrirlo	Acties of JavaScript die bij het openen worden uitgevoerd
+Páginas u otras partes que no se han leído aquí	Pagina's of andere delen die hier niet zijn gelezen
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Verborgen objecten, die andere programma's zouden tonen als de index van het bestand beschadigd raakt
 Anotaciones que otros programas dibujan sobre las páginas	Aantekeningen die andere programma's over de pagina's tekenen
 Antes de firmar el PDF	Voordat u de PDF ondertekent
@@ -4675,6 +4682,7 @@ Copiar la ruta	Pad kopiëren
 Guardar como imagen…	Opslaan als afbeelding…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Sommige voorwaardelijke opmaak of validaties bestaan uit te veel stukken: ze zijn niet met de cellen meegegaan.
 {} con fórmula	{} met een formule
+{} sin tocar, en filas que oculta el filtro	{} ongewijzigd, in rijen die het filter verbergt
 menú::Sección	Sectie
 Añadir una sección…	Sectie toevoegen…
 Sección nueva	Nieuwe sectie
@@ -6558,3 +6566,67 @@ Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las 
 Conectar un agente de IA…	Een AI-agent verbinden…
 Carpetas para el agente	Mappen voor de agent
 La hoja que se guarda es «{}».	Het werkblad dat wordt opgeslagen is ‘{}’.
+¿Buscar versiones nuevas una vez por semana?	Eén keer per week naar nieuwe versies zoeken?
+Solo se pregunta a GitHub cuáles hay. Se cambia cuando quieras en Preferencias.	Er wordt GitHub alleen gevraagd welke er zijn. U kunt dit altijd wijzigen in Voorkeuren.
+Buscar versiones nuevas una vez por semana	Eén keer per week naar nieuwe versies zoeken
+Buscar actualizaciones…	Naar updates zoeken…
+Buscando versiones nuevas…	Nieuwe versies zoeken…
+Se pregunta a GitHub qué versiones hay. No se envía nada tuyo.	Er wordt GitHub gevraagd welke versies er zijn. Er wordt niets van u verzonden.
+No se ha podido buscar	Zoeken is mislukt
+Ya tienes la última versión	U hebt de nieuwste versie
+Tienes la {}.	U hebt {}.
+RustyOffice {} está disponible	RustyOffice {} is beschikbaar
+Versión importante: RustyOffice {}	Belangrijke versie: RustyOffice {}
+Omitir esta versión	Deze versie overslaan
+Ver en la web	Op het web bekijken
+Versión {}: buscar actualizaciones	Versie {}: naar updates zoeken
+Corrige fallos que pueden perder datos o dar resultados equivocados.	Deze versie herstelt fouten die gegevens kunnen verliezen of verkeerde resultaten kunnen geven.
+Descarga el paquete de la web e instálalo con: {}	Download het pakket van het web en installeer het met: {}
+La respuesta de GitHub no se entiende	Het antwoord van GitHub is niet te begrijpen
+No hay conexión con GitHub	Er is geen verbinding met GitHub
+No se sabe qué versión es esta	Het is niet bekend welke versie dit is
+Cerrar y volver a abrir	Sluiten en opnieuw openen
+Instalar	Installeren
+El archivo todavía no está en GitHub. Inténtalo más tarde.	Het bestand staat nog niet op GitHub. Probeer het later opnieuw.
+GitHub no admite más consultas desde esta red por ahora. Inténtalo más tarde.	GitHub accepteert voorlopig geen aanvragen meer van dit netwerk. Probeer het later opnieuw.
+Versión nueva: {}	Nieuwe versie: {}
+¿Buscar versiones nuevas?	Naar nieuwe versies zoeken?
+Descargando RustyOffice {}…	RustyOffice {} downloaden…
+El paquete para este sistema todavía no está subido. Se volverá a mirar mañana.	Het pakket voor dit systeem is nog niet geüpload. Morgen wordt er opnieuw gekeken.
+Es un momento. Tus documentos siguen abiertos.	Een ogenblik. Uw documenten blijven open.
+Instalando RustyOffice {}…	RustyOffice {} installeren…
+La versión anterior queda en {}	De vorige versie blijft staan in {}
+La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.	De versie die u had staat er nog. U kunt de nieuwe van het web downloaden.
+No se encuentra el programa instalado	Het geïnstalleerde programma is niet gevonden
+No se ha podido instalar	Installeren is mislukt
+RustyOffice {} está instalado	RustyOffice {} is geïnstalleerd
+Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado.	Deze wordt gebruikt zodra u het programma opnieuw opent. Voor het sluiten wordt gevraagd naar wat niet is opgeslagen.
+{} de {} MB	{} van {} MB
+Esta instalación no se actualiza desde aquí	Deze installatie wordt niet vanaf hier bijgewerkt
+La descarga está dañada o cambiada	De download is beschadigd of gewijzigd
+La versión nueva no arranca en este sistema	De nieuwe versie start niet op dit systeem
+No es más nueva que la que está instalada	Deze is niet nieuwer dan de geïnstalleerde
+No hay permiso para escribir donde está instalado	Geen toestemming om te schrijven waar het is geïnstalleerd
+No se han podido poner los archivos de la versión nueva	De bestanden van de nieuwe versie konden niet worden geplaatst
+Ya se está instalando una versión nueva	Er wordt al een nieuwe versie geïnstalleerd
+La firma de la versión no es válida	De handtekening van de versie is niet geldig
+La lista de la versión no tiene este paquete	De lijst van de versie bevat dit pakket niet
+No se puede volver a abrir solo. Ciérralo y ábrelo tú.	Het kan niet vanzelf opnieuw openen. Sluit het en open het zelf.
+La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.	De versie die u had, kon niet worden teruggezet. Ze staat volledig in {}. U kunt haar daar gebruiken of de nieuwe van de website downloaden.
+Cerrar e instalar	Sluiten en installeren
+Aquí no se puede cambiar sin tu ayuda: en la ventana que se ha abierto, arrastra RustyOffice a Aplicaciones.	Hier kan het niet zonder uw hulp worden vervangen: sleep RustyOffice in het geopende venster naar Programma’s.
+Cierra antes {}: no se puede cambiar un programa que está abierto.	Sluit eerst {}: een geopend programma kan niet worden vervangen.
+RustyOffice {} está descargado	RustyOffice {} is gedownload
+RustyOffice {} está listo para instalar	RustyOffice {} is klaar om te installeren
+Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	RustyOffice wordt gesloten, nadat is gevraagd naar wat niet is opgeslagen, en het installatieprogramma wordt geopend.
+Si no se vuelve a abrir solo al terminar, ábrelo tú.	Als het daarna niet vanzelf weer opent, open het dan zelf.
+La versión anterior queda en {} hasta que se abra la nueva	De vorige versie blijft in {} totdat de nieuwe wordt geopend
+El archivo está cortado: le falta el final, y lo que hay no basta para enseñar nada. Vuelve a descargarlo o a copiarlo.	Het bestand is afgekapt: het einde ontbreekt, en wat er is, is niet genoeg om iets te tonen. Download of kopieer het opnieuw.
+El archivo está dañado: dentro solo hay ceros. Suele pasar cuando se interrumpe una copia. Vuelve a copiarlo del original.	Het bestand is beschadigd: er staan alleen nullen in. Dat gebeurt meestal als het kopiëren wordt onderbroken. Kopieer het opnieuw vanaf het origineel.
+El archivo está vacío: no tiene nada dentro. Si lo has copiado o descargado, prueba a hacerlo otra vez.	Het bestand is leeg: er zit niets in. Als je het hebt gekopieerd of gedownload, probeer dat dan opnieuw.
+El archivo ya no está en su sitio. Puede que lo hayan borrado, movido o cambiado de nombre.	Het bestand staat niet meer op zijn plaats. Misschien is het verwijderd, verplaatst of hernoemd.
+Es de un programa de Microsoft que RustyOffice no abre, o está dañado. Pide que lo guarden como DOCX, XLSX, PPTX o PDF.	Het is van een Microsoft-programma dat RustyOffice niet opent, of het is beschadigd. Vraag of het als DOCX, XLSX, PPTX of PDF kan worden opgeslagen.
+Es una carpeta, no un archivo. Ábrela y elige dentro el documento.	Dit is een map, geen bestand. Open de map en kies daarin het document.
+La carpeta de este archivo ya no está. Si es de un disco externo o de la red, comprueba que esté conectado.	De map van dit bestand is er niet meer. Als die op een externe schijf of op het netwerk staat, controleer dan of die verbonden is.
+No es un archivo que se pueda abrir.	Dit is geen bestand dat kan worden geopend.
+No se reconoce lo que tiene dentro: o está dañado, o es de otro programa. Si lo has descargado o te lo han enviado, consíguelo otra vez.	De inhoud wordt niet herkend: het bestand is beschadigd of is van een ander programma. Als je het hebt gedownload of toegestuurd gekregen, vraag het dan opnieuw op.

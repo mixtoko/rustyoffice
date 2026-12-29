@@ -146,8 +146,24 @@ struct Pointed {
     p: u32,
     text: String,
     paragraphs: usize,
+    /// Where it is itself, which may be a paragraph of a box in `p`.
+    own: u32,
     /// The note whose reference is inside.
     note: Option<(bool, String)>,
+}
+impl Pointed {
+    fn is_empty(&self) -> bool {
+        self.note.is_none() && self.text.trim().is_empty()
+    }
+}
+/// Each element inside of one, the paragraph it is in and whether it is struck out.
+fn not_struck(e: &Elem, p: u32, struck: bool, f: &mut impl FnMut(&Elem, u32, bool)) {
+    let p = if e.is("p") { e.id } else { p };
+    for x in e.elems() {
+        let struck = struck || resolve::deletes(x);
+        f(x, p, struck);
+        not_struck(x, p, struck, f);
+    }
 }
 
 impl Editor {
@@ -316,12 +332,15 @@ impl Editor {
         let z = self.pointed(&HashSet::from([n.clone()])).remove(&n)?;
         Some(z.text.chars().take(MAX_TEXT).collect::<String>()).filter(|t| !t.trim().is_empty())
     }
-    /// The bookmarks asked for (in lower case), with their text and what they hold.
+    /// The bookmarks asked for (in lower case), with their text and what they hold: not what is struck out. Of
+    /// what has been moved with the changes tracked, what counts is where it is now.
     fn pointed(&self, wanted: &HashSet<String>) -> HashMap<String, Pointed> {
         let mut m: HashMap<String, Pointed> = HashMap::new();
         if wanted.is_empty() {
             return m;
         }
+        // Those that have another name until that is decided: the last place of each.
+        let mut moved: HashMap<String, (u32, String)> = HashMap::new();
         // Bookmarks open now: their identifier and name.
         let mut open: Vec<(String, String)> = vec![];
         for x in self.body_elems() {
@@ -334,11 +353,18 @@ impl Editor {
                 }
             }
             open.retain(|(_, n)| m.get(n).is_some_and(|z| z.paragraphs < MAX_SPAN));
-            x.walk(&mut |y| match y.local() {
+            not_struck(x, x.id, false, &mut |y, own, struck| match y.local() {
                 "bookmarkStart" => {
                     let n = y.attr("name").unwrap_or_default().to_lowercase();
-                    if wanted.contains(&n) && !m.contains_key(&n) {
-                        m.insert(n.clone(), Pointed { p: x.id, ..Default::default() });
+                    let other = anchors::moved_name(&n).filter(|k| wanted.contains(k.1));
+                    if (other.is_some() || wanted.contains(&n)) && !m.contains_key(&n) {
+                        if let Some((k, name)) = other {
+                            let last = moved.entry(name.to_string()).or_default();
+                            if k >= last.0 {
+                                *last = (k, n.clone());
+                            }
+                        }
+                        m.insert(n.clone(), Pointed { p: x.id, own, ..Default::default() });
                         open.push((y.attr("id").unwrap_or_default(), n));
                     }
                 }
@@ -346,6 +372,7 @@ impl Editor {
                     let id = y.attr("id").unwrap_or_default();
                     open.retain(|o| o.0 != id);
                 }
+                _ if struck => {}
                 "footnoteReference" | "endnoteReference" => {
                     for (_, n) in &open {
                         if let Some(z) = m.get_mut(n).filter(|z| z.note.is_none()) {
@@ -368,6 +395,12 @@ impl Editor {
                 _ => {}
             });
         }
+        for (name, (_, other)) in moved {
+            let Some(there) = m.remove(&other).filter(|z| !z.is_empty()) else { continue };
+            if m.get(&name).is_none_or(Pointed::is_empty) {
+                m.insert(name, there);
+            }
+        }
         m
     }
     /// What a reference shows now, if it is one and points at something.
@@ -386,7 +419,7 @@ impl Editor {
             return None;
         }
         // One of ours with nothing left inside points at something that was deleted.
-        let Some(z) = known.get(&name.to_lowercase()).filter(|z| !name.starts_with("_Ref") || z.note.is_some() || !z.text.trim().is_empty()) else { return Some(None) };
+        let Some(z) = known.get(&name.to_lowercase()).filter(|z| !name.starts_with("_Ref") || !z.is_empty()) else { return Some(None) };
         let text = |s: &str| Some(s.chars().take(MAX_TEXT).collect::<String>()).filter(|s| !s.trim().is_empty());
         Some(match kind.as_str() {
             "PAGEREF" => page(z.p).map(|n| self.page_label(n)),
@@ -527,7 +560,7 @@ impl Editor {
             });
         }
         let mut known = self.pointed(&wanted);
-        known.retain(|_, z| to.contains(&z.p));
+        known.retain(|_, z| to.contains(&z.p) || to.contains(&z.own));
         if known.is_empty() {
             return Ok(());
         }
@@ -546,7 +579,7 @@ impl Editor {
             let i = instruction(&x, &c);
             // Asked also for one that is locked, which stays as it is: it counts for those after it.
             let v = value(self, &i).filter(|v| {
-                if c.begin.and_then(|b| x.find(b)).and_then(|b| b.attr("fldLock")).is_some_and(|l| !matches!(&*l, "0" | "false" | "off")) {
+                if crate::fields::locked(c.begin.and_then(|b| x.find(b)).and_then(|b| b.attr("fldLock")).as_deref()) {
                     return false;
                 }
                 let mut old = String::new();
@@ -614,8 +647,10 @@ impl Editor {
     /// the indexes there are. A single undo step.
     pub fn update_all(&mut self, sel: Selection, page: &dyn Fn(u32) -> Option<usize>) -> R<(Selection, Updated)> {
         self.as_one(|e| {
-            let (s, mut done) = e.update_references(sel, page)?;
-            let mut s = s;
+            // First what others may repeat: a heading, or a text with a bookmark.
+            let (s, n) = e.update_data_fields(sel)?;
+            let (mut s, mut done) = e.update_references(s, page)?;
+            done.fields += n;
             let (z, n) = e.update_citations(s)?;
             s = e.valid(z);
             done.fields += n;

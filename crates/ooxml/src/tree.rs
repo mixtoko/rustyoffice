@@ -251,7 +251,7 @@ impl Elem {
         let mut o = String::with_capacity(self.attrs.len() + n.len() + v.len() + 4);
         let mut done = false;
         let sin = local(n.as_bytes()).to_vec();
-        for (k, x) in self.list() {
+        for (k, x) in self.pairs().filter(|a| can_be_a_name(a.0)) {
             if !done && (k == n || !k.starts_with("xmlns") && local(k.as_bytes()) == sin) {
                 done = true;
                 o += &format!(" {k}=\"{}\"", escape(v));
@@ -268,7 +268,7 @@ impl Elem {
     }
     pub fn remove_attr(&mut self, n: &str) {
         let mut o = String::new();
-        for (k, x) in self.list() {
+        for (k, x) in self.pairs().filter(|a| can_be_a_name(a.0)) {
             if k != n && local(k.as_bytes()) != n.as_bytes() {
                 let q = if x.contains('"') { '\'' } else { '"' };
                 o += &format!(" {k}={q}{x}{q}");
@@ -442,6 +442,11 @@ impl Elem {
     }
 }
 
+/// What a damaged file has between two attributes may have a quote on its own: written again among others,
+/// the element would not end where it did.
+fn can_be_a_name(k: &str) -> bool {
+    !k.contains(['"', '\'', '<', '>'])
+}
 /// Whether there are more elements after what should be a whole document.
 pub fn goes_on(mut rest: &str) -> bool {
     loop {
@@ -620,6 +625,12 @@ impl Tree {
         self.number(&mut e);
         e
     }
+    /// The same with one that comes from a file: a damaged one may not be read again.
+    pub fn from_foreign(&mut self, s: &str) -> Option<Elem> {
+        let mut e = Tree::read(s.as_bytes()).ok()?.root;
+        self.number(&mut e);
+        Some(e)
+    }
     pub fn write(&self) -> Vec<u8> {
         let mut o = self.before.to_string();
         self.root.write(&mut o);
@@ -695,6 +706,18 @@ mod tests {
     thread_local! {
         /// Elements looked at one after another.
         pub(super) static SEARCHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+    /// The quote between two attributes of a damaged file went on to the end of what is written.
+    #[test]
+    fn a_damaged_element_can_be_written_again() {
+        for damage in ["k\"=\" ' \" '", "k'=' \" ' \""] {
+            let mut t = Tree::read(format!("<a one=\"1\" two='\"' {damage}><b/></a>").as_bytes()).unwrap();
+            t.root.set_attr("new", "n");
+            t.root.remove_attr("one");
+            let again = Tree::read(&t.write()).expect("what is written is read again");
+            assert_eq!((again.root.attr("new").as_deref(), again.root.attr("two").as_deref(), again.root.attr("one")), (Some("n"), Some("\""), None), "{damage}");
+            assert_eq!(again.root.elems().count(), 1);
+        }
     }
     #[test]
     fn what_goes_on_after_its_end_is_not_dropped() {

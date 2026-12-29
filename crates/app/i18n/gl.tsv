@@ -1257,6 +1257,10 @@ Documento combinado con {}: guárdalo donde quieras	Documento combinado con {}: 
 Hecho: «Combinado {}», {}	Feito: «Combinado {}», {}
 Hoja: {}	Folla: {}
 No se encuentra {}: elige dónde están los datos	Non se atopa {}: escolla onde están os datos
+¿Leer los datos de este archivo?	Ler os datos deste ficheiro?
+Leer	Ler
+El documento dice que los datos para combinar están ahí.	O documento di que os datos para combinar están aí.
+{} no se lee por seguridad: elige dónde están los datos	{} non se le por seguridade: escolla onde están os datos
 No se ha podido enlazar: {}	Non se puido ligar: {}
 No se puede combinar: {}	Non se pode combinar: {}
 PDF de {} páginas guardado en {}	PDF de {} páxinas gardado en {}
@@ -3362,6 +3366,8 @@ RustyOffice no sabe leer ese certificado	RustyOffice non sabe ler ese certificad
 RustyOffice no sabe firmar este documento	RustyOffice non sabe asinar este documento
 Sin firmar: {}	Sen asinar: {}
 Y {} firmas más	E {} sinaturas máis
+De las que no se muestran, 1 no es válida o no se sabe comprobar	Das que non se mostran, 1 non é válida ou non se pode comprobar
+De las que no se muestran, {} no son válidas o no se saben comprobar	Das que non se mostran, {} non son válidas ou non se poden comprobar
 Ya se está firmando un documento	Xa se está a asinar un documento
 alguien sin nombre	alguén sen nome
 caducado	caducado
@@ -3381,6 +3387,7 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	O contrasinal non se
 Para firmarlo tal como está: Firmar PDF existente…	Para asinalo tal como está: Asinar un PDF existente…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Son as sinaturas do ficheiro PDF orixinal: o que se cambie aquí gárdase como debuxo, sen elas.
 Acciones o JavaScript que se ejecutan al abrirlo	Accións ou JavaScript que se executan ao abrilo
+Páginas u otras partes que no se han leído aquí	Páxinas ou outras partes que non se leron aquí
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Obxectos agochados, que outros programas mostrarían se o índice do ficheiro se danase
 Anotaciones que otros programas dibujan sobre las páginas	Anotacións que outros programas debuxan sobre as páxinas
 Antes de firmar el PDF	Antes de asinar o PDF
@@ -4675,6 +4682,7 @@ Copiar la ruta	Copiar a ruta
 Guardar como imagen…	Gardar como imaxe…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Hai formatos condicionais ou validacións en demasiados anacos: non foron coas celas.
 {} con fórmula	{} con fórmula
+{} sin tocar, en filas que oculta el filtro	{} sen tocar, en filas que oculta o filtro
 menú::Sección	Sección
 Añadir una sección…	Engadir unha sección…
 Sección nueva	Sección nova
@@ -6558,3 +6566,67 @@ Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las 
 Conectar un agente de IA…	Conectar un axente de IA…
 Carpetas para el agente	Cartafoles para o axente
 La hoja que se guarda es «{}».	A folla que se garda é «{}».
+¿Buscar versiones nuevas una vez por semana?	Buscar versións novas unha vez por semana?
+Solo se pregunta a GitHub cuáles hay. Se cambia cuando quieras en Preferencias.	Só se lle pregunta a GitHub cales hai. Cámbiase cando queiras en Preferencias.
+Buscar versiones nuevas una vez por semana	Buscar versións novas unha vez por semana
+Buscar actualizaciones…	Buscar actualizacións…
+Buscando versiones nuevas…	Buscando versións novas…
+Se pregunta a GitHub qué versiones hay. No se envía nada tuyo.	Pregúntaselle a GitHub que versións hai. Non se envía nada teu.
+No se ha podido buscar	Non se puido buscar
+Ya tienes la última versión	Xa tes a última versión
+Tienes la {}.	Tes a {}.
+RustyOffice {} está disponible	RustyOffice {} está dispoñible
+Versión importante: RustyOffice {}	Versión importante: RustyOffice {}
+Omitir esta versión	Omitir esta versión
+Ver en la web	Ver na web
+Versión {}: buscar actualizaciones	Versión {}: buscar actualizacións
+Corrige fallos que pueden perder datos o dar resultados equivocados.	Corrixe fallos que poden perder datos ou dar resultados equivocados.
+Descarga el paquete de la web e instálalo con: {}	Descarga o paquete da web e instálao con: {}
+La respuesta de GitHub no se entiende	A resposta de GitHub non se entende
+No hay conexión con GitHub	Non hai conexión con GitHub
+No se sabe qué versión es esta	Non se sabe que versión é esta
+Cerrar y volver a abrir	Pechar e volver abrir
+Instalar	Instalar
+El archivo todavía no está en GitHub. Inténtalo más tarde.	O ficheiro aínda non está en GitHub. Téntao máis tarde.
+GitHub no admite más consultas desde esta red por ahora. Inténtalo más tarde.	GitHub non admite máis consultas desde esta rede polo de agora. Téntao máis tarde.
+Versión nueva: {}	Versión nova: {}
+¿Buscar versiones nuevas?	Buscar versións novas?
+Descargando RustyOffice {}…	Descargando RustyOffice {}…
+El paquete para este sistema todavía no está subido. Se volverá a mirar mañana.	O paquete para este sistema aínda non está subido. Volverase mirar mañá.
+Es un momento. Tus documentos siguen abiertos.	É un momento. Os teus documentos seguen abertos.
+Instalando RustyOffice {}…	Instalando RustyOffice {}…
+La versión anterior queda en {}	A versión anterior queda en {}
+La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.	A versión que tiñas segue no seu sitio. Podes descargar a nova da web.
+No se encuentra el programa instalado	Non se atopa o programa instalado
+No se ha podido instalar	Non se puido instalar
+RustyOffice {} está instalado	RustyOffice {} está instalado
+Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado.	Usarase a próxima vez que se abra. Antes de pechar pregúntase polo que non estea gardado.
+{} de {} MB	{} de {} MB
+Esta instalación no se actualiza desde aquí	Esta instalación non se actualiza desde aquí
+La descarga está dañada o cambiada	A descarga está danada ou cambiada
+La versión nueva no arranca en este sistema	A versión nova non arrinca neste sistema
+No es más nueva que la que está instalada	Non é máis nova que a que está instalada
+No hay permiso para escribir donde está instalado	Non hai permiso para escribir onde está instalado
+No se han podido poner los archivos de la versión nueva	Non se puideron poñer os ficheiros da versión nova
+Ya se está instalando una versión nueva	Xa se está instalando unha versión nova
+La firma de la versión no es válida	A sinatura da versión non é válida
+La lista de la versión no tiene este paquete	A lista da versión non ten este paquete
+No se puede volver a abrir solo. Ciérralo y ábrelo tú.	Non se pode volver abrir só. Péchao e ábreo ti.
+La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.	A versión que tiñas non puido volver ao seu sitio. Está enteira en {}. Podes usala desde aí ou descargar a nova da web.
+Cerrar e instalar	Pechar e instalar
+Aquí no se puede cambiar sin tu ayuda: en la ventana que se ha abierto, arrastra RustyOffice a Aplicaciones.	Aquí non se pode cambiar sen a túa axuda: na xanela que se abriu, arrastra RustyOffice a Aplicacións.
+Cierra antes {}: no se puede cambiar un programa que está abierto.	Pecha antes {}: non se pode cambiar un programa que está aberto.
+RustyOffice {} está descargado	RustyOffice {} está descargado
+RustyOffice {} está listo para instalar	RustyOffice {} está listo para instalar
+Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	Péchase RustyOffice, preguntando antes polo que non estea gardado, e ábrese o instalador.
+Si no se vuelve a abrir solo al terminar, ábrelo tú.	Se non se volve abrir só ao rematar, ábreo ti.
+La versión anterior queda en {} hasta que se abra la nueva	A versión anterior queda en {} ata que se abra a nova
+El archivo está cortado: le falta el final, y lo que hay no basta para enseñar nada. Vuelve a descargarlo o a copiarlo.	O ficheiro está cortado: fáltalle o final, e o que hai non abonda para amosar nada. Volve descargalo ou copialo.
+El archivo está dañado: dentro solo hay ceros. Suele pasar cuando se interrumpe una copia. Vuelve a copiarlo del original.	O ficheiro está danado: dentro só hai ceros. Adoita pasar cando se interrompe unha copia. Volve copialo do orixinal.
+El archivo está vacío: no tiene nada dentro. Si lo has copiado o descargado, prueba a hacerlo otra vez.	O ficheiro está baleiro: non ten nada dentro. Se o copiaches ou descargaches, proba a facelo outra vez.
+El archivo ya no está en su sitio. Puede que lo hayan borrado, movido o cambiado de nombre.	O ficheiro xa non está no seu sitio. Pode que o borrasen, o movesen ou lle cambiasen o nome.
+Es de un programa de Microsoft que RustyOffice no abre, o está dañado. Pide que lo guarden como DOCX, XLSX, PPTX o PDF.	É dun programa de Microsoft que RustyOffice non abre, ou está danado. Pide que o garden como DOCX, XLSX, PPTX ou PDF.
+Es una carpeta, no un archivo. Ábrela y elige dentro el documento.	É un cartafol, non un ficheiro. Ábreo e elixe dentro o documento.
+La carpeta de este archivo ya no está. Si es de un disco externo o de la red, comprueba que esté conectado.	O cartafol deste ficheiro xa non está. Se é dun disco externo ou da rede, comproba que estea conectado.
+No es un archivo que se pueda abrir.	Non é un ficheiro que se poida abrir.
+No se reconoce lo que tiene dentro: o está dañado, o es de otro programa. Si lo has descargado o te lo han enviado, consíguelo otra vez.	Non se recoñece o que ten dentro: ou está danado, ou é doutro programa. Se o descargaches ou cho enviaron, consígueo outra vez.

@@ -646,6 +646,36 @@ pub fn shift(f: &str, df: i64, dc: i64) -> String {
     });
     quick.filter(|_| !lost).unwrap_or_else(|| shift_tokens(f, df, dc))
 }
+/// The same when its whole row or column goes to another place, as when sorting: what it reads
+/// around it goes with it, but not what it reads in another sheet than `own`, that has not moved.
+pub(crate) fn carried(f: &str, df: i64, dc: i64, own: &str) -> String {
+    if !f.contains('!') {
+        return shift(f, df, dc);
+    }
+    let v = tokens(f);
+    let mut at = Vec::with_capacity(v.len() + 1);
+    at.push(0);
+    for x in &v {
+        at.push(at[at.len() - 1] + x.text().len());
+    }
+    let (mut o, mut done, mut i) = (String::with_capacity(f.len() + 8), 0, 0);
+    while i < v.len() {
+        let after = match (crate::sheet_span::span(&v, i), &v[i]) {
+            (Some((_, _, n)), _) => i + n,
+            (None, Token::Ident(t)) if t.ends_with('!') && crate::parse::sheet_name(t).to_lowercase() != own.to_lowercase() => i + 1,
+            _ => {
+                i += 1;
+                continue;
+            }
+        };
+        let end = after + crate::parse::read_ref(&v, after).map_or(0, |r| r.2);
+        o.push_str(&shift(&f[at[done]..at[i]], df, dc));
+        o.push_str(&f[at[i]..at[end]]);
+        (i, done) = (end, end);
+    }
+    o.push_str(&shift(&f[at[done]..], df, dc));
+    o
+}
 /// The same for any formula.
 pub(crate) fn shift_tokens(f: &str, df: i64, dc: i64) -> String {
     let v = tokens(f);
@@ -760,10 +790,10 @@ mod tests {
     #[test]
     fn two_references_need_something_between_them() {
         use ooxml::regional::EN_US;
-        for f in ["=1:1A1", "=[@a]$B$2A1(1:1)", "=[@a]$B$2", "=T[a]B1", "=T[[#Data],[a]]B1", "=INDEX(A1:B2,1,1)A1", "=(A1)B1", "=A1#B1", "=SUM(1:1A1)", "=\"a\"A1", "=#N/A A1B(", "={1,2}A1"] {
+        for f in ["=1:1A1", "=[@a]$B$2A1(1:1)", "=[@a]$B$2", "=T[a]B1", "=T[[#Data],[a]]B1", "=INDEX(A1:B2,1,1)A1", "=SUM(A:A 3)", "=(A1)B1", "=A1#B1", "=SUM(1:1A1)", "=\"a\"A1", "=#N/A A1B(", "={1,2}A1"] {
             assert!(from_regional(f, &EN_US).is_err(), "{f}");
         }
-        for f in ["A1 B1", "A1:B3 B1:B9", "T[a] B1", "(A1:B3) B1", "SUM(1:1 A:A)", "Sheet2!A1", "'a b'!A1", "Sheet2!1:1 A1", "[1]Sheet2!A1", "'[1]a b'!A1", "2026!A1", "T[[a]:[b]]", "SUM(Sheet1:Sheet3!A1)", "LAMBDA(x,x+1)(2)"] {
+        for f in ["A1 B1", "A1:B3 B1:B9", "T[a] B1", "(A1:B3) B1", "SUM(1:1 A:A)", "SUM(A:A 1:1)", "SUM(A1:B3 $2:3)", "Sheet2!A1", "'a b'!A1", "Sheet2!1:1 A1", "[1]Sheet2!A1", "'[1]a b'!A1", "2026!A1", "T[[a]:[b]]", "SUM(Sheet1:Sheet3!A1)", "LAMBDA(x,x+1)(2)"] {
             assert!(from_regional(&format!("={f}"), &EN_US).is_ok(), "{f}: {:?}", from_regional(&format!("={f}"), &EN_US));
         }
         for f in ["#REF!A1", "[1]!name", "[1]name"] {

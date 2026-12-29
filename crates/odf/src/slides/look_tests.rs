@@ -139,3 +139,53 @@ fn a_circular_gradient_goes_and_comes_back() {
     let (a, b) = (last(&aside), last(&super::to_pptx(&back).unwrap().bytes));
     assert!((a.0 - b.0).abs() < 2500. && (a.1 - b.1).abs() < 2500., "{a:?} {b:?}");
 }
+
+/// The subtitles of a master have no place in it: what LibreOffice says of them is only in their style.
+#[test]
+fn a_subtitle_has_the_look_of_its_style() {
+    let look = r##"<style:style style:name="M-subtitle" style:family="presentation"><style:graphic-properties draw:stroke="solid" svg:stroke-width="0.1cm" svg:stroke-color="#0d84a1" draw:fill="solid" draw:fill-color="#ffee99"/></style:style>"##;
+    let page = r#"<draw:frame presentation:style-name="M-subtitle" svg:x="1cm" svg:y="1cm" svg:width="6cm" svg:height="3cm" presentation:class="subtitle"><draw:text-box><text:p>Box</text:p></draw:text-box></draw:frame>"#;
+    let slide = part(&crate::slides::to_pptx(&deck(look, "", page)).unwrap().bytes, "ppt/slides/slide1.xml");
+    assert!(slide.contains("FFEE99") && slide.contains("0D84A1"), "{slide}");
+}
+
+/// A picture that is only once, or that has a part of the size of the page, and the lines of a hatch.
+#[test]
+fn the_background_is_as_it_says_and_stays_so() {
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    let styles = format!(r##"<draw:fill-image draw:name="Foto"><office:binary-data>{png}</office:binary-data></draw:fill-image><draw:hatch draw:name="Rayas" draw:style="double" draw:color="#208020" draw:distance="0.4cm" draw:rotation="300"/>"##);
+    let mut found = vec![];
+    for page in [
+        r#"draw:fill="bitmap" draw:fill-image-name="Foto" style:repeat="no-repeat" draw:fill-image-width="14cm" draw:fill-image-height="50%" draw:fill-image-ref-point="center""#,
+        r#"draw:fill="hatch" draw:fill-hatch-name="Rayas""#,
+    ] {
+        let pptx = crate::slides::to_pptx(&deck(&styles, page, "")).unwrap().bytes;
+        let p = super::read_pptx::read(&mut super::Zip::from_bytes(&pptx).unwrap()).unwrap();
+        found.push((p.masters[0].background.clone().unwrap(), part(&pptx, "ppt/slideMasters/slideMaster1.xml")));
+    }
+    assert!(found[0].1.contains(r#"<a:fillRect l="25000" t="25000" r="25000" b="25000"/>"#), "{}", found[0].1);
+    assert!(matches!(found[0].0, Fill::Image { tile: Some(Tile { once: true, corner: 4, size: Some([5_040_000, 2_835_000]), .. }), .. }), "{:?}", found[0].0);
+    // Nor is a circle of the master one of a page without size.
+    let of = |place: &str| {
+        let round = r##"<draw:gradient draw:name="R" draw:style="radial" draw:cx="30%" draw:cy="40%" draw:start-color="#c02020" draw:end-color="#ffff80" draw:border="0%"/>"##;
+        let b = String::from_utf8(deck(round, if place == "master" { r#"draw:fill="gradient" draw:fill-gradient-name="R""# } else { "" }, "")).unwrap();
+        let own = r#"<style:style style:name="own" style:family="drawing-page"><style:drawing-page-properties draw:fill="gradient" draw:fill-gradient-name="R"/></style:style></office:automatic-styles>"#;
+        let b = if place == "master" { b } else { b.replacen("</office:automatic-styles>", own, 1).replacen("<draw:page ", "<draw:page draw:style-name=\"own\" ", 1) };
+        let p = read(b.as_bytes());
+        p.slides[0].background.clone().or(p.masters[0].background.clone())
+    };
+    assert!(matches!(of("master"), Some(Fill::Gradient(_))));
+    assert_eq!(of("master"), of("page"));
+    assert!(matches!(found[1].0, Fill::Trama(Hatch { distance: 144_000, lines: 2, angle, .. }) if angle == 30.), "{:?}", found[1].0);
+}
+
+/// Nothing is said of what LibreOffice puts in every handout master.
+#[test]
+fn a_drawing_in_the_handouts_is_said_to_be_lost() {
+    let lost = |inside: &str| {
+        let handout = format!("<office:master-styles><style:handout-master><draw:page-thumbnail/><draw:frame presentation:class=\"header\"/>{inside}</style:handout-master>");
+        let b = String::from_utf8(deck("", "", "")).unwrap().replacen("<office:master-styles>", &handout, 1);
+        read(b.as_bytes()).warnings.iter().any(|w| w.contains("patrones de notas"))
+    };
+    assert_eq!((lost(""), lost("<draw:rect/>")), (false, true));
+}

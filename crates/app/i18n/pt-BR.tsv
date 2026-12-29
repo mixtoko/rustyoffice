@@ -2593,3 +2593,47 @@ Un programa de IA que hable MCP podrá buscar, leer y ver los documentos de las 
 Conectar un agente de IA…	Conectar um agente de IA…
 Carpetas para el agente	Pastas para o agente
 La hoja que se guarda es «{}».	A planilha que é salva é “{}”.
+Buscando versiones nuevas…	Procurando novas versões…
+Se pregunta a GitHub qué versiones hay. No se envía nada tuyo.	Pergunta-se ao GitHub quais versões existem. Nada seu é enviado.
+Ya tienes la última versión	Você já tem a versão mais recente
+Tienes la {}.	Você tem a {}.
+Solo se pregunta a GitHub cuáles hay. Se cambia cuando quieras en Preferencias.	Só se pergunta ao GitHub quais existem. Mude quando quiser nas Preferências.
+Descarga el paquete de la web e instálalo con: {}	Baixe o pacote da Web e instale-o com: {}
+La respuesta de GitHub no se entiende	Não foi possível entender a resposta do GitHub
+No hay conexión con GitHub	Não há conexão com o GitHub
+No se sabe qué versión es esta	Não se sabe qual é esta versão
+Cerrar y volver a abrir	Fechar e abrir de novo
+El archivo todavía no está en GitHub. Inténtalo más tarde.	O arquivo ainda não está no GitHub. Tente mais tarde.
+GitHub no admite más consultas desde esta red por ahora. Inténtalo más tarde.	Por enquanto o GitHub não aceita mais consultas desta rede. Tente mais tarde.
+Descargando RustyOffice {}…	Baixando o RustyOffice {}…
+El paquete para este sistema todavía no está subido. Se volverá a mirar mañana.	O pacote para este sistema ainda não foi enviado. Amanhã será verificado de novo.
+Es un momento. Tus documentos siguen abiertos.	É só um momento. Seus documentos continuam abertos.
+Instalando RustyOffice {}…	Instalando o RustyOffice {}…
+La versión que tenías sigue en su sitio. Puedes descargar la nueva de la web.	A versão que você tinha continua no lugar. Você pode baixar a nova da Web.
+No se encuentra el programa instalado	O programa instalado não foi encontrado
+Se usará la próxima vez que se abra. Antes de cerrar se pregunta por lo que no esté guardado.	Será usada na próxima vez que você abrir. Antes de fechar, pergunta-se sobre o que não estiver salvo.
+Esta instalación no se actualiza desde aquí	Esta instalação não é atualizada daqui
+La descarga está dañada o cambiada	O download está danificado ou alterado
+La versión nueva no arranca en este sistema	A nova versão não inicia neste sistema
+No se han podido poner los archivos de la versión nueva	Não foi possível colocar os arquivos da nova versão
+Ya se está instalando una versión nueva	Uma nova versão já está sendo instalada
+No se puede volver a abrir solo. Ciérralo y ábrelo tú.	Não é possível abrir de novo sozinho. Feche-o e abra-o você.
+La versión que tenías no ha podido volver a su sitio. Está entera en {}. Puedes usarla desde ahí o descargar la nueva de la web.	A versão que você tinha não pôde voltar ao lugar. Ela está inteira em {}. Você pode usá-la dali ou baixar a nova do site.
+Cerrar e instalar	Fechar e instalar
+Aquí no se puede cambiar sin tu ayuda: en la ventana que se ha abierto, arrastra RustyOffice a Aplicaciones.	Aqui não é possível trocar sem a sua ajuda: na janela que se abriu, arraste o RustyOffice para Aplicativos.
+Cierra antes {}: no se puede cambiar un programa que está abierto.	Feche antes {}: não é possível trocar um programa que está aberto.
+RustyOffice {} está descargado	O RustyOffice {} foi baixado
+RustyOffice {} está listo para instalar	O RustyOffice {} está pronto para instalar
+Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	O RustyOffice é fechado, perguntando antes sobre o que não estiver salvo, e o instalador é aberto.
+Si no se vuelve a abrir solo al terminar, ábrelo tú.	Se ele não abrir de novo sozinho no fim, abra-o você.
+La versión anterior queda en {} hasta que se abra la nueva	A versão anterior fica em {} até que a nova seja aberta
+¿Leer los datos de este archivo?	Ler os dados deste arquivo?
+El archivo está cortado: le falta el final, y lo que hay no basta para enseñar nada. Vuelve a descargarlo o a copiarlo.	O arquivo está cortado: falta o final, e o que há não basta para mostrar nada. Baixe-o ou copie-o de novo.
+El archivo está dañado: dentro solo hay ceros. Suele pasar cuando se interrumpe una copia. Vuelve a copiarlo del original.	O arquivo está danificado: dentro só há zeros. Costuma acontecer quando uma cópia é interrompida. Copie-o de novo do original.
+El archivo está vacío: no tiene nada dentro. Si lo has copiado o descargado, prueba a hacerlo otra vez.	O arquivo está vazio: não tem nada dentro. Se você o copiou ou baixou, tente fazer isso de novo.
+El archivo ya no está en su sitio. Puede que lo hayan borrado, movido o cambiado de nombre.	O arquivo não está mais no lugar. Talvez tenha sido excluído, movido ou renomeado.
+Es de un programa de Microsoft que RustyOffice no abre, o está dañado. Pide que lo guarden como DOCX, XLSX, PPTX o PDF.	É de um programa da Microsoft que o RustyOffice não abre, ou está danificado. Peça que o salvem como DOCX, XLSX, PPTX ou PDF.
+Es una carpeta, no un archivo. Ábrela y elige dentro el documento.	É uma pasta, não um arquivo. Abra-a e escolha o documento dentro dela.
+La carpeta de este archivo ya no está. Si es de un disco externo o de la red, comprueba que esté conectado.	A pasta deste arquivo não está mais lá. Se for de um disco externo ou da rede, verifique se está conectado.
+No es un archivo que se pueda abrir.	Não é um arquivo que possa ser aberto.
+No se reconoce lo que tiene dentro: o está dañado, o es de otro programa. Si lo has descargado o te lo han enviado, consíguelo otra vez.	Não se reconhece o que há dentro: ou está danificado, ou é de outro programa. Se você o baixou ou alguém o enviou, obtenha-o de novo.

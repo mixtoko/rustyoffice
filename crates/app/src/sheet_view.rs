@@ -407,7 +407,8 @@ impl SheetView {
         if now != before {
             self.group.clear();
         }
-        if now.len() != before.len() {
+        // Also when one has only changed places: each keeps its cursor, its scroll and its zoom.
+        if now.len() != before.len() || now != before && now.iter().all(|n| before.contains(n)) {
             self.est = self.workbook.sheets.iter().map(|h| before.iter().position(|n| *n == h.name).and_then(|i| self.est.get(i).cloned()).unwrap_or_else(|| State::new(h))).collect();
             let i = before.get(self.idx).and_then(|n| now.iter().position(|x| x == n)).unwrap_or(self.idx);
             self.idx = i.min(now.len().saturating_sub(1));

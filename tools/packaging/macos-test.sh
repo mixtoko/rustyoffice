@@ -22,6 +22,8 @@ echo "ok signed, has $here code ($(sw_vers -productName) $(sw_vers -productVersi
 A=$HOME/Applications/RustyOffice.app
 rm -rf "$A"
 ditto "$M/RustyOffice.app" "$A"
+[ "$("$A/Contents/MacOS/rustyoffice" --package installed)" = app ] || fail "it does not know that it is an application"
+[ "$("$M/RustyOffice.app/Contents/MacOS/rustyoffice" --package installed)" = unknown ] || fail "in the disk image it says that it is installed"
 codesign --verify --strict "$A" || fail "the copied app's signature is broken"
 "$HERE/smoke.sh" "$S" "$T/smoke" "$A/Contents/MacOS/rustyoffice"
 rm -rf "$A"

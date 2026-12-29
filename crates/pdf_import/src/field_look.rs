@@ -2,7 +2,7 @@
 //! made from what the field says of itself. Of its default appearance, only the font, the size
 //! and the colour are taken: nothing written by the file goes into the content made here.
 use crate::annots::{get, name, numbers, text};
-use crate::file::File;
+use crate::file::{File, Res};
 use crate::font::Font;
 use crate::object::{Dict, Lexer, Obj, Stream, Tok};
 use std::collections::HashMap;
@@ -118,7 +118,7 @@ impl Fonts {
             let form = f.catalog().get(b"AcroForm").cloned();
             let form = form.as_ref().map(|o| f.resolve(o));
             let da = form.as_ref().and_then(|o| get(f, o.as_dict()?, b"DA"));
-            da.and_then(|x| x.as_str().map(|s| s[..s.len().min(MAX_DA)].to_vec())).unwrap_or_default()
+            da.and_then(|x| x.as_str().map(|s| s[..s.len().min(MAX_DA + 1)].to_vec())).unwrap_or_default()
         }).clone()
     }
 }
@@ -190,7 +190,7 @@ impl Pen<'_> {
     }
 }
 
-/// Bytes read of a default appearance.
+/// Bytes read of a default appearance. One more is kept, to know that it was longer.
 const MAX_DA: usize = 1000;
 
 /// The font, the size (0: the one that fits) and the colour of a default appearance.
@@ -273,6 +273,7 @@ fn mark(o: &mut String, ca: &[u8], w: f64, h: f64) {
 }
 
 /// Whether what is written with that default appearance is seen: dark letters on a light box.
+/// One that is not read whole may change the colour in what is left.
 pub fn legible(f: &File, mk: Option<&Dict>, da: &[u8]) -> bool {
     let light = |s: &str| {
         let n: Vec<f64> = s.split_whitespace().filter_map(|w| w.parse().ok()).collect();
@@ -284,7 +285,7 @@ pub fn legible(f: &File, mk: Option<&Dict>, da: &[u8]) -> bool {
         }
     };
     let dark = light(&default_appearance(da).2).is_some_and(|v| v <= 0.5);
-    dark && colour(f, mk, b"BG", false).is_none_or(|c| light(&c).is_some_and(|v| v >= 0.75))
+    da.len() <= MAX_DA && dark && colour(f, mk, b"BG", false).is_none_or(|c| light(&c).is_some_and(|v| v >= 0.75))
 }
 
 /// The appearance of a field of that rectangle: a form with its font.
@@ -494,6 +495,49 @@ pub fn blank(f: &File, o: &Obj) -> bool {
     f.decode(s).is_some_and(|(b, _)| b.len() <= 256 && b.split(u8::is_ascii_whitespace).all(|w| matches!(w, b"" | b"/Tx" | b"BMC" | b"EMC" | b"q" | b"Q")))
 }
 
+/// The options of a list, as they are seen, and which of them are chosen: one or several. `None`
+/// if it has none, or if its value is not one of them.
+fn rows(f: &File, opt: Option<&Obj>, v: Option<&Obj>) -> Result<Option<(Vec<String>, Vec<usize>)>, ()> {
+    const MOST: usize = 2000;
+    let opt = opt.and_then(|o| o.as_array()).unwrap_or_default();
+    let opt = &opt[..opt.len().min(MOST)];
+    if opt.is_empty() {
+        return Ok(None);
+    }
+    let given: Vec<Res> = match v {
+        Some(Obj::Array(a)) => a.iter().take(MOST).map(|x| f.resolve(x)).collect(),
+        Some(v) => vec![f.resolve(v)],
+        None => vec![],
+    };
+    let given: Vec<&[u8]> = given.iter().filter_map(|x| x.as_str()).filter(|x| !x.is_empty()).collect();
+    if !f.spend(opt.len().saturating_mul(given.len() + 8).saturating_add(given.iter().map(|g| g.len().min(4000)).sum())) {
+        return Err(());
+    }
+    // Each program may write the same text in its own way.
+    let given: Vec<String> = given.iter().map(|g| text(g, 1000)).collect();
+    let (mut rows, mut chosen) = (vec![], vec![]);
+    for (k, o) in opt.iter().enumerate() {
+        let o = f.resolve(o);
+        let (value, seen) = match o.as_array() {
+            Some([a, b, ..]) => (f.resolve(a), f.resolve(b)),
+            _ => (f.resolve(&o), f.resolve(&o)),
+        };
+        let (value, seen) = (value.as_str().unwrap_or_default(), seen.as_str().unwrap_or_default());
+        if !f.spend(value.len().min(4000) + seen.len().min(4000)) {
+            return Err(());
+        }
+        let seen = text(seen, 1000);
+        if given.contains(&text(value, 1000)) || given.contains(&seen) {
+            chosen.push(k);
+        }
+        rows.push(clean(&seen).replace('\n', " "));
+    }
+    if chosen.is_empty() && !given.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some((rows, chosen)))
+}
+
 /// The appearance of a field that has a text and does not say how it is drawn, for whoever only
 /// looks: only its box if it has none, and an error if there is no way to draw it. `d`: the widget; what it does not say is looked for in the fields above it.
 pub fn missing(f: &File, d: &Dict, r: [f64; 4], fonts: &mut Fonts) -> Result<Option<Stream>, ()> {
@@ -511,6 +555,13 @@ pub fn missing(f: &File, d: &Dict, r: [f64; 4], fonts: &mut Fonts) -> Result<Opt
     let whole = |k: &[u8]| look(k).and_then(|x| x.as_i64()).unwrap_or(0);
     let flags = whole(b"Ff");
     let v = look(b"V");
+    if flags & (1 << 17) == 0 && look(b"FT").is_some_and(|x| x.as_name() == Some(b"Ch")) {
+        if let Some((rows, chosen)) = rows(f, look(b"Opt").as_deref(), v.as_deref())? {
+            let da = look(b"DA").and_then(|x| x.as_str().map(|s| s[..s.len().min(MAX_DA + 1)].to_vec()));
+            let da = da.unwrap_or_else(|| fonts.da(f));
+            return make(f, d, r, &da, whole(b"Q"), fonts, &Show::List(&rows, &chosen), &|_, _| None).map(Some).ok_or(());
+        }
+    }
     let Some(v) = v.as_ref().and_then(|v| v.as_str()).filter(|v| !v.is_empty()) else {
         // One to fill in or to sign: its box, if it says that it has one and not that nothing is drawn.
         let mk = get(f, d, b"MK");
@@ -556,7 +607,7 @@ pub fn missing(f: &File, d: &Dict, r: [f64; 4], fonts: &mut Fonts) -> Result<Opt
         }
         _ => return Ok(None),
     };
-    let da = look(b"DA").and_then(|x| x.as_str().map(|s| s[..s.len().min(MAX_DA)].to_vec()));
+    let da = look(b"DA").and_then(|x| x.as_str().map(|s| s[..s.len().min(MAX_DA + 1)].to_vec()));
     let da = da.unwrap_or_else(|| fonts.da(f));
     make(f, d, r, &da, whole(b"Q"), fonts, &show, &|_, _| None).map(Some).ok_or(())
 }

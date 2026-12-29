@@ -232,10 +232,17 @@ impl Manager {
         let sheet = self.scope.checked_sub(1);
         let before = self.list.get(self.selected).map(|x| (x.0.clone(), x.1));
         let r = match b {
-            ADD => app.edit(|e, v| e.define_name(&mut v.workbook, None, &name, sheet, &cell_ref)),
+            ADD => app.edit(|e, v| {
+                // Cells without their sheet are of the one that is seen.
+                v.workbook.active = v.idx;
+                e.define_name(&mut v.workbook, None, &name, sheet, &cell_ref)
+            }),
             CHANGE => {
                 let (n, h) = before.clone().ok_or("Elige en la lista el nombre que quieres cambiar")?;
-                app.edit(|e, v| e.define_name(&mut v.workbook, Some((&n, h)), &name, sheet, &cell_ref))
+                app.edit(|e, v| {
+                    v.workbook.active = v.idx;
+                    e.define_name(&mut v.workbook, Some((&n, h)), &name, sheet, &cell_ref)
+                })
             }
             _ => {
                 let (n, h) = before.clone().ok_or("Elige en la lista el nombre que quieres eliminar")?;

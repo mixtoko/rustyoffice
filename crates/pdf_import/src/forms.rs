@@ -150,6 +150,8 @@ struct Read {
     found: Vec<Found>,
     /// All the fields, also those that are not seen.
     every: Vec<Rc<Node>>,
+    /// Those with a name of their own that only have other fields below.
+    branches: Vec<Rc<Node>>,
     /// The form in the catalog, or its object.
     acro: Dict,
     acro_at: Option<(u32, u16)>,
@@ -189,7 +191,7 @@ impl Read {
     /// `b`: the file and its password, to know whether whoever signed it lets it be changed.
     fn new(doc: &Document, b: Option<(&[u8], Option<&str>)>) -> Read {
         let f = &doc.file;
-        let mut out = Read { form: Form::default(), found: vec![], every: vec![], acro: Dict::default(), acro_at: None };
+        let mut out = Read { form: Form::default(), found: vec![], every: vec![], branches: vec![], acro: Dict::default(), acro_at: None };
         let cat = f.catalog();
         let Some(a) = cat.get(b"AcroForm") else { return out };
         if let Obj::Ref(n, g) = a {
@@ -237,6 +239,11 @@ impl Read {
             };
             let (fields, widgets): (Vec<_>, Vec<_>) = below.into_iter().partition(|k| k.dict().get(b"T").is_some() || k.dict().get(b"Kids").is_some());
             if !fields.is_empty() {
+                // Boxes among them are of a field that is not read.
+                out.form.skipped += widgets.len();
+                if n.dict().get(b"T").is_some() {
+                    out.branches.push(n.clone());
+                }
                 stack.extend(fields.into_iter().map(|k| (k, depth + 1)));
                 continue;
             }

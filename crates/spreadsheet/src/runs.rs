@@ -208,6 +208,7 @@ fn value(l: &Workbook, s: &Stretch, f: u32, bad: &Maps, none: &Maps, cache: &cra
     let mut x = Ctx::new(l, &l.sheets[s.h], (f, s.c), s.base);
     (x.pending_items, x.without_result) = (Some(none), Some(bad));
     x.cache = Some(cache);
+    x.count.here.set(true);
     let v = x.compute(&s.e);
     *work += x.count.cells.get() + s.refs.len() as u64;
     v.filter(|_| x.count.is_missing.get().is_none())

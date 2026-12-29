@@ -149,19 +149,21 @@ impl Editor {
         }
         let last = v.len() - 1;
         if v[last].is("p") {
+            drop_marks(&mut v[last], &self.fonts(b.p), (0, b.i), Taken::Last, false);
             delete_in(&mut v[last], &self.fonts(b.p), b.i, self.len(b.p));
         } else {
             v.push(Elem::new(0, &format!("{}:p", self.pre)));
         }
         if v[0].is("p") {
+            drop_marks(&mut v[0], &self.fonts(a.p), (a.i, self.len(a.p)), Taken::First, false);
             delete_in(&mut v[0], &self.fonts(a.p), 0, a.i);
         } else {
             v.insert(0, Elem::new(0, &format!("{}:p", self.pre)));
         }
-        Some(Clip(v, self.part_at(a.p), true))
+        Some(Clip(v, self.part_at(a.p), true, vec![]))
     }
     /// The first paragraph of an element, or the last one, without going into its boxes.
-    fn last_or_first(&self, e: &Elem, last: bool) -> Option<u32> {
+    pub(super) fn last_or_first(&self, e: &Elem, last: bool) -> Option<u32> {
         let one = |h: &Child| match h {
             Child::E(x) if x.is("p") => self.order.contains_key(&x.id).then_some(x.id),
             Child::E(x) if !x.is("txbxContent") => self.last_or_first(x, last),
@@ -204,6 +206,7 @@ impl Editor {
         let (kept, at) = if k.from_paragraph {
             let (mut e, f) = (take(k.first), self.fonts(a.p));
             let empty = anchors::empty_anchors(&e);
+            drop_marks(&mut e, &f, (a.i, len(&f)), Taken::First, true);
             delete_in(&mut e, &f, a.i, len(&f));
             e.children.extend(half(k.first + 1..=k.last));
             anchors::drop_emptied(&mut e, &empty);
@@ -211,6 +214,7 @@ impl Editor {
         } else if k.stays.is_some() {
             let (mut e, f) = (take(k.last), self.fonts(b.p));
             let empty = anchors::empty_anchors(&e);
+            drop_marks(&mut e, &f, (0, b.i), Taken::Last, true);
             delete_in(&mut e, &f, 0, b.i);
             let start = after_ppr(&e);
             e.children.splice(start..start, half(k.first..=k.last - 1));

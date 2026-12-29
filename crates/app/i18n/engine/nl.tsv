@@ -1065,6 +1065,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	kolommen kunnen niet binnen een tabel: selecteer ook tekst erbuiten
 la tabla es demasiado grande	de tabel is te groot
 las formas dibujadas en las páginas de notas se pierden	de vormen die op de notitiepagina's zijn getekend, gaan verloren
+las formas dibujadas en los patrones de notas y de documentos se pierden	de vormen die op het notitie- en het hand-outmodel zijn getekend, gaan verloren
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	De eigen tabelstijlen van de werkmap worden niet in ODS opgeslagen: de tabel komt zonder stijl terug.
 el cuadro donde sigue el texto tiene que estar vacío	het vak waar de tekst verdergaat moet leeg zijn
 el documento ya tiene demasiados cuadros enlazados	het document heeft al te veel gekoppelde vakken
@@ -1408,7 +1409,7 @@ Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Filters op
 Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Filters op een maand of kwartaal van een willekeurig jaar worden opgeslagen, maar andere programma's tonen ze niet: de rijen blijven verborgen.
 Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Filters als ‘deze maand’ of ‘boven het gemiddelde’ worden opgeslagen, maar andere programma's tonen ze met de datums of het gemiddelde van nu.
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	De koppelingen van hele bladen met een ander bestand en de DDE-koppelingen worden niet opgeslagen: de laatste waarden blijven.
-La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	De consolidatie, de automatische subtotalen en de labelbereiken worden niet opgeslagen: de resultaten blijven.
+La consolidación y los rangos de etiquetas no se guardan: quedan sus resultados.	De consolidatie en de labelbereiken worden niet opgeslagen: de resultaten blijven.
 El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	Het document herhaalt te vaak wat alleen de oorspronkelijke indeling kent: een deel wordt niet opgeslagen.
 la diapositiva no tiene diseño	de dia heeft geen indeling
 ese estilo no existe	die stijl bestaat niet
@@ -1451,3 +1452,15 @@ el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	het handt
 el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	het handtekeningveld staat alleen bepaalde certificaten toe, en het is niet zeker dat dit er een van is
 el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	het handtekeningveld heeft meerdere kaders, en RustyOffice kan het niet ondertekenen
 ese campo de firma ya no está o ya está firmado	dat handtekeningveld is er niet meer of is al ondertekend
+el servidor no admite más descargas por ahora: inténtalo más tarde	de server accepteert voorlopig geen downloads meer: probeer het later opnieuw
+la descarga lleva a un servidor que no es de GitHub	de download leidt naar een server die niet van GitHub is
+La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	De lijst heeft totalen tussen de kolommen, die niet meer zouden kloppen: verwijder ze eerst, of selecteer alleen de kolommen van één groep
+La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	De lijst heeft totalen tussen de rijen, die niet meer zouden kloppen: verwijder ze eerst, of selecteer alleen de rijen van één groep
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	De automatische subtotalen van een bereik met filterknoppen worden niet opgeslagen: de resultaten blijven.
+La imagen que rellena una forma no se guarda: queda un color.	De afbeelding die een vorm vult, wordt niet opgeslagen: er blijft een kleur.
+Algún control de formulario no se ha podido leer, y no se conserva.	Een formulierbesturingselement kon niet worden gelezen en blijft niet behouden.
+Algún control de formulario se guarda en ODT como una imagen, que no se puede rellenar.	Een formulierbesturingselement wordt in ODT opgeslagen als afbeelding, die niet kan worden ingevuld.
+Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	Wat de formulierbesturingselementen doen (macro's, adressen en gebeurtenissen) blijft niet behouden.
+Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	De formulierbesturingselementen staan in een DOCX als afbeelding: in andere programma's kunnen ze niet worden ingevuld.
+Los controles de formulario se guardan en RTF como una imagen.	De formulierbesturingselementen worden in RTF opgeslagen als afbeelding.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Een formulierlijst met eigen regels is leeg in Excel: daar komen ze alleen uit cellen.

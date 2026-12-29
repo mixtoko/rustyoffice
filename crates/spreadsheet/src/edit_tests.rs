@@ -467,6 +467,72 @@ fn filter_hidden_rows_are_untouched() {
     e.fill_in(&mut l, 0, r("B2"), r("B2:B5")).unwrap();
     assert_eq!(column(&l, "B", 5), ["n", "3", "2", "3", "3"]);
 }
+/// The handle counted the rows that the filter hides: B9, B10, B12.
+#[test]
+fn filling_a_filtered_list_copies() {
+    use crate::fill::{can_go_on, Filled};
+    let make = |v: &[(&str, &str)]| {
+        let (mut l, mut e) = empty();
+        put(&mut e, &mut l, &[("A1", "tipo"), ("B1", "sitio"), ("C1", "n"), ("A2", "x"), ("A3", "no"), ("A4", "x"), ("A5", "no"), ("A6", "x"), ("A7", "x")]);
+        put(&mut e, &mut l, v);
+        e.filter_values(&mut l, 0, Some(r("A1:C7"))).unwrap();
+        e.filter_column(&mut l, 0, 0, Some(vec!["x".into()])).unwrap();
+        (l, e)
+    };
+    let (mut l, mut e) = make(&[("B2", "B9"), ("C2", "=ROW()*2+A1")]);
+    e.fill_in(&mut l, 0, r("B2:C2"), r("B2:C7")).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "B9", "", "B9", "", "B9", "B9"]);
+    assert_eq!((f(&l, 0, "C4"), f(&l, 0, "C7")), ("ROW()*2+A3".into(), "ROW()*2+A6".into()));
+    assert_eq!(can_go_on(&l, 0, r("B2"), r("B2:B7")), Some((false, true)));
+    // Asked for, the series goes along what is seen.
+    e.fill_as(&mut l, 0, r("B2"), r("B2:B7"), Filled::Series, true).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "B9", "", "B10", "", "B11", "B12"]);
+    // What is hidden among the cells it starts from does not count either, up or down.
+    let (mut l, mut e) = make(&[("B2", "1"), ("B3", "50"), ("B4", "2")]);
+    e.fill_in(&mut l, 0, r("B2:B4"), r("B2:B7")).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "1", "50", "2", "", "1", "2"]);
+    let (mut l, mut e) = make(&[("B6", "a"), ("B7", "b")]);
+    e.fill_in(&mut l, 0, r("B6:B7"), r("B2:B7")).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "a", "", "b", "", "a", "b"]);
+    let (mut l, mut e) = make(&[("B2", "5")]);
+    e.fill_copy(&mut l, 0, r("B2"), r("B2:B7")).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "5", "", "6", "", "7", "8"]);
+}
+/// One cell pasted over a filtered column went into the rows that are not seen too.
+#[test]
+fn pasting_a_row_in_a_filtered_list_leaves_what_is_hidden() {
+    use crate::paste::{Paste, Special};
+    let make = || {
+        let (mut l, mut e) = empty();
+        put(&mut e, &mut l, &[("A1", "tipo"), ("B1", "n"), ("C1", "m"), ("A2", "x"), ("A3", "no"), ("A4", "x"), ("A5", "no"), ("A6", "x"), ("B3", "50"), ("B5", "=A5"), ("E1", "7"), ("F1", "=E1*2")]);
+        e.style(&mut l, 0, r("E1"), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        e.filter_values(&mut l, 0, Some(r("A1:C6"))).unwrap();
+        e.filter_column(&mut l, 0, 0, Some(vec!["x".into()])).unwrap();
+        (l, e)
+    };
+    let bold = |l: &Workbook| (1..6).map(|f| l.styles.font(l.styles.style(l.sheets[0].style(f, 1))).bold).collect::<Vec<_>>();
+    let (mut l, mut e) = make();
+    let c = Editor::copy(&l, 0, r("E1:F1"), String::new(), false);
+    e.paste(&mut l, 0, r("B2:C6"), &c, false).unwrap();
+    assert_eq!((column(&l, "B", 6), column(&l, "C", 6)), (["n", "7", "50", "7", "no", "7"].map(String::from).to_vec(), ["m", "14", "", "14", "", "14"].map(String::from).to_vec()));
+    assert_eq!((bold(&l), f(&l, 0, "C6"), f(&l, 0, "B5")), (vec![true, false, true, false, true], "B6*2".into(), "A5".into()));
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(column(&l, "B", 6), ["n", "", "50", "", "no", ""]);
+    let c = Editor::copy(&l, 0, r("E1"), String::new(), false);
+    e.paste(&mut l, 0, r("B2:B6"), &c, true).unwrap();
+    assert_eq!((column(&l, "B", 6), bold(&l)), (["n", "7", "50", "7", "no", "7"].map(String::from).to_vec(), vec![false; 5]));
+    for what in [Paste::All, Paste::Values, Paste::Formulas, Paste::Formats] {
+        let (mut l, mut e) = make();
+        e.paste_special(&mut l, 0, r("B2:B6"), &c, Special { what, ..Default::default() }).unwrap();
+        assert_eq!((ve(&l, 0, "B3"), ve(&l, 0, "B5"), f(&l, 0, "B5")), ("50".into(), "no".into(), "A5".into()), "{what:?}");
+        assert_eq!((bold(&l)[1], bold(&l)[3]), (false, false), "{what:?}");
+        assert_eq!(ve(&l, 0, "B6"), if what == Paste::Formats { "" } else { "7" }, "{what:?}");
+    }
+    // Several rows, or a single cell, go where they are told.
+    let (mut l, mut e) = make();
+    e.paste(&mut l, 0, r("B3"), &c, false).unwrap();
+    assert_eq!(ve(&l, 0, "B3"), "7");
+}
 /// A total goes on reading as many rows above as it did, also when some that are not seen stay.
 #[test]
 fn formulas_of_rows_that_were_not_together() {
@@ -1170,6 +1236,37 @@ fn a_whole_column_takes_its_empty_cells() {
         assert_eq!(l.sheets[0].style(19, 4), l.sheets[0].style(if cut { 19 } else { 0 }, if cut { 4 } else { 2 }));
     }
 }
+/// One with a look of its own, whose last cell in the sheet has another: what is between is not filled with a cell
+/// in each row.
+#[test]
+fn a_whole_column_with_a_cell_at_the_end_is_not_filled() {
+    let column = |c: u32| Range { f0: 0, c0: c, f1: crate::MAX_ROWS - 1, c1: c };
+    for (how, at) in [(0, "C1"), (1, "C1"), (2, "C1"), (0, "C5"), (1, "C5"), (2, "C5")] {
+        let (mut l, mut e) = empty();
+        put(&mut e, &mut l, &[("A1", "1"), ("A3", "=A1+1"), ("C9000", "x"), ("C9001", "y")]);
+        e.style(&mut l, 0, column(0), &|_, _| vec![Restyle::Fill(Some(0xFFEE00))]).unwrap();
+        e.style(&mut l, 0, r("A1048570"), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        let (column_look, last) = (l.sheets[0].style(50, 0), l.sheets[0].style(1_048_569, 0));
+        assert!(column_look != 0 && last != column_look);
+        let c = match how {
+            0 => Editor::copy(&l, 0, column(0), String::new(), false),
+            1 => Editor::copy_later(&std::sync::Arc::new(l.clone()), 0, column(0), String::new(), false),
+            _ => Editor::copy(&l, 0, column(0), String::new(), true),
+        };
+        let f0 = r(at).f0;
+        e.paste(&mut l, 0, r(at), &c, false).unwrap();
+        let h = &l.sheets[0];
+        assert!(h.num_cells() < 20_000, "{how} {at}: {}", h.num_cells());
+        // What is written goes, with its look and that of the gaps; and the last one, if it fits.
+        assert_eq!([0, 1, 2].map(|f| h.style(f0 + f, 2)), [column_look; 3], "{how} {at}");
+        assert_eq!(h.style(1_048_569 + f0, 2), if f0 == 0 { last } else { h.style(1_048_569 + f0, 2) }, "{how} {at}");
+        assert_eq!(ve(&l, 0, &format!("C{}", f0 + 3)), "2", "{how} {at}");
+        // What was there is not left under it.
+        assert_eq!((ve(&l, 0, "C9000"), ve(&l, 0, "C9001")), (String::new(), String::new()), "{how} {at}");
+        e.undo(&mut l, false).unwrap();
+        assert_eq!((ve(&l, 0, "C9000"), ve(&l, 0, "A3"), l.sheets[0].style(f0, 2)), ("x".into(), "2".into(), 0), "{how} {at}");
+    }
+}
 /// Emptying a long sheet from its end, cell by cell, does not go through all of it each time.
 #[test]
 fn emptying_from_the_end_is_quick() {
@@ -1285,6 +1382,23 @@ fn a_function_that_does_not_exist_inside_another() {
     let again = saved(&mut e, &l);
     assert_eq!(all(&again), all(&l));
 }
+/// A range that ends in a name that nobody has defined, as in LibreOffice.
+#[test]
+fn a_range_to_a_name_that_does_not_exist() {
+    let (mut l, mut e) = empty();
+    let bad = "#¿NOMBRE?";
+    let v = [("A1", "3"), ("A2", "4"), ("B1", "=A1:A3A2"), ("B2", "=SUMA(A1:A3A2)"), ("B3", "=fin:A1"), ("B4", "=A1:A2 fin"), ("B5", "=FILAS(A1:A2:fin)"), ("C1", "=SI.ERROR(SUMA(A1:A3A2);7)"), ("C2", "=SI(0;A1:fin;4)"), ("C3", "=SUMA(A1:fin)")];
+    put(&mut e, &mut l, &v);
+    let seen = |l: &Workbook| ["B1", "B2", "B3", "B4", "B5", "C1", "C2", "C3"].map(|p| ve(l, 0, p));
+    assert_eq!(seen(&l), [bad, bad, bad, bad, bad, "7", "4", bad]);
+    let again = saved(&mut e, &l);
+    assert_eq!(all(&again), all(&l));
+    e.recalculate_all(&mut l).unwrap();
+    assert_eq!(seen(&l), [bad, bad, bad, bad, bad, "7", "4", bad]);
+    // Once there is one with that name, it is computed.
+    e.define_name(&mut l, None, "fin", None, "=Hoja1!$A$2").unwrap();
+    assert_eq!((ve(&l, 0, "C3"), ve(&l, 0, "B4"), ve(&l, 0, "B5"), ve(&l, 0, "B1")), ("7".into(), "4".into(), "2".into(), bad.into()));
+}
 /// The ones of a circle show 0, and not their text; who reads them is calculated with that.
 #[test]
 fn a_circular_formula_shows_a_zero() {
@@ -1377,11 +1491,13 @@ fn a_circular_formula_of_a_file_keeps_its_result() {
 /// nor is what reads it.
 #[test]
 fn an_error_of_a_file_that_cannot_be_worked_out_stays() {
-    for t in ["=WENN(#¡DIV/0!^(SOMME(9999999999%)))", "=#¡DIV/0!^SOMME(1)", "=1/0+SOMME(1)", "=WENN(1/0)"] {
+    // What is given to one that does not exist is not looked at.
+    let (zero, name) = ("#¡DIV/0!", "#¿NOMBRE?");
+    for (t, want) in [("=WENN(#¡DIV/0!^(SOMME(9999999999%)))", name), ("=#¡DIV/0!^SOMME(1)", zero), ("=1/0+SOMME(1)", zero), ("=WENN(1/0)", name)] {
         let (mut l, mut e) = empty();
         put(&mut e, &mut l, &[("A1", t), ("B1", "=A1+1"), ("C1", "=IFERROR(A1,\"no\")")]);
         let seen = |l: &Workbook| ["A1", "B1", "C1"].map(|p| (ve(l, 0, p), f(l, 0, p)));
-        assert_eq!(seen(&l).map(|x| x.0), ["#¡DIV/0!", "#¡DIV/0!", "no"], "{t}");
+        assert_eq!(seen(&l).map(|x| x.0), [want, want, "no"], "{t}");
         let (l2, _) = open(&e.bytes(&l).unwrap());
         assert_eq!(seen(&l2), seen(&l), "{t}");
         assert!(l2.sheets[0].no_value.is_empty());

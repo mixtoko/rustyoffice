@@ -184,10 +184,14 @@ pub fn tiles(tile: &Node, fill: &Paint, area: [f32; 4]) -> Option<Paint> {
 /// With every other row or column out of step, as ODF has them.
 pub fn tiles_in_step(tile: &Node, fill: &Paint, [x, y, w, h]: [f32; 4], step: Option<Step>) -> Option<Paint> {
     let Paint::Image { data, clip, alpha, look, .. } = fill else { return None };
-    let (iw, ih, _) = crate::canvas::image_size(data)?;
+    // As big as the picture says that it is, or at 96 dots per inch.
+    let (iw, ih) = match ooxml::picture::dimensions(data) {
+        Some((w, h, x, y)) => ((w as f64 * 72. / x) as f32, (h as f64 * 72. / y) as f32),
+        None => crate::canvas::image_size(data).map(|i| (i.0 as f32 * 0.75, i.1 as f32 * 0.75))?,
+    };
     let mut data = data.clone();
     let n = |k: &str, d: f32| tile.num::<f32>(k).filter(|v| v.is_finite()).unwrap_or(d);
-    let (mut tw, mut th) = (iw as f32 * 0.75 * n("sx", 1e5) / 1e5, ih as f32 * 0.75 * n("sy", 1e5) / 1e5);
+    let (mut tw, mut th) = (iw * n("sx", 1e5) / 1e5, ih * n("sy", 1e5) / 1e5);
     // Nothing is seen of what is this small, and it must not take forever.
     if tw < 0.5 || th < 0.5 {
         return None;
@@ -262,6 +266,13 @@ mod tests {
         assert_eq!(p.as_raw()[16..], [row[3], row[0], row[1], row[2]].concat());
         let (p, size, count) = of(Some(Step { down: true, part: 0.5 }));
         assert_eq!((p.dimensions(), size, count), ((8, 1), [6., 0.75], [5, 10]));
+        // One with 20 dots per centimetre is not as big as at 96 per inch.
+        let Paint::Image { data, .. } = &fill else { panic!() };
+        let mut b = data.to_vec();
+        b.splice(33..33, [&9u32.to_be_bytes()[..], b"pHYs", &2000u32.to_be_bytes(), &2000u32.to_be_bytes(), &[1, 0, 0, 0, 0]].concat());
+        let fine = Paint::Image { data: Arc::new(b), clip: [0.; 4], m: [1., 0., 0., 1., 0., 0.], alpha: 1., look: Filter::default() };
+        let Some(Paint::Tiled(t)) = tiles(&tile, &fine, [0., 0., 30., 7.5]) else { panic!() };
+        assert!((t.m[0] - 4. * 72. / 50.8).abs() < 0.001, "{:?}", t.m);
     }
     #[test]
     fn copies_apart_take_no_more_than_there_is_room_for() {

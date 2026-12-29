@@ -1065,6 +1065,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	as columnas non van dentro dunha táboa: selecciona tamén texto de fóra
 la tabla es demasiado grande	a táboa é demasiado grande
 las formas dibujadas en las páginas de notas se pierden	as formas debuxadas nas páxinas de notas pérdense
+las formas dibujadas en los patrones de notas y de documentos se pierden	as formas debuxadas nos principais de notas e de documentos pérdense
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Os estilos de táboa propios do libro non se gardan en ODS: a táboa volve sen estilo.
 el cuadro donde sigue el texto tiene que estar vacío	o cadro onde segue o texto ten que estar baleiro
 el documento ya tiene demasiados cuadros enlazados	o documento xa ten demasiados cadros ligados
@@ -1408,7 +1409,7 @@ Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Os filtros
 Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Os filtros por un mes ou un trimestre de calquera ano gárdanse, pero outros programas non os amosan: as filas seguen ocultas.
 Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Os filtros como «este mes» ou «por riba da media» gárdanse, pero outros programas amósanos coas datas ou a media de agora.
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	As ligazóns de follas enteiras con outro ficheiro e as ligazóns DDE non se gardan: quedan os seus últimos valores.
-La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	A consolidación, os subtotais automáticos e os intervalos de etiquetas non se gardan: quedan os seus resultados.
+La consolidación y los rangos de etiquetas no se guardan: quedan sus resultados.	A consolidación e os intervalos de etiquetas non se gardan: quedan os seus resultados.
 El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	O documento repite demasiadas veces o que só coñece o seu formato orixinal: unha parte non se garda.
 la diapositiva no tiene diseño	a diapositiva non ten deseño
 ese estilo no existe	ese estilo non existe
@@ -1451,3 +1452,15 @@ el campo de firma exige un tipo de firma que RustyOffice no sabe hacer	o campo d
 el campo de firma solo admite ciertos certificados, y no se puede asegurar que este sea uno de ellos	o campo de sinatura só admite certos certificados, e non se pode asegurar que este sexa un deles
 el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	o campo de sinatura ten varios recadros, e RustyOffice non sabe asinalo
 ese campo de firma ya no está o ya está firmado	ese campo de sinatura xa non está ou xa está asinado
+el servidor no admite más descargas por ahora: inténtalo más tarde	o servidor non admite máis descargas polo de agora: téntao máis tarde
+la descarga lleva a un servidor que no es de GitHub	a descarga leva a un servidor que non é de GitHub
+La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	A lista ten totais entre as súas columnas, que deixarían de sumar o seu: quítaos antes, ou escolle só as columnas dun grupo
+La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	A lista ten totais entre as súas filas, que deixarían de sumar o seu: quítaos antes, ou escolle só as filas dun grupo
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	Os subtotais automáticos dun intervalo con botóns de filtro non se gardan: quedan os seus resultados.
+La imagen que rellena una forma no se guarda: queda un color.	A imaxe que enche unha forma non se garda: queda unha cor.
+Algún control de formulario no se ha podido leer, y no se conserva.	Algún control de formulario non se puido ler, e non se conserva.
+Algún control de formulario se guarda en ODT como una imagen, que no se puede rellenar.	Algún control de formulario gárdase en ODT como unha imaxe, que non se pode cubrir.
+Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	O que fan os controis de formulario (macros, enderezos e sucesos) non se conserva.
+Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Os controis de formulario quedan nun DOCX como unha imaxe: noutros programas non se poden cubrir.
+Los controles de formulario se guardan en RTF como una imagen.	Os controis de formulario gárdanse en RTF como unha imaxe.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Unha lista de formulario con liñas propias queda baleira en Excel: alí só saen de celas.

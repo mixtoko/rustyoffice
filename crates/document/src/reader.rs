@@ -40,6 +40,8 @@ enum FieldKind {
 }
 struct Field {
     instr: String,
+    /// Its mark says that it does not change.
+    locked: bool,
     /// Already past the separator: what follows is the result.
     result: bool,
     kind: FieldKind,
@@ -501,7 +503,7 @@ impl DocReader<'_> {
                 FieldKind::Pages => self.put(&mut chunks, &c, RunContent::PageCount, 0, false),
                 FieldKind::Live => {
                     if let Some(k) = k {
-                        self.put(&mut chunks, &c, live_field(&k.instr, k.cache), 0, false)
+                        self.put(&mut chunks, &c, live_field(&k.instr, k.locked, k.cache), 0, false)
                     }
                 }
                 FieldKind::Other => {}
@@ -594,7 +596,7 @@ impl DocReader<'_> {
                             c.change = x.child("del").map(|m| Arc::new(revision(m, RevisionKind::Deleted)));
                             let what = match t {
                                 FieldKind::Page => RunContent::PageNum,
-                                FieldKind::Live => live_field(&i, x.children.iter().flat_map(|m| m.all_items("r")).flat_map(|r| r.all_items("delText")).map(|t| t.text.as_str()).collect()),
+                                FieldKind::Live => live_field(&i, crate::fields::locked(x.attr("fldLock")), x.children.iter().flat_map(|m| m.all_items("r")).flat_map(|r| r.all_items("delText")).map(|t| t.text.as_str()).collect()),
                                 _ => RunContent::PageCount,
                             };
                             self.put(v, &c.into(), RunContent::Gone(what.into()), 0, false);
@@ -611,7 +613,7 @@ impl DocReader<'_> {
                             let said = new.filter(|_| x.all_items("r").next().is_none()).unwrap_or(x);
                             let k = match t {
                                 FieldKind::Page => RunContent::PageNum,
-                                FieldKind::Live => live_field(&i, said.all_items("r").flat_map(|r| r.all_items("t")).map(|t| t.text.as_str()).collect()),
+                                FieldKind::Live => live_field(&i, crate::fields::locked(x.attr("fldLock")), said.all_items("r").flat_map(|r| r.all_items("t")).map(|t| t.text.as_str()).collect()),
                                 _ => RunContent::PageCount,
                             };
                             let id = said.all_items("r").flat_map(|r| &r.children).find(|t| t.is("t")).map_or(0, |t| t.id);
@@ -680,7 +682,7 @@ impl DocReader<'_> {
                 }
                 "fldChar" => match x.attr("fldCharType") {
                     Some("begin") if self.fields.len() < 100 => {
-                        self.fields.push(Field { instr: String::new(), result: false, kind: FieldKind::Other, link: None, control: x.child("ffData").and_then(control), form: if x.child("ffData").is_some() { x.id } else { 0 }, cache: String::new() })
+                        self.fields.push(Field { instr: String::new(), locked: crate::fields::locked(x.attr("fldLock")), result: false, kind: FieldKind::Other, link: None, control: x.child("ffData").and_then(control), form: if x.child("ffData").is_some() { x.id } else { 0 }, cache: String::new() })
                     }
                     Some("separate") => {
                         if let Some(k) = self.fields.last_mut() {
@@ -698,7 +700,7 @@ impl DocReader<'_> {
                                     let what = match k_of {
                                         FieldKind::Page => RunContent::PageNum,
                                         FieldKind::Pages => RunContent::PageCount,
-                                        FieldKind::Live => live_field(&k.instr, k.cache),
+                                        FieldKind::Live => live_field(&k.instr, k.locked, k.cache),
                                         FieldKind::Other => continue,
                                     };
                                     if inside {
@@ -708,7 +710,7 @@ impl DocReader<'_> {
                                 // Its end stands for all of it (`shown_field`).
                                 FieldKind::Page if inside => self.put(v, c, RunContent::PageNum, x.id, false),
                                 FieldKind::Pages if inside => self.put(v, c, RunContent::PageCount, x.id, false),
-                                FieldKind::Live if inside => self.put(v, c, live_field(&k.instr, k.cache), x.id, false),
+                                FieldKind::Live if inside => self.put(v, c, live_field(&k.instr, k.locked, k.cache), x.id, false),
                                 FieldKind::Other if inside => {
                                     if let Some(t) = k.control {
                                         let outer = std::mem::replace(&mut self.form, k.form);
@@ -947,7 +949,7 @@ impl DocReader<'_> {
         // Cut to a shape, or with a shadow and the like: it is what fills that shape.
         if let (Some(sp), Drawing::Image { .. }, false) = (n.child("spPr").filter(|s| crate::art::dressed(s)), &d, washout) {
             let ln = sp.child("ln");
-            let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
+            let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| ooxml::shapes::seen_width(w / EMU, 0.25, 50.));
             let line = crate::art::line(ln, &self.e.theme, thickness, None, false);
             return Drawing::Art(Box::new(crate::art::art(sp, &self.e.theme, None, line, Some(Box::new(d)), Default::default())));
         }
@@ -957,7 +959,7 @@ impl DocReader<'_> {
         let fill = ln.and_then(|l| l.child("solidFill").or_else(|| l.path(&["gradFill", "gsLst", "gs"])));
         let color = fill.and_then(|f| self.e.theme.color_dml(f));
         if let (Some(c), false) = (color, matches!(d, Drawing::Stub(_))) {
-            let g = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
+            let g = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| ooxml::shapes::seen_width(w / EMU, 0.25, 50.));
             let dash = ln.and_then(ooxml::dash::of).filter(|d| *d != "solid").map(|d| d.chars().take(20).collect::<String>().into());
             return Drawing::Figure { geometry: "rect".into(), dash, background: None, border: Some((g, c)), inside: Some(Box::new(d)) };
         }
@@ -989,7 +991,7 @@ impl DocReader<'_> {
             .or_else(|| if sin(sp) { None } else { style("fillRef") });
         let color = ln.and_then(|l| l.child("solidFill")).and_then(|f| t.color_dml(f)).or_else(|| if sin(ln) { None } else { style("lnRef") });
         let own = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map(|w| w / EMU);
-        let thickness = own.or_else(|| t.line_width(n.path(&["style", "lnRef"]))).map_or(0.75, |w| w.clamp(0.25, 50.));
+        let thickness = own.or_else(|| t.line_width(n.path(&["style", "lnRef"]))).map_or(0.75, |w| ooxml::shapes::seen_width(w, 0.25, 50.));
         let geo = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst")).unwrap_or("rect");
         let body = n.child("bodyPr");
         let (rotation, flip) = crate::art::placed(sp);
@@ -1028,6 +1030,7 @@ impl DocReader<'_> {
             }
             None => vec![],
         };
+        let margin = if linked.is_none() && body.and_then(|b| b.attr("wrap")) == Some("none") { unwrapped(margin, &blocks) } else { margin };
         // WordArt: the letters, bent, are the drawing.
         if let (Some(sp), false) = (sp, is_line) {
             if let Some((w, fill, line)) = crate::art::warp(body, &blocks, n.path(&["txbx", "txbxContent"]), &t) {
@@ -1900,8 +1903,9 @@ fn field_kind(i: &str) -> FieldKind {
     }
 }
 /// A field that shows its value of now, with the result the file had.
-fn live_field(instr: &str, cache: String) -> RunContent {
+fn live_field(instr: &str, locked: bool, cache: String) -> RunContent {
     match crate::fields::parse(instr) {
+        Some(_) if locked && !cache.trim().is_empty() => RunContent::Field(Arc::new(crate::fields::Field { kind: crate::fields::LiveField::Locked, cached: cache, case: None })),
         Some(kind) => RunContent::Field(Arc::new(crate::fields::Field { kind, cached: cache, case: crate::fields::case_of(instr) })),
         None => RunContent::Text(cache),
     }
@@ -2191,6 +2195,27 @@ impl Document {
 fn fits_text(body: Option<&Node>) -> bool {
     body.is_some_and(|b| b.child("spAutoFit").is_some() || b.child("extLst").is_some_and(|l| l.all_items("ext").any(|e| e.attr("uri") == Some(ooxml::GROWS))))
 }
+/// The margins of a text that does not wrap: it has all the room it wants past the side it does not
+/// start from, or past both if it is centred. With paragraphs at several sides, or with something that is
+/// measured from its beginning, the shape is what they have in common.
+fn unwrapped([t, r, b, l]: [f32; 4], blocks: &[Block]) -> [f32; 4] {
+    const ROOM: f32 = 3000.;
+    // Past its right, and past its left.
+    let past = |b: &Block| match b {
+        Block::Paragraph(p) => match (p.prop.align, p.prop.rtl) {
+            (Align::Center, _) => Some((true, true)),
+            (Align::Right, false) | (Align::Left | Align::Justified, true) => Some((false, true)),
+            (Align::Left | Align::Justified, false) | (Align::Right, true) => Some((true, false)),
+            _ => None,
+        },
+        _ => None,
+    };
+    let Some(at) = blocks.first().and_then(past).filter(|v| blocks.iter().all(|b| past(b) == Some(*v))) else { return [t, r, b, l] };
+    if at.1 && blocks.iter().any(|b| matches!(b, Block::Paragraph(p) if p.chunks.iter().any(|c| matches!(c.content, RunContent::Tab)))) {
+        return [t, r, b, l];
+    }
+    [t, if at.0 { r - ROOM } else { r }, b, if at.1 { l - ROOM } else { l }]
+}
 /// Vertical alignment of the text inside a shape.
 fn box_vertical(body: Option<&Node>) -> Vertical {
     match body.and_then(|c| c.attr("anchor")) {
@@ -2203,6 +2228,17 @@ fn box_vertical(body: Option<&Node>) -> Vertical {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_text_that_does_not_wrap_has_room_past_its_side() {
+        let p = |align: Align, tab: bool| Block::Paragraph(Paragraph { prop: PropP { align, ..Default::default() }, chunks: if tab { vec![Run { prop: Default::default(), content: RunContent::Tab }] } else { vec![] }, ..Default::default() });
+        let room = |v: &[Block]| { let m = unwrapped([1.; 4], v); (m[1] < 0., m[3] < 0.) };
+        assert_eq!(room(&[p(Align::Left, true)]), (true, false));
+        assert_eq!(room(&[p(Align::Right, false)]), (false, true));
+        assert_eq!(room(&[p(Align::Center, false), p(Align::Center, false)]), (true, true));
+        // The second one would begin far out of the shape, and the tab stops would go with it.
+        assert_eq!(room(&[p(Align::Center, false), p(Align::Left, false)]), (false, false));
+        assert_eq!((room(&[p(Align::Center, true)]), room(&[])), ((false, false), (false, false)));
+    }
     use std::io::Write;
 
     fn doc(body: &str, parts: &[(&str, &str, &str)]) -> Document {
@@ -2460,6 +2496,8 @@ mod tests {
             assert_eq!(of(g, "<a:ln><a:prstDash val='dash'/></a:ln>", 3, widths), Some((3., 0x112233)), "{g}");
             // Its own goes first, and a theme that says nothing changes nothing.
             assert_eq!(of(g, "<a:ln w='12700'/>", 2, widths), Some((1., 0x112233)), "{g}");
+            // One with no width, as LibreOffice writes them, is seen.
+            assert_eq!(of(g, "<a:ln w='0'/>", 2, widths), Some((0.5, 0x112233)), "{g}");
             assert_eq!(of(g, "", 2, ""), Some((0.75, 0x112233)), "{g}");
         }
         assert_eq!(of("rect", "", 0, widths), None);

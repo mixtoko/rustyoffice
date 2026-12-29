@@ -123,7 +123,7 @@ impl Outline {
         let n = e.level(i) + 1;
         (e.level(neighbor) >= n).then(|| e.group(n, neighbor)).flatten()
     }
-    fn axis_mut(&mut self, rows: bool) -> (&mut Levels, &mut BTreeSet<u32>) {
+    pub(crate) fn axis_mut(&mut self, rows: bool) -> (&mut Levels, &mut BTreeSet<u32>) {
         if rows { (&mut self.rows, &mut self.collapsed_rows) } else { (&mut self.columns, &mut self.collapsed_cols) }
     }
 }
@@ -380,7 +380,7 @@ pub(crate) fn dump(a: &mut Tree, pre: &str, e: &Outline, k: &Changes, order: &[&
     }
     // Columns: split the `col` entries at the edges of every stretch, then mark them.
     let edges: Vec<_> = e.columns.runs().iter().map(|&(x, y, _)| (x, y - 1, None, None)).collect();
-    crate::dump::columns(a, pre, &edges);
+    crate::dump::columns_apart(a, pre, &edges, &|c| e.columns.level(c));
     if let Some(cols) = a.root.child_mut("cols") {
         for c in cols.elems_mut() {
             let Some(x) = c.attr("min").and_then(|m| m.parse::<u32>().ok()).and_then(|m| m.checked_sub(1)) else { continue };
@@ -604,6 +604,25 @@ mod tests {
         let one = Editor::copy(&l, 0, Range { f0: 0, c0: 0, f1: 0, c1: 0 }, "a".into(), false);
         e.paste(&mut l, 0, Range { f0: 20, c0: 0, f1: 20, c1: 7 }, &one, false).unwrap();
         assert_eq!(l.sheets[0].num_cells(), 18);
+    }
+    /// Side by side and of the same width, the columns of a group, of the one inside it and hidden ones were
+    /// saved as one stretch with the level of the first.
+    #[test]
+    fn groups_of_columns_side_by_side_are_saved() {
+        for fold in [false, true] {
+            let (mut l, mut e) = workbook(&["a;b;c;d;e;f;g;h"]);
+            e.group(&mut l, 0, false, 2, 5, true).unwrap();
+            e.group(&mut l, 0, false, 3, 4, true).unwrap();
+            e.show_rows(&mut l, 0, false, &[(1, 1)], false).unwrap();
+            if fold {
+                e.outline_level(&mut l, 0, false, 1).unwrap();
+            }
+            let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            let n = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+            let levels = |l: &Workbook| (0..8).map(|c| (l.sheets[0].outline.columns.level(c), l.sheets[0].width.size(c) == 0.)).collect::<Vec<_>>();
+            assert_eq!(levels(&n), levels(&l), "{fold}");
+            assert_eq!(levels(&n).iter().map(|x| x.0).collect::<Vec<_>>(), [0, 0, 1, 2, 2, 1, 0, 0]);
+        }
     }
     #[test]
     fn group_fold_and_save() {

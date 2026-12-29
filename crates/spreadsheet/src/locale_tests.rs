@@ -126,6 +126,27 @@ fn function_help_in_english() {
     assert_eq!((v.name(), v.arguments()[0]), ("BUSCARV", "valor_buscado"));
 }
 
+/// A number written with the point of another locale is a text here: computing with it is an error, as
+/// everywhere. The formula was shown instead. What a file of another locale has stays as it is.
+#[test]
+fn a_number_of_another_locale_is_an_error() {
+    let (mut l, mut e) = open(&crate::blank::template("").write().unwrap());
+    put(&mut e, &mut l, &[("A1", "7.5"), ("B1", "2"), ("C1", "=A1*B1"), ("D1", "=IFERROR(C1,0)"), ("E1", "=SUM(A1:B1)"), ("F1", "=VALUE(A1)")]);
+    assert_eq!(["A1", "C1", "D1", "E1", "F1"].map(|a| ve(&l, a)), ["7.5", "#¡VALOR!", "0", "2", "#¡VALOR!"]);
+    let b = e.bytes(&l).unwrap();
+    assert_eq!(ve(&open(&b).0, "C1"), "#¡VALOR!");
+    let b = with_regional(EnUs, || {
+        let (mut l, mut e) = open(&crate::blank::template("").write().unwrap());
+        put(&mut e, &mut l, &[("A1", "'7.5"), ("B1", "2"), ("C1", "=A1*B1")]);
+        assert_eq!(ve(&l, "C1"), "15");
+        e.bytes(&l).unwrap()
+    });
+    let (mut l, mut e) = open(&b);
+    assert_eq!(ve(&l, "C1"), "15");
+    put(&mut e, &mut l, &[("E9", "1")]);
+    assert_eq!(ve(&l, "C1"), "15");
+}
+
 /// Typed in one locale, saved, opened in the other: the file holds the same formula.
 #[test]
 fn roundtrip_between_locales() {

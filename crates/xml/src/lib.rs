@@ -92,9 +92,16 @@ pub struct Reader<'a> {
 const VALUE: char = '\u{1}';
 const POINT: char = '\u{2}';
 
+/// The same as `str::trim`, for the figures of the cells, which nearly never have a space: if both ends
+/// are a printed ASCII character there is nothing to look for.
+#[inline]
+pub fn trimmed(s: &str) -> &str {
+    let printed = |b: Option<&u8>| b.is_some_and(u8::is_ascii_graphic);
+    if printed(s.as_bytes().first()) && printed(s.as_bytes().last()) { s } else { s.trim() }
+}
 /// The number that an attribute says.
 pub fn number<T: std::str::FromStr>(v: &[u8]) -> Option<T> {
-    std::str::from_utf8(v).ok()?.trim().parse().ok()
+    trimmed(std::str::from_utf8(v).ok()?).parse().ok()
 }
 pub fn local(n: &[u8]) -> &[u8] {
     match memchr(b':', n) {
@@ -1097,6 +1104,18 @@ impl Node {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn trimmed_is_trim() {
+        let ends = ["", " ", "\t", "\n", "\u{b}", "\u{1c}", "\u{7f}", "\u{85}", "\u{a0}", "\u{2003}", "\u{3000}", "\u{200b}", "!", "~", "-", "1", "é", "€"];
+        for a in ends {
+            for b in ends {
+                for m in ["", "7", "1 2", " "] {
+                    let t = format!("{a}{m}{b}");
+                    assert_eq!(trimmed(&t), t.trim(), "{t:?}");
+                }
+            }
+        }
+    }
     #[test]
     fn reads_tree_and_entities() {
         let n = Node::read("<?xml version='1.0'?><a:x r:id='k' id='3'><b v=\"1 &gt; 0\"/>a&amp;&#241;<![CDATA[<z>]]></a:x>".as_bytes()).unwrap();

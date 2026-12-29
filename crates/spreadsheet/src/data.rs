@@ -2,7 +2,8 @@
 //! and split a text into columns.
 use ooxml::light_sort::LightSort as _;
 use crate::cells::Side;
-use crate::edit::{Content, Editor, R, MAX_CELLS};
+use crate::edit::{Axis2, Content, Editor, R, MAX_CELLS};
+use crate::structure::Op;
 use crate::eval::{cell_value, Value};
 use crate::{fill, functions, Kind, Range, Sheet, Workbook};
 use ooxml::format::{date, series};
@@ -373,7 +374,7 @@ impl Editor {
                 match d {
                     Some(d) => {
                         let mut x = Self::content(l, i, d, c);
-                        x.formula = x.formula.map(|t| functions::shift(&t, f as i64 - d as i64, 0));
+                        x.formula = x.formula.map(|t| functions::carried(&t, f as i64 - d as i64, 0, &h.name));
                         v.push((f, c, Some(x), Some(h.style(d, c))));
                     }
                     // What is left over at the end, empty and with the format of its column.
@@ -402,19 +403,38 @@ impl Editor {
         if f0 > r.f1 {
             return Ok(0);
         }
+        // The totals below go up with what is left, and sum it.
+        let end = crate::list_totals::end_of_data(h, r, f0, r.f1)?;
         let mut views = HashSet::new();
         let positions: Vec<u32> = (f0..=r.f1).collect();
         let mut remaining: Vec<u32> = vec![];
         for &f in &positions {
             crate::apart::go_on_at(f)?;
-            if views.insert(cols.iter().map(|&c| key(&cell_value(l, h, f, c))).collect::<Vec<_>>()) {
+            if f >= end || views.insert(cols.iter().map(|&c| key(&cell_value(l, h, f, c))).collect::<Vec<_>>()) {
                 remaining.push(f);
             }
         }
         let n = positions.len() - remaining.len();
-        if n > 0 {
-            self.put_back(l, i, r, &positions, &remaining)?;
+        if n == 0 {
+            return Ok(0);
         }
+        let gone = Op::Cells { axis: Axis2::Rows, band: (r.c0, r.c1), en: end - n as u32, n: -(n as i64) };
+        let mut totals = vec![];
+        for (f, x) in h.in_range(Range { f0: end, ..r }).filter(|x| x.1.formula) {
+            let c = x.col as u32;
+            if let Some(t) = h.formula(f, c).filter(|_| h.array(f, c).is_none()).and_then(|t| crate::structure::fix(&t, true, &h.name, &gone)) {
+                totals.push((f - n as u32, c, t));
+            }
+        }
+        if totals.is_empty() {
+            self.put_back(l, i, r, &positions, &remaining)?;
+            return Ok(n);
+        }
+        self.joined(l, |s, l| {
+            s.put_back(l, i, r, &positions, &remaining)?;
+            let v = totals.into_iter().map(|(f, c, t)| (f, c, Some(Self::formula_at(l, i, f, c, &t)), None)).collect();
+            s.change(l, i, v, r)
+        })?;
         Ok(n)
     }
 

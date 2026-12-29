@@ -383,6 +383,7 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
                 let h = &l.sheets[p.0];
                 let mut x = Ctx::new(l, h, (p.1, p.2), n.base);
                 x.without_result = Some(&bad);
+                x.count.here.set(true);
                 let Some(new) = n.e.as_ref().and_then(|e| x.compute(e)) else {
                     good = false;
                     break;

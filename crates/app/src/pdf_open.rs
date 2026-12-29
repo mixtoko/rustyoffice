@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 
 /// Most pages a drawing takes (as many as the slide engine reads).
-const MAX_PAGES: usize = 5000;
+pub const MAX_PAGES: usize = 5000;
 
 type Stamp = (Option<std::time::SystemTime>, u64);
 struct Last {
@@ -18,9 +18,17 @@ struct Last {
     warnings: Vec<String>,
 }
 static LAST: Mutex<Option<Last>> = Mutex::new(None);
-/// The PDFs read with fields to fill in: more than one may be opened at a time.
-static FORMS: Mutex<Vec<(PathBuf, Stamp)>> = Mutex::new(vec![]);
-const MAX_FORMS: usize = 64;
+/// What is kept of each PDF that has been read whole, as more than one may be opened at a time.
+struct Known {
+    path: PathBuf,
+    stamp: Stamp,
+    /// It has fields to fill in.
+    form: bool,
+    /// Something of it is not drawn.
+    incomplete: bool,
+}
+static KNOWN: Mutex<Vec<Known>> = Mutex::new(vec![]);
+const MAX_KNOWN: usize = 256;
 
 thread_local! {
     /// Set when the tab whose file this thread reads is closed.
@@ -48,14 +56,17 @@ fn installed() -> impl Fn(&str) -> bool {
     move |n: &str| matches!(n.to_ascii_lowercase().as_str(), "carlito" | "caladea") || fonts.borrow_mut().exact(n).is_some()
 }
 
-/// Pages `pages` of the PDF in `b` as PPTX, with what was lost.
-fn translate(p: &Path, b: Vec<u8>, first_only: bool) -> Result<(Vec<u8>, Vec<String>, bool), String> {
-    let doc = crate::encrypted::open_pdf(p, b)?;
+/// The PDF in `b` as PPTX, with what was lost, whether it has a form that may be filled in, and whether something of
+/// it is not there.
+fn translate(p: &Path, b: Vec<u8>, first_only: bool) -> Result<(Vec<u8>, Vec<String>, bool, bool), String> {
+    converted(&crate::encrypted::open_pdf(p, b)?, first_only)
+}
+fn converted(doc: &pdf_import::Document, first_only: bool) -> Result<(Vec<u8>, Vec<String>, bool, bool), String> {
     let n = doc.page_count();
     let ok = installed();
     let cancel = CANCEL.with(|c| c.borrow().clone());
     let opts = pdf_import::Options { installed: Some(&ok), cancel: cancel.clone() };
-    let c = pdf_import::convert(&doc, 0..if first_only { 1 } else { n.min(MAX_PAGES) }, &opts);
+    let c = pdf_import::convert(doc, 0..if first_only { 1 } else { n.min(MAX_PAGES) }, &opts);
     if cancel.is_some_and(|c| c.load(Relaxed)) {
         return Err(CANCELLED.into());
     }
@@ -64,8 +75,9 @@ fn translate(p: &Path, b: Vec<u8>, first_only: bool) -> Result<(Vec<u8>, Vec<Str
         warnings.push(trf!("el PDF tiene {} páginas: solo se abren las {} primeras", n, MAX_PAGES));
     }
     let x = odf::slides::to_pptx(&c.odg).map_err(|e| format!("{}{e}", crate::formats::FOREIGN))?;
+    let incomplete = c.incomplete || x.warnings.iter().any(|w| odf::slides::is_left_out(w));
     warnings.extend(x.warnings);
-    Ok((x.bytes, warnings, !first_only && doc.has_form() && doc.may_fill()))
+    Ok((x.bytes, warnings, !first_only && doc.has_form() && doc.may_fill(), incomplete))
 }
 
 /// The whole PDF as PPTX (from the last translation if the file has not changed).
@@ -78,16 +90,14 @@ pub fn read(p: &Path, b: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
             return Ok((l.pptx.clone(), l.warnings.clone()));
         }
     }
-    let (pptx, warnings, form) = translate(p, b, false)?;
+    let (pptx, warnings, form, incomplete) = translate(p, b, false)?;
     {
-        let mut forms = FORMS.lock().unwrap_or_else(|e| e.into_inner());
-        forms.retain(|x| x.0 != path);
-        if form {
-            if forms.len() >= MAX_FORMS {
-                forms.remove(0);
-            }
-            forms.push((path.clone(), now));
+        let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+        known.retain(|x| x.path != path);
+        if known.len() >= MAX_KNOWN {
+            known.remove(0);
         }
+        known.push(Known { path: path.clone(), stamp: now, form, incomplete });
     }
     *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some(Last { path, stamp: now, pptx: pptx.clone(), warnings: warnings.clone() });
     Ok((pptx, warnings))
@@ -114,13 +124,24 @@ pub fn has_form(p: &Path) -> bool {
         return false;
     }
     let path = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
-    FORMS.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|x| x.0 == path)
+    KNOWN.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|x| x.path == path && x.form)
+}
+
+/// Whether something of the PDF is not in what is seen of it: what was found on reading the whole file, or, if that
+/// is not known of the file as it is now (`b`), what comes out of reading it again. `None` if it cannot be read.
+pub fn incomplete(p: &Path, b: Vec<u8>, password: Option<&str>) -> Option<bool> {
+    let path = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
+    let now = stamp(p);
+    if let Some(k) = KNOWN.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|k| now.0.is_some() && k.path == path && k.stamp == now) {
+        return Some(k.incomplete);
+    }
+    Some(converted(&pdf_import::Document::open(b, password).ok()?, false).ok()?.3)
 }
 
 /// Forgets the kept translation (the tab was closed).
 pub fn forget(p: &Path) {
     let path = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
-    FORMS.lock().unwrap_or_else(|e| e.into_inner()).retain(|x| x.0 != path);
+    KNOWN.lock().unwrap_or_else(|e| e.into_inner()).retain(|x| x.path != path);
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
     if last.as_ref().is_some_and(|l| l.path == path) {
         *last = None;

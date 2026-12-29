@@ -27,6 +27,7 @@ mod links;
 mod references;
 mod move_text;
 mod sections;
+mod section_moves;
 mod diagram;
 mod groups;
 mod named_sections;
@@ -87,6 +88,9 @@ mod page_layout;
 mod part_columns;
 mod page_setup;
 mod legends;
+mod hidden_marks;
+mod data_fields;
+use hidden_marks::{drop_marks, Taken};
 pub use legends::{sequence_name, CaptionLook};
 pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
 mod split_cell;
@@ -338,9 +342,10 @@ fn weight(v: &[Subst]) -> usize {
 }
 /// Paragraphs copied with their format, and the part they come from: pictures and links are named
 /// in its relationships. Last, whether what was copied stops inside its last paragraph: its format is
-/// not what was copied then, and the text goes into the paragraph where it is pasted.
+/// not what was copied then, and the text goes into the paragraph where it is pasted. And the page
+/// sections that go whole in it.
 #[derive(Clone, Debug)]
-pub struct Clip(pub(crate) Vec<Elem>, pub(crate) String, pub(crate) bool);
+pub struct Clip(pub(crate) Vec<Elem>, pub(crate) String, pub(crate) bool, pub(crate) section_moves::Taken);
 impl Clip {
     /// It stops inside its last paragraph.
     pub fn is_partial(&self) -> bool {
@@ -421,6 +426,8 @@ pub struct Editor {
     filling: bool,
     /// The change is to the sections themselves, not to what they hold.
     on_sections: bool,
+    /// Whether what this step has deleted begins where a section does.
+    section_went: Option<bool>,
     /// Why the change being made cannot be done.
     refused: Option<&'static str>,
     in_progress: Vec<Subst>,
@@ -831,7 +838,7 @@ fn ignorable(root: &mut Elem, prefix: &str, uri: &str) {
         root.set_attr("mc:Ignorable", format!("{v} {prefix}").trim());
     }
 }
-const PPR_ORDER: &[&str] = &[
+pub(crate) const PPR_ORDER: &[&str] = &[
     "pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "widowControl", "numPr", "suppressLineNumbers", "pBdr", "shd", "tabs", "suppressAutoHyphens", "kinsoku",
     "wordWrap", "overflowPunct", "topLinePunct", "autoSpaceDE", "autoSpaceDN", "bidi", "adjustRightInd", "snapToGrid", "spacing", "ind", "contextualSpacing", "mirrorIndents",
     "suppressOverlap", "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "spaces", "rPr", "sectPr", "pPrChange",
@@ -1123,6 +1130,7 @@ fn delete_in(p: &mut Elem, f: &[Font], a: u32, b: u32) {
             }
         }
         marks.extend(all.into_iter().zip(seen).filter(|(_, s)| s.0 && !s.1).flat_map(|(c, _)| c.marks));
+        marks.extend(hidden_marks::found(p, f, (a, b), Taken::Between, true).into_iter().flat_map(|x| x.1));
         marks.extend(runs(f).filter(|(i, x)| x.id != 0 && !x.text && x.len > 0 && *i >= a && i + x.len <= b).flat_map(|(_, x)| homes.shown_field(x.id).to_vec()));
     }
     for (_, x) in runs(f).filter(|(i, x)| homes.alternates && x.id != 0 && a.max(*i) < b.min(i + x.len)) {
@@ -1540,6 +1548,7 @@ impl Editor {
             pick_hints: ["Elige una opción".into(), "Elige una fecha".into()],
             filling: false,
             on_sections: false,
+            section_went: None,
             refused: None,
             in_progress: vec![],
             links_touched: false,
@@ -2732,27 +2741,39 @@ impl Editor {
         if together(&c.new_ones) == together(now) {
             return vec![];
         }
+        let said = |x: &Elem| {
+            let mut o = String::new();
+            texts(x, &mut o);
+            o
+        };
+        // The hint of a control, and not an answer, is what it says until it is filled in.
+        let hint = |x: &Elem| x.child("sdtPr").is_some_and(|q| q.child("showingPlcHdr").is_some());
+        // One that comes whole, pasted, goes on showing it; not the piece of one that has been cut in two.
+        let mut in_two = false;
+        for h in &*now {
+            let Child::E(e) = h else { continue };
+            e.walk(&mut |x| in_two |= x.is("sdt") && hint(x) && old.get(&x.id).is_some_and(|v| hint(v) && said(v) != said(x)));
+        }
         let mut released = vec![];
         for h in now {
             let Child::E(e) = h else { continue };
             let mut any = false;
             e.walk_mut(&mut |x| {
                 if x.is("sdt") && x.child("sdtPr").is_some_and(loose) {
-                    let t = |x: &Elem| {
-                        let mut o = String::new();
-                        texts(x, &mut o);
-                        o
-                    };
                     let was = old.get(&x.id).copied();
                     // Its hint has just been put back.
-                    let hint = |x: &Elem| x.child("sdtPr").is_some_and(|q| q.child("showingPlcHdr").is_some());
                     if was.is_some_and(|v| !hint(v)) && hint(x) {
                         return;
                     }
-                    if was.is_none_or(|v| t(v) != t(x)) {
+                    let pasted = was.is_none() && !in_two && hint(x);
+                    if was.is_none_or(|v| said(v) != said(x)) {
                         if let Some(pr) = x.child_mut("sdtPr") {
-                            release(pr);
-                            any = true;
+                            if pasted {
+                                any |= pr.remove("dataBinding");
+                            } else {
+                                release(pr);
+                                any = true;
+                            }
                         }
                     }
                 }
@@ -2801,6 +2822,7 @@ impl Editor {
         let told = std::mem::take(&mut self.unrecorded);
         let sections = self.doc.sections.len();
         self.refused = None;
+        self.section_went = None;
         self.links_touched = !self.doc.linked_boxes;
         self.captions_touched = false;
         let revived = self.struck_rows_at(sel);
@@ -3269,10 +3291,14 @@ impl Editor {
         if a == b {
             return Ok(a);
         }
+        if a.p != b.p {
+            self.section_went = self.section_went.is_none_or(|w| w).then(|| self.begins_section(a)).or(Some(false));
+        }
         let (fa, fb) = (self.fonts(a.p), self.fonts(b.p));
         let (pa, ia, mut ea) = self.place(a.p)?;
         let mut empty = anchors::empty_anchors(&ea);
         if a.p == b.p {
+            drop_marks(&mut ea, &fa, (a.i, b.i), Taken::Only, true);
             delete_in(&mut ea, &fa, a.i, b.i);
             anchors::drop_emptied(&mut ea, &empty);
             self.set_paragraph(pa, ia, ea);
@@ -3280,10 +3306,13 @@ impl Editor {
         }
         let (pb, ib, mut eb) = self.place(b.p)?;
         if pa == pb {
+            drop_marks(&mut ea, &fa, (a.i, len(&fa)), Taken::First, true);
             delete_in(&mut ea, &fa, a.i, len(&fa));
+            // Those of the last paragraph too, as they were before its text goes.
+            empty.extend(anchors::empty_anchors(&eb));
+            drop_marks(&mut eb, &fb, (0, b.i), Taken::Last, true);
             delete_in(&mut eb, &fb, 0, b.i);
             let (allowed, vb) = (a.i == 0, b.i >= len(&fb));
-            empty.extend(anchors::empty_anchors(&eb));
             ea.children.extend(self.root(pa).find(pa).map(|x| anchors::half_anchors(&x.children[ia + 1..ib])).unwrap_or_default());
             self.join_at(&mut ea, &mut eb, allowed, vb);
             anchors::drop_emptied(&mut ea, &empty);
@@ -3302,6 +3331,7 @@ impl Editor {
             if d < h {
                 let (pp, i, mut e) = self.place(p)?;
                 let empty = anchors::empty_anchors(&e);
+                drop_marks(&mut e, &f, (d, h), Taken::of(p, (a, b)), true);
                 delete_in(&mut e, &f, d, h);
                 anchors::drop_emptied(&mut e, &empty);
                 self.set_paragraph(pp, i, e);
@@ -3853,6 +3883,7 @@ impl Editor {
     /// Copies the selection with its format, if it is all in one place.
     pub fn copy(&self, sel: Selection) -> Option<Clip> {
         let mut r = self.copy_verbatim(sel)?;
+        r.3 = self.sections_taken(sel, &r);
         r.0 = tracked_blocks::joined(r.0);
         for p in [sel.0.p, sel.1.p] {
             if let (Some(e), Ok((_, _, was))) = (r.0.iter_mut().find(|e| e.id == p), self.place(p)) {
@@ -3876,20 +3907,23 @@ impl Editor {
         let ((pa, ia, mut ea), (pb, ib, mut eb)) = (self.place(a.p).ok()?, self.place(b.p).ok()?);
         let (fa, fb) = (self.fonts(a.p), self.fonts(b.p));
         if a.p == b.p {
+            drop_marks(&mut ea, &fa, (a.i, b.i), Taken::Only, false);
             delete_in(&mut ea, &fa, b.i, len(&fa));
             delete_in(&mut ea, &fa, 0, a.i);
-            return Some(Clip(vec![ea], self.part_at(a.p), a.i > 0 || b.i < len(&fa)));
+            return Some(Clip(vec![ea], self.part_at(a.p), a.i > 0 || b.i < len(&fa), vec![]));
         }
         if pa != pb {
             return self.copy_cells(sel).or_else(|| self.copy_across(a, b));
         }
+        drop_marks(&mut ea, &fa, (a.i, len(&fa)), Taken::First, false);
         delete_in(&mut ea, &fa, 0, a.i);
+        drop_marks(&mut eb, &fb, (0, b.i), Taken::Last, false);
         delete_in(&mut eb, &fb, b.i, len(&fb));
         let middle = self.root(pa).find(pa)?.children[ia + 1..ib].iter().filter_map(|h| if let Child::E(e) = h { Some(e.clone()) } else { None });
         let mut v = vec![ea];
         v.extend(middle);
         v.push(eb);
-        Some(Clip(v, self.part_at(a.p), true))
+        Some(Clip(v, self.part_at(a.p), true, vec![]))
     }
     pub fn paste(&mut self, sel: Selection, r: &Clip) -> R<Selection> {
         if self.ranges_of(sel).is_some() {
@@ -3908,15 +3942,25 @@ impl Editor {
                 return self.paste_cells(sel, t);
             }
         }
+        let sections = self.takes_sections(sel, r);
+        if sections && sel.0.p != sel.1.p {
+            // Those that are replaced go first, as when they are deleted.
+            return self.as_one(|e| e.delete(sel).and_then(|s| e.paste(s, r)));
+        }
         self.step(sel, false, |e| {
             let a = if sel.0.p != sel.1.p && r.0.len() > 1 || r.0.iter().take(2).any(|x| x.is("tbl")) { e.delete_for_blocks(sel)? } else { e.delete_before(sel)? };
             e.reread()?;
             let a = if r.0.len() > 1 && r.0.iter().take(2).find(|x| !resolve::is_empty(x)).is_some_and(|x| x.is("tbl")) { e.at_the_start(a) } else { a };
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
-            let mut v: Vec<Elem> = r.0.iter().map(|y| e.tree.copy(y)).flat_map(named_sections::without_sections).collect();
+            let v: Vec<Elem> = r.0.iter().map(|y| e.tree.copy(y)).collect();
+            let taken: section_moves::Taken = if sections { r.3.iter().filter_map(|(id, s)| Some((v[r.0.iter().position(|y| y.id == *id)?].id, s.clone()))).collect() } else { vec![] };
+            let mut v: Vec<Elem> = v.into_iter().flat_map(named_sections::without_sections).collect();
             e.names_to_move(&mut v, true);
             e.make_own(&mut v, a.p)?;
+            if !taken.is_empty() {
+                return e.paste_with_sections(a, v, taken, r.0[0].id == 0);
+            }
             if e.doc.track_changes {
                 let open = v.len() == 1 || v.last().is_some_and(|x| x.is("p"));
                 e.mark_pasted(&mut v, open);
@@ -5031,6 +5075,7 @@ impl Editor {
             pick_hints: _,
             filling: _,
             on_sections: _,
+            section_went: _,
             refused: _,
             in_progress: _,
             moved_marks: _,
@@ -5088,6 +5133,9 @@ impl Editor {
         self.q.refresh();
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
+        for (name, t) in self.with_data_fields() {
+            self.q.set(&name, t.write());
+        }
         self.save_tracking();
     }
     /// The texts and the comments of a document, of those that are marked in this one.

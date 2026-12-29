@@ -539,6 +539,7 @@ faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	faltam l
 la selección coge solo una parte de una sección con nombre: selecciónala entera	a seleção abrange só uma parte de uma seção com nome: selecione-a inteira
 la tabla es demasiado grande	a tabela é grande demais
 las formas dibujadas en las páginas de notas se pierden	as formas desenhadas nas páginas de anotações são perdidas
+las formas dibujadas en los patrones de notas y de documentos se pierden	as formas desenhadas nos mestres de anotações e de folhetos são perdidas
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Os estilos de tabela próprios da pasta não são salvos em ODS: a tabela volta sem estilo.
 el cuadro donde sigue el texto tiene que estar vacío	a caixa onde o texto continua precisa estar vazia
 el documento ya tiene demasiados cuadros enlazados	o documento já tem caixas vinculadas demais
@@ -770,7 +771,7 @@ Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Os filtros
 Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Os filtros por um mês ou um trimestre de qualquer ano são salvos, mas outros programas não os mostram: as linhas continuam ocultas.
 Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Os filtros como «este mês» ou «acima da média» são salvos, mas outros programas os mostram com as datas ou a média de agora.
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	Os vínculos de planilhas inteiras com outro arquivo e os vínculos DDE não são salvos: ficam os últimos valores.
-La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	A consolidação, os subtotais automáticos e os intervalos de rótulos não são salvos: ficam os resultados.
+La consolidación y los rangos de etiquetas no se guardan: quedan sus resultados.	A consolidação e os intervalos de rótulos não são salvos: ficam os resultados.
 El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	O documento repete vezes demais o que só o seu formato original conhece: uma parte não é salva.
 la diapositiva no tiene diseño	o slide não tem layout
 ese estilo no existe	esse estilo não existe
@@ -803,3 +804,13 @@ el campo de firma es de solo lectura	o campo de assinatura é somente leitura
 el campo de firma exige certificar el documento, y RustyOffice no sabe hacerlo	o campo de assinatura exige certificar o documento, e o RustyOffice não sabe fazer isso
 el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	o campo de assinatura exige um carimbo de tempo, e o RustyOffice não sabe adicioná-lo
 ese campo de firma ya no está o ya está firmado	esse campo de assinatura não está mais lá ou já está assinado
+el servidor no admite más descargas por ahora: inténtalo más tarde	por enquanto o servidor não aceita mais downloads: tente mais tarde
+la descarga lleva a un servidor que no es de GitHub	o download leva a um servidor que não é do GitHub
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	Os subtotais automáticos de um intervalo com botões de filtro não são salvos: ficam os resultados.
+La imagen que rellena una forma no se guarda: queda un color.	A imagem que preenche uma forma não é salva: fica uma cor.
+Algún control de formulario no se ha podido leer, y no se conserva.	Algum controle de formulário não pôde ser lido e não é mantido.
+Algún control de formulario se guarda en ODT como una imagen, que no se puede rellenar.	Algum controle de formulário é salvo em ODT como uma imagem, que não pode ser preenchida.
+Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	O que os controles de formulário fazem (macros, endereços e eventos) não é mantido.
+Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Os controles de formulário ficam em um DOCX como uma imagem: em outros programas não podem ser preenchidos.
+Los controles de formulario se guardan en RTF como una imagen.	Os controles de formulário são salvos em RTF como uma imagem.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Uma lista de formulário com linhas próprias fica vazia no Excel: lá elas só vêm de células.

@@ -67,6 +67,9 @@ const ACTIONS: &[(&str, Action)] = &[
     ("web", Action::WriterLayout(super::writer_layout::Am::WebView)),
     ("codes", Action::WriterLayout(super::writer_layout::Am::AllCodes)),
     ("date", Action::Writer(super::writer::Extra::TextField(2))),
+    ("note", Action::Writer(super::writer::Extra::Note(false))),
+    ("endnote", Action::Writer(super::writer::Extra::Note(true))),
+    ("update", Action::WriterLayout(super::writer_layout::Am::UpdateAll)),
     ("zoom-", Action::Zoom(-1)),
 ];
 /// Cells and text of a sheet looked at after it is read back.
@@ -184,7 +187,7 @@ impl Typist {
         }
         d.save(&path);
         d.paint(&mut self.px);
-        let before = d.said();
+        let (before, notes) = (d.said(), d.notes_from());
         let chosen = Some(d.reading()).filter(|x| *x != read);
         self.breaks = ext == "odt" && d.breaks();
         self.fonts = std::mem::take(&mut d.app.fonts);
@@ -193,6 +196,7 @@ impl Typist {
         let mut d = self.open(&path);
         d.paint(&mut self.px);
         let after = d.said();
+        let (before, after) = if ext == "odt" { (notes_alone(before, notes), notes_alone(after, d.notes_from())) } else { (before, after) };
         if matches!(ext, "csv" | "tsv") && chosen.is_some_and(|x| x != d.reading()) {
             // The file does not say how somebody chose to read it: opened again, it is guessed.
         } else if matches!(ext, "csv" | "tsv") {
@@ -209,10 +213,12 @@ impl Typist {
                 let (w, n, d) = (whole.trim().parse::<f64>().ok()?, n.parse::<u32>().ok()?, d.parse::<u32>().ok().filter(|d| *d > 0)?);
                 Some(w + n as f64 / d as f64 * if whole.trim_start().starts_with('-') { -1. } else { 1. })
             };
-            // `8007-` typed is a text, and in a file it is a negative, as other programs export them.
-            let after_it = |s: &str| s.trim().strip_suffix('-').filter(|x| x.starts_with(|c: char| c.is_ascii_digit()))?.parse::<f64>().ok().map(|x| -x);
-            // And `20€-`, an amount: it comes back as `-20€`.
-            let owed = |s: &str| amount(s).then(|| s.trim().strip_suffix('-').map(|x| format!("-{}", x.trim()))).flatten();
+            // `8007-` typed is a text, and in a file it is a negative, as other programs export them;
+            // `8007 -` too, as in the statements of some banks.
+            let after_it = |s: &str| s.trim().strip_suffix('-').filter(|x| x.starts_with(|c: char| c.is_ascii_digit()))?.trim_end().parse::<f64>().ok().map(|x| -x);
+            // And `20€-`, an amount, or `1.234,56-`: they come back as `-20€` and `-1.234,56`.
+            let grouped = |s: &str| s.starts_with(|c: char| c.is_ascii_digit()) && s.chars().all(|c| c.is_ascii_digit() || " \u{a0}\u{202f}.,'-".contains(c));
+            let owed = |s: &str| (amount(s) || grouped(s.trim())).then(|| s.trim().strip_suffix('-').map(|x| format!("-{}", x.trim()))).flatten();
             let round = |s: &str| s.trim().parse::<f64>().ok().or_else(|| after_it(s)).or_else(|| fraction(s)).filter(|x| x.is_finite()).map_or_else(|| owed(s).unwrap_or_else(|| text(s)), |x| format!("{x:.8e}"));
             let plain = |v: Vec<String>| v.iter().map(|s| s.replace(',', ".").split('\t').map(round).collect::<Vec<_>>().join("\t")).collect::<Vec<_>>();
             // The cell shows as many figures as fit in it: `0.00041132` for 10/12/2026 divided.
@@ -336,6 +342,19 @@ impl Typist {
     }
 }
 
+/// In ODF the number of a note is not in its text, but always at its start and with a space after it: what
+/// was typed before that number, in the same paragraph, in others or in a table, comes back after it. The
+/// notes, that go after the text, from line `from`, are told as one, without spaces and without what a number
+/// is made of.
+fn notes_alone(mut v: Vec<String>, from: usize) -> Vec<String> {
+    let of_number = |c: char| c.is_ascii_digit() || "ivxlc[]".contains(c);
+    if from < v.len() {
+        let notes: String = v.drain(from..).collect();
+        v.push(notes.chars().filter(|c| !c.is_whitespace() && !of_number(*c)).collect());
+    }
+    v
+}
+
 #[track_caller]
 fn same(what: &str, before: &[String], after: &[String]) {
     if let Some((i, (a, b))) = before.iter().zip(after).enumerate().find(|(_, (a, b))| a != b) {
@@ -346,6 +365,14 @@ fn same(what: &str, before: &[String], after: &[String]) {
     if before.len() != after.len() {
         panic!("{what}: there were {} lines and there are {}", before.len(), after.len());
     }
+}
+
+/// The text of a document, without the empty lines.
+fn lines_of(d: &document::Document) -> Vec<String> {
+    let (t, _) = document::plain::from_document(d, document::plain::Format::Text, None, "");
+    // A page break (`\f`) is not text in ODF, but something of the paragraph after it:
+    // there may be an empty one more, or less.
+    String::from_utf8_lossy(&t).split(['\u{c}', '\n']).filter(|l| !l.is_empty()).map(str::to_string).collect()
 }
 
 impl Desk {
@@ -598,6 +625,13 @@ impl Desk {
         }
     }
     /// What the document says: its paragraphs, its cells or the texts of its slides.
+    /// The first line of the notes in what [`Self::said`] gives: how many the text has.
+    fn notes_from(&self) -> usize {
+        let Some(View::Word(v)) = self.app.view() else { return usize::MAX };
+        let Some(mut d) = v.document().filter(|d| !d.notes.is_empty()).cloned() else { return usize::MAX };
+        d.notes.iter_mut().for_each(|n| n.blocks.clear());
+        lines_of(&d).len()
+    }
     fn said(&mut self) -> Vec<String> {
         // During a show the shapes known are not those of the slide asked for.
         self.app.end_show();
@@ -610,10 +644,7 @@ impl Desk {
         match self.app.tabs.get_mut(current).map(|t| &mut t.view) {
             Some(View::Word(v)) => {
                 let Some(d) = v.document() else { panic!("the document cannot be edited: {loaded:?}, {:?}", self.app.tabs[current].warnings) };
-                let (t, _) = document::plain::from_document(d, document::plain::Format::Text, None, "");
-                // A page break (`\f`) is not text in ODF, but something of the paragraph after it:
-                // there may be an empty one more, or less.
-                String::from_utf8_lossy(&t).split(['\u{c}', '\n']).filter(|l| !l.is_empty()).map(str::to_string).collect()
+                lines_of(d)
             }
             Some(View::Sheet(v)) => v
                 .workbook
@@ -749,7 +780,6 @@ mod tests {
             run(s);
         }
     }
-    /// Each kind of array, with something that does not exist, over cells with something and with room or without it.
     /// Rows put through an array whose first cell has an error.
     #[test]
     fn rows_through_an_array_with_an_error() {
@@ -772,6 +802,7 @@ mod tests {
         d.paint(&mut px);
         assert_eq!(seen(&mut d), was + 1);
     }
+    /// Each kind of array, with something that does not exist, over cells with something and with room or without it.
     #[test]
     fn arrays_with_what_does_not_exist() {
         for ext in ["xlsx", "ods"] {

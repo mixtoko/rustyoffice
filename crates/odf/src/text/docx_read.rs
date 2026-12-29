@@ -28,6 +28,8 @@ fn val<'a>(e: &'a E, n: &str) -> Option<&'a str> {
 }
 
 struct OpenField {
+    /// If its mark says that it does not change.
+    locked: Option<String>,
     instr: String,
     result: bool,
     from: usize,
@@ -934,7 +936,7 @@ impl L<'_, '_> {
                     Some(Block::Close(_)) => super::named_sections::any_visible(&*blocks),
                     // Word leaves an empty line after an index: only that written here is not one.
                     Some(Block::Index(_)) => c.attr("ro:end").is_some(),
-                    _ => false,
+                    b => p.only_ends(b),
                 };
                 if !only_closer {
                     blocks.push(Block::P(p));
@@ -1200,7 +1202,7 @@ impl L<'_, '_> {
                     end_link(o);
                 }
                 "w:fldSimple" => {
-                    let instr = x.attr("w:instr").unwrap_or("");
+                    let instr = &*as_locked(x.attr("w:instr").unwrap_or(""), x.attr("w:fldLock"));
                     let mut v = vec![];
                     self.inline(x, &mut v);
                     v = super::changes::flat(v, &[]);
@@ -1480,11 +1482,12 @@ impl L<'_, '_> {
                     }
                 }
                 "w:fldChar" => match x.attr("w:fldCharType") {
-                    Some("begin") => self.fields.push(OpenField { instr: String::new(), result: false, from: o.len(), kind: None, link: false, more: None, form: x.child("w:ffData").and_then(super::forms::from_ffdata) }),
+                    Some("begin") => self.fields.push(OpenField { instr: String::new(), locked: x.attr("w:fldLock").map(String::from), result: false, from: o.len(), kind: None, link: false, more: None, form: x.child("w:ffData").and_then(super::forms::from_ffdata) }),
                     Some("separate") => {
                         if let Some(c) = self.fields.last_mut() {
                             c.result = true;
                             c.from = o.len();
+                            c.instr = as_locked(&c.instr, c.locked.as_deref()).into_owned();
                             let instr = c.instr.clone();
                             let kind = self.kind(&instr).filter(|k| !self.in_index(k));
                             let Some(c) = self.fields.last_mut() else { continue };
@@ -1842,6 +1845,10 @@ impl L<'_, '_> {
                 Some(d) => self.medium_at(d)?,
                 None => self.blip(b, look.clear)?,
             };
+            // Another picture in its place is only that.
+            if !self.doc.media.get(middle).is_some_and(|m| super::controls::is_picture(&m.1)) {
+                kept.control = None;
+            }
             let washout = look.washed();
             let map = crate::image_map::of_word(frame.child("wp:docPr"));
             // Cropped, turned or with a border, it is more than a picture.
@@ -2209,6 +2216,10 @@ impl L<'_, '_> {
                 cell.borders = b;
                 cell.blocks = self.blocks(c);
                 self.dress(layer, &mut cell, pr.is_some_and(|p| p.child("w:shd").is_some()));
+                if cell.background == r.background {
+                    // It is seen through it.
+                    cell.background = None;
+                }
                 if cell.blocks.is_empty() {
                     cell.blocks.push(Block::P(Paragraph::default()));
                 }
@@ -2410,6 +2421,19 @@ pub(super) fn with_path(field: &str) -> bool {
     let mut w = field.split_whitespace();
     w.next().is_some_and(|n| n.eq_ignore_ascii_case("FILENAME")) && w.any(|x| x.eq_ignore_ascii_case("\\p"))
 }
+/// The instruction of a field; that of a date that is locked, as the fixed one that OpenDocument has.
+fn as_locked<'a>(instr: &'a str, lock: Option<&str>) -> std::borrow::Cow<'a, str> {
+    let name = instr.split_whitespace().next().unwrap_or("").to_ascii_uppercase();
+    let element = match name.as_str() {
+        "DATE" => "text:date",
+        "TIME" => "text:time",
+        _ => return instr.into(),
+    };
+    if lock.is_none_or(|l| matches!(l, "0" | "false" | "off")) {
+        return instr.into();
+    }
+    ooxml::word_fields::odf_field(element, std::iter::once(("text:fixed".into(), "true".into()))).into()
+}
 /// If a field that ODF has says something else that it has not: how its letters are, for example.
 fn says_more(instr: &str) -> bool {
     let w = ooxml::word_fields::words(instr);
@@ -2467,8 +2491,7 @@ fn field_kind(instr: &str) -> Option<Field> {
         "SEQ" => Field::Sequence(Sequence::from_word(instr)?),
         "REF" | "PAGEREF" | "NOTEREF" | "CITATION" => super::references::word_field(instr)?,
         "XE" => {
-            let (main, sub) = ooxml::word_fields::parse_xe(instr)?;
-            Field::IndexEntry { main, sub, strong: ooxml::word_fields::xe_is_main(instr) }
+            Field::IndexEntry { levels: ooxml::word_fields::xe_levels(instr)?, strong: ooxml::word_fields::xe_is_main(instr) }
         }
         "TC" => {
             let (text, level, index) = ooxml::word_fields::parse_tc(instr)?;

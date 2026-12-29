@@ -304,12 +304,12 @@ fn links_over_the_same_cells_do_not_multiply() {
     assert!((3000..=65_530).contains(&l.sheets[0].links.len()), "{}", l.sheets[0].links.len());
     assert_eq!(links(&again(&l, &mut e).0), links(&l));
 }
-/// A total that goes up with the rows it adds has no rows left, and says so to those that use it.
+/// Sorting leaves it where it is, but a total that goes up with the rows it adds has no rows left, and says so to those that use it.
 #[test]
 fn a_total_sorted_with_its_rows() {
     let (mut l, mut e) = crate::pivot::tests::workbook(&["a;1", "b;2", "t;=SUM(B1:B2)", "", ";=MAX(B1:B3)"]);
     let see = |l: &Workbook, a: &str| crate::cell_ref(a).map(|p| l.visible(&l.sheets[0], p.0, p.1)).unwrap();
-    e.sort_by(&mut l, 0, Range::read("A1:B3").unwrap(), &[(1, true)], false).unwrap();
+    e.put_back(&mut l, 0, Range::read("A1:B3").unwrap(), &[0, 1, 2], &[2, 1, 0]).unwrap();
     assert_eq!(l.sheets[0].formula(0, 1).as_deref(), Some("SUM(#REF!)"));
     assert_eq!((see(&l, "A1"), see(&l, "B1"), see(&l, "B5")), ("t".into(), "#¡REF!".into(), "#¡REF!".into()));
     e.undo(&mut l, false).unwrap();
@@ -319,4 +319,41 @@ fn a_total_sorted_with_its_rows() {
         e.write(&mut l, 0, vec![(6, 0, format!("={f}"))]).unwrap();
         assert_eq!(see(&l, "A7"), "#¡REF!", "{f}");
     }
+}
+/// What a row reads in another sheet has not moved: it still reads the same, and gives what it gave.
+#[test]
+fn what_is_read_in_another_sheet_stays_when_sorting() {
+    for n in [4u32, 2000] {
+        let (mut l, mut e) = new(&[&["n", "other", "both"]]);
+        e.add_sheet(&mut l, 0).unwrap();
+        let name = l.sheets[1].name.clone();
+        e.write(&mut l, 1, (1..=n + 3).map(|f| (f, 0, (f * 10).to_string())).collect()).unwrap();
+        let row = |f: u32| [(f, 0, f.to_string()), (f, 1, format!("=SUM({name}!A{}:A{})", f + 1, f + 2)), (f, 2, format!("=A{0}+Hoja1!A{0}+{name}!A{0}+{name}!$A$2", f + 1))];
+        e.write(&mut l, 0, (1..=n).flat_map(row).collect()).unwrap();
+        let see = |l: &Workbook| (1..=n).map(|f| [0, 1, 2].map(|c| l.visible(&l.sheets[0], f, c))).collect::<Vec<_>>();
+        let mut was = see(&l);
+        assert_eq!(was[0], ["1", "30", "22"]);
+        let all = Range { f0: 0, c0: 0, f1: n, c1: 2 };
+        e.sort_by(&mut l, 0, all, &[(0, true)], true).unwrap();
+        was.reverse();
+        assert_eq!(see(&l), was);
+        assert_eq!(l.sheets[0].formula(n, 2).unwrap(), format!("A{0}+Hoja1!A{0}+{name}!A2+{name}!$A$2", n + 1));
+        assert_eq!(see(&again(&l, &mut e).0), was);
+        e.undo(&mut l, false).unwrap();
+        was.reverse();
+        assert_eq!(see(&l), was);
+        // The rows that go up when some are taken away, too.
+        e.write(&mut l, 0, vec![(2, 0, "1".into())]).unwrap();
+        assert_eq!(e.remove_duplicates(&mut l, 0, all, &[0], true), Ok(1));
+        assert_eq!(see(&l)[1..n as usize - 1], was[2..]);
+    }
+    // Columns, and names with quotes.
+    let (mut l, mut e) = new(&[&["2", "1"]]);
+    e.add_sheet(&mut l, 0).unwrap();
+    e.rename(&mut l, 1, "The other, one").unwrap();
+    e.write(&mut l, 1, vec![(0, 0, "a".into()), (0, 1, "b".into())]).unwrap();
+    e.write(&mut l, 0, vec![(1, 0, "='The other, one'!A1&A1".into()), (1, 1, "='The other, one'!B1&B1".into())]).unwrap();
+    let o = SortOptions { columns: true, ..Default::default() };
+    e.sort_keys(&mut l, 0, r("A1:B2"), &[by(0, By::Value, false)], false, o).unwrap();
+    assert_eq!(col(&l, "A1:B2"), ["1", "2", "b1", "a2"]);
 }

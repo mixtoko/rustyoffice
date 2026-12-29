@@ -1745,6 +1745,10 @@ impl<'a> Engine<'a> {
             for k in (0..header).filter(|_| repeat_header) {
                 self.row(&mut t, x, k, &mut borders, true);
             }
+            if !repeat_header && parted.is_none() {
+                self.measure_rows(&mut t, &mut how.measuring, i);
+                Engine::begins(&mut t, i);
+            }
             self.is_blank = true;
         }
         // Safety net: each new page places at least something.
@@ -1787,6 +1791,8 @@ impl<'a> Engine<'a> {
                             self.row(&mut t, x, k, &mut borders, true);
                         }
                         self.is_blank = true;
+                    } else if parted != Some(i) {
+                        Engine::begins(&mut t, i);
                     }
                     continue;
                 }
@@ -1833,6 +1839,8 @@ impl<'a> Engine<'a> {
                     self.row(&mut t, x, k, &mut borders, true);
                 }
                 self.is_blank = true;
+            } else if parted != Some(i) {
+                Engine::begins(&mut t, i);
             }
         }
         self.page_idx().body.cmds.append(&mut borders);

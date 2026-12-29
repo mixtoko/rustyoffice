@@ -66,6 +66,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
         if cut {
             l.doc.warn(crate::CUT);
         }
+        l.controls.warnings(false).for_each(|w| l.doc.warn(w));
         l.settle_lines();
         return Ok(l.doc);
     }
@@ -115,6 +116,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
     if macros {
         l.doc.warn(crate::macros::NOTICE);
     }
+    l.controls.warnings(macros).for_each(|w| l.doc.warn(w));
     l.settle_lines();
     Ok(l.doc)
 }
@@ -224,6 +226,8 @@ struct Reader<'a> {
     last: HashMap<usize, u32>,
     next_inst: u32,
     media: HashMap<String, usize>,
+    /// The controls of its forms.
+    controls: super::controls::Found,
     /// What is kept of the pictures behind (`behind`), by the properties that have them.
     behind: HashMap<*const E, String>,
     /// Pixels that may still be looked at to find the outline of pictures that do not bring theirs.
@@ -347,6 +351,7 @@ impl<'a> Reader<'a> {
     fn new(content: &'a E, styles: &'a E, meta: &'a E, q: Option<ooxml::Package>) -> Reader<'a> {
         let mut l = Reader {
             outlined: 100_000_000,
+            controls: Default::default(),
             chains: None,
             styles,
             absolute_tabs: false,
@@ -498,6 +503,7 @@ impl<'a> Reader<'a> {
                 }
             }
         }
+        self.controls = super::controls::Found::read(body.child("office:forms"));
         self.pictures_behind(styles);
         self.read_styles(styles);
         let meta = self.meta.child("office:meta").unwrap_or(self.meta);
@@ -978,6 +984,12 @@ impl<'a> Reader<'a> {
             r.page_break_before = None;
         }
         r.rtl = a("style:writing-mode").filter(|w| *w != "page").map(|w| w.starts_with("rl"));
+        // These two are sides of the page; the others, the beginning and the end of the line.
+        if let (Some("left" | "right"), Some(al @ (Align::Left | Align::Right))) = (a("fo:text-align"), r.align) {
+            if r.rtl.or_else(|| self.inherited(parent, |e| e.attr("style:writing-mode").filter(|w| *w != "page").map(|w| w.starts_with("rl")))) == Some(true) {
+                r.align = Some(if al == Align::Left { Align::Right } else { Align::Left });
+            }
+        }
         super::typography::odt_paragraph(p, &mut r);
         r.word = self.word_of(p, word_kept::paragraph_from_odf);
         r.kept = Kept::new(super::kept::PARAGRAPH, &self.with_behind(p), &self.telling, || super::odt_write::paragraph_attrs(&super::kept::word_paragraph(&r), None, self.doc.no_shrink));
@@ -1393,7 +1405,7 @@ impl<'a> Reader<'a> {
                 }
             }
             "text:index-title" => c.elems().for_each(|y| self.in_body(y)),
-            "draw:frame" | "draw:a" => {
+            "draw:frame" | "draw:control" | "draw:a" => {
                 let mut v = vec![];
                 self.element(c, &Ctx::default(), &mut v, &mut true);
                 self.loose.extend(v);
@@ -1646,7 +1658,11 @@ impl<'a> Reader<'a> {
         if self.formatted.is_some() {
             return;
         }
-        let before = d.attr("loext:style-name").map(|n| self.ctx_span(ctx, Some(n))).map(|c| (c.style, c.pc));
+        // LibreOffice only leaves out the style of the letters that had no format of their own.
+        let before = match d.attr("loext:style-name") {
+            Some(n) => Some(self.ctx_span(ctx, Some(n))).map(|c| (c.style, c.pc)),
+            None => Some((None, self.para_style(self.here.as_ref().and_then(|h| h.0)).2)),
+        };
         let f = Box::new(FormatChange { author, date, before });
         o.push(Ins::FormatStart(f.clone()));
         self.formatted = Some((id.to_string(), f));
@@ -1674,7 +1690,12 @@ impl<'a> Reader<'a> {
         let mut spacing = true;
         let was = self.before.take();
         // A change may go over several paragraphs.
-        ins.extend(self.formatted.as_ref().map(|f| Ins::FormatStart(f.1.clone())));
+        if let Some((id, f)) = &mut self.formatted {
+            if self.changes.get(id.as_str()).and_then(|r| r.child("text:format-change")).is_some_and(|d| d.attr("loext:style-name").is_none()) {
+                f.before = Some((None, ctx.pc.clone()));
+            }
+            ins.push(Ins::FormatStart(f.clone()));
+        }
         let around = self.here.replace((e.attr("text:style-name"), list.clone()));
         let open: Vec<(usize, Mark)> = self.insertion().zip(self.open.last()).map(|(m, o)| (o.1, *m)).into_iter().collect();
         self.inline(e, &ctx, &mut ins, &mut spacing);
@@ -1885,7 +1906,7 @@ impl<'a> Reader<'a> {
                 }
                 None => self.inline(x, ctx, o, spacing),
             },
-            "text:placeholder" => {
+            "text:placeholder" if x.attr("text:placeholder-type").is_none_or(|t| t == "text") => {
                 o.push(Ins::FormStart(Box::new(super::forms::placeholder(x))));
                 text(o, x.text(), ctx);
                 o.push(Ins::FormEnd);
@@ -1931,7 +1952,7 @@ impl<'a> Reader<'a> {
                 o.extend(bookmark.map(Ins::BookmarkEnd));
                 *spacing = false;
             }
-            "draw:frame" => {
+            "draw:frame" | "draw:control" => {
                 let table = super::floating_tables::inside(x).map(|t| (t, self.float_of(x, t)));
                 if let Some((t, float)) = table.filter(|t| t.0.attr("ro:float").is_some() || t.1.is_some()) {
                     let outside = std::mem::take(&mut self.loose);
@@ -2030,10 +2051,15 @@ impl<'a> Reader<'a> {
                     o.push(end.start(id));
                     if d.elems().all(|p| p.is("text:p") || p.is("text:h") || p.is("office:change-info")) {
                         let mut first = true;
+                        // How the first one was is of no use if its text goes on from another.
+                        let mut was = None;
+                        let alone = !super::deletions::stays(o) && !o.iter().any(|i| matches!(i, Ins::DeletedBreak(_)));
                         for p in d.elems().filter(|p| !p.is("office:change-info")) {
                             if !first {
                                 let next = self.look_of(p);
-                                o.push(Ins::DeletedBreak(Box::new(DeletedBreak { mark: end.clone(), next, was: None, between: vec![], bare: false })));
+                                o.push(Ins::DeletedBreak(Box::new(DeletedBreak { mark: end.clone(), next, was: was.take(), between: vec![], bare: false })));
+                            } else if alone {
+                                was = self.look_of(p);
                             }
                             first = false;
                             let mut e2 = true;
@@ -2245,6 +2271,8 @@ impl<'a> Reader<'a> {
                 }
             }
         }
+        let columns = f.child("draw:text-box").and_then(|_| self.graphic(f).iter().find_map(|s| s.child("style:graphic-properties")?.child("style:columns")));
+        all.a.extend(columns.and_then(super::kept::columns_told).map(|c| (super::kept::COLUMNS.to_string(), c)));
         all
     }
     /// What `f` says and a DOCX does not, that is `i` for the rest.
@@ -2264,6 +2292,15 @@ impl<'a> Reader<'a> {
         // The other fills are apart: only their colour is known.
         if all.attr("draw:fill").is_some_and(|f| !matches!(f, "solid" | "none")) {
             all.a.retain(|a| !matches!(a.0.as_str(), "draw:fill" | "draw:fill-color" | "draw:opacity" | "fo:background-color"));
+        } else if f.child("draw:text-box").is_some() && all.attr("draw:fill") != Some("solid") && all.attr("fo:background-color").is_none_or(|c| c == "transparent") {
+            // What is behind a text that is drawn, and not a frame, is seen through it; not through a
+            // frame, unless it says so.
+            if !self.graphic(f).iter().any(|s| s.attr("style:name").is_some_and(|n| self.common.contains_key(&("graphic", n)))) {
+                all.a.retain(|a| a.0 != "style:background-transparency");
+                all.a.push(("style:background-transparency".into(), "100%".into()));
+            } else if all.attr("style:background-transparency").is_none() {
+                all.a.push(("style:background-transparency".into(), "0%".into()));
+            }
         }
         let own = said_of(f);
         let (_, attrs) = placed(anchor.as_ref(), rise, height);
@@ -2280,7 +2317,13 @@ impl<'a> Reader<'a> {
         for n in [("allowOverlap", 12), ("decorative", 13)].iter().filter(|n| word.get(word_kept::FRAMED, n.0).is_some()) {
             look.without(n.1);
         }
-        let kept = FrameKept { look, frame, word };
+        let control = if let Ins::Image(m) = i { m.kept.control.take() } else { None };
+        if control.is_some() {
+            // The line and the colour are of the control, and go with it.
+            look.without(super::kept::LINE);
+            look.without(super::kept::PAPER);
+        }
+        let kept = FrameKept { look, frame, word, control };
         match i {
             Ins::Image(m) => m.kept = kept,
             Ins::TextBox(b) => b.kept = kept,
@@ -2454,7 +2497,43 @@ impl<'a> Reader<'a> {
         // Less than this is the rounding of the file.
         if rise.abs() < 0.3 { 0. } else { rise.clamp(-1600., 1600.) }
     }
+    /// A control of a form, as its picture.
+    pub(super) fn control(&mut self, f: &'a E) -> Option<Ins> {
+        if !self.controls.has(f.attr("draw:control")) {
+            return None;
+        }
+        let graphic = self.graphic(f);
+        let mut text = vec![];
+        let mut next = f.attr("draw:text-style-name").and_then(|n| self.style_el("paragraph", n));
+        while let Some(s) = next.filter(|_| text.len() < 12) {
+            text.push(s);
+            next = s.attr("style:parent-style-name").and_then(|p| self.common.get(&("paragraph", p)).copied());
+        }
+        let data = graphic.iter().find_map(|s| s.attr("style:data-style-name")).and_then(|n| self.style_el("data", n));
+        let look = super::controls::Look::new(&graphic, &text, data, |n| self.font(n));
+        let [width, height] = [("svg:width", 72.), ("svg:height", 36.)].map(|(k, usual)| f.attr(k).and_then(length).unwrap_or(usual).clamp(1., 5000.));
+        let (control, picture) = self.controls.at(f.attr("draw:control"), &look, (width, height))?;
+        let mut anchor = self.anchor_of(f);
+        if let Some(a) = anchor.as_mut().filter(|_| graphic.iter().all(|s| s.child("style:graphic-properties").is_none_or(|p| p.attr("style:wrap").is_none()))) {
+            a.fitting = Wrap::Square;
+        }
+        let description = f.child("svg:desc").or(f.child("svg:title")).map(|d| d.text()).unwrap_or_default();
+        // Many look the same.
+        let middle = match self.media.get(std::str::from_utf8(&picture).unwrap_or_default()) {
+            Some(i) => *i,
+            None => {
+                let i = self.add_media(picture.clone(), Some("control.svg"));
+                self.media.extend(String::from_utf8(picture).ok().map(|p| (p, i)));
+                i
+            }
+        };
+        let kept = super::kept::FrameKept { control: Some(control), ..Default::default() };
+        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name: super::model::picture_name(f.attr("draw:name").unwrap_or("")), description, washout: false, look: Default::default(), signature: None, map: None, kept }))
+    }
     fn frame(&mut self, f: &'a E) -> Option<Ins> {
+        if f.is("draw:control") {
+            return self.control(f);
+        }
         let g = f.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
         let gp = g.and_then(|g| g.child("style:graphic-properties"));
         let ga = |k: &str| gp.and_then(|p| p.attr(k));
@@ -2475,8 +2554,21 @@ impl<'a> Reader<'a> {
             // What the frame does not say is in the style of LibreOffice for all of them, which has a border.
             let chain = self.graphic(f);
             let ga = |k: &str| chain.iter().find_map(|s| s.child("style:graphic-properties")?.attr(k));
-            let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { ga("draw:fill-color").and_then(hex) } else { None });
-            let border = ga("fo:border").and_then(border);
+            // A text that is drawn has the fill and the line of a shape, with the colours of all of them.
+            let every = || self.styles.child("office:styles")?.children("style:default-style").find(|d| d.attr("style:family") == Some("graphic"))?.child("style:graphic-properties");
+            let look = |k: &str| ga(k).or_else(|| every()?.attr(k));
+            let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { look("draw:fill-color").and_then(hex) } else { None });
+            let line = ga("draw:stroke").filter(|s| matches!(*s, "solid" | "dash")).map(|s| {
+                let width = look("svg:stroke-width").and_then(length).unwrap_or(0.).max(0.5);
+                format!("{width}pt {} {}", if s == "dash" { "dashed" } else { "solid" }, look("svg:stroke-color").unwrap_or("#000000"))
+            });
+            // Of one that is not the same at every side, that of the first with something: the others are kept.
+            let sides = chain.iter().filter_map(|s| s.child("style:graphic-properties")).find_map(|p| {
+                let mut v = ["fo:border", "fo:border-top", "fo:border-left", "fo:border-bottom", "fo:border-right"].iter().filter_map(|k| p.attr(k));
+                let first = v.next()?;
+                Some(std::iter::once(first).chain(v).find(|b| *b != "none").unwrap_or(first))
+            });
+            let border = sides.or(line.as_deref()).and_then(border);
             let padding = ["top", "right", "bottom", "left"].map(|side| self.padding_of(g, side));
             let name = if link.is_some() { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
             let fill = if self.has_rich_fill(f) { self.shape_of(f).filter(|s| s.fill.is_some()).map(Box::new) } else { None };
@@ -2756,7 +2848,9 @@ impl<'a> Reader<'a> {
         // So does a table from margin to margin, with the shares of its columns.
         let margins = ts.is_some_and(|p| p.attr("table:align") == Some("margins"));
         if (percent || margins) && r.width.is_some() && self.in_cell == 0 && !self.in_styles && self.page.columns <= 1 {
-            let wide = (self.page.text_width()) * share / 100.;
+            // LibreOffice leaves out of it what it has at each side.
+            let side = |k: &str| ts.and_then(|p| p.attr(k).or(p.attr("fo:margin"))).and_then(length).filter(|_| margins).unwrap_or(0.);
+            let wide = (self.page.text_width() - side("fo:margin-left") - side("fo:margin-right")) * share / 100.;
             let told: f32 = cols.iter().filter_map(|c| c.0).sum();
             if wide > 0. && told > 0. {
                 r.width = Some(wide);
@@ -2892,6 +2986,10 @@ impl<'a> Reader<'a> {
                 let cs = c.attr("table:number-columns-spanned").and_then(|n| n.parse::<u32>().ok()).unwrap_or(1).clamp(1, 64);
                 let rs = c.attr("table:number-rows-spanned").and_then(|n| n.parse::<u32>().ok()).unwrap_or(1).clamp(1, 10_000);
                 let mut cell = self.cell_format(c.attr("table:style-name"));
+                if c.attr("table:protected") == Some("true") {
+                    let locked = E { a: vec![("table:protected".into(), "true".into())], ..Default::default() };
+                    cell.kept.over(super::kept::CELL, &Kept::of(super::kept::CELL, &locked, ""), String::new);
+                }
                 cell.span = cs;
                 if rs > 1 {
                     cell.vmerge = VMerge::Start;
@@ -2904,7 +3002,9 @@ impl<'a> Reader<'a> {
                     cell.blocks.push(Block::P(Paragraph::default()));
                 }
                 // A cell formula becomes Word's formula field, with the text as its result.
-                if let Some(mut f) = c.attr("table:formula").and_then(ooxml::word_fields::lo_to_word) {
+                let formula = c.attr("table:formula").and_then(ooxml::word_fields::lo_to_word);
+                let unknown = formula.is_none() && c.attr("table:formula").is_some();
+                if let Some(mut f) = formula {
                     let format = c.attr("table:style-name").and_then(|s| self.style_el("table-cell", s)).and_then(|s| s.attr("style:data-style-name"));
                     if let Some(code) = format.and_then(|n| self.number_code(n)).filter(|c| c != "General" && c != super::user_fields::BOOLEAN) {
                         f.push_str(&format!(" \\# \"{}\"", code.replace('"', "'")));
@@ -2916,7 +3016,8 @@ impl<'a> Reader<'a> {
                         p.ins.insert(0, Ins::Field { field: Field::Formula(f), text, pc });
                     }
                 }
-                if c.attr("table:formula").is_none() && c.attr("office:value-type").is_some_and(|t| t != "string") {
+                // One that Word cannot say stays while what it gave does.
+                if unknown || c.attr("table:formula").is_none() && c.attr("office:value-type").is_some_and(|t| t != "string") {
                     let mut e = E { a: c.a.clone(), ..Default::default() };
                     let style = c.attr("table:style-name").and_then(|s| self.style_el("table-cell", s)).and_then(|s| s.attr("style:data-style-name"));
                     e.a.extend(style.and_then(|n| self.number_code(n)).map(|f| ("ro:format".to_string(), f)));
@@ -3040,12 +3141,8 @@ fn toc_entry(mark: &E, text: &str) -> Option<Field> {
 }
 /// An index entry from ODF's keys: `key1` is the main entry, `key2` and the text go below it.
 fn index_entry(key1: Option<&str>, key2: Option<&str>, value: &str, mark: &E) -> Option<Field> {
-    let clean = ooxml::word_fields::clean;
-    let (main, sub) = match key1.map(clean).filter(|k| !k.is_empty()) {
-        Some(k) => (k, [key2.map(clean).unwrap_or_default(), clean(value)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")),
-        None => (clean(value), String::new()),
-    };
-    (!main.is_empty()).then_some(Field::IndexEntry { main, sub, strong: mark.attr("text:main-entry") == Some("true") })
+    let levels: Vec<String> = [key1, key2.filter(|_| key1.is_some_and(|k| !k.trim().is_empty())), Some(value)].into_iter().flatten().map(ooxml::word_fields::clean).filter(|l| !l.is_empty()).collect();
+    (!levels.is_empty()).then_some(Field::IndexEntry { levels, strong: mark.attr("text:main-entry") == Some("true") })
 }
 
 fn field(o: &mut Vec<Ins>, c: Field, x: &E, ctx: &Ctx) {

@@ -2,6 +2,7 @@
 <!-- WiX source of the MSI. Built by msi.sh, which passes:
        Version     full version, for the texts        MsiVersion  x.y.z, all Windows Installer accepts
        Src         folder with the files              License     the licence as RTF
+       Mark        file that says that this package put the program there
      One package for both scopes: for the current user by default (no administrator needed), for
      everyone with `msiexec /i … ALLUSERS=1`. The shortcuts and the "Open with" entries come from
      `rustyoffice` with the options package and wix. Nothing here takes the default from another
@@ -37,6 +38,7 @@
       <ComponentGroupRef Id="Files" />
       <ComponentGroupRef Id="Shortcuts" />
       <ComponentRef Id="Marker" />
+      <ComponentRef Id="InstalledFrom" />
       <Feature Id="OpenWith" Title="Offer in &quot;Open with&quot;" Description="Lists the programs in &quot;Open with&quot; for the documents they open. Your default programs do not change.">
         <ComponentGroupRef Id="OpenWith" />
       </Feature>
@@ -54,6 +56,10 @@
     <Component Id="Marker" Directory="INSTALLFOLDER">
       <RegistryKey Root="HKMU" Key="Software\RustyOffice" ForceDeleteOnUninstall="yes" />
       <RegistryValue Root="HKMU" Key="Software\RustyOffice\Installer" Name="Msi" Value="$(Version)" Type="string" KeyPath="yes" />
+    </Component>
+    <!-- And the program itself, beside it. -->
+    <Component Id="InstalledFrom" Directory="INSTALLFOLDER">
+      <File Id="InstalledFrom" Name="installed-from.txt" Source="$(Mark)" />
     </Component>
   </Fragment>
 </Wix>

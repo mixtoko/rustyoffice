@@ -548,6 +548,12 @@ fn in_its_format(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, 
                 warnings.push(odf::versions::NOTICE.into());
             }
             office_passwords(&ooxml, &mut warnings);
+            if odf::text::controls::any_in_docx(&ooxml) {
+                warnings.push(odf::text::controls::PICTURES.into());
+            }
+            if odf(own) == Some(odf::Kind::Sheet) && odf::sheets::controls::own_lines(&ooxml) {
+                warnings.push(odf::sheets::controls::OWN_LINES.into());
+            }
             let (ooxml, moved) = document::edit::for_word(ooxml)?;
             if moved {
                 warnings.push("un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto".into());
@@ -931,6 +937,51 @@ pub(crate) mod macro_tests {
             let (b, lost) = for_saving(&d.join(format!("c.{office}")), &copy, ooxml).unwrap();
             assert_eq!(lost.iter().filter(|w| *w == odf::macros::NOTICE).count(), 1, "{ext}: {lost:?}");
             assert!(Package::from_bytes(b).unwrap().names().all(|n| !n.contains("basic")));
+        }
+    }
+
+    /// A button of a form goes back to its ODT with what it did; in a DOCX it is a picture, and it is said.
+    #[test]
+    fn a_control_keeps_its_macro_in_an_odt() {
+        let d = testdir::TempDir::new("control-macro");
+        let p = d.join("a.odt");
+        let mut q = Package::from_bytes(with_macro(odf::Kind::Text)).unwrap();
+        let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+        let listener = r#"<office:event-listeners><script:event-listener script:language="ooo:script" script:event-name="form:performaction" xlink:href="vnd.sun.star.script:Standard.Module1.Main?language=Basic&amp;location=document"/></office:event-listeners>"#;
+        let forms = format!(r#"<office:text><office:forms><form:form form:name="F"><form:button form:name="go" xml:id="c1" form:label="Go">{listener}</form:button></form:form></office:forms><text:p>x<draw:control text:anchor-type="as-char" svg:width="3cm" svg:height="1cm" draw:control="c1"/></text:p>"#);
+        assert!(c.contains("<office:text>") && c.contains("xmlns:form=") && c.contains("xmlns:script="));
+        q.set("content.xml", c.replacen("<office:text>", &forms, 1).into_bytes());
+        std::fs::write(&p, q.write().unwrap()).unwrap();
+        let (ooxml, said) = read(&p).unwrap();
+        assert_eq!(said, [odf::macros::NOTICE]);
+        let (b, lost) = for_saving(&d.join("b.odt"), &p, ooxml.clone()).unwrap();
+        assert!(lost.is_empty(), "{lost:?}");
+        let x = String::from_utf8(Package::from_bytes(b).unwrap().part("content.xml").unwrap()).unwrap();
+        let button = x.split("<form:button ").nth(1).unwrap().split("</form:button>").next().unwrap();
+        assert!(button.contains("form:performaction") && button.contains("Standard.Module1.Main"), "{x}");
+        let (b, lost) = for_saving(&d.join("b.docx"), &p, ooxml).unwrap();
+        testdir::package::check("b.docx", &b);
+        assert!(lost.iter().any(|w| w == odf::text::controls::PICTURES), "{lost:?}");
+    }
+
+    /// The lines of a list that are not of cells have no place in an XLSX, and it is said; in the ODS they stay.
+    #[test]
+    fn a_list_with_its_own_lines_is_said() {
+        let d = testdir::TempDir::new("own-lines");
+        let p = d.join("a.ods");
+        for (more, says) in [("", true), (" form:source-cell-range=\"Sheet1.A1:Sheet1.A3\"", false)] {
+            let ns = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:form="urn:oasis:names:tc:opendocument:xmlns:form:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0""#;
+            let x = format!(r#"<office:document-content {ns} office:version="1.3"><office:body><office:spreadsheet><table:table table:name="Sheet1"><office:forms><form:form form:name="F"><form:listbox form:name="l" xml:id="c1" form:id="c1"{more}><form:option form:label="One"/><form:option form:label="Two"/></form:listbox></form:form></office:forms><table:shapes><draw:control svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="2cm" draw:control="c1"/></table:shapes><table:table-row><table:table-cell/></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>"#);
+            let mut q = Package::new(&[]);
+            q.set("mimetype", b"application/vnd.oasis.opendocument.spreadsheet".to_vec());
+            q.set("content.xml", x.into_bytes());
+            std::fs::write(&p, q.write().unwrap()).unwrap();
+            let (ooxml, _) = read(&p).unwrap();
+            let (b, lost) = for_saving(&d.join("b.ods"), &p, ooxml.clone()).unwrap();
+            assert!(!lost.iter().any(|w| w == odf::sheets::controls::OWN_LINES), "{lost:?}");
+            assert!(String::from_utf8(Package::from_bytes(b).unwrap().part("content.xml").unwrap()).unwrap().contains("form:label=\"Two\""));
+            let (_, lost) = for_saving(&d.join("b.xlsx"), &p, ooxml).unwrap();
+            assert_eq!(lost.iter().any(|w| w == odf::sheets::controls::OWN_LINES), says, "{lost:?}");
         }
     }
 

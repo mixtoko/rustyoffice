@@ -277,6 +277,8 @@ fn downloads_only_over_https_and_can_be_cancelled() {
     // Refused before anything runs: no network in tests.
     for u in ["http://example.com/a.dic", "file:///etc/passwd", "https://a b", "-K/etc/x"] {
         assert_eq!(curl(u, 10).unwrap_err(), "dirección no válida", "{u}");
+        assert_eq!(curl_sent(u, &["x"], 10, &AtomicBool::new(false), &|_| ()).unwrap_err(), "dirección no válida".into(), "{u}");
+        assert_eq!(curl_direct(u, 10, 1, &AtomicBool::new(false)).unwrap_err(), "dirección no válida".into(), "{u}");
     }
     let cancel = AtomicBool::new(true);
     assert_eq!(curl_cancellable("https://example.invalid/x.dic", 10, &cancel).unwrap_err(), CANCELLED);
@@ -306,4 +308,38 @@ fn recovers_from_interrupted_installs() {
     left.sort();
     assert_eq!(left, ["es_ES", "qx_QX"]);
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn where_a_download_may_be_sent() {
+    let ours = ["release-assets.example.com", "objects.example.com"];
+    for u in ["https://release-assets.example.com/a/b?c=d%2F&e=f;g", "https://objects.example.com/"] {
+        assert!(is_of(u, &ours), "{u}");
+    }
+    for u in [
+        "",
+        "http://objects.example.com/a",
+        "HTTPS://objects.example.com/a",
+        "https://objects.example.com",
+        "https://objects.example.com.evil.example/a",
+        "https://evil-objects.example.com/a",
+        "https://objects.example.com@evil.example/a",
+        "https://user@objects.example.com/a",
+        "https://objects.example.com:8443/a",
+        "https://evil.example?https://objects.example.com/a",
+        "https://evil.example#objects.example.com/a",
+        "https://evil.example\\objects.example.com/a",
+        "https://objects.example.com/a\nb",
+        "https://objects.example.com/a b",
+        "file:///etc/passwd",
+    ] {
+        assert!(!is_of(u, &ours), "{u:?}");
+    }
+}
+
+#[test]
+fn what_the_server_answered() {
+    for (s, w) in [("curl: (22) The requested URL returned error: 403\n", Why::Busy), ("curl: (22) The requested URL returned error: 429", Why::Busy), ("curl: (22) The requested URL returned error: 404", Why::Missing), ("curl: (22) The requested URL returned error: 500", Why::Other), ("", Why::Other), ("403", Why::Other)] {
+        assert_eq!(refused(s), w, "{s}");
+    }
 }

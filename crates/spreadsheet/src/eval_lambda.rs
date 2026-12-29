@@ -26,9 +26,10 @@ pub(crate) struct Closure<'a> {
 }
 
 impl<'a> Ctx<'a> {
-    /// A call to something that is not in the catalog.
+    /// A call to something that is not in the catalog, whether the workbook has names or not: what it is
+    /// given is not computed, or a range in it would leave the formula without a result.
     pub(super) fn is_call(&self, n: &str) -> bool {
-        n.starts_with("_XLPM.") || n == "()" || !self.workbook.names.is_empty() && crate::parse::signature(n).is_none()
+        n.starts_with("_XLPM.") || n == "()" || crate::parse::signature(n).is_none()
     }
     /// The value of an expression without forcing it into cells: a reference stays one, and a
     /// function too.
@@ -205,6 +206,7 @@ impl<'a> Ctx<'a> {
         c.count.cells.set(self.count.cells.get());
         c.count.most.set(self.count.most.get());
         c.count.only_names.set(self.count.only_names.get());
+        c.count.here.set(self.count.here.get());
         let r = run(&c);
         self.functions.replace(c.functions.take());
         self.count.cells.set(c.count.cells.get());

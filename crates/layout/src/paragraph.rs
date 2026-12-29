@@ -143,7 +143,7 @@ fn piece(f: Arc<Shape>, es: bool, cut: bool, prop: &Arc<PropC>, face: &Arc<Face>
 }
 /// How letters with those effects are drawn.
 pub fn look_of(c: LetterFx) -> render::LetterLook {
-    render::LetterLook { stretch: c.stretch as f32 / 100., outline: c.outline, shadow: c.shadow, relief: c.relief, opacity: c.opacity }
+    render::LetterLook { stretch: c.stretch as f32 / 100., outline: c.outline, rim: None, shadow: c.shadow, relief: c.relief, opacity: c.opacity }
 }
 
 /// A wavy line. The waves go by the position on the line, so they follow on from one word to the next.

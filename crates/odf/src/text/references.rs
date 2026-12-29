@@ -318,6 +318,8 @@ pub fn odf_field(x: &E) -> Option<Field> {
 pub fn odf_citation(x: &E, d: &mut Doc) -> Option<bib::Citation> {
     let s = bib::from_odf(&|k| x.attr(&format!("text:{k}")).map(String::from))?;
     let mut s = s;
+    // These two may be ours.
+    s.more.retain(|(k, v)| !(*k == "custom4" && v.starts_with(TAG) || *k == "custom5" && v.starts_with("p. ")));
     if let Some(t) = x.attr("text:custom4").and_then(|t| t.strip_prefix(TAG)).filter(|t| !t.is_empty()) {
         s.tag = t.chars().take(200).collect();
     }

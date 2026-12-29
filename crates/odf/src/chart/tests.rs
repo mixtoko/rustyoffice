@@ -207,6 +207,37 @@ fn points_and_bubbles() {
     }
 }
 
+/// LibreOffice does not repeat in each series of bubbles the places that are those of the first.
+#[test]
+fn bubbles_share_their_places() {
+    let one = |i: usize| format!("<c:ser><c:idx val=\"{i}\"/><c:order val=\"{i}\"/>{}{}{}</c:ser>", numbers("xVal", "'Datos 1'!$B$2:$B$4", &[1.5, 2.5, 4.]), numbers("yVal", "'Datos 1'!$C$2:$C$4", &[7., 8., 9.]), numbers("bubbleSize", "'Datos 1'!$D$2:$D$4", &[10., 20., 30.]));
+    let p = part(&format!("<c:plotArea><c:bubbleChart>{}{}{AX}</c:bubbleChart>{}</c:plotArea>", one(0), one(1), axes("")));
+    let mut x = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+    // First without the horizontal ones, which go last, and then without any.
+    for _ in 0..2 {
+        let at = x.rfind("<chart:domain").unwrap();
+        x.replace_range(at..at + x[at..].find("/>").unwrap() + 2, "");
+        let g = engine(&Node::read(to_ooxml(&Node::read(x.as_bytes()).unwrap(), SHEET).unwrap().xml.as_bytes()).unwrap(), &Theme::default());
+        let s = &g.groups[0].series;
+        assert_eq!((s.len(), &s[1].xs[..], &s[1].values[..]), (2, &[1.5, 2.5, 4.][..], &[Some(7.), Some(8.), Some(9.)][..]));
+    }
+}
+
+/// LibreOffice writes the colour of the line that a wall does not have, and only `draw:stroke` if it has one.
+#[test]
+fn a_wall_has_a_line_only_if_it_says_so() {
+    let p = part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{}{AX}</c:barChart>{}</c:plotArea>", ser(0, ""), axes("")));
+    let x = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+    let at = x.find("<chart:wall").unwrap();
+    let end = at + x[at..].find("/>").unwrap() + 2;
+    for (says, lined) in [("", false), (" draw:stroke=\"solid\"", true)] {
+        let x = format!("{}<chart:wall chart:style-name=\"W\"/>{}", &x[..at], &x[end..]).replacen("</office:automatic-styles>", &format!("<style:style style:name=\"W\" style:family=\"chart\"><style:graphic-properties{says} svg:stroke-color=\"#b3b3b3\" draw:fill=\"none\"/></style:style></office:automatic-styles>"), 1);
+        let o = to_ooxml(&Node::read(x.as_bytes()).unwrap(), SHEET).unwrap().xml;
+        let look = &o[o.rfind("</c:valAx>").unwrap()..o.find("</c:plotArea>").unwrap()];
+        assert_eq!((look.contains("B3B3B3"), look.contains("<a:ln><a:noFill/></a:ln>")), (lined, !lined), "{look}");
+    }
+}
+
 #[test]
 fn own_data_carries_a_workbook() {
     let p = part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{}{}{AX}</c:barChart>{}</c:plotArea>", ser(0, ""), ser(1, ""), axes("")));
@@ -630,6 +661,20 @@ fn labels_that_were_not_written_are_the_usual_ones() {
     assert_eq!(doc("<chart:data-point chart:style-name=\"l\"><chart:data-label/></chart:data-point>"), [(0, true, false)]);
     let hand = "<chart:data-label><text:p>Pico</text:p></chart:data-label>";
     assert_eq!(doc(&format!("<chart:data-point chart:style-name=\"l\" chart:repeated=\"3\">{hand}</chart:data-point>")), [(0, true, true), (1, true, false), (2, true, false)]);
+}
+/// A row that says to be repeated is not that many points in each of a hundred series.
+#[test]
+fn repeated_rows_are_not_a_big_chart() {
+    let points = |rows: &str, n: usize, series: usize| {
+        let s = format!("<chart:series chart:values-cell-range-address=\"local-table.$B$1:.$B${n}\"/>").repeat(series);
+        let x = format!("<office:document-content xmlns:office=\"o\" xmlns:chart=\"c\" xmlns:table=\"t\" xmlns:text=\"x\"><office:body><office:chart><chart:chart chart:class=\"chart:bar\"><chart:plot-area><chart:axis chart:dimension=\"x\"><chart:categories table:cell-range-address=\"local-table.$A$1:.$A${n}\"/></chart:axis><chart:axis chart:dimension=\"y\"/>{s}</chart:plot-area><table:table table:name=\"local-table\"><table:table-rows>{rows}</table:table-rows></table:table></chart:chart></office:chart></office:body></office:document-content>");
+        to_ooxml(&Node::read(x.as_bytes()).unwrap(), Data::Own).unwrap().xml.matches("<c:pt ").count()
+    };
+    let row = |times: usize| format!("<table:table-row table:number-rows-repeated=\"{times}\"><table:table-cell office:value-type=\"string\"><text:p>g</text:p></table:table-cell><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row>");
+    assert!(points(&row(600), 600, 107) <= MAX_REPEATED + 100);
+    // One series has all of them, and so do many if the file has the cells.
+    assert_eq!(points(&row(30_000), 30_000, 1), 60_000);
+    assert_eq!(points(&row(1).repeat(6_000), 6_000, 10), 120_000);
 }
 /// A repeated row with a long text is not copied for each one.
 #[test]

@@ -37,13 +37,21 @@ if [ -n "$QUITAR" ]; then
   for id in $IDS; do
     rm -f "$PREFIX/bin/$id" "$PREFIX/share/applications/$id.desktop" "$PREFIX/share/icons/hicolor/scalable/apps/$id.svg"
   done
+  # The one there was before the last update.
+  rm -f "$PREFIX/bin/rustyoffice.previous"
   rm -rf "$PREFIX/share/doc/rustyoffice" "$PREFIX/share/metainfo/io.github.mixtoko.rustyoffice.metainfo.xml"
   refrescar
   echo "RustyOffice uninstalled from $PREFIX"
   exit
 fi
 mkdir -p "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/icons/hicolor/scalable/apps" "$PREFIX/share/metainfo" "$PREFIX/share/doc/rustyoffice"
-cp "$HERE/bin/rustyoffice" "$PREFIX/bin/rustyoffice.new" && mv -f "$PREFIX/bin/rustyoffice.new" "$PREFIX/bin/rustyoffice"
+# To the disk before it takes the place of the other, in case the power goes. Not every sync takes files.
+to_disk() { sync "$1" 2>/dev/null || sync || true; }
+# What it reads, whole or nothing.
+put() { cat > "$1.new"; to_disk "$1.new"; mv -f "$1.new" "$1"; }
+cp "$HERE/bin/rustyoffice" "$PREFIX/bin/rustyoffice.new"
+to_disk "$PREFIX/bin/rustyoffice.new"
+mv -f "$PREFIX/bin/rustyoffice.new" "$PREFIX/bin/rustyoffice"
 for id in $IDS; do
   [ "$id" = rustyoffice ] || ln -sfn rustyoffice "$PREFIX/bin/$id"
   cp "$HERE/share/icons/hicolor/scalable/apps/$id.svg" "$PREFIX/share/icons/hicolor/scalable/apps/"
@@ -52,6 +60,8 @@ for id in $IDS; do
 done
 cp "$HERE"/share/metainfo/*.xml "$PREFIX/share/metainfo/"
 cp "$HERE"/share/doc/rustyoffice/* "$PREFIX/share/doc/rustyoffice/"
+# So that the program knows how it was installed, to look for new versions.
+echo tar.gz | put "$PREFIX/share/doc/rustyoffice/installed-from.txt"
 refrescar
 echo "RustyOffice installed in $PREFIX/bin ($(echo $IDS | tr ' ' ','))"
 INSTALL
@@ -131,6 +141,8 @@ HERE=$(dirname "$(readlink -f "$0")")
 n=$(basename "${ARGV0:-rustyoffice}"); n=${n%%.AppImage}; n=${n%%-*}
 # A server for agents (--mcp) says so in the first place, and has no component.
 [ "${1-}" = --mcp ] || case $n in rustywriter|rustycalc|rustyimpress|rustydraw) set -- --component "$n" "$@" ;; esac
+# Not every way of running it says so, and the program looks at it to know that it is an AppImage.
+export APPDIR="$HERE"
 exec "$HERE/usr/bin/rustyoffice" "$@"
 APPRUN
 chmod 755 "$A/AppRun"

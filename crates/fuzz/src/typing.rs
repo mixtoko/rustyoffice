@@ -9,7 +9,7 @@ const KINDS: &[&str] = &["docx {} docx", "docx {} docx", "docx {} odt", "xlsx {}
 const SHEET_ACTIONS: &[&str] = &[
     "rows", "rows", "rows-below", "no-rows", "no-rows", "columns", "columns-right", "no-columns", "sort", "sort-down", "sort-table", "sort-selected", "merge", "merge-first", "merge-all", "subtotals", "subtotals", "sum", "sheet",
 ];
-const TABLE_ACTIONS: &[&str] = &["table", "table-row", "table-column", "table-no-row", "table-no-column", "no-table", "web", "codes", "date", "date"];
+const TABLE_ACTIONS: &[&str] = &["table", "table-row", "table-column", "table-no-row", "table-no-column", "no-table", "web", "codes", "date", "date", "note", "endnote", "update"];
 const PASTED: &[&str] = &["a\tb|1\t2", "7", "x|y|z", "1\t2\t3", "Total\t=1+1|ñ\t", "\t\t|\t5", "\"a b\"\tc|d"];
 /// What is replaced in a document, from one paragraph to another.
 const REPLACED: &[&str] = &["/^$|", "/\\n| ", "/$| ", "/\\n\\n|\\n", "/(\\w)\\n(\\w)|$2\\n$1", "/ |\\n", "^p| ", "^p^p|^p", " |^p", "^l|^p", "^t|", "a|", "/^.|", "/\\s*\\n|-\\n-"];

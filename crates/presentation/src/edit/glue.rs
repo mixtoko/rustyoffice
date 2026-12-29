@@ -146,7 +146,9 @@ impl Editor {
             for id in ids {
                 let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
                 if attr(&f, "glue").is_some() {
-                    page::odf_ext_mut(&mut x.0, &mut f, &pp).ok_or("la forma está dañada")?.remove_attr("glue");
+                    let of = page::odf_ext_mut(&mut x.0, &mut f, &pp).ok_or("la forma está dañada")?;
+                    of.remove_attr("glue");
+                    of.remove_attr("ways");
                     *Self::shape_mut(&mut x.0, *id)? = f;
                 }
             }

@@ -50,6 +50,9 @@ pub(crate) const TOO_MANY: &str = "Hay demasiados gráficos: faltan algunos.";
 const MAX_CHART_XML: usize = 16 << 20;
 const MAX_SERIES: usize = 256;
 const MAX_POINTS: usize = 400_000;
+/// Those that may come only from rows that say to be repeated, which cost nothing to write: a series as
+/// long as it can be, with its categories.
+const MAX_REPEATED: usize = 2 * MAX_ROWS;
 /// Local table, counting repetitions.
 const MAX_ROWS: usize = 32_000;
 const MAX_COLS: usize = 1_000;

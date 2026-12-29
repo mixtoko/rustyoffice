@@ -189,6 +189,29 @@ fn source_in_settings() {
     ]);
     assert_eq!(read_source(&mut q, "word/document.xml"), Some(Origin { path: "C:\\datos.xlsx".into(), sheet: Some("Clientes".into()) }));
 }
+/// What is checked before reading is what the document says, with its computer if it has one.
+#[test]
+fn the_target_as_it_is_written() {
+    let of = |rel: &str, connection: &str| {
+        let rels = format!("<Relationships><Relationship Id=\"rId1\" Type=\"x/mailMergeSource\" Target=\"{rel}\" TargetMode=\"External\"/></Relationships>");
+        let settings = format!("<w:settings xmlns:w=\"w\" xmlns:r=\"{R}\"><w:mailMerge><w:connectString w:val=\"Data Source={connection};\"/><w:dataSource r:id=\"rId1\"/></w:mailMerge></w:settings>");
+        let mut q = Package::new(&[
+            ("word/_rels/document.xml.rels", "<Relationships><Relationship Id=\"rId1\" Type=\"x/settings\" Target=\"settings.xml\"/></Relationships>"),
+            ("word/settings.xml", &settings),
+            ("word/_rels/settings.xml.rels", &rels),
+        ]);
+        (read_target(&mut q, "word/document.xml").unwrap().0, read_source(&mut q, "word/document.xml").unwrap().path)
+    };
+    assert_eq!(of("file://server/x/a.csv", ""), ("file://server/x/a.csv".into(), "//server/x/a.csv".into()));
+    assert_eq!(of("file:///C:\\x\\a.csv", ""), ("file:///C:\\x\\a.csv".into(), "C:\\x\\a.csv".into()));
+    assert_eq!(of("file://C%3A%5Cx%5Ca.csv", ""), ("file:///C%3A%5Cx%5Ca.csv".into(), "C:\\x\\a.csv".into()));
+    assert_eq!(of("", "\\\\server\\x\\a.csv").0, "\\\\server\\x\\a.csv");
+    assert_eq!(of("", "/x/50% #1.csv"), ("/x/50%25 %231.csv".into(), "/x/50% #1.csv".into()));
+    for (p, u) in [("/x/ñ 1.csv", "file:///x/%C3%B1%201.csv"), ("C:\\x\\a b.csv", "file:///C:/x/a%20b.csv"), ("\\\\server\\x\\a.csv", "file://server/x/a.csv")] {
+        assert_eq!(to_url(Path::new(p)), u);
+        assert_eq!(from_url(u).unwrap().to_string_lossy().replace('\\', "/"), p.replace('\\', "/"));
+    }
+}
 
 #[test]
 fn reserved_chars_and_garbage() {
@@ -241,4 +264,83 @@ fn a_line_with_only_empty_fields_goes_from_the_preview() {
     let mut v = vec![];
     paragraphs(&b, &mut |p| v.push(p.logical()));
     assert_eq!(v, ["fin", "a", " "]);
+}
+
+/// A letter with fields in its header, its footer and its notes, two lists (one of a style) and, with
+/// `cover`, a first page without a header.
+fn letter(cover: bool) -> Vec<u8> {
+    let f = |n: &str| format!("<w:fldSimple w:instr=\" MERGEFIELD {n} \"><w:r><w:t>«{n}»</w:t></w:r></w:fldSimple>");
+    let p = |x: &str, pr: &str| format!("<w:p><w:pPr>{pr}</w:pPr>{x}</w:p>");
+    let t = |s: &str| format!("<w:r><w:t xml:space=\"preserve\">{s}</w:t></w:r>");
+    let num = "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"41\"/></w:numPr>";
+    let mut body = String::new();
+    if cover {
+        body += &(p(&t("Cover"), "") + &p("", "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/></w:sectPr>"));
+    }
+    body += &(p(&(t("Dear ") + &f("Nombre") + "<w:r><w:footnoteReference w:id=\"2\"/></w:r>"), "") + &p(&t("one"), num) + &p(&t("two"), num) + &p(&t("head"), "<w:pStyle w:val=\"Clause\"/>") + &p(&(t("Bye") + "<w:r><w:endnoteReference w:id=\"2\"/></w:r>"), ""));
+    let mut q = crate::blank::template();
+    let main = "word/document.xml";
+    let ty = |k: &str| format!("application/vnd.openxmlformats-officedocument.wordprocessingml.{k}+xml");
+    let mut rel = |part: &str, x: String, kind: &str| {
+        let b = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n{x}").into_bytes();
+        if q.relationships(main).values().any(|r| r.target == part) {
+            q.set(part, b);
+            return String::new();
+        }
+        ooxml::parts::add_part(&mut q, main, part, b, kind, &ty(kind)).unwrap()
+    };
+    let h = rel("word/headerx.xml", format!("<w:hdr {NS}>{}</w:hdr>", p(&(t("Head ") + &f("Nombre")), "")), "header");
+    let g = rel("word/footerx.xml", format!("<w:ftr {NS}>{}</w:ftr>", p(&(t("Foot ") + &f("Ciudad")), "")), "footer");
+    for k in ["footnote", "endnote"] {
+        let x = format!("<w:{k}s {NS}><w:{k} w:type=\"separator\" w:id=\"0\"><w:p><w:r><w:separator/></w:r></w:p></w:{k}><w:{k} w:id=\"2\">{}</w:{k}></w:{k}s>", p(&(t(&format!("{k} of ")) + &f("Nombre")), ""));
+        rel(&format!("word/{k}s.xml"), x, &format!("{k}s"));
+    }
+    let level = |s: &str| format!("<w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/>{s}<w:lvlText w:val=\"%1.\"/></w:lvl>");
+    let lists = format!("<w:numbering {NS}><w:abstractNum w:abstractNumId=\"0\">{}</w:abstractNum><w:abstractNum w:abstractNumId=\"1\">{}</w:abstractNum><w:num w:numId=\"41\"><w:abstractNumId w:val=\"0\"/></w:num><w:num w:numId=\"42\"><w:abstractNumId w:val=\"1\"/></w:num></w:numbering>", level(""), level("<w:pStyle w:val=\"Clause\"/>"));
+    rel("word/numbering.xml", lists, "numbering");
+    rel("word/styles.xml", format!("<w:styles {NS}><w:style w:type=\"paragraph\" w:styleId=\"Clause\"><w:name w:val=\"Clause\"/><w:pPr><w:numPr><w:numId w:val=\"42\"/></w:numPr><w:ind w:left=\"900\"/></w:pPr></w:style></w:styles>"), "styles");
+    body += &format!("<w:sectPr><w:headerReference w:type=\"default\" r:id=\"{h}\"/><w:footerReference w:type=\"default\" r:id=\"{g}\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/></w:sectPr>");
+    q.set(main, format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:document {NS}><w:body>{body}</w:body></w:document>").into_bytes());
+    q.write().unwrap()
+}
+
+/// What each copy says is of its own record, also in its header, its footer and its notes, and its
+/// lists start again.
+#[test]
+fn each_copy_has_its_notes_headers_and_lists() {
+    let story = |z: &Story| {
+        let mut s = String::new();
+        paragraphs(z.as_deref().map_or(&[], |b| b), &mut |p| s += &p.text());
+        s
+    };
+    for cover in [false, true] {
+        let t = Template::from_docx(letter(cover)).unwrap();
+        assert_eq!(t.names(), ["Nombre", "Ciudad"]);
+        for rows in [vec![0], vec![0, 1, 2]] {
+            let b = t.generate(&data(), &rows, &mut continues).unwrap();
+            let mut q = Package::from_bytes(b).unwrap();
+            let part = q.primary().unwrap();
+            let n = q.xml(&part).unwrap();
+            let d = Document::read(&mut q, &part, &n, &mut Default::default()).unwrap();
+            let who: Vec<(&str, &str)> = [("Ana", "Madrid"), ("Luis", "Vigo"), ("Eva <&>", "Cádiz")][..rows.len()].to_vec();
+            let per = 1 + cover as usize;
+            assert_eq!(d.sections.len(), rows.len() * per);
+            assert_eq!(d.notes.len(), 2 * rows.len());
+            for (i, (name, town)) in who.iter().enumerate() {
+                if cover {
+                    let c = &d.sections[i * per];
+                    assert_eq!((story(&c.headers[0]).as_str(), story(&c.footers[0]).as_str()), ("", ""), "{i}");
+                }
+                let s = &d.sections[i * per + per - 1];
+                assert_eq!((story(&s.headers[0]), story(&s.footers[0])), (format!("Head {name}"), format!("Foot {town}")));
+                let mut marks = vec![];
+                paragraphs(&s.blocks, &mut |p| marks.extend(p.mark.as_ref().map(|m| m.text.clone())));
+                assert_eq!(marks, ["1.", "2.", "1."], "{cover} {i}");
+                for k in ["footnote", "endnote"] {
+                    let says = format!("{k} of {name}");
+                    assert_eq!(d.notes.iter().filter(|n| { let mut t = String::new(); paragraphs(&n.blocks, &mut |p| t += &p.text()); t == says }).count(), 1, "{says}");
+                }
+            }
+        }
+    }
 }

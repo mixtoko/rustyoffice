@@ -171,6 +171,31 @@ fn tabs_with_leader() {
     assert!(e.paragraph(e.start().p).unwrap().prop.tabs.is_empty());
 }
 
+/// LibreOffice leaves empty the change of what had no format of its own.
+#[test]
+fn a_format_put_on_plain_letters_can_be_rejected() {
+    let mut e = editor_with("<w:p><w:r><w:rPr><w:u w:val='single'/><w:rPrChange w:id='0' w:author='Ana'></w:rPrChange></w:rPr><w:t>a</w:t></w:r></w:p>");
+    let s = (e.start(), e.start());
+    e.resolve_all_changes(s, false).unwrap();
+    let x = part(&mut e, "word/document.xml");
+    assert!(!x.contains("<w:u ") && !x.contains("rPrChange"), "{x}");
+    e.undo(false).unwrap();
+    e.resolve_all_changes(s, true).unwrap();
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("<w:u ") && !x.contains("rPrChange"), "{x}");
+}
+
+/// LibreOffice writes the entries of its indexes so: the stop of the paragraph, and the one of the
+/// style, a twentieth of a point away, cleared.
+#[test]
+fn a_cleared_tab_stop_does_not_take_the_one_beside_it() {
+    for tabs in ["<w:tab w:val='right' w:leader='dot' w:pos='9637'/><w:tab w:val='clear' w:pos='9638'/>", "<w:tab w:val='clear' w:pos='9638'/><w:tab w:val='right' w:leader='dot' w:pos='9637'/>"] {
+        let e = editor_with(&format!("<w:p><w:pPr><w:tabs>{tabs}</w:tabs></w:pPr><w:r><w:t>a</w:t></w:r></w:p>"));
+        let t = &e.paragraph(e.start().p).unwrap().prop.tabs;
+        assert_eq!(t, &[TabStop { pos: 481.85, kind: Align::Right, decimal: false, leader: Some('.') }], "{tabs}");
+    }
+}
+
 #[test]
 fn paragraph_with_exact_spacing_and_breaks() {
     let mut e = editor_with(&p("uno"));

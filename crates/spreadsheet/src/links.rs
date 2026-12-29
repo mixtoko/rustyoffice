@@ -342,19 +342,20 @@ impl Editor {
         }
         let (rows, cols) = Self::one_target(dest, what, transpose);
         let name = l.sheets.get(what.sheet).filter(|_| what.sheet != i).map(|h| h.name.clone());
+        let unseen = Self::unseen(&l.sheets[i], dest, what, rows);
         let mut v = vec![];
         for x in &what.links {
             let mut g = if transpose { Range { f0: x.range.c0, f1: x.range.c1, c0: x.range.f0, c1: x.range.f1 } } else { x.range };
             let target = name.as_ref().map_or_else(|| x.target.clone(), |n| from_away(&x.target, n));
             // One that goes from side to side of what is repeated is a single one in all of them.
             let (mut down, mut right) = (rows, cols);
-            if g.f0 == 0 && g.f1 >= rows - 1 {
+            if unseen.is_empty() && g.f0 == 0 && g.f1 >= rows - 1 {
                 (g.f1, down) = (dest.f1 - dest.f0, dest.f1 - dest.f0 + 1);
             }
             if g.c0 == 0 && g.c1 >= cols - 1 {
                 (g.c1, right) = (dest.c1 - dest.c0, dest.c1 - dest.c0 + 1);
             }
-            for f in (dest.f0..=dest.f1).step_by(down as usize) {
+            for f in (dest.f0..=dest.f1).step_by(down as usize).filter(|f| !unseen.contains(f)) {
                 for c in (dest.c0..=dest.c1).step_by(right as usize) {
                     if v.len() >= MOST {
                         return Err(TOO_MANY.into());
@@ -364,7 +365,13 @@ impl Editor {
                 }
             }
         }
-        let cells: Vec<Range> = if keep { v.iter().map(|x| x.0.range).collect() } else { vec![dest] };
+        let cells: Vec<Range> = if keep {
+            v.iter().map(|x| x.0.range).collect()
+        } else if unseen.is_empty() {
+            vec![dest]
+        } else {
+            (dest.f0..=dest.f1).filter(|f| !unseen.contains(f)).map(|f| Range { f0: f, f1: f, ..dest }).collect()
+        };
         self.put_links(l, i, &cells, v)
     }
 }

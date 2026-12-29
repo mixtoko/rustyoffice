@@ -62,10 +62,21 @@ pub fn hand(c: Component, message: PathBuf) -> Result<(), String> {
 }
 
 #[cfg(not(test))]
+/// This program, or the one that took its place in the disk while it was running.
+fn own_program() -> Option<PathBuf> {
+    let p = std::env::current_exe().ok()?;
+    if p.exists() {
+        return Some(p);
+    }
+    // What Linux says of a file that is no longer there.
+    let p = PathBuf::from(p.to_str()?.strip_suffix(" (deleted)")?);
+    p.exists().then_some(p)
+}
+#[cfg(not(test))]
 fn launch(c: Component, files: &[PathBuf]) -> Result<(), String> {
     use std::process::{Command, Stdio};
     // The same program, even if it was called through a link.
-    let exe = std::env::current_exe().ok().filter(|p| p.exists()).unwrap_or_else(|| Component::Office.id().into());
+    let exe = own_program().unwrap_or_else(|| Component::Office.id().into());
     let mut h = Command::new(exe)
         .arg("--component")
         .arg(c.id())

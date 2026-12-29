@@ -2,6 +2,7 @@
 use super::*;
 use document::merge::{comes_out_empty, replace_blocks, FieldView, Data, Origin, Template};
 use document::{paragraphs, Block, Document};
+use crate::Arc;
 use std::collections::HashMap;
 
 /// Pages showing a record's data. The document's own pages wait aside, untouched.
@@ -15,12 +16,52 @@ pub(crate) struct Preview {
     fields: HashMap<u32, Vec<FieldView>>,
     /// Body blocks that hold fields, as they are: section, index and content.
     blocks: Vec<(usize, usize, Block)>,
+    /// Those of the notes, the headers and the footers.
+    beside: Beside,
     /// Those of them that are not in `doc`, because they come out empty.
     gone: Vec<(usize, usize)>,
     /// The record shown, and the next ones for `NEXT` fields.
     rows: Vec<usize>,
     /// Where the values are in the text that is seen.
     places: Places,
+}
+/// The notes, the headers and the footers that hold fields, as they are.
+#[derive(Default)]
+struct Beside {
+    notes: Vec<(usize, Vec<Block>)>,
+    /// With its section, and which one it is: the three headers and the three footers.
+    stories: Vec<(usize, usize, Arc<Vec<Block>>)>,
+}
+impl Beside {
+    fn of(doc: &Document, fields: &HashMap<u32, Vec<FieldView>>) -> Beside {
+        let any = |b: &[Block]| {
+            let mut any = false;
+            paragraphs(b, &mut |p| any |= fields.contains_key(&p.id));
+            any
+        };
+        let notes = doc.notes.iter().enumerate().filter(|n| any(&n.1.blocks)).map(|(i, n)| (i, n.blocks.clone())).collect();
+        let stories = doc.sections.iter().enumerate().flat_map(|(i, s)| s.headers.iter().chain(&s.footers).enumerate().filter_map(move |(k, z)| Some((i, k, z.clone()?)))).filter(|x| any(&x.2)).collect();
+        Beside { notes, stories }
+    }
+    fn is_empty(&self) -> bool {
+        self.notes.is_empty() && self.stories.is_empty()
+    }
+    /// Puts them in `doc` with what goes in the place of their fields.
+    fn fill(&self, doc: &mut Document, c: &HashMap<u32, Vec<(u32, u32, String)>>) {
+        for (i, b) in &self.notes {
+            let mut b = b.clone();
+            replace_blocks(&mut b, c);
+            doc.notes[*i].blocks = b;
+        }
+        for (i, k, z) in &self.stories {
+            let mut b = Vec::clone(z);
+            replace_blocks(&mut b, c);
+            let s = &mut doc.sections[*i];
+            if let Some(x) = s.headers.iter_mut().chain(&mut s.footers).nth(*k) {
+                *x = Some(b.into());
+            }
+        }
+    }
 }
 pub(crate) type Places = HashMap<u32, Vec<(u32, u32)>>;
 /// Where each value goes once it is in the place of its field.
@@ -66,6 +107,7 @@ impl WordView {
             let mut page_list = std::mem::take(&mut self.pages);
             let gone = empty_ones(&p.doc, &p.gone, &p.blocks, &c);
             let mut all = gone != p.gone;
+            p.beside.fill(&mut p.doc, &c);
             if all {
                 // Back to all of them, from first to last, and out with those of this record.
                 for (s, b, x) in p.blocks.iter().filter(|x| p.gone.contains(&(x.0, x.1))) {
@@ -80,9 +122,9 @@ impl WordView {
                 let b = &(b - p.gone.iter().filter(|g| g.0 == *s && g.1 < *b).count());
                 p.doc.sections[*s].blocks[*b] = x;
                 // If a partial relayout fails, lay out everything at the end.
-                all = all || !layout::relayout(&p.doc, f, *s, *b, &mut page_list, &mut p.checkpoints);
+                all = all || !p.beside.is_empty() || !layout::relayout(&p.doc, f, *s, *b, &mut page_list, &mut p.checkpoints);
             }
-            if all {
+            if all || !p.beside.is_empty() {
                 (page_list, p.checkpoints) = layout::layout_editable(&p.doc, f);
             }
             let (x, y) = (self.x, self.y);
@@ -118,6 +160,8 @@ impl WordView {
         for (s, b, _) in &blocks {
             replace_blocks(std::slice::from_mut(&mut doc.sections[*s].blocks[*b]), &c);
         }
+        let beside = Beside::of(&doc, &fields);
+        beside.fill(&mut doc, &c);
         let gone = empty_ones(&doc, &[], &blocks, &c);
         gone.iter().rev().for_each(|(s, b)| drop(doc.sections[*s].blocks.remove(*b)));
         let (page_list, checkpoints) = layout::layout_editable(&doc, f);
@@ -126,7 +170,7 @@ impl WordView {
         let sel = self.sel.take();
         self.set_pages(page_list);
         (self.x, self.y) = (x, y);
-        self.preview = Some(Box::new(Preview { originals, sel, look, doc, checkpoints, fields, blocks, gone, rows, places: places(&c) }));
+        self.preview = Some(Box::new(Preview { originals, sel, look, doc, checkpoints, fields, blocks, beside, gone, rows, places: places(&c) }));
         Ok(())
     }
     /// Back to the document as is, with the cursor where it was.
@@ -156,6 +200,9 @@ impl WordView {
     }
     pub fn merge_source(&mut self) -> Option<Origin> {
         self.editing.as_mut()?.ed.merge_source()
+    }
+    pub fn merge_target(&mut self) -> Option<(String, Option<String>)> {
+        self.editing.as_mut()?.ed.merge_target()
     }
     pub fn set_merge_source(&mut self, o: Option<&Origin>) -> Result<(), String> {
         self.editing.as_mut().ok_or("sin editor")?.ed.set_merge_source(o)

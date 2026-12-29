@@ -73,8 +73,13 @@ pub(super) fn from_frame(f: &E, q: Option<&mut ooxml::Package>) -> Option<Ins> {
     mathml::read_xml(&b).map(|e| Ins::Formula(Box::new(e)))
 }
 
-/// OMML for a DOCX paragraph.
-pub(super) fn to_omml(e: &Equation) -> String {
+/// OMML for the DOCX paragraph that has all that. LibreOffice says of every formula that it is a
+/// block, and Word would take the one among some text to a line of its own.
+pub(super) fn to_omml(e: &Equation, around: &[Ins]) -> String {
+    let text = around.iter().any(|i| matches!(i, Ins::Text { t, .. } if !t.trim().is_empty()));
+    if e.block && text && !around.iter().any(|i| matches!(i, Ins::Break(..))) {
+        return omml::write(&Equation { block: false, ..e.clone() });
+    }
     omml::write(e)
 }
 /// One in a line of its own has its side, whatever its paragraph says; in ODF it is the one of the

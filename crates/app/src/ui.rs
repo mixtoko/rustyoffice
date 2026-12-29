@@ -36,6 +36,7 @@ mod preferences;
 mod recover;
 mod later;
 mod save_behind;
+mod saved_name;
 mod unaccepted;
 mod imposition;
 mod pointing;
@@ -127,6 +128,7 @@ mod impress;
 pub(crate) use impress::clip_files::wait_for_the_last;
 pub(crate) mod suite;
 mod word;
+mod updating;
 mod mail_merge;
 mod compare;
 #[cfg(test)]
@@ -238,6 +240,12 @@ pub enum Event {
     Brought(dialog::brought::Message),
     /// Printers, print preview and print jobs.
     Printer(print::Warning),
+    /// Which newer version there is, or why it is not known.
+    Versions(Box<crate::updates::Answer>),
+    /// How far one that is being installed has got.
+    Updating(crate::updates::install::Step),
+    /// There is a newer version, or it is time to ask whether to look for them: a sign in the status bar.
+    Sign(crate::updates::Sign),
     /// Which recent files are still in place, for the launcher.
     Exist(Vec<bool>),
     /// xdg-activation token of whoever asked to open something here.
@@ -818,6 +826,8 @@ pub struct App {
     filter: Option<filter::Panel>,
     equation: Option<equation::EquationPanel>,
     merge: Option<Box<mail_merge::Panel>>,
+    /// Files of data that the person chose in this session, or accepted for a tab.
+    merge_accepted: Vec<(Option<u64>, PathBuf)>,
     comparing: compare::Comparing,
     solving: dialog::solving::Solving,
     apart: apart::Apart,
@@ -912,6 +922,8 @@ pub struct App {
     pub suite: suite::Suite,
     /// Donate banner of this session, and the donate link (`None`: no donate entries).
     warning: bool,
+    /// Whether there is a newer version, while it is asked.
+    asking: updating::Asking,
     /// Asking whether the ribbon is wanted; `true` once it is in view.
     offer: Option<bool>,
     /// Where the bars above the document end: the banner goes there, above the ruler.
@@ -1170,7 +1182,7 @@ impl App {
             copied_look: None,
             filter: None,
             equation: None,
-            merge: None,
+            merge: None, merge_accepted: vec![],
             comparing: Default::default(),
             solving: Default::default(),
             apart: Default::default(),
@@ -1237,6 +1249,7 @@ impl App {
             suite: Default::default(),
             offer: ribbon::offer::take().then_some(false),
             warning: crate::support::banner_at_start(),
+            asking: Default::default(),
             bars_end: 0.,
             donate: crate::support::link(crate::support::DONATE_URL),
             spell,
@@ -1632,6 +1645,9 @@ impl App {
             Event::Compare(m) => self.compare_event(m),
             Event::Styles(l) => self.styles_read(l),
             Event::Printer(a) => return self.print_notice(a),
+            Event::Versions(a) => self.versions_event(*a),
+            Event::Updating(s) => self.updating_event(s),
+            Event::Sign(s) => self.updates_sign(s),
             Event::Solver(n, m) => self.solver_event(n, m),
             Event::Apart(n) => self.apart_event(n),
             Event::Books(m) => self.books_event(m),
@@ -2114,6 +2130,7 @@ impl App {
         }
         right -= 10.;
         right -= self.paint_extend(o, right, y, t);
+        right -= self.paint_updates_sign(o, right, y, t);
         let words = self.writer_count();
         let count = words.as_ref().map(|c| format!("     {c}")).unwrap_or_default();
         let word = match self.view() {

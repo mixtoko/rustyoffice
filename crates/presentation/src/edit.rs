@@ -65,6 +65,7 @@ mod curves;
 mod typefaces;
 mod usual;
 mod designs;
+mod same_slides;
 mod holders;
 pub use holders::Holder;
 mod strip;
@@ -120,6 +121,7 @@ pub use arrange::{Look, Series};
 mod pane;
 pub use pane::{Object, ObjectKind};
 mod links;
+mod said_fields;
 mod refill;
 mod text_clip;
 pub use text_clip::TextClip;
@@ -130,7 +132,6 @@ mod cells;
 pub use cells::{Border, CellChange, CellRange, TableLook, LEAST_LINE, MOST_LINE};
 pub use page::{Layer, MEASURE_AWAY};
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
-pub(crate) use footer::civil;
 pub use footer::{date_shown, today_date, FooterDate, Footer};
 pub use stroke::{ConnectorKind, Leg, FillStyle, Union, ARROWHEADS, DASHES, HATCHES, HEAD_SIZES, LINE_CAPS, LINE_JOINS};
 
@@ -322,6 +323,8 @@ pub struct Editor {
     base: u64,
     /// Goes up with the file name or the author.
     names_version: u64,
+    /// The file or the author are not those there were on opening it.
+    names_changed: bool,
     saved: u64,
     next_version: u64,
     next_sid: u32,
@@ -362,6 +365,8 @@ pub struct Editor {
     out_of_order: Arc<std::sync::OnceLock<Vec<String>>>,
     /// Some embedded font did not come with its slides, as its owner does not let it.
     fonts_left: bool,
+    /// The slides last copied here.
+    copy: Option<same_slides::Copy>,
     /// It is only for the clipboard: nothing is left out until it is pasted.
     in_between: bool,
     next_master: u32,
@@ -621,6 +626,7 @@ impl Editor {
             next: 1,
             base: 0,
             names_version: 0,
+            names_changed: false,
             saved: 0,
             next_version: n + 1,
             next_sid: next_sid + 1,
@@ -643,6 +649,7 @@ impl Editor {
             leads_nowhere: false,
             out_of_order: Default::default(),
             fonts_left: false,
+            copy: None,
             in_between: false,
             next_master: 0,
             sync_state: Default::default(),
@@ -2011,6 +2018,7 @@ impl Editor {
             next: self.next,
             base: self.base,
             names_version: self.names_version,
+            names_changed: self.names_changed,
             saved: self.saved,
             next_version: self.next_version,
             next_sid: self.next_sid,
@@ -2033,6 +2041,7 @@ impl Editor {
             leads_nowhere: self.leads_nowhere,
             out_of_order: self.out_of_order.clone(),
             fonts_left: self.fonts_left,
+            copy: None,
             in_between: self.in_between,
             next_master: self.next_master,
             sync_state: self.sync_state.clone(),
@@ -2235,6 +2244,7 @@ impl Editor {
         if !deleted.is_empty() || self.leads_nowhere {
             self.without_dead_links(&current, &mut aside);
         }
+        self.say_fields(&mut aside);
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.q);
         let b = self.q.write_linked().map_err(err);

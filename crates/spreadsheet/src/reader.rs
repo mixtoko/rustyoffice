@@ -470,7 +470,7 @@ impl ReadState<'_> {
                                     None => &value,
                                 };
                                 // Numbers have no use for it.
-                                let es = || std::str::from_utf8(value).unwrap_or("").trim();
+                                let es = || ooxml::xml::trimmed(std::str::from_utf8(value).unwrap_or(""));
                                 let txt_kind = &t[..nt];
                                 let put = |h: &mut Sheet, s: &str| -> Result<(Kind, u64), Error> {
                                     let a = h.texts.len();
@@ -841,7 +841,10 @@ impl ReadState<'_> {
                                     }
                                     v.push((a - 1, b, if hidden { 0. } else { w.clamp(0., 1790.) }));
                                     if let Some(s) = c.num::<u16>("style").filter(|s| *s > 0) {
-                                        h.col_styles.push((a - 1, b - 1, s));
+                                        match h.col_styles.last_mut() {
+                                            Some(u) if u.1 + 1 == a - 1 && u.2 == s => u.1 = b - 1,
+                                            _ => h.col_styles.push((a - 1, b - 1, s)),
+                                        }
                                     }
                                     h.outline.columns.add(a - 1, b, c.num::<u8>("outlineLevel").unwrap_or(0));
                                     if c.attr("collapsed").is_some_and(|x| x == "1" || x == "true") {
@@ -1221,7 +1224,14 @@ fn member(x: &Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pi
             Content::Other("Objeto no compatible".into())
         });
     }
-    if x.is("pic") { picture(x, p, rels, cache, theme, warnings) } else { Content::Shape(crate::shapes::Shape::read(x, theme).linked(x, rels).into()) }
+    if x.is("pic") { picture(x, p, rels, cache, theme, warnings) } else { Content::Shape(shape(x, p, rels, cache, theme).into()) }
+}
+fn shape(x: &Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme) -> crate::shapes::Shape {
+    let mut s = crate::shapes::Shape::read(x, theme).linked(x, rels);
+    let blip = s.look.as_ref().and_then(|l| l.path(&["blipFill", "blip"]));
+    let r = blip.and_then(|b| b.rel("embed").filter(|i| !i.is_empty()).or(ooxml::parts::svg_blip(b))).and_then(|i| rels.get(i));
+    s.picture = r.filter(|r| !r.external).and_then(|r| cache.files.get(p, &r.target));
+    s
 }
 /// One object of a drawing: `a` is its anchor, and `i` its place in it.
 #[allow(clippy::too_many_arguments)]
@@ -1327,7 +1337,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
             }
         }
     } else if let Some(x) = a.child("sp").or(a.child("cxnSp")).or(paired.filter(|x| x.is("sp"))) {
-        Content::Shape(crate::shapes::Shape::read(x, theme).linked(x, rels).into())
+        Content::Shape(shape(x, p, rels, cache, theme).into())
     } else if let Some(g) = a.child("grpSp").or(paired) {
         let [_, _, w, al] = crate::objects::bbox(h, &anchor);
         let (turn, flip) = ooxml::smartart::stands(g.child("grpSpPr").and_then(|p| p.child("xfrm")));

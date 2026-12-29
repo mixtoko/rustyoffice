@@ -175,7 +175,7 @@ impl Editor {
                 }
                 if any {
                     if p.what.whole() {
-                        let merged = Self::repeated(dest, what, p.transpose, &what.merged)?;
+                        let merged = Self::repeated(&l.sheets[i], dest, what, p.transpose, &what.merged)?;
                         if !merged.is_empty() {
                             s.merge_pasted(l, i, dest, merged)?;
                         }
@@ -200,10 +200,11 @@ impl Editor {
         Ok(dest)
     }
     /// Pieces of what was copied, counted from its corner, in each repetition of the target.
-    fn repeated(dest: Range, what: &Clipboard, transpose: bool, v: &[Range]) -> R<Vec<Range>> {
+    fn repeated(h: &crate::Sheet, dest: Range, what: &Clipboard, transpose: bool, v: &[Range]) -> R<Vec<Range>> {
         let (al, an) = Self::one_target(dest, what, transpose);
+        let unseen = Self::unseen(h, dest, what, al);
         let mut o = vec![];
-        for f in (dest.f0..=dest.f1).step_by(al as usize) {
+        for f in (dest.f0..=dest.f1).step_by(al as usize).filter(|f| !unseen.contains(f)) {
             for c in (dest.c0..=dest.c1).step_by(an as usize) {
                 for r in v {
                     let r = if transpose { Range { f0: r.c0, f1: r.c1, c0: r.f0, c1: r.f1 } } else { *r };
@@ -222,14 +223,14 @@ impl Editor {
         let mut texts = vec![];
         if notes {
             for (f, c, t) in &what.notes {
-                texts.extend(Self::repeated(dest, what, transpose, &[Range::single(*f, *c)])?.into_iter().map(|r| (r, t.clone())));
+                texts.extend(Self::repeated(&l.sheets[i], dest, what, transpose, &[Range::single(*f, *c)])?.into_iter().map(|r| (r, t.clone())));
             }
         }
         let mut items = vec![];
         if rules {
             for (r, corner, v) in &what.rules {
                 let rel = Range { f0: r.f0 - o.f0, f1: r.f1 - o.f0, c0: r.c0 - o.c0, c1: r.c1 - o.c0 };
-                for to in Self::repeated(dest, what, transpose, &[rel])? {
+                for to in Self::repeated(&l.sheets[i], dest, what, transpose, &[rel])? {
                     let mut v = v.clone();
                     // As its formulas are seen from the first cell of the new range.
                     let at = |t: &str| functions::shift(t, to.f0 as i64 - corner.0 as i64, to.c0 as i64 - corner.1 as i64);
@@ -301,7 +302,8 @@ impl Editor {
         let de: HashMap<(u32, u32), &(u32, u32, u16, Content, Value)> = cells.iter().map(|c| ((c.0, c.1), c)).collect();
         let target = &l.sheets[i];
         let mut v = Vec::new();
-        for f in dest.f0..=dest.f1 {
+        let unseen = Self::unseen(target, dest, what, al);
+        for f in (dest.f0..=dest.f1).filter(|f| !unseen.contains(f)) {
             for c in dest.c0..=dest.c1 {
                 let k = ((f - dest.f0) % al, (c - dest.c0) % an);
                 // The source cell that lands here.

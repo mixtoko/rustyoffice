@@ -226,11 +226,11 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
     for (i, s) in d.sections.iter().enumerate() {
         let sect = e.sect(s, i == 0, &mut rels);
         if i + 1 < n {
-            // The section ends in its last paragraph; if it ends in a table, in an empty one.
+            // The section ends in its last paragraph; if it ends in a table or in an empty line, in an empty one.
             open = super::named_sections::left_open(&open, &s.blocks);
             match s.blocks.split_last() {
                 // A named section cannot hold it.
-                Some((Block::P(p), rest)) if open.is_empty() => {
+                Some((Block::P(p), rest)) if open.is_empty() && !p.only_ends(rest.last()) => {
                     e.then = true;
                     e.blocks(rest, &mut body, &mut rels);
                     e.paragraph(p, &mut body, &mut rels, Some(&sect));
@@ -1064,7 +1064,7 @@ impl DocxWriter<'_> {
                 Ins::Field { field: f @ (Field::IndexEntry { .. } | Field::TocEntry { .. }), pc, .. } => {
                     let r = rpr(pc, None);
                     let instr = match f {
-                        Field::IndexEntry { main, sub, strong } => ooxml::word_fields::xe_instruction(main, sub) + if *strong { " \\b" } else { "" },
+                        Field::IndexEntry { levels, strong } => ooxml::word_fields::xe_of(&levels.iter().map(String::as_str).collect::<Vec<_>>()) + if *strong { " \\b" } else { "" },
                         Field::TocEntry { text, level, index } => ooxml::word_fields::tc_instruction(text, *level, index.as_deref()),
                         _ => String::new(),
                     };
@@ -1294,7 +1294,7 @@ impl DocxWriter<'_> {
                 }
                 Ins::Formula(e) => {
                     let (begin, end) = self.around();
-                    o.extend([begin, super::formulas::aligned(super::formulas::to_omml(e), &p.pp), end]);
+                    o.extend([begin, super::formulas::aligned(super::formulas::to_omml(e, &p.ins), &p.pp), end]);
                 }
                 Ins::CommentStart(i) => {
                     self.anywhere |= self.inside == Inside::Apart;
@@ -1704,7 +1704,8 @@ impl DocxWriter<'_> {
                     }
                     o.push_str("</w:tcBorders>");
                 }
-                if let Some(f) = &base.background {
+                // Word does not paint the one of the whole table.
+                if let Some(f) = base.background.as_ref().or(t.background.as_ref()) {
                     let _ = write!(o, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{f}\"/>");
                 }
                 if let Some(r) = base.fill {

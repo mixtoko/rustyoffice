@@ -84,7 +84,7 @@ impl LayersDialog {
             return Err("No caben más capas".into());
         }
         let name = valid(d.text(NEW), self.layers.iter())?;
-        self.layers.push(Layer { name, visible: true, printable: true, locked: false });
+        self.layers.push(Layer { name, visible: true, printable: true, locked: false, says: Default::default() });
         self.before.push(None);
         d.set(NEW, "");
         if self.layers.len() == 1 {

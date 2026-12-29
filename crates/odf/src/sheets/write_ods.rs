@@ -820,6 +820,12 @@ impl Xlsx {
                 _ if n.starts_with("_xlnm.") || n.starts_with("_xlfn.") => continue,
                 _ => {}
             }
+            if let Some(kept) = d.plain_attr("ro:database") {
+                let seen = !matches!(d.attr("hidden"), Some("1" | "true"));
+                let base = formulas::sheet_and_range(f).and_then(|(h, r)| super::tables_kept::plain_range_back(kept, seen.then_some(n), &range_address(&h, &r), r.3 - r.1 + 1));
+                self.bases.push_str(&base.unwrap_or_default());
+                continue;
+            }
             let base = format!("${}.$A$1", sheet_address(&self.sheets[local.unwrap_or(0)]));
             let hidden = matches!(d.attr("hidden"), Some("1" | "true"));
             let mut more = d.attr("comment").map(|c| format!(" ro:comment=\"{}\"", escaped(c))).unwrap_or_default();
@@ -2960,6 +2966,42 @@ impl Xlsx {
         };
         format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>{}", l.odf())
     }
+    /// Which of the pictures of the ODS that one is, the same one if it already was. `clear`: its transparent colour.
+    fn image_at(&mut self, q: &mut Package, img: &ooxml::Relationship, clear: Option<[u8; 3]>) -> Option<usize> {
+        let (images, known_pictures, clearing) = (&mut self.images, &mut self.known_pictures, &mut self.clearing);
+        let key = if img.external { format!("\0outside {}", img.target) } else { img.target.to_ascii_lowercase() } + &clear.map_or(String::new(), |c| format!("\0{c:02x?}"));
+        *self.written.entry(key).or_insert_with(|| {
+            let (mut b, mut ext) = if img.external {
+                (crate::outside::of_ooxml(&img.target)?.1, "png".into())
+            } else {
+                (q.part(&img.target).ok()?, img.target.rsplit('.').next().unwrap_or("png").to_ascii_lowercase())
+            };
+            // There the transparent colour of a picture can only be gone already.
+            if let Some(p) = clear.and_then(|c| clearing.of(&b, c)) {
+                (b, ext) = (p, "png".into());
+            }
+            // A sheet that was copied brings another part with the same picture.
+            let name = known_pictures.entry(ooxml::stand_in::content(&b)).or_insert_with(|| format!("Pictures/imagen{}.{ext}", images.len() + 1));
+            if let Some(i) = images.iter().position(|x| x.0 == *name) {
+                return Some(i);
+            }
+            images.push((name.clone(), b));
+            Some(images.len() - 1)
+        })
+    }
+    /// The picture that fills a shape, and its size.
+    fn filling(&mut self, q: &mut Package, shape: &Node, rels: &ooxml::Relationships) -> Option<(String, Option<(i64, i64)>)> {
+        let blip = shape.path(&["spPr", "blipFill", "blip"])?;
+        let svg = ooxml::parts::svg_blip(blip).and_then(|i| rels.get(i)).filter(|r| !r.external && *self.vectors.entry(r.target.to_ascii_lowercase()).or_insert_with(|| q.part(&r.target).is_ok_and(|b| render::svg::readable(&b))));
+        crate::outside::both(blip.rel("embed"), blip.rel("link"));
+        let at = svg.or(ooxml::outside::named(blip).and_then(|i| rels.get(i))).and_then(|img| self.image_at(q, img, ooxml::picture::Look::of(blip).clear));
+        let Some((name, bytes)) = at.and_then(|i| self.images.get(i)) else {
+            self.warning("Falta alguna imagen dentro del archivo.");
+            return None;
+        };
+        Some((name.clone(), super::natural_emu(bytes)))
+    }
+
     /// What goes in the frame of an object: what it has inside, and its picture.
     fn object(&mut self, q: &mut Package, c: &ooxml::form_controls::Control) -> Option<String> {
         let mut x = String::new();
@@ -3154,26 +3196,7 @@ impl Xlsx {
                         self.warning(super::effects::SAID);
                     }
                     let look = blip.map(ooxml::picture::Look::of).unwrap_or_default();
-                    let (images, known_pictures, clearing) = (&mut self.images, &mut self.known_pictures, &mut self.clearing);
-                    let key = if img.external { format!("\0outside {}", img.target) } else { img.target.to_ascii_lowercase() } + &look.clear.map_or(String::new(), |c| format!("\0{c:02x?}"));
-                    let at = *self.written.entry(key).or_insert_with(|| {
-                        let (mut b, mut ext) = if img.external {
-                            (crate::outside::of_ooxml(&img.target)?.1, "png".into())
-                        } else {
-                            (q.part(&img.target).ok()?, img.target.rsplit('.').next().unwrap_or("png").to_ascii_lowercase())
-                        };
-                        // There the transparent colour of a picture can only be gone already.
-                        if let Some(p) = look.clear.and_then(|c| clearing.of(&b, c)) {
-                            (b, ext) = (p, "png".into());
-                        }
-                        // A sheet that was copied brings another part with the same picture.
-                        let name = known_pictures.entry(ooxml::stand_in::content(&b)).or_insert_with(|| format!("Pictures/imagen{}.{ext}", images.len() + 1));
-                        if let Some(i) = images.iter().position(|x| x.0 == *name) {
-                            return Some(i);
-                        }
-                        images.push((name.clone(), b));
-                        Some(images.len() - 1)
-                    });
+                    let at = self.image_at(q, img, look.clear);
                     let Some((name, bytes)) = at.and_then(|i| self.images.get(i)) else {
                         self.warning("Falta alguna imagen dentro del archivo.");
                         continue;
@@ -3214,7 +3237,8 @@ impl Xlsx {
                     self.shapes += 1;
                     let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                     let name = shape.find("cNvPr").and_then(|w| w.attr("name")).unwrap_or("");
-                    let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.placed + self.charts.len() + self.shapes, glued, rels }, &mut self.gradients);
+                    let filling = self.filling(q, shape, rels);
+                    let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.placed + self.charts.len() + self.shapes, glued, rels, filling }, &mut self.gradients);
                     self.auto.push_str(&styles);
                     if crate::slides::look::loses(shape) {
                         self.warning(super::effects::SAID);

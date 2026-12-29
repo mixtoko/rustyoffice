@@ -372,7 +372,10 @@ pub struct Axis {
     pub linked: bool,
     pub grid: bool,
     pub minor_grid: bool,
+    /// Over white, if it is see-through.
     pub grid_color: Option<Color>,
+    /// The colour and opacity behind that one.
+    pub grid_veil: Option<(Color, f32)>,
     /// Removed: neither line nor texts.
     pub hidden: bool,
     pub ticks: Ticks,
@@ -706,6 +709,7 @@ fn axis(a: Option<&Node>, theme: &Theme) -> Axis {
         grid: a.child("majorGridlines").is_some(),
         minor_grid: a.child("minorGridlines").is_some(),
         grid_color: a.path(&["majorGridlines", "spPr", "ln", "solidFill"]).and_then(|f| theme.color_dml(f)),
+        grid_veil: a.path(&["majorGridlines", "spPr", "ln", "solidFill"]).and_then(|f| theme.color_alpha(f, None)).filter(|c| c.1 < 1.).map(|(c, a)| (c, a as f32)),
         hidden: on(a, "delete"),
         ticks: match val(a, "tickLblPos") {
             Some("low") => Ticks::Low,

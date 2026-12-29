@@ -53,7 +53,7 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<(u32, &'e E)>, own: &mut Vec<(u32, u32)>,
     let mut id = |e: Option<&E>| {
         own.extend(e.and_then(|e| e.attr("id")?.parse().ok()).map(|i: u32| (i, number)));
         let mut a = vec![("id".to_string(), number.to_string())];
-        a.extend(e.into_iter().flat_map(|e| &e.a).filter(|x| matches!(x.0.as_str(), "name" | "descr")).cloned());
+        a.extend(e.into_iter().flat_map(|e| &e.a).filter(|x| matches!(x.0.as_str(), "name" | "descr" | "ro:control")).cloned());
         H::E(E { n: "p:cNvPr".into(), a, h: vec![] })
     };
     match e.n.as_str() {
@@ -257,6 +257,12 @@ impl L<'_, '_> {
             }
         }
         super::super::odt_read::remap(&mut shape, &|i| own.get(&i).copied().unwrap_or(usize::MAX));
+        // Another picture in the place of a control is only that.
+        let media = &self.doc.media;
+        super::super::odt_read::each(&mut shape, &mut |f| {
+            let ours = matches!(f.kind, crate::slides::model::Kind::Image { middle, .. } if media.get(middle).is_some_and(|m| super::super::controls::is_picture(&m.1)));
+            f.extras.retain(|x| ours || x.0 != crate::slides::extras::CONTROL);
+        });
         shape.name = name.to_string();
         shape.description = Some(description).filter(|d| !d.is_empty());
         // Its numbers go after those of the shapes before.

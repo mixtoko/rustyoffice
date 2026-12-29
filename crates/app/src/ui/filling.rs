@@ -6,14 +6,20 @@ use ::spreadsheet::{Range, MAX_ROWS};
 
 impl App {
     /// Double click on the fill handle: as far as the block of data around goes, also past a gap
-    /// in the column beside. What is written further down is not covered.
+    /// in the column beside. What follows right below is written again; after empty cells, what is
+    /// written, as a total, is not covered.
     pub(super) fn fill_down(&mut self, r: Range) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
         let full = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind != ::spreadsheet::Kind::Blank || x.formula);
         let sides: Vec<u32> = [r.c0.checked_sub(1), Some(r.c1 + 1)].into_iter().flatten().filter(|c| full(r.f1, *c) || full(r.f1 + 1, *c)).collect();
         let Some(last) = sides.iter().map(|c| region(&h, if full(r.f1, *c) { r.f1 } else { r.f1 + 1 }, *c).f1).max() else { return };
-        let mut f = r.f1;
-        while f < last && f + 1 < MAX_ROWS && (sides.iter().any(|c| full(f + 1, *c)) || !(r.c0..=r.c1).any(|c| full(f + 1, c))) {
+        let (mut f, mut empty) = (r.f1, false);
+        while f < last && f + 1 < MAX_ROWS {
+            let written = (r.c0..=r.c1).any(|c| full(f + 1, c));
+            if written && (empty || !sides.iter().any(|c| full(f + 1, *c))) {
+                break;
+            }
+            empty |= !written;
             f += 1;
         }
         self.fill_in(r, Range { f1: f, ..r });

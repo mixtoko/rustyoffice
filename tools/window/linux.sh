@@ -76,6 +76,8 @@ check() {
     else
         echo "  FAILED: $what"
         failures+=("$what")
+        # What there is instead, also what was never shown.
+        timeout 10 xdotool search --name . getwindowname %@ 2>/dev/null | sort | uniq -c | head -20 || true
     fi
 }
 # The windows on screen whose title is like that.
@@ -140,6 +142,7 @@ make_file() {
     timeout 60 "$exe" --convert "$run/made.${3:-txt}" "$docs/$1" >&3 2>&3 </dev/null
 }
 
+desktops() { timeout 5 xdotool get_num_desktops >/dev/null 2>&1; }
 # Xvfb takes a free display and writes its number when it is ready.
 start_display() {
     rm -f "$run/display"
@@ -150,7 +153,9 @@ start_display() {
     export DISPLAY
     timeout -k 5 1700 openbox --sm-disable >&3 2>&3 3>&- &
     wm=$!
-    sleep 1
+    # It says how many desktops there are once it is ready to take windows.
+    until_so 20 desktops || { echo "openbox did not start" >&2; cat "$log" >&2; exit 1; }
+    sleep .5
 }
 start_display
 make_file first.docx 'Alpha document.'

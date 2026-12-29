@@ -480,7 +480,7 @@ pub enum Field {
     /// `CITATION`, `text:bibliography-mark`.
     Citation(ooxml::bibliography::Citation),
     /// An alphabetical index entry: `XE "main:sub"`, `text:alphabetical-index-mark`. `strong`: its main place.
-    IndexEntry { main: String, sub: String, strong: bool },
+    IndexEntry { levels: Vec<String>, strong: bool },
     /// An entry for the table of contents, or for the index with this name, that is not in the text:
     /// `TC "text" \l 1`, `text:toc-mark`, `text:user-index-mark`.
     TocEntry { text: String, level: u8, index: Option<String> },
@@ -950,6 +950,13 @@ impl Paragraph {
 }
 
 impl Paragraph {
+    /// Whether it would only be there to end a section of Word, after `before`: LibreOffice leaves it out, and it
+    /// is not drawn. In ODT it is an empty line. After a page break it is what makes the empty page.
+    pub fn only_ends(&self, before: Option<&Block>) -> bool {
+        let p = &self.pp;
+        let plain = p.borders.is_none() && p.frame.is_none() && p.page_break_before != Some(true) && self.list.is_none() && self.counted.is_none() && self.mark.is_none() && self.before.is_none();
+        self.ins.is_empty() && plain && matches!(before, Some(Block::P(q)) if q.pp.frame.is_none() && !q.ins.iter().any(|i| matches!(i, Ins::Break(Break::Page | Break::Column, _))))
+    }
     /// The paragraph split at its page and column breaks, which in ODF go between paragraphs:
     /// break before, content and break after. Empty pieces are removed.
     pub fn chunks(&self) -> Vec<(Option<Break>, &[Ins], Option<Break>)> {

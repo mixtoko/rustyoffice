@@ -417,7 +417,9 @@ impl Content for Signatures {
             v.push(vec![Control::Label(REMOVED.into())]);
         }
         let now = ::signatures::date::now();
-        for s in r.signatures.iter().take(MAX_SHOWN) {
+        // The worst ones first, so that the valid ones do not hide them.
+        let sorted: Vec<&Signature> = [Status::Invalid, Status::Changed, Status::Unsupported, Status::Valid].iter().flat_map(|k| r.signatures.iter().filter(move |s| s.status == *k)).collect();
+        for s in sorted.iter().copied().take(MAX_SHOWN) {
             let name = if s.signer.trim().is_empty() { crate::lang::tr("alguien sin nombre").to_string() } else { short(&s.signer) };
             v.push(vec![Control::Label(name)]);
             v.push(vec![Control::Muted(crate::lang::tr(status(s)).to_string())]);
@@ -456,6 +458,11 @@ impl Content for Signatures {
                 1 => crate::lang::tr("Y 1 firma más").to_string(),
                 n => trf!("Y {} firmas más", n),
             })]);
+            match sorted[MAX_SHOWN..].iter().filter(|s| s.status != Status::Valid).count() {
+                0 => {}
+                1 => v.push(vec![Control::Label("De las que no se muestran, 1 no es válida o no se sabe comprobar".into())]),
+                n => v.push(vec![Control::Label(trf!("De las que no se muestran, {} no son válidas o no se saben comprobar", n))]),
+            }
         }
         if r.skipped > 0 {
             v.push(vec![Control::Muted(if r.skipped == 1 { crate::lang::tr("Y 1 firma más que no se comprueba").to_string() } else { trf!("Y {} firmas más que no se comprueban", r.skipped) })]);
@@ -759,7 +766,11 @@ impl App {
             std::thread::spawn(move || {
                 let found = std::panic::catch_unwind(|| {
                     let (b, key) = (std::fs::read(&path).ok()?, key.as_ref().map(|k| k.password.as_str()));
-                    let unseen = signatures::pades::unseen(&b, key, signatures::date::now()).ok()?;
+                    let mut unseen = signatures::pades::unseen(&b, key, signatures::date::now()).ok()?;
+                    let not_read = pdf_import::signed::Unseen::NotRead;
+                    if !unseen.contains(&not_read) && crate::pdf_open::incomplete(&path, b.clone(), key)? {
+                        unseen.insert(0, not_read);
+                    }
                     Some((unseen, pdf_import::signed::empty(&b, key).ok()?))
                 });
                 let found = found.unwrap_or_default();
@@ -783,6 +794,7 @@ impl App {
         let mut lines: Vec<&'static str> = found
             .iter()
             .map(|u| match u {
+                Unseen::NotRead => "Páginas u otras partes que no se han leído aquí",
                 Unseen::Annotations => "Anotaciones que otros programas dibujan sobre las páginas",
                 Unseen::Layers => "Capas que otros programas pueden mostrar u ocultar",
                 Unseen::Xfa => "Un formulario XFA, que algunos programas muestran en lugar de las páginas",
@@ -1421,18 +1433,7 @@ mod tests {
         assert_eq!(verify_pdf(&p).worst(), Some(Status::Valid));
     }
 
-    #[test]
-    fn what_other_readers_show_is_told_before_signing_a_pdf() {
-        let d = testdir::TempDir::new("pdf-anotado");
-        let p = d.path().join("anotado.pdf");
-        let objs = [
-            "<</Type/Catalog/Pages 2 0 R>>",
-            "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>",
-            "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Annots[5 0 R]>>",
-            "<</Length 10>>\nstream\n0 0 m 9 9 l\nendstream",
-            "<</Type/Annot/Subtype/Stamp/Rect[300 600 500 650]/AP<</N 6 0 R>>>>",
-            "<</Type/XObject/Subtype/Form/BBox[0 0 200 50]/Length 0>>\nstream\n\nendstream",
-        ];
+    fn pdf_of(objs: &[&str]) -> Vec<u8> {
         let mut b = b"%PDF-1.7\n".to_vec();
         let mut offs = vec![];
         for (i, o) in objs.iter().enumerate() {
@@ -1445,7 +1446,70 @@ mod tests {
             b.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
         }
         b.extend_from_slice(format!("trailer\n<</Size {}/Root 1 0 R>>\nstartxref\n{x}\n%%EOF\n", objs.len() + 1).as_bytes());
-        std::fs::write(&p, b).unwrap();
+        b
+    }
+    /// A page put behind more entries than are read is not shown here, and others do show it.
+    #[test]
+    fn pages_that_are_not_read_are_told_before_signing() {
+        let d = testdir::TempDir::new("pdf-escondida");
+        let p = d.path().join("contrato.pdf");
+        let page = "<</Type/Page/Parent 2 0 R/Contents 4 0 R>>";
+        let pages = format!("<</Type/Pages/Kids[3 0 R {} 5 0 R]/Count 2/MediaBox[0 0 612 792]>>", "null ".repeat(20_000));
+        std::fs::write(&p, pdf_of(&["<</Type/Catalog/Pages 2 0 R>>", &pages, page, "<</Length 10>>\nstream\n0 0 m 9 9 l\nendstream", page])).unwrap();
+        let mut b = Bench::new();
+        open(&mut b, &p);
+        // Reading it already says so, and signing it says it again.
+        assert!(b.app.tabs[0].warnings.iter().any(|w| w.contains("se ha dejado fuera una parte")), "{:?}", b.app.tabs[0].warnings);
+        assert!(b.app.make(Action::Signing(Op::Sign)).is_none());
+        b.wait_for(|e| matches!(e, Event::Signatures(_, Message::Inspected(Some((f, _)))) if f == &[pdf_import::signed::Unseen::NotRead]));
+        assert!(b.app.dialog.is_some(), "{:?}", b.app.tabs[0].note);
+    }
+
+    /// The same of a page that is read, but not all that it draws; although another PDF has been read since, or it
+    /// is not kept.
+    #[test]
+    fn a_page_drawn_in_part_is_told_before_signing() {
+        use pdf_import::signed::Unseen;
+        let d = testdir::TempDir::new("pdf-incompleto");
+        let made = |name: &str, content: &str| {
+            let p = d.path().join(name);
+            let c = format!("<</Length {}>>\nstream\n{content}\nendstream", content.len());
+            std::fs::write(&p, pdf_of(&["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>", "<</Type/Page/Parent 2 0 R/Contents 4 0 R>>", &c])).unwrap();
+            p
+        };
+        let good = made("bueno.pdf", "0 0 m 9 9 l S");
+        // More than the importer takes, and more than the drawing does.
+        let long = made("largo.pdf", &"9 9 m 9 99 l S 5 5 2 2 re f\n".repeat(30_001));
+        let shapes = made("formas.pdf", &"9 9 m 9 99 l S 5 5 2 2 re f\n".repeat(11_000));
+        for (p, forget) in [(&long, false), (&shapes, false), (&shapes, true)] {
+            let mut b = Bench::new();
+            open(&mut b, p);
+            open(&mut b, &good);
+            if forget {
+                crate::pdf_open::forget(p);
+            }
+            assert!(b.app.make(Action::Signing(Op::Sign)).is_none());
+            b.wait_for(|e| matches!(e, Event::Signatures(_, Message::Inspected(Some((f, _)))) if f.is_empty()));
+            b.app.choose(0);
+            assert!(b.app.make(Action::Signing(Op::Sign)).is_none());
+            b.wait_for(|e| matches!(e, Event::Signatures(_, Message::Inspected(Some((f, _)))) if f == &[Unseen::NotRead]));
+            assert!(b.app.dialog.is_some(), "{:?}", b.app.tabs[0].note);
+        }
+    }
+
+    #[test]
+    fn what_other_readers_show_is_told_before_signing_a_pdf() {
+        let d = testdir::TempDir::new("pdf-anotado");
+        let p = d.path().join("anotado.pdf");
+        let objs = [
+            "<</Type/Catalog/Pages 2 0 R>>",
+            "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>",
+            "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Annots[5 0 R]>>",
+            "<</Length 10>>\nstream\n0 0 m 9 9 l\nendstream",
+            "<</Type/Annot/Subtype/Stamp/Rect[300 600 500 650]/AP<</N 6 0 R>>>>",
+            "<</Type/XObject/Subtype/Form/BBox[0 0 200 50]/Length 0>>\nstream\n\nendstream",
+        ];
+        std::fs::write(&p, pdf_of(&objs)).unwrap();
         let mut bench = Bench::new();
         open(&mut bench, &p);
         assert!(bench.app.make(Action::Signing(Op::Sign)).is_none());
@@ -1529,6 +1593,39 @@ mod tests {
         b.app.make(Action::ExportPdf);
         let Some(WindowCommand::SaveAs { purpose, .. }) = b.app.key(Key::Enter, Mods::default(), None) else { panic!() };
         assert_eq!(purpose, super::super::SavePurpose::Plain);
+    }
+
+    #[test]
+    fn the_signatures_that_are_not_valid_come_first() {
+        let one = ::signatures::verify(SIGNED, None, ::signatures::date::now()).signatures.remove(0);
+        let d = testdir::TempDir::new("firmas-orden");
+        let p = d.path().join("carta.odt");
+        std::fs::write(&p, SIGNED).unwrap();
+        let mut b = Bench::new();
+        open(&mut b, &p);
+        let mut rows = |bad: usize, good: usize| -> Vec<String> {
+            let mut report = Report::default();
+            for i in 0..good + bad {
+                let status = if i < good { Status::Valid } else if i == good { Status::Unsupported } else { Status::Invalid };
+                report.signatures.push(Signature { signer: format!("s{i}"), status, ..one.clone() });
+            }
+            let c = Signatures { id: 0, title: String::new(), report: Some(report), pdf: false };
+            b.app.open_dialog(Box::new(Signatures { id: 0, title: String::new(), report: None, pdf: false }), vec![], 0);
+            let d = b.app.dialog.take().unwrap();
+            c.rows(&d).into_iter().flatten().filter_map(|c| match c {
+                Control::Label(s) | Control::Muted(s) => Some(s.to_string()),
+                _ => None,
+            }).collect()
+        };
+        let names = |v: &[String]| v.iter().filter(|s| s.starts_with('s') && s[1..].parse::<usize>().is_ok()).cloned().collect::<Vec<_>>();
+        // Two that are not, after the twenty that used to fill the window.
+        let v = rows(2, 20);
+        assert_eq!(names(&v)[..3], ["s21", "s20", "s0"]);
+        assert!(v.contains(&"Y 2 firmas más".to_string()) && !v.iter().any(|s| s.starts_with("De las que no")), "{v:?}");
+        let v = rows(21, 5);
+        assert!(v.contains(&"Y 6 firmas más".to_string()) && v.contains(&"De las que no se muestran, 1 no es válida o no se sabe comprobar".to_string()));
+        assert!(rows(23, 0).contains(&"De las que no se muestran, 3 no son válidas o no se saben comprobar".to_string()));
+        assert_eq!(names(&rows(0, 3)), ["s0", "s1", "s2"]);
     }
 
     #[test]

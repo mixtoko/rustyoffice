@@ -47,9 +47,12 @@ pub enum Target {
     /// Messages to the server for agents, with a folder of documents (`mcp.rs`).
     #[cfg(feature = "typing")]
     Mcp,
+    /// What GitHub answers about the versions there are (`updates.rs`).
+    #[cfg(feature = "typing")]
+    Updates,
 }
 
-pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Embedded, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing, #[cfg(feature = "typing")] Target::Convert, #[cfg(feature = "typing")] Target::Mcp];
+pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Embedded, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing, #[cfg(feature = "typing")] Target::Convert, #[cfg(feature = "typing")] Target::Mcp, #[cfg(feature = "typing")] Target::Updates];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -75,6 +78,8 @@ impl Target {
             Target::Convert => "convert",
             #[cfg(feature = "typing")]
             Target::Mcp => "mcp",
+            #[cfg(feature = "typing")]
+            Target::Updates => "updates",
         }
     }
     pub fn from_name(n: &str) -> Option<Target> {
@@ -117,6 +122,8 @@ impl Target {
             Target::Convert => crate::convert::seeds(),
             #[cfg(feature = "typing")]
             Target::Mcp => crate::mcp::seeds(),
+            #[cfg(feature = "typing")]
+            Target::Updates => crate::updates::seeds(),
         }
     }
     /// Values the format gives meaning to, for the XML mutator.
@@ -126,6 +133,8 @@ impl Target {
             Target::Typing => &[],
             #[cfg(feature = "typing")]
             Target::Mcp => crate::mcp::WORDS,
+            #[cfg(feature = "typing")]
+            Target::Updates => crate::updates::WORDS,
             #[cfg(feature = "typing")]
             Target::Convert => &[
                 "0", "-1", "1", "4294967295", "1e308", "NaN", "", "rId1", "p:fade", "p:push", "p14:dur", "advTm", "advClick", "fast", "slow", "l", "r", "u", "d", "in", "out", "horz", "vert", "indefinite", "PT0S", "PT99999999S", "-5pt", "0cm", "1e308cm", "A1", "A1:XFD1048576",
@@ -478,7 +487,7 @@ impl Target {
                 b.splice(at..cut, t.iter().copied());
             }
             #[cfg(feature = "typing")]
-            Target::Mcp if k < 8 => {
+            Target::Mcp | Target::Updates if k < 8 => {
                 let at = r.below(b.len() + 1);
                 let cut = (at + r.below(12)).min(b.len());
                 let t = r.pick(self.dict()).as_bytes();
@@ -560,10 +569,12 @@ fn but_missing(office: &[u8], v: &mut Vec<String>) {
     if v.is_empty() {
         return;
     }
-    let rels: Vec<String> = testdir::package::parts(office).unwrap_or_default().into_iter().filter(|p| p.0.ends_with(".rels")).map(|p| String::from_utf8_lossy(&p.1).into_owned()).collect();
+    let rels = testdir::package::parts(office).unwrap_or_default().into_iter().filter(|p| p.0.ends_with(".rels"));
+    // As the check says them: `Pictures/`, that names nothing, is `Pictures` there.
+    let missing: std::collections::HashSet<String> = rels.filter_map(|p| ooxml::xml::Node::read(&p.1).ok()).flat_map(|n| n.children).filter_map(|r| Some(ooxml::resolve("", r.attr("Target")?.strip_suffix(ooxml::outside::MISSING)?))).collect();
     v.retain(|p| {
         let name = p.split_once(": ").and_then(|p| p.1.strip_suffix(" is not there"));
-        name.is_none_or(|n| !rels.iter().any(|r| r.contains(&format!("\"{}{}\"", ooxml::tree::escape(n), ooxml::outside::MISSING))))
+        name.is_none_or(|n| !missing.contains(n))
     });
 }
 fn sound(b: &[u8]) -> bool {
@@ -601,9 +612,14 @@ fn embedded(b: &[u8]) -> bool {
             if e.set_embedded((s, s), *id, b"PK-new".to_vec(), &new, png.clone(), Some((90., 40.))).is_ok() {
                 assert_eq!(e.embedded_data(*id).as_deref(), Some(&b"PK-new"[..]));
             }
-            let saved = e.bytes().expect("an edited document is saved");
-            whole("a DOCX with another object", Some(b), &saved);
-            document::edit::Editor::new(saved).expect("an edited document is read again");
+            match e.bytes() {
+                Ok(saved) => {
+                    whole("a DOCX with another object", Some(b), &saved);
+                    document::edit::Editor::new(saved).expect("an edited document is read again");
+                }
+                // The object that is changed may be broken inside: the rest is not written over.
+                Err(x) => assert!(!sound(b), "an edited document is saved: {x:?}"),
+            }
         }
     }
     if let Ok(mut e) = presentation::edit::Editor::new(b.to_vec()) {
@@ -829,6 +845,8 @@ impl Runner {
             Target::Convert => crate::convert::run(b, &self.home.get_or_insert_with(Home::new).0),
             #[cfg(feature = "typing")]
             Target::Mcp => crate::mcp::run(b, &self.home.get_or_insert_with(Home::new).0),
+            #[cfg(feature = "typing")]
+            Target::Updates => rustyoffice::updates::read_answer(b) | rustyoffice::updates::read_package(b),
         }
     }
 

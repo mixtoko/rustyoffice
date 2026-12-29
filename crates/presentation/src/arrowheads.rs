@@ -32,7 +32,7 @@ pub(crate) fn draw(lns: &[&Node], tips: Option<&str>, c: &mut [Contour], t: &Str
         let Some((p, false)) = (if v { c.first() } else { c.last() }) else { continue };
         let along = |i: usize| p.get(if v { i } else { p.len().checked_sub(i + 1)? }).copied();
         let Some(a) = along(0) else { continue };
-        let times = |k: &str| match e.attr(k) { Some("sm") => 2., Some("lg") => 5., _ => 3. } * t.thickness.max(1.2);
+        let times = |k: &str| match e.attr(k) { Some("sm") => 2., Some("lg") => 5., _ => 3. } * t.thickness.max(ooxml::shapes::LEAST_HEADED);
         let (width, len, centered) = tips.and_then(|v2| exact(v2, lns, e, v)).unwrap_or_else(|| (times("w"), times("len"), false));
         let width = width / 2.;
         // Towards where the line comes into it: the end of a curve may look elsewhere.
