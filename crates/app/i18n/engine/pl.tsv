@@ -1519,3 +1519,4 @@ Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña.
 Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como un marco entero.	Przekreślenia i niepełne ramki w równaniach są zapisywane w ODT jako cała ramka.
 Las listas de validación con comas en sus valores se parten por ellas en Excel	Listy sprawdzania poprawności z przecinkami w wartościach są w Excelu dzielone w miejscach przecinków
 Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	Komunikaty sprawdzania poprawności są obcinane: Excel dopuszcza najwyżej 255 znaków, a w tytułach 32
+Algún filtro no se traduce: las filas que oculta siguen ocultas	Któryś filtr nie jest konwertowany: wiersze, które ukrywa, pozostają ukryte

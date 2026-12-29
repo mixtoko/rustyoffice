@@ -3,7 +3,7 @@ use ooxml::light_sort::LightSort as _;
 use super::formula::error;
 use super::objects::{drawing, Media};
 use super::{Cell, Str, Formula, Sheet, Workbook, Value, Xf};
-use crate::write::{col, xml_escape, num, Zip};
+use crate::write::{col, xml_escape, xml_escape_text, num, Zip};
 use crate::{Converted, ConvResult};
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -331,7 +331,7 @@ fn t(o: &mut String, s: &str) {
     } else {
         o.push_str("<t>");
     }
-    xml_escape(o, s);
+    xml_escape_text(o, s);
     o.push_str("</t>");
 }
 
@@ -431,7 +431,7 @@ fn value(o: &mut String, l: &Workbook, v: &Value, s: &str, f: Option<&Formula>) 
         }
         Value::Text(x) if f.is_some() => {
             o.push_str("<v>");
-            xml_escape(o, x);
+            xml_escape_text(o, x);
             o.push_str("</v>");
         }
         Value::Text(x) => {
@@ -456,8 +456,12 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String,
     let mut o = String::with_capacity(1024 + h.cells.len() * 34);
     o.push_str(HEADER);
     let _ = write!(o, "<worksheet {NS}>");
-    if h.page.fit {
-        o.push_str("<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr>");
+    if h.page.fit || h.tab.is_some() {
+        o.push_str("<sheetPr>");
+        if let Some(c) = h.tab {
+            let _ = write!(o, "<tabColor rgb=\"FF{c:06X}\"/>");
+        }
+        o.push_str(if h.page.fit { "<pageSetUpPr fitToPage=\"1\"/></sheetPr>" } else { "</sheetPr>" });
     }
     if let (Some(a), Some(b)) = (h.cells.first(), h.cells.last()) {
         let maxc = h.cells.iter().map(|c| c.c).max().unwrap_or(0);
@@ -586,7 +590,11 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String,
     if let Some(r) = h.filter {
         o.push_str("<autoFilter ref=\"");
         range(&mut o, r);
-        o.push_str("\"/>");
+        if h.criteria.is_empty() {
+            o.push_str("\"/>");
+        } else {
+            let _ = write!(o, "\">{}</autoFilter>", h.criteria);
+        }
     }
     if !h.merged.is_empty() {
         let _ = write!(o, "<mergeCells count=\"{}\">", h.merged.len());
@@ -645,18 +653,27 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String,
         let m = |i: usize, d: f64| p.margins[i].unwrap_or(d);
         let _ = write!(o, "<pageMargins left=\"{}\" right=\"{}\" top=\"{}\" bottom=\"{}\" header=\"{above}\" footer=\"{below}\"/>", m(0, 0.75), m(1, 0.75), m(2, 1.), m(3, 1.));
     }
-    if p.paper.is_some() || p.scale.is_some() || p.horizontal || p.fit {
+    if p.paper.is_some() || p.scale.is_some() || p.horizontal || p.fit || p.first_number.is_some() || p.over_then_down {
         // Not known here, it is that of the country: in a sheet of XLSX, not saying it is Letter.
         let paper = p.paper.map_or(ooxml::paper::PAPERS[ooxml::paper::usual() as usize].3, u32::from);
         let _ = write!(o, "<pageSetup paperSize=\"{paper}\"");
         if let Some(x) = p.scale {
             let _ = write!(o, " scale=\"{x}\"");
         }
+        if let Some(n) = p.first_number {
+            let _ = write!(o, " firstPageNumber=\"{n}\"");
+        }
         if p.fit {
             let _ = write!(o, " fitToWidth=\"{}\" fitToHeight=\"{}\"", p.fitting.0, p.fitting.1);
         }
+        if p.over_then_down {
+            o.push_str(" pageOrder=\"overThenDown\"");
+        }
         if p.horizontal {
             o.push_str(" orientation=\"landscape\"");
+        }
+        if p.first_number.is_some() {
+            o.push_str(" useFirstPageNumber=\"1\"");
         }
         o.push_str("/>");
     }

@@ -188,6 +188,9 @@ pub(crate) struct Page {
     pub paper: Option<u16>,
     pub scale: Option<u16>,
     pub horizontal: bool,
+    /// The number of the first page, if it is not to follow.
+    pub first_number: Option<u16>,
+    pub over_then_down: bool,
     pub fit: bool,
     pub fitting: (u16, u16),
     pub header: String,
@@ -228,6 +231,9 @@ pub(crate) struct Sheet {
     pub default_height: Option<f64>,
     pub page: Page,
     pub filter: Option<[u16; 4]>,
+    /// What it lets through, already as XLSX.
+    pub criteria: String,
+    pub tab: Option<u32>,
     pub drawing: objects::Drawing,
     /// Conditional formats and validations, already as XLSX.
     pub conditional: Vec<String>,
@@ -412,7 +418,7 @@ fn read_sst(d: &[u8], content: Vec<&[u8]>) -> Vec<Str> {
     o
 }
 
-fn rk(v: u32) -> f64 {
+pub(crate) fn rk(v: u32) -> f64 {
     let x = if v & 2 != 0 { (v as i32 >> 2) as f64 } else { f64::from_bits(((v & 0xFFFF_FFFC) as u64) << 32) };
     if v & 1 != 0 {
         x / 100.
@@ -594,6 +600,17 @@ fn name(l: &Workbook, d: &[u8]) -> Option<Name> {
         rgce,
         extra,
     })
+}
+
+/// Those of a filter that only say what is hidden.
+pub(crate) const FILTERS: &str = "Algún filtro no se traduce: las filas que oculta siguen ocultas";
+/// The colour of the tab: as it is, or the nearest of the palette.
+fn tab(l: &Workbook, d: &[u8]) -> Option<u32> {
+    if u32_(d, 12) >= 40 && u32_(d, 24) == 2 {
+        let c = d.get(28..31)?;
+        return Some((c[0] as u32) << 16 | (c[1] as u32) << 8 | c[2] as u32);
+    }
+    l.color(u16_(d, 16) & 0x7F)
 }
 
 fn xf8(d: &[u8]) -> Xf {
@@ -997,6 +1014,8 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
                     h.page.scale = Some(c).filter(|&e| (10..=400).contains(&e) && e != 100);
                     h.page.horizontal = g & 2 == 0 && g & 0x40 == 0;
                 }
+                h.page.first_number = (g & 0x80 != 0).then(|| u16_(d, 4));
+                h.page.over_then_down = g & 1 != 0;
                 h.page.fitting = (u16_(d, 6), u16_(d, 8));
                 let mut m = L::new(d.get(16..).unwrap_or(&[]));
                 let mut inches = || m.f64().filter(|v| (0. ..50.).contains(v));
@@ -1029,6 +1048,13 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
                 h.page.even = (own & 1 != 0).then_some((a, b));
                 h.page.first = (own & 2 != 0).then_some((c, e));
             }
+            0x009E => match crate::filters::of_biff8(d, biff8) {
+                Some(x) => h.criteria.push_str(&x),
+                None => l.warning(FILTERS),
+            },
+            // The filters of later versions: several values, colours, dates.
+            0x087E => l.warning(FILTERS),
+            0x0862 => h.tab = tab(l, d),
             0x01B0 => conditional.start(d),
             0x01B1 => match conditional.rule(l, d) {
                 Some(x) => h.conditional.push(x),
@@ -1166,6 +1192,48 @@ mod tests {
         // Lengths that lie.
         for n in 0..12 {
             let _ = read(&workbook(0x0600, &[], &[(0x001B, vec![255; n]), (0x089C, vec![255; 30 + n])]));
+        }
+    }
+
+    #[test]
+    fn the_filters_the_tab_and_the_first_page() {
+        let half = |kind: u8, sign: u8, v: [u8; 8]| [&[kind, sign][..], &v].concat();
+        let none = [0u8; 10];
+        let filter = |column: u16, flags: u16, a: &[u8], b: &[u8], text: &[u8]| (0x009E, [&column.to_le_bytes()[..], &flags.to_le_bytes(), a, b, text].concat());
+        let text = |n: u8| [0, 0, 0, 0, n, 0, 0, 0];
+        let sheet = [
+            (0x0204, [cell(0, 0, 0), vec![7, 0, 0], b"_x0041_".to_vec()].concat()),
+            (0x00A1, [vec![9, 0, 100, 0, 7, 0, 1, 0, 1, 0, 0x83, 0, 0, 0, 0, 0], vec![0; 18]].concat()),
+            (0x0862, [vec![0x62, 8], vec![0; 10], vec![0x14, 0, 0, 0, 10, 0, 0, 0]].concat()),
+            filter(0, 0, &half(4, 6, (-1.25f64).to_le_bytes()), &half(4, 1, 5.5f64.to_le_bytes()), &[]),
+            filter(1, 1, &half(6, 2, text(2)), &half(6, 5, text(1)), &[0, b't', b'*', 1, 0xE9, 0]),
+            filter(2, 0x1B0, &none, &none, &[]),
+            filter(3, 0xCD0, &none, &none, &[]),
+            filter(4, 0, &half(0x0C, 2, [0; 8]), &none, &[]),
+            filter(5, 0, &half(0x0E, 5, [0; 8]), &none, &[]),
+            filter(6, 0, &half(8, 2, [1, 0, 0, 0, 0, 0, 0, 0]), &none, &[]),
+        ];
+        let mut l = read(&workbook(0x0600, &[], &sheet)).unwrap();
+        assert!(l.warnings.is_empty(), "{:?}", l.warnings);
+        l.sheets[0].filter = Some([0, 9, 0, 8]);
+        let mut q = ooxml::Package::from_bytes(output::xlsx(&l).unwrap().bytes).unwrap();
+        let x = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+        for part in [
+            "<sheetPr><tabColor rgb=\"FFFF0000\"/></sheetPr>",
+            " firstPageNumber=\"7\" pageOrder=\"overThenDown\" useFirstPageNumber=\"1\"",
+            "<filterColumn colId=\"0\"><customFilters and=\"1\"><customFilter operator=\"greaterThanOrEqual\" val=\"-1.25\"/><customFilter operator=\"lessThan\" val=\"5.5\"/></customFilters></filterColumn>",
+            "<filterColumn colId=\"1\"><customFilters><customFilter val=\"t*\"/><customFilter operator=\"notEqual\" val=\"é\"/></customFilters></filterColumn>",
+            "<filterColumn colId=\"2\"><top10 val=\"3\"/></filterColumn><filterColumn colId=\"3\"><top10 top=\"0\" percent=\"1\" val=\"25\"/></filterColumn>",
+            "<filterColumn colId=\"4\"><filters blank=\"1\"/></filterColumn>",
+            "<filterColumn colId=\"5\"><customFilters><customFilter operator=\"notEqual\" val=\" \"/></customFilters></filterColumn>",
+            "<filterColumn colId=\"6\"><customFilters><customFilter val=\"TRUE\"/></customFilters></filterColumn></autoFilter>",
+            // A text that is written as an escape, and is not.
+            "_x005F_x0041_",
+        ] {
+            assert!(x.contains(part), "{part}: {x}");
+        }
+        for n in 0..30 {
+            let _ = read(&workbook(0x0600, &[], &[(0x009E, vec![255; n]), (0x009E, vec![6; n]), (0x0862, vec![40; n])]));
         }
     }
 

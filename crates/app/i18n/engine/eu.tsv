@@ -1519,3 +1519,4 @@ Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña.
 Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como un marco entero.	Ekuazioen marratuak eta marko osatugabeak marko oso gisa gordetzen dira ODTn.
 Las listas de validación con comas en sus valores se parten por ellas en Excel	Balioetan komak dituzten baliozkotze-zerrendak koma horietan zatitzen dira Excelen
 Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	Baliozkotzeen mezuak moztu egiten dira: Excelek gehienez 255 letra onartzen ditu, eta 32 tituluetan
+Algún filtro no se traduce: las filas que oculta siguen ocultas	Iragazkiren bat ez da bihurtzen: ezkutatzen dituen errenkadek ezkutuan jarraitzen dute

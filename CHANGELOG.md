@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: opening an XLS or XLSB keeps what its automatic filters let through; before, the rows stayed hidden by a filter with no criteria. Criteria that have no translation are told. From an XLS also come the colour of the tab, the number of the first page and the order of the pages.
+- RustyCalc: a text such as `_x0041_` in an XLS or XLSB is no longer read as the letter it would stand for.
 - RustyCalc: opening an ODS completes the functions that OpenDocument lets one write with fewer arguments than Excel takes, such as `ROUND(2.5)`, `IF(A1>0)`, `NORMDIST(1;0;1)` or `POISSON(1;2)`. The cell showed its formula instead of a number, and it went incomplete to an XLSX. `CHISQDIST` and `CHISQINV` get the names they have in Excel.
 - RustyCalc: `CRITBINOM` and `BINOM.INV` gave one success too many when the probability was reached exactly.
 - RustyCalc: opening an ODS keeps `0.##` in the number formats of older files, which got the decimals that are zeros, a page margin given for the four sides at once, and a letter size given as a percentage of that of the parent style.

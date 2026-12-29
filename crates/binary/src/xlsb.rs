@@ -6,7 +6,7 @@ mod sheet;
 mod styles;
 
 use crate::reading::{u16_, u32_, utf16};
-use crate::write::xml_escape;
+use crate::write::{xml_escape, xml_escape_text};
 use crate::{Converted, ConvResult};
 use ooxml::Package;
 use std::collections::{HashMap, HashSet};
@@ -89,7 +89,7 @@ pub(crate) fn range_text([r0, r1, c0, c1]: [u32; 4]) -> Option<String> {
 /// Text with its own spaces.
 pub(crate) fn text(o: &mut String, s: &str) {
     o.push_str(if s.starts_with(char::is_whitespace) || s.ends_with(char::is_whitespace) || s.contains('\n') { "<t xml:space=\"preserve\">" } else { "<t>" });
-    xml_escape(o, s);
+    xml_escape_text(o, s);
     o.push_str("</t>");
 }
 
