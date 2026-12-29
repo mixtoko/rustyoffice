@@ -66,6 +66,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
         if cut {
             l.doc.warn(crate::CUT);
         }
+        l.controls.warnings(false).for_each(|w| l.doc.warn(w));
         l.settle_lines();
         return Ok(l.doc);
     }
@@ -115,6 +116,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
     if macros {
         l.doc.warn(crate::macros::NOTICE);
     }
+    l.controls.warnings(macros).for_each(|w| l.doc.warn(w));
     l.settle_lines();
     Ok(l.doc)
 }
@@ -224,6 +226,8 @@ struct Reader<'a> {
     last: HashMap<usize, u32>,
     next_inst: u32,
     media: HashMap<String, usize>,
+    /// The controls of its forms.
+    controls: super::controls::Found,
     /// What is kept of the pictures behind (`behind`), by the properties that have them.
     behind: HashMap<*const E, String>,
     /// Pixels that may still be looked at to find the outline of pictures that do not bring theirs.
@@ -347,6 +351,7 @@ impl<'a> Reader<'a> {
     fn new(content: &'a E, styles: &'a E, meta: &'a E, q: Option<ooxml::Package>) -> Reader<'a> {
         let mut l = Reader {
             outlined: 100_000_000,
+            controls: Default::default(),
             chains: None,
             styles,
             absolute_tabs: false,
@@ -498,6 +503,7 @@ impl<'a> Reader<'a> {
                 }
             }
         }
+        self.controls = super::controls::Found::read(body.child("office:forms"));
         self.pictures_behind(styles);
         self.read_styles(styles);
         let meta = self.meta.child("office:meta").unwrap_or(self.meta);
@@ -1399,7 +1405,7 @@ impl<'a> Reader<'a> {
                 }
             }
             "text:index-title" => c.elems().for_each(|y| self.in_body(y)),
-            "draw:frame" | "draw:a" => {
+            "draw:frame" | "draw:control" | "draw:a" => {
                 let mut v = vec![];
                 self.element(c, &Ctx::default(), &mut v, &mut true);
                 self.loose.extend(v);
@@ -1946,7 +1952,7 @@ impl<'a> Reader<'a> {
                 o.extend(bookmark.map(Ins::BookmarkEnd));
                 *spacing = false;
             }
-            "draw:frame" => {
+            "draw:frame" | "draw:control" => {
                 let table = super::floating_tables::inside(x).map(|t| (t, self.float_of(x, t)));
                 if let Some((t, float)) = table.filter(|t| t.0.attr("ro:float").is_some() || t.1.is_some()) {
                     let outside = std::mem::take(&mut self.loose);
@@ -2311,7 +2317,13 @@ impl<'a> Reader<'a> {
         for n in [("allowOverlap", 12), ("decorative", 13)].iter().filter(|n| word.get(word_kept::FRAMED, n.0).is_some()) {
             look.without(n.1);
         }
-        let kept = FrameKept { look, frame, word };
+        let control = if let Ins::Image(m) = i { m.kept.control.take() } else { None };
+        if control.is_some() {
+            // The line and the colour are of the control, and go with it.
+            look.without(super::kept::LINE);
+            look.without(super::kept::PAPER);
+        }
+        let kept = FrameKept { look, frame, word, control };
         match i {
             Ins::Image(m) => m.kept = kept,
             Ins::TextBox(b) => b.kept = kept,
@@ -2485,7 +2497,40 @@ impl<'a> Reader<'a> {
         // Less than this is the rounding of the file.
         if rise.abs() < 0.3 { 0. } else { rise.clamp(-1600., 1600.) }
     }
+    /// A control of a form, as its picture.
+    pub(super) fn control(&mut self, f: &'a E) -> Option<Ins> {
+        let graphic = self.graphic(f);
+        let mut text = vec![];
+        let mut next = f.attr("draw:text-style-name").and_then(|n| self.style_el("paragraph", n));
+        while let Some(s) = next.filter(|_| text.len() < 12) {
+            text.push(s);
+            next = s.attr("style:parent-style-name").and_then(|p| self.common.get(&("paragraph", p)).copied());
+        }
+        let data = graphic.iter().find_map(|s| s.attr("style:data-style-name")).and_then(|n| self.style_el("data", n));
+        let look = super::controls::Look::new(&graphic, &text, data, |n| self.font(n));
+        let [width, height] = [("svg:width", 72.), ("svg:height", 36.)].map(|(k, usual)| f.attr(k).and_then(length).unwrap_or(usual).clamp(1., 5000.));
+        let (control, picture) = self.controls.at(f.attr("draw:control"), &look, (width, height))?;
+        let mut anchor = self.anchor_of(f);
+        if let Some(a) = anchor.as_mut().filter(|_| graphic.iter().all(|s| s.child("style:graphic-properties").is_none_or(|p| p.attr("style:wrap").is_none()))) {
+            a.fitting = Wrap::Square;
+        }
+        let description = f.child("svg:desc").or(f.child("svg:title")).map(|d| d.text()).unwrap_or_default();
+        // Many look the same.
+        let middle = match self.media.get(std::str::from_utf8(&picture).unwrap_or_default()) {
+            Some(i) => *i,
+            None => {
+                let i = self.add_media(picture.clone(), Some("control.svg"));
+                self.media.extend(String::from_utf8(picture).ok().map(|p| (p, i)));
+                i
+            }
+        };
+        let kept = super::kept::FrameKept { control: Some(control), ..Default::default() };
+        Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name: super::model::picture_name(f.attr("draw:name").unwrap_or("")), description, washout: false, look: Default::default(), signature: None, map: None, kept }))
+    }
     fn frame(&mut self, f: &'a E) -> Option<Ins> {
+        if f.is("draw:control") {
+            return self.control(f);
+        }
         let g = f.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
         let gp = g.and_then(|g| g.child("style:graphic-properties"));
         let ga = |k: &str| gp.and_then(|p| p.attr(k));

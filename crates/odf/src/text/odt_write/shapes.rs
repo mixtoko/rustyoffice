@@ -51,6 +51,13 @@ impl in_text::Host for Host<'_, '_> {
         self.w.charts.push((c.xml.clone(), c.styles.clone()));
         Some(super::super::charts::object(self.w.charts.len(), ""))
     }
+    fn control(&mut self, kept: &str, middle: usize) -> Option<String> {
+        let c = if self.w.in_styles { None } else { self.w.tied(kept, String::new()) };
+        if c.is_none() {
+            self.w.media_path(middle);
+        }
+        c
+    }
     fn style(&mut self, properties: &str, inside: &str, top: bool, text: bool) -> String {
         // A shape that comes from `Frame` has the text of the document: styles, fields, lists.
         let parent = text.then_some("Frame");
@@ -69,12 +76,19 @@ fn move_by(f: &mut Shape, dx: Emu, dy: Emu) {
     }
 }
 
+/// What is kept of the control of a form.
+fn control_of(f: &Shape) -> Option<&str> {
+    f.extras.iter().find(|x| x.0 == crate::slides::extras::CONTROL).map(|x| x.1.as_str())
+}
+
 /// Pictures of a shape, and of which of them the size matters: those cropped or with areas.
 fn pictures(f: &Shape, v: &mut Vec<(usize, bool)>) {
     if let Some(Fill::Image { middle, .. }) = &f.fill {
         v.push((*middle, false));
     }
     match &f.kind {
+        // These see to their picture.
+        Kind::Image { .. } if control_of(f).is_some() => {}
         Kind::Image { middle, clip } => v.push((*middle, clip.iter().any(|c| *c != 0.) || f.map.is_some())),
         Kind::Group(h) => h.iter().for_each(|h| pictures(h, v)),
         _ => {}
@@ -94,6 +108,7 @@ pub(super) fn plain_picture(f: &Figure, media: &[(String, Vec<u8>)]) -> Option<(
     let straight = |t: f64| !(0.01..=359.99).contains(&t);
     let mut flip = (s.bbox.fh, s.bbox.fv);
     let mut kept = f.kept.clone();
+    kept.control = control_of(s).map(Into::into);
     // Turned in a line it goes as a drawing, which is not flipped upside down: this is the same.
     if f.anchor.is_none() && !straight(turn) && flip.1 {
         flip = (!flip.0, false);

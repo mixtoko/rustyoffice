@@ -1477,3 +1477,8 @@ La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quít
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	La llista té totals entre les seves files, que deixarien de sumar el que els toca: treu-los abans, o tria només les files d’un grup
 Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	Els subtotals automàtics d’un interval amb botons de filtre no es desen: en queden els resultats.
 La imagen que rellena una forma no se guarda: queda un color.	La imatge que omple una forma no es desa: queda un color.
+Algún control de formulario no se ha podido leer, y no se conserva.	Algun control de formulari no s'ha pogut llegir, i no es conserva.
+Algún control de formulario se guarda en ODT como una imagen, que no se puede rellenar.	Algun control de formulari es desa en ODT com una imatge, que no es pot emplenar.
+Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	El que fan els controls de formulari (macros, adreces i esdeveniments) no es conserva.
+Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Els controls de formulari queden en un DOCX com una imatge: en altres programes no es poden emplenar.
+Los controles de formulario se guardan en RTF como una imagen.	Els controls de formulari es desen en RTF com una imatge.

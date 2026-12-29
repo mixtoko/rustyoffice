@@ -1477,3 +1477,8 @@ La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quít
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	L’elenco contiene totali tra le sue righe, che non sommerebbero più le proprie: rimuovili prima, oppure seleziona solo le righe di un gruppo
 Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	I subtotali automatici di un intervallo con pulsanti di filtro non vengono salvati: restano i risultati.
 La imagen que rellena una forma no se guarda: queda un color.	L’immagine che riempie una forma non viene salvata: resta un colore.
+Algún control de formulario no se ha podido leer, y no se conserva.	Un controllo di modulo non è stato letto e non viene conservato.
+Algún control de formulario se guarda en ODT como una imagen, que no se puede rellenar.	Un controllo di modulo viene salvato in ODT come immagine, che non si può compilare.
+Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	Ciò che fanno i controlli di modulo (macro, indirizzi ed eventi) non viene conservato.
+Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	I controlli di modulo restano in un DOCX come immagine: in altri programmi non si possono compilare.
+Los controles de formulario se guardan en RTF como una imagen.	I controlli di modulo vengono salvati in RTF come immagine.

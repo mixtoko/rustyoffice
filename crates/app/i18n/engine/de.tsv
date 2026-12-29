@@ -1477,3 +1477,8 @@ La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quít
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	Die Liste enthält Summen zwischen ihren Zeilen, die danach falsch wären: Entfernen Sie sie zuerst, oder wählen Sie nur die Zeilen einer Gruppe aus
 Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	Automatische Teilergebnisse eines Bereichs mit Filterschaltflächen werden nicht gespeichert: Ihre Ergebnisse bleiben.
 La imagen que rellena una forma no se guarda: queda un color.	Das Bild, das eine Form füllt, wird nicht gespeichert: Es bleibt eine Farbe.
+Algún control de formulario no se ha podido leer, y no se conserva.	Ein Formular-Steuerelement konnte nicht gelesen werden und bleibt nicht erhalten.
+Algún control de formulario se guarda en ODT como una imagen, que no se puede rellenar.	Ein Formular-Steuerelement wird in ODT als Bild gespeichert, das sich nicht ausfüllen lässt.
+Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	Was die Formular-Steuerelemente tun (Makros, Adressen und Ereignisse), bleibt nicht erhalten.
+Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Die Formular-Steuerelemente stehen in einer DOCX-Datei als Bild: in anderen Programmen lassen sie sich nicht ausfüllen.
+Los controles de formulario se guardan en RTF como una imagen.	Die Formular-Steuerelemente werden in RTF als Bild gespeichert.

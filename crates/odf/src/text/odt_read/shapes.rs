@@ -27,7 +27,7 @@ pub(super) struct Shapes<'a> {
 pub(super) fn is_shape(n: &str) -> bool {
     matches!(
         n,
-        "draw:custom-shape" | "draw:rect" | "draw:ellipse" | "draw:circle" | "draw:line" | "draw:g" | "draw:polygon" | "draw:regular-polygon" | "draw:path" | "draw:connector" | "draw:polyline" | "draw:measure" | "draw:caption" | "dr3d:scene" | "draw:control"
+        "draw:custom-shape" | "draw:rect" | "draw:ellipse" | "draw:circle" | "draw:line" | "draw:g" | "draw:polygon" | "draw:regular-polygon" | "draw:path" | "draw:connector" | "draw:polyline" | "draw:measure" | "draw:caption" | "dr3d:scene"
     )
 }
 
@@ -49,7 +49,7 @@ fn find<'a>(e: &'a E, in_group: bool, v: &mut Vec<&'a E>) {
 /// there is some.
 fn drawing<'a>(e: &'a E, elements: &mut Vec<&'a E>) -> El {
     let mut r = El { n: e.n.as_str().into(), a: vec![], h: vec![] };
-    let shape = is_shape(&e.n) || e.is("draw:frame");
+    let shape = is_shape(&e.n) || e.is("draw:frame") || e.is("draw:control");
     r.a = e.a.iter().filter(|(k, _)| !shape || !matches!(k.as_str(), "draw:id" | "xml:id" | "draw:start-shape" | "draw:end-shape" | "draw:layer")).map(|(k, v)| (k.as_str().into(), v.clone())).collect();
     if shape {
         r.a.push(("draw:id".into(), elements.len().to_string()));
@@ -67,7 +67,7 @@ fn drawing<'a>(e: &'a E, elements: &mut Vec<&'a E>) -> El {
             }
             // A chart of a flat file is inside, with its table.
             H::E(c) if c.is("draw:object") => r.h.push(Node::E(copy(c))),
-            H::E(c) if elements.len() < MAX_SHAPES || !is_shape(&c.n) => r.h.push(Node::E(drawing(c, elements))),
+            H::E(c) if elements.len() < MAX_SHAPES || !is_shape(&c.n) && !c.is("draw:control") => r.h.push(Node::E(drawing(c, elements))),
             _ => {}
         }
     }
@@ -277,7 +277,7 @@ impl<'a> Reader<'a> {
         let elements = std::mem::take(&mut self.shapes.get_or_insert_default().elements);
         let mut own = std::mem::take(&mut self.shapes.get_or_insert_default().charts);
         let glued = std::mem::take(&mut self.shapes.get_or_insert_default().glued);
-        let (mut with_text, mut charts) = (vec![], vec![]);
+        let (mut with_text, mut charts, mut controls) = (vec![], vec![], vec![]);
         each(&mut shape, &mut |f| {
             if let Kind::Connector(_) = f.kind {
                 crate::slides::read_odp::resolve_links(std::slice::from_mut(f));
@@ -288,6 +288,10 @@ impl<'a> Reader<'a> {
                 charts.push(c.unwrap_or_default());
             }
             if let Some((i, e)) = f.id.take().and_then(|i| Some((i, *elements.get(i as usize)?))) {
+                if e.is("draw:control") {
+                    f.extras.push((crate::slides::extras::CONTROL.into(), controls.len().to_string()));
+                    controls.push(e);
+                }
                 if f.text.is_some() {
                     f.id = Some(i);
                     with_text.push((i, e));
@@ -311,6 +315,15 @@ impl<'a> Reader<'a> {
             (s.elements, s.charts, s.glued) = (elements, own, glued);
         }
         let texts = with_text.into_iter().map(|(i, e)| (i, self.shape_text(e))).collect();
+        let mut controls = controls.into_iter().map(|e| self.control(e));
+        each(&mut shape, &mut |f| {
+            let Some(x) = f.extras.iter_mut().find(|x| x.0 == crate::slides::extras::CONTROL) else { return };
+            if let (Some(Some(Ins::Image(im))), Kind::Image { middle, .. }) = (controls.next(), &mut f.kind) {
+                *middle = im.middle;
+                x.1 = im.kept.control.as_deref().unwrap_or_default().to_string();
+            }
+        });
+        drop(controls);
         let mut anchor = self.anchor_of(e);
         if let Some(a) = &mut anchor {
             // Lines, groups and turned shapes say where they are in other ways.

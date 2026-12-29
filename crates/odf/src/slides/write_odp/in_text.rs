@@ -16,6 +16,10 @@ pub trait Host {
     }
     /// The shapes that some line is glued to, by their number.
     fn glued(&self) -> &HashMap<u32, Shape>;
+    /// The attributes of a `draw:control`, from what is kept of it. Without them it goes as its picture.
+    fn control(&mut self, _kept: &str, _middle: usize) -> Option<String> {
+        None
+    }
     /// The object of the chart with that number.
     fn chart(&mut self, _i: usize) -> Option<String> {
         None
@@ -86,6 +90,10 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
             o.push_str("</draw:g>");
         }
         Kind::Image { middle, clip } => {
+            if let Some(c) = super::super::extras::get(&f.extras, super::super::extras::CONTROL).and_then(|c| h.control(c, *middle)) {
+                let _ = write!(o, "<draw:control{name}{attrs}{}{c}>{description}</draw:control>", position(&Rect { rot: 0., ..f.bbox }));
+                return;
+            }
             let Some(path) = ctx.media.get(*middle) else { return };
             if let Some((w, hh)) = ctx.sizes.get(middle).filter(|_| clip.iter().any(|v| *v != 0.)) {
                 let v = |i: usize, d: Emu| cm((clip[i] * d as f64).round() as Emu);

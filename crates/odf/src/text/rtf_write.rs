@@ -1073,6 +1073,9 @@ impl<'a> RtfWriter<'a> {
                     if im.map.is_some() {
                         self.warn("Las zonas con enlace de las imágenes no se guardan en RTF.");
                     }
+                    if im.kept.control.is_some() {
+                        self.warn("Los controles de formulario se guardan en RTF como una imagen.");
+                    }
                     self.image(im)
                 }
                 // Those that could be painted came as pictures.

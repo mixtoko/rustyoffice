@@ -807,3 +807,8 @@ el servidor no admite más descargas por ahora: inténtalo más tarde	por enquan
 la descarga lleva a un servidor que no es de GitHub	o download leva a um servidor que não é do GitHub
 Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	Os subtotais automáticos de um intervalo com botões de filtro não são salvos: ficam os resultados.
 La imagen que rellena una forma no se guarda: queda un color.	A imagem que preenche uma forma não é salva: fica uma cor.
+Algún control de formulario no se ha podido leer, y no se conserva.	Algum controle de formulário não pôde ser lido e não é mantido.
+Algún control de formulario se guarda en ODT como una imagen, que no se puede rellenar.	Algum controle de formulário é salvo em ODT como uma imagem, que não pode ser preenchida.
+Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	O que os controles de formulário fazem (macros, endereços e eventos) não é mantido.
+Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Os controles de formulário ficam em um DOCX como uma imagem: em outros programas não podem ser preenchidos.
+Los controles de formulario se guardan en RTF como una imagen.	Os controles de formulário são salvos em RTF como uma imagem.

@@ -1052,6 +1052,15 @@ impl<'a, 'b> Odp<'a, 'b> {
                 "dr3d:scene" => {
                     p.warnings.insert("los objetos 3D no se convierten".into());
                 }
+                "draw:control" if self.in_text => {
+                    // Who reads the text knows what it is.
+                    let mut f = Shape::fresh(Kind::Image { middle: usize::MAX, clip: [0.; 4] });
+                    f.name = e.attr("draw:name").unwrap_or("").into();
+                    f.id = id_odf(e).map(|i| self.id(i));
+                    labels(e, &mut f);
+                    f.bbox = odf_box(e);
+                    o.push(f);
+                }
                 "draw:control" => {
                     p.warnings.insert("los controles no se convierten".into());
                 }
