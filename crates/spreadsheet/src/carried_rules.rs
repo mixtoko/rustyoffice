@@ -395,6 +395,32 @@ impl CellRules {
         let accepts = h.validations.iter().filter_map(|x| Some(seen(x, land(&x.ranges)?))).collect();
         CellRules { formats, accepts, left: left.get() }
     }
+    /// What they say in another sheet, once the cells of `from` are cut and taken there: `fix` says each formula as
+    /// those cells would.
+    fn sent(&self, from: Range, (df, dc): (i64, i64), fix: &dyn Fn(&str) -> Option<String>) -> CellRules {
+        let part = |v: &[Range]| v.iter().filter_map(|r| intersect(*r, from)).collect::<Vec<_>>();
+        let there = |v: &mut Vec<Range>| v.iter_mut().for_each(|r| {
+            let m = |x: u32, d: i64| (x as i64 + d) as u32;
+            *r = Range { f0: m(r.f0, df), f1: m(r.f1, df), c0: m(r.c0, dc), c1: m(r.c1, dc) };
+        });
+        let say = |t: &mut String| *t = fix(t).unwrap_or(std::mem::take(t));
+        let formats = self.formats.iter().map(|c| (c, part(&c.ranges))).filter(|x| !x.1.is_empty()).map(|(c, to)| {
+            let (a, b) = apart(&c.ranges, &to);
+            let mut c = c.clone();
+            (c.def, c.ranges) = (c.def.seen_from(a, b), to);
+            c.def.formulas.iter_mut().for_each(say);
+            c.def.limits.iter_mut().for_each(|l| say(&mut l.value));
+            there(&mut c.ranges);
+            c
+        });
+        let accepts = self.accepts.iter().map(|v| (v, part(&v.ranges))).filter(|x| !x.1.is_empty()).map(|(v, to)| {
+            let mut v = seen(v, to);
+            [&mut v.f1, &mut v.f2].into_iter().for_each(say);
+            there(&mut v.ranges);
+            v
+        });
+        CellRules { formats: formats.collect(), accepts: accepts.collect(), left: self.left }
+    }
     pub(crate) fn only_formats(self) -> CellRules {
         CellRules { accepts: vec![], ..self }
     }
@@ -436,7 +462,15 @@ impl Carried {
 impl Editor {
     /// Pasting: the cells take the rules of what was copied, and leave the ones they had.
     pub(crate) fn pasted_rules(&self, l: &Workbook, i: usize, what: &Clipboard, dest: Range, transpose: bool) -> Carried {
-        let o = what.range;
+        self.landed_rules(l, i, what, &what.carries, what.range, dest, transpose)
+    }
+    /// The same when the cells were cut from another sheet, called `name`: what they look at in it goes on being there.
+    pub(crate) fn sent_rules(&self, l: &Workbook, i: usize, what: &Clipboard, dest: Range, name: &str, op: &crate::structure::Op) -> Carried {
+        let by = (dest.f0 as i64 - what.range.f0 as i64, dest.c0 as i64 - what.range.c0 as i64);
+        let c = what.carries.sent(what.range, by, &|t| crate::structure::fix(t, true, name, op));
+        self.landed_rules(l, i, what, &c, dest, dest, false)
+    }
+    fn landed_rules(&self, l: &Workbook, i: usize, what: &Clipboard, carries: &CellRules, o: Range, dest: Range, transpose: bool) -> Carried {
         // Whole columns and rows are pasted as far as they are used.
         // As when filling, a list with a filter keeps its own.
         if !Self::unseen(&l.sheets[i], dest, what, Self::one_target(dest, what, transpose).0).is_empty() {
@@ -444,7 +478,7 @@ impl Editor {
         }
         let (rows, cols) = if transpose { (dest.c1 - dest.c0, dest.f1 - dest.f0) } else { (dest.f1 - dest.f0, dest.c1 - dest.c0) };
         let from = Range { f1: if o.f1 - o.f0 == MAX_ROWS - 1 { o.f0 + rows } else { o.f1 }, c1: if o.c1 - o.c0 == MAX_COLS - 1 { o.c0 + cols } else { o.c1 }, ..o };
-        self.spread(l, i, &[Spread { from, to: dest, transpose }], &what.carries)
+        self.spread(l, i, &[Spread { from, to: dest, transpose }], carries)
     }
     /// Filling: the same, with the rules that the sheet has now.
     pub(crate) fn filled_rules(&self, l: &Workbook, i: usize, v: &[Spread]) -> Carried {
@@ -573,13 +607,13 @@ mod tests {
         assert_eq!(has(&l, 0)[0], "A1:A5 A10 B1>1");
         e.undo(&mut l, false).unwrap();
         e.undo(&mut l, false).unwrap();
-        // Another sheet, copied and cut.
+        // Another sheet, copied and cut: the column that was not cut stays where it was.
         paste(&mut l, &mut e, "A2:C3", 1, "B4", false);
         assert_eq!((has(&l, 0), has(&l, 1)), (before.clone(), vec!["B4:B5 C4>1".into(), "D4:D5 E4>0".into()]));
         assert_eq!(l.sheets[1].conditional[0].dxf, l.sheets[0].conditional[0].dxf);
         e.undo(&mut l, false).unwrap();
         paste(&mut l, &mut e, "A2:C3", 1, "B4", true);
-        assert_eq!((has(&l, 0), has(&l, 1)), (vec!["A4:A5 B4>1".to_string(), "C4:C5 D4>0".into()], vec!["B4:B5 C4>1".to_string(), "D4:D5 E4>0".into()]));
+        assert_eq!((has(&l, 0), has(&l, 1)), (vec!["A4:A5 B4>1".to_string(), "C4:C5 D4>0".into()], vec!["B4:B5 C4>1".to_string(), "D4:D5 'Uno'!D2>0".into()]));
         e.undo(&mut l, false).unwrap();
         assert_eq!((has(&l, 0), has(&l, 1).len()), (before, 0));
     }

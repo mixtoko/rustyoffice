@@ -3,6 +3,7 @@ use crate::areas::{inside, intersect, subtract};
 use crate::parse::{read_ref, sheet_name, Corner};
 use crate::plain::{push_cell, push_columns, push_ref};
 use crate::edit::{err, Editor, Axis2};
+use crate::followers::fix_source;
 use crate::functions::{quote_sheet, shift, tokens, Token};
 use crate::recalc::Pos;
 use crate::chunks::{attributes, end_of_parent, next, open, with_attrs, text, Chunk};
@@ -725,8 +726,18 @@ fn filter_columns(e: &mut Elem, r: Range, op: &Op) {
     });
 }
 
+/// The extensions of a sheet that only say something of some cells: conditional formats, validations, sparklines and
+/// ignored errors.
+const OF_CELLS: [&str; 4] = ["{78C0D931-6437-407D-A8EE-F0AAD7539E65}", "{CCE6A557-97BC-4B89-ADB6-D9C93CAAB3DF}", "{05C60535-1F16-4FD2-B633-F4F36F0B64E0}", "{01252117-D84E-4E92-8308-4BE1C098FCBB}"];
 /// Fixes a part with loose formulas: charts, tables, sheet headers.
 pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Result<(), String> {
+    // The cells to consolidate are of the sheet it says, or of another file.
+    if e.is("dataRef") {
+        if e.attr("r:id").is_none() {
+            fix_source(e, custom, sheet, op);
+        }
+        return Ok(());
+    }
     if custom && (op.moves() || op.areas()) && matches!(e.local(), "conditionalFormatting" | "dataValidation") {
         fix_rule(e, sheet, op);
         return Ok(());
@@ -834,13 +845,16 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
     }
     let sin = |x: &Elem| {
         matches!(x.local(), "mergeCell" | "hyperlink" | "autoFilter" | "ignoredError" | "protectedRange" | "comment" | "threadedComment" | "sortState" | "sortCondition") && (x.attr("ref").as_deref() == Some("") || x.attr("sqref").as_deref() == Some(""))
-            || matches!(x.local(), "conditionalFormatting" | "dataValidation") && (x.attr("sqref").as_deref() == Some("") || x.child("sqref").is_some_and(|s| s.text().is_empty()))
+            || matches!(x.local(), "conditionalFormatting" | "dataValidation" | "sparkline" | "ignoredError" | "protectedRange") && (x.attr("sqref").as_deref() == Some("") || x.child("sqref").is_some_and(|s| s.text().is_empty()))
             || x.is("mergeCell") && x.attr("ref").is_some_and(|r| !r.contains(':'))
             || x.is("cellWatch") && x.attr("r").as_deref() == Some("")
+            || x.is("dataRef") && x.attr("ref").as_deref() == Some("")
     };
     e.children.retain(|h| !matches!(h, Child::E(x) if sin(x)));
-    e.children.retain(|h| !matches!(h, Child::E(x) if matches!(x.local(), "mergeCells" | "hyperlinks" | "dataValidations" | "ignoredErrors" | "protectedRanges" | "cellWatches") && x.elems().next().is_none()));
-    for x in e.elems_mut().filter(|x| matches!(x.local(), "mergeCells" | "dataValidations")) {
+    e.children.retain(|h| !matches!(h, Child::E(x) if matches!(x.local(), "mergeCells" | "hyperlinks" | "dataValidations" | "ignoredErrors" | "protectedRanges" | "cellWatches" | "sparklines" | "sparklineGroups" | "conditionalFormattings" | "dataRefs") && x.elems().next().is_none()));
+    e.children.retain(|h| !matches!(h, Child::E(x) if x.is("sparklineGroup") && x.child("sparklines").is_none()));
+    e.children.retain(|h| !matches!(h, Child::E(x) if x.is("ext") && x.elems().next().is_none() && x.attr("uri").is_some_and(|u| OF_CELLS.contains(&&*u.to_ascii_uppercase()))));
+    for x in e.elems_mut().filter(|x| matches!(x.local(), "mergeCells" | "dataValidations" | "dataRefs")) {
         if x.attr("count").is_some() {
             let n = x.elems().count();
             x.set_attr("count", &n.to_string());
@@ -1260,7 +1274,7 @@ impl Editor {
                 return Ok(true);
             }
         }
-        Ok(self.carry_marks(i, &name, op, false)? || self.carry_controls(i, &name, op, false)?)
+        Ok(self.carry_marks(i, &name, op, false)? || self.carry_controls(i, &name, op, false)? || self.carry_texts(i, &name, op, false)? || self.parts_use(i, &name, op)?)
     }
     /// Validations and conditional formatting of all the sheets. Returns whether anything changes.
     fn carry_marks(&mut self, i: usize, name: &str, op: &Op, set: bool) -> R<bool> {
@@ -1268,7 +1282,7 @@ impl Editor {
         for (j, part) in self.parts.iter().enumerate() {
             let s = text(&self.package.part(part).map_err(err)?).map_err(err)?;
             let has = |v: &[&str]| v.iter().any(|x| s.contains(x));
-            if !has(&["conditionalFormatting", "dataValidation"]) && !(j == i && op.areas() && has(&["<mergeCell", ":mergeCell", "hyperlink", "protectedRange", "ignoredError", "sqref>", "autoFilter", "cellWatch"])) {
+            if !has(&["conditionalFormatting", "dataValidation", "sparkline", "dataRef "]) && !(j == i && op.areas() && has(&["<mergeCell", ":mergeCell", "hyperlink", "protectedRange", "ignoredError", "sqref>", "autoFilter", "cellWatch"])) {
                 continue;
             }
             let mut this_one = false;
@@ -1332,7 +1346,7 @@ impl Editor {
         let q = &mut self.package;
         let mentions = |s: &str| s.contains('!') || s.contains("&#") || s.contains(&*escape(name)) || s.contains(name);
         // Defined names, charts, tables and pivot table sources.
-        let parts: Vec<String> = q.names().filter(|n| n.ends_with(".xml") && (n.starts_with("xl/charts/chart") || n.starts_with("xl/tables/") || n.starts_with("xl/pivotcache/pivotcachedefinition")) || *n == self.workbook_part.to_lowercase()).map(String::from).collect();
+        let parts: Vec<String> = q.names().filter(|n| n.ends_with(".xml") && (n.starts_with("xl/charts/chart") || n.starts_with("xl/tables/") || n.starts_with("xl/pivotcache/pivotcachedefinition") || *n == "xl/connections.xml") || *n == self.workbook_part.to_lowercase()).map(String::from).collect();
         let tables = dangling(q, &self.parts[i], "table");
         for p in parts {
             let b = q.part(&p).map_err(err)?;
@@ -1346,21 +1360,15 @@ impl Editor {
                 crate::tables::fit_filter(&mut a.root);
             }
             a.root.walk_mut(&mut |e| {
-                if e.is("worksheetSource") && e.attr("sheet").is_some_and(|s| s.eq_ignore_ascii_case(name)) {
-                    match op {
-                        Op::Rename(n) => e.set_attr("sheet", n),
-                        Op::Send { de, df, dc, to, .. } => {
-                            if let Some(r) = e.attr("ref").as_deref().and_then(Range::read).filter(|r| inside(*r, *de)) {
-                                e.set_attr("ref", &moved(r, *df, *dc).a1());
-                                e.set_attr("sheet", to);
-                            }
-                        }
-                        _ => {
-                            if let Some(r) = e.attr("ref").as_deref().and_then(Range::read).and_then(|r| move_range(r, op)) {
-                                e.set_attr("ref", &r.a1());
-                            }
-                        }
+                if e.is("worksheetSource") {
+                    let was = e.attr("ref");
+                    // One without cells could not be read: it says the ones it had.
+                    if fix_source(e, false, name, op) && e.attr("ref").as_deref() == Some("") {
+                        e.set_attr("ref", &was.unwrap_or_default());
                     }
+                }
+                if let Some(n) = e.attr("cell").filter(|_| e.is("parameter")).and_then(|t| fix(&t, false, name, op)) {
+                    e.set_attr("cell", &n);
                 }
             });
             // Those that stay as they are do not have to be read again.
@@ -1430,6 +1438,13 @@ impl Editor {
             // Old-style notes repeat their cell in a separate drawing.
             for p in dangling(q, &self.parts[i], "vmlDrawing") {
                 let Ok(mut a) = Tree::read(&well_formed(q.part(&p).map_err(err)?)) else { return Err("Esta hoja tiene notas que RustyOffice no sabe mover".into()) };
+                // The box of a note goes with its cell, as the note does.
+                let gone = |x: u32| if let Op::Gone(v) = op { v.binary_search(&x).is_ok() } else { move_to(x).is_none() };
+                a.root.children.retain(|c| {
+                    let Child::E(e) = c else { return true };
+                    let Some(d) = e.child("ClientData").filter(|d| e.is("shape") && d.attr("ObjectType").as_deref() == Some("Note")) else { return true };
+                    !d.child(if rows { "Row" } else { "Column" }).and_then(|x| x.text().trim().parse().ok()).is_some_and(&gone)
+                });
                 a.root.walk_mut(&mut |e| {
                     if e.is("ClientData") {
                         let k = if rows { "Row" } else { "Column" };
@@ -1453,6 +1468,7 @@ impl Editor {
             }
         }
         self.carry_controls(i, name, op, true)?;
+        self.carry_texts(i, name, op, true)?;
         self.carry_cameras(i, name, op)
     }
     pub(crate) fn reread(&mut self, l: &mut Workbook) -> R<()> {

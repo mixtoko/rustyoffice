@@ -8,6 +8,7 @@ use crate::{Sheet, Workbook, Range, Kind};
 use ooxml::tree::{escape, Elem, Child};
 use ooxml::xml::Node;
 use std::cmp::Ordering;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -77,7 +78,7 @@ pub struct Validation {
     /// What those two would say, title and text, while they are not shown.
     pub quiet: [Option<(String, String)>; 2],
     pub warning: Warning,
-    /// Number in the file, to copy it as it is if it does not change.
+    /// Number in the file, to copy it as it is if it does not change. Those of the extension go after the others.
     pub order: Option<u32>,
 }
 
@@ -94,7 +95,19 @@ fn said(t: &str) -> String {
 /// Reads a `dataValidations` block.
 pub fn read(n: &Node) -> Vec<Validation> {
     let mut v = vec![];
-    for (k, d) in n.all_items("dataValidation").enumerate() {
+    add(n, &mut 0, &mut v);
+    v
+}
+/// Those of the extension of the sheet, where Excel puts the ones that name another sheet. `inside` is how many
+/// there are in the other block, with cells or without them.
+pub fn outside(ext: &Node, inside: u32, v: &mut Vec<Validation>) {
+    let mut k = inside;
+    ext.children.iter().flat_map(|e| e.all_items("dataValidations")).for_each(|b| add(b, &mut k, v));
+}
+fn add(n: &Node, order: &mut u32, v: &mut Vec<Validation>) {
+    for d in n.all_items("dataValidation") {
+        let k = *order;
+        *order += 1;
         let ranges = Range::list(d.attr("sqref").or_else(|| d.child("sqref").map(|s| s.text.as_str())).unwrap_or(""));
         if ranges.is_empty() {
             continue;
@@ -106,7 +119,7 @@ pub fn read(n: &Node) -> Vec<Validation> {
             ooxml::unescape(&mut t);
             t
         };
-        let f = |a: &str| d.child(a).map(|x| crate::arrays::known_names(x.text.trim().into())).unwrap_or_default();
+        let f = |a: &str| d.child(a).map(|x| crate::arrays::known_names(x.child("f").unwrap_or(x).text.trim().into())).unwrap_or_default();
         let quiet = |shown: &str, title: &str, text: &str| (!on(shown)).then(|| (t(title), t(text))).filter(|x| !x.0.is_empty() || !x.1.is_empty());
         v.push(Validation {
             ranges,
@@ -125,10 +138,41 @@ pub fn read(n: &Node) -> Vec<Validation> {
                 Some("information") => Warning::Inform,
                 _ => Warning::Stop,
             },
-            order: Some(k as u32),
+            order: Some(k),
         });
     }
-    v
+}
+/// Leaves in the extension the ones that are still in `list`, with the cells they have now. `inside` is how many the
+/// other block had.
+fn keep_outside(ext: &mut Elem, inside: u32, list: &[Validation]) {
+    let mut k = inside;
+    let kept: HashMap<u32, &Validation> = list.iter().filter_map(|v| Some((v.order?, v))).collect();
+    let empty = |c: &Child, name: &str| matches!(c, Child::E(e) if e.is(name) && e.elems().next().is_none());
+    for e in ext.elems_mut() {
+        for b in e.elems_mut().filter(|b| b.is("dataValidations")) {
+            b.children.retain_mut(|c| {
+                let Child::E(d) = c else { return true };
+                if !d.is("dataValidation") {
+                    return true;
+                }
+                k += 1;
+                let now = kept.get(&(k - 1));
+                if let (Some(v), Some(q)) = (now, d.child_mut("sqref")) {
+                    if Range::list(&q.text()) != v.ranges {
+                        q.set_text(&sqref(&v.ranges));
+                    }
+                }
+                now.is_some() || d.child("sqref").is_none_or(|q| Range::list(&q.text()).is_empty())
+            });
+            let n = b.elems().count();
+            b.set_attr("count", &n.to_string());
+        }
+        e.children.retain(|c| !empty(c, "dataValidations"));
+    }
+    ext.children.retain(|c| !empty(c, "ext"));
+}
+fn sqref(v: &[Range]) -> String {
+    v.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" ")
 }
 
 impl Validation {
@@ -158,7 +202,7 @@ impl Validation {
             }
             a += &format!(" errorTitle=\"{}\" error=\"{}\"", said(t), said(m));
         }
-        a += &format!(" sqref=\"{}\"", self.ranges.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" "));
+        a += &format!(" sqref=\"{}\"", sqref(&self.ranges));
         let mut inside = String::new();
         if self.class != Class::Any && !self.f1.is_empty() {
             inside += &format!("<{pre}formula1>{}</{pre}formula1>", escape(&self.f1));
@@ -394,26 +438,36 @@ impl Editor {
             s.dump_around(l)?;
             let part = s.parts[i].clone();
             let x = crate::chunks::text(&s.package.part(&part).map_err(err)?).map_err(err)?;
-            let (n, node) = around(
+            let (n, (node, ext, inside)) = around(
                 &x,
                 |a, pre| {
                     let old: Vec<Elem> = a.root.child("dataValidations").map(|d| d.elems().filter(|e| e.is("dataValidation")).cloned().collect()).unwrap_or_default();
                     let block = a.root.child("dataValidations").map(|b| b.childless());
                     a.root.remove("dataValidations");
+                    let inside = old.len() as u32;
+                    let mut ext = None;
+                    if let Some(x) = a.root.child_mut("extLst").filter(|x| x.elems().any(|e| e.child("dataValidations").is_some())) {
+                        keep_outside(x, inside, &list);
+                        ext = Some(x.to_node());
+                        if x.elems().next().is_none() {
+                            a.root.remove("extLst");
+                        }
+                    }
+                    let list: Vec<&Validation> = list.iter().filter(|v| v.order.is_none_or(|o| o < inside)).collect();
                     if list.is_empty() {
-                        return Ok(None);
+                        return Ok((None, ext, 0));
                     }
                     let mut b = match block {
                         Some(b) => a.copy(&b),
                         None => a.new(&format!("{pre}dataValidations")),
                     };
-                    for v in &list {
+                    for v in list.iter().copied() {
                         let e = match v.order.and_then(|o| old.get(o as usize)) {
                             Some(e) => {
                                 let mut e = a.copy(e);
                                 // The range can be in an attribute or, in Excel 2010, in a child element.
                                 e.remove("sqref");
-                                e.set_attr("sqref", &v.ranges.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" "));
+                                e.set_attr("sqref", &sqref(&v.ranges));
                                 e
                             }
                             None => a.from_text(&v.xml(pre)),
@@ -423,7 +477,7 @@ impl Editor {
                     b.set_attr("count", &list.len().to_string());
                     let node = b.to_node();
                     insert(&mut a.root, b, ORDER);
-                    Ok(Some(node))
+                    Ok((Some(node), ext, list.len() as u32))
                 },
                 |f, _, o| {
                     o.push_str(f);
@@ -432,7 +486,11 @@ impl Editor {
             )
             .map_err(err)?;
             s.package.set(&part, n.into_bytes());
-            Arc::make_mut(&mut l.sheets[i]).validations = node.map(|n| read(&n)).unwrap_or_default();
+            let mut v = node.map(|n| read(&n)).unwrap_or_default();
+            if let Some(x) = ext {
+                outside(&x, inside, &mut v);
+            }
+            Arc::make_mut(&mut l.sheets[i]).validations = v;
             Ok(())
         })
     }

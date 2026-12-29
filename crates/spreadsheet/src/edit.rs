@@ -1606,7 +1606,7 @@ impl Editor {
             return Ok(dest);
         }
         let used = self.is_used(l, what.sheet, &op)?;
-        let (arrive, leave) = (self.pasted_rules(l, i, what, dest, false), self.emptied_rules(l, what.sheet, o));
+        let (arrive, leave) = (self.sent_rules(l, i, what, dest, &name, &mine), self.emptied_rules(l, what.sheet, o));
         // Merged cells that were there would hide what arrives.
         let merges = !brings.is_empty() || l.sheets[i].merged.iter().any(|m| crate::areas::inside(*m, dest));
         let linked = self.links_change(l, i, dest, !what.links.is_empty());

@@ -263,6 +263,15 @@ impl Editor {
                 &x,
                 |a, _| {
                     lost |= without_what_stays(&mut a.root, &rels, &|id| there.contains(id));
+                    // The macros call the sheet by it: there is one with that name.
+                    if let Some(e) = a.root.child_mut("sheetPr") {
+                        e.remove_attr("codeName");
+                    }
+                    // The sparklines of the copy show the data of the copy, as its charts do.
+                    let rename = crate::structure::Op::Rename(name.clone());
+                    a.root.child_mut("extLst").into_iter().flat_map(|x| x.elems_mut()).filter(|x| x.child("sparklineGroups").is_some()).for_each(|x| {
+                        let _ = crate::structure::fix_tree(x, false, &base, &rename);
+                    });
                     // A single selected sheet in the workbook: not the copy.
                     if let Some(v) = a.root.child_mut("sheetViews") {
                         v.elems_mut().for_each(|e| e.remove_attr("tabSelected"));
