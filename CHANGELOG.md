@@ -5,6 +5,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyImpress: the hollow letters of a presentation saved as PPTX by LibreOffice are seen. They were white on white.
+- RustyImpress: the line around the letters of a PowerPoint presentation is seen, with its colour and its width. White letters with a black line could not be read on a light slide.
+- RustyImpress and RustyDraw: a text typed on a picture, in an ODP or an ODG of LibreOffice, is seen and stays there. It did not show, and saving the file deleted it without a word.
+- RustyImpress and RustyDraw: the glue points of LibreOffice that are measured from a corner or a side of their shape are where they were put, and keep the way in which their lines leave. They went to another place, and saving moved them for LibreOffice too.
+- RustyImpress and RustyDraw: a picture repeated as the fill of a shape has the size that its file says. The bricks and tiles of LibreOffice were bigger or smaller than there.
+- RustyOffice: the thinnest lines of LibreOffice, those that its shapes have when just drawn, are seen in DOCX, XLSX and PPTX, with arrowheads of the size that they have there. The outlines were hardly there and the arrows were tiny.
+- RustyWriter: a table of LibreOffice that goes on in another page has its line at the top there too. It began without one.
 - RustyWriter: a text drawn in LibreOffice Writer lets what is behind it be seen after saving the ODT. It came back with a white background that hid it.
 - RustyWriter: the text of a shape drawn in LibreOffice Writer is placed as there, without room around it, and without going to another line when its shape does not ask for it.
 - RustyWriter: a frame of LibreOffice keeps its columns when the document is saved, and the colour of its border when not all its sides are the same.

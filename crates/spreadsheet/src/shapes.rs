@@ -235,7 +235,7 @@ impl Shape {
             border: border.map(|b| b.0),
             opacity,
             dash,
-            width: ln.and_then(|l| l.num::<f32>("w")).map(|w| w / EMU as f32).or_else(|| Some(theme.line_width(x.path(&["style", "lnRef"]))? * 4. / 3.)).unwrap_or(4. / 3.).clamp(0.25, 100.),
+            width: ln.and_then(|l| l.num::<f32>("w")).map(|w| w / EMU as f32).or_else(|| Some(theme.line_width(x.path(&["style", "lnRef"]))? * 4. / 3.)).map_or(4. / 3., |w| ooxml::shapes::seen_width(w * 0.75, 0.1875, 75.) * 4. / 3.),
             join: LineJoin::of_shape(ln, x.path(&["style", "lnRef"]).is_some_and(|r| r.attr("idx") != Some("0"))),
             color: warp.as_ref().and_then(|w| w.fill).map_or(color, |f| f.0),
             size: first.and_then(|r| r.num::<f32>("sz")).map_or(11., |s| s / 100.).clamp(1., 400.),
@@ -705,6 +705,8 @@ mod tests {
         // In pixels: 2 points, its own, and the usual one if the theme does not say.
         assert_eq!([of("", 2).width, of("<a:ln w='9525'/>", 2).width, of("", 3).width], [8. / 3., 1., 4. / 3.]);
         assert_eq!(of("", 2).border, Some(0x112233));
+        // One with no width, as LibreOffice writes them, is thin but it is seen.
+        assert_eq!(of("<a:ln w='0'/>", 2).width, 2. / 3.);
     }
     fn reread(e: &mut Editor, l: &Workbook) -> Workbook {
         Workbook::from_package(&mut ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap(), &mut |_| {}).unwrap()
