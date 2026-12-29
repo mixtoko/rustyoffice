@@ -233,6 +233,51 @@ fn a_shared_cache() {
     assert_eq!(shown(&m, 1), other);
 }
 
+/// Two tables of the same cache, with a column put in, taken away or moved: refreshing one leaves the other as it
+/// was, and it can be refreshed too. With a slicer it is right or it is refused, but the numbers are not others.
+#[test]
+fn a_shared_cache_whose_columns_move() {
+    let shown = |l: &Workbook, k: usize| {
+        let (h, r) = (&l.sheets[k + 1], l.sheets[k + 1].pivots[0]);
+        (r.f0..=r.f1).map(|f| (r.c0..=r.c1).map(|c| l.visible(h, f, c).to_string()).collect::<Vec<_>>().join("|")).collect::<Vec<_>>()
+    };
+    for slicer in [None, Some(0), Some(1)] {
+        for (at, n) in [(0, 1), (1, 1), (2, 1), (3, 1), (0, 2)] {
+            for first in [0, 1] {
+                let (mut l, mut e) = workbook(BANK);
+                let mut by_zone = def("A1:C7");
+                by_zone.rows = vec![1];
+                e.create_pivot(&mut l, &def("A1:C7"), Target::NewSheet).unwrap();
+                e.create_pivot(&mut l, &by_zone, Target::NewSheet).unwrap();
+                let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+                let rels = "xl/pivotTables/_rels/pivotTable2.xml.rels";
+                let r = part(&mut q, rels).replace("pivotCacheDefinition2", "pivotCacheDefinition1");
+                q.set(rels, r.into_bytes());
+                let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+                let mut e = Editor::from_package(q).unwrap();
+                if let Some(pivot) = slicer {
+                    e.insert_slicers(&mut l, &Of::Pivot { sheet: pivot + 1, pivot: 0, fields: vec![1] }).unwrap();
+                }
+                let was = [shown(&l, 0), shown(&l, 1)];
+                e.insert(&mut l, 0, crate::edit::Axis2::Columns, at, n).unwrap();
+                let titles: Vec<_> = (at..at + n as u32).map(|c| (0, c, format!("Nueva{c}"))).collect();
+                e.write(&mut l, 0, titles).unwrap();
+                for k in [first, 1 - first, first] {
+                    let done = e.refresh_pivot(&mut l, k + 1, 0);
+                    assert!(done.is_ok() || slicer.is_some(), "{slicer:?} {at} {n} {k}: {done:?}");
+                    assert_eq!([shown(&l, 0), shown(&l, 1)], was, "{slicer:?} {at} {n} {k}");
+                    let (mut m, mut f, _) = reread(&l, &mut e);
+                    for j in [0, 1] {
+                        let again = f.refresh_pivot(&mut m, j + 1, 0);
+                        assert!(again.is_ok() || slicer.is_some(), "{slicer:?} {at} {n} {k}, read again {j}: {again:?}");
+                    }
+                    assert_eq!([shown(&m, 0), shown(&m, 1)], was, "{slicer:?} {at} {n} {k}, read again");
+                }
+            }
+        }
+    }
+}
+
 /// Groups made by hand, that a file brings.
 #[test]
 fn groups_by_hand() {
