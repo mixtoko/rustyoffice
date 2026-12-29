@@ -382,6 +382,8 @@ impl<'a> Ctx<'a> {
                     return o(t);
                 }
                 let (mut lo, mut hi) = (0., t);
+                // What the probability misses in its last digits is not a success more.
+                let al = al * (1. - 1e-13);
                 while lo < hi {
                     let m = ((lo + hi) / 2f64).floor();
                     if binomial_cdf(m, t, p) >= al { hi = m } else { lo = m + 1. }

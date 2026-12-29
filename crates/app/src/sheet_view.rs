@@ -1233,8 +1233,8 @@ impl SheetView {
             face,
             size: pt(fu.size),
             color,
-            underline: fu.underline && !fu.accounting || dxf.as_ref().is_some_and(|d| d.underline),
-            strike: fu.strike || dxf.as_ref().is_some_and(|d| d.strike),
+            underline: dxf.as_ref().and_then(|d| d.underline).unwrap_or(fu.underline && !fu.accounting),
+            strike: dxf.as_ref().and_then(|d| d.strike).unwrap_or(fu.strike),
             rise: 0.,
         };
         if fu.position != 0 {

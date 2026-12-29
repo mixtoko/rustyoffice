@@ -2670,8 +2670,8 @@ impl Xlsx {
         let cond = match kind {
             "list" => {
                 let f = f1?.trim();
-                if let Some(l) = f.strip_prefix('"').and_then(|x| x.strip_suffix('"')) {
-                    let v: Vec<String> = l.split(',').map(|x| format!("\"{}\"", x.trim().replace('"', "\"\""))).collect();
+                if let Some(l) = super::long_validations::values(f) {
+                    let v: Vec<String> = l.iter().map(|x| format!("\"{}\"", x.replace('"', "\"\""))).collect();
                     format!("cell-content-is-in-list({})", v.join(";"))
                 } else {
                     format!("cell-content-is-in-list({})", odf(f)?)
@@ -3484,18 +3484,21 @@ impl Xlsx {
             }
             if let Some(f) = f {
                 let mut t = String::new();
-                // In a conditional format only what changes counts.
-                if f.bold {
-                    t.push_str(" fo:font-weight=\"bold\"");
+                // In a conditional format only what changes counts, and also what it takes away.
+                let off = |k: &str| d.child("font").and_then(|x| x.child(k)).is_some_and(|x| !x.active());
+                if f.bold || off("b") {
+                    t.push_str(if f.bold { " fo:font-weight=\"bold\"" } else { " fo:font-weight=\"normal\"" });
                 }
-                if f.italic {
-                    t.push_str(" fo:font-style=\"italic\"");
+                if f.italic || off("i") {
+                    t.push_str(if f.italic { " fo:font-style=\"italic\"" } else { " fo:font-style=\"normal\"" });
                 }
                 if let Some(u) = f.underline {
                     t.push_str(&underline(u));
+                } else if d.child("font").is_some_and(|x| x.child("u").is_some()) {
+                    t.push_str(" style:text-underline-style=\"none\"");
                 }
-                if f.strike {
-                    t.push_str(" style:text-line-through-style=\"solid\"");
+                if f.strike || off("strike") {
+                    t.push_str(if f.strike { " style:text-line-through-style=\"solid\"" } else { " style:text-line-through-style=\"none\"" });
                 }
                 if let Some(c) = f.color {
                     t.push_str(&format!(" fo:color=\"{}\"{}", hex(c), said("char", c)));

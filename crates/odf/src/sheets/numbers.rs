@@ -280,7 +280,9 @@ fn section(n: &Node) -> Option<String> {
                     continue;
                 }
                 let d = num("decimal-places").unwrap_or(0).min(30);
-                let m = num("min-decimal-places").unwrap_or(d).min(d);
+                // Before there was a least number of them, an empty replacement said that none is needed.
+                let least = if h.attr("decimal-replacement") == Some("") { 0 } else { d };
+                let m = num("min-decimal-places").unwrap_or(least).min(d);
                 let mut e = whole(num("min-integer-digits").unwrap_or(1).min(30), h.attr("grouping") == Some("true"));
                 // Those of the integer part that are blank instead of a zero.
                 let blank = num("max-blank-integer-digits").unwrap_or(0).min(30);
@@ -1084,6 +1086,13 @@ mod tests {
         for (c, back) in [("0.0;-0.0;0;(@)", "0.0;-0.0;0;(@)"), ("#,##0 ;-#,##0 ;- ; @ ", "#,##0 ;-#,##0 ;- ; @"), ("0;-0;0;\"x\"", "0;-0;0"), ("[>5]0;[<2]0.0;0.00;@", "[>5]0;[<2]0.0;0.00")] {
             assert_eq!(ida(&to_odf("N", c).unwrap()), back, "{c}");
         }
+    }
+    /// How OpenDocument said, before there was a least number of decimals, that they are only those there are.
+    #[test]
+    fn decimals_with_an_empty_replacement() {
+        let n = |a: &str| ida(&format!("<number:number-style style:name='N'><number:number number:decimal-places='2' number:min-integer-digits='1' {a}/></number:number-style>"));
+        assert_eq!((n("number:decimal-replacement=''"), n("number:decimal-replacement='--'"), n("")), ("0.##".into(), "0.00".into(), "0.00".into()));
+        assert_eq!(n("number:decimal-replacement='' number:min-decimal-places='1'"), "0.0#");
     }
     /// Found by the fuzzer: a format code of a megabyte took seconds to convert.
     #[test]
