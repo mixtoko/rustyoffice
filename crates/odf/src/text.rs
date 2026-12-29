@@ -195,7 +195,7 @@ fn to_rtf_inside(ooxml: &[u8], paint: PaintChart, again: Option<fn(&[u8]) -> Opt
     if doc.begins_with_changed_break() {
         doc.warn(changes::FIRST_BREAK);
     }
-    let mut warnings: Vec<String> = doc.warnings.iter().filter(|w| !w.contains("bibliográficas")).map(|w| unsaid::in_rtf(w)).collect();
+    let mut warnings: Vec<String> = doc.warnings.iter().filter(|w| !w.contains("bibliográficas")).filter_map(|w| unsaid::in_rtf(w)).collect();
     drop(doc);
     warnings.extend(more.into_iter().map(String::from));
     let bytes = text.into_bytes();

@@ -403,6 +403,9 @@ fn an_rtf_says_what_it_loses() {
     ] {
         assert_eq!(rtf(&body).warnings, [what], "{body}");
     }
+    // This it does have.
+    let c = rtf(&cell("<w:tcBorders><w:top w:val=\"triple\" w:sz=\"12\"/></w:tcBorders>", ""));
+    assert!(c.warnings.is_empty() && String::from_utf8_lossy(&c.bytes).contains("\\brdrtriple"), "{:?}", c.warnings);
     let x = "<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"/>";
     let mut q = ooxml::Package::from_bytes(with_part("http://schemas.microsoft.com/office/2011/relationships/commentsExtended", x)).unwrap();
     q.set("word/comments.xml", b"<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><w:comment w:id=\"0\" w:author=\"A\"><w:p w14:paraId=\"00000001\"><w:r><w:t>hm</w:t></w:r></w:p></w:comment></w:comments>".to_vec());
@@ -410,5 +413,20 @@ fn an_rtf_says_what_it_loses() {
         q.set("word/more/part.xml", format!("<w15:commentsEx xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\"><w15:commentEx w15:paraId=\"00000001\" w15:done=\"{done}\"/></w15:commentsEx>").into_bytes());
         let w = to_rtf(&q.write().unwrap(), &mut |_, _| None).unwrap().warnings;
         assert_eq!(w.iter().filter(|w| w.contains("comentarios sueltos")).count(), said, "{w:?}");
+    }
+}
+
+/// What only LibreOffice has: it went with nothing said.
+#[test]
+fn what_only_a_text_of_libreoffice_has_is_said() {
+    let said = |body: &str| to_docx(&super::tests::odt("", "", body, "")).unwrap().warnings;
+    assert!(said("<text:p>a</text:p>").is_empty());
+    for (body, what) in [
+        ("<text:p><text:execute-macro text:name=\"Standard.M.a\">m</text:execute-macro></text:p>", crate::left_behind::MACRO),
+        ("<text:p><text:dde-connection text:connection-name=\"q\">m</text:dde-connection></text:p>", crate::left_behind::DDE),
+        ("<text:p>a<draw:frame svg:width=\"2cm\" svg:height=\"1cm\"><draw:floating-frame xlink:href=\"a.html\"/></draw:frame></text:p>", crate::left_behind::PAGES),
+        ("<text:p>a<draw:frame svg:width=\"2cm\" svg:height=\"1cm\"><draw:plugin xlink:href=\"a.mp4\"/></draw:frame></text:p>", crate::left_behind::FILMS),
+    ] {
+        assert_eq!(said(body), [what], "{body}");
     }
 }

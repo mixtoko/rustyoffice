@@ -102,3 +102,23 @@ fn what_add_ins_put_and_the_guides_of_a_master_are_told() {
     }
     assert!(from_pptx(&Editor::blank().bytes().unwrap()).unwrap().warnings.is_empty());
 }
+
+/// The way back: what only LibreOffice has went with nothing said.
+#[test]
+fn what_only_a_presentation_of_libreoffice_has_is_told() {
+    const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:script="urn:oasis:names:tc:opendocument:xmlns:script:1.0""#;
+    let told = |inside: &str, geometry: &str| {
+        let shape = format!(r#"<draw:custom-shape svg:x="1cm" svg:y="1cm" svg:width="5cm" svg:height="3cm"><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="rectangle"{geometry}/>{inside}</draw:custom-shape>"#);
+        let b = format!(r#"<office:document {NS} office:mimetype="application/vnd.oasis.opendocument.presentation"><office:body><office:presentation><draw:page draw:name="p">{shape}</draw:page></office:presentation></office:body></office:document>"#);
+        crate::slides::to_pptx(b.as_bytes()).unwrap().warnings
+    };
+    let does = |x: &str| format!("<office:event-listeners>{x}</office:event-listeners>");
+    assert!(told(&does(r#"<presentation:event-listener script:event-name="dom:click" presentation:action="next-page"/>"#), "").is_empty());
+    for (inside, geometry, what) in [
+        (does(r#"<presentation:event-listener script:event-name="dom:click" presentation:action="fade-out"/>"#), "", "Las formas que se ocultan o se mueven al pulsarlas dejan de hacerlo."),
+        (does(r#"<script:event-listener script:event-name="dom:click" script:language="ooo:script"/>"#), "", "Lo que ejecuta una macro al pulsarlo deja de hacerlo."),
+        (String::new(), " draw:extrusion=\"true\"", "Las formas con volumen (extrusión) de LibreOffice quedan planas."),
+    ] {
+        assert_eq!(told(&inside, geometry), [what]);
+    }
+}

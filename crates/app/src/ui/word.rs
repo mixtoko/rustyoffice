@@ -32,6 +32,9 @@ pub(super) enum Format {
     Letters(CharFormat),
     Paragraph(ParaFormat),
 }
+/// How long it is said that a field no longer takes its value from the data of the document.
+const UNLINKED_SEEN: std::time::Duration = std::time::Duration::from_secs(8);
+
 impl App {
     pub fn new_document(&mut self) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Documento {}", n))).unwrap_or(1);
@@ -148,7 +151,14 @@ impl App {
         let r = r.and_then(|_| f(v, &mut self.fonts));
         match r {
             Ok(x) => {
-                p.note = v.writes_out_of_box().then(|| crate::lang::tr("El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño").to_string());
+                let unlinked = v.editor_mut().is_some_and(|e| std::mem::take(&mut e.unlinked));
+                if unlinked {
+                    self.unlinked = Some((p.id, std::time::Instant::now()));
+                }
+                // It stays while the rest of the word is typed.
+                let unlinked = self.unlinked.is_some_and(|(t, at)| t == p.id && at.elapsed() < UNLINKED_SEEN);
+                let unlinked = unlinked.then(|| crate::lang::tr("Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian").to_string());
+                p.note = v.writes_out_of_box().then(|| crate::lang::tr("El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño").to_string()).or(unlinked);
                 self.find_again_here();
                 Some(x)
             }
@@ -292,6 +302,7 @@ impl App {
         }
         match a {
             Action::Undo | Action::Redo => {
+                self.unlinked = None;
                 self.in_word(|v, f| {
                     v.undo(f, a == Action::Redo);
                     Ok(())

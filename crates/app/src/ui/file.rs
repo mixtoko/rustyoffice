@@ -672,6 +672,8 @@ impl App {
                                 e.set_csv(std::mem::take(&mut b), tabs);
                             }
                         }
+                        // Who only asked for a copy has the workbook still: it is for the one who asked for a conversion.
+                        lost = e.csv_losses(&v.workbook).iter().map(|t| crate::lang::tr(t).to_string()).collect();
                         if becomes {
                             // A copy has what is seen. This is all there will be: a number goes with all its decimals.
                             b = e.csv_bytes(&v.workbook).ok_or("no hay nada que guardar")?;

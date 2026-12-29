@@ -114,12 +114,22 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
     if cut {
         l.doc.warn(crate::CUT);
     }
+    left(&content, &mut l.doc);
+    left(&styles, &mut l.doc);
     if macros {
         l.doc.warn(crate::macros::NOTICE);
     }
     l.controls.warnings(macros).for_each(|w| l.doc.warn(w));
     l.settle_lines();
     Ok(l.doc)
+}
+
+/// Says what `e` has that is not read.
+fn left(e: &E, doc: &mut Doc) {
+    if let Some(w) = crate::left_behind::in_text((&e.n, &|k| e.attr(k))) {
+        doc.warn(w);
+    }
+    e.elems().for_each(|x| left(x, doc));
 }
 
 /// LibreOffice measures tabs from the indent unless the document says otherwise

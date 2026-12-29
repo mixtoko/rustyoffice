@@ -1474,3 +1474,46 @@ Los documentos que un documento maestro de Word tiene en otros archivos no se gu
 en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	PPTX batean kota-lerroek programa honetan bakarrik dute neurria: besteetan zifrarik gabeko geziak dira
 la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	tinta eta 3D ereduak irudi gisa gordetzen dira: jada ezin dira trazuak ezabatu, ezta eredua biratu ere
 los controles ActiveX de las diapositivas se pierden	diapositiben ActiveX kontrolak galtzen dira
+los comentarios no van en un libro electrónico	iruzkinak ez doaz liburu elektroniko batean
+los encabezados y los pies de página no van en un libro electrónico	goiburuak eta orri-oinak ez doaz liburu elektroniko batean
+De los vídeos y los sonidos de un texto solo queda su imagen, si tienen una.	Testu bateko bideoetatik eta soinuetatik irudia bakarrik geratzen da, baldin badute.
+Los campos que ejecutan una macro se quedan solo con su texto.	Makro bat exekutatzen duten eremuak testuarekin bakarrik geratzen dira.
+Los enlaces DDE se quedan con su último contenido.	DDE estekak azken edukiarekin geratzen dira.
+Los marcos que enseñan una página web u otro archivo no se convierten.	Web-orri bat edo beste fitxategi bat erakusten duten markoak ez dira bihurtzen.
+las formas con volumen (extrusión) de LibreOffice quedan planas	LibreOfficeren bolumendun formak (estrusioa) lau geratzen dira
+las formas que se ocultan o se mueven al pulsarlas dejan de hacerlo	klik egitean ezkutatzen edo mugitzen diren formek ez dute gehiago egiten
+lo que ejecuta una macro al pulsarlo deja de hacerlo	klik egitean makro bat exekutatzen duenak ez du gehiago egiten
+Las líneas de cota de una hoja quedan como flechas sin su medida.	Orri bateko kota-lerroak gezi gisa geratzen dira, neurririk gabe.
+Un rango con botones de filtro que venía de una base de datos o tomaba sus condiciones de otras celdas se queda solo con sus datos.	Datu-base batetik zetorren edo baldintzak beste gelaxka batzuetatik hartzen zituen iragazki-botoidun barrutia bere datuekin bakarrik geratzen da.
+Los datos XML propios del libro (customXml) y los que los complementos ponen en sus hojas no se guardan en ODS.	Liburuaren XML datu propioak (customXml) eta osagarriek haren orrietan jartzen dituztenak ez dira ODSn gordetzen.
+los sonidos al pasar el ratón por encima de algo se pierden	sagua zerbaiten gainetik pasatzean entzuten diren soinuak galtzen dira
+las etiquetas y los datos que los complementos ponen en la presentación se pierden	osagarriek aurkezpenean jartzen dituzten etiketak eta datuak galtzen dira
+las guías propias de una diapositiva, de un patrón o de un diseño se pierden	diapositiba, maisu edo diseinu baten gida propioak galtzen dira
+los datos XML propios de la presentación (customXml) se pierden	aurkezpenaren XML datu propioak (customXml) galtzen dira
+Los bloques de texto guardados con el documento (Autotexto y elementos rápidos) no se guardan en ODT.	Dokumentuarekin gordetako testu-blokeak (Autotestua eta elementu azkarrak) ez dira ODTn gordetzen.
+Las respuestas a los comentarios se guardan en RTF como comentarios sueltos, y no se sabe cuáles están resueltos.	Iruzkinen erantzunak iruzkin solte gisa gordetzen dira RTFn, eta ez da jakiten zein dauden ebatzita.
+Las viñetas con una imagen se guardan en RTF con un punto.	Irudidun buletak puntu batekin gordetzen dira RTFn.
+Algún separador de las notas es demasiado largo y no se guarda en ODT.	Oharren bereizleren bat luzeegia da eta ez da ODTn gordetzen.
+Las imágenes de los separadores de las notas no se guardan en ODT.	Oharren bereizleen irudiak ez dira ODTn gordetzen.
+Los textos propios de Word en los separadores de las notas no se guardan en RTF.	Oharren bereizleetan dauden Worden testu propioak ez dira RTFn gordetzen.
+Los textos propios de Word en los separadores de las notas se guardan en ODT, pero otros programas no los enseñan.	Oharren bereizleetan dauden Worden testu propioak ODTn gordetzen dira, baina beste programek ez dituzte erakusten.
+El texto ajustado a un ancho se guarda en RTF con su ancho normal.	Zabalera batera doitutako testua zabalera normalarekin gordetzen da RTFn.
+El texto movido con el control de cambios se guarda en ODT como eliminado de un sitio e insertado en otro.	Aldaketen jarraipenarekin mugitutako testua leku batetik ezabatu eta beste batean txertatu balitz bezala gordetzen da ODTn.
+La alineación de las columnas de las matrices no se guarda en ODT.	Matrizeen zutabeen lerrokatzea ez da ODTn gordetzen.
+La bandeja del papel no se guarda en RTF.	Paper-erretilua ez da RTFn gordetzen.
+La numeración con un formato que RTF no tiene se guarda con cifras.	RTFk ez duen formatu bateko zenbakitzea zifrekin gordetzen da.
+La numeración que pasa a cifras los niveles de encima no se guarda en RTF: cada nivel se ve a su manera.	Goiko mailak zifretara pasatzen dituen zenbakitzea ez da RTFn gordetzen: maila bakoitza bere erara ikusten da.
+La tinta se guarda en ODT como una imagen: allí ya no se puede cambiar.	Tinta irudi gisa gordetzen da ODTn: han ezin da gehiago aldatu.
+Las animaciones de las letras no se guardan en RTF.	Letren animazioak ez dira RTFn gordetzen.
+Las diagonales de las celdas no se guardan en RTF.	Gelaxken diagonalak ez dira RTFn gordetzen.
+Las etiquetas XML y las etiquetas inteligentes puestas en el texto no se guardan en ODT, solo lo que tienen dentro.	Testuan jarritako XML etiketak eta etiketa adimendunak ez dira ODTn gordetzen, barruan dutena bakarrik.
+Las filas ocultas de las tablas se ven en RTF.	Taulen ezkutuko errenkadak RTFn ikusten dira.
+Las imágenes y los cuadros de texto ocultos se ven en RTF.	Ezkutuko irudiak eta testu-koadroak RTFn ikusten dira.
+Las macros, los textos de la barra de estado y otras opciones de los campos de formulario antiguos no se guardan en ODT.	Formulario-eremu zaharren makroak, egoera-barrako testuak eta beste aukera batzuk ez dira ODTn gordetzen.
+Las reacciones a los comentarios no se guardan en ODT.	Iruzkinen erreakzioak ez dira ODTn gordetzen.
+Las sangrías que cambian de lado en las páginas pares se guardan en RTF como las de las impares.	Orri bikoitietan aldez aldatzen diren koskak bakoitietakoak bezala gordetzen dira RTFn.
+Los bordes y las tabulaciones de barra no se guardan en RTF.	Barra-ertzak eta barra-tabulazioak ez dira RTFn gordetzen.
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en RTF.	Letren efektuak (distira, koloretako itzala, isla, ingerada eta gradientea) ez dira RTFn gordetzen.
+Los marcos de las ecuaciones se guardan en ODT, pero LibreOffice no los enseña.	Ekuazioen markoak ODTn gordetzen dira, baina LibreOfficek ez ditu erakusten.
+Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña.	Ekuazioen markoak RTFn gordetzen dira, baina LibreOfficek ez ditu erakusten.
+Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como un marco entero.	Ekuazioen marratuak eta marko osatugabeak marko oso gisa gordetzen dira ODTn.

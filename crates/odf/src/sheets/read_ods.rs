@@ -2979,6 +2979,9 @@ impl Ods {
         }
         // It is asked for each thing of each paragraph. No style has as many parts as this.
         const PARTS: usize = 64;
+        if m.is("measure") {
+            self.warning("Las líneas de cota de una hoja quedan como flechas sin su medida.");
+        }
         let find = |family: &str, name: &str, element: &str, k: &str| {
             if family == "fill-image" {
                 return self.common.get(&format!("/{name}")).filter(|n| n.is(family))?.attr("href").map(String::from);
@@ -3530,6 +3533,10 @@ impl Ods {
     fn database_ranges(&mut self) {
         if self.bases.iter().any(|b| b.attr("display-filter-buttons") == Some("true") && b.child("subtotal-rules").is_some()) {
             self.warning("Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.");
+        }
+        let outside = |b: &&Node| b.attr("display-filter-buttons") == Some("true") && b.children.iter().any(|x| x.name.starts_with("database-source") || x.attr("condition-source").is_some_and(|v| v == "cell-range"));
+        if self.bases.iter().any(|b| outside(&b)) {
+            self.warning("Un rango con botones de filtro que venía de una base de datos o tomaba sus condiciones de otras celdas se queda solo con sus datos.");
         }
         let mut columns_left = super::tables_kept::MAX_COLUMNS;
         // What the conditions that Excel does not have may take in the book.

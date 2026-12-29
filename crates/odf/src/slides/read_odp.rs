@@ -176,11 +176,20 @@ fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 
 }
 
 /// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
+/// What `e` has that is not read.
+fn left(e: &El, lost: &mut std::collections::BTreeSet<&'static str>) {
+    lost.extend(crate::left_behind::in_slides((&e.n, &|k| e.attr(k))));
+    // Those of the document go with its macros, and are said with them.
+    e.elems().filter(|x| !x.is("office:scripts")).for_each(|x| left(x, lost));
+}
+
 pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
     let mut fonts = super::embedded::Fonts::default();
     for root in [content, styles] {
         super::embedded::from_odf(root, z, &mut fonts);
     }
+    let mut lost = std::collections::BTreeSet::new();
+    [content, styles].into_iter().for_each(|e| left(e, &mut lost));
     let mut o = open(content, styles, z);
     let generator = meta.and_then(|m| m.path(&["office:meta", "meta:generator"])).map(|g| g.text()).unwrap_or_default();
     o.exact_borders = generator.trim() == "RustyOffice";
@@ -207,6 +216,8 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     let font_lines = pres_el.attr("ro:lines") != Some("even");
     let greatest_gap = super::guides::gaps_add_up(content).map_or(font_lines, |added| !added);
     let mut p = Pres { from_odf: true, font_lines, greatest_gap, layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, fonts_told: fonts.told, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
+    // They get their full stop with the others.
+    p.warnings.extend(lost.into_iter().map(|w| w.trim_end_matches('.').to_string()));
     p.new_shapes = o.common.get(&("graphic", "standard")).and_then(|e| super::new_shapes::NewShapes::from_odf(e));
     for root in [content, styles] {
         for part in ["office:styles", "office:automatic-styles"] {
