@@ -4,13 +4,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
-## [0.14.2-beta] - 2026-12-29
-
-### Added
-- A new version can be installed from RustyOffice itself: one button downloads it and checks it, and your documents stay open meanwhile. On Linux (the AppImage, or the `.tar.gz` with its `install.sh`) and on macOS it takes the place of the old one; on Windows its installer starts when you close the program, after asking about anything not saved. It is only offered for versions signed by the project, and never for an older one. This version is the first that can do it, so the next one is the first that is installed this way.
-- Whoever opens documents without going through the launcher sees a small sign in the status bar when there is a new version. It never appears while you write nor in a slide show.
-- RustyOffice can look for new versions once a week, if you say so: the launcher asks the first time, and without a yes nothing is asked of anybody. It only asks GitHub which versions there are, and sends nothing of yours. It says what is new in the one it finds, and when it corrects lost data or wrong results. In Preferences it is turned on and off, and Help > Check for Updates does it at any time. Installed with a package of the system, nothing is asked, and it says the command that installs the new one.
-
 ### Fixed
 - RustyWriter: the separators of the notes of a DOCX that are texts or lines of its own are kept in an ODT and come back. They became the usual line without a word.
 - RustyWriter: an index entry in bold or italics, with a range or a text instead of the page, keeps it in an ODT.
@@ -26,6 +19,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: a link that is cut to another place keeps the text it shows.
 - RustyCalc: saving an XLSX as ODS says that its custom XML data do not go; opening an ODS, that dimension lines have no measurement and that ranges with filter buttons lose the database or the criteria they came from.
 - Converting a workbook to CSV from the command line says what a CSV does not keep, as saving it does.
+
+## [0.14.2-beta] - 2026-12-29
+
+### Added
+- A new version can be installed from RustyOffice itself: one button downloads it and checks it, and your documents stay open meanwhile. On Linux (the AppImage, or the `.tar.gz` with its `install.sh`) and on macOS it takes the place of the old one; on Windows its installer starts when you close the program, after asking about anything not saved. It is only offered for versions signed by the project, and never for an older one. This version is the first that can do it, so the next one is the first that is installed this way.
+- Whoever opens documents without going through the launcher sees a small sign in the status bar when there is a new version. It never appears while you write nor in a slide show.
+- RustyOffice can look for new versions once a week, if you say so: the launcher asks the first time, and without a yes nothing is asked of anybody. It only asks GitHub which versions there are, and sends nothing of yours. It says what is new in the one it finds, and when it corrects lost data or wrong results. In Preferences it is turned on and off, and Help > Check for Updates does it at any time. Installed with a package of the system, nothing is asked, and it says the command that installs the new one.
+
+### Fixed
 - AI agents can add text, tables, pictures and charts at the end of a document that has notes, a header or a footer without saying after which paragraph. It was refused.
 - RustyImpress: a slide that is duplicated, pasted or brought from another presentation keeps what is drawn in its notes: pictures, shapes and links. Only the text came.
 - RustyImpress: the sections of a PowerPoint presentation that have no slides stay when it is saved. Adding, moving or deleting any slide deleted them.
