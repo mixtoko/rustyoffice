@@ -1679,6 +1679,13 @@ impl Editor {
                 s.k[i].filter = true;
                 s.shown_or_hidden(l, i, (r.f0 + 1, r.f1.min(h.used.0)), &|_| true);
             }
+            // Among those of a group, they are of it: folded without them, they would be left out.
+            let of = h.outline.axis(rows);
+            let level = if n > 0 && en > 0 { of.level(en - 1).min(of.level(en)) } else { 0 };
+            if level > 0 {
+                std::sync::Arc::make_mut(&mut l.sheets[i]).outline.axis_mut(rows).0.change(en, en + k - 1, level as i8);
+                s.mark(i, rows, en, en + k - 1);
+            }
             if rows && n > 0 {
                 s.see_inserted(l, i, en, k);
             }

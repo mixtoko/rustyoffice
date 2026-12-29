@@ -1473,3 +1473,4 @@ el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	das Sig
 ese campo de firma ya no está o ya está firmado	dieses Signaturfeld ist nicht mehr da oder schon signiert
 el servidor no admite más descargas por ahora: inténtalo más tarde	der Server nimmt vorerst keine Downloads mehr an: versuchen Sie es später noch einmal
 la descarga lleva a un servidor que no es de GitHub	der Download führt zu einem Server, der nicht zu GitHub gehört
+La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	Die Liste enthält Summen zwischen ihren Zeilen, die danach falsch wären: Entfernen Sie sie zuerst, oder wählen Sie nur die Zeilen einer Gruppe aus

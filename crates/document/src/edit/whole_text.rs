@@ -160,10 +160,10 @@ impl Editor {
         } else {
             v.insert(0, Elem::new(0, &format!("{}:p", self.pre)));
         }
-        Some(Clip(v, self.part_at(a.p), true))
+        Some(Clip(v, self.part_at(a.p), true, vec![]))
     }
     /// The first paragraph of an element, or the last one, without going into its boxes.
-    fn last_or_first(&self, e: &Elem, last: bool) -> Option<u32> {
+    pub(super) fn last_or_first(&self, e: &Elem, last: bool) -> Option<u32> {
         let one = |h: &Child| match h {
             Child::E(x) if x.is("p") => self.order.contains_key(&x.id).then_some(x.id),
             Child::E(x) if !x.is("txbxContent") => self.last_or_first(x, last),

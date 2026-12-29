@@ -61,19 +61,17 @@ impl Editor {
             Ok((s, s))
         })
     }
-    /// Merge fields of the paragraphs being edited, in order.
+    /// Merge fields of the document, in order; those of the notes, the headers and the footers after them.
     pub fn merge_fields(&self) -> Vec<FieldView> {
         let mut by: HashMap<u32, &Paragraph> = HashMap::new();
-        for s in &self.doc.sections {
-            paragraphs(&s.blocks, &mut |p| {
-                if p.id != 0 {
-                    by.insert(p.id, p);
-                }
-            });
-        }
+        all_paragraphs(&self.doc, &mut |p| {
+            if p.id != 0 {
+                by.insert(p.id, p);
+            }
+        });
         let mut v = vec![];
         let mut ahead = 0;
-        self.tree.root.walk(&mut |e| {
+        let mut look = |e: &Elem, body: bool| {
             let Some(p) = by.get(&e.id).filter(|_| e.is("p")) else { return };
             let v_of = xml_fields(e);
             let empty = v_of.iter().any(|c| c.field.condition.is_some() && c.texts.is_empty());
@@ -89,11 +87,15 @@ impl Editor {
                 }
                 let next = c.field.next;
                 if let Some((a, b)) = r {
-                    v.push(FieldView { p: p.id, a, b, field: c.field, ahead });
+                    v.push(FieldView { p: p.id, a, b, field: c.field, ahead: if body { ahead } else { 0 } });
                 }
-                ahead += next as u32;
+                ahead += (next && body) as u32;
             }
-        });
+        };
+        self.tree.root.walk(&mut |e| look(e, true));
+        for x in self.others.iter().filter(|x| matches!(x.tree.root.local(), "hdr" | "ftr" | "footnotes" | "endnotes")) {
+            x.tree.root.walk(&mut |e| look(e, false));
+        }
         v
     }
     /// The same, with the conditions looking at what the document keeps now.

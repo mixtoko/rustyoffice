@@ -5,6 +5,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyImpress: a slide that is cut, or copied, and pasted in its presentation keeps its links to the other slides, and a slide cut and pasted elsewhere is still where the others lead. The links disappeared without a word, also between the pages of a drawing in RustyDraw.
+- RustyWriter: a form control that has not been filled in goes on so where it is copied or cut and pasted. Its hint (*Choose an option*) became the answer.
+- RustyWriter: in a mail merge, the fields in the header, the footer and the notes have the data of each letter, and so does the preview. All the letters said `«Name»` there.
+- RustyWriter: in a mail merge to one document or PDF, each letter has its notes. Only the first one had them.
+- RustyWriter: in a mail merge to one document or PDF, the numbered lists and clauses of each copy start again. The second contract started at clause 5, while what refers to its clauses said the right numbers.
+- RustyWriter: in a mail merge to one document or PDF, a cover without a header does not get the one of the letter before.
+- RustyWriter: cutting several clauses and pasting them elsewhere takes along what refers to the last one, also when its paragraph mark is not selected. The reference stayed on the empty paragraph, with the old number.
+- RustyCalc: sorting a list leaves the totals below it where they are. They were sorted as one more row, so a quick descending sort put the total first with `#REF!`. A list with subtotals among its rows is not sorted, and says why: they ended up adding rows of other groups, without a word.
+- RustyCalc: *Remove Duplicates* keeps the totals below the list, which add up what is left. They could be taken as repeated rows, or end up adding the title too.
+- RustyCalc: a row typed just below a chapter, before its `SUBTOTAL`, counts in it. Only the grand total had it.
+- RustyCalc: a row or a column inserted inside a group of the outline is of that group. It stayed in sight when the group was folded, and split it in two.
+- RustyWriter: a chapter cut or copied with its section break and pasted elsewhere in the same document keeps its page: a sideways sheet, its margins, its columns, its header. They were lost, and only the text went. What is around it stays as it was. With the changes tracked, and in cells, notes or another document, only the text goes.
+- RustyWriter: deleting a whole section leaves the next one starting as it did. It took from the deleted one whether to start a page and whether its first page is different.
 - RustyImpress: in the notes of a slide, a format asked for the letters to come goes only to those typed there. Typing fast in another place of the notes could give it to other letters, or close the program.
 - RustyCalc: copying several shapes of a damaged file does not close the program. What cannot be read goes only as a picture.
 - RustyCalc: pasting a whole column with a format no longer fills a million cells when that column has an empty cell with another format near the end of the sheet. After it the workbook took ten times longer to edit and to save.

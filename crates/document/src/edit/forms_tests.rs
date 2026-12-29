@@ -385,3 +385,27 @@ fn an_old_field_gives_its_format_to_what_was_written() {
     let e = editor(&format!("<w:p>{}</w:p>", legacy(ff, "FORMTEXT", "5")), None);
     assert!(e.form_with_format((e.start(), e.start())).is_none());
 }
+
+/// A control that has not been filled in goes on so where it is pasted: its hint is not an answer.
+#[test]
+fn a_control_pasted_without_filling_in_keeps_its_hint() {
+    for cut in [false, true] {
+        let mut e = editor("<w:p><w:r><w:t>Pay: </w:t></w:r></w:p><w:p><w:r><w:t>End</w:t></w:r></w:p>", None);
+        e.pick_hints = ["Choose".into(), "A day".into()];
+        let list = FormKind::List { items: ["Cash", "Card"].map(String::from).to_vec(), free: false };
+        let s = at(&e, 5);
+        e.insert_form((s, s), "How", &list).unwrap();
+        let first = e.start().p;
+        let whole = (TextPos { p: first, i: 0 }, TextPos { p: first, i: e.len(first) });
+        let c = e.copy(whole).unwrap();
+        if cut {
+            e.delete(whole).unwrap();
+        }
+        let z = e.final_();
+        e.paste((z, z), &c).unwrap();
+        let saved = e.bytes().unwrap();
+        for mut e in [e, Editor::from_package(Package::from_bytes(saved).unwrap()).unwrap()] {
+            assert_eq!(xml(&mut e).matches("<w:showingPlcHdr/>").count(), 2 - cut as usize, "{cut}");
+        }
+    }
+}
