@@ -213,8 +213,9 @@ impl Typist {
                 let (w, n, d) = (whole.trim().parse::<f64>().ok()?, n.parse::<u32>().ok()?, d.parse::<u32>().ok().filter(|d| *d > 0)?);
                 Some(w + n as f64 / d as f64 * if whole.trim_start().starts_with('-') { -1. } else { 1. })
             };
-            // `8007-` typed is a text, and in a file it is a negative, as other programs export them.
-            let after_it = |s: &str| s.trim().strip_suffix('-').filter(|x| x.starts_with(|c: char| c.is_ascii_digit()))?.parse::<f64>().ok().map(|x| -x);
+            // `8007-` typed is a text, and in a file it is a negative, as other programs export them;
+            // `8007 -` too, as in the statements of some banks.
+            let after_it = |s: &str| s.trim().strip_suffix('-').filter(|x| x.starts_with(|c: char| c.is_ascii_digit()))?.trim_end().parse::<f64>().ok().map(|x| -x);
             // And `20€-`, an amount: it comes back as `-20€`.
             let owed = |s: &str| amount(s).then(|| s.trim().strip_suffix('-').map(|x| format!("-{}", x.trim()))).flatten();
             let round = |s: &str| s.trim().parse::<f64>().ok().or_else(|| after_it(s)).or_else(|| fraction(s)).filter(|x| x.is_finite()).map_or_else(|| owed(s).unwrap_or_else(|| text(s)), |x| format!("{x:.8e}"));
