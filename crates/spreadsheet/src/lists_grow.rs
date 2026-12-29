@@ -105,7 +105,8 @@ fn formulas(l: &Workbook, i: usize, (f, typed): (u32, u32)) -> Vec<(u32, String,
     o
 }
 /// The total of the column that ends just above `f`, a few empty cells below, with this row in it.
-/// Excel does it when a number is typed and the total is of three cells or more. Those of the columns
+/// Excel does it when a number is typed and the total is of three cells or more. A mean beside a sum
+/// counts the same rows as it, and so do the others that AutoSum writes. Those of the columns
 /// whose formula is put here go with it: of two totals side by side, one would leave the row out.
 fn total(h: &Sheet, f: u32, c: u32) -> Option<(u32, String)> {
     let g = (f + 1..=(f + 1 + GAP).min(MAX_ROWS - 1)).find(|g| full(h, *g, c))?;
@@ -113,12 +114,12 @@ fn total(h: &Sheet, f: u32, c: u32) -> Option<(u32, String)> {
     let Expr::F(name, v) = parse(&x)? else { return None };
     let [Expr::R(r)] = &v[..] else { return None };
     let (a, b) = (r.a, r.b);
-    if name != "SUM" || r.sheet.is_some() || (a.0, b.0) != (c, c) || b.3 || b.2 + 1 != f || a.2 + AGREE as u32 > f {
+    if !["SUM", "AVERAGE", "COUNT", "MAX", "MIN"].contains(&&*name) || r.sheet.is_some() || (a.0, b.0) != (c, c) || b.3 || b.2 + 1 != f || a.2 + AGREE as u32 > f {
         return None;
     }
     let fixed = |x: bool| if x { "$" } else { "" };
     let n = crate::letters(c);
-    Some((g, format!("SUM({}{n}{}{}:{}{n}{})", fixed(a.1), fixed(a.3), a.2 + 1, fixed(b.1), f + 1)))
+    Some((g, format!("{name}({}{n}{}{}:{}{n}{})", fixed(a.1), fixed(a.3), a.2 + 1, fixed(b.1), f + 1)))
 }
 
 impl Editor {

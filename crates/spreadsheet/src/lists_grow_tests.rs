@@ -187,3 +187,16 @@ fn the_totals_side_by_side_count_the_same_rows() {
     e.undo(&mut l, false).unwrap();
     assert_eq!((shown(&l, "C4"), formula(&l, "C5"), shown(&l, "C5")), ("".into(), "SUM(C1:C3)".into(), "12".into()));
 }
+/// The mean beside a sum stayed with the rows that there were.
+#[test]
+fn a_mean_counts_the_same_rows_as_the_sum() {
+    let rows: &[&[&str]] = &[&["1", "1", "1", "1", "1", "1"], &["2", "2", "2", "2", "2", "2"], &["3", "3", "3", "3", "3", "3"], &["=SUM(A1:A3)", "=AVERAGE(B1:B3)", "=COUNT(C1:C3)", "=MAX(D1:D3)", "=MIN(E1:E3)", "=PRODUCT(F1:F3)"]];
+    let mut rows = rows.to_vec();
+    rows.insert(3, &[]);
+    let (mut l, mut e) = book(&rows);
+    for (c, t) in ["A4", "B4", "C4", "D4", "E4", "F4"].iter().zip(["6", "6", "6", "6", "0", "6"]) {
+        put(&mut l, &mut e, c, t);
+    }
+    assert_eq!(["A5", "B5", "C5", "D5", "E5", "F5"].map(|a| shown(&l, a)), ["12", "3", "4", "6", "0", "6"]);
+    assert_eq!((formula(&l, "B5"), formula(&l, "F5")), ("AVERAGE(B1:B4)".into(), "PRODUCT(F1:F3)".into()));
+}
