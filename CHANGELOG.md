@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: a double click on the fill handle does not write over what comes after empty cells: it went through a total written below, with everything that was there.
+- RustyCalc: typing the total or the mean of a list below it, or a row of notes after an empty one, no longer fills the cells beside it with the formulas of the list.
+- RustyCalc: dragging the fill handle down a list with a filter copies, as Excel does, and only the rows that are seen count. The hidden ones were counted, so the numbers jumped. *Series* goes on with them one by one.
+- RustyCalc: a sheet that is moved keeps its cursor, its scroll and its zoom. It took those of the sheet that was in its place.
+- RustyWriter: an ODT with a section that starts on the same page, as a menu in columns under its title, has no empty line before it in LibreOffice. An empty line of an ODT that is there is seen here too.
+- When a file cannot be opened, the reason is said in the language of the interface. Nine of them, as that the file is empty, damaged or no longer there, were always in Spanish.
 - RustyWriter: a date or a time that is locked in a Word file, so that it does not change, says what it said. It showed the one of today, and was saved so as ODT.
 - RustyWriter: the title, the subject and the file name that a text shows are saved as they are seen. The file kept those there were when the field was put, which is what Word shows. *Update Indexes and References* (F9) brings up to date too the date, the author and the number of pages that are saved, and the tables of contents list the fields that a heading has.
 - RustyWriter and RustyImpress: a file saved with another name, or a copy, says its own name in the fields that show it. It said the name it had before until it was saved once more.
