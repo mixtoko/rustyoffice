@@ -62,6 +62,7 @@ const SIGNS: &[(&str, char)] = &[
     ("times", '×'),
     ("div", '÷'),
     ("and", '∧'),
+    ("&", '∧'),
     ("or", '∨'),
     ("neg", '¬'),
     ("circ", '∘'),
@@ -387,7 +388,7 @@ impl Reader {
                     let brace = Elem::Brace { chr: if top { '⏞' } else { '⏟' }, top, base: a };
                     a = if b.is_empty() { vec![brace] } else { vec![Elem::Limit { base: vec![brace], lim: b, bottom: !top }] };
                 }
-                "times" | "cdot" | "div" | "*" | "/" | "and" | "circ" | "odot" | "otimes" | "odivide" | "intersection" | "setminus" | "bslash" => {
+                "times" | "cdot" | "div" | "*" | "/" | "and" | "&" | "circ" | "odot" | "otimes" | "odivide" | "intersection" | "setminus" | "bslash" => {
                     self.i += 1;
                     let s = SIGNS.iter().find(|x| x.0 == p).map_or(p.clone(), |x| x.1.to_string());
                     a.push(text(s));
@@ -546,6 +547,11 @@ impl Reader {
             Tok::Close | Tok::End => {
                 self.i -= 1;
                 return vec![];
+            }
+            // Where it is aligned, as `write` says it.
+            Tok::Quoted(s) if s.is_empty() && matches!(self.show(), Tok::Quoted(n) if n.is_empty()) => {
+                self.i += 1;
+                return vec![text("&")];
             }
             Tok::Quoted(s) => return vec![Elem::Text(s, Style::TEXT)],
             Tok::Literal(c) => return vec![text(c.to_string())],
@@ -842,6 +848,8 @@ fn delim(d: &str, opener: bool) -> String {
     }
 }
 
+/// The mark of alignment of Word, `&`: two texts with nothing, that are not seen anywhere.
+const ALIGNED: &str = "\"\" \"\"";
 /// Plain text, with words for the symbols.
 fn push_text(t: &str, e: Style, o: &mut Vec<String>) {
     // An upright function name is the StarMath keyword itself, not `nitalic {s i n}`.
@@ -916,7 +924,9 @@ fn push_text(t: &str, e: Style, o: &mut Vec<String>) {
                     v.push(c.to_string());
                 }
             }
-            None if "+-=<>/*,;:!|'&?@$.".contains(c) => {
+            // Where the lines of several are aligned: LibreOffice would write a sign, and has no such thing.
+            None if c == '&' => v.push(ALIGNED.into()),
+            None if "+-=<>/*,;:!|'?@$.".contains(c) => {
                 let s = c.to_string();
                 // So they do not merge into a double symbol when read back.
                 if v.last().is_some_and(|u| matches!(format!("{u}{s}").as_str(), "<=" | ">=" | "<>" | "<<" | ">>" | "+-" | "-+" | "->")) {
@@ -994,8 +1004,17 @@ fn elem_to(e: &Elem, o: &mut Vec<String>) {
             s.push_str(&format!("{{{}}}", write(base)));
             o.push(s);
         }
-        Elem::Delim { opener, closes, parts, grows, .. } => {
-            let inside = parts.iter().map(write).collect::<Vec<_>>().join(" mline ");
+        Elem::Delim { opener, closes, sep, parts, grows } => {
+            let between = match sep.as_str() {
+                "|" => " mline ".into(),
+                "" => " ".into(),
+                s => {
+                    let mut v = vec![];
+                    push_text(s, Style::default(), &mut v);
+                    format!(" {} ", v.join(" "))
+                }
+            };
+            let inside = parts.iter().map(write).collect::<Vec<_>>().join(&between);
             let plain = |a: &str, z: &str| (a == "(" && z == ")") || (a == "[" && z == "]");
             let name = DELIMS.iter().find(|x| x.2 == format!("{opener}{closes}"));
             if !grows && plain(opener, closes) {
@@ -1097,6 +1116,23 @@ mod tests {
             s.push_str("sqrt{");
         }
         let _ = read(&s);
+    }
+    /// LibreOffice reads a `&` as a sign, and a `mline` as a line between the parts.
+    #[test]
+    fn what_word_aligns_and_what_it_puts_between() {
+        let rows = |a: &str, b: &str| vec![Elem::Equations(vec![vec![t(a), t("&"), t("="), t("1")], vec![t(b), t("&"), t("="), t("2")]])];
+        let s = write(&rows("x", "y"));
+        assert!(!s.contains('&') && s.contains("x \"\" \"\" = 1"), "{s}");
+        assert!(matches!(&read(&s)[..], [Elem::Equations(v)] if v.len() == 2 && v[0] == [t("x&=1")] && v[1] == [t("y&=2")]), "{:?}", read(&s));
+        // The sign of LibreOffice, that goes on being one.
+        assert_eq!((read("a & b"), write(&read("a & b"))), (vec![t("a∧b")], "a and b".into()));
+        let of = |sep: &str| vec![Elem::Delim { opener: "(".into(), closes: ")".into(), sep: sep.into(), parts: vec![vec![t("a")], vec![t("b")]], grows: true }];
+        assert_eq!(write(&of(";")), "left ( a ; b right )");
+        assert_eq!(write(&of("|")), "left ( a mline b right )");
+        assert_eq!(write(&of("")), "left ( a b right )");
+        for sep in [";", ",", "|", "", "→"] {
+            assert!(crate::Equation::fresh(read(&write(&of(sep))), false).said().contains(sep), "{sep}");
+        }
     }
     #[test]
     fn round_trip() {

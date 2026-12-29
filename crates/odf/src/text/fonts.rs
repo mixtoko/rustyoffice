@@ -121,7 +121,7 @@ pub fn to_odt(used: &std::collections::BTreeSet<String>, fonts: &[Font], mut fil
             Some(Class::Fixed) => " style:font-family-generic=\"modern\" style:font-pitch=\"fixed\"",
             _ => "",
         };
-        if f.is_some_and(|f| f.symbols) {
+        if f.is_some_and(|f| f.symbols) || ooxml::symbol_fonts::is(name) {
             o += " style:font-charset=\"x-symbol\"";
         }
         let (Some(f), Some((manifest, parts))) = (f.filter(|f| f.carried()), files.as_mut()) else {

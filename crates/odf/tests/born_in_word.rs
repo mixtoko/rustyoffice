@@ -127,3 +127,82 @@ fn a_check_box_keeps_its_own_signs() {
     let usual = "<w14:checkedState w14:val=\"2612\" w14:font=\"MS Gothic\"/><w14:uncheckedState w14:val=\"2610\" w14:font=\"MS Gothic\"/>";
     assert!(!part(&from_docx(&b(1, usual, "x")).unwrap().bytes, "content.xml").contains("ro:word"));
 }
+
+const THEME: &str = r#"<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:clrScheme name="C"><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:accent1><a:srgbClr val="4472C4"/></a:accent1></a:clrScheme></a:themeElements></a:theme>"#;
+/// A shape of Word, with its style and the letters `t`.
+fn shape(kind: &str, letters: &str, body: &str, t: &str) -> String {
+    format!(r#"<w:r><w:drawing><wp:inline><wp:extent cx="1800000" cy="900000"/><wp:docPr id="1" name="S"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr{kind}/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1800000" cy="900000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="1F3864"/></a:solidFill></wps:spPr>{letters}<wps:txbx><w:txbxContent>{t}</w:txbxContent></wps:txbx><wps:bodyPr>{body}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"#)
+}
+fn with_theme(b: Vec<u8>) -> Vec<u8> {
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let r = String::from_utf8(q.part("word/_rels/document.xml.rels").unwrap()).unwrap();
+    q.set("word/_rels/document.xml.rels", r.replace("</Relationships>", &format!("<Relationship Id=\"th\" Type=\"{REL}/theme\" Target=\"theme/theme1.xml\"/></Relationships>")).into_bytes());
+    q.set("word/theme/theme1.xml", THEME.as_bytes().to_vec());
+    q.write().unwrap()
+}
+/// The shapes that Word draws have white letters because their style says so, and nothing else.
+#[test]
+fn the_letters_of_a_shape_have_the_colour_of_its_style() {
+    let style = |c: &str| format!("<wps:style><a:lnRef idx=\"0\"/><a:fillRef idx=\"0\"/><a:effectRef idx=\"0\"/><a:fontRef idx=\"minor\">{c}</a:fontRef></wps:style>");
+    let white = style("<a:schemeClr val=\"lt1\"/>");
+    let t = "<w:p><w:r><w:t>blanca</w:t></w:r><w:r><w:rPr><w:color w:val=\"C00000\"/></w:rPr><w:t>roja</w:t></w:r></w:p>";
+    let table = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"900\"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+    for text in [t.to_string(), format!("{table}{t}")] {
+        let odt = from_docx(&with_theme(docx(&p(&shape("", &white, "", &text))))).unwrap().bytes;
+        let back = part(&to_docx(&odt).unwrap().bytes, "word/document.xml");
+        let before = |x: &str| back.split(x).next().unwrap().rsplit("<w:r>").next().unwrap().to_string();
+        assert!(before("blanca").contains("w:val=\"FFFFFF\""), "{back}");
+        assert!(before("roja").contains("w:val=\"C00000\"") && !before("roja").contains("FFFFFF"), "{back}");
+        assert!(!before("antes").contains("w:color"), "{back}");
+    }
+    // Black is what they are, and it is not said.
+    for c in ["<a:schemeClr val=\"dk1\"/>", ""] {
+        let x = part(&from_docx(&with_theme(docx(&p(&shape("", &style(c), "", "<w:p><w:r><w:t>negra</w:t></w:r></w:p>"))))).unwrap().bytes, "content.xml");
+        assert!(x.contains("negra") && !x.contains("fo:color=\"#000000\"") && !x.contains("fo:color=\"#ffffff\""), "{x}");
+    }
+}
+/// Letters bent by Word that say no colour have the one of the style of the shape, or are black.
+#[test]
+fn a_word_art_without_a_colour_has_the_one_of_its_style() {
+    let bent = "<a:prstTxWarp prst=\"textWave1\"><a:avLst/></a:prstTxWarp>";
+    let of = |style: &str, rpr: &str| part(&from_docx(&with_theme(docx(&p(&shape("", style, bent, &format!("<w:p><w:r>{rpr}<w:t>onda</w:t></w:r></w:p>")))))).unwrap().bytes, "content.xml").to_lowercase();
+    let style = |c: &str| format!("<wps:style><a:lnRef idx=\"0\"/><a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"0\"/><a:fontRef idx=\"minor\">{c}</a:fontRef></wps:style>");
+    for rpr in ["", "<w:rPr><w:color w:val=\"auto\"/></w:rPr>", "<w:rPr><w:sz w:val=\"40\"/></w:rPr>"] {
+        all_in(&of("", rpr), &["onda", "draw:fill=\"solid\"", "draw:fill-color=\"#000000\""]);
+        all_in(&of(&style("<a:schemeClr val=\"lt1\"/>"), rpr), &["draw:fill=\"solid\"", "draw:fill-color=\"#ffffff\""]);
+    }
+    all_in(&of(&style("<a:schemeClr val=\"lt1\"/>"), "<w:rPr><w:color w:val=\"C00000\"/></w:rPr>"), &["draw:fill-color=\"#c00000\""]);
+}
+/// Lines aligned at a sign, and what goes between the parts of a parenthesis.
+#[test]
+fn an_equation_says_the_same_in_an_odt() {
+    let r = |t: &str| format!("<m:r><m:t>{t}</m:t></m:r>");
+    let line = |x: &str| format!("<m:e>{}</m:e>", r(x));
+    let m = format!("<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:eqArr>{}{}</m:eqArr><m:d><m:dPr><m:sepChr m:val=\";\"/></m:dPr>{}{}</m:d></m:oMath>", line("x&amp;=1"), line("y&amp;=2"), line("a"), line("b"));
+    let odt = from_docx(&docx(&p(&m))).unwrap().bytes;
+    let mut q = ooxml::Package::from_bytes(odt.clone()).unwrap();
+    let x = String::from_utf8(q.part("Object 1/content.xml").unwrap()).unwrap();
+    assert!(!x.contains("&amp;") && !x.contains("mline") && x.contains("a ; b"), "{x}");
+    let back = part(&to_docx(&odt).unwrap().bytes, "word/document.xml");
+    all_in(&back, &["x&amp;=1", "y&amp;=2", ";"]);
+}
+/// A control that begins its paragraph and has nothing before a space: the ODT was not saved.
+#[test]
+fn a_space_after_the_first_control_is_not_lost() {
+    for inside in ["", "<w:r><w:t xml:space=\"preserve\"> con</w:t></w:r>", "<w:r><w:rPr/></w:r>"] {
+        for pr in ["", "<w:text/>", "<w:alias w:val=\"N\"/>"] {
+            let b = docx(&format!("<w:p><w:sdt><w:sdtPr>{pr}</w:sdtPr><w:sdtContent>{inside}</w:sdtContent></w:sdt><w:r><w:t xml:space=\"preserve\"> tras</w:t></w:r></w:p>"));
+            let odt = from_docx(&b).unwrap_or_else(|e| panic!("{e}: {pr} {inside}")).bytes;
+            assert!(odf::text::same_text(&b, &to_docx(&odt).unwrap().bytes));
+        }
+    }
+}
+/// The signs of Word are of fonts that others have to know that are of signs, whatever the file says.
+#[test]
+fn the_fonts_of_signs_are_said_to_be_so() {
+    let x = part(&from_docx(&docx(&p("<w:r><w:sym w:font=\"Wingdings\" w:char=\"F04A\"/></w:r><w:r><w:sym w:font=\"Symbol\" w:char=\"F06D\"/></w:r>"))).unwrap().bytes, "content.xml");
+    for f in ["Wingdings", "Symbol"] {
+        let face = x.split("<style:font-face ").find(|t| t.contains(&format!("style:name=\"{f}\""))).unwrap().split('>').next().unwrap();
+        assert!(face.contains("style:font-charset=\"x-symbol\""), "{face}");
+    }
+}

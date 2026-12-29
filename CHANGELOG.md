@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: the signs that Word inserts from the Symbol and Wingdings fonts are the ones that they are: the micro of 10 μm was read as an m, and replacing the m took it away. LibreOffice shows those of Wingdings in an ODT too.
+- RustyWriter: the white letters that the shapes of Word have by their style go on being white in an ODT. They became black.
+- RustyWriter: a DOCX with a content control at the beginning of a paragraph, before a space, can be saved as ODT. It was refused.
+- Equations: in an ODT, the lines of Word aligned at a sign no longer have an ∧ and a question mark in LibreOffice, and what goes between the parts of a parenthesis is kept. It became a vertical line. An & of LibreOffice is its ∧.
 - RustyCalc: the validations that Excel keeps apart, as those with a list in another sheet, are there: their list is shown and what is typed is checked. They were not read, so another one could be set over them, and they stayed behind when their cells were cut or copied.
 - RustyCalc: the text of a shape linked to a cell, the ranges to consolidate, the parameters of a query and the sparklines follow the cells that they name when rows, columns or cells are moved, or a sheet gets another name. They went on naming the old place. The sparklines and the linked shapes of a copied sheet show the cells of the copy.
 - RustyCalc: cutting the source of a pivot table, or cells named in a calculated column of a table, is followed by them also when no formula uses those cells.

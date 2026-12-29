@@ -72,3 +72,18 @@ fn the_text_of_a_drawing_is_not_the_one_of_the_paragraph() {
     let x = String::from_utf8(ooxml::Package::from_bytes(b).unwrap().part("word/document.xml").unwrap().to_vec()).unwrap();
     assert!(x.contains("<w:delText>uno") && x.contains(inside), "{x}");
 }
+/// The micro of `10 μm` is a letter of the Symbol font, and it was read as `10 mm`: replacing an `m`
+/// took it away. It is saved as it was.
+#[test]
+fn the_letters_of_symbol_are_greek() {
+    let own = "<w:sym w:font=\"Symbol\" w:char=\"F06D\"/>";
+    let mut e = editor_with(&format!("<w:p><w:r><w:t xml:space=\"preserve\">10 </w:t></w:r><w:r>{own}</w:r><w:r><w:t>m fin</w:t></w:r></w:p>"));
+    let p = e.start().p;
+    assert_eq!(e.logical(p), "10 μm fin");
+    // What is changed beside it leaves it alone.
+    let (from, to) = (TextPos { p, i: 5 }, TextPos { p, i: 6 });
+    e.write((from, to), "g", &[]).unwrap();
+    assert_eq!(e.logical(p), "10 μg fin");
+    let x = String::from_utf8(ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap().part("word/document.xml").unwrap()).unwrap();
+    assert!(x.contains(own), "{x}");
+}
