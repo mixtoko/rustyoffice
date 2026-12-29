@@ -261,7 +261,7 @@ const DRAWING: &[Feature] = &[
     ("layers", &[("<draw:layer ", 6), ("draw:layer=\"Capa &amp; &lt;1&gt;\"", 1)], &[], |e, i| {
         let v = rects(e, i, 2)?;
         let mut l = e.layers();
-        l.push(Layer { name: "Capa & <1>".into(), visible: true, printable: false, locked: true });
+        l.push(Layer { name: "Capa & <1>".into(), visible: true, printable: false, locked: true, says: Default::default() });
         e.poner_capas(l)?;
         e.poner_capa(i, &[v[0].0], Some("Capa & <1>"))
     }),

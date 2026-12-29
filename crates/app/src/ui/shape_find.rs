@@ -63,11 +63,13 @@ impl App {
         }
         let place = v.current_hit();
         let (positions, shapes) = match place {
-            _ if all => (v.matches.clone(), v.in_shapes.clone()),
+            // What a filter hides stays, as when writing in several cells or deleting them.
+            _ if all => (v.matches.iter().copied().filter(|x| !hidden(v, x)).collect(), v.in_shapes.clone()),
             Some(Hit::Cell(i, f, c)) => (vec![(i, f, c)], vec![]),
             Some(Hit::Shape(x)) => (vec![], vec![x]),
             None => (vec![], vec![]),
         };
+        let kept = if all { v.matches.len() - positions.len() } else { 0 };
         let total = positions.len() + shapes.len();
         let arts = self.arts_that_change(&shapes);
         let Some(v) = self.sheet_view() else { return };
@@ -108,7 +110,10 @@ impl App {
         let in_formulas = new_items.iter().flat_map(|(i, v)| v.0.iter().map(move |x| (*i, x))).filter(|(i, x)| x.2.is_some() && v.workbook.sheets.get(*i).is_some_and(|h| h.formula(x.0, x.1).is_some())).count();
         let letters = presentation::edit::look_changes(look);
         let told = move |app: &mut App| {
-            let with = if in_formulas > 0 { format!(" ({})", trf!("{} con fórmula", in_formulas)) } else { String::new() };
+            let mut with = if in_formulas > 0 { format!(" ({})", trf!("{} con fórmula", in_formulas)) } else { String::new() };
+            if kept > 0 {
+                with += &format!(" · {}", trf!("{} sin tocar, en filas que oculta el filtro", kept));
+            }
             if n < total {
                 app.notify(if in_shapes { trf!("{} de {}: el resto no se puede cambiar", n, total) } else { trf!("{} de {}: el resto es el resultado de una fórmula o un formato", n, total) } + &with);
             } else if all {
@@ -138,6 +143,10 @@ impl App {
             e.replace_in_shapes(l, i, &shapes, only_look, &letters)
         }), move |app, _| told(app));
     }
+}
+/// Whether a cell is in a row that a filter hides.
+fn hidden(v: &crate::sheet_view::SheetView, (i, f, _): &(usize, u32, u32)) -> bool {
+    v.workbook.sheets.get(*i).is_some_and(|h| h.filtered(*f))
 }
 /// What is to be written in each piece of the shapes.
 fn with_new_text(v: &crate::sheet_view::SheetView, shapes: Vec<InShape>, master: &search::Pattern, a: &str, only_look: bool) -> Shapes {
@@ -186,6 +195,25 @@ mod tests {
         ::spreadsheet::shape_words::with_words(&b.app.sheet_view().unwrap().workbook.sheets[0], 0).map(|x| x.2.text.clone()).collect()
     }
 
+    /// It also wrote in the rows that a filter hides, without a word.
+    #[test]
+    fn replacing_all_leaves_what_a_filter_hides() {
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("k\tv\nx\tneedle\ny\tneedle\nx\tneedle\n");
+        b.app.edit(|e, v| {
+            e.filter_values(&mut v.workbook, 0, ::spreadsheet::Range::read("A1:B4"))?;
+            e.filter_column(&mut v.workbook, 0, 0, Some(vec!["x".into()]))
+        }).unwrap();
+        search(&mut b, &[]);
+        assert_eq!(b.app.match_count().0, 3);
+        b.app.make(Action::ReplaceField);
+        b.app.key(Key::Char('n'), Mods::default(), Some("n"));
+        b.app.make(Action::Replace(true));
+        let seen = |b: &mut Bench, f: u32| { let v = b.app.sheet_view().unwrap(); v.workbook.visible(&v.workbook.sheets[0], f, 1) };
+        assert_eq!([1, 2, 3].map(|f| seen(&mut b, f)), ["n", "needle", "n"]);
+        assert_eq!(b.app.tabs[0].note.as_deref().unwrap_or_default(), "2 celdas cambiadas · 1 sin tocar, en filas que oculta el filtro");
+    }
     #[test]
     fn only_in_the_chosen_shapes() {
         let mut b = bench();

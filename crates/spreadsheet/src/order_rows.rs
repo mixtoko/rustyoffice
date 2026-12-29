@@ -2,7 +2,7 @@
 //! the rows are laid again with the cells of others, and only what does not follow them is computed.
 use crate::dump::{CONTENT, STYLE};
 use crate::edit::{Editor, R};
-use crate::functions::shift;
+use crate::functions::{carried, shift};
 use crate::recalc::{Graph, Pos, Read, Reader};
 use crate::{Cell, Formula, Kind, Range, Row, Sheet, Workbook, MAX_ROWS};
 use std::collections::{BTreeSet, HashMap};
@@ -11,9 +11,13 @@ use std::sync::Arc;
 /// Fewer cells than this go one by one, and undo only keeps those.
 const FROM: u64 = 5_000;
 
-/// How far up and down the formulas of a shared one read, from their row. `None`: not known.
+/// How far up and down the formulas of a shared one read, from their row. `None`: not known, or
+/// not all that they read goes with them.
 type Reach = Option<(u32, u32)>;
-fn reach(base: &(u32, u16, Box<str>)) -> Reach {
+fn reach(base: &(u32, u16, Box<str>), own: &str) -> Reach {
+    if base.2.contains('!') && carried(&base.2, 1, 0, own) != shift(&base.2, 1, 0) {
+        return None;
+    }
     let (mut up, mut down) = (0, 0);
     crate::plain::rewrite(&base.2, false, |_, x| {
         for k in std::iter::once(&x.a).chain(&x.b).filter(|k| !k.3 && !x.columns) {
@@ -32,11 +36,11 @@ fn moved(h: &Sheet, reaches: &mut HashMap<u32, Reach>, (from, c, x): &(u32, u16,
     let d = to as i64 - *from as i64;
     let t = match x {
         _ if d == 0 => x.clone(),
-        Formula::Own(t) => Formula::Own(shift(t, d, 0).into()),
+        Formula::Own(t) => Formula::Own(carried(t, d, 0, &h.name).into()),
         // The same, unless it reads out of the sheet: from there on it says #REF! wherever it goes.
-        Formula::Shared(k) => match reaches.entry(*k).or_insert_with(|| h.bases.get(k).and_then(reach)) {
+        Formula::Shared(k) => match reaches.entry(*k).or_insert_with(|| h.bases.get(k).and_then(|b| reach(b, &h.name))) {
             r if fits(r, *from) && fits(r, to) => x.clone(),
-            _ => h.formula(*from, *c as u32).map_or_else(|| x.clone(), |t| Formula::Own(shift(&t, d, 0).into())),
+            _ => h.formula(*from, *c as u32).map_or_else(|| x.clone(), |t| Formula::Own(carried(&t, d, 0, &h.name).into())),
         },
     };
     (to, *c, t)

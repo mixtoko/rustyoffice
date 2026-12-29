@@ -693,7 +693,7 @@ impl Desk {
                 let last = l.last().map(|l| l.name.clone());
                 if d.yes(2) {
                     let name = format!("Capa {}", l.len());
-                    l.push(Layer { name: name.clone(), visible: true, printable: true, locked: false });
+                    l.push(Layer { name: name.clone(), visible: true, printable: true, locked: false, says: Default::default() });
                     e.change_layers(l, &[])?;
                     let ids: Vec<u32> = self.some(i, d)?.iter().map(|s| s.id).collect();
                     self.e.poner_capa(i, &ids, Some(&name))?;

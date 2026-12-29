@@ -398,6 +398,35 @@ mod tests {
         e.undo(&mut l, false);
         assert_eq!((l.sheets.len(), l.sheets[0].objects.len()), (1, 2));
     }
+    /// A total by name in the copy of a month went on adding up the first one, and a name of the sheet was lost.
+    #[test]
+    fn the_names_of_its_cells_go_with_the_copy() {
+        let (mut l, mut e) = workbook();
+        let base = l.sheets[0].name.clone();
+        e.add_sheet(&mut l, 0).unwrap();
+        e.rename(&mut l, 1, &format!("My{base}")).unwrap();
+        e.write(&mut l, 0, vec![(20, 0, "5".into()), (21, 0, "6".into())]).unwrap();
+        e.write(&mut l, 1, vec![(20, 0, "2".into())]).unwrap();
+        for (name, sheet, cells) in [("Hours", None, format!("{base}!$A$21:$A$22")), ("Rate", None, format!("My{base}!$A$21")), ("Own", Some(0), format!("{base}!$A$22")), ("Twice", None, "Hours*2".into())] {
+            e.define_name(&mut l, None, name, sheet, &cells).unwrap();
+        }
+        e.write(&mut l, 0, vec![(20, 1, "=SUMA(Hours)*Rate".into()), (21, 1, "=Own+1".into())]).unwrap();
+        let (k, _) = e.copy_sheet(&mut l, 0).unwrap();
+        let see = |l: &Workbook, i: usize| [20, 21].map(|f| l.visible(&l.sheets[i], f, 1));
+        assert_eq!((see(&l, 0), see(&l, k)), (["22", "7"].map(String::from), ["22", "7"].map(String::from)));
+        e.write(&mut l, k, vec![(20, 0, "100".into()), (21, 0, "10".into())]).unwrap();
+        assert_eq!((see(&l, 0), see(&l, k)), (["22", "7"].map(String::from), ["220", "11"].map(String::from)));
+        // The same in the file, also from a copy of the copy, and those of other sheets are not repeated.
+        let (j, _) = e.copy_sheet(&mut l, k).unwrap();
+        let n = Workbook::from_package(&mut ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap(), &mut |_| {}).unwrap();
+        assert_eq!(see(&n, j), ["220", "11"]);
+        let of = |x: &str| n.names.iter().filter(|m| m.name == x).map(|m| m.sheet).collect::<Vec<_>>();
+        assert_eq!((of("Hours").len(), of("Own").len(), of("Rate")), (3, 3, vec![None]));
+        e.undo(&mut l, false).unwrap();
+        e.undo(&mut l, false).unwrap();
+        e.undo(&mut l, false).unwrap();
+        assert_eq!((l.sheets.len(), l.names.iter().count()), (2, 4));
+    }
     /// A drawing that the file names and does not have, or that it says is something else.
     #[test]
     fn a_drawing_that_is_not_there() {

@@ -4746,6 +4746,7 @@ Copiar la ruta	Copia el camí
 Guardar como imagen…	Desa com a imatge…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Hi ha formats condicionals o validacions en massa trossos: no han anat amb les cel·les.
 {} con fórmula	{} amb fórmula
+{} sin tocar, en filas que oculta el filtro	{} sense tocar, en files que amaga el filtre
 menú::Sección	Secció
 Añadir una sección…	Afig una secció…
 Sección nueva	Secció nova

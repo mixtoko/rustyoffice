@@ -1646,7 +1646,11 @@ impl<'a> Reader<'a> {
         if self.formatted.is_some() {
             return;
         }
-        let before = d.attr("loext:style-name").map(|n| self.ctx_span(ctx, Some(n))).map(|c| (c.style, c.pc));
+        // LibreOffice only leaves out the style of the letters that had no format of their own.
+        let before = match d.attr("loext:style-name") {
+            Some(n) => Some(self.ctx_span(ctx, Some(n))).map(|c| (c.style, c.pc)),
+            None => Some((None, self.para_style(self.here.as_ref().and_then(|h| h.0)).2)),
+        };
         let f = Box::new(FormatChange { author, date, before });
         o.push(Ins::FormatStart(f.clone()));
         self.formatted = Some((id.to_string(), f));
@@ -1674,7 +1678,12 @@ impl<'a> Reader<'a> {
         let mut spacing = true;
         let was = self.before.take();
         // A change may go over several paragraphs.
-        ins.extend(self.formatted.as_ref().map(|f| Ins::FormatStart(f.1.clone())));
+        if let Some((id, f)) = &mut self.formatted {
+            if self.changes.get(id.as_str()).and_then(|r| r.child("text:format-change")).is_some_and(|d| d.attr("loext:style-name").is_none()) {
+                f.before = Some((None, ctx.pc.clone()));
+            }
+            ins.push(Ins::FormatStart(f.clone()));
+        }
         let around = self.here.replace((e.attr("text:style-name"), list.clone()));
         let open: Vec<(usize, Mark)> = self.insertion().zip(self.open.last()).map(|(m, o)| (o.1, *m)).into_iter().collect();
         self.inline(e, &ctx, &mut ins, &mut spacing);
@@ -2480,8 +2489,15 @@ impl<'a> Reader<'a> {
             // What the frame does not say is in the style of LibreOffice for all of them, which has a border.
             let chain = self.graphic(f);
             let ga = |k: &str| chain.iter().find_map(|s| s.child("style:graphic-properties")?.attr(k));
-            let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { ga("draw:fill-color").and_then(hex) } else { None });
-            let border = ga("fo:border").and_then(border);
+            // A text that is drawn has the fill and the line of a shape, with the colours of all of them.
+            let every = || self.styles.child("office:styles")?.children("style:default-style").find(|d| d.attr("style:family") == Some("graphic"))?.child("style:graphic-properties");
+            let look = |k: &str| ga(k).or_else(|| every()?.attr(k));
+            let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { look("draw:fill-color").and_then(hex) } else { None });
+            let line = ga("draw:stroke").filter(|s| matches!(*s, "solid" | "dash")).map(|s| {
+                let width = look("svg:stroke-width").and_then(length).unwrap_or(0.).max(0.5);
+                format!("{width}pt {} {}", if s == "dash" { "dashed" } else { "solid" }, look("svg:stroke-color").unwrap_or("#000000"))
+            });
+            let border = ga("fo:border").or(line.as_deref()).and_then(border);
             let padding = ["top", "right", "bottom", "left"].map(|side| self.padding_of(g, side));
             let name = if link.is_some() { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
             let fill = if self.has_rich_fill(f) { self.shape_of(f).filter(|s| s.fill.is_some()).map(Box::new) } else { None };

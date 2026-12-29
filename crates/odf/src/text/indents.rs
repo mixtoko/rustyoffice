@@ -79,7 +79,10 @@ impl Indents {
         let mut write = [None; 2];
         for (k, own) in [p.left, p.right].into_iter().enumerate() {
             if let Some(b) = p.borders.as_ref().and_then(|b| b[SIDES[k]].as_ref()) {
-                e.pad[k] = b.as_ref().map_or(0., |b| b.space + b.whole());
+                e.pad[k] = b.as_ref().map_or(0., |b| {
+                    let was = if self.way == To::Odf { p.kept.taken(["-left", "-right"][k], b) } else { None };
+                    was.unwrap_or(b.space + b.whole())
+                });
                 if self.way == To::Same {
                     e.pad[k] = 0.;
                 }
