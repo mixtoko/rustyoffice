@@ -5,6 +5,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: sorting a list, or removing its duplicates, keeps what its formulas read in other sheets. `=Sheet2!B5` moved with its row and showed the data of another one, or `#REF!`.
+- RustyCalc: *Replace > All* leaves the rows that a filter hides, and says how many there were. It changed them without a word.
+- RustyCalc: an advanced filter copied again to the same titles leaves nothing of the copy before. With fewer rows now, the last ones of then stayed below as if they passed.
+- RustyCalc: dates copied between a workbook that counts them from 1900 and one from 1904 are pasted as the same dates. They came as numbers, four years away.
+- RustyCalc: a duplicated sheet has its own names for its cells, as in Excel and LibreOffice. The totals of the copy that used them went on adding up the first sheet, and the names that were only of that sheet gave `#NAME?`.
+- RustyCalc: a group of columns inside another one, or beside hidden columns, is still there when the file is opened again. Being of the same width, they were saved as one.
+- RustyCalc: copying a data table brings all its results. Only the first one was pasted, and the others were empty.
 - PDF forms: a list filled in with another program that does not say how it is drawn is shown with all its options and the chosen ones marked, also when several are chosen, which left it empty.
 - RustyWriter: a shape with a text box, made in LibreOffice Writer, has its fill in an ODT, and a text drawn there has its line. Saving the document took them away.
 - RustyDraw: the layers of an ODG keep the title and the description given to them in LibreOffice.

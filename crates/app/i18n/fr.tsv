@@ -4746,6 +4746,7 @@ Copiar la ruta	Copier le chemin
 Guardar como imagen…	Enregistrer comme image…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Certaines mises en forme conditionnelles ou validations sont en trop de morceaux : elles n’ont pas suivi les cellules.
 {} con fórmula	{} avec une formule
+{} sin tocar, en filas que oculta el filtro	{} non modifiées, dans des lignes masquées par le filtre
 menú::Sección	Section
 Añadir una sección…	Ajouter une section…
 Sección nueva	Nouvelle section

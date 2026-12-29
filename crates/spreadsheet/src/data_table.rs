@@ -249,6 +249,25 @@ mod tests {
         assert!(l.styles.format(l.sheets[0].style(1, 3)).is_general());
     }
 
+    /// Of a data table that was copied whole only the first result came: the others were empty, without a word.
+    #[test]
+    fn a_copy_has_all_the_results() {
+        let (mut l, mut e) = workbook(&["2;;;=A1*10+A2;;;;", "5;;1;;;;;", ";;2;;;;;", ";;3;;;;;"]);
+        let r = |s| Range::read(s).unwrap();
+        e.insert_data_table(&mut l, 0, r("C1:D4"), None, Some((0, 0))).unwrap();
+        for (from, to, at) in [("C1:D4", "F1", ["G2", "G3", "G4"]), ("D2:D4", "I2", ["I2", "I3", "I4"])] {
+            let c = Editor::copy(&l, 0, r(from), String::new(), false);
+            e.paste(&mut l, 0, r(to), &c, false).unwrap();
+            assert_eq!(at.map(|a| n(&l, a)), [Some(15.), Some(25.), Some(35.)], "{from}");
+        }
+        // The table goes on, and what was copied is not it.
+        e.write(&mut l, 0, vec![(1, 0, "6".into()), (3, 6, "1".into())]).unwrap();
+        assert_eq!(["D2", "D4", "G2", "G4"].map(|a| n(&l, a)), [Some(16.), Some(36.), Some(15.), Some(1.)]);
+        let k = Editor::copy(&l, 0, r("C1:D4"), String::new(), true);
+        assert!(e.paste(&mut l, 0, r("C10"), &k, false).is_err());
+        assert_eq!((n(&l, "D4"), n(&l, "D13"), l.sheets[0].data_tables.len()), (Some(36.), None, 1));
+    }
+
     #[test]
     fn one_and_two_inputs() {
         // A1, A2: inputs. C1: the formula. C1:D4 one variable; F1:H3 two.

@@ -222,7 +222,7 @@ impl Table {
                     w.at(r.f0, r.c0)
                 });
                 let look = look_of(x.style, s.formatted.color, s.number.is_some(), own.unwrap_or_default(), &mut t);
-                row.push(CopiedCell { col: 0, text: s.formatted.text.replace('\u{2007}', " "), number: s.number, look, span: None, rich: rich(x), picture });
+                row.push(CopiedCell { col: 0, text: s.formatted.text.replace('\u{2007}', " "), number: from_1900(l, x.style, s.number), look, span: None, rich: rich(x), picture });
             }
             t.rows.push(row);
             t.widths.push(h.width.size(r.c0) as f32);
@@ -264,7 +264,7 @@ impl Table {
                 let picture = t.picture(l, x);
                 let c = x.col as u32;
                 let span = open.iter().find(|m| m.f0 == f && m.c0 == c).map(|m| (m.f1.min(f1) - m.f0 + 1, m.c1.min(c1) - m.c0 + 1));
-                row.push(CopiedCell { col: c - r.c0, text, number: s.number, look, span, rich: rich(x), picture });
+                row.push(CopiedCell { col: c - r.c0, text, number: from_1900(l, x.style, s.number), look, span, rich: rich(x), picture });
             }
             // Merges whose first cell is empty still cover their area.
             let empty: Vec<Range> = open.iter().filter(|m| m.f0 == f && !row.iter().any(|x: &CopiedCell| x.col == m.c0 - r.c0)).copied().collect();
@@ -726,6 +726,12 @@ fn new_line(t: &mut String) {
 /// The most text a cell holds.
 const MAX_CELL_TEXT: usize = 32_767;
 
+/// Days from the first of 1900 to the first of 1904, which some workbooks count from.
+const TO_1904: f64 = 1462.;
+/// A number as the page says it: it cannot tell what its dates count from, so it is always 1900.
+fn from_1900(l: &Workbook, style: u16, n: Option<f64>) -> Option<f64> {
+    n.map(|n| if l.f1904 && l.date_format(style).is_some() { n + TO_1904 } else { n })
+}
 /// Numbers written next to the text: `sdval` (LibreOffice), `x:num` (Excel) and
 /// `data-sheets-value` (Google Sheets).
 fn exact_number(a: &[(String, String)], text: &str) -> Option<f64> {
@@ -1372,7 +1378,11 @@ impl Editor {
                 };
                 // Where the text read means something else than the value the program wrote
                 // (another language, fewer decimals shown), the value wins.
-                if let Some(n) = x.number {
+                if let Some(mut n) = x.number {
+                    // The date that is read in a workbook that counts from 1904.
+                    if l.f1904 && matches!(content.value, Value::Num(m) if (m - (n - TO_1904)).abs() < 1.) {
+                        n -= TO_1904;
+                    }
                     let same = matches!(content.value, Value::Num(m) if (m - n).abs() <= 1e-9 * n.abs().max(1.)) && content.formula.is_none();
                     if !same && !csv {
                         (content, fmt) = (Content::from_value(Value::Num(n)), None);

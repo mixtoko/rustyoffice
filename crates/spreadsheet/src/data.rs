@@ -374,7 +374,7 @@ impl Editor {
                 match d {
                     Some(d) => {
                         let mut x = Self::content(l, i, d, c);
-                        x.formula = x.formula.map(|t| functions::shift(&t, f as i64 - d as i64, 0));
+                        x.formula = x.formula.map(|t| functions::carried(&t, f as i64 - d as i64, 0, &h.name));
                         v.push((f, c, Some(x), Some(h.style(d, c))));
                     }
                     // What is left over at the end, empty and with the format of its column.
