@@ -429,8 +429,9 @@ impl Editor {
         Ok(true)
     }
 
-    /// What was copied, `size` rows and columns of it at a time.
-    pub(crate) fn lay_pasted(&mut self, l: &mut Workbook, i: usize, dest: Range, from: &Arc<Sheet>, what: &Clipboard, size: (u32, u32), values: bool) -> R<()> {
+    /// What was copied, `size` rows and columns of it at a time. From the row `near` of it on, only the cells it has.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn lay_pasted(&mut self, l: &mut Workbook, i: usize, dest: Range, from: &Arc<Sheet>, what: &Clipboard, size: (u32, u32), near: u32, values: bool) -> R<()> {
         let h = l.sheets[i].clone();
         let o = what.range;
         // The row that was looked for the last.
@@ -443,6 +444,7 @@ impl Editor {
             }
             match source.1.binary_search_by_key(&sc, |x| x.col as u32) {
                 Ok(n) => Gets::Copy(sf, sc, (!values).then_some(source.1[n].style)),
+                Err(_) if k.0 >= near && h.cell(f, c).is_none() => Gets::Stays,
                 Err(_) => what.blank(k, &h, f, c, !values).map_or(Gets::Stays, |s| Gets::Empty((!values).then_some(s))),
             }
         })

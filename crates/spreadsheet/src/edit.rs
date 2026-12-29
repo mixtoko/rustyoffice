@@ -277,6 +277,8 @@ fn different(l: &Workbook, before: &[Snapshot]) -> Vec<Pos> {
 /// Maximum memory for undo.
 pub(crate) const MAX_WEIGHT: usize = 256 << 20;
 pub const MAX_CELLS: u64 = MAX_ROWS as u64;
+/// Rows below what is written that a whole column takes with its look, when it has a cell with one further down.
+const FAR: u32 = 10_000;
 pub(crate) type R<T> = Result<T, String>;
 pub(crate) fn err(e: Error) -> String {
     e.to_string()
@@ -1461,7 +1463,13 @@ impl Editor {
         };
         let own = (own.0.min(MAX_ROWS.saturating_sub(en.f0)), own.1.min(MAX_COLS.saturating_sub(en.c0)));
         let more = (if whole.0 { al.max(own.0).max(used.0.saturating_sub(en.f0)) } else { al }, if whole.1 { an.max(own.1).max(used.1.saturating_sub(en.c0)) } else { an });
+        // One of those cells may be at the end of the sheet: what is between is not filled with the look of the column,
+        // that would be a cell in each row.
+        let mut near = u32::MAX;
         if more.0 as u64 * more.1 as u64 * vf as u64 * vc as u64 <= MAX_CELLS {
+            if whole.0 && more.0 - al > FAR {
+                near = al;
+            }
             (al, an) = more;
         }
         let total = al as u64 * an as u64 * vf as u64 * vc as u64;
@@ -1483,6 +1491,7 @@ impl Editor {
                 let k = ((f - dest.f0) % al, (c - dest.c0) % an);
                 let (e, mut x, value) = match de.get(&k) {
                     Some((e, x, v)) => (*e, (*x).clone(), (*v).clone()),
+                    None if k.0 >= near && l.sheets[i].cell(f, c).is_none() => continue,
                     None => match what.blank(k, &l.sheets[i], f, c, !values) {
                         Some(e) => (e, Content::empty(), Value::Empty),
                         None => continue,
@@ -1520,7 +1529,7 @@ impl Editor {
             } else {
                 self.whole(l, (i, dest), |s, l| {
                     match plain {
-                        Some(h) => s.lay_pasted(l, i, dest, h, what, (al, an), values)?,
+                        Some(h) => s.lay_pasted(l, i, dest, h, what, (al, an), near, values)?,
                         None => drop(s.change_unrecorded(l, vec![(i, v)])?),
                     }
                     s.unmerge_hiding(l, i, dest, &over);
