@@ -572,7 +572,7 @@ impl App {
         if p.len() > MAX_COPIED {
             return None;
         }
-        let b = catch_unwind(AssertUnwindSafe(|| e.slides_bytes(&p))).ok()?.ok()?;
+        let b = catch_unwind(AssertUnwindSafe(|| e.copy_slides(&p))).ok()?.ok()?;
         (b.len() + MAGIC.len() <= crate::clip::MAX_READ).then(|| [MAGIC, &b].concat())
     }
     /// Slides copied here or in another window, after the one in view. `None` if it is not that.
@@ -584,12 +584,7 @@ impl App {
         let r = self.with_slides(|v, _| {
             let at = v.after_picked();
             let e = v.editor_for_import().ok_or("no se puede editar")?;
-            let made = catch_unwind(AssertUnwindSafe(|| {
-                let mut from = Editor::new(b.to_vec())?;
-                let all: Vec<usize> = (0..from.num()).collect();
-                e.import_slides(&mut from, &all, at, design)
-            }))
-            .unwrap_or_else(|_| Err("no se ha podido hacer".into()))?;
+            let made = catch_unwind(AssertUnwindSafe(|| e.paste_slides(b, at, design))).unwrap_or_else(|_| Err("no se ha podido hacer".into()))?;
             v.show_new(made);
             Ok(())
         });
