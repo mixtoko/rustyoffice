@@ -284,7 +284,7 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, named: &mut BTreeMap<S
         let (mx, my) = ((xa + xb) / 2., (ya + yb) / 2.);
         let (dx, dy) = ((xb - xa) / 2. * c - (yb - ya) / 2. * s, (xb - xa) / 2. * s + (yb - ya) / 2. * c);
         let (xa, ya, xb, yb) = if rot == 0. { (xa, ya, xb, yb) } else { (mx - dx, my - dy, mx + dx, my + dy) };
-        return (format!("<draw:line {who} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\"><text:p/></draw:line>", cm(xa), cm(ya), cm(xb), cm(yb)), styles);
+        return (format!("<draw:line {who} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">{}</draw:line>", cm(xa), cm(ya), cm(xb), cm(yb), if text.is_empty() { "<text:p/>" } else { &text }), styles);
     }
     let turn = crate::slides::mirrored_turn(rot, fh != fv);
     let spot = spot((x0, y0), (w, h), turn);
@@ -350,7 +350,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
     let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
     let style = m.attr("style-name").unwrap_or("");
     let g = |k: &str| find("graphic", style, "graphic-properties", k);
-    let is_line = m.is("line") || m.is("connector");
+    let is_line = m.is("line") || m.is("connector") || m.is("measure");
     let (mut at, mut size, mut flip, mut turn) = ((pt("x"), pt("y")), (pt("width").max(0.), pt("height").max(0.)), (false, false), 0.);
     let bent = m.child("enhanced-geometry").filter(|_| m.is("custom-shape")).and_then(|e| fontwork::read_from(&|k| e.attr(k)));
     let geometry = match &*m.name {
@@ -368,14 +368,38 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
             format!("<a:prstGeom prst=\"roundRect\"><a:avLst><a:gd name=\"adj\" fmla=\"val {k}\"/></a:avLst></a:prstGeom>")
         }
         "rect" | "text-box" | "frame" => "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>".into(),
-        "ellipse" | "circle" if matches!(m.attr("kind"), None | Some("full")) => {
+        "ellipse" | "circle" => {
             if m.attr("width").is_none() {
                 let (rx, ry) = if m.is("circle") { (pt("r"), pt("r")) } else { (pt("rx"), pt("ry")) };
                 (at, size) = ((pt("cx") - rx, pt("cy") - ry), (2. * rx, 2. * ry));
             }
-            "<a:prstGeom prst=\"ellipse\"><a:avLst/></a:prstGeom>".into()
+            let prst = match m.attr("kind") {
+                Some("section") => "pie",
+                Some("cut") => "chord",
+                Some("arc") => "arc",
+                _ => "ellipse",
+            };
+            if prst == "ellipse" {
+                "<a:prstGeom prst=\"ellipse\"><a:avLst/></a:prstGeom>".into()
+            } else {
+                // Here an angle is that of the circle before it is squashed, and goes the other way.
+                let angle = |k: &str| {
+                    let a = m.attr(k).and_then(|a| a.trim().trim_end_matches("deg").trim().parse::<f64>().ok()).unwrap_or(0.).to_radians();
+                    let seen = (size.1 * a.sin()).atan2(size.0 * a.cos()).to_degrees();
+                    ((-seen).rem_euclid(360.) * 60_000.).round() as i64 % 21_600_000
+                };
+                format!("<a:prstGeom prst=\"{prst}\"><a:avLst><a:gd name=\"adj1\" fmla=\"val {}\"/><a:gd name=\"adj2\" fmla=\"val {}\"/></a:avLst></a:prstGeom>", angle("end-angle"), angle("start-angle"))
+            }
         }
-        "line" | "connector" => {
+        // Its line goes from the middle of the nearest side to where it points.
+        "caption" => {
+            let of = |v: f64, whole: f64| (v / whole.max(0.1) * 100_000.).round().clamp(-1e7, 1e7) as i64;
+            let (x, y) = (of(pt("caption-point-x"), size.0), of(pt("caption-point-y"), size.1));
+            let (x1, y1) = if x < 0 { (0, 50_000) } else if x > 100_000 { (100_000, 50_000) } else if y < 0 { (50_000, 0) } else { (50_000, 100_000) };
+            format!("<a:prstGeom prst=\"borderCallout1\"><a:avLst><a:gd name=\"adj1\" fmla=\"val {y1}\"/><a:gd name=\"adj2\" fmla=\"val {x1}\"/><a:gd name=\"adj3\" fmla=\"val {y}\"/><a:gd name=\"adj4\" fmla=\"val {x}\"/></a:avLst></a:prstGeom>")
+        }
+        "path" => outlines::from_path(m.attr("d")?, m.attr("viewBox")?)?,
+        "line" | "connector" | "measure" => {
             let (a, b) = ((pt("x1"), pt("y1")), (pt("x2"), pt("y2")));
             (at, size) = ((a.0.min(b.0), a.1.min(b.1)), ((a.0 - b.0).abs(), (a.1 - b.1).abs()));
             flip = (b.0 < a.0, b.1 < a.1);
@@ -400,6 +424,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
     let fill = match g("fill").as_deref() {
         Some("none") => None,
         None if boxed => None,
+        _ if m.attr("kind") == Some("arc") => None,
         Some("gradient" | "hatch" | "bitmap") | Some("solid") | None => Some(on(g("fill-color")).unwrap_or_else(|| "729FCF".into())),
         _ => None,
     };
@@ -412,7 +437,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         _ => Some(on(g("stroke-color")).unwrap_or_else(|| "3465A4".into())),
     };
     let width = g("stroke-width").and_then(|w| points(&w)).filter(|w| *w > 0.).unwrap_or(0.75).clamp(0., 200.);
-    let tip = |k: &str, tag: &str| if stroke.is_some() && g(k).is_some_and(|v| !v.is_empty()) { format!("<a:{tag} type=\"triangle\"/>") } else { String::new() };
+    let tip = |k: &str, tag: &str| if stroke.is_some() && (m.is("measure") || g(k).is_some_and(|v| !v.is_empty())) { format!("<a:{tag} type=\"triangle\"/>") } else { String::new() };
     let dash = g("stroke").filter(|s| s == "dash" && bent.is_none()).and_then(|_| g("stroke-dash")).filter(|n| find("stroke-dash", n, "", "name").is_some()).map(|n| {
         let said = ["dots1", "dots1-length", "dots2", "dots2-length", "distance"].map(|k| find("stroke-dash", &n, "", k));
         let of = |k: &str| said[["draw:dots1", "draw:dots1-length", "draw:dots2", "draw:dots2-length", "draw:distance"].iter().position(|x| *x == k)?].as_deref();
@@ -462,7 +487,12 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         if is_line { String::new() } else { fill.map_or("<a:noFill/>".into(), |c| cell_fill::from_odf(&g, &|kind, name| find(kind, name, "", ""), &Rect { x: 0, y: 0, w: e(size.0), h: e(size.1), rot: turn, fh: flip.0, fv: flip.1 }).unwrap_or_else(|| clear(&c, "opacity"))) },
         effects = super::effects::xlsx(m, &g, bent.is_none()),
     );
-    if is_line {
+    // A line of Excel that is not a connector may have a text.
+    let mut said = String::new();
+    if is_line && !m.is("connector") {
+        m.children.iter().filter(|h| h.is("p") || h.is("list")).for_each(|h| runs(h, None, None, &mut |_, _, t, _| said.push_str(t)));
+    }
+    if is_line && said.trim().is_empty() {
         return Some(Read { at, size, turn, line: None, links: vec![], maths: vec![], xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });
     }
     let inner = m.child("text-box").unwrap_or(m);
@@ -560,7 +590,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         }
     };
     let xml = format!("<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr>{{who}}<xdr:cNvSpPr{}/></xdr:nvSpPr>{sp}<xdr:txBody>{inside}<a:lstStyle/>{body}</xdr:txBody></xdr:sp>", if boxed { " txBox=\"1\"" } else { "" });
-    Some(Read { at, size, turn, xml, line: stroke.as_ref().map(|_| width), links, maths })
+    Some(Read { at, size, turn, xml, line: stroke.as_ref().filter(|_| !is_line).map(|_| width), links, maths })
 }
 /// How the relationship of a link is called: there is one for each place.
 pub fn link_id(to: &str) -> String {

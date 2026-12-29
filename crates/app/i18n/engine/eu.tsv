@@ -1408,7 +1408,7 @@ Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Ikono bide
 Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Edozein urtetako hilabete edo hiruhileko baten araberako iragazkiak gordetzen dira, baina beste programek ez dituzte erakusten: errenkadek ezkutuan jarraitzen dute.
 Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	«Hilabete hau» edo «batezbestekoaren gainetik» bezalako iragazkiak gordetzen dira, baina beste programek oraingo datekin edo batezbestekoarekin erakusten dituzte.
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	Orri osoen estekak beste fitxategi batekin eta DDE estekak ez dira gordetzen: azken balioak geratzen dira.
-La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	Bateratzea, guztizko partzial automatikoak eta etiketa-barrutiak ez dira gordetzen: emaitzak geratzen dira.
+La consolidación y los rangos de etiquetas no se guardan: quedan sus resultados.	Bateratzea eta etiketa-barrutiak ez dira gordetzen: emaitzak geratzen dira.
 El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	Dokumentuak gehiegitan errepikatzen du jatorrizko formatuak bakarrik ezagutzen duena: zati bat ez da gordetzen.
 la diapositiva no tiene diseño	diapositibak ez du diseinurik
 ese estilo no existe	estilo hori ez dago

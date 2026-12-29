@@ -1924,7 +1924,7 @@ fn internal_part(h: &str, names: &[String]) -> Option<String> {
     names.iter().find(|n| n.as_str() == h).cloned()
 }
 
-fn move_to(c: &mut Path, dx: f64, dy: f64) {
+pub(super) fn move_to(c: &mut Path, dx: f64, dy: f64) {
     if dx == 0. && dy == 0. {
         return;
     }
@@ -2505,7 +2505,7 @@ pub(crate) fn see_through(g: &El, rgb: u32) -> Gradient {
 }
 
 /// Whether every part of a path ends where it began.
-fn closed(cmds: &[Cmd]) -> bool {
+pub(super) fn closed(cmds: &[Cmd]) -> bool {
     let (mut begin, mut at) = ((0., 0.), (0., 0.));
     let mut open = false;
     for c in cmds {
