@@ -32,7 +32,7 @@ fn tw(v: f32) -> i64 {
     (v * 20.).round() as i64
 }
 pub(super) fn twips(s: &str) -> Option<f32> {
-    s.parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v / 20.)
+    ooxml::lengths::points(s, 20.)
 }
 fn on(x: &E) -> bool {
     !matches!(x.attr("w:val"), Some("0" | "false" | "off"))

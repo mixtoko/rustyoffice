@@ -78,6 +78,8 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.p.greatest_gap = super::extras::read_gaps(&pres.node);
     l.p.from_odf = super::extras::was_odf(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
+    let tab = l.default.as_ref().and_then(|d| d.child("lvl1pPr")?.num::<Emu>("defTabSz")).filter(|t| super::tabs::DISTANCES.contains(t));
+    l.p.tab = Some(tab.unwrap_or(super::tabs::OF_POWERPOINT));
     super::embedded::Fonts { list: l.p.fonts, told: l.p.fonts_told, .. } = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
     let (core, app, own) = (l.z.read("docProps/core.xml"), l.z.read(crate::text::properties::APP), l.z.read(ooxml::custom::PART));
@@ -270,7 +272,7 @@ fn unlike(a: &Level, b: &Level) -> Option<Level> {
     macro_rules! same {
         ($a:expr, $b:expr, $($k:ident),*) => {$( if $a.$k == $b.$k { $a.$k = None; } )*};
     }
-    same!(o, b, align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs, own);
+    same!(o, b, align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs, tab, fills, own);
     same!(o.end, b.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex, more, own);
     o.runs.clear();
     (o != Level { level: o.level, ..Level::default() }).then_some(o)
@@ -710,6 +712,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         let master = &mut master_def;
         for n in [&mut master.title, &mut master.subtitle, &mut master.other].into_iter().chain(&mut master.body) {
             n.end.font.get_or_insert_with(|| c.theme.minor.clone());
+            n.tab = Some(n.tab.unwrap_or(super::tabs::OF_POWERPOINT)).filter(|t| Some(*t) != self.p.tab);
             n.end.size.get_or_insert(18.);
             if n.end.color.is_none() {
                 n.end.color = c.theme.by_name("tx1").map(|rgb| Color { auto: self.p.from_odf && rgb == 0, ..Color::from_rgb(rgb) });
@@ -1542,6 +1545,8 @@ impl<'z, 'b> Reader<'z, 'b> {
                 };
                 l.all_items("tab").take(MAX_TABS).filter_map(|t| Some((t.num::<Emu>("pos")?, kind(t)))).collect()
             }),
+            tab: p.num::<Emu>("defTabSz").filter(|t| super::tabs::DISTANCES.contains(t)),
+            fills: super::tabs::from_pptx(p),
             // Only who asks for it needs it: almost all are of a master.
             own: None,
             ..Default::default()

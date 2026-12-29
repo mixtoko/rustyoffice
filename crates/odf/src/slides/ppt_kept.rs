@@ -66,7 +66,7 @@ pub(super) static BARE_LETTERS: Rule = Rule { whole: &["a:ea", "a:cs", "a:sym", 
 const LETTERS_OF: Rule = Rule { name: "a:rPr", attrs: &["kumimoji", "altLang", "kern", "normalizeH"], order: IN_LETTERS, ..NONE };
 
 static NUMBER: Rule = Rule { name: "a:buAutoNum", attrs: &["type"], there: true, ..NONE };
-pub(super) static PARAGRAPH: Rule = Rule { name: "a:pPr", attrs: &["algn", "defTabSz", "eaLnBrk", "fontAlgn", "latinLnBrk", "hangingPunct"], inside: &[&NUMBER], ..NONE };
+pub(super) static PARAGRAPH: Rule = Rule { name: "a:pPr", attrs: &["algn", "eaLnBrk", "fontAlgn", "latinLnBrk", "hangingPunct"], inside: &[&NUMBER], ..NONE };
 
 static HEAD: Rule = Rule { name: "a:headEnd", attrs: &["w", "len"], there: true, ..NONE };
 static TAIL: Rule = Rule { name: "a:tailEnd", ..HEAD_OF };
@@ -184,8 +184,8 @@ pub(super) static VIEW: Rule = Rule { name: "p:viewPr", attrs: &["lastView", "sh
 
 /// Each attribute and what it says when nobody says it, or what PowerPoint always writes.
 #[rustfmt::skip]
-const USUAL: [(&str, &str, &str); 28] = [
-    ("a:pPr", "defTabSz", "914400"), ("a:pPr", "eaLnBrk", "1"), ("a:pPr", "latinLnBrk", "0"), ("a:pPr", "hangingPunct", "1"), ("a:pPr", "fontAlgn", "auto"), ("a:pPr", "fontAlgn", "base"),
+const USUAL: [(&str, &str, &str); 27] = [
+    ("a:pPr", "eaLnBrk", "1"), ("a:pPr", "latinLnBrk", "0"), ("a:pPr", "hangingPunct", "1"), ("a:pPr", "fontAlgn", "auto"), ("a:pPr", "fontAlgn", "base"),
     ("a:bodyPr", "spcFirstLastPara", "0"), ("a:bodyPr", "vertOverflow", "overflow"), ("a:bodyPr", "horzOverflow", "overflow"), ("a:bodyPr", "rtlCol", "0"), ("a:bodyPr", "fromWordArt", "0"), ("a:bodyPr", "forceAA", "0"),
     ("a:bodyPr", "compatLnSpc", "0"), ("a:bodyPr", "upright", "0"), ("a:gradFill", "flip", "none"), ("a:lin", "scaled", "0"), ("a:blipFill", "dpi", "0"), ("p:blipFill", "dpi", "0"), ("p:spPr", "bwMode", "auto"), ("a:tcPr", "anchorCtr", "0"),
     ("a:tcPr", "horzOverflow", "clip"), ("a:tblPr", "rtl", "0"), ("p:sld", "showMasterPhAnim", "1"), ("p:showPr", "showAnimation", "1"), ("p:presentation", "rtl", "0"), ("p:viewPr", "lastView", "sldView"),

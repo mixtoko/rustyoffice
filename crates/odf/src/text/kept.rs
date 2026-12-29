@@ -68,6 +68,7 @@ pub static LETTERS: &[Row] = &[
     ("style:rfc-language-tag", 22, ""),
     ("fo:language", 22, ""),
     ("fo:country", 22, ""),
+    ("fo:script", 22, ""),
     ("style:language-asian", 23, ""),
     ("style:country-asian", 23, ""),
     ("fo:hyphenate", NO_BREAKS, ""),
@@ -120,8 +121,17 @@ pub static PARAGRAPH: &[Row] = &[
     ("fo:hyphenation-keep", 19, "auto"),
     ("loext:hyphenation-keep-type", 19, "column"),
     ("loext:hyphenation-keep-line", 19, "false"),
+    // With what the padding of a side without a line adds to them, or in parts of those of the style.
+    ("fo:margin-top", ABOVE, ""),
+    ("fo:margin-bottom", BELOW, ""),
+    ("fo:margin-left", 32, ""),
+    ("fo:margin-right", 33, ""),
+    ("fo:text-indent", 34, ""),
+    ("style:join-border", 35, "true"),
 ];
 pub const BOX: u8 = 17;
+const ABOVE: u8 = 30;
+const BELOW: u8 = 31;
 /// The picture behind it.
 pub const BEHIND: u8 = 40;
 /// In the default style they are options of the whole document (`HyphenSettings`).
@@ -469,13 +479,16 @@ impl Kept {
         let g = self.0.as_ref()?.iter().find(|g| g.n == BOX)?;
         let of = |a: &Attrs, k: &str| a.iter().find(|x| x.0.strip_prefix(k) == Some(side)).map(|x| x.1.clone());
         let pad = |a: &Attrs| of(a, "fo:padding").and_then(|v| length(&v));
-        let line = |a: &Attrs| of(a, "fo:border").and_then(|v| v.split_whitespace().find_map(length)).filter(|w| *w > 0.);
-        if (pad(&g.seen)? - b.space).abs() > 0.06 {
+        let line = |a: &Attrs| of(a, "fo:border").and_then(|v| super::odt_read::border(&v));
+        if (pad(&g.seen).unwrap_or(0.) - b.space).abs() > 0.06 {
             return None;
         }
-        // Lines of several parts take more than what is said.
-        let wider = line(&g.was).zip(line(&g.seen)).map_or(1., |(was, seen)| was / seen);
-        Some(pad(&g.was)? + b.whole() * if (0.8..1.25).contains(&wider) { wider } else { 1. })
+        // The one of the ODT, while the one of the DOCX is what stands for it.
+        let whole = match (line(&g.was), line(&g.seen)) {
+            (Some(was), Some(seen)) if (seen.whole() - b.whole()).abs() < 0.06 => was.whole(),
+            _ => b.whole(),
+        };
+        Some(pad(&g.was).unwrap_or(0.) + whole)
     }
     /// Without that group.
     pub fn without(&mut self, n: u8) {
@@ -518,9 +531,18 @@ impl Kept {
                 all_same(&here, &g.seen)
             })
             .collect();
-        if good.is_empty() {
-            return;
+        // The space of a paragraph that has changed is still what is seen: without what its padding adds.
+        let padding_stays = !groups.iter().any(|g| g.n == BOX && !good.iter().any(|x| x.n == BOX));
+        let mut now = now;
+        for g in groups.iter().filter(|g| std::ptr::eq(table, PARAGRAPH) && matches!(g.n, ABOVE | BELOW) && !good.iter().any(|x| x.n == g.n)) {
+            let one = |v: &Attrs| v.first().and_then(|x| length(&x.1));
+            if let (true, Some(was), Some(seen)) = (padding_stays, one(&g.was), one(&g.seen)) {
+                for (_, x) in now.iter_mut().filter(|(n, _)| g.was.first().is_some_and(|w| w.0 == n)) {
+                    *x = length(x).map_or(std::mem::take(x), |v| super::model::pt((v - (seen - was).max(0.)).max(0.)));
+                }
+            }
         }
+        let good: Vec<&Group> = good.into_iter().filter(|g| padding_stays || !matches!(g.n, ABOVE | BELOW)).collect();
         let of = |n: &str| row(table, n).or_else(|| row(table, &format!("{n}-top"))).map(|r| r.1);
         let mut v = String::new();
         for (n, x) in now.iter().filter(|(n, _)| !of(n).is_some_and(|k| good.iter().any(|g| g.n == k))) {

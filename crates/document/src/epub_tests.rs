@@ -288,3 +288,20 @@ fn what_does_not_go_in_a_book_is_said() {
     assert!(losses(&doc("")).is_empty());
     assert_eq!(losses(&doc("Cabecera")), ["los encabezados y los pies de página no van en un libro electrónico"]);
 }
+
+/// In a paragraph that goes from right to left, its margins and its side are those where it begins and ends.
+#[test]
+fn text_from_right_to_left_keeps_its_side() {
+    let one = |align: Align| {
+        let mut b = para("Normal", None, vec![run("a", |_| {})]);
+        if let Block::Paragraph(p) = &mut b {
+            (p.prop.rtl, p.prop.align, p.prop.left) = (true, align, 36.);
+        }
+        let mut d = Document::default();
+        d.sections.push(Section { blocks: vec![b], ..Default::default() });
+        book(&d, false).1["EPUB/style.css"].clone() + &book(&d, false).1["EPUB/chapter0001.xhtml"]
+    };
+    let x = one(Align::Left);
+    assert!(x.contains("direction: rtl; text-align: right; margin: 0 36pt 0 0"), "{x}");
+    assert!(one(Align::Right).contains("direction: rtl; text-align: left;"));
+}

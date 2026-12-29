@@ -18,6 +18,36 @@ fn html(s: &str) -> String {
     String::from_utf8(trip(s.as_bytes(), Format::Html).0).unwrap()
 }
 
+/// The sides of a document are those where its text begins and ends; those of a page, left and right.
+#[test]
+fn text_from_right_to_left_keeps_its_side() {
+    let p = |a: &str| format!("<w:p><w:pPr><w:bidi/><w:jc w:val=\"{a}\"/></w:pPr><w:r><w:t>a{a}</w:t></w:r></w:p>");
+    let body = format!("{}{}{}<w:p><w:r><w:t>ltr</w:t></w:r></w:p><w:tbl><w:tblPr><w:bidiVisual/></w:tblPr><w:tblGrid><w:gridCol w:w=\"900\"/><w:gridCol w:w=\"900\"/></w:tblGrid><w:tr><w:tc>{}</w:tc><w:tc><w:p><w:r><w:t>two</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>end</w:t></w:r></w:p>", p("start"), p("end"), p("center"), p("end"));
+    let mut q = crate::blank::template();
+    q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
+    let d = document(&q.write().unwrap());
+    let page = String::from_utf8(from_document(&d, Format::Html, None, "t").0).unwrap();
+    for x in ["<p dir=\"rtl\">", "<p dir=\"rtl\" style=\"text-align:left\">", "<p dir=\"rtl\" style=\"text-align:center\">", "<p>", "<table dir=\"rtl\"", "<td style=\"text-align:left\">", "<td dir=\"ltr\">"] {
+        assert!(page.contains(x), "{x}\n{page}");
+    }
+    let copied = crate::export::html(&d, "t");
+    assert!(copied.contains("<p dir=\"rtl\" style=\"text-align:left\">") && copied.contains("<table dir=\"rtl\"") && copied.contains("<td dir=\"ltr\">"), "{copied}");
+    // And it comes back as it was.
+    let seen = |d: &Document| {
+        let mut v = vec![];
+        crate::all_paragraphs(d, &mut |p| v.push((p.text(), p.prop.rtl, p.prop.align)));
+        v
+    };
+    let back = document(&to_docx(page.as_bytes(), Format::Html).unwrap().0);
+    assert_eq!(seen(&back), seen(&d));
+    assert!(back.sections[0].blocks.iter().any(|b| matches!(b, Block::Table(t) if t.rows[0].rtl)));
+    assert_eq!(html(&page), page);
+    // What all the page says.
+    let all = "<html dir=\"rtl\"><body>\n<p>one</p>\n<p style=\"text-align:left\">two</p>\n<p dir=\"ltr\">three</p>\n</body></html>\n";
+    assert_eq!(seen(&document(&to_docx(all.as_bytes(), Format::Html).unwrap().0)), [("one".to_string(), true, Align::Left), ("two".into(), true, Align::Right), ("three".into(), false, Align::Left)]);
+    assert_eq!(html(all), all);
+}
+
 #[test]
 fn text_keeps_its_encoding_and_breaks() {
     let texts: [&[u8]; 10] = [

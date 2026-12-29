@@ -5,6 +5,27 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: a paragraph with a border in an ODT stays where it is each time that the document is saved. What the border and its padding take was added to its margins again and again.
+- RustyWriter: colours, highlighting, borders and heights that a paragraph or some words take away from their style (`transparent`, "none", position 0) are gone in ODT, RTF and DOCX, on the screen and in the file. Those of the style came back.
+- RustyWriter: the margins of an ODT given all at once (`fo:margin`) or as a part of those of the parent style are read. They were taken as none.
+- RustyWriter: the lengths of a DOCX that say their unit, as those of the strict format do, are read: `18pt` or `2.5cm`. They were ignored.
+- RustyWriter: highlighting is seen over shading, and taking it away shows the shading below.
+- RustyWriter: a paragraph of an ODT with the style of a heading that is not a heading is not one in the outline either.
+- RustyWriter: in an ODT, a list level without text has no number, one whose first line goes forward does not become a hanging one, and the bullets of Wingdings are their drawing and not a dot. The mark of a level keeps all its look in RTF.
+- RustyWriter: in RTF, a line height of exactly 50 points, the borders of the page measured from the edge of the paper, the line between paragraphs, the shadow of a border, how letters of several sizes are aligned, and the list levels that do not start again or only use figures are kept.
+- RustyWriter and RustyImpress: languages with a script or a variant, such as `sr-Latn-RS` or `ca-ES-valencia`, are whole in ODT, ODP and RTF.
+- RustyWriter: an ODT keeps the paragraphs that do not join their border with the next one.
+- RustyWriter: paragraphs, cells and tables that go from right to left say so in HTML and EPUB, with their text on its own side, and are read from a web page. They went from left to right, and those aligned to the left went to the right.
+- RustyImpress and RustyDraw: the thinnest line of an ODP or ODG (a width of 0) is the thinnest one. It was drawn, and saved, as one of 0.75 points.
+- RustyImpress and RustyDraw: in an ODP or ODG, letters measured in centimetres, inches or as a part of those of their style have their size, and paragraphs their margins when they are given all at once or as a part.
+- RustyImpress and RustyDraw: the dashes of a line, what fills a tab and what its decimals are aligned at are kept in an ODP or ODG as they were.
+- RustyImpress and RustyDraw: letters without a shadow, not raised, struck through once, or with the usual line height, over a style that says the opposite, stay so in ODP and ODG.
+- RustyImpress: the text of a shape that is upside down is turned over, as in LibreOffice and in RustyWriter.
+- RustyImpress and RustyDraw: a tab without a stop of its own goes as far as in LibreOffice in an ODP or ODG (1.25 cm, or what the file says), and a PPTX saved as ODP keeps the distance that it had. It always went one inch.
+- RustyImpress and RustyDraw: vertical text in columns from right to left (`eaVert`, `tb-rl`) stays on its side of the shape in ODP and ODG. What was on the right went to the left, and the other way round.
+- RustyWriter: a text box of a DOCX that reads upwards is in its place when LibreOffice opens the ODT.
+- RustyImpress and RustyDraw: what some letters of an ODP or ODG say of their underline or strike, as only its colour, leaves the rest as in their style.
+- All the colours that DrawingML calls by their name are read: more than half of them were black. Also the complementary one, and grey as bright as the colour that it comes from.
 - RustyCalc: the long date of the system is written as in the language of the program: `Friday, March 15, 2024` in English, and not `Friday, 15 de March de 2024`.
 - RustyCalc: the widths of the columns are those of the letter of the workbook: Times New Roman 12, Arial 12 or Verdana 10 have wider digits than Calibri 11, and with them the columns came out narrower on screen, on paper, and between XLSX, XLS and ODS.
 - RustyCalc: opening a CSV reads as numbers those with many decimals, as `0.3333333333333333`, and those in powers of ten, as `1.5E+10` or `2e-07`, that other programs and RustyCalc itself write. They were left as text, and a sum passed over them. `12E4`, with neither a decimal mark nor a sign, is still a text.

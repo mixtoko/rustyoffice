@@ -20,6 +20,8 @@ pub struct Found {
 pub fn read(content: &El, styles: &El, jobs: &[(El, bool)], z: &mut Zip) -> Found {
     let mut o = open(content, styles, z);
     o.in_text = true;
+    let who = o.zip.borrow_mut().read("meta.xml").and_then(|b| dom::read(&b).ok()).and_then(|m| Some(m.path(&["office:meta", "meta:generator"])?.text()));
+    o.ours = who.is_some_and(|g| g.trim().starts_with("RustyOffice"));
     let mut p = Pres::default();
     let mut shapes = vec![];
     for (e, in_styles) in jobs {
