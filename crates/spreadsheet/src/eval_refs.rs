@@ -68,7 +68,9 @@ fn hull(a: Range, b: Range) -> Range {
 impl<'a> Ctx<'a> {
     /// `a:b` and `a b`, with what a function or a name gives.
     pub(super) fn joined(&self, n: &str, a: &[Expr]) -> Option<Place<'a>> {
-        let (x, y) = (self.range(&a[0])?, self.range(&a[1])?);
+        // `A1:A3A2`: a name that nobody has defined is not known here either.
+        let side = |e: &Expr| self.range(e).or_else(|| self.is_unknown(e).then_some(Err(NAME)));
+        let (x, y) = (side(&a[0])?, side(&a[1])?);
         Some((|| {
             let ((h, x), (g, y)) = (x?, y?);
             if !std::ptr::eq(h, g) {
@@ -76,6 +78,12 @@ impl<'a> Ctx<'a> {
             }
             if n == ":" { Ok((h, hull(x, y))) } else { crate::areas::intersect(x, y).map(|r| (h, r)).ok_or(NULL) }
         })())
+    }
+    fn is_unknown(&self, e: &Expr) -> bool {
+        let Expr::Name(n) = e else { return false };
+        // What has a bracket is of a table: `place` knows what is wrong with it.
+        let i = || self.workbook.sheets.iter().position(|h| h.name == self.sheet.name).unwrap_or(0);
+        !n.contains('[') && self.variable(n).is_none() && self.workbook.name(n, i()).is_none()
     }
     /// The cells that the branch taken by IF or CHOOSE is, when some branch is more than one.
     pub(super) fn branch_range(&self, n: &str, a: &[Expr]) -> Option<Place<'a>> {
