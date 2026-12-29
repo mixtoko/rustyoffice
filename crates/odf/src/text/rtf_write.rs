@@ -1321,6 +1321,12 @@ impl<'a> RtfWriter<'a> {
             let _ = write!(o, "\\hyphauto1\\hyphhotz{}\\hyphconsec{}\\hyphcaps{}", d.hyphen.zone.map_or(360, tw), d.hyphen.limit, !d.hyphen.no_caps as u8);
         }
         o.push_str(&notes(d));
+        if d.comments.iter().any(|c| c.done || c.parent.is_some()) {
+            self.warn("Las respuestas a los comentarios se guardan en RTF como comentarios sueltos, y no se sabe cuáles están resueltos.");
+        }
+        if d.lists.iter().any(|l| l.levels.iter().any(|n| n.picture.is_some())) {
+            self.warn("Las viñetas con una imagen se guardan en RTF con un punto.");
+        }
         if d.merge_source.is_some() {
             self.warn("El origen de datos de la combinación de correspondencia no se guarda en RTF.");
         }

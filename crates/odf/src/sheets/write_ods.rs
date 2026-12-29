@@ -775,6 +775,9 @@ impl Xlsx {
         if q.names().any(|n| n.starts_with("xl/namedsheetviews/") || n == "xl/xmlmaps.xml") {
             self.warning("Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.");
         }
+        if ooxml::custom::has_data_parts(q, &rels) || q.names().any(|n| n.to_ascii_lowercase().starts_with("xl/customproperty")) {
+            self.warning("Los datos XML propios del libro (customXml) y los que los complementos ponen en sus hojas no se guardan en ODS.");
+        }
         self.changes = super::changes::Written::read(q);
         self.custom_views.workbook(&w);
         self.table_columns = super::tables_kept::MAX_COLUMNS;

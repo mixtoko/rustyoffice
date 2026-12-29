@@ -49,6 +49,7 @@ pub(super) fn slide(root: &Node, o: &mut BTreeSet<String>) {
 }
 const PAINTED: &str = "las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color";
 const TAGS: &str = "las etiquetas y los datos que los complementos ponen en la presentación se pierden";
+pub(super) const DATA: &str = "los datos XML propios de la presentación (customXml) se pierden";
 const GUIDES: &str = "las guías propias de los patrones y de sus diseños se pierden";
 /// Of the presentation, or of a master or a layout.
 pub(super) fn around(root: &Node, o: &mut BTreeSet<String>) {

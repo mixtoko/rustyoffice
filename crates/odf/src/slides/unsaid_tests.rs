@@ -91,6 +91,10 @@ fn what_add_ins_put_and_the_guides_of_a_master_are_told() {
         let w = of(part, before, x);
         assert!(w.iter().any(|w| *w == full(tags) || w == tags), "{part}: {w:?}");
     }
+    let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+    ooxml::parts::add_part(&mut q, "ppt/presentation.xml", "customXml/item1.xml", b"<a xmlns='urn:x'><b>1</b></a>".to_vec(), "customXml", "application/xml").unwrap();
+    let w = from_pptx(&q.write().unwrap()).unwrap().warnings;
+    assert!(w.len() == 1 && w[0].contains("customXml"), "{w:?}");
     let guides = "<p:extLst><p:ext uri=\"{27BBF7A9-308A-43DC-89C8-2F10F3537804}\"><p15:sldGuideLst xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\"><p15:guide id=\"1\" pos=\"800\"/></p15:sldGuideLst></p:ext></p:extLst>";
     let w = of(master, "</p:sldMaster>", guides);
     assert!(w.len() == 1 && w[0].to_lowercase().contains("las guías propias de los patrones"), "{w:?}");

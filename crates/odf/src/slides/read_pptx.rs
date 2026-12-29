@@ -160,6 +160,10 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         l.p.warnings.insert("los diseños propios que no usa ninguna diapositiva no se guardan en ODP".into());
     }
     super::unsaid::around(&pres.node, &mut l.p.warnings);
+    let data: Vec<String> = pres.rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.clone()).take(200).collect();
+    if data.iter().any(|d| l.part(d).is_some_and(|p| ooxml::custom::has_data(&p.node))) {
+        l.p.warnings.insert(super::unsaid::DATA.into());
+    }
     for (k, d) in layouts.iter().chain(&masters).enumerate() {
         if !layouts[..k.min(layouts.len())].contains(d) && !masters[..k.saturating_sub(layouts.len())].contains(d) {
             if let Some(part) = l.part(d) {

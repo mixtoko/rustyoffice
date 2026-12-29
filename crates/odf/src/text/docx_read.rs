@@ -261,13 +261,6 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     Ok(l.doc)
 }
 
-/// Whether a data part says something: Word saves many with all their fields empty.
-fn has_data(x: &ooxml::xml::Node) -> bool {
-    let mut some = false;
-    x.walk(&mut |x| some |= !x.text.trim().is_empty() || x.has_attributes());
-    some
-}
-
 /// The end of a link, which is not there if it has nothing inside.
 fn end_link(o: &mut Vec<Ins>) {
     if matches!(o.last(), Some(Ins::LinkStart(_))) {
@@ -360,7 +353,7 @@ impl L<'_, '_> {
         let mut found = false;
         for p in custom.iter().take(200) {
             let x = self.q.xml(p).ok();
-            if x.as_ref().is_none_or(|x| !x.is("Sources") && has_data(x)) {
+            if x.as_ref().is_none_or(|x| !x.is("Sources") && ooxml::custom::has_data(x)) {
                 self.doc.warn("Los datos XML propios del documento (customXml) no se guardan en ODT.");
             }
             if let Some(x) = x.filter(|x| x.is("Sources") && !found) {

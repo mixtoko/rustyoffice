@@ -2,7 +2,7 @@
 //! its variables (`w:docVars`, the user fields of OpenDocument), which fields show in the text.
 use crate::tree::{escape, Child, Elem};
 use crate::xml::Node;
-use crate::Package;
+use crate::{Package, Relationships};
 
 pub const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties";
 pub const CONTENT_TYPE: &str = "application/vnd.openxmlformats-officedocument.custom-properties+xml";
@@ -246,6 +246,20 @@ pub fn same(a: &str, b: &str) -> bool {
 /// The variable with a name.
 pub fn find<'a>(v: &'a [Variable], n: &str) -> Option<&'a Variable> {
     v.iter().find(|x| same(&x.name, n))
+}
+
+/// Whether a data part says something: Office saves many with all their fields empty.
+pub fn has_data(x: &Node) -> bool {
+    let mut some = false;
+    x.walk(&mut |x| some |= !x.text.trim().is_empty() || x.has_attributes());
+    some
+}
+/// Whether a workbook or a presentation has data of its own in `customXml`. Those of the queries are said apart.
+pub fn has_data_parts(q: &mut Package, rels: &Relationships) -> bool {
+    let v: Vec<&str> = rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.as_str()).take(200).collect();
+    // The changes of a workbook that are kept with it are said apart too.
+    let ours = |q: &mut Package, p: &str| memchr::memmem::find(&q.head(p, 400).unwrap_or_default(), b"urn:rustyoffice").is_some();
+    v.into_iter().any(|p| !ours(q, p) && q.xml(p).map_or(q.exists(p), |x| !x.is("DataMashup") && !x.is("Sources") && has_data(&x)))
 }
 
 #[cfg(test)]

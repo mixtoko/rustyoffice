@@ -382,3 +382,33 @@ fn an_index_entry_keeps_what_word_says_of_it() {
     let back = part(&to_docx(&c.bytes).unwrap().bytes, "word/document.xml").replace("&quot;", "\"");
     assert!(back.contains("XE \"Rome:Forum\" \\i \\t \"See Italy\""), "{back}");
 }
+
+#[test]
+fn ink_is_said() {
+    let ink = "<w:p><w:r><mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:wpi=\"http://schemas.microsoft.com/office/word/2010/wordprocessingInk\" Requires=\"wpi\"><w:drawing><wp:inline><wp:extent cx=\"635000\" cy=\"254000\"/><wp:docPr id=\"1\" name=\"I\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingInk\"><w14:contentPart xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" r:id=\"rId90\"/></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice><mc:Fallback/></mc:AlternateContent></w:r></w:p>";
+    let v = said(ink);
+    assert!(v.iter().any(|w| w == "La tinta se guarda en ODT como una imagen: allí ya no se puede cambiar."), "{v:?}");
+}
+
+/// What an ODT keeps for Word and an RTF does not: it was said that the RTF kept it.
+#[test]
+fn an_rtf_says_what_it_loses() {
+    let rtf = |body: &str| to_rtf(&docx(body, "", "", "", ""), &mut |_, _| None).unwrap();
+    let cell = |x: &str, row: &str| format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"900\"/></w:tblGrid><w:tr>{row}<w:tc><w:tcPr>{x}</w:tcPr><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>");
+    for (body, what) in [
+        (cell("<w:tcBorders><w:tl2br w:val=\"single\" w:sz=\"4\"/></w:tcBorders>", ""), "Las diagonales de las celdas no se guardan en RTF."),
+        (cell("", "<w:trPr><w:hidden/></w:trPr>"), "Las filas ocultas de las tablas se ven en RTF."),
+        ("<w:p><w:r><w:rPr><w:fitText w:val=\"900\"/></w:rPr><w:t>a</w:t></w:r></w:p>".into(), "El texto ajustado a un ancho se guarda en RTF con su ancho normal."),
+        ("<w:p><w:pPr><w:mirrorIndents/></w:pPr><w:r><w:t>a</w:t></w:r></w:p>".into(), "Las sangrías que cambian de lado en las páginas pares se guardan en RTF como las de las impares."),
+    ] {
+        assert_eq!(rtf(&body).warnings, [what], "{body}");
+    }
+    let x = "<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"/>";
+    let mut q = ooxml::Package::from_bytes(with_part("http://schemas.microsoft.com/office/2011/relationships/commentsExtended", x)).unwrap();
+    q.set("word/comments.xml", b"<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><w:comment w:id=\"0\" w:author=\"A\"><w:p w14:paraId=\"00000001\"><w:r><w:t>hm</w:t></w:r></w:p></w:comment></w:comments>".to_vec());
+    for (done, said) in [(0, 0), (1, 1)] {
+        q.set("word/more/part.xml", format!("<w15:commentsEx xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\"><w15:commentEx w15:paraId=\"00000001\" w15:done=\"{done}\"/></w15:commentsEx>").into_bytes());
+        let w = to_rtf(&q.write().unwrap(), &mut |_, _| None).unwrap().warnings;
+        assert_eq!(w.iter().filter(|w| w.contains("comentarios sueltos")).count(), said, "{w:?}");
+    }
+}

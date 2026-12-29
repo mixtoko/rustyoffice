@@ -4,7 +4,7 @@ use super::dom::E;
 use super::model::Doc;
 use std::collections::{HashMap, HashSet};
 
-const LOST: [&str; 24] = [
+const LOST: [&str; 25] = [
     "Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.",
     "Las animaciones de las letras se guardan en ODT, pero otros programas las enseñan como un parpadeo.",
     "El texto ajustado a un ancho se guarda en ODT, pero otros programas lo enseñan con su ancho normal.",
@@ -29,7 +29,29 @@ const LOST: [&str; 24] = [
     "Las etiquetas XML y las etiquetas inteligentes puestas en el texto no se guardan en ODT, solo lo que tienen dentro.",
     "El texto movido con el control de cambios se guarda en ODT como eliminado de un sitio e insertado en otro.",
     "Las reacciones a los comentarios no se guardan en ODT.",
+    "La tinta se guarda en ODT como una imagen: allí ya no se puede cambiar.",
 ];
+/// What is said of an RTF, that has no place for what an ODT keeps.
+const IN_RTF: [(usize, &str); 13] = [
+    (EFFECTS, "Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en RTF."),
+    (ANIMATED, "Las animaciones de las letras no se guardan en RTF."),
+    (FITTED, "El texto ajustado a un ancho se guarda en RTF con su ancho normal."),
+    (BAR, "Los bordes y las tabulaciones de barra no se guardan en RTF."),
+    (MIRRORED, "Las sangrías que cambian de lado en las páginas pares se guardan en RTF como las de las impares."),
+    (DIAGONAL, "Las diagonales de las celdas no se guardan en RTF."),
+    (HIDDEN, "Las filas ocultas de las tablas se ven en RTF."),
+    (TRAY, "La bandeja del papel no se guarda en RTF."),
+    (BORDERS, "Los bordes triples y ondulados se guardan en RTF como continuos o dobles."),
+    (LEGAL, "La numeración que pasa a cifras los niveles de encima no se guarda en RTF: cada nivel se ve a su manera."),
+    (NUMBERS, "La numeración con un formato que RTF no tiene se guarda con cifras."),
+    (UNSEEN, "Las imágenes y los cuadros de texto ocultos se ven en RTF."),
+    (BOXED, "Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña."),
+];
+/// What is said of an RTF instead of something that is said of an ODT.
+pub(super) fn in_rtf(said: &str) -> String {
+    let own = IN_RTF.iter().find(|x| LOST[x.0] == said).map(|x| x.1);
+    own.or((said == super::separators::KEPT).then_some(super::separators::LOST)).map_or_else(|| said.replace("ODT", "RTF"), String::from)
+}
 const EFFECTS: usize = 0;
 const ANIMATED: usize = 1;
 const FITTED: usize = 2;
@@ -54,6 +76,7 @@ const OLD_FORMS: usize = 20;
 const TAGGED: usize = 21;
 const MOVED: usize = 22;
 const REACTIONS: usize = 23;
+const INK: usize = 24;
 
 #[derive(Default)]
 pub(super) struct Unsaid {
@@ -77,6 +100,7 @@ fn of(x: &E, within: &str) -> Option<usize> {
             "w14:textFill" if x.child("w14:gradFill").is_some() => EFFECTS,
             "wp:anchor" if veiled(x) => UNSEEN,
             "wp15:webVideoPr" => VIDEO,
+            "w14:contentPart" => INK,
             "m:borderBox" => match x.child("m:borderBoxPr") {
                 Some(p) if p.elems().any(|k| (k.n.starts_with("m:hide") || k.n.starts_with("m:strike")) && !matches!(k.attr("m:val"), Some("0" | "false" | "off"))) => CROSSED,
                 _ => BOXED,

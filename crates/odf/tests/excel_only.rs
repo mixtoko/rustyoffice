@@ -45,5 +45,9 @@ fn what_does_not_go_is_said() {
     let views = "<namedSheetViews xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2019/namedsheetviews\"/>";
     assert_eq!(said(&[("xl/worksheets/sheet1.xml", "http://schemas.microsoft.com/office/2019/04/relationships/namedSheetView", "xl/namedSheetViews/namedSheetView1.xml", views)]), [VIEWS]);
     assert_eq!(said(&[("xl/workbook.xml", "xmlMaps", "xl/xmlMaps.xml", &format!("<MapInfo {main} SelectionNamespaces=\"\"/>"))]), [VIEWS]);
+    for (x, n) in [("<a xmlns=\"urn:x\"><b>1</b></a>", 1), ("<a xmlns=\"urn:x\"><b/></a>", 0), ("<DataMashup xmlns=\"http://schemas.microsoft.com/DataMashup\">AAAA</DataMashup>", 0)] {
+        let w = said(&[("xl/workbook.xml", "customXml", "customXml/item1.xml", x)]);
+        assert!(w.len() == n && w.iter().all(|w| w.starts_with("Los datos XML propios del libro (customXml)")), "{w:?}");
+    }
     assert_eq!(said_with(&[], &format!("<picture r:id=\"p\" xmlns:r=\"{R}\"/>")), ["La imagen de fondo de una hoja no se guarda en ODS."]);
 }

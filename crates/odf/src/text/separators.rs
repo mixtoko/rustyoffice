@@ -6,7 +6,8 @@ use super::model::Doc;
 use std::fmt::Write as _;
 
 const ITEM: &str = "WordNoteSeparators";
-const KEPT: &str = "Los textos propios de Word en los separadores de las notas se guardan en ODT, pero otros programas no los enseñan.";
+pub(super) const KEPT: &str = "Los textos propios de Word en los separadores de las notas se guardan en ODT, pero otros programas no los enseñan.";
+pub(super) const LOST: &str = "Los textos propios de Word en los separadores de las notas no se guardan en RTF.";
 const PICTURES: &str = "Las imágenes de los separadores de las notas no se guardan en ODT.";
 /// The note that each one is, and the sign that it usually has.
 const KINDS: [(&str, &str); 3] = [("separator", "w:separator"), ("continuationSeparator", "w:continuationSeparator"), ("continuationNotice", "")];
