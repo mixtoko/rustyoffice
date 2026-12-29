@@ -60,6 +60,34 @@ fn by_years_and_months() {
     assert_eq!(f.read_pivot(&m, 0, 0).unwrap(), d);
 }
 
+/// The groups follow their column when another one is put before it, and when it goes.
+#[test]
+fn a_column_before_the_grouped_one() {
+    let (mut l, mut e) = workbook(BANK);
+    let mut d = def("A1:C7");
+    d.group_dates(&l, 0, &units(&[Unit::Months, Unit::Years]), None, None, 1.).unwrap();
+    let price = d.set_calculated(&l, None, "Doble", "=Importe*2", ooxml::regional::current()).unwrap();
+    d.values.push(Data::new(price, Function::Sum));
+    d.hidden.insert(3, ["2024".to_string()].into());
+    e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
+    let seen = |l: &Workbook| {
+        let (h, r) = (&l.sheets[1], l.sheets[1].pivots[0]);
+        (r.f0..=r.f1).map(|f| (r.c0..=r.c1).map(|c| l.visible(h, f, c).to_string()).collect::<Vec<_>>().join("|")).collect::<Vec<_>>()
+    };
+    let before = seen(&l);
+    e.insert(&mut l, 0, crate::edit::Axis2::Columns, 1, 1).unwrap();
+    e.write(&mut l, 0, vec![(0, 1, "Nota".into())]).unwrap();
+    let now = e.read_pivot(&l, 1, 0).unwrap();
+    assert_eq!((&now.rows, now.values.iter().map(|v| v.field).collect::<Vec<_>>()), (&vec![4, 0], vec![3, 5]));
+    e.refresh_pivot(&mut l, 1, 0).unwrap();
+    assert_eq!(seen(&l), before);
+    let (mut m, mut f, _) = reread(&l, &mut e);
+    assert_eq!(f.read_pivot(&m, 1, 0).unwrap(), now);
+    f.write(&mut m, 0, vec![(3, 3, "1030".into())]).unwrap();
+    f.refresh_pivot(&mut m, 1, 0).unwrap();
+    assert_eq!(seen(&m).last().unwrap(), "Total general||1120|2240");
+}
+
 #[test]
 fn change_undo_and_ungroup() {
     let (mut l, mut e) = workbook(BANK);
