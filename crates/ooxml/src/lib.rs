@@ -20,6 +20,7 @@ pub mod css;
 pub mod chart;
 pub mod shade;
 pub mod shapes;
+pub mod shown_dates;
 pub mod smartart;
 pub mod stand_in;
 pub mod theme;

@@ -45,6 +45,16 @@ pub(super) fn shade_of(fill: &str) -> f32 {
 pub(super) fn fill_of(k: f32) -> String {
     SHADES.iter().find(|s| (s.1 - k).abs() < 0.05).map_or(String::new(), |s| format!(" fill=\"{}\"", s.0))
 }
+/// `a:custGeom` of a curve or of a line drawn by hand: `d` as in SVG.
+pub(crate) fn from_path(d: &str, view: &str) -> Option<String> {
+    let v: Vec<f64> = view.split_whitespace().filter_map(|x| x.parse().ok()).collect();
+    let [x0, y0, w, h] = v[..] else { return None };
+    let mut c = super::geometry::svg_path(d, w.max(1.), h.max(1.));
+    // As in LibreOffice, only what is closed has an inside.
+    c.fill = super::read_odp::closed(&c.cmds);
+    super::read_odp::move_to(&mut c, -x0, -y0);
+    (1..100_000).contains(&c.cmds.len()).then(|| dml(&Kind::Custom(vec![c])))
+}
 /// `a:custGeom` of the points of a polygon.
 pub(crate) fn from_points(points: &str, view: &str, closed: bool) -> Option<String> {
     let v: Vec<f64> = view.split_whitespace().filter_map(|x| x.parse().ok()).collect();

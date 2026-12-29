@@ -218,3 +218,20 @@ fn an_automatic_word_over_the_colour_of_the_style() {
         assert_eq!(red, [true, false]);
     }
 }
+/// LibreOffice shows the gradient of the parent if a style, or a shape, says its own and not that it has one.
+#[test]
+fn a_gradient_over_another_says_that_it_is_one() {
+    let gradient = |n: &str, c: &str| format!("<draw:gradient draw:name=\"{n}\" draw:style=\"linear\" draw:start-color=\"#{c}\" draw:end-color=\"#ffffff\" draw:angle=\"30deg\" draw:border=\"0%\"/>");
+    let style = |n: &str, parent: &str, g: &str| format!("<style:style style:name=\"{n}\" style:family=\"graphic\" style:parent-style-name=\"{parent}\"><style:graphic-properties draw:fill=\"gradient\" draw:fill-gradient-name=\"{g}\"/></style:style>");
+    let styles = [gradient("G1", "ff0000"), gradient("G2", "00ff00"), gradient("G3", "0000ff"), style("padre", "standard", "G1"), style("hijo", "padre", "G2")].concat();
+    let page = "<draw:page draw:name=\"p\" draw:master-page-name=\"M\"><draw:rect draw:name=\"a\" draw:style-name=\"gr1\" svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"4cm\" svg:height=\"2cm\"/></draw:page>";
+    let (_, back) = there_and_back(&odg(&styles, &style("gr1", "hijo", "G3"), page));
+    let mut said = 0;
+    for n in ["styles.xml", "content.xml"] {
+        for p in part(&back, n).split("<style:graphic-properties").skip(1).map(|p| p.split_once('>').unwrap().0).filter(|p| p.contains("fill-gradient-name")) {
+            assert!(p.contains("draw:fill=\"gradient\""), "{p}");
+            said += 1;
+        }
+    }
+    assert_eq!(said, 3);
+}

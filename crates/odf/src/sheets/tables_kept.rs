@@ -110,6 +110,50 @@ pub(super) fn built_in(name: &str) -> bool {
     k("Light", 21) || k("Medium", 28) || k("Dark", 11)
 }
 
+/// What a database range that Excel has no table nor filter for says of itself, with how many
+/// columns it had: it goes as a name for its cells, in `ro:database`, and comes back from there.
+pub(super) fn plain_range(b: &Node, columns: u32) -> Option<String> {
+    let mut o = format!("<r columns=\"{columns}\">");
+    written(b, 0, &mut o);
+    o.push_str("</r>");
+    (o.len() <= MAX_PLAIN).then_some(o)
+}
+/// The same as an element of an ODS, for the cells `r`. `name`: the one it has now, if it can be seen.
+pub(super) fn plain_range_back(kept: &str, name: Option<&str>, address: &str, columns: u32) -> Option<String> {
+    let mut n = Node::read(kept.as_bytes()).ok().filter(|_| kept.len() <= MAX_PLAIN)?;
+    // Its filter counts the columns.
+    let same = n.num::<u32>("columns") == Some(columns);
+    let b = n.children.first_mut().filter(|b| b.is("database-range"))?;
+    if !same {
+        b.children.clear();
+    }
+    b.set_attr("table:target-range-address", address);
+    if let Some(n) = name {
+        b.set_attr("table:name", n);
+    }
+    let mut o = String::new();
+    written(b, 0, &mut o);
+    Some(o)
+}
+const MAX_PLAIN: usize = 1 << 16;
+const PLAIN: [&str; 15] = [
+    "database-range", "filter", "filter-or", "filter-and", "filter-condition", "filter-set-item", "sort", "sort-by", "subtotal-rules", "sort-groups", "subtotal-rule", "subtotal-field", "database-source-sql",
+    "database-source-table", "database-source-query",
+];
+fn written(n: &Node, depth: usize, o: &mut String) {
+    if !PLAIN.contains(&&*n.name) || depth > 32 || o.len() > MAX_PLAIN {
+        return;
+    }
+    o.push_str(&format!("<table:{}", n.name));
+    let ours = |k: &str| k.split_once(':').is_some_and(|(p, k)| matches!(p, "table" | "calcext" | "tableooo") && k.bytes().all(|c| c.is_ascii_lowercase() || c == b'-'));
+    for (k, v) in n.attributes().filter(|a| ours(a.0)) {
+        o.push_str(&format!(" {k}=\"{}\"", escaped(v)));
+    }
+    o.push('>');
+    n.children.iter().for_each(|c| written(c, depth + 1, o));
+    o.push_str(&format!("</table:{}>", n.name));
+}
+
 /// What a pivot table shows of its style, and how Excel calls it.
 const PIVOT_LOOKS: [(&str, &str); 4] = [("row-headers", "showRowHeaders"), ("column-headers", "showColHeaders"), ("rows", "showRowStripes"), ("columns", "showColStripes")];
 

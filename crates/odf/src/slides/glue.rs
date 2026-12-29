@@ -132,10 +132,30 @@ pub fn exact_site(f: &Shape, idx: u32) -> Option<u32> {
     ooxml::shapes::site_at(s, (q(f.bbox.fh, p.1), q(f.bbox.fv, p.2))).map(|k| k as u32)
 }
 
-/// The points of a shape of an ODF.
-pub fn read(e: &El) -> Vec<(u32, f64, f64)> {
-    points(e.all_items("draw:glue-point").map(|g| ["draw:id", "svg:x", "svg:y"].map(|k| g.attr(k))))
+/// The points of a shape of an ODF, which already has its box, and which way their connectors leave.
+pub fn read(e: &El, f: &mut Shape) {
+    let size = [f.bbox.w, f.bbox.h].map(|v| v.max(1) as f64);
+    let mut ways = vec![];
+    for g in e.all_items("draw:glue-point") {
+        let [id, x, y, align, way] = ["draw:id", "svg:x", "svg:y", "draw:align", "draw:escape-direction"].map(|k| g.attr(k));
+        let Some(mut p) = points([[id, x, y]].into_iter()).pop().filter(|_| f.glue.len() < MAX) else { continue };
+        // From a side, or from the middle but not as a part of the shape, they are real lengths.
+        if let Some(a) = align {
+            let at = |v: Option<&str>, k: usize, [start, end]: [&str; 2]| {
+                let v = super::read_odp::length(v.unwrap_or("0")).unwrap_or(0) as f64 / size[k];
+                (v + if a.contains(start) { 0. } else if a.contains(end) { 1. } else { 0.5 }).clamp(0., 1.)
+            };
+            (p.1, p.2) = (at(x, 0, ["left", "right"]), at(y, 1, ["top", "bottom"]));
+        }
+        f.glue.push(p);
+        ways.push(way.filter(|w| WAYS.contains(w)).unwrap_or(""));
+    }
+    if ways.iter().any(|w| !w.is_empty()) {
+        f.extras.push((super::extras::WAYS.into(), ways.join(",")));
+    }
 }
+/// `draw:escape-direction`, when it is not any.
+const WAYS: [&str; 6] = ["left", "right", "up", "down", "horizontal", "vertical"];
 /// The same from the number and the place of each one.
 pub(crate) fn points<'a>(v: impl Iterator<Item = [Option<&'a str>; 3]>) -> Vec<(u32, f64, f64)> {
     v.take(MAX)
@@ -143,7 +163,6 @@ pub(crate) fn points<'a>(v: impl Iterator<Item = [Option<&'a str>; 3]>) -> Vec<(
             let id = id?.trim().parse::<u32>().ok().filter(|i| *i > 3)?;
             let v = |s: Option<&str>| {
                 let s = s.unwrap_or("0");
-                // Aligned to a side they are real lengths, which are not known without the size.
                 let f = match s.trim().strip_suffix('%') {
                     Some(p) => p.trim().parse::<f64>().ok().filter(|v| v.is_finite())? / 100.,
                     None => super::read_odp::length(s)? as f64 / 3_600_000.,
@@ -157,9 +176,11 @@ pub(crate) fn points<'a>(v: impl Iterator<Item = [Option<&'a str>; 3]>) -> Vec<(
 /// `draw:glue-point` of a shape.
 pub fn write(f: &Shape) -> String {
     let mut o = String::new();
+    let mut ways = super::extras::get(&f.extras, super::extras::WAYS).unwrap_or("").split(',');
     for (k, p) in f.glue.iter().take(MAX).enumerate() {
         let c = |v: f64| format!("{:.3}cm", (v - 0.5) * 10.);
-        let _ = write!(o, "<draw:glue-point draw:id=\"{}\" svg:x=\"{}\" svg:y=\"{}\"/>", k + 4, c(p.1), c(p.2));
+        let way = ways.next().filter(|w| WAYS.contains(w)).map_or(String::new(), |w| format!(" draw:escape-direction=\"{w}\""));
+        let _ = write!(o, "<draw:glue-point draw:id=\"{}\" svg:x=\"{}\" svg:y=\"{}\"{way}/>", k + 4, c(p.1), c(p.2));
     }
     o
 }
@@ -233,8 +254,10 @@ mod tests {
     #[test]
     fn points_go_and_come_back() {
         let e = super::super::dom::read(b"<draw:rect xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\"><draw:glue-point draw:id=\"7\" svg:x=\"-5cm\" svg:y=\"2.5cm\"/><draw:glue-point draw:id=\"2\"/><draw:glue-point draw:id=\"9\" svg:x=\"25%\" svg:y=\"bad\"/></draw:rect>").unwrap();
-        let g = read(&e);
-        assert_eq!(g, [(7, 0., 0.75)]);
+        let mut f = Shape::fresh(Kind::Geom { prst: "rect".into(), aj: vec![] });
+        read(&e, &mut f);
+        let g = std::mem::take(&mut f.glue);
+        assert_eq!((g.clone(), f.extras.len()), (vec![(7, 0., 0.75)], 0));
         assert_eq!((by_id(&g, 7), by_id(&g, 4)), (Some(1001), None));
         let mut f = Shape::fresh(Kind::Geom { prst: "rect".into(), aj: vec![] });
         (f.glue, f.bbox.fh) = (g, true);
@@ -247,5 +270,14 @@ mod tests {
         from_extras(&mut b);
         assert_eq!((b.glue, b.link, b.extras.len()), (vec![(4, 0., 0.75)], f.link, 0));
         assert_eq!((own(3), own(u32::MAX), own(2003)), (None, None, Some(1)));
+    }
+    #[test]
+    fn points_measured_from_a_corner_and_their_way_out() {
+        let e = super::super::dom::read(b"<draw:rect xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\"><draw:glue-point draw:id=\"4\" svg:x=\"-1cm\" svg:y=\"-0.5cm\" draw:align=\"bottom-right\" draw:escape-direction=\"auto\"/><draw:glue-point draw:id=\"5\" svg:x=\"3cm\" svg:y=\"2cm\" draw:escape-direction=\"right\"/></draw:rect>").unwrap();
+        let mut f = Shape::fresh(Kind::Geom { prst: "rect".into(), aj: vec![] });
+        (f.bbox.w, f.bbox.h) = (4 * 360_000, 2 * 360_000);
+        read(&e, &mut f);
+        assert_eq!(f.glue, [(4, 0.75, 0.75), (5, 0.8, 0.7)]);
+        assert_eq!(write(&f), "<draw:glue-point draw:id=\"4\" svg:x=\"2.500cm\" svg:y=\"2.500cm\"/><draw:glue-point draw:id=\"5\" svg:x=\"3.000cm\" svg:y=\"2.000cm\" draw:escape-direction=\"right\"/>");
     }
 }

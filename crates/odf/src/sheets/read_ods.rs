@@ -5,7 +5,7 @@
 use ooxml::form_controls as fc;
 use ooxml::light_sort::LightSort as _;
 use super::excel_kept;
-use crate::slides::ppt_kept::Own;
+use crate::slides::{cell_fill, ppt_kept::Own};
 use super::{cell, col_letters, color_hex, color_said, short, days, xml_escape, escaped, formulas, numbers, push_num, points};
 use crate::{Converted, ConvResult};
 use ooxml::xml::{unescape, unescape_into, local, Ev, Reader, Node};
@@ -246,7 +246,7 @@ fn read_with(b: &[u8], structured: bool, whole: Option<Vec<bool>>) -> Result<Ods
         let (logos, files) = super::logos::read(layouts, &mut q);
         x.logos = logos;
         x.read_images.extend(files);
-        x.read_images_from(&mut q);
+        x.read_images_from(Some(&mut q));
     } else {
         let begin = b.iter().position(|c| !c.is_ascii_whitespace()).unwrap_or(0);
         if !b[begin..].starts_with(b"<") && !b.starts_with(&[0xEF, 0xBB, 0xBF]) {
@@ -259,6 +259,7 @@ fn read_with(b: &[u8], structured: bool, whole: Option<Vec<bool>>) -> Result<Ods
         }
         r.map_err(|e| e.to_string())?;
         x.read_charts(None);
+        x.read_images_from(None);
         x.properties = crate::text::properties::Data::of_flat(b);
     }
     if x.not_a_sheet {
@@ -335,6 +336,8 @@ struct Ods {
     row_default: Option<f64>,
     /// What the shapes have when no style says it.
     shape_default: Option<Node>,
+    /// The pictures that fill the shapes, by their number.
+    fillings: Vec<Filling>,
     /// Where the links of the texts of the shapes lead, by their number.
     shape_links: HashMap<String, String>,
     fonts: HashMap<String, String>,
@@ -633,6 +636,18 @@ fn is_hidden(m: &Node) -> bool {
     m.attr("display").is_some_and(|d| matches!(d, "none" | "printer"))
 }
 
+/// A picture that fills a shape.
+struct Filling {
+    /// Its picture, in the XLSX.
+    target: String,
+    /// What its style says of it.
+    said: Vec<(&'static str, String)>,
+    area: crate::slides::model::Rect,
+}
+/// What a style may say of a picture that fills a shape.
+const FILLING: [&str; 10] = ["fill-color", "opacity", "repeat", "fill-image-width", "fill-image-height", "fill-image-ref-point", "fill-image-ref-point-x", "fill-image-ref-point-y", "tile-repeat-offset", "flip"];
+/// How the fill that takes one of those begins in a drawing, before its number.
+const FILLED: &str = "<a:blipFill dpi=\"";
 /// A picture or a chart over the cells.
 struct Floating {
     /// Cell it is anchored to; its position is then relative to that cell, not to the sheet.
@@ -1049,7 +1064,7 @@ const KEYS: &[(&str, &[&str])] = &[
 ];
 
 const LINKED: &str = "Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.";
-const SUMS: &str = "La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.";
+const SUMS: &str = "La consolidación y los rangos de etiquetas no se guardan: quedan sus resultados.";
 
 #[derive(Default, Debug)]
 struct Props {
@@ -1380,9 +1395,6 @@ impl Ods {
                     }
                     b"database-ranges" => {
                         let t = l.node()?;
-                        if t.children.iter().any(|b| b.child("subtotal-rules").is_some()) {
-                            self.warning(SUMS);
-                        }
                         self.bases.extend(t.children);
                     }
                     b"consolidation" | b"label-ranges" => {
@@ -2631,7 +2643,7 @@ impl Ods {
                             c.frames.push(l.node()?);
                             depth -= 1;
                         }
-                        b"custom-shape" | b"rect" | b"line" | b"ellipse" | b"g" | b"connector" | b"path" | b"polygon" | b"polyline" | b"circle" => {
+                        b"custom-shape" | b"rect" | b"line" | b"ellipse" | b"g" | b"connector" | b"path" | b"polygon" | b"polyline" | b"circle" | b"caption" | b"measure" => {
                             c.frames.push(mixed_node(l)?);
                             depth -= 1;
                         }
@@ -2968,6 +2980,9 @@ impl Ods {
         // It is asked for each thing of each paragraph. No style has as many parts as this.
         const PARTS: usize = 64;
         let find = |family: &str, name: &str, element: &str, k: &str| {
+            if family == "fill-image" {
+                return self.common.get(&format!("/{name}")).filter(|n| n.is(family))?.attr("href").map(String::from);
+            }
             if matches!(family, "gradient" | "opacity" | "hatch" | "stroke-dash") {
                 let x = self.common.get(&format!("/{name}")).filter(|n| n.is(family))?;
                 return if k.is_empty() { Some(crate::slides::cell_fill::written(x)) } else { x.attr(k).map(String::from) };
@@ -3003,9 +3018,25 @@ impl Ods {
             }
             self.shape_default.as_ref().filter(|_| family == "graphic").and_then(said)
         };
-        let Some(r) = super::shapes::xlsx(m, &find) else {
+        let Some(mut r) = super::shapes::xlsx(m, &find) else {
             return self.warning("Algún dibujo de LibreOffice no se ve.");
         };
+        let filled = !m.is("line") && !m.is("connector") && !m.is("measure");
+        let of_style = |k: &str| m.attr("style-name").and_then(|n| find("graphic", n, "graphic-properties", k));
+        if filled && of_style("fill").as_deref() == Some("bitmap") {
+            let href = of_style("fill-image-name").and_then(|n| find("fill-image", &n, "", "")).filter(|_| r.xml.contains(cell_fill::PICTURE));
+            match href {
+                Some(href) => {
+                    let said = FILLING.iter().filter_map(|k| Some((*k, of_style(k).filter(|v| v.len() < 100)?))).collect();
+                    let e = |v: f64| (v.clamp(-1e7, 1e7) * 12_700.).round() as i64;
+                    let area = crate::slides::model::Rect { x: 0, y: 0, w: e(r.size.0), h: e(r.size.1), rot: r.turn, fh: false, fv: false };
+                    let target = self.media_target(href.trim_start_matches("./").to_string());
+                    r.xml = r.xml.replacen(cell_fill::PICTURE, &format!("{FILLED}{}\"/>", self.fillings.len()), 1);
+                    self.fillings.push(Filling { target, said, area });
+                }
+                None => self.warning("La imagen que rellena una forma no se guarda: queda un color."),
+            }
+        }
         self.shape_links.extend(r.links.iter().cloned());
         let sized = m.attr("end-cell-address").is_some();
         // A turned shape or a line ends where its box says, not in the cell of the file.
@@ -3021,7 +3052,7 @@ impl Ods {
             h: r.size.1,
             start: hidden_start(m),
             end,
-            turn: (r.turn != 0. || sized && (m.is("line") || m.is("connector"))).then_some((r.turn, sized)),
+            turn: (r.turn != 0. || sized && (m.is("line") || m.is("connector") || m.is("measure"))).then_some((r.turn, sized)),
             name: m.attr("name").unwrap_or("").chars().take(250).collect(),
             description: text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect(),
             seen: Default::default(),
@@ -3034,6 +3065,34 @@ impl Ods {
             content: if r.maths.is_empty() { Placed::Shape(r.xml) } else { Placed::Equation(Box::new(super::equations::Both::of(r.xml, &r.maths))) },
             z: m.num("z-index").unwrap_or(0),
         });
+    }
+    /// The drawing with the pictures of its shapes, whose relationships go to `dr`.
+    fn filled(&self, d: &str, dr: &mut String) -> String {
+        let mut o = String::with_capacity(d.len());
+        let mut parts = d.split(FILLED);
+        o.push_str(parts.next().unwrap_or(""));
+        let mut known: HashMap<&str, (String, Option<(i64, i64)>)> = HashMap::new();
+        for p in parts {
+            let (n, rest) = p.split_once("\"/>").unwrap_or((p, ""));
+            if let Some(f) = n.parse::<usize>().ok().and_then(|n| self.fillings.get(n)) {
+                let next = known.len() + 1;
+                let prop = |k: &str| f.said.iter().find(|s| s.0 == k).map(|s| s.1.clone());
+                let place = known.entry(&f.target).or_insert_with(|| {
+                    let Some((_, b)) = self.read_images.iter().find(|i| i.0 == f.target) else { return Default::default() };
+                    let rel = format!("rIdFill{next}");
+                    dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"../media/{}\"/>", f.target.rsplit('/').next().unwrap_or("")));
+                    (rel, super::natural_emu(b))
+                });
+                if place.0.is_empty() {
+                    // It is not in the file.
+                    o.push_str(&format!("<a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill>", prop("fill-color").as_deref().and_then(color_hex).unwrap_or_else(|| "729FCF".into())));
+                } else {
+                    o.push_str(&cell_fill::picture_from_odf(&prop, &f.area, &place.0, place.1));
+                }
+            }
+            o.push_str(rest);
+        }
+        o
     }
     /// Notes a picture of the package to be copied; returns its path in the XLSX.
     /// The same one in several places is a single file.
@@ -3434,12 +3493,12 @@ impl Ods {
         }
     }
 
-    fn read_images_from(&mut self, q: &mut ooxml::Package) {
+    fn read_images_from(&mut self, mut q: Option<&mut ooxml::Package>) {
         let media = std::mem::take(&mut self.media);
         for (from, a) in &media {
-            match q.part(from) {
-                Ok(b) => self.read_images.push((a.clone(), b)),
-                Err(_) => match crate::outside::of_odf(from) {
+            match q.as_mut().and_then(|q| q.part(from).ok()) {
+                Some(b) => self.read_images.push((a.clone(), b)),
+                None => match crate::outside::of_odf(from) {
                     Some(s) => self.read_images.push((a.clone(), s.1)),
                     None => self.warning("Falta alguna imagen dentro del archivo."),
                 },
@@ -3452,7 +3511,26 @@ impl Ods {
 // Images already read go separately so the earlier fields are not touched.
 impl Ods {
     /// The Excel tables and the filters of the sheets, from the database ranges.
+    /// A range that is not a table nor has filter buttons goes as a name, that the formulas may use.
+    fn plain_range(&mut self, names: &mut crate::names::Names, kept: &str, name: Option<&str>, h: usize, (f0, c0, f1, c1): (u32, u32, u32, u32)) {
+        // One without a name, or with that of something else, is not seen.
+        let own = name.filter(|n| super::tables::valid_name(n)).unwrap_or("_ro.database");
+        let free = names.free(own.into(), |k| format!("_ro.database.{k}"));
+        let hidden = if free == own && name == Some(own) { "" } else { " hidden=\"1\"" };
+        let sheet = self.sheets[h].name.replace('\'', "''");
+        let at = |f, c| {
+            let mut k = String::new();
+            cell(&mut k, f, c);
+            let letters = k.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+            format!("${}${}", &k[..letters], &k[letters..])
+        };
+        self.names.push((free, None, format!("'{sheet}'!{}:{}", at(f0, c0), at(f1, c1)), format!("{hidden} ro:database=\"{}\"", escaped(kept))));
+    }
+
     fn database_ranges(&mut self) {
+        if self.bases.iter().any(|b| b.attr("display-filter-buttons") == Some("true") && b.child("subtotal-rules").is_some()) {
+            self.warning("Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.");
+        }
         let mut columns_left = super::tables_kept::MAX_COLUMNS;
         // What the conditions that Excel does not have may take in the book.
         let (mut filters_left, mut cut) = (16 << 20, false);
@@ -3460,20 +3538,32 @@ impl Ods {
         let mut starts = std::collections::HashMap::new();
         let mut on: Vec<(usize, u32, u32)> = vec![];
         let bases = std::mem::take(&mut self.bases);
+        let (mut plain, mut plain_left) = (vec![], 1 << 20);
         for b in &bases {
             let Some(r) = b.attr("target-range-address").and_then(|d| formulas::read_ref_odf(d).ok()) else { continue };
             let buttons = b.attr("display-filter-buttons") == Some("true");
             let footer = b.attr("contains-footer") == Some("true");
             let kept = super::tables_kept::Kept::read(b, &self.own_tables.names);
             let name = b.attr("name").filter(|n| super::tables::well_written(n) && !n.starts_with("__Anonymous") && !n.starts_with("Excel_BuiltIn"));
-            if !buttons && !(name.is_some() && (footer || kept.look.is_some())) {
-                continue;
-            }
+            let only_a_name = !buttons && !(name.is_some() && (footer || kept.look.is_some()));
             let Some(h) = r.sheet.as_ref().and_then(|n| self.sheets.iter().position(|h| &h.name == n)) else { continue };
             let (Some((c0, _)), Some((f0, _))) = (r.a.col, r.a.row) else { continue };
             let p = r.b.unwrap_or(r.a);
             let (Some((c1, _)), Some((f1, _))) = (p.col, p.row) else { continue };
             let (f0, f1, c0, c1) = (f0.min(f1), f0.max(f1), c0.min(c1), c0.max(c1));
+            if only_a_name {
+                if name.is_none() && b.children.is_empty() {
+                    continue;
+                }
+                match super::tables_kept::plain_range(b, c1 - c0 + 1).filter(|k| k.len() <= plain_left) {
+                    Some(k) => {
+                        plain_left -= k.len();
+                        plain.push((k, name, h, (f0, c0, f1, c1)));
+                    }
+                    None => cut = true,
+                }
+                continue;
+            }
             if b.child("filter").is_some() && on.len() < 1000 {
                 on.push((h, f0, f1));
             }
@@ -3524,6 +3614,10 @@ impl Ods {
             self.sheets[h].filter = Some((f0, c0, f1, c1, criteria));
         }
         drop(shared);
+        let mut names = crate::names::Names::new(self.names.iter().map(|n| &n.0).chain(&self.table_names));
+        for (kept, name, h, r) in plain {
+            self.plain_range(&mut names, &kept, name, h, r);
+        }
         // Hidden by a filter without buttons, as the advanced one.
         for (i, h) in self.sheets.iter_mut().enumerate().filter(|(_, h)| h.filter.is_none()) {
             let mut rows = h.filtered.iter().filter(|r| !on.iter().any(|x| x.0 == i && r.0 > x.1 && r.1 <= x.2 + 1));
@@ -3690,6 +3784,7 @@ impl Ods {
                 for (rel, p) in pictures {
                     dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"{R}/image\" Target=\"../media/{}\"/>", p.rsplit('/').next().unwrap_or("")));
                 }
+                let mut d = self.filled(&d, &mut dr);
                 // Each link of the texts, once.
                 let mut linked = HashSet::new();
                 for id in d.split("<a:hlinkClick r:id=\"").skip(1).filter_map(|s| s.split('"').next()) {
@@ -4585,7 +4680,7 @@ fn threshold(e: &Node) -> String {
         Some("formula") => "formula",
         _ => "num",
     };
-    let v = if t == "formula" { formulas::to_excel(&format!("of:={v}")).unwrap_or_else(|_| "0".into()) } else { v.to_string() };
+    let v = if t == "formula" { formulas::to_excel(&format!("of:={}", v.trim().trim_start_matches('='))).unwrap_or_else(|_| "0".into()) } else { v.to_string() };
     format!("<cfvo type=\"{t}\" val=\"{}\"{}/>", escaped(&v), if e.attr("gte") == Some("false") { " gte=\"0\"" } else { "" })
 }
 

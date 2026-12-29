@@ -18,7 +18,7 @@ const SEPARATOR: &str = "<style:column-sep style:width=\"0.5pt\" style:color=\"#
 /// Around a number that Word writes between dashes.
 pub(super) const DASHES: (&str, &str) = ("- ", " -");
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-const NAMESPACES: &str = "xmlns:script=\"urn:oasis:names:tc:opendocument:xmlns:script:1.0\" xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooow=\"http://openoffice.org/2004/writer\" xmlns:drawooo=\"http://openoffice.org/2010/draw\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
+const NAMESPACES: &str = "xmlns:script=\"urn:oasis:names:tc:opendocument:xmlns:script:1.0\" xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:ooow=\"http://openoffice.org/2004/writer\" xmlns:drawooo=\"http://openoffice.org/2010/draw\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
 
 fn change_info(author: &str, date: &str) -> String {
     let (date, note) = super::model::date_and_note(date);
@@ -46,6 +46,18 @@ impl Pool {
         let mut body = as_elements(body.into());
         crate::allowance::style(&mut body);
         let _ = write!(self.xml, "<style:style style:name=\"{n}\" style:family=\"{family}\"{p}{rest}>{body}</style:style>");
+        self.keys.insert(key, n.clone());
+        n
+    }
+    /// One of data already written, but for its name.
+    fn data_style(&mut self, tag: &str, rest: &str) -> String {
+        let key = format!("{tag}|{rest}");
+        if let Some(n) = self.keys.get(&key) {
+            return n.clone();
+        }
+        self.n += 1;
+        let n = format!("N{}", self.n);
+        let _ = write!(self.xml, "<{tag} style:name=\"{n}\"{rest}");
         self.keys.insert(key, n.clone());
         n
     }
@@ -163,6 +175,8 @@ struct OdtWriter<'a> {
     /// The one of the next picture.
     object: Option<crate::objects::Object>,
     drawings: shapes::Drawings,
+    /// The controls of its forms.
+    forms: super::controls::Forms,
     /// Some shape has its text from the document: LibreOffice wants the style `Frame`.
     frame_style: bool,
     /// Some style has a gradient behind its paragraphs.
@@ -296,6 +310,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         objects: Default::default(),
         object: None,
         drawings: Default::default(),
+        forms: Default::default(),
         frame_style: false,
         shaded: d.styles.iter().any(|s| s.pp.gradient.is_some()),
         encoded: Default::default(),
@@ -484,10 +499,11 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let changes = changes + &e.used_fields.declarations(d);
     let variables: String = e.variables.iter().map(|(n, kind)| format!("<text:variable-decl office:value-type=\"{}\" text:name=\"{}\"/>", xml_escape(kind), xml_escape(n))).collect();
     let changes = if variables.is_empty() { changes } else { format!("<text:variable-decls>{variables}</text:variable-decls>{changes}") };
+    let forms = std::mem::take(&mut e.forms).odf(&[&body, &changes]);
     let (mut font_lines, mut font_parts) = (String::new(), vec![]);
     let fonts = super::fonts::to_odt(&e.fonts, &d.fonts, Some((&mut font_lines, &mut font_parts)));
     let content = format!(
-        "{X}<office:document-content {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body><office:text>{changes}{body}</office:text></office:body></office:document-content>",
+        "{X}<office:document-content {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body><office:text>{forms}{changes}{body}</office:text></office:body></office:document-content>",
         e.autos_c.xml
     );
     // Each file is told once.
@@ -1514,13 +1530,15 @@ impl OdtWriter<'_> {
                     spacing = false;
                 }
                 Ins::Break(..) => {}
-                Ins::Field { field: Field::IndexEntry { main, sub, strong }, .. } => {
+                Ins::Field { field: Field::IndexEntry { levels, strong }, .. } => {
                     let strong = if *strong { " text:main-entry=\"true\"" } else { "" };
-                    if sub.is_empty() {
-                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\"{strong}/>", xml_escape(main));
-                    } else {
-                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\" text:key1=\"{}\"{strong}/>", xml_escape(sub), xml_escape(main));
+                    // The last one is the entry, and there are only two above it.
+                    let (above, entry) = levels.split_at(levels.len().min(3) - 1);
+                    let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\"", xml_escape(&entry.join(", ")));
+                    for (k, l) in above.iter().enumerate() {
+                        let _ = write!(o, " text:key{}=\"{}\"", k + 1, xml_escape(l));
                     }
+                    let _ = write!(o, "{strong}/>");
                 }
                 Ins::Field { field: Field::TocEntry { text: t, level, index }, .. } => {
                     let (kind, name) = index.as_ref().map_or(("toc", String::new()), |n| ("user-index", format!(" text:index-name=\"{}\"", xml_escape(n))));
@@ -1567,7 +1585,11 @@ impl OdtWriter<'_> {
                     if let Some((n, kind)) = f.declares() {
                         self.variables.entry(n.to_string()).or_insert_with(|| kind.to_string());
                     }
-                    o.push_str(&f.odf(t, style.as_deref()));
+                    let mut x = f.odf(t, style.as_deref());
+                    if f.element == "text:bookmark-ref" && f.told("text:ref-name").is_some_and(|n| self.d.is_reference_mark(n)) {
+                        x = x.replacen("<text:bookmark-ref ", "<text:reference-ref ", 1).replace("</text:bookmark-ref>", "</text:reference-ref>");
+                    }
+                    o.push_str(&x);
                     if s.is_some() {
                         o.push_str("</text:span>");
                     }
@@ -1934,8 +1956,40 @@ impl OdtWriter<'_> {
     fn image(&mut self, im: &Image, o: &mut String) {
         self.picture(im, "", 0., o);
     }
+    /// The attributes that tie a drawing to a new control, with its styles; `look` is what more they have.
+    fn tied(&mut self, kept: &str, mut look: String) -> Option<String> {
+        let (id, own) = self.forms.set(kept)?;
+        super::kept::take(&mut look, "draw:textarea-vertical-align");
+        let data = own.data.map(|(tag, rest)| self.pool().data_style(&tag, &rest)).map_or(String::new(), |n| format!(" style:data-style-name=\"{n}\""));
+        let st = self.pool().set("graphic", "gr", None, &data, &format!("<style:graphic-properties {look}{}/>", own.graphic));
+        let text = own.text.map(|t| self.pool().set("paragraph", "P", None, "", &t)).map_or(String::new(), |n| format!(" draw:text-style-name=\"{n}\""));
+        Some(format!(" draw:style-name=\"{st}\"{text} draw:control=\"{id}\""))
+    }
+    /// The control of a form that a picture is of. False if what is kept of it is not understood.
+    fn control(&mut self, im: &Image, kept: &str, o: &mut String) -> bool {
+        let (mut look, mut attrs) = placed(im.anchor.as_ref(), im.rise, im.height);
+        im.kept.look.put(super::kept::GRAPHIC, &mut look);
+        word_kept::frame_look_to_odf(&im.kept.word, &mut look);
+        let Some(tied) = self.tied(kept, look) else { return false };
+        let n = self.next_frame;
+        self.next_frame += 1;
+        let z = self.z_index(im.anchor.as_ref(), n);
+        let _ = write!(attrs, " svg:width=\"{}\" svg:height=\"{}\"", pt(im.width), pt(im.height));
+        if !im.description.is_empty() {
+            let _ = write!(attrs, " svg:desc=\"{}\"", xml_escape(&im.description));
+        }
+        im.kept.frame.put(super::kept::FRAME, &mut attrs);
+        word_kept::frame_to_odf(&im.kept.word, &mut attrs);
+        let said: String = ["title", "desc"].iter().filter_map(|k| super::kept::take(&mut attrs, &format!("svg:{k}")).map(|v| format!("<svg:{k}>{v}</svg:{k}>"))).collect();
+        let _ = write!(o, "<draw:control{}{attrs} draw:z-index=\"{z}\"{tied}>{said}</draw:control>", if im.name.is_empty() { String::new() } else { format!(" draw:name=\"{}\"", xml_escape(&im.name)) });
+        true
+    }
     /// `more` is what else its style has, and `turn` the degrees it is turned, clockwise.
     pub(super) fn picture(&mut self, im: &Image, more: &str, turn: f64, o: &mut String) {
+        // LibreOffice does not see those of a header, that go as a picture.
+        if im.kept.control.as_deref().is_some_and(|c| !self.in_styles && self.control(im, c, o)) {
+            return;
+        }
         let Some(path) = self.media_path(im.middle) else { return };
         let (props, attrs) = placed(im.anchor.as_ref(), im.rise, im.height);
         let mut look = props + &picture_look(im) + more;
@@ -1999,10 +2053,11 @@ impl OdtWriter<'_> {
         word_kept::frame_look_to_odf(&c.kept.word, &mut look);
         if let Some(s) = &c.fill {
             let fill = self.fill_of(s, c.width, c.height);
-            look = look.replacen(" fo:background-color=\"transparent\" draw:fill=\"none\"", &fill, 1);
+            look = look.replacen(CLEAR, &fill, 1);
         }
+        let columns = super::kept::take(&mut look, super::kept::COLUMNS).map(|c| super::kept::columns_back(&c)).unwrap_or_default();
         self.frame_style = true;
-        let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {look}/>"));
+        let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {look}>{columns}</style:graphic-properties>"));
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(c.anchor.as_ref(), n);
@@ -2233,6 +2288,7 @@ impl OdtWriter<'_> {
                     let _ = write!(cp, " style:vertical-align=\"{v}\"");
                 }
                 c.kept.put(super::kept::CELL, &mut cp);
+                let locked = super::kept::take(&mut cp, "table:protected").map_or("", |_| " table:protected=\"true\"");
                 let behind = self.behind(&mut cp, None);
                 cp.push_str(&c.word.attr());
                 let mut own = cell_text(c);
@@ -2251,7 +2307,7 @@ impl OdtWriter<'_> {
                     None if !own.is_empty() => own,
                     None => " office:value-type=\"string\"".into(),
                 };
-                let _ = write!(o, "<table:table-cell table:style-name=\"{st}\"{value}{a}>");
+                let _ = write!(o, "<table:table-cell table:style-name=\"{st}\"{value}{locked}{a}>");
                 let mut b = String::new();
                 self.blocks(&c.blocks, &mut b);
                 if b.is_empty() {
@@ -2354,6 +2410,9 @@ pub(super) fn figure_look(f: &Figure, media: &[(String, Vec<u8>)]) -> Option<Str
     let (im, more, _) = shapes::plain_picture(f, media)?;
     Some(placement(im.anchor.as_ref()).0 + &picture_look(&im) + &more)
 }
+/// A frame without fill. Unless it is said to be transparent, LibreOffice paints it as the page and
+/// it covers what is behind.
+pub(super) const CLEAR: &str = " fo:background-color=\"transparent\" style:background-transparency=\"100%\" draw:fill=\"none\"";
 /// How a text box is, besides where.
 fn frame_look(c: &TextBox, line: Option<&Border>) -> String {
     let [top, right, bottom, left] = c.padding.map(pt);
@@ -2362,7 +2421,7 @@ fn frame_look(c: &TextBox, line: Option<&Border>) -> String {
         Some(f) => {
             let _ = write!(extra, " fo:background-color=\"#{f}\" draw:fill=\"solid\" draw:fill-color=\"#{f}\"");
         }
-        None => extra.push_str(" fo:background-color=\"transparent\" draw:fill=\"none\""),
+        None => extra.push_str(CLEAR),
     }
     match line {
         Some(b) => {

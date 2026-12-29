@@ -960,9 +960,9 @@ impl<'a> RtfWriter<'a> {
                     escape(text, &mut t);
                     let _ = write!(self.o, "{{\\tc\\tcl{level}{{\\v {t}}}}}");
                 }
-                Ins::Field { field: Field::IndexEntry { main, sub, .. }, .. } => {
+                Ins::Field { field: Field::IndexEntry { levels, .. }, .. } => {
                     let mut t = String::new();
-                    escape(&if sub.is_empty() { main.replace(':', "\\:") } else { format!("{}:{}", main.replace(':', "\\:"), sub.replace(':', "\\:")) }, &mut t);
+                    escape(&levels.iter().map(|l| l.replace(':', "\\:")).collect::<Vec<_>>().join(":"), &mut t);
                     let c = self.changed();
                     // Outside, on rejecting it LibreOffice takes all that comes next.
                     let _ = write!(self.o, "{{\\xe{{{c}\\v {t}}}}}");
@@ -1073,6 +1073,9 @@ impl<'a> RtfWriter<'a> {
                     if im.map.is_some() {
                         self.warn("Las zonas con enlace de las imágenes no se guardan en RTF.");
                     }
+                    if im.kept.control.is_some() {
+                        self.warn("Los controles de formulario se guardan en RTF como una imagen.");
+                    }
                     self.image(im)
                 }
                 // Those that could be painted came as pictures.
@@ -1081,7 +1084,7 @@ impl<'a> RtfWriter<'a> {
                 Ins::Figure(f) => self.figure(f),
                 Ins::Label(l) => self.label(l),
                 Ins::Formula(e) => {
-                    let x = math::write(&super::formulas::to_omml(e));
+                    let x = math::write(&super::formulas::to_omml(e, &[]));
                     let _ = match self.changed() {
                         c if c.is_empty() => write!(self.o, "{x}"),
                         c => write!(self.o, "{{{c}{x}}}"),
@@ -1395,7 +1398,7 @@ fn instruction(f: &Field) -> String {
         Field::Merge(n) => ooxml::word_fields::merge_instruction(n),
         Field::Next => " NEXT ".into(),
         Field::Formula(f) => format!(" ={f} "),
-        Field::IndexEntry { main, sub, .. } => ooxml::word_fields::xe_instruction(main, sub),
+        Field::IndexEntry { levels, .. } => ooxml::word_fields::xe_of(&levels.iter().map(String::as_str).collect::<Vec<_>>()),
         Field::TocEntry { text, level, index } => ooxml::word_fields::tc_instruction(text, *level, index.as_deref()),
         Field::Property(..) | Field::Variable(..) => super::user_fields::instruction(f).unwrap_or_default(),
         // With fields inside its instruction, or without any program that knows it.

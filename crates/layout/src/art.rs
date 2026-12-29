@@ -233,7 +233,7 @@ fn head(p: &[Point], e: Head, l: &Line) -> Option<Command> {
     let b = p.iter().find(|q| (q.0 - a.0).hypot(q.1 - a.1) > 0.5)?;
     let d = (b.0 - a.0).hypot(b.1 - a.1);
     let (ux, uy) = ((b.0 - a.0) / d, (b.1 - a.1) / d);
-    let unit = l.thickness.max(1.2);
+    let unit = l.thickness.max(ooxml::shapes::LEAST_HEADED);
     let (len, width) = (e.length * unit, e.width * unit / 2.);
     let at = |d: f32, n: f32| (a.0 + ux * d - uy * n, a.1 + uy * d + ux * n);
     // It sticks out a little to cover the square end of the line.

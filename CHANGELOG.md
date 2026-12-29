@@ -5,6 +5,43 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: a shape filled with a picture is seen and printed with it, and keeps it when an ODS is saved, in tiles, stretched or once, and also from ODS to XLSX and back. It became a plain colour in an ODS, and in an XLSX it was not seen.
+- RustyCalc: the scenarios of an ODS keep the colour of their border, what is copied with them and which one is active when it is saved.
+- RustyCalc: saving an ODS as XLSX says when a form list has its own lines, which are empty in Excel. It was not said.
+- RustyWriter: the form controls of LibreOffice Writer in an ODT (buttons, check boxes, options, lists, fields for text, numbers, dates or passwords, also in a group or a table) are seen and printed, and go back to the file with their place, their value, their lines and their form when it is saved. They were not there, and saving deleted them. They cannot be filled in here. In a DOCX or an RTF they go as a picture, and it is said.
+- RustyCalc: opening an ODS says when a shape is filled with a picture, which is not kept when it is saved. It became a colour without a word.
+- RustyImpress and RustyDraw: a gradient over the gradient of a named style of LibreOffice stays when an ODP or ODG is saved. It was there in the file, but LibreOffice showed the one of the parent style, so whole backgrounds of its own templates turned grey.
+- RustyImpress and RustyDraw: the picture of a page background that is seen only once, in its place and with its size, is seen so and saved so. It filled the whole page.
+- RustyImpress and RustyDraw: the hatch of a page background is seen and saved with its own angle and distance. It was much denser.
+- RustyImpress and RustyDraw: a circular gradient in the background of a master of an ODP or ODG has its size.
+- RustyImpress: subtitle boxes of an ODP have the fill and the line that their style gives them. They were seen without either.
+- RustyImpress: the automatic date of the footer of an ODP is written in the PPTX with today's date. Other programs showed nothing until it was updated.
+- RustyImpress: it says that what is drawn on the notes and handout masters of an ODP is lost.
+- Charts in ODF: the second and later series of a bubble chart of LibreOffice keep their places and sizes, and a wall without a line has no line.
+- Charts: the lines across the names go through the points when these begin on the axis. They were between them.
+- Charts: see-through lines of the grid let what is behind be seen. Over something dark they were almost white.
+- Shadows: a dark shadow with a narrow soft edge is soft. It looked hard and wider.
+- RustyCalc: the ranges of *Data > Define Range* of an ODS, and those of a standard or advanced filter, keep their filter, their order and their subtotals when the file is saved. They were wiped without a word.
+- RustyCalc: curves, dimension lines, callouts and parts of an ellipse drawn in LibreOffice Calc are seen. They were not, and saving the ODS deleted them. The text on a line stays too.
+- RustyCalc: the form controls of an ODS keep their name, their lines, their value, their format and their hint when it is saved. A list came back empty, a number or a date field became one for text, and image buttons and file fields disappeared. The text of a field is seen.
+- RustyCalc: a stock chart made in LibreOffice is seen when it has empty series behind, and goes to XLSX as one. Only its axes were there.
+- RustyCalc: a date of an ODS that only shows its quarter, its week or its era is not an empty cell.
+- RustyCalc: the negative data bars of an ODS that say no colour of their own have that of the others, as in LibreOffice. They were red.
+- RustyImpress: the hollow letters of a presentation saved as PPTX by LibreOffice are seen. They were white on white.
+- RustyImpress: the line around the letters of a PowerPoint presentation is seen, with its colour and its width. White letters with a black line could not be read on a light slide.
+- RustyImpress and RustyDraw: a text typed on a picture, in an ODP or an ODG of LibreOffice, is seen and stays there. It did not show, and saving the file deleted it without a word.
+- RustyImpress and RustyDraw: the glue points of LibreOffice that are measured from a corner or a side of their shape are where they were put, and keep the way in which their lines leave. They went to another place, and saving moved them for LibreOffice too.
+- RustyImpress and RustyDraw: a picture repeated as the fill of a shape has the size that its file says. The bricks and tiles of LibreOffice were bigger or smaller than there.
+- RustyOffice: the thinnest lines of LibreOffice, those that its shapes have when just drawn, are seen in DOCX, XLSX and PPTX, with arrowheads of the size that they have there. The outlines were hardly there and the arrows were tiny.
+- RustyWriter: a table of LibreOffice that goes on in another page has its line at the top there too. It began without one.
+- RustyWriter: a text drawn in LibreOffice Writer lets what is behind it be seen after saving the ODT. It came back with a white background that hid it.
+- RustyWriter: the text of a shape drawn in LibreOffice Writer is placed as there, without room around it, and without going to another line when its shape does not ask for it.
+- RustyWriter: a frame of LibreOffice keeps its columns when the document is saved, and the colour of its border when not all its sides are the same.
+- RustyWriter: a table of an ODT with a background shows it, and has it in a DOCX. Its cells stay protected and its formulas stay, also those that Word does not have, and with wide margins it is not wider than in LibreOffice.
+- RustyWriter: a paragraph from right to left of an ODT is aligned to the side that it says. Left and right were swapped.
+- RustyWriter: a formula among words, in an ODT saved as DOCX, stays in its line. Word showed it centred on a line of its own.
+- RustyWriter: the author of an ODT field, the fixed title and subject, the next record on a condition, the placeholders for a table, a picture or a frame, and the references to the chapter of a mark are kept. They became the author of the document, plain text, or an error.
+- RustyWriter: the second key of an index entry, and the ISBN, the chapter, the note and the own fields of a source of the bibliography, are still there after saving an ODT.
 - RustyCalc: the cells of a name typed without their sheet, as in `=LAMBDA(x;x*$B$1)`, are of the sheet that is seen, as in Excel. They did not move when a row was inserted above, and the formulas with that name read another cell.
 - RustyCalc: sorting a list, or removing its duplicates, keeps what its formulas read in other sheets. `=Sheet2!B5` moved with its row and showed the data of another one, or `#REF!`.
 - RustyCalc: *Replace > All* leaves the rows that a filter hides, and says how many there were. It changed them without a word.

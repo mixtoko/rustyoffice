@@ -1086,6 +1086,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	columns do not go inside a table: select text outside it too
 la tabla es demasiado grande	the table is too large
 las formas dibujadas en las páginas de notas se pierden	the shapes drawn on the notes pages are lost
+las formas dibujadas en los patrones de notas y de documentos se pierden	the shapes drawn on the notes and handout masters are lost
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	The workbook's own table styles are not saved in ODS: the table comes back without a style.
 el cuadro donde sigue el texto tiene que estar vacío	the box where the text goes on has to be empty
 el documento ya tiene demasiados cuadros enlazados	the document already has too many linked boxes
@@ -1429,7 +1430,7 @@ Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Filters by
 Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Filters by a month or a quarter of any year are saved, but other programs do not show them: the rows stay hidden.
 Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Filters such as “this month” or “above average” are saved, but other programs show them with the dates or the average of now.
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	The links of whole sheets to another file and the DDE links are not saved: their last values stay.
-La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	The consolidation, the automatic subtotals and the label ranges are not saved: their results stay.
+La consolidación y los rangos de etiquetas no se guardan: quedan sus resultados.	The consolidation and the label ranges are not saved: their results stay.
 El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	The document repeats too many times what only its original format knows: a part is not saved.
 la diapositiva no tiene diseño	the slide has no layout
 ese estilo no existe	there is no such style
@@ -1476,3 +1477,11 @@ el servidor no admite más descargas por ahora: inténtalo más tarde	the server
 la descarga lleva a un servidor que no es de GitHub	the download leads to a server that is not GitHub's
 La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	The list has totals among its columns, which would no longer add up their own: remove them first, or select only the columns of one group
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	The list has totals among its rows, which would no longer add up their own: remove them first, or select only the rows of one group
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	The automatic subtotals of a range with filter buttons are not saved: their results stay.
+La imagen que rellena una forma no se guarda: queda un color.	The picture that fills a shape is not saved: a colour stays.
+Algún control de formulario no se ha podido leer, y no se conserva.	Some form control could not be read, and is not kept.
+Algún control de formulario se guarda en ODT como una imagen, que no se puede rellenar.	Some form control is saved in ODT as a picture, which cannot be filled in.
+Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	What the form controls do (macros, addresses and events) is not kept.
+Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	The form controls are left as a picture in a DOCX: they cannot be filled in with other programs.
+Los controles de formulario se guardan en RTF como una imagen.	The form controls are saved in RTF as a picture.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	A form list with its own lines is empty in Excel: there they only come from cells.

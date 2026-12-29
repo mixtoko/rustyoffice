@@ -118,7 +118,10 @@ impl SheetView {
                     write(f, o, t, [x + 8. * z, y, long, line], false, INK, size, false);
                 }
             }
-            What::Edit => plate(o, b, 0xFFFFFF),
+            What::Edit => {
+                plate(o, b, 0xFFFFFF);
+                lines(o, 4. * z, false);
+            }
             What::Object | What::Signature => match c.picture.as_ref().filter(|p| ooxml::stand_in::of(p).is_some() || !ooxml::stand_in::is(p)) {
                 Some(p) => o.push(Command::Image { x, y, w, h, data: p.clone(), clip: [0.; 4] }),
                 None => {
