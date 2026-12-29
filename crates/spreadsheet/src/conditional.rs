@@ -557,8 +557,8 @@ pub fn effect_with(l: &Workbook, h: &Sheet, f: u32, c: u32, cache: Option<&Cache
             e.color = e.color.or(d.color);
             e.bold = e.bold.or(d.bold);
             e.italic = e.italic.or(d.italic);
-            e.underline |= d.underline;
-            e.strike |= d.strike;
+            e.underline = e.underline.or(d.underline);
+            e.strike = e.strike.or(d.strike);
             if e.border.is_none() {
                 e.border = d.border.clone();
             }

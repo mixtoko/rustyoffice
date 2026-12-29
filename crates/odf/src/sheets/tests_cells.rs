@@ -207,3 +207,38 @@ fn a_number_seen_as_true_is_still_that_number() {
     let c = part(&from_xlsx(&x).unwrap().bytes, "content.xml");
     assert!(c.contains("office:value=\"45.5\"") && c.contains("<number:boolean-style") && c.contains("office:boolean-value=\"true\""), "{c}");
 }
+
+/// The letters may be a part of the size of those of the parent.
+#[test]
+fn a_size_in_hundredths_of_the_parent() {
+    let styles = "<style:style style:name=\"Tanto\" style:family=\"table-cell\" style:parent-style-name=\"Default\"><style:text-properties fo:font-size=\"12pt\"/></style:style>";
+    let x = part(&to_xlsx(&one("", "fo:font-size=\"150%\"", styles, "Tanto")).unwrap().bytes, "xl/styles.xml");
+    assert!(x.contains("<sz val=\"18\"/>"), "{x}");
+}
+
+/// A rule that takes the looks of a cell away, and the days of a rule, whose formula LibreOffice reads.
+#[test]
+fn rules_that_take_away() {
+    let mut q = spreadsheet::blank::template("S");
+    let t = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap().to_vec()).unwrap();
+    let off = "<font><b val=\"0\"/><i val=\"0\"/><strike val=\"0\"/><u val=\"none\"/></font>";
+    let s = t(&mut q, "xl/styles.xml");
+    let (a, b) = (s.find("<dxfs").unwrap_or(s.find("</cellStyles>").unwrap() + 13), s.find("</styleSheet>").unwrap());
+    let b = s[a..b].find("<tableStyles").map_or(b, |i| a + i);
+    q.set("xl/styles.xml", format!("{}<dxfs count=\"1\"><dxf>{off}</dxf></dxfs>{}", &s[..a], &s[b..]).into_bytes());
+    let h = t(&mut q, "xl/worksheets/sheet1.xml");
+    let i = h.find("<pageMargins").unwrap_or(h.find("</worksheet>").unwrap());
+    let rules = "<conditionalFormatting sqref=\"B2:B9\"><cfRule type=\"timePeriod\" dxfId=\"0\" priority=\"1\" timePeriod=\"today\"><formula>FLOOR(B2,1)=TODAY()</formula></cfRule></conditionalFormatting>";
+    q.set("xl/worksheets/sheet1.xml", format!("{}{rules}{}", &h[..i], &h[i..]).into_bytes());
+    let o = from_xlsx(&q.write().unwrap()).unwrap().bytes;
+    let mut q = Package::from_bytes(to_xlsx(&o).unwrap().bytes).unwrap();
+    let (s, h) = (t(&mut q, "xl/styles.xml"), t(&mut q, "xl/worksheets/sheet1.xml"));
+    let dxf = s.split("<dxf>").nth(1).unwrap_or_else(|| panic!("{s}")).split("</dxf>").next().unwrap();
+    for x in ["<b val=\"0\"/>", "<i val=\"0\"/>", "<strike val=\"0\"/>", "<u val=\"none\"/>"] {
+        assert!(dxf.contains(x), "{x}: {dxf}");
+    }
+    assert!(h.contains("timePeriod=\"today\"") && h.contains("<formula>FLOOR(B2,1)=TODAY()</formula>"), "{h}");
+    let l = Workbook::from_package(&mut Package::from_bytes(q.write().unwrap()).unwrap(), &mut |_| {}).unwrap();
+    let d = &l.styles.dxf[0];
+    assert_eq!((d.bold, d.italic, d.underline, d.strike), (Some(false), Some(false), Some(false), Some(false)));
+}

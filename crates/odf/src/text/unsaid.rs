@@ -4,7 +4,7 @@ use super::dom::E;
 use super::model::Doc;
 use std::collections::{HashMap, HashSet};
 
-const LOST: [&str; 17] = [
+const LOST: [&str; 25] = [
     "Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.",
     "Las animaciones de las letras se guardan en ODT, pero otros programas las enseñan como un parpadeo.",
     "El texto ajustado a un ancho se guarda en ODT, pero otros programas lo enseñan con su ancho normal.",
@@ -22,7 +22,38 @@ const LOST: [&str; 17] = [
     "Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.",
     "Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.",
     "Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.",
+    "Los marcos de las ecuaciones se guardan en ODT, pero LibreOffice no los enseña.",
+    "Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como un marco entero.",
+    "La alineación de las columnas de las matrices no se guarda en ODT.",
+    "Las macros, los textos de la barra de estado y otras opciones de los campos de formulario antiguos no se guardan en ODT.",
+    "Las etiquetas XML y las etiquetas inteligentes puestas en el texto no se guardan en ODT, solo lo que tienen dentro.",
+    "El texto movido con el control de cambios se guarda en ODT como eliminado de un sitio e insertado en otro.",
+    "Las reacciones a los comentarios no se guardan en ODT.",
+    "La tinta se guarda en ODT como una imagen: allí ya no se puede cambiar.",
 ];
+/// What is said of an RTF, that has no place for what an ODT keeps.
+const IN_RTF: [(usize, &str); 12] = [
+    (EFFECTS, "Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en RTF."),
+    (ANIMATED, "Las animaciones de las letras no se guardan en RTF."),
+    (FITTED, "El texto ajustado a un ancho se guarda en RTF con su ancho normal."),
+    (BAR, "Los bordes y las tabulaciones de barra no se guardan en RTF."),
+    (MIRRORED, "Las sangrías que cambian de lado en las páginas pares se guardan en RTF como las de las impares."),
+    (DIAGONAL, "Las diagonales de las celdas no se guardan en RTF."),
+    (HIDDEN, "Las filas ocultas de las tablas se ven en RTF."),
+    (TRAY, "La bandeja del papel no se guarda en RTF."),
+    (LEGAL, "La numeración que pasa a cifras los niveles de encima no se guarda en RTF: cada nivel se ve a su manera."),
+    (NUMBERS, "La numeración con un formato que RTF no tiene se guarda con cifras."),
+    (UNSEEN, "Las imágenes y los cuadros de texto ocultos se ven en RTF."),
+    (BOXED, "Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña."),
+];
+/// What is said of an RTF instead of something that is said of an ODT. It has words for the borders that an ODT has not.
+pub(super) fn in_rtf(said: &str) -> Option<String> {
+    if said == LOST[BORDERS] {
+        return None;
+    }
+    let own = IN_RTF.iter().find(|x| LOST[x.0] == said).map(|x| x.1);
+    Some(own.or((said == super::separators::KEPT).then_some(super::separators::LOST)).map_or_else(|| said.replace("ODT", "RTF"), String::from))
+}
 const EFFECTS: usize = 0;
 const ANIMATED: usize = 1;
 const FITTED: usize = 2;
@@ -40,6 +71,14 @@ const HELD: usize = 13;
 const ACTIVE: usize = 14;
 const VIDEO: usize = 15;
 const CHAPTERS: usize = 16;
+const BOXED: usize = 17;
+const CROSSED: usize = 18;
+const COLUMNS: usize = 19;
+const OLD_FORMS: usize = 20;
+const TAGGED: usize = 21;
+const MOVED: usize = 22;
+const REACTIONS: usize = 23;
+const INK: usize = 24;
 
 #[derive(Default)]
 pub(super) struct Unsaid {
@@ -63,6 +102,12 @@ fn of(x: &E, within: &str) -> Option<usize> {
             "w14:textFill" if x.child("w14:gradFill").is_some() => EFFECTS,
             "wp:anchor" if veiled(x) => UNSEEN,
             "wp15:webVideoPr" => VIDEO,
+            "w14:contentPart" => INK,
+            "m:borderBox" => match x.child("m:borderBoxPr") {
+                Some(p) if p.elems().any(|k| (k.n.starts_with("m:hide") || k.n.starts_with("m:strike")) && !matches!(k.attr("m:val"), Some("0" | "false" | "off"))) => CROSSED,
+                _ => BOXED,
+            },
+            "m:mcJc" if x.attr("m:val").is_some_and(|v| v != "center") => COLUMNS,
             _ => return None,
         },
         Some(n) => match n {
@@ -78,6 +123,11 @@ fn of(x: &E, within: &str) -> Option<usize> {
             "tr" | "tc" if within == "w:sdtContent" => HELD,
             "control" if within == "w:object" || within == "w:pict" => ACTIVE,
             "subDoc" => CHAPTERS,
+            "entryMacro" | "exitMacro" | "statusText" if within == "w:ffData" && val != Some("") => OLD_FORMS,
+            "calcOnExit" if within == "w:ffData" && on(x) => OLD_FORMS,
+            "enabled" if within == "w:ffData" && !on(x) => OLD_FORMS,
+            "customXml" | "smartTag" => TAGGED,
+            "moveFrom" | "moveTo" => MOVED,
             // Word says always the usual one of the printer: only another for the first page counts.
             "paperSrc" if x.attr("w:first") != x.attr("w:other") => TRAY,
             "pgNumType" if x.attr("w:fmt").is_some_and(in_figures) => NUMBERS,
@@ -134,6 +184,10 @@ impl Unsaid {
             }
         });
     }
+    /// `commentsExtensible.xml`.
+    pub(super) fn reactions(&mut self, e: &E) {
+        each(e, &mut |x, _| self.lost |= if x.n.rsplit(':').next() == Some("reactionInfo") { 1 << REACTIONS } else { 0 });
+    }
     pub(super) fn styles(&mut self, e: &E) {
         for s in e.children("w:style") {
             let Some(id) = s.attr("w:styleId") else { continue };
@@ -170,4 +224,10 @@ impl Unsaid {
         let used = self.of.iter().zip(&self.used).flat_map(|(of, used)| of.iter().filter(|x| used.contains(x.0))).fold(self.lost, |a, x| a | x.1);
         LOST.iter().enumerate().filter(|(i, _)| used >> i & 1 == 1).for_each(|(_, t)| d.warn(t));
     }
+}
+/// Whether the glossary of a document has something that somebody saved in it: Word keeps there too the hints of the
+/// content controls.
+pub(super) fn building_blocks(glossary: &E) -> bool {
+    let hint = |p: &E| p.path(&["w:docPartPr", "w:types"]).is_some_and(|t| t.children("w:type").any(|t| t.attr("w:val") == Some("bbPlcHdr")));
+    glossary.child("w:docParts").is_some_and(|v| v.children("w:docPart").any(|p| !hint(p)))
 }

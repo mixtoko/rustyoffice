@@ -656,3 +656,54 @@ fn answers_to_comments_are_still_answers() {
         b = e.bytes().unwrap();
     }
 }
+
+/// Sections without slides, the colours of the guides, that of the laser and the controls of the videos.
+#[test]
+fn what_only_a_presentation_of_powerpoint_has() {
+    let ext = |uri: &str, x: &str| format!("<p:ext uri=\"{uri}\">{x}</p:ext>");
+    let section = |n: &str, ids: &str| format!("<p14:section name=\"{n}\" id=\"{{00000000-0000-0000-0000-000000000000}}\"><p14:sldIdLst>{ids}</p14:sldIdLst></p14:section>");
+    let slide = |n: u32| format!("<p14:sldId id=\"{n}\"/>");
+    let list = [section("Empty &amp; first", ""), section("One", &slide(256)), section("Second", ""), section("Third", ""), section("Two", &slide(257)), section("Last", "")].concat();
+    let guides = "<p15:guide id=\"1\" pos=\"800\"><p15:clr><a:srgbClr val=\"12AB34\"/></p15:clr></p15:guide><p15:guide id=\"2\" orient=\"horz\" pos=\"1600\"/><p15:guide id=\"3\" pos=\"2400\"><p15:clr><a:schemeClr val=\"accent2\"/></p15:clr></p15:guide>";
+    let lists = ext("{521415D9-36F7-43E2-AB2F-B90AF26B5E84}", &format!("<p14:sectionLst xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\">{list}</p14:sectionLst>"))
+        + &ext("{EFAFB233-063F-42B5-8137-9DF3F51BA10A}", &format!("<p15:sldGuideLst xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\">{guides}</p15:sldGuideLst>"));
+    let laser = ext("{EC167BDD-8182-4AB7-AECC-EB403E3ABB37}", "<p14:laserClr xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\"><a:srgbClr val=\"00B050\"/></p14:laserClr>")
+        + &ext("{2FDB2607-1784-4EEB-B798-7EB5836EED8A}", "<p14:showMediaCtrls xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" val=\"0\"/>");
+    let mut e = presentation::edit::Editor::blank();
+    e.new_slide(Some(0), 0).unwrap();
+    let b = relayout(&e.bytes().unwrap(), &|n, x| match n {
+        "ppt/presentation.xml" => {
+            let x = match x.find("<p:extLst>") {
+                Some(i) => x[..i].to_string() + "</p:presentation>",
+                None => x,
+            };
+            x.replace("</p:presentation>", &format!("<p:extLst>{lists}</p:extLst></p:presentation>"))
+        }
+        "ppt/presProps.xml" => {
+            let head = &x[..x.find("<p:presentationPr").unwrap()];
+            format!("{head}<p:presentationPr xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\"><p:showPr showNarration=\"1\"><p:present/><p:sldAll/><p:penClr><a:srgbClr val=\"0000FF\"/></p:penClr><p:extLst>{laser}</p:extLst></p:showPr></p:presentationPr>")
+        }
+        _ => x,
+    });
+    let ids: Vec<String> = part(&b, "ppt/presentation.xml").split("<p:sldId id=\"").skip(1).map(|x| x.split('"').next().unwrap().to_string()).collect();
+    assert_eq!(ids, ["256", "257"]);
+    let mut b = super::from_pptx(&b).unwrap();
+    assert!(b.warnings.is_empty(), "{:?}", b.warnings);
+    // And again, as it goes when an ODP is opened and saved.
+    for _ in 0..2 {
+        let back = super::to_pptx(&b.bytes).unwrap().bytes;
+        let p = part(&back, "ppt/presentation.xml");
+        let names: Vec<&str> = p.split("<p14:section name=\"").skip(1).map(|x| x.split('"').next().unwrap()).collect();
+        assert_eq!(names, ["Empty &amp; first", "One", "Second", "Third", "Two", "Last"], "{p}");
+        assert_eq!(p.matches("<p14:sldIdLst/>").count(), 4, "{p}");
+        for s in ["pos=\"800\" userDrawn=\"1\"><p15:clr><a:srgbClr val=\"12AB34\"/></p15:clr></p15:guide>", "pos=\"1600\" userDrawn=\"1\"/>", "<a:schemeClr val=\"accent2\"/>"] {
+            assert!(p.contains(s), "without {s}: {p}");
+        }
+        let p = part(&back, "ppt/presProps.xml");
+        for s in ["<a:srgbClr val=\"00B050\"/></p14:laserClr>", "showMediaCtrls", "<p:penClr><a:srgbClr val=\"0000FF\"/></p:penClr><p:extLst>"] {
+            assert!(p.contains(s), "without {s}: {p}");
+        }
+        ooxml::xml::Node::read(p.as_bytes()).unwrap();
+        b = super::from_pptx(&back).unwrap();
+    }
+}

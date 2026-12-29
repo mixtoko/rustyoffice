@@ -159,6 +159,18 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     if l.unused_own(&layouts, &masters) {
         l.p.warnings.insert("los diseños propios que no usa ninguna diapositiva no se guardan en ODP".into());
     }
+    super::unsaid::around(&pres.node, &mut l.p.warnings);
+    let data: Vec<String> = pres.rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.clone()).take(200).collect();
+    if data.iter().any(|d| l.part(d).is_some_and(|p| ooxml::custom::has_data(&p.node))) {
+        l.p.warnings.insert(super::unsaid::DATA.into());
+    }
+    for (k, d) in layouts.iter().chain(&masters).enumerate() {
+        if !layouts[..k.min(layouts.len())].contains(d) && !masters[..k.saturating_sub(layouts.len())].contains(d) {
+            if let Some(part) = l.part(d) {
+                super::unsaid::around(&part.node, &mut l.p.warnings);
+            }
+        }
+    }
     join_equal(&mut l.p, &mut layouts, &mut masters);
     l.name_masters(&layouts, &masters);
     if l.p.masters.is_empty() {
@@ -171,7 +183,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     if l.p.slides.is_empty() {
         l.p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
     }
-    for (s, name) in l.p.slides.iter_mut().zip(sections(&pres.node)) {
+    let (named, empty) = sections(&pres.node);
+    l.p.empty_sections = empty;
+    for (s, name) in l.p.slides.iter_mut().zip(named) {
         s.section = name;
     }
     // Slide show settings, with the slides by their relationship ids as read above.
@@ -1327,7 +1341,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                         let mut l = self.letter(r.child("rPr"), c, click);
                         let rels = c.slide.as_ref().map(|s| s.clone());
                         l.own = match (r.child("rPr"), rels) {
-                            (Some(x), Some(s)) => ppt_kept::from_pptx(&ppt_kept::LETTERS, x, &mut |h| self.link(&s.rels, h)),
+                            (Some(x), Some(s)) => ppt_kept::from_pptx(&ppt_kept::LETTERS, x, &mut |h| self.pointed(&s.rels, h)),
                             _ => None,
                         };
                         if l.own.as_ref().is_some_and(|o| o.contains("<a:hlinkMouseOver")) {
@@ -1446,6 +1460,14 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
         super::links::ways_from_pptx(link, h, sound.flatten())
     }
+    /// Where it leads to have the pointer over something. ODF has no place for its sound.
+    fn pointed(&mut self, rels: &HashMap<String, Rel>, h: &Node) -> Option<String> {
+        let link = self.link(rels, h)?;
+        if super::links::sound(&link).is_some() {
+            self.p.warnings.insert("los sonidos al pasar el ratón por encima de algo se pierden".into());
+        }
+        super::links::address(&link)
+    }
     fn odd_action(&mut self) {
         self.p.warnings.insert("las acciones al pasar el ratón y las de macros, programas o pases personalizados se guardan, pero otros programas no las hacen".into());
     }
@@ -1454,7 +1476,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         if self.of_text {
             return;
         }
-        let Some(mut own) = ppt_kept::of_object(s, &mut |h| self.link(&part.rels, h)) else { return };
+        let Some(mut own) = ppt_kept::of_object(s, &mut |h| self.pointed(&part.rels, h)) else { return };
         if own.contains("<a:hlinkHover") {
             self.odd_action();
         }
@@ -1743,19 +1765,27 @@ pub(crate) fn paths(g: &Node, v: &HashMap<String, f64>) -> Vec<Path> {
 }
 
 /// For each slide, the name of the section that starts there (`p14:sectionLst`). The first slides
-/// may be in none.
-fn sections(pres: &Node) -> Vec<Option<String>> {
+/// may be in none. And those without slides, with the slide that each one goes before.
+fn sections(pres: &Node) -> (Vec<Option<String>>, Vec<(usize, String)>) {
     let ids: Vec<Option<&str>> = pres.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).take(5000).map(|s| s.attr("id")).collect();
     let mut v = vec![None; ids.len()];
-    let Some(l) = pres.child("extLst").and_then(|l| l.all_items("ext").find_map(|e| e.child("sectionLst"))) else { return v };
+    let Some(l) = pres.child("extLst").and_then(|l| l.all_items("ext").find_map(|e| e.child("sectionLst"))) else { return (v, vec![]) };
+    let (mut empty, mut waiting) = (vec![], 0);
     let at: HashMap<&str, usize> = ids.iter().enumerate().filter_map(|(k, i)| Some(((*i)?, k))).collect();
     for s in l.all_items("section").take(5000) {
+        let title = || s.attr("name").unwrap_or("").chars().take(super::sections::MAX_NAME).collect::<String>();
+        if s.child("sldIdLst").is_none_or(|l| l.child("sldId").is_none()) {
+            empty.push((ids.len(), title()));
+            continue;
+        }
         let first = s.child("sldIdLst").and_then(|l| l.all_items("sldId").filter_map(|i| at.get(i.attr("id")?)).min());
         if let Some(k) = first {
-            v[*k] = Some(s.attr("name").unwrap_or("").chars().take(200).collect());
+            v[*k] = Some(title());
+            empty[waiting..].iter_mut().for_each(|e: &mut (usize, String)| e.0 = *k);
+            waiting = empty.len();
         }
     }
-    v
+    (v, empty)
 }
 
 /// What the effects of a slide need from the file.

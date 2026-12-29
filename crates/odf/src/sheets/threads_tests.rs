@@ -55,6 +55,39 @@ fn there_and_back() {
     assert_eq!(content(&again.bytes), c);
 }
 
+/// Those who are named in a comment, and the accounts of who wrote it.
+#[test]
+fn mentions_come_back() {
+    let mut q = Package::from_bytes(talks()).unwrap();
+    let list = ooxml::remarks::people_part(&mut q).unwrap();
+    let t = String::from_utf8(q.part(&list).unwrap()).unwrap().replacen("userId=\"Ana\" providerId=\"None\"", "userId=\"S::ana@example.org::1\" providerId=\"AD\"", 1);
+    let bruno = ooxml::remarks::people(&mut q).into_iter().find(|p| p.1.name == "Bruno").unwrap().0;
+    q.set(&list, t.into_bytes());
+    let all: Vec<String> = q.names().map(|n| n.to_string()).filter(|n| n.to_ascii_lowercase().contains("threadedcomments/")).collect();
+    let p = all.into_iter().find(|n| String::from_utf8(q.part(n).unwrap()).unwrap().contains("Vale")).unwrap();
+    let t = String::from_utf8(q.part(&p).unwrap()).unwrap();
+    let mention = |i: usize, id: &str| format!("<mention mentionpersonId=\"{bruno}\" mentionId=\"{{B0000000-0000-4000-8000-00000000000{id}}}\" startIndex=\"{i}\" length=\"4\"/>");
+    let t = t.replacen("<text>Vale</text>", &format!("<text>Vale, @Bru y @Bru</text><mentions>{}{}</mentions>", mention(6, "1"), mention(13, "2")), 1);
+    q.set(&p, t.into_bytes());
+    let x = q.write().unwrap();
+    let was = workbook(&x).sheets[0].threads.clone();
+    assert_eq!((was[&(1, 1)].said[2].mentions.len(), was[&(1, 1)].said[2].account.is_some()), (2, true));
+    let o = from_xlsx(&x).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    let back = to_xlsx(&o.bytes).unwrap().bytes;
+    testdir::package::check("mentions of an ODS", &back);
+    assert_eq!(workbook(&back).sheets[0].threads, was);
+    // Wrong ones do no harm.
+    for wrong in ["x", "0 99999999999999999999 {A}", "18446744073709551615 9 {A};;", "0 900 {A}"] {
+        let mut q = Package::from_bytes(o.bytes.clone()).unwrap();
+        let c = content(&o.bytes);
+        let (a, z) = c.split_once("ro:mentions=\"").unwrap();
+        q.set("content.xml", format!("{a}ro:mentions=\"{wrong}\"{}", &z[z.find('"').unwrap() + 1..]).into_bytes());
+        let l = workbook(&to_xlsx(&q.write().unwrap()).unwrap().bytes);
+        assert!(l.sheets[0].threads[&(1, 1)].said[2].mentions.is_empty());
+    }
+}
+
 /// One that is answered here goes back with what it had.
 #[test]
 fn one_of_an_ods_is_answered() {

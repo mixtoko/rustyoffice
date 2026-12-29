@@ -1474,3 +1474,48 @@ Los documentos que un documento maestro de Word tiene en otros archivos no se gu
 en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	w pliku PPTX linie wymiarowe mają swój wymiar tylko w tym programie: w innych są strzałkami bez liczby
 la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	pismo odręczne i modele 3D są zapisywane jako obrazy: nie można już wymazać kresek ani obrócić modelu
 los controles ActiveX de las diapositivas se pierden	formanty ActiveX slajdów zostają utracone
+los comentarios no van en un libro electrónico	komentarze nie trafiają do e-booka
+los encabezados y los pies de página no van en un libro electrónico	nagłówki i stopki nie trafiają do e-booka
+De los vídeos y los sonidos de un texto solo queda su imagen, si tienen una.	Z filmów i dźwięków w tekście zostaje tylko ich obraz, jeśli go mają.
+Los campos que ejecutan una macro se quedan solo con su texto.	Pola uruchamiające makro zachowują tylko swój tekst.
+Los enlaces DDE se quedan con su último contenido.	Łącza DDE zachowują swoją ostatnią zawartość.
+Los marcos que enseñan una página web u otro archivo no se convierten.	Ramki pokazujące stronę internetową lub inny plik nie są konwertowane.
+las formas con volumen (extrusión) de LibreOffice quedan planas	kształty z głębią (wytłoczeniem) z LibreOffice stają się płaskie
+las formas que se ocultan o se mueven al pulsarlas dejan de hacerlo	kształty, które po kliknięciu znikają lub się przesuwają, już tego nie robią
+lo que ejecuta una macro al pulsarlo deja de hacerlo	to, co po kliknięciu uruchamia makro, już tego nie robi
+Las líneas de cota de una hoja quedan como flechas sin su medida.	Linie wymiarowe arkusza stają się strzałkami bez wymiaru.
+Un rango con botones de filtro que venía de una base de datos o tomaba sus condiciones de otras celdas se queda solo con sus datos.	Zakres z przyciskami filtra, który pochodził z bazy danych lub brał warunki z innych komórek, zachowuje tylko swoje dane.
+Los datos XML propios del libro (customXml) y los que los complementos ponen en sus hojas no se guardan en ODS.	Własne dane XML skoroszytu (customXml) oraz te, które dodatki umieszczają w jego arkuszach, nie są zapisywane w ODS.
+los sonidos al pasar el ratón por encima de algo se pierden	dźwięki odtwarzane po najechaniu na coś myszą zostają utracone
+las etiquetas y los datos que los complementos ponen en la presentación se pierden	znaczniki i dane, które dodatki umieszczają w prezentacji, zostają utracone
+las guías propias de una diapositiva, de un patrón o de un diseño se pierden	własne prowadnice slajdu, wzorca lub układu zostają utracone
+los datos XML propios de la presentación (customXml) se pierden	własne dane XML prezentacji (customXml) zostają utracone
+Los bloques de texto guardados con el documento (Autotexto y elementos rápidos) no se guardan en ODT.	Bloki tekstu zapisane z dokumentem (Autotekst i szybkie części) nie są zapisywane w ODT.
+Las respuestas a los comentarios se guardan en RTF como comentarios sueltos, y no se sabe cuáles están resueltos.	Odpowiedzi na komentarze są zapisywane w RTF jako osobne komentarze i nie wiadomo, które są rozwiązane.
+Las viñetas con una imagen se guardan en RTF con un punto.	Punktory z obrazem są zapisywane w RTF jako kropka.
+Algún separador de las notas es demasiado largo y no se guarda en ODT.	Jeden z separatorów przypisów jest za długi i nie jest zapisywany w ODT.
+Las imágenes de los separadores de las notas no se guardan en ODT.	Obrazy w separatorach przypisów nie są zapisywane w ODT.
+Los textos propios de Word en los separadores de las notas no se guardan en RTF.	Własne teksty programu Word w separatorach przypisów nie są zapisywane w RTF.
+Los textos propios de Word en los separadores de las notas se guardan en ODT, pero otros programas no los enseñan.	Własne teksty programu Word w separatorach przypisów są zapisywane w ODT, ale inne programy ich nie pokazują.
+El texto ajustado a un ancho se guarda en RTF con su ancho normal.	Tekst dopasowany do szerokości jest zapisywany w RTF z normalną szerokością.
+El texto movido con el control de cambios se guarda en ODT como eliminado de un sitio e insertado en otro.	Tekst przeniesiony przy śledzeniu zmian jest zapisywany w ODT jako usunięty z jednego miejsca i wstawiony w innym.
+La alineación de las columnas de las matrices no se guarda en ODT.	Wyrównanie kolumn macierzy nie jest zapisywane w ODT.
+La bandeja del papel no se guarda en RTF.	Podajnik papieru nie jest zapisywany w RTF.
+La numeración con un formato que RTF no tiene se guarda con cifras.	Numeracja w formacie, którego RTF nie ma, jest zapisywana cyframi.
+La numeración que pasa a cifras los niveles de encima no se guarda en RTF: cada nivel se ve a su manera.	Numeracja zamieniająca wyższe poziomy na cyfry nie jest zapisywana w RTF: każdy poziom wygląda po swojemu.
+La tinta se guarda en ODT como una imagen: allí ya no se puede cambiar.	Pismo odręczne jest zapisywane w ODT jako obraz: tam nie można go już zmieniać.
+Las animaciones de las letras no se guardan en RTF.	Animacje liter nie są zapisywane w RTF.
+Las diagonales de las celdas no se guardan en RTF.	Przekątne komórek nie są zapisywane w RTF.
+Las etiquetas XML y las etiquetas inteligentes puestas en el texto no se guardan en ODT, solo lo que tienen dentro.	Znaczniki XML i tagi inteligentne umieszczone w tekście nie są zapisywane w ODT, a jedynie ich zawartość.
+Las filas ocultas de las tablas se ven en RTF.	Ukryte wiersze tabel są widoczne w RTF.
+Las imágenes y los cuadros de texto ocultos se ven en RTF.	Ukryte obrazy i pola tekstowe są widoczne w RTF.
+Las macros, los textos de la barra de estado y otras opciones de los campos de formulario antiguos no se guardan en ODT.	Makra, teksty paska stanu i inne opcje starych pól formularza nie są zapisywane w ODT.
+Las reacciones a los comentarios no se guardan en ODT.	Reakcje na komentarze nie są zapisywane w ODT.
+Las sangrías que cambian de lado en las páginas pares se guardan en RTF como las de las impares.	Wcięcia zmieniające stronę na stronach parzystych są zapisywane w RTF tak jak na nieparzystych.
+Los bordes y las tabulaciones de barra no se guardan en RTF.	Obramowania i tabulatory z kreską pionową nie są zapisywane w RTF.
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en RTF.	Efekty liter (poświata, kolorowy cień, odbicie, kontur i gradient) nie są zapisywane w RTF.
+Los marcos de las ecuaciones se guardan en ODT, pero LibreOffice no los enseña.	Ramki w równaniach są zapisywane w ODT, ale LibreOffice ich nie pokazuje.
+Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña.	Ramki w równaniach są zapisywane w RTF, ale LibreOffice ich nie pokazuje.
+Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como un marco entero.	Przekreślenia i niepełne ramki w równaniach są zapisywane w ODT jako cała ramka.
+Las listas de validación con comas en sus valores se parten por ellas en Excel	Listy sprawdzania poprawności z przecinkami w wartościach są w Excelu dzielone w miejscach przecinków
+Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	Komunikaty sprawdzania poprawności są obcinane: Excel dopuszcza najwyżej 255 znaków, a w tytułach 32

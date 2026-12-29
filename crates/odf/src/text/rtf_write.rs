@@ -960,12 +960,13 @@ impl<'a> RtfWriter<'a> {
                     escape(text, &mut t);
                     let _ = write!(self.o, "{{\\tc\\tcl{level}{{\\v {t}}}}}");
                 }
-                Ins::Field { field: Field::IndexEntry { levels, .. }, .. } => {
+                Ins::Field { field: Field::IndexEntry { levels, strong, more }, .. } => {
                     let mut t = String::new();
                     escape(&levels.iter().map(|l| l.replace(':', "\\:")).collect::<Vec<_>>().join(":"), &mut t);
                     let c = self.changed();
                     // Outside, on rejecting it LibreOffice takes all that comes next.
-                    let _ = write!(self.o, "{{\\xe{{{c}\\v {t}}}}}");
+                    let look = [(*strong, "\\bxe"), (more.contains(" \\i"), "\\ixe")].map(|(is, k)| if is { k } else { "" }).concat();
+                    let _ = write!(self.o, "{{\\xe{look}{{{c}\\v {t}}}}}");
                 }
                 Ins::Field { text, pc, .. } if super::forms::whole_field(ins, at) => {
                     let mut t = String::new();
@@ -1320,6 +1321,12 @@ impl<'a> RtfWriter<'a> {
             let _ = write!(o, "\\hyphauto1\\hyphhotz{}\\hyphconsec{}\\hyphcaps{}", d.hyphen.zone.map_or(360, tw), d.hyphen.limit, !d.hyphen.no_caps as u8);
         }
         o.push_str(&notes(d));
+        if d.comments.iter().any(|c| c.done || c.parent.is_some()) {
+            self.warn("Las respuestas a los comentarios se guardan en RTF como comentarios sueltos, y no se sabe cuáles están resueltos.");
+        }
+        if d.lists.iter().any(|l| l.levels.iter().any(|n| n.picture.is_some())) {
+            self.warn("Las viñetas con una imagen se guardan en RTF con un punto.");
+        }
         if d.merge_source.is_some() {
             self.warn("El origen de datos de la combinación de correspondencia no se guarda en RTF.");
         }

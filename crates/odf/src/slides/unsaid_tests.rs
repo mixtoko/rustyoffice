@@ -73,3 +73,52 @@ fn the_controls_of_a_slide_are_told() {
     let w = from_pptx(&q.write().unwrap()).unwrap().warnings;
     assert!(w.len() == 1 && w[0].contains("ActiveX"), "{w:?}");
 }
+#[test]
+fn what_add_ins_put_and_the_guides_of_a_master_are_told() {
+    let tags = "las etiquetas y los datos que los complementos ponen en la presentación se pierden";
+    let list = "<p:custDataLst><p:tags r:id=\"rId99\"/></p:custDataLst>";
+    let of = |part: &str, before: &str, x: &str| {
+        let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+        let s = String::from_utf8(q.part(part).unwrap()).unwrap();
+        assert!(s.contains(before), "{s}");
+        q.set(part, s.replacen(before, &format!("{x}{before}"), 1).into_bytes());
+        from_pptx(&q.write().unwrap()).unwrap().warnings
+    };
+    let shape = format!("<p:sp><p:nvSpPr><p:cNvPr id=\"90\" name=\"F\"/><p:cNvSpPr/><p:nvPr>{list}</p:nvPr></p:nvSpPr><p:spPr/></p:sp>");
+    let master = "ppt/slideMasters/slideMaster1.xml";
+    let full = |s: &str| format!("{}{}.", s[..1].to_uppercase(), &s[1..]);
+    for (part, before, x) in [("ppt/presentation.xml", "<p:defaultTextStyle", list), (SLIDE, "</p:cSld>", list), (SLIDE, "</p:spTree>", &shape), (master, "</p:spTree>", &shape), ("ppt/slideLayouts/slideLayout1.xml", "</p:spTree>", &shape)] {
+        let w = of(part, before, x);
+        assert!(w.iter().any(|w| *w == full(tags) || w == tags), "{part}: {w:?}");
+    }
+    let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+    ooxml::parts::add_part(&mut q, "ppt/presentation.xml", "customXml/item1.xml", b"<a xmlns='urn:x'><b>1</b></a>".to_vec(), "customXml", "application/xml").unwrap();
+    let w = from_pptx(&q.write().unwrap()).unwrap().warnings;
+    assert!(w.len() == 1 && w[0].contains("customXml"), "{w:?}");
+    let guides = "<p:extLst><p:ext uri=\"{27BBF7A9-308A-43DC-89C8-2F10F3537804}\"><p15:sldGuideLst xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\"><p15:guide id=\"1\" pos=\"800\"/></p15:sldGuideLst></p:ext></p:extLst>";
+    for (part, before) in [(master, "</p:sldMaster>"), (SLIDE, "</p:sld>")] {
+        let w = of(part, before, guides);
+        assert!(w.len() == 1 && w[0].to_lowercase().contains("las guías propias de una diapositiva"), "{w:?}");
+    }
+    assert!(from_pptx(&Editor::blank().bytes().unwrap()).unwrap().warnings.is_empty());
+}
+
+/// The way back: what only LibreOffice has went with nothing said.
+#[test]
+fn what_only_a_presentation_of_libreoffice_has_is_told() {
+    const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:script="urn:oasis:names:tc:opendocument:xmlns:script:1.0""#;
+    let told = |inside: &str, geometry: &str| {
+        let shape = format!(r#"<draw:custom-shape svg:x="1cm" svg:y="1cm" svg:width="5cm" svg:height="3cm"><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="rectangle"{geometry}/>{inside}</draw:custom-shape>"#);
+        let b = format!(r#"<office:document {NS} office:mimetype="application/vnd.oasis.opendocument.presentation"><office:body><office:presentation><draw:page draw:name="p">{shape}</draw:page></office:presentation></office:body></office:document>"#);
+        crate::slides::to_pptx(b.as_bytes()).unwrap().warnings
+    };
+    let does = |x: &str| format!("<office:event-listeners>{x}</office:event-listeners>");
+    assert!(told(&does(r#"<presentation:event-listener script:event-name="dom:click" presentation:action="next-page"/>"#), "").is_empty());
+    for (inside, geometry, what) in [
+        (does(r#"<presentation:event-listener script:event-name="dom:click" presentation:action="fade-out"/>"#), "", "Las formas que se ocultan o se mueven al pulsarlas dejan de hacerlo."),
+        (does(r#"<script:event-listener script:event-name="dom:click" script:language="ooo:script"/>"#), "", "Lo que ejecuta una macro al pulsarlo deja de hacerlo."),
+        (String::new(), " draw:extrusion=\"true\"", "Las formas con volumen (extrusión) de LibreOffice quedan planas."),
+    ] {
+        assert_eq!(told(&inside, geometry), [what]);
+    }
+}

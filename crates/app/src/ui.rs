@@ -852,6 +852,8 @@ pub struct App {
     ring_shown: bool,
     /// It has been said that some change is not recorded: once is enough.
     told_unrecorded: bool,
+    /// The tab where a field has stopped taking its value from the data of the document, and when.
+    unlinked: Option<(u64, std::time::Instant)>,
     following: After,
     help: Option<(&'static str, f32, f32)>,
     /// Where the mouse was when something was pressed: until it moves, that help is not wanted.
@@ -1201,6 +1203,7 @@ impl App {
             ring: None,
             ring_shown: false,
             told_unrecorded: false,
+            unlinked: None,
             following: After::Nothing,
             help: None,
             tab_bar: Default::default(),

@@ -93,6 +93,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         p.greatest_gap = super::guides::gaps_add_up(&s).map_or(p.greatest_gap, |added| !added);
         p.scale = super::guides::scale_of(&s, p.scale.unit).unwrap_or(p.scale);
     }
+    super::guides::color(&mut p.guides, &content);
     if cut {
         p.warnings.insert(crate::CUT.trim_end_matches('.').into());
     }
@@ -175,11 +176,20 @@ fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 
 }
 
 /// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
+/// What `e` has that is not read.
+fn left(e: &El, lost: &mut std::collections::BTreeSet<&'static str>) {
+    lost.extend(crate::left_behind::in_slides((&e.n, &|k| e.attr(k))));
+    // Those of the document go with its macros, and are said with them.
+    e.elems().filter(|x| !x.is("office:scripts")).for_each(|x| left(x, lost));
+}
+
 pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
     let mut fonts = super::embedded::Fonts::default();
     for root in [content, styles] {
         super::embedded::from_odf(root, z, &mut fonts);
     }
+    let mut lost = std::collections::BTreeSet::new();
+    [content, styles].into_iter().for_each(|e| left(e, &mut lost));
     let mut o = open(content, styles, z);
     let generator = meta.and_then(|m| m.path(&["office:meta", "meta:generator"])).map(|g| g.text()).unwrap_or_default();
     o.exact_borders = generator.trim() == "RustyOffice";
@@ -206,6 +216,8 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     let font_lines = pres_el.attr("ro:lines") != Some("even");
     let greatest_gap = super::guides::gaps_add_up(content).map_or(font_lines, |added| !added);
     let mut p = Pres { from_odf: true, font_lines, greatest_gap, layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, fonts_told: fonts.told, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
+    // They get their full stop with the others.
+    p.warnings.extend(lost.into_iter().map(|w| w.trim_end_matches('.').to_string()));
     p.new_shapes = o.common.get(&("graphic", "standard")).and_then(|e| super::new_shapes::NewShapes::from_odf(e));
     for root in [content, styles] {
         for part in ["office:styles", "office:automatic-styles"] {
@@ -436,7 +448,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
     }
     let names: Vec<Option<&str>> = pres_el.all_items("draw:page").map(|pg| pg.attr("draw:name")).collect();
-    super::sections::read(pres_el, &names, &mut p.slides);
+    p.empty_sections = super::sections::read(pres_el, &names, &mut p.slides);
     p.show = super::show::from_odp(pres_el, &names, o.ours);
     // What the placeholders do not say is in the styles of their master, which take it from here.
     p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country"), t.attr("style:rfc-language-tag")));

@@ -133,8 +133,8 @@ pub struct Dxf {
     pub color: Option<Color>,
     pub bold: Option<bool>,
     pub italic: Option<bool>,
-    pub underline: bool,
-    pub strike: bool,
+    pub underline: Option<bool>,
+    pub strike: Option<bool>,
     pub border: Option<Border>,
 }
 #[derive(Clone, Debug, Default)]
@@ -424,8 +424,8 @@ impl Styles {
             color: f.and_then(|f| f.child("color")).and_then(|c| self.color(c)),
             bold: on("b"),
             italic: on("i"),
-            underline: on("u") == Some(true),
-            strike: on("strike") == Some(true),
+            underline: on("u"),
+            strike: on("strike"),
             border: d.child("border").map(|b| self.read_border(b)),
         }
     }

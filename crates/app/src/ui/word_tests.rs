@@ -648,3 +648,22 @@ fn recording_is_known_on_opening() {
         assert!(!v.is_editing() && v.tracks() == on);
     }
 }
+
+/// Typed in a field that takes its value from the data of the document, it stops doing it: that is said.
+#[test]
+fn a_field_that_stops_taking_its_value_is_said() {
+    let sdt = |more: &str| format!("<w:p><w:sdt><w:sdtPr><w:alias w:val=\"T\"/>{more}</w:sdtPr><w:sdtContent><w:r><w:t>viejo</w:t></w:r></w:sdtContent></w:sdt></w:p>");
+    let d = testdir::TempDir::new("word-bound");
+    for (more, told) in [("<w:text/>", false), ("<w:dataBinding w:xpath=\"/a\" w:storeItemID=\"{00000000-0000-0000-0000-000000000001}\"/><w:text/>", true)] {
+        let mut b = opened_with(&d, &format!("{}<w:p/>", sdt(more)));
+        b.key_with(Key::Home, true, false);
+        b.key_with(Key::Right, false, false);
+        b.typed("xy");
+        let note = b.app.tabs[b.app.current].note.clone().unwrap_or_default();
+        assert!(b.text().contains("vxyiejo"), "{}", b.text());
+        assert_eq!(note.contains("tomaba su valor"), told, "{note}");
+        // Undone, it takes it again.
+        b.app.make(Action::Undo);
+        assert_eq!(b.app.tabs[b.app.current].note, None);
+    }
+}

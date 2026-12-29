@@ -2,6 +2,7 @@
 //! `presentation.xml`) and ODP (`presentation:settings` and its `presentation:show`s): loop until
 //! Esc, the first slide, whether timings are used, and the custom shows.
 use super::dom::{xml_escape, El};
+use super::guides::Ink;
 use ooxml::xml::Node;
 use std::fmt::Write;
 
@@ -12,6 +13,11 @@ const MAX_SLIDES: usize = 5000;
 const MAX_PAUSE: u32 = 3600;
 /// What a kiosk waits if it does not say it, in milliseconds.
 const RESTART: u32 = 300_000;
+/// The extensions of PowerPoint with its laser and with the controls of its videos.
+const LASER: &str = "{EC167BDD-8182-4AB7-AECC-EB403E3ABB37}";
+const CONTROLS: &str = "{2FDB2607-1784-4EEB-B798-7EB5836EED8A}";
+const P14: &str = "http://schemas.microsoft.com/office/powerpoint/2010/main";
+const RED: Ink = Ink::Exact(0xFF0000);
 
 /// What only LibreOffice asks of a show: its attribute and how it is called in a PPTX.
 const OF_ODF: [(&str, &str); 4] =
@@ -44,6 +50,10 @@ pub struct Show {
     pub aside: [bool; OF_ODF.len()],
     /// Custom shows: name and slides (from 0), in their order.
     pub custom: Vec<(String, Vec<usize>)>,
+    /// The laser pointer, when it is not red.
+    pub laser: Option<Ink>,
+    /// The videos have no controls when the pointer is over them.
+    pub bare: bool,
     /// The custom show that is presented, if any.
     pub current: Option<usize>,
 }
@@ -75,6 +85,9 @@ pub fn from_pptx(pres: &Node, rids: &[String], props: Option<&Node>) -> Show {
     s.aside = OF_ODF.map(|(_, n)| asked.split(' ').take(OF_ODF.len()).any(|x| x == n));
     s.no_click = ext.is_some_and(|e| e.attr("click") == Some("0"));
     s.pointer = ext.and_then(|e| e.attr("pointer")).and_then(pointer);
+    let of = |uri: &str| pr.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(uri)));
+    s.laser = of(LASER).and_then(|e| e.child("laserClr")).and_then(Ink::read).filter(|c| *c != RED);
+    s.bare = of(CONTROLS).and_then(|e| e.child("showMediaCtrls")).is_some_and(|c| matches!(c.attr("val"), Some("0" | "false")));
     if let Some(r) = pr.child("sldRg") {
         s.start = r.num::<usize>("st").filter(|n| *n > 1 && *n <= rids.len()).map(|n| n - 1);
     }
@@ -102,7 +115,7 @@ pub fn pptx_custom_shows(s: &Show, rids: &[String]) -> String {
 
 /// `p:showPr` for `presProps.xml` (empty if everything is as by default).
 pub fn pptx_show_pr(s: &Show, n: usize) -> String {
-    if !s.looping && s.pause == 0 && !s.manual && !s.silent && !s.no_click && !s.window && s.pointer.is_none() && !s.still && s.aside == Show::default().aside && s.start.is_none() && s.current.is_none() {
+    if !s.looping && s.pause == 0 && !s.manual && !s.silent && !s.no_click && !s.window && s.pointer.is_none() && !s.still && s.aside == Show::default().aside && s.start.is_none() && s.current.is_none() && s.laser.is_none() && !s.bare {
         return String::new();
     }
     let range = match (s.current.filter(|c| *c < s.custom.len()), s.start) {
@@ -124,7 +137,18 @@ pub fn pptx_show_pr(s: &Show, n: usize) -> String {
     if let Some(p) = s.pointer {
         let _ = write!(own, " pointer=\"{p}\"");
     }
-    let ext = if own.is_empty() { own } else { super::extras::ext(&own) };
+    let mut ext = String::new();
+    if let Some(c) = s.laser {
+        let _ = write!(ext, "<p:ext uri=\"{LASER}\"><p14:laserClr xmlns:p14=\"{P14}\">{}</p14:laserClr></p:ext>", c.xml());
+    }
+    if s.bare {
+        let _ = write!(ext, "<p:ext uri=\"{CONTROLS}\"><p14:showMediaCtrls xmlns:p14=\"{P14}\" val=\"0\"/></p:ext>");
+    }
+    let ext = match (own.is_empty(), ext.is_empty()) {
+        (true, true) => ext,
+        (true, false) => format!("<p:extLst>{ext}</p:extLst>"),
+        _ => super::extras::ext(&own).replacen("<p:extLst>", &format!("<p:extLst>{ext}"), 1),
+    };
     format!("<p:showPr{}{}{}{}>{}{range}{ext}</p:showPr>", if s.looping { " loop=\"1\"" } else { "" }, if s.manual { " useTimings=\"0\"" } else { "" }, if s.silent { "" } else { " showNarration=\"1\"" }, if s.still { " showAnimation=\"0\"" } else { "" }, s.kiosk.map_or(if s.window { "<p:browse/>" } else { "<p:present/>" }.into(), |ms| format!("<p:kiosk restart=\"{ms}\"/>")))
 }
 
@@ -146,6 +170,8 @@ pub fn from_odp(pres: &El, names: &[Option<&str>], ours: bool) -> Show {
     // said `true` of that same one before there was a choice.
     let always = c.attr("presentation:mouse-visible") == Some("true") && !ours;
     s.pointer = c.attr("ro:pointer").and_then(pointer).or(always.then_some("always"));
+    s.laser = Ink::of_attr(c.attr("ro:laser")).filter(|c| *c != RED);
+    s.bare = c.attr("ro:media-controls") == Some("false");
     s.start = c.attr("presentation:start-page").and_then(page).filter(|k| *k > 0);
     for x in c.all_items("presentation:show").take(MAX_SHOWS) {
         let slides = x.attr("presentation:pages").unwrap_or("").split(',').filter_map(|n| page(n.trim())).take(MAX_SLIDES).collect();
@@ -160,6 +186,10 @@ pub fn to_odp(s: &Show, name: &dyn Fn(usize) -> Option<String>) -> String {
     let mut a = format!(" presentation:mouse-visible=\"{}\"", s.pointer == Some("always"));
     if let Some(p) = s.pointer {
         let _ = write!(a, " ro:pointer=\"{p}\"");
+    }
+    a += &s.laser.map_or(String::new(), |c| c.attr("ro:laser"));
+    if s.bare {
+        a += " ro:media-controls=\"false\"";
     }
     if s.no_click {
         a += " presentation:transition-on-click=\"disabled\"";

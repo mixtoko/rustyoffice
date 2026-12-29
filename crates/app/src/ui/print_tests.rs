@@ -907,7 +907,7 @@ fn text_document_as_epub() {
     let mut b = Bench::new();
     open(&mut b, &r);
     let out = d.join("f.epub");
-    b.app.convert_to(&out).unwrap();
+    assert!(b.app.convert_to(&out).unwrap().is_empty());
     let bytes = std::fs::read(&out).unwrap();
     assert_eq!(&bytes[30..58], b"mimetypeapplication/epub+zip");
     let mut q = ooxml::Package::open(&out).unwrap();

@@ -536,6 +536,11 @@ struct Candidate {
     index: usize,
     family: Option<String>,
 }
+impl Candidate {
+    fn of(m: &Pattern) -> Self {
+        Candidate { path: m.filename().ok().map(String::from), index: (m.face_index().unwrap_or(0) & 0xFFFF) as usize, family: m.get_string(FC_FAMILY).ok().map(String::from) }
+    }
+}
 /// Asks `sort_fonts` to drop fonts that add no coverage (see `candidates`).
 #[cfg(all(unix, not(target_os = "macos")))]
 const CROP: UnicodeCoverage = UnicodeCoverage::NoTrim;
@@ -555,11 +560,17 @@ fn candidates(bold: bool) -> &'static [Candidate] {
         // discriminant as FcBool, so `NoTrim` (1) is the one that trims. `trim_is_inverted`
         // fails if a later release fixes that.
         let Ok(s) = p.sort_fonts(CROP) else { return vec![] };
-        s.iter()
-            .take(400)
-            .map(|m| Candidate { path: m.filename().ok().map(String::from), index: (m.face_index().unwrap_or(0) & 0xFFFF) as usize, family: m.get_string(FC_FAMILY).ok().map(String::from) })
-            .collect()
+        s.iter().take(400).map(|m| Candidate::of(&m)).collect()
     })
+}
+/// The first of `candidates` that gives something. With files still to read, the usual fonts are
+/// tried before asking for all of them: they have most characters, and they are the first ones.
+fn first_of<T>(bold: bool, mut f: impl FnMut(&Candidate) -> Option<T>) -> Option<T> {
+    #[cfg(not(all(unix, not(target_os = "macos"))))]
+    if let Some(r) = fc().filter(|fc| fc.partly()).and_then(|fc| fc.usual(if bold { 200 } else { 80 }).find_map(|m| f(&Candidate::of(&m)))) {
+        return Some(r);
+    }
+    candidates(bold).iter().find_map(&mut f)
 }
 
 fn open(p: &str) -> Option<Data> {
@@ -737,7 +748,7 @@ impl Fonts {
         }
         let already = self.reserved.values().flatten().find(|f| f.has(c)).cloned();
         let r = already.or_else(|| {
-            candidates(bold).iter().find_map(|m| {
+            first_of(bold, |m| {
                 let d = open(m.path.as_deref()?)?;
                 let face = Face::fresh(d, m.index, m.family.clone()?, bold, false)?;
                 face.has(c).then(|| Arc::new(face))
@@ -754,7 +765,8 @@ impl Fonts {
     fn emoji(&mut self, c: char) -> Option<Arc<Face>> {
         self.emoji
             .get_or_insert_with(|| {
-                candidates(false).iter().filter(|m| m.family.as_deref().is_some_and(|f| f.to_ascii_lowercase().contains("emoji"))).find_map(|m| {
+                first_of(false, |m| {
+                    m.family.as_deref().filter(|f| f.to_ascii_lowercase().contains("emoji"))?;
                     Some(Arc::new(Face::fresh(open(m.path.as_deref()?)?, m.index, m.family.clone()?, false, false)?))
                 })
             })

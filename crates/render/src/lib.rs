@@ -4,7 +4,7 @@
 mod catalog;
 #[cfg(any(test, not(all(unix, not(target_os = "macos")))))]
 mod font_cache;
-#[cfg(any(windows, clip_check))]
+#[cfg(any(test, clip_check, not(all(unix, not(target_os = "macos")))))]
 mod font_registry;
 pub mod adjust;
 pub mod bidi;

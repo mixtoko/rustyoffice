@@ -9,7 +9,7 @@ use ooxml::light_sort::LightSort as _;
 use ooxml::parts::add_part;
 use ooxml::remarks::{first, is_done, of_node, people_part, People};
 pub(crate) use ooxml::remarks::people;
-pub use ooxml::remarks::{Remark, Thread, MAX_SAID};
+pub use ooxml::remarks::{Mention, Person, Remark, Thread, MAX_SAID};
 use ooxml::signature_line::new_id;
 use ooxml::tree::{Child, Elem, Tree};
 use ooxml::xml::Node;
@@ -268,10 +268,30 @@ impl Editor {
             s.unrecorded(|s| s.set_comment(l, i, cell, None))?;
             s.dump(l)?;
             s.package.refresh();
-            let who = t.said.iter().map(|r| if r.author.is_empty() { Ok(String::new()) } else { s.person(&r.author) }).collect::<R<Vec<_>>>()?;
+            let mut who = vec![];
+            // Each person is looked for only once.
+            let mut found: HashMap<*const Person, String> = HashMap::new();
+            let mut here = |s: &mut Editor, p: &Arc<Person>| -> R<String> {
+                if let Some(i) = found.get(&Arc::as_ptr(p)) {
+                    return Ok(i.clone());
+                }
+                let i = s.known_person(p)?;
+                found.insert(Arc::as_ptr(p), i.clone());
+                Ok(i)
+            };
+            for r in &t.said {
+                let author = match &r.account {
+                    Some(p) => here(s, p)?,
+                    None if r.author.is_empty() => String::new(),
+                    None => s.person(&r.author)?,
+                };
+                who.push((author, r.mentions.iter().map(|m| here(s, &m.who)).collect::<R<Vec<_>>>()?));
+            }
             s.rewrite(l, i, cell, |own, a| {
-                for (r, who) in t.said.iter().zip(&who) {
-                    own.push(said_now(a, who, &r.date, &clean(&r.text)));
+                for (r, (who, named)) in t.said.iter().zip(&who) {
+                    let mut e = said_now(a, who, &r.date, &clean(&r.text));
+                    mention(a, &mut e, r, named);
+                    own.push(e);
                 }
                 if let Some(e) = own.first_mut().filter(|_| t.done) {
                     e.set_attr("done", "1");
@@ -315,6 +335,28 @@ impl Editor {
         let id = new_id();
         let name = ooxml::escape_x(name);
         add_person(&mut a, &name, &id, &name, "None");
+        self.package.set(&p, a.write());
+        self.package.refresh();
+        Ok(id)
+    }
+    /// The identifier of one of the persons of a workbook, with their account, who is added if missing.
+    fn known_person(&mut self, w: &Person) -> R<String> {
+        if !w.has_account() {
+            return self.person(&w.name);
+        }
+        let (p, mut a) = list(&mut self.package).map_err(err)?;
+        let all = [("displayName", &w.name), ("userId", &w.user), ("providerId", &w.provider)];
+        let same = |e: &&Elem| e.is("person") && all.iter().all(|(k, v)| {
+            let mut t = e.attr(k).unwrap_or_default();
+            ooxml::unescape(&mut t);
+            t == **v
+        });
+        if let Some(i) = a.root.elems().find(same).and_then(|e| e.attr("id")).filter(|i| !i.is_empty()) {
+            return Ok(i);
+        }
+        let id = new_id();
+        let [name, user, provider] = all.map(|x| ooxml::escape_x(x.1));
+        add_person(&mut a, &name, &id, &user, &provider);
         self.package.set(&p, a.write());
         self.package.refresh();
         Ok(id)
@@ -379,6 +421,21 @@ impl Editor {
         h.comments.insert(cell, thread.shown());
         h.threads.insert(cell, Arc::new(thread));
         Ok(())
+    }
+}
+/// The persons that a remark mentions, by their identifiers here, where its text still has them.
+fn mention(a: &mut Tree, e: &mut Elem, r: &Remark, named_ids: &[String]) {
+    let long = clean(&r.text).encode_utf16().count();
+    let mut v = a.new(&named(&a.root, "mentions"));
+    for (m, id) in r.mentions.iter().zip(named_ids).filter(|(m, _)| m.start.checked_add(m.length).is_some_and(|n| n <= long)) {
+        let mut x = a.new(&named(&a.root, "mention"));
+        for (k, t) in [("mentionpersonId", id.clone()), ("mentionId", new_id()), ("startIndex", m.start.to_string()), ("length", m.length.to_string())] {
+            x.set_attr(k, &t);
+        }
+        v.children.push(Child::E(x));
+    }
+    if !v.children.is_empty() {
+        e.children.push(Child::E(v));
     }
 }
 /// A remark that is new in the part.

@@ -399,6 +399,8 @@ struct Ods {
     /// Cells with something that the file has, and copies along their rows.
     read: u64,
     copies: u64,
+    /// A validation that Excel does not take (`long_validations`).
+    only_ods: bool,
     formatted_rows: u64,
     warnings: Vec<String>,
     /// Package images that must be copied: path in the ODS → name in the XLSX.
@@ -1091,7 +1093,13 @@ impl Props {
                 }
                 for k in *ks {
                     if let Some(v) = x.attr(k) {
-                        self.p.insert(k, v.to_string());
+                        // A part of the size of the parent.
+                        let part = v.strip_suffix('%').filter(|_| *k == "font-size").and_then(|v| v.trim().parse::<f64>().ok());
+                        let v = match part {
+                            Some(q) => format!("{}pt", short(self.get(k).and_then(points).unwrap_or(10.) * q / 100.)),
+                            None => v.to_string(),
+                        };
+                        self.p.insert(k, v);
                     }
                 }
                 self.theme_of(x);
@@ -1480,9 +1488,13 @@ impl Ods {
         }
         if p.get("font-style").is_some_and(|s| s == "italic" || s == "oblique") {
             o.push_str("<i/>");
+        } else if dxf && p.get("font-style").is_some() {
+            o.push_str("<i val=\"0\"/>");
         }
         if p.get("text-line-through-style").is_some_and(|s| s != "none") {
             o.push_str("<strike/>");
+        } else if dxf && p.get("text-line-through-style").is_some() {
+            o.push_str("<strike val=\"0\"/>");
         }
         if p.get("text-outline") == Some("true") {
             o.push_str("<outline/>");
@@ -1497,6 +1509,8 @@ impl Ods {
                 (false, true) => "<u val=\"singleAccounting\"/>",
                 (true, true) => "<u val=\"doubleAccounting\"/>",
             });
+        } else if dxf && p.get("text-underline-style").is_some() {
+            o.push_str("<u val=\"none\"/>");
         }
         match p.get("text-position") {
             Some(t) if t.starts_with("super") || t.trim_start().starts_with(|c: char| c.is_ascii_digit()) && !t.starts_with('0') => {
@@ -2979,6 +2993,9 @@ impl Ods {
         }
         // It is asked for each thing of each paragraph. No style has as many parts as this.
         const PARTS: usize = 64;
+        if m.is("measure") {
+            self.warning("Las líneas de cota de una hoja quedan como flechas sin su medida.");
+        }
         let find = |family: &str, name: &str, element: &str, k: &str| {
             if family == "fill-image" {
                 return self.common.get(&format!("/{name}")).filter(|n| n.is(family))?.attr("href").map(String::from);
@@ -3531,6 +3548,10 @@ impl Ods {
         if self.bases.iter().any(|b| b.attr("display-filter-buttons") == Some("true") && b.child("subtotal-rules").is_some()) {
             self.warning("Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.");
         }
+        let outside = |b: &&Node| b.attr("display-filter-buttons") == Some("true") && b.children.iter().any(|x| x.name.starts_with("database-source") || x.attr("condition-source").is_some_and(|v| v == "cell-range"));
+        if self.bases.iter().any(|b| outside(&b)) {
+            self.warning("Un rango con botones de filtro que venía de una base de datos o tomaba sus condiciones de otras celdas se queda solo con sus datos.");
+        }
         let mut columns_left = super::tables_kept::MAX_COLUMNS;
         // What the conditions that Excel does not have may take in the book.
         let (mut filters_left, mut cut) = (16 << 20, false);
@@ -3988,8 +4009,9 @@ impl Ods {
         }
         kinds.push_str("</Types>");
         let mut workbook = format!(
-            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{books_xml}{}<calcPr calcId=\"191029\"{}/>{}{}</workbook>",
+            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{books_xml}{}<calcPr calcId=\"191029\"{}/>{}{}</workbook>",
             super::protection::NS_XLSX,
+            if self.only_ods { super::long_validations::MARK } else { "" },
             if self.date1904 { " date1904=\"1\"" } else { "" },
             self.structure.as_deref().unwrap_or(""),
             if names_xml.is_empty() { String::new() } else { format!("<definedNames>{names_xml}</definedNames>") },
@@ -4283,6 +4305,7 @@ impl Ods {
                     }
                     match validation_xml(x, &sqref) {
                         Some(s) => {
+                            self.only_ods |= super::long_validations::is_one(&s);
                             v.push_str(&s);
                             n += 1;
                         }
@@ -4413,7 +4436,7 @@ impl Ods {
             if let Some(x) = d.child("page-layout-properties") {
                 let pt = |k: &str| x.attr(k).and_then(points);
                 for (i, k) in ["margin-left", "margin-right", "margin-top", "margin-bottom"].iter().enumerate() {
-                    if let Some(v) = pt(k).filter(|v| *v >= 0. && *v < 720.) {
+                    if let Some(v) = pt(k).or(pt("margin")).filter(|v| *v >= 0. && *v < 720.) {
                         p.margins[i] = v;
                     }
                 }
@@ -4538,7 +4561,7 @@ impl Ods {
                                 continue;
                             }
                         };
-                        r = format!("<cfRule type=\"timePeriod\"{stop}{dxf} priority=\"{priority}\" timePeriod=\"{p}\"/>");
+                        r = format!("<cfRule type=\"timePeriod\"{stop}{dxf} priority=\"{priority}\" timePeriod=\"{p}\">{}</cfRule>", ooxml::periods::formula(p, &first_line).map(|f| format!("<formula>{}</formula>", escaped(&f))).unwrap_or_default());
                     }
                     "color-scale" => {
                         let (mut cfvo, mut colors) = (String::new(), String::new());
@@ -5110,8 +5133,8 @@ fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
             let args = arguments(&commas(&l));
             let all_strings = args.iter().all(|a| a.trim().starts_with('"') && a.trim().ends_with('"'));
             if all_strings {
-                let v: Vec<String> = args.iter().map(|a| a.trim().trim_matches('"').replace("\"\"", "\"")).collect();
-                f1 = Some(format!("\"{}\"", v.join(",")));
+                let v: Vec<String> = args.iter().map(|a| a.trim()).map(|a| a.strip_prefix('"').and_then(|a| a.strip_suffix('"')).unwrap_or(a).replace("\"\"", "\"")).collect();
+                f1 = Some(super::long_validations::list(&v));
             } else {
                 f1 = Some(fx(&l)?);
             }
@@ -5284,6 +5307,6 @@ mod tests {
     }
 }
 /// A text in an attribute, with its line breaks as Excel writes them: plain ones are read as spaces.
-fn in_attribute(t: &str) -> String {
+pub(super) fn in_attribute(t: &str) -> String {
     ooxml::escape_x(t).replace('\n', "_x000a_")
 }

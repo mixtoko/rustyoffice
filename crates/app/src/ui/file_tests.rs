@@ -936,3 +936,14 @@ fn sheets_of_old_macros_are_told() {
     }
     assert!(crate::formats::for_saving(own, own, bytes).unwrap().1.is_empty());
 }
+
+/// Converted to CSV from the command line, a workbook lost what it had with nothing said.
+#[test]
+fn a_workbook_converted_to_csv_says_what_it_loses() {
+    let d = testdir::TempDir::new("file-to-csv");
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(0, 0, "2".into()), (0, 1, "=A1*2".into())])).unwrap();
+    let lost = b.app.convert_to(&d.join("a.csv")).unwrap();
+    assert_eq!(lost, ["las fórmulas se guardan como valores"]);
+}

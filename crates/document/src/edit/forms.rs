@@ -327,7 +327,7 @@ impl Editor {
             let was_hint = pr.child("showingPlcHdr").is_some();
             pr.remove("showingPlcHdr");
             // Its value was also kept in another part, which would win when opened.
-            pr.remove("dataBinding");
+            e.unlinked |= pr.remove("dataBinding");
             if hint {
                 let m = e.e("showingPlcHdr", &[]);
                 insert(&mut pr, m, SDT_ORDER);

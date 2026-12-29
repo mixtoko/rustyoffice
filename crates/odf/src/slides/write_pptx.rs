@@ -447,20 +447,33 @@ fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
 
 /// The `extLst` of the presentation with its sections.
 fn sections(p: &Pres, ext: String) -> String {
-    if p.slides.iter().all(|s| s.section.is_none()) {
+    if p.slides.iter().all(|s| s.section.is_none()) && p.empty_sections.is_empty() {
         return ext;
     }
     let mut v = String::new();
     let mut open = false;
-    for (k, s) in p.slides.iter().enumerate() {
+    let begin = |v: &mut String, open: &mut bool, of: u32, n: &str, k: usize| {
+        let _ = write!(v, "{}<p14:section name=\"{}\" id=\"{{5EC71011-0000-4000-{of}-{:012X}}}\">", if std::mem::take(open) { "</p14:sldIdLst></p14:section>" } else { "" }, super::dom::xml_escape(n), k + 1);
+    };
+    let mut left = p.empty_sections.iter().enumerate().peekable();
+    for k in 0..=p.slides.len() {
+        while let Some((i, (_, n))) = left.next_if(|e| e.1 .0 <= k || k == p.slides.len()) {
+            begin(&mut v, &mut open, 8001, n, i);
+            v += "<p14:sldIdLst/></p14:section>";
+        }
+        let Some(s) = p.slides.get(k) else { break };
         // Every slide has to be in one.
-        if let Some(n) = s.section.as_deref().or((k == 0).then_some("")) {
-            let _ = write!(v, "{}<p14:section name=\"{}\" id=\"{{5EC71011-0000-4000-8000-{:012X}}}\"><p14:sldIdLst>", if open { "</p14:sldIdLst></p14:section>" } else { "" }, super::dom::xml_escape(n), k + 1);
+        if let Some(n) = s.section.as_deref().or((!open).then_some("")) {
+            begin(&mut v, &mut open, 8000, n, k);
+            v += "<p14:sldIdLst>";
             open = true;
         }
         let _ = write!(v, "<p14:sldId id=\"{}\"/>", 256 + k);
     }
-    let v = format!("<p:ext uri=\"{{521415D9-36F7-43E2-AB2F-B90AF26B5E84}}\"><p14:sectionLst xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\">{v}</p14:sldIdLst></p14:section></p14:sectionLst></p:ext></p:extLst>");
+    if open {
+        v += "</p14:sldIdLst></p14:section>";
+    }
+    let v = format!("<p:ext uri=\"{{521415D9-36F7-43E2-AB2F-B90AF26B5E84}}\"><p14:sectionLst xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\">{v}</p14:sectionLst></p:ext></p:extLst>");
     match ext.strip_suffix("</p:extLst>") {
         Some(e) => e.to_string() + &v,
         None => format!("<p:extLst>{v}"),

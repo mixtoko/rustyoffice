@@ -246,7 +246,7 @@ pub(in super::super) struct Manager {
 }
 
 fn format_of(d: &::spreadsheet::styles::Dxf) -> RuleFormat {
-    RuleFormat { fill: d.fill, color: d.color, bold: d.bold == Some(true), italic: d.italic == Some(true), underline: d.underline, strike: d.strike }
+    RuleFormat { fill: d.fill, color: d.color, bold: d.bold == Some(true), italic: d.italic == Some(true), underline: d.underline == Some(true), strike: d.strike == Some(true) }
 }
 
 impl App {
