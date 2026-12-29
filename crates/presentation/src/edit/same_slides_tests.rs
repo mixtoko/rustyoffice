@@ -86,3 +86,30 @@ fn slides_pasted_after_the_design_changes() {
     assert_eq!(o.paste_slides(&b, 1, true).unwrap(), [1]);
     assert_eq!(o.notes(1), "n1");
 }
+/// A slide made in between is not the one that was cut, whatever the name of its part.
+#[test]
+fn a_new_slide_does_not_take_the_links_of_the_one_cut() {
+    for saved in [false, true] {
+        let (mut e, _) = deck();
+        let b = e.copy_slides(&[2]).unwrap();
+        e.delete_slides(&[2]).unwrap();
+        if saved {
+            e.bytes().unwrap();
+        }
+        e.new_slide(Some(2), 1).unwrap();
+        e.set_notes(3, "new").unwrap();
+        assert_ne!(leads(&mut e, 1).as_deref(), Some("new"), "{saved}");
+        e.paste_slides(&b, 0, true).unwrap();
+        assert_eq!(notes(&mut e), ["n2", "n0", "n1", "n3", "new"]);
+        assert_eq!(leads(&mut e, 2).as_deref(), Some("n2"), "{saved}");
+    }
+}
+#[test]
+fn a_slide_that_leads_to_one_that_is_gone_can_be_pasted() {
+    let (mut e, _) = deck();
+    let b = e.copy_slides(&[1]).unwrap();
+    e.delete_slides(&[1, 2]).unwrap();
+    e.paste_slides(&b, 1, true).unwrap();
+    assert_eq!(notes(&mut e), ["n0", "n1", "n3"]);
+    assert_eq!(leads(&mut e, 1), None);
+}
