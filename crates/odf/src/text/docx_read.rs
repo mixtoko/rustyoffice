@@ -15,7 +15,11 @@ mod vml;
 mod table_styles;
 
 fn tw(s: &str) -> Option<f32> {
-    s.trim().parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| (v / 20.).clamp(-1e5, 1e5))
+    ooxml::lengths::points(s, 20.).map(|v| v.clamp(-1e5, 1e5))
+}
+/// Of the size of letters, in half points.
+fn half(s: &str) -> Option<f32> {
+    ooxml::lengths::points(s, 2.)
 }
 fn emu(s: &str) -> Option<f32> {
     s.trim().parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| (v / 12700.).clamp(-1e5, 1e5) as f32)
@@ -580,7 +584,7 @@ impl L<'_, '_> {
                 "w:i" => c.italic = Some(active(x)),
                 "w:bCs" => c.bold_complex = Some(active(x)),
                 "w:iCs" => c.italic_complex = Some(active(x)),
-                "w:szCs" => c.size_complex = x.attr("w:val").and_then(|v| v.parse::<f32>().ok()).map(|v| (v / 2.).clamp(1., 1638.)),
+                "w:szCs" => c.size_complex = x.attr("w:val").and_then(half).map(|v| v.clamp(1., 1638.)),
                 "w:caps" => c.caps = Some(active(x)),
                 "w:smallCaps" => c.small_caps = Some(active(x)),
                 "w:strike" => c.strike = Some(active(x) as u8),
@@ -602,7 +606,7 @@ impl L<'_, '_> {
                     c.color = x.attr("w:val").map(|v| if v == "auto" { "auto".into() } else { v.to_ascii_uppercase() }).filter(|v| v == "auto" || v.len() == 6);
                     c.color_theme = c.color.as_ref().filter(|v| *v != "auto").and_then(|_| ooxml::theme::picked::from_wml(x.attr("w:themeColor")?, x.attr("w:themeTint"), x.attr("w:themeShade"))).map(|m| (m >> 24) as u8);
                 }
-                "w:sz" => c.size = x.attr("w:val").and_then(|v| v.parse::<f32>().ok()).map(|v| (v / 2.).clamp(1., 1638.)),
+                "w:sz" => c.size = x.attr("w:val").and_then(half).map(|v| v.clamp(1., 1638.)),
                 "w:highlight" => {
                     c.highlight = match x.attr("w:val") {
                         Some("none") => Some("transparent".into()),
@@ -610,8 +614,9 @@ impl L<'_, '_> {
                         None => None,
                     }
                 }
-                "w:shd" if c.highlight.is_none() => c.highlight = table_styles::shade(x),
-                "w:position" => c.raise = x.attr("w:val").and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).map(|v| v / 2.),
+                // Without colour, that of its style is not seen either.
+                "w:shd" if c.highlight.as_deref().is_none_or(|h| h == "transparent") => c.highlight = Some(table_styles::shade(x).unwrap_or_else(|| "transparent".into())),
+                "w:position" => c.raise = x.attr("w:val").and_then(half),
                 "w:u" => {
                     c.underline_color = x.attr("w:color").filter(|f| f.len() == 6 || *f == "auto").map(|f| if f == "auto" { f.to_string() } else { f.to_ascii_uppercase() });
                     c.underline = Some(super::looks::word_underline(x.attr("w:val").unwrap_or("single")))
@@ -628,7 +633,7 @@ impl L<'_, '_> {
                     })
                 }
                 "w:spacing" => c.char_spacing = x.attr("w:val").and_then(tw),
-                "w:kern" => c.kern = x.attr("w:val").and_then(|v| v.parse::<u32>().ok()).map(|v| v > 0),
+                "w:kern" => c.kern = x.attr("w:val").and_then(half).map(|v| v > 0.),
                 "w:w" => c.scale = x.attr("w:val").and_then(|v| v.trim_end_matches('%').parse::<f32>().ok()).filter(|v| *v > 0.).map(|v| (v.round() as u16).clamp(1, 600)),
                 "w:noProof" if !matches!(x.attr("w:val"), Some("0" | "false" | "off")) => c.lang = Some(NOT_CHECKED.into()),
                 "w:lang" => {
@@ -665,7 +670,8 @@ impl L<'_, '_> {
             if v.format == NumFormat::Bullet {
                 // The circle of Word is an o of Courier New: RTF keeps it as it is.
                 if self.paint.is_none() || v.text != "o" {
-                    v.text = bullet(&v.text);
+                    let font = lv.path(&["w:rPr", "w:rFonts"]).and_then(|f| f.attr("w:ascii").or(f.attr("w:hAnsi")));
+                    v.text = bullet(&v.text, font.unwrap_or(""));
                 }
             }
             v.continues = match val(lv, "w:suff") {
@@ -1477,7 +1483,7 @@ impl L<'_, '_> {
                                 let c = if (0x20..0x100).contains(&(c as u32)) { char::from_u32(0xF000 + c as u32).unwrap_or(c) } else { c };
                                 set_text(o, c.to_string(), style.clone(), PropC { font: Some(f.into()), ..pc.clone() });
                             }
-                            None => set_text(o, bullet(&c.to_string()), style.clone(), pc.clone()),
+                            None => set_text(o, bullet(&c.to_string(), ""), style.clone(), pc.clone()),
                         }
                     }
                 }
@@ -2550,8 +2556,11 @@ fn framed(i: Option<Ins>, kept: super::kept::FrameKept) -> Option<Ins> {
 }
 
 /// Bullets from symbol fonts (Unicode private use area) to normal characters.
-fn bullet(s: &str) -> String {
+fn bullet(s: &str, font: &str) -> String {
     let c = s.chars().next().unwrap_or('•');
+    if let Some(c) = ooxml::symbol_fonts::known(font, c) {
+        return c.to_string();
+    }
     let r = match c as u32 {
         0xF0B7 | 0xF0A8 | 0xF09F => '•',
         0xF0A7 | 0xF06E => '▪',
@@ -2596,7 +2605,7 @@ pub fn para_props_of(p: &E) -> PropP {
                 if x.attr("w:afterAutospacing").is_some_and(|v| v == "1" || v == "true") {
                     r.after = Some(14.);
                 }
-                if let Some(l) = x.attr("w:line").and_then(|v| v.parse::<f32>().ok()) {
+                if let Some(l) = x.attr("w:line").and_then(tw).map(|v| v * 20.) {
                     r.line_spacing = Some(match x.attr("w:lineRule") {
                         Some("exact") => LineRule::Exact(l / 20.),
                         Some("atLeast") => LineRule::AtLeast(l / 20.),
@@ -2617,7 +2626,7 @@ pub fn para_props_of(p: &E) -> PropP {
                                 "center" => TabKind::Center,
                                 "right" | "end" => TabKind::Right,
                                 "decimal" => TabKind::Decimal,
-                                "left" | "start" => TabKind::Left,
+                                "left" | "start" | "num" => TabKind::Left,
                                 "clear" => TabKind::Clear,
                                 _ => return None,
                             };
@@ -2643,8 +2652,9 @@ pub fn para_props_of(p: &E) -> PropP {
             "w:pageBreakBefore" => r.page_break_before = Some(active(x)),
             "w:bidi" => r.rtl = Some(active(x)),
             "w:shd" => {
-                r.background = table_styles::shade(x);
-                r.gradient = x.attr("ro:gradient").filter(|_| r.background.is_some()).and_then(ooxml::shade::Gradient::from_word).map(Arc::new);
+                let color = table_styles::shade(x);
+                r.gradient = x.attr("ro:gradient").filter(|_| color.is_some()).and_then(ooxml::shade::Gradient::from_word).map(Arc::new);
+                r.background = Some(color.unwrap_or_else(|| "transparent".into()));
             }
             "w:pBdr" => {
                 let b = table_borders(x);

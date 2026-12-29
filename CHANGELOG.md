@@ -5,6 +5,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: a paragraph with a border in an ODT stays where it is each time that the document is saved. What the border and its padding take was added to its margins again and again.
+- RustyWriter: colours, highlighting, borders and heights that a paragraph or some words take away from their style (`transparent`, "none", position 0) are gone in ODT, RTF and DOCX, on the screen and in the file. Those of the style came back.
+- RustyWriter: the margins of an ODT given all at once (`fo:margin`) or as a part of those of the parent style are read. They were taken as none.
+- RustyWriter: the lengths of a DOCX that say their unit, as those of the strict format do, are read: `18pt` or `2.5cm`. They were ignored.
+- RustyWriter: highlighting is seen over shading, and taking it away shows the shading below.
+- RustyWriter: a paragraph of an ODT with the style of a heading that is not a heading is not one in the outline either.
+- RustyWriter: in an ODT, a list level without text has no number, one whose first line goes forward does not become a hanging one, and the bullets of Wingdings are their drawing and not a dot. The mark of a level keeps all its look in RTF.
+- RustyWriter: in RTF, a line height of exactly 50 points, the borders of the page measured from the edge of the paper, the line between paragraphs, the shadow of a border, how letters of several sizes are aligned, and the list levels that do not start again or only use figures are kept.
+- RustyWriter and RustyImpress: languages with a script or a variant, such as `sr-Latn-RS` or `ca-ES-valencia`, are whole in ODT, ODP and RTF.
+- RustyWriter: an ODT keeps the paragraphs that do not join their border with the next one.
+
+### Fixed
 - RustyWriter: the separators of the notes of a DOCX that are texts or lines of its own are kept in an ODT and come back. They became the usual line without a word.
 - RustyWriter: an index entry in bold or italics, with a range or a text instead of the page, keeps it in an ODT.
 - RustyWriter: saving a DOCX as ODT says when building blocks (AutoText), reactions to comments, moved text, XML and smart tags, ink, the macros and status texts of old form fields, or the frames and strikes of equations are not kept or are only seen here.

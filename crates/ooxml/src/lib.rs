@@ -55,6 +55,7 @@ pub use pack::{Packed, Packer};
 pub use ::xml;
 pub use xml::Error;
 pub mod text_changes;
+pub mod lengths;
 pub mod letter_fx;
 pub mod letter_sizes;
 pub mod text_edit;

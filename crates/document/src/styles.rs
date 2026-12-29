@@ -17,17 +17,11 @@ pub struct Styles {
 }
 
 pub fn twips(n: &Node, k: &str) -> Option<f32> {
-    let s = n.attr(k)?.trim();
-    let v = if let Some(p) = s.strip_suffix("pt") {
-        p.parse::<f32>().ok()?
-    } else if let Some(p) = s.strip_suffix("cm") {
-        p.parse::<f32>().ok()? * 28.3465
-    } else if let Some(p) = s.strip_suffix("in") {
-        p.parse::<f32>().ok()? * 72.
-    } else {
-        s.parse::<f32>().ok()? / 20.
-    };
-    v.is_finite().then_some(v.clamp(-3000., 3000.))
+    ooxml::lengths::points(n.attr(k)?, 20.).map(|v| v.clamp(-3000., 3000.))
+}
+/// The size of letters, which counts in half points.
+fn half_points(n: &Node) -> Option<f32> {
+    ooxml::lengths::points(n.attr("val")?, 2.)
 }
 
 pub fn shadow(n: &Node, t: &Theme) -> Option<Color> {
@@ -244,16 +238,16 @@ impl Styles {
                     }
                 }
                 "szCs" => {
-                    if let Some(t) = x.num::<f32>("val").filter(|t| t.is_finite() && *t > 0.) {
-                        c.cs_size = Some((t / 2.).clamp(1., 1638.));
+                    if let Some(t) = half_points(x).filter(|t| *t > 0.) {
+                        c.cs_size = Some(t.clamp(1., 1638.));
                     }
                 }
                 "bCs" => c.cs_bold = Some(x.active()),
                 "iCs" => c.cs_italic = Some(x.active()),
                 "rtl" => c.rtl = x.active(),
                 "sz" => {
-                    if let Some(t) = x.num::<f32>("val").filter(|t| t.is_finite() && *t > 0.) {
-                        c.size = (t / 2.).clamp(1., 1638.);
+                    if let Some(t) = half_points(x).filter(|t| *t > 0.) {
+                        c.size = t.clamp(1., 1638.);
                     }
                 }
                 "b" => c.bold = x.active(),
@@ -303,13 +297,24 @@ impl Styles {
                         "darkGray" => 0x808080,
                         "lightGray" => 0xC0C0C0,
                         "black" => 0,
+                        "white" => 0xFFFFFF,
+                        // What is behind it stays.
                         _ => {
-                            c.background = None;
+                            if std::mem::take(&mut c.marked) {
+                                c.background = c.behind;
+                            }
                             continue;
                         }
-                    })
+                    });
+                    c.marked = true;
                 }
-                "shd" => c.background = shadow(x, &self.theme).or(c.background),
+                // The highlighting is seen over it.
+                "shd" => {
+                    c.behind = shadow(x, &self.theme);
+                    if !c.marked {
+                        c.background = c.behind;
+                    }
+                }
                 "vertAlign" => {
                     c.position = match v {
                         Some("superscript") => 1,
@@ -317,8 +322,8 @@ impl Styles {
                         _ => 0,
                     }
                 }
-                "position" => c.raise = x.num::<f32>("val").filter(|t| t.is_finite()).unwrap_or(0.).clamp(-200., 200.) / 2.,
-                "kern" => c.kern = x.num::<f32>("val").filter(|t| t.is_finite()).unwrap_or(0.).clamp(0., 3276.) / 2.,
+                "position" => c.raise = half_points(x).unwrap_or(0.).clamp(-100., 100.),
+                "kern" => c.kern = half_points(x).unwrap_or(0.).clamp(0., 1638.),
                 "spacing" => c.char_spacing = twips(x, "val").unwrap_or(0.).clamp(-20., 100.),
                 n => crate::letters::apply(c, n, x),
             }
@@ -361,7 +366,7 @@ impl Styles {
                     } else if let Some(i) = twips(x, "after") {
                         p.after = i.max(0.);
                     }
-                    if let Some(l) = x.num::<f32>("line").filter(|l| l.is_finite() && *l > 0.) {
+                    if let Some(l) = x.attr("line").and_then(|l| ooxml::lengths::points(l, 20.)).map(|l| l * 20.).filter(|l| *l > 0.) {
                         p.line_spacing = match x.attr("lineRule") {
                             Some("exact") => LineRule::Exact((l / 20.).max(1.)),
                             Some("atLeast") => LineRule::AtLeast(l / 20.),

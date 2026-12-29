@@ -628,7 +628,7 @@ impl DocxWriter<'_> {
                 if let Some(t) = n.tab.filter(|_| n.continues == Continue::Tab) {
                     let _ = write!(o, "<w:tabs><w:tab w:val=\"num\" w:pos=\"{}\"/></w:tabs>", tw(t));
                 }
-                let _ = write!(o, "<w:ind w:left=\"{}\" w:hanging=\"{}\"/></w:pPr>", tw(n.left), tw(n.indent));
+                let _ = write!(o, "<w:ind w:left=\"{}\" w:{}=\"{}\"/></w:pPr>", tw(n.left), if n.indent < 0. { "firstLine" } else { "hanging" }, tw(n.indent.abs()));
                 let mut pc = n.pc.clone();
                 if pc.font.as_deref().is_some_and(|f| f.eq_ignore_ascii_case("OpenSymbol")) {
                     pc.font = None;
@@ -769,6 +769,7 @@ impl DocxWriter<'_> {
             o.push_str("</w:pBdr>");
         }
         if let Some(f) = &p.background {
+            let f = if f == "transparent" { "auto" } else { f };
             let more = p.gradient.as_ref().map(|g| format!(" xmlns:ro=\"{}\" ro:gradient=\"{}\"", ooxml::chart::ODF_URI, g.word())).unwrap_or_default();
             let _ = write!(o, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{f}\"{more}/>");
         }
@@ -1831,20 +1832,11 @@ impl DocxWriter<'_> {
         let m = p.margin;
         let _ = write!(o, "<w:pgMar w:top=\"{}\" w:right=\"{}\" w:bottom=\"{}\" w:left=\"{}\" w:header=\"{}\" w:footer=\"{}\" w:gutter=\"{}\"/>", tw(m[0]), tw(m[1]), tw(m[2]), tw(m[3]), tw(p.header_dist), tw(p.footer_dist), tw(p.gutter));
         if p.borders.iter().any(Option::is_some) {
-            // ODF measures the gap from the text, as `offsetFrom="text"` does; but Word does not
-            // go beyond 31 points, and then it is said from the edge of the paper.
-            let far = p.borders.iter().flatten().any(|b| b.space > 31.);
+            let (far, all) = p.word_borders();
             let _ = write!(o, "<w:pgBorders w:offsetFrom=\"{}\">", if far { "page" } else { "text" });
             for (k, n) in [(0, "top"), (2, "left"), (1, "bottom"), (3, "right")] {
-                if let Some(b) = &p.borders[k] {
-                    // Around the header and the footer too, where there are.
-                    let margin = match k {
-                        0 if p.header.normal.is_some() => m[0].min(p.header_dist),
-                        1 if p.footer.normal.is_some() => m[2].min(p.footer_dist),
-                        _ => m[[0, 2, 3, 1][k]],
-                    };
-                    let b = Border { space: if far { margin - b.space - b.whole() } else { b.space }, ..b.clone() };
-                    o.push_str(&border(n, Some(&b)));
+                if let Some(b) = &all[k] {
+                    o.push_str(&border(n, Some(b)));
                 }
             }
             o.push_str("</w:pgBorders>");
@@ -2010,7 +2002,7 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
             Some((_, n)) => {
                 let _ = write!(o, "<w:highlight w:val=\"{n}\"/>");
             }
-            None if r == "transparent" => {}
+            None if r == "transparent" => o.push_str("<w:highlight w:val=\"none\"/>"),
             None => {}
         }
     }
@@ -2028,7 +2020,7 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
     if let Some(b) = &c.border {
         o.push_str(&border("bdr", b.as_ref()));
     }
-    if let Some(r) = c.highlight.as_deref().filter(|r| *r != "transparent" && !HIGHLIGHTS.iter().any(|x| x.0 == *r)) {
+    if let Some(r) = c.highlight.as_deref().filter(|r| !HIGHLIGHTS.iter().any(|x| x.0 == *r)).map(|r| if r == "transparent" { "auto" } else { r }) {
         let _ = write!(o, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{r}\"/>");
     }
     if let Some(v) = c.vertical {

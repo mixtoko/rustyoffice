@@ -1016,7 +1016,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             color: col,
             base: a("style:text-position").map(rise),
             link: None,
-            lang: Lang::from_odf(a("fo:language"), a("fo:country"), a("style:rfc-language-tag")),
+            lang: Lang::from_odf(a("fo:language"), a("fo:country"), a("style:rfc-language-tag").map(String::from).or_else(|| Some(super::language::whole_tag(a("fo:language")?, Some(a("fo:script")?), a("fo:country"), None))).as_deref()),
             outline: a("style:text-outline").map(|v| v == "true").filter(|v| *v),
             shadow: a("fo:text-shadow").map(|v| v != "none").filter(|v| *v),
             asian: None,
