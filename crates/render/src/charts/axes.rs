@@ -486,7 +486,9 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     } else {
         if g.x.grid {
             let every = (n / MAX_MARKS).max(1);
-            (0..=n).step_by(every).for_each(|i| rule(d, i as f32 / n as f32, false, g.x.grid_color.unwrap_or(GRID_COLOR)));
+            // Between the names, or on them if they are on the marks.
+            let steps = if edge { (n - 1).max(1) } else { n };
+            (0..=steps).step_by(every).for_each(|i| rule(d, i as f32 / steps as f32, false, g.x.grid_color.unwrap_or(GRID_COLOR)));
             d.tag(below, Part::Grid(0));
         }
         let from = d.o.len();

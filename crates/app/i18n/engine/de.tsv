@@ -1085,6 +1085,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	Spalten gehen nicht innerhalb einer Tabelle: wähle auch Text außerhalb aus
 la tabla es demasiado grande	die Tabelle ist zu groß
 las formas dibujadas en las páginas de notas se pierden	die auf den Notizenseiten gezeichneten Formen gehen verloren
+las formas dibujadas en los patrones de notas y de documentos se pierden	die auf dem Notizen- und dem Handzettelmaster gezeichneten Formen gehen verloren
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Die eigenen Tabellenformate der Arbeitsmappe werden in ODS nicht gespeichert: Die Tabelle kommt ohne Format zurück.
 el cuadro donde sigue el texto tiene que estar vacío	das Textfeld, in dem der Text weitergeht, muss leer sein
 el documento ya tiene demasiados cuadros enlazados	das Dokument hat bereits zu viele verknüpfte Textfelder

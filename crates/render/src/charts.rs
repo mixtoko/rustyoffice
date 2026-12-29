@@ -1073,6 +1073,18 @@ mod tests {
         assert!(on > between * 1.6, "{on} {between}");
         assert_eq!(between, first(None));
     }
+    /// The lines across the names go through the points when these begin on the axis, and between them if not.
+    #[test]
+    fn the_grid_goes_with_the_points() {
+        let mut f = Fonts::default();
+        let mut lines = |on_marks| {
+            let s = Series { values: vec![Some(1.); 4], categories: (0..4).map(|i| format!("n{i}")).collect(), line: true, color: Some(1), ..Default::default() };
+            let mut g = Chart { groups: vec![Group { kind: Kind::Lines, series: vec![s], ..Default::default() }], no_title: true, on_marks: Some(on_marks), ..Default::default() };
+            (g.x.grid, g.x.grid_color) = (true, Some(0x123456));
+            draw_new(&g, 0., 0., 300., 200., &mut f).iter().filter(|c| matches!(c, Command::Line { color: 0x123456, .. })).count()
+        };
+        assert_eq!((lines(true), lines(false)), (4, 5));
+    }
     /// Stacked, what is below zero takes from the pile of a line, and goes down from the axis in bars.
     #[test]
     fn lines_pile_up_with_what_is_below_zero() {

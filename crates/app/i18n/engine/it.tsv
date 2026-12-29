@@ -1085,6 +1085,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	le colonne non vanno dentro una tabella: seleziona anche del testo fuori
 la tabla es demasiado grande	la tabella è troppo grande
 las formas dibujadas en las páginas de notas se pierden	le forme disegnate nelle pagine delle note vanno perse
+las formas dibujadas en los patrones de notas y de documentos se pierden	le forme disegnate negli schemi di note e stampati vanno perse
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Gli stili di tabella propri della cartella non vengono salvati in ODS: la tabella torna senza stile.
 el cuadro donde sigue el texto tiene que estar vacío	la casella dove continua il testo deve essere vuota
 el documento ya tiene demasiados cuadros enlazados	il documento ha già troppe caselle collegate
