@@ -14,6 +14,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress: it says that what is drawn on the notes and handout masters of an ODP is lost.
 - Charts in ODF: the second and later series of a bubble chart of LibreOffice keep their places and sizes, and a wall without a line has no line.
 - Charts: the lines across the names go through the points when these begin on the axis. They were between them.
+- Charts: see-through lines of the grid let what is behind be seen. Over something dark they were almost white.
 - Shadows: a dark shadow with a narrow soft edge is soft. It looked hard and wider.
 - RustyCalc: the cells of a name typed without their sheet, as in `=LAMBDA(x;x*$B$1)`, are of the sheet that is seen, as in Excel. They did not move when a row was inserted above, and the formulas with that name read another cell.
 - RustyCalc: sorting a list, or removing its duplicates, keeps what its formulas read in other sheets. `=Sheet2!B5` moved with its row and showed the data of another one, or `#REF!`.
