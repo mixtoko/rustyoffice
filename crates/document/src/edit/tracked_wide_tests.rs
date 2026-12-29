@@ -1117,6 +1117,39 @@ fn moved_paragraphs_leave_theirs_struck_out() {
     e.undo(false);
     assert_eq!(marked_paragraphs(&e), ["a", "b", "c"]);
 }
+#[test]
+fn a_chapter_that_is_moved_can_be_rejected() {
+    let h = |t: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr>{}</w:p>", r(t));
+    let table = format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc><w:tcPr/>{}</w:tc></w:tr></w:tbl>", p(&r("cell")));
+    let xml = [p(&r("front")), h("One"), p(&r("a")), h("Two"), table, p(&r("b")), h("Three"), p(&r("c"))].concat();
+    let texts = |e: &Editor| e.ids.iter().map(|p| e.logical(*p)).collect::<Vec<_>>();
+    let title = |e: &Editor, t: &str| *e.ids.iter().find(|p| e.logical(**p) == t && !e.is_gone(e.root(**p).find(**p).unwrap())).unwrap();
+    let moves: &[&[(&str, i32)]] = &[&[("Two", -1)], &[("Two", 1)], &[("Three", -1)], &[("One", 1)], &[("Three", -1), ("Three", -1)], &[("Two", -1), ("Three", -1)], &[("One", 1), ("Two", 1)], &[("One", 1), ("One", 1), ("Three", -1)], &[("Two", 1), ("Two", -1)]];
+    for m in moves {
+        let go = |tracks: bool| {
+            let mut e = open(&bytes_of(&xml));
+            e.doc.track_changes = tracks;
+            for (t, d) in *m {
+                let (s, id) = (e.start(), title(&e, t));
+                let s = e.move_chapter((s, s), id, *d).unwrap();
+                assert_eq!((e.logical(s.0.p), s.0.i), (t.to_string(), 0), "{m:?}");
+                assert_eq!(s.0.p, title(&e, t), "{m:?}");
+            }
+            e
+        };
+        let plain = texts(&go(false));
+        for accept in [true, false] {
+            let mut e = go(true);
+            let s = e.start();
+            e.resolve_all_changes((s, s), accept).unwrap();
+            assert!(!e.doc.has_changes, "{m:?}");
+            assert_eq!(texts(&e), if accept { plain.clone() } else { texts(&open(&bytes_of(&xml))) }, "{m:?} {accept}");
+        }
+        let mut e = go(true);
+        m.iter().for_each(|_| drop(e.undo(false)));
+        assert_eq!(texts(&e), texts(&open(&bytes_of(&xml))), "{m:?}");
+    }
+}
 /// Other programs would leave the field there, with nothing around it to say that it goes.
 #[test]
 fn a_simple_field_struck_out_goes_with_its_instruction() {

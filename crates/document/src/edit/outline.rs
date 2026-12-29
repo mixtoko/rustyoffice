@@ -180,12 +180,16 @@ impl Editor {
     }
 
     /// Moves a heading up (`d < 0`) or down with everything hanging from it, above or below
-    /// the neighbouring chapter of the same level.
+    /// the neighbouring chapter of the same level. With tracking, what was there stays struck out.
+    /// Leaves the cursor on the heading.
     pub fn move_chapter(&mut self, sel: Selection, title: u32, d: i32) -> R<Selection> {
         let body = self.tree.root.child("body").ok_or("el documento no tiene cuerpo")?;
         let level = |id: u32| self.paragraph(id).and_then(|p| p.prop.outline).filter(|_| self.paragraph(id).is_some_and(|p| !p.text().trim().is_empty()));
         // Level of each child of the body; what is not a heading, none.
-        let levels: Vec<Option<u8>> = body.children.iter().map(|h| if let Child::E(x) = h { if x.is("p") { level(x.id) } else { None } } else { None }).collect();
+        let tracks = self.doc.track_changes;
+        let block = |h: &Child| matches!(h, Child::E(x) if resolve::is_block(x));
+        let gone = |h: &Child| tracks && matches!(h, Child::E(x) if resolve::is_block(x) && self.is_gone(x));
+        let levels: Vec<Option<u8>> = body.children.iter().map(|h| if let Child::E(x) = h { if x.is("p") && !gone(h) { level(x.id) } else { None } } else { None }).collect();
         let body_end = body.children.iter().rposition(|h| matches!(h, Child::E(x) if x.is("sectPr"))).unwrap_or(body.children.len());
         let k = body.children.iter().position(|h| matches!(h, Child::E(x) if x.id == title)).ok_or("solo se mueven los títulos del cuerpo")?;
         let n = levels[k].ok_or("eso no es un título")?;
@@ -207,11 +211,42 @@ impl Editor {
             return Err("el capítulo cruza un cambio de sección".into());
         }
         let id = body.id;
+        if tracks {
+            // Without what is struck out at its end, nor the end of one that goes on in what is after it.
+            let (from, to) = (k, (k..end(k)).rev().find(|j| block(&body.children[*j]) && !gone(&body.children[*j])).unwrap_or(k) + 1);
+            let goes_on = |j: usize| matches!(&body.children[j], Child::E(x) if x.is("p") && resolve::mark_change(x).is_some_and(resolve::deletes));
+            let place = if d < 0 {
+                // Before what is struck out over it, that is joined to it.
+                (0..x).rev().take_while(|j| !block(&body.children[*j]) || gone(&body.children[*j])).filter(|j| block(&body.children[*j]) && goes_on(*j)).last().unwrap_or(x)
+            } else {
+                (y..z).rev().find(|j| block(&body.children[*j]) && !gone(&body.children[*j])).map_or(z, |j| j + 1)
+            };
+            if goes_on(to - 1) || d > 0 && goes_on(place - 1) || (0..if d < 0 { place } else { from }).rev().find(|j| block(&body.children[*j]) && !gone(&body.children[*j])).is_some_and(goes_on) {
+                return Err("el capítulo empieza o acaba en un párrafo cuyo final está tachado".into());
+            }
+            let moved: Vec<Elem> = body.children[from..to].iter().filter(|h| block(h) && !gone(h)).filter_map(|h| if let Child::E(x) = h { Some(x.clone()) } else { None }).collect();
+            return self.step(sel, false, |e| {
+                e.pending.all = true;
+                let (new, ids) = e.copies(&tracked_blocks::joined(moved), title)?;
+                let at = TextPos { p: ids.get(&title).copied().unwrap_or(title), i: 0 };
+                // What comes later first, for the places of the other to be the same.
+                if d < 0 {
+                    e.put_struck(id, from, to - from, vec![]);
+                    e.put_struck(id, place, 0, new);
+                } else {
+                    e.put_struck(id, place, 0, new);
+                    e.end_before(id, place, false);
+                    e.put_struck(id, from, to - from, vec![]);
+                }
+                Ok((at, at))
+            });
+        }
+        let at = TextPos { p: title, i: 0 };
         let mut v: Vec<Child> = body.children[y..z].to_vec();
         v.extend(body.children[x..y].iter().cloned());
         self.step(sel, false, |e| {
             e.subst(id, x, z - x, v);
-            Ok(sel)
+            Ok((at, at))
         })
     }
 

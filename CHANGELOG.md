@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: one cell, or one row, pasted over several of a list with a filter goes only into the rows that are seen. It also wrote over the hidden ones, without a word.
+- RustyCalc: with a row typed just below a list, its mean, its count, its maximum and its minimum count it too, as the sum already did. The sum had the new number and the mean beside it did not.
+- RustyCalc: computing with a number written with the point of another language, which is a text here (`7.5` in Spanish), gives `#VALUE!` as in Excel and LibreOffice. The cell showed the formula instead. What a file already had is not changed.
+- RustyWriter: moving a chapter from the navigator with the changes tracked is one more change, that can be seen and rejected. It moved without a trace.
 - RustyCalc: a double click on the fill handle does not write over what comes after empty cells: it went through a total written below, with everything that was there.
 - RustyCalc: typing the total or the mean of a list below it, or a row of notes after an empty one, no longer fills the cells beside it with the formulas of the list.
 - RustyCalc: dragging the fill handle down a list with a filter copies, as Excel does, and only the rows that are seen count. The hidden ones were counted, so the numbers jumped. *Series* goes on with them one by one.
