@@ -1119,7 +1119,6 @@ impl<'a, 'b> Odp<'a, 'b> {
             f.extras.push(("layer".into(), l.chars().take(200).collect()));
         }
         f.id = id_odf(e).map(|i| self.id(i));
-        f.glue = super::glue::read(e);
         self.paragraph_ids(e, &mut f);
         f.placeholder = placeholder;
         f.hidden = is_hidden(e);
@@ -1157,6 +1156,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             f.extras.extend(t.map(|t| (super::extras::TIPS.into(), t)));
         }
         f.bbox = odf_box(e);
+        super::glue::read(e, &mut f);
         if let Some(Fill::Image { tile: Some(t), .. }) = &mut f.fill {
             f.extras.extend(super::pictures::parts(t, &f.bbox, |k| prop(&look, "style:graphic-properties", k)).map(|v| (super::extras::TILE.into(), v)));
         }
@@ -1206,6 +1206,8 @@ impl<'a, 'b> Odp<'a, 'b> {
             cu.paragraphs = pars;
             f.text = Some(Box::new(cu));
         };
+        // The text written over a picture.
+        let mut over = None;
         match &*e.n {
             "draw:frame" => {
                 let inside = e.child("draw:object").or_else(|| e.child("draw:object-ole")).and_then(|x| x.attr("xlink:href"));
@@ -1288,6 +1290,16 @@ impl<'a, 'b> Odp<'a, 'b> {
                     if placeholder.is_none() {
                         f.fill = f.fill.filter(|r| *r != Fill::Nothing);
                         f.line = f.line.filter(|l| l.color.is_some());
+                        if img.all_items("text:p").any(|p| !p.text().trim().is_empty()) {
+                            let mut w = Shape::fresh(Kind::Geom { prst: "rect".into(), aj: vec![] });
+                            (w.fill, w.bbox) = (Some(Fill::Nothing), Rect { fh: false, fv: false, ..f.bbox });
+                            with_text(&mut w, img);
+                            // As in the oldest shapes, it is not wrapped.
+                            if let Some(t) = &mut w.text {
+                                unwrapped(t, prop(&custom, "style:graphic-properties", "draw:textarea-horizontal-align"));
+                            }
+                            over = Some(w);
+                        }
                     }
                 } else if let Some(o) = object {
                     let k = o.key((f.bbox.w as f32 / 12_700., f.bbox.h as f32 / 12_700.));
@@ -1533,6 +1545,9 @@ impl<'a, 'b> Odp<'a, 'b> {
             if f.text.is_some() && !e.is("draw:custom-shape") {
                 f.extras.extend(super::curved::from_odf(&look).map(|v| (super::extras::CURVED.into(), v)));
             }
+        }
+        if let Some(w) = over {
+            return Some(written_over(f, w));
         }
         Some(f)
     }
@@ -1957,6 +1972,20 @@ pub(crate) fn rise(s: &str) -> i32 {
         "sub" => -33,
         x => pct(x).unwrap_or(0.) as i32,
     }
+}
+/// A picture with a text of its own, which OOXML does not have: both in a group, that has what is said of
+/// the whole.
+fn written_over(mut f: Shape, text: Shape) -> Shape {
+    let (id, name) = (f.id.take(), std::mem::take(&mut f.name));
+    let (glue, click, hidden) = (std::mem::take(&mut f.glue), f.click.take(), std::mem::take(&mut f.hidden));
+    let extras: Vec<_> = f.extras.extract_if(.., |e| e.0 == "layer" || e.0 == super::extras::WAYS).collect();
+    let children = vec![f, text];
+    let mut g = Shape::fresh(Kind::Group(vec![]));
+    g.bbox = box_of(&children);
+    (g.id, g.name, g.glue, g.click, g.hidden) = (id, name, glue, click, hidden);
+    g.extras.extend(extras);
+    g.kind = Kind::Group(children);
+    g
 }
 /// The alternative text and the title of a shape or group.
 fn labels(e: &El, f: &mut Shape) {

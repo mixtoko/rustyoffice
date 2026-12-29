@@ -238,6 +238,8 @@ fn hollow_letters_are_drawn_hollow() {
     };
     assert_eq!(of("<a:noFill/>"), (0xFF0000, true));
     assert_eq!(of("<a:solidFill><a:srgbClr val='00FF00'/></a:solidFill>"), (0x00FF00, false));
+    // LibreOffice fills them with white: nothing would be seen on a white page.
+    assert_eq!(of("<a:solidFill><a:srgbClr val='FFFFFF'/></a:solidFill>"), (0xFF0000, true));
 }
 
 /// Letters can be told from their glow, or from the shadow of their shape: a page on its way to being
@@ -437,4 +439,22 @@ fn even_lines_do_not_depend_on_the_font() {
         assert!((even[0] - 20.).abs() < 0.01 && (even[1] - 44.).abs() < 0.01, "{even:?}");
         assert!(even[2..] == usual[2..] && usual[..2] == usual[2..], "{even:?} {usual:?}");
     }
+}
+
+/// LibreOffice writes its lines with no width at all: they are seen, and with heads that can be seen too.
+#[test]
+fn a_line_with_no_width_is_seen() {
+    let of = |w: &str| {
+        let v = painted(&look(&xf(""), &format!("<a:ln {w}><a:solidFill><a:srgbClr val='3465A4'/></a:solidFill><a:tailEnd type='triangle'/></a:ln>")).replace("prst='rect'", "prst='line'"));
+        let thick = v.iter().find_map(|c| if let Command::Figure(f) = c { f.stroke.as_ref().map(|t| t.thickness) } else { None });
+        let head = v.iter().find_map(|c| match c {
+            Command::Figure(f) if f.stroke.is_none() => Some(f.contours.iter().flat_map(|c| &c.0).fold([f32::MAX, f32::MIN], |b, p| [b[0].min(p.0), b[1].max(p.0)])),
+            _ => None,
+        });
+        (thick.unwrap(), head.map(|b| b[1] - b[0]).unwrap())
+    };
+    let (none, thin, thick) = (of("w='0'"), of("w='12700'"), of("w='50800'"));
+    assert_eq!((none.0, thin.0, thick.0), (0.5, 1., 4.));
+    // The same head up to two points, and in proportion from there.
+    assert!(none.1 > 4. && (none.1 - thin.1).abs() < 0.1 && thick.1 > 1.8 * none.1, "{none:?} {thin:?} {thick:?}");
 }

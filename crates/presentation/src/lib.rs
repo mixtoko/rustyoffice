@@ -909,7 +909,7 @@ impl Slide<'_, '_> {
         };
         let (color, alpha) = layers.iter().find_map(|n| paints(n, None)).or_else(|| base.and_then(|(n, c)| paints(n, c)))??;
         let all_items = || layers.iter().copied().chain(base.map(|b| b.0));
-        let thickness = all_items().find_map(|n| n.attr("w").map(|_| emu(n, "w"))).unwrap_or(0.75).clamp(0.1, 500.);
+        let thickness = all_items().find_map(|n| n.attr("w").map(|_| emu(n, "w"))).map_or(0.75, |w| ooxml::shapes::seen_width(w, 0.1, 500.));
         let dash = all_items().find_map(|n| ooxml::dash::own(n).map(|(a, b)| Dash::Own(a, b)).or_else(|| ooxml::dash::of(n).map(Dash::preset))).unwrap_or(Dash::Solid);
         let cap = match all_items().find_map(|n| n.attr("cap")) {
             Some("rnd") => LineCap::Round,

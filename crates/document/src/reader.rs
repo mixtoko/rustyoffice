@@ -949,7 +949,7 @@ impl DocReader<'_> {
         // Cut to a shape, or with a shadow and the like: it is what fills that shape.
         if let (Some(sp), Drawing::Image { .. }, false) = (n.child("spPr").filter(|s| crate::art::dressed(s)), &d, washout) {
             let ln = sp.child("ln");
-            let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
+            let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| ooxml::shapes::seen_width(w / EMU, 0.25, 50.));
             let line = crate::art::line(ln, &self.e.theme, thickness, None, false);
             return Drawing::Art(Box::new(crate::art::art(sp, &self.e.theme, None, line, Some(Box::new(d)), Default::default())));
         }
@@ -959,7 +959,7 @@ impl DocReader<'_> {
         let fill = ln.and_then(|l| l.child("solidFill").or_else(|| l.path(&["gradFill", "gsLst", "gs"])));
         let color = fill.and_then(|f| self.e.theme.color_dml(f));
         if let (Some(c), false) = (color, matches!(d, Drawing::Stub(_))) {
-            let g = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
+            let g = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| ooxml::shapes::seen_width(w / EMU, 0.25, 50.));
             let dash = ln.and_then(ooxml::dash::of).filter(|d| *d != "solid").map(|d| d.chars().take(20).collect::<String>().into());
             return Drawing::Figure { geometry: "rect".into(), dash, background: None, border: Some((g, c)), inside: Some(Box::new(d)) };
         }
@@ -991,7 +991,7 @@ impl DocReader<'_> {
             .or_else(|| if sin(sp) { None } else { style("fillRef") });
         let color = ln.and_then(|l| l.child("solidFill")).and_then(|f| t.color_dml(f)).or_else(|| if sin(ln) { None } else { style("lnRef") });
         let own = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map(|w| w / EMU);
-        let thickness = own.or_else(|| t.line_width(n.path(&["style", "lnRef"]))).map_or(0.75, |w| w.clamp(0.25, 50.));
+        let thickness = own.or_else(|| t.line_width(n.path(&["style", "lnRef"]))).map_or(0.75, |w| ooxml::shapes::seen_width(w, 0.25, 50.));
         let geo = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst")).unwrap_or("rect");
         let body = n.child("bodyPr");
         let (rotation, flip) = crate::art::placed(sp);
@@ -2463,6 +2463,8 @@ mod tests {
             assert_eq!(of(g, "<a:ln><a:prstDash val='dash'/></a:ln>", 3, widths), Some((3., 0x112233)), "{g}");
             // Its own goes first, and a theme that says nothing changes nothing.
             assert_eq!(of(g, "<a:ln w='12700'/>", 2, widths), Some((1., 0x112233)), "{g}");
+            // One with no width, as LibreOffice writes them, is seen.
+            assert_eq!(of(g, "<a:ln w='0'/>", 2, widths), Some((0.5, 0x112233)), "{g}");
             assert_eq!(of(g, "", 2, ""), Some((0.75, 0x112233)), "{g}");
         }
         assert_eq!(of("rect", "", 0, widths), None);

@@ -1112,3 +1112,15 @@ fn lines_that_do_not_depend_on_the_font_stay_so() {
         }
     }
 }
+
+#[test]
+fn a_text_written_over_a_picture_is_not_lost() {
+    let picture = |text: &str| super::fidelity_tests::with_picture("", &format!(r#"<draw:frame draw:name="F" svg:x="1cm" svg:y="1cm" svg:width="6cm" svg:height="3cm"><draw:image xlink:href="Pictures/a.png">{text}</draw:image></draw:frame>"#));
+    let pptx = crate::slides::to_pptx(&picture("<text:p>Over it</text:p>")).unwrap().bytes;
+    let (slide, content) = (part(&pptx, "ppt/slides/slide1.xml"), part(&crate::slides::from_pptx(&pptx).unwrap().bytes, "content.xml"));
+    assert!(slide.contains("<p:pic>") && slide.contains("<a:t>Over it</a:t>"), "{slide}");
+    assert!(content.contains("<draw:image ") && content.contains("Over it") && content.contains("<draw:g draw:name=\"F\""), "{content}");
+    // Without letters it is only a picture.
+    let slide = part(&crate::slides::to_pptx(&picture("<text:p/>")).unwrap().bytes, "ppt/slides/slide1.xml");
+    assert!(slide.contains("<p:pic>") && !slide.contains("<p:grpSp>"), "{slide}");
+}

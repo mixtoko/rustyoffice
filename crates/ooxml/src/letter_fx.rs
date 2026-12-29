@@ -19,9 +19,21 @@ pub type Overline = Option<(Underline, Option<u32>)>;
 fn named(pre: &str, l: &str) -> String {
     if pre.is_empty() { l.into() } else { format!("{pre}:{l}") }
 }
-/// Letters without a fill and with a line: only their outline is seen.
+/// Letters without a fill and with a line: only their outline is seen. LibreOffice fills them with
+/// white, so that they are not lost where there is no outline.
 fn is_hollow(rpr: &Elem) -> bool {
-    rpr.child("noFill").is_some() && rpr.child("ln").is_some_and(|l| l.child("solidFill").is_some())
+    let white = |f: &Elem| f.child("srgbClr").is_some_and(|c| c.attr("val").is_some_and(|v| is_white(&v)) && c.elems().next().is_none());
+    let Some(line) = rpr.child("ln").and_then(|l| l.child("solidFill")) else { return false };
+    rpr.child("noFill").is_some() || rpr.child("solidFill").is_some_and(white) && !white(line)
+}
+fn is_white(c: &str) -> bool {
+    c.eq_ignore_ascii_case("FFFFFF")
+}
+/// The fill of the outline of letters that are only that (`is_hollow`).
+pub fn hollow_ink(rpr: &Node) -> Option<&Node> {
+    let white = |f: &Node| f.child("srgbClr").is_some_and(|c| c.attr("val").is_some_and(is_white) && c.children.is_empty());
+    let line = rpr.path(&["ln", "solidFill"])?;
+    (rpr.child("noFill").is_some() || rpr.child("solidFill").is_some_and(white) && !white(line)).then_some(line)
 }
 /// The fill that says the colour of the letters.
 fn ink(rpr: &mut Elem) -> Option<&mut Elem> {
@@ -223,6 +235,12 @@ mod tests {
         assert_eq!(after(&x, &[on.clone()]), x);
         assert_eq!(after(&x, &[F::Outline(false, 0)]), format!("<a:rPr>{RED}</a:rPr>"));
         assert!(after("<a:rPr/>", &[on.clone()]).contains("112233"));
+        // As LibreOffice writes them, on a filled white.
+        let white = RED.replace("FF0000", "FFFFFF");
+        let x = format!("<a:rPr><a:ln>{RED}</a:ln>{white}</a:rPr>");
+        assert_eq!(after(&x, &[F::Outline(false, 0)]), format!("<a:rPr>{RED}</a:rPr>"));
+        let ink = |x: &str| hollow_ink(&crate::xml::Node::read(x.replace("<a:rPr>", "<a:rPr xmlns:a=\"a\">").as_bytes()).unwrap()).is_some();
+        assert!(ink(&x) && !ink(&x.replace("FFFFFF", "FFFF00")) && !ink(&format!("<a:rPr><a:ln>{white}</a:ln>{white}</a:rPr>")));
         // Another colour is for the outline, and what is seen through them stays.
         let x = after("<a:rPr/>", &[on, F::Opacity(40, 0), F::Color(Some(0x00FF00))]);
         assert_eq!(x, "<a:rPr><a:ln w=\"9525\"><a:solidFill><a:srgbClr val=\"00FF00\"><a:alpha val=\"40000\"/></a:srgbClr></a:solidFill></a:ln><a:noFill/></a:rPr>");

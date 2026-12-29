@@ -347,14 +347,14 @@ impl Slide<'_, '_> {
         let link = r.and_then(|r| r.child("hlinkClick")).and_then(|h| crate::link::target(h, &self.rels));
         let fill = |d: &&Node| {
             // Of hollow letters, that of their outline.
-            let s = d.child("solidFill").or_else(|| d.path(&["gradFill", "gsLst", "gs"])).or_else(|| d.child("noFill").and(d.path(&["ln", "solidFill"])))?;
+            let s = ooxml::letter_fx::hollow_ink(d).or_else(|| d.child("solidFill")).or_else(|| d.path(&["gradFill", "gsLst", "gs"]))?;
             self.theme.color_alpha(s, None)
         };
         let cut = if h.color.is_some() { lvl[..own_items].iter().filter(|n| n.child("defRPr").is_some()).count() + r.is_some() as usize } else { usize::MAX };
         let color = defs.iter().take(cut).find_map(fill).or(h.color.map(|c| (c.1, 1.))).or_else(|| defs.iter().skip(cut.min(defs.len())).find_map(fill));
         let color = if link.is_some() && !r.is_some_and(ooxml::link::own_colour) { self.theme.by_name("hlink").map(|c| (c, 1.)).or(color) } else { color };
         let mut kept = defs.iter().find_map(|d| Kept::of(d)).unwrap_or_default();
-        kept.hollow = defs.iter().find(|d| d.children.iter().any(|c| c.name.ends_with("Fill"))).is_some_and(|d| d.child("noFill").and(d.path(&["ln", "solidFill"])).is_some());
+        kept.hollow = defs.iter().find(|d| d.children.iter().any(|c| c.name.ends_with("Fill"))).is_some_and(|d| ooxml::letter_fx::hollow_ink(d).is_some());
         kept.shadow = defs.iter().find_map(|d| d.child("effectLst")).is_some_and(ooxml::letter_fx::has_shadow);
         let color = color.map(|(c, a)| {
             (kept.opacity, kept.pure) = ((a * 100.).round().clamp(0., 100.) as u8, c);
