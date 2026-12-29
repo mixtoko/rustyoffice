@@ -63,11 +63,26 @@ fn reads(l: &Workbook, i: usize, (f, c): (u32, u32), x: &str, (a, b): (u32, u32)
     v.dedup();
     v
 }
+/// Whether a cell has a formula of its own that reads the rows above, as a total does.
+fn sums_up(l: &Workbook, i: usize, (f, c): (u32, u32)) -> bool {
+    let h = &l.sheets[i];
+    let Some(x) = h.formula(f, c) else { return false };
+    if shared_formula(h, f, c).is_some_and(|(y, _)| y == x) {
+        return false;
+    }
+    let mut d = Deps::default();
+    deps(l, i, (f, c), &x, 0, &mut d);
+    d.ranges.iter().filter(|(j, ..)| *j == i).map(|(_, p, q)| bbox(p, q)).any(|r| above(f).any(|g| r.f0 <= g && g <= r.f1) && r.c0 <= c && c <= r.c1)
+}
 /// The formulas that row `f` of a list gets once `typed` is written. One waits for the cells of its
-/// row that it reads, but not for those that the rows above leave empty too.
+/// row that it reads, but not for those that the rows above leave empty too. What comes after an empty
+/// row, or sums up those above, is not one more of the list: the mean of a class had a mark and a place.
 fn formulas(l: &Workbook, i: usize, (f, typed): (u32, u32)) -> Vec<(u32, String, Option<u16>)> {
     let h = &l.sheets[i];
     let (a, b) = columns(h, f, typed);
+    if f == 0 || !(a..=b).any(|c| full(h, f - 1, c)) || sums_up(l, i, (f, typed)) {
+        return vec![];
+    }
     let mut waiting: Vec<_> = (a..=b).filter(|c| !full(h, f, *c) && h.merged_at(f, *c).is_none() && h.arrays.covering(f, *c).is_none()).filter_map(|c| {
         let (x, rows) = shared_formula(h, f, c)?;
         let (look, own) = (shared_style(h, f, c), h.style(f, c));

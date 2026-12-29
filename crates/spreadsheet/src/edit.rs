@@ -1697,23 +1697,21 @@ impl Editor {
         if (until.f1 - until.f0 + 1) as u64 * (until.c1 - until.c0 + 1) as u64 > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());
         }
-        let (a0, a1, b0, b1) = if vertical { (de.f0, de.f1, until.f0, until.f1) } else { (de.c0, de.c1, until.c0, until.c1) };
-        let n = (a1 - a0 + 1) as i64;
+        let way = crate::fill::Way::of(l, i, de, until);
         let mut v = vec![];
         let rules = if l.sheets[i].has_filtered(until.f0, until.f1) { Default::default() } else { self.filled_rules(l, i, &[crate::carried_rules::Spread { from: de, to: until, transpose: false }]) };
         for x in if vertical { de.c0..=de.c1 } else { de.f0..=de.f1 } {
             let pos = |k: u32| if vertical { (k, x) } else { (x, k) };
             let source = |f: u32, c: u32| Self::copied(l, i, Range::single(f, c), f, c);
-            let origin: Vec<(Content, u16)> = (a0..=a1).map(|k| (source(pos(k).0, pos(k).1), l.sheets[i].style(pos(k).0, pos(k).1))).collect();
-            let line = crate::fill::Line::of(l, &origin);
-            for k in (b0..a0).chain(a1 + 1..=b1) {
-                let d = k as i64 - a0 as i64;
-                let o = &origin[d.rem_euclid(n) as usize];
+            let origin: Vec<(Content, u16)> = way.sources.iter().map(|k| (source(pos(*k).0, pos(*k).1), l.sheets[i].style(pos(*k).0, pos(*k).1))).collect();
+            let line = if way.filtered { crate::fill::Line::Again } else { crate::fill::Line::of(l, &origin) };
+            for &(k, d) in &way.targets {
+                let s = way.source(d);
+                let o = &origin[s];
                 let c = line.at(d).map(Content::from_value).unwrap_or_else(|| {
                     let mut c = o.0.clone();
                     if let Some(t) = &c.formula {
-                        let m = d - d.rem_euclid(n);
-                        c.formula = Some(if vertical { functions::shift(t, m, 0) } else { functions::shift(t, 0, m) });
+                        c.formula = Some(way.moved(t, s, k));
                     }
                     c
                 });

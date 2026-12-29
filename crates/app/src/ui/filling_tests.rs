@@ -36,6 +36,14 @@ fn filling_down_goes_past_a_gap() {
     let mut b = sheet("Ana\t3\t=B1*2\nEva\t4\t\nTotal\t\t99");
     b.app.fill_down(Range::read("C1").unwrap());
     assert_eq!(shown(&mut b, "C1:C3"), "6/8/99");
+    // Also when the row of the totals has its own beside: the column was empty up to there.
+    let mut b = sheet("Ana\t3\t=B1*2\nEva\t4\t\nTotal\t7\t=SUM(C1:C2)");
+    b.app.fill_down(Range::read("C1").unwrap());
+    assert_eq!(shown(&mut b, "C1:C3"), "6/8/14");
+    // What goes on right below is written again.
+    let mut b = sheet("Ana\t3\t=B1*2\nEva\t4\t1\nLuz\t5\t1");
+    b.app.fill_down(Range::read("C1").unwrap());
+    assert_eq!(shown(&mut b, "C1:C3"), "6/8/10");
     // With nothing beside, nothing.
     let mut b = sheet("Ana\t\t7\nEva\t\t");
     b.app.fill_down(Range::read("C1").unwrap());

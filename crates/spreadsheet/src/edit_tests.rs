@@ -467,6 +467,37 @@ fn filter_hidden_rows_are_untouched() {
     e.fill_in(&mut l, 0, r("B2"), r("B2:B5")).unwrap();
     assert_eq!(column(&l, "B", 5), ["n", "3", "2", "3", "3"]);
 }
+/// The handle counted the rows that the filter hides: B9, B10, B12.
+#[test]
+fn filling_a_filtered_list_copies() {
+    use crate::fill::{can_go_on, Filled};
+    let make = |v: &[(&str, &str)]| {
+        let (mut l, mut e) = empty();
+        put(&mut e, &mut l, &[("A1", "tipo"), ("B1", "sitio"), ("C1", "n"), ("A2", "x"), ("A3", "no"), ("A4", "x"), ("A5", "no"), ("A6", "x"), ("A7", "x")]);
+        put(&mut e, &mut l, v);
+        e.filter_values(&mut l, 0, Some(r("A1:C7"))).unwrap();
+        e.filter_column(&mut l, 0, 0, Some(vec!["x".into()])).unwrap();
+        (l, e)
+    };
+    let (mut l, mut e) = make(&[("B2", "B9"), ("C2", "=ROW()*2+A1")]);
+    e.fill_in(&mut l, 0, r("B2:C2"), r("B2:C7")).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "B9", "", "B9", "", "B9", "B9"]);
+    assert_eq!((f(&l, 0, "C4"), f(&l, 0, "C7")), ("ROW()*2+A3".into(), "ROW()*2+A6".into()));
+    assert_eq!(can_go_on(&l, 0, r("B2"), r("B2:B7")), Some((false, true)));
+    // Asked for, the series goes along what is seen.
+    e.fill_as(&mut l, 0, r("B2"), r("B2:B7"), Filled::Series, true).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "B9", "", "B10", "", "B11", "B12"]);
+    // What is hidden among the cells it starts from does not count either, up or down.
+    let (mut l, mut e) = make(&[("B2", "1"), ("B3", "50"), ("B4", "2")]);
+    e.fill_in(&mut l, 0, r("B2:B4"), r("B2:B7")).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "1", "50", "2", "", "1", "2"]);
+    let (mut l, mut e) = make(&[("B6", "a"), ("B7", "b")]);
+    e.fill_in(&mut l, 0, r("B6:B7"), r("B2:B7")).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "a", "", "b", "", "a", "b"]);
+    let (mut l, mut e) = make(&[("B2", "5")]);
+    e.fill_copy(&mut l, 0, r("B2"), r("B2:B7")).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "5", "", "6", "", "7", "8"]);
+}
 /// A total goes on reading as many rows above as it did, also when some that are not seen stay.
 #[test]
 fn formulas_of_rows_that_were_not_together() {
