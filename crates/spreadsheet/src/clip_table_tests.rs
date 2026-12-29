@@ -546,3 +546,21 @@ fn a_table_is_copied_with_its_style() {
     assert!(of(1, 0).fill.is_some() && of(2, 0).fill.is_none());
     assert_eq!(Table::text_of(&l, &l.sheets[0], Range::read("A1:B3").unwrap()), t.tsv());
 }
+
+/// Between a workbook that counts its dates from 1900 and one from 1904 they came as bare numbers, four years away.
+#[test]
+fn dates_come_whole_from_a_workbook_that_counts_from_1904() {
+    for (from, to) in [(false, false), (true, false), (false, true), (true, true)] {
+        let ((mut l, mut e), (mut m, mut d)) = (empty(), empty());
+        (l.f1904, m.f1904) = (from, to);
+        put(&mut e, &mut l, &[("A1", "01/03/2026"), ("A2", "46082"), ("A3", "12:30"), ("A4", "0,5"), ("A5", "01/03/2026 12:00")]);
+        let html = Table::copy(&l, &l.sheets[0], Range::read("A1:A5").unwrap()).html();
+        assert!(html.contains("sdval=\"46082\""), "{html}");
+        d.paste_table(&mut m, 0, (0, 0), &read_html(&html).unwrap(), true).unwrap();
+        for c in ["A1", "A2", "A3", "A4", "A5"] {
+            assert_eq!(shown(&m, c), shown(&l, c), "{c} {from} {to}");
+        }
+        let day = cell_value(&m, &m.sheets[0], 0, 0);
+        assert_eq!(day, Value::Num(if to { 44620. } else { 46082. }), "{from} {to}");
+    }
+}
