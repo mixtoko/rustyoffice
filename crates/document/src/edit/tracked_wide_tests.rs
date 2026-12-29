@@ -1146,7 +1146,7 @@ fn a_chapter_that_is_moved_can_be_rejected() {
             assert_eq!(texts(&e), if accept { plain.clone() } else { texts(&open(&bytes_of(&xml))) }, "{m:?} {accept}");
         }
         let mut e = go(true);
-        m.iter().for_each(|_| drop(e.undo(false)));
+        m.iter().for_each(|_| _ = e.undo(false));
         assert_eq!(texts(&e), texts(&open(&bytes_of(&xml))), "{m:?}");
     }
 }
