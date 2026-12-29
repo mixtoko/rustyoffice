@@ -83,8 +83,10 @@ impl SlidesView {
             return;
         }
         let ((slide, start, until), pending) = std::mem::take(&mut self.extra.notes_pending);
-        // Letters just typed where a format was asked for the ones to come.
-        let typed = !pending.is_empty() && slide == i && until < cur && text.len() == before.text.len() + cur - until;
+        // Letters just typed where a format was asked for the ones to come: there, and with the rest as it was.
+        let rest = |s: &str, k: usize| s.get(..until).zip(s.get(k..)).map(|(a, b)| (a.to_string(), b.to_string()));
+        let there = until < cur && rest(&before.text, until).is_some_and(|r| rest(&text, cur) == Some(r));
+        let typed = !pending.is_empty() && slide == i && there && text.get(start..cur).is_some();
         // Letters, those erased and what is changed at once are undone apart.
         let known = before == seen.text.as_str();
         let made = if known { Made::between(&seen, &field) } else { Made::Other };
@@ -270,6 +272,30 @@ impl App {
 mod tests {
     use super::super::super::tests::Bench;
     use super::*;
+
+    /// A format was asked for the letters to come, and what changed at once is another part of the text: it closed
+    /// the program inside a letter of two bytes, or the format went to what was not typed there.
+    #[test]
+    fn a_format_to_come_is_only_for_what_is_typed_there() {
+        // Where it was asked for, the text then, and how many bytes from its start the cursor is at.
+        for (asked, now, cur, bold) in [(2, "abœcd", 4, true), (4, "abcdœ", 6, true), (3, "abœœcd", 7, false), (3, "xyabcd", 5, false), (3, "abcxy", 5, false)] {
+            let mut b = Bench::presentation();
+            let n = b.app.slides().unwrap().position.notes;
+            b.click(n[0] + 40., n[1] + 20.);
+            b.type_text("abcd");
+            let v = b.app.slides().unwrap();
+            v.sync_notes();
+            v.extra.notes_pending = ((0, asked, asked), vec![TextFormat::Bold(true)]);
+            let field = v.notes_field.as_mut().unwrap();
+            (field.text, field.cur, field.anchor) = (now.to_string(), cur, cur);
+            v.sync_notes();
+            let notes = v.rich_notes_of(0);
+            assert_eq!(notes.text, now);
+            let mut from = 0;
+            let said: String = notes.runs.iter().map(|r| { let s = &now[from..r.0]; from = r.0; if r.1.bold { s } else { "" } }).collect();
+            assert_eq!(said, if bold { &now[asked..cur] } else { "" }, "{asked} {now}");
+        }
+    }
 
     fn write(b: &mut Bench, s: &str) {
         for c in s.chars() {
