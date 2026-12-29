@@ -65,6 +65,7 @@ pub mod when;
 pub mod word_ends;
 mod words;
 pub mod diagram;
+pub mod digits;
 pub mod dos;
 pub mod drawing_scale;
 pub mod embedded;

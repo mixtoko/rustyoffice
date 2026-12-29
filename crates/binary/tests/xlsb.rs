@@ -155,3 +155,74 @@ fn formulas_that_are_lost_are_told() {
     assert_eq!(l.visible(&l.sheets[0], 3, 2), "12");
     assert_eq!(warnings, ["1 fórmulas no se pudieron traducir y se quedan como valor"]);
 }
+
+/// With more records after the one of the filter of the first sheet.
+fn with_filters(v: &[(u16, Vec<u8>)]) -> Vec<u8> {
+    let mut q = Package::from_bytes(MIXED.to_vec()).unwrap();
+    let b = q.part("xl/worksheets/sheet1.bin").unwrap().to_vec();
+    let (mut o, mut i) = (vec![], 0);
+    while i < b.len() {
+        let from = i;
+        let mut t = b[i] as u16;
+        i += 1;
+        if t & 0x80 != 0 {
+            t = t & 0x7F | (b[i] as u16) << 7;
+            i += 1;
+        }
+        let (mut n, mut k) = (0usize, 0);
+        loop {
+            n |= ((b[i] & 0x7F) as usize) << (7 * k);
+            (i, k) = (i + 1, k + 1);
+            if b[i - 1] & 0x80 == 0 {
+                break;
+            }
+        }
+        i += n;
+        o.extend(&b[from..i]);
+        if t == 161 {
+            for (t, d) in v {
+                o.extend([*t as u8 | 0x80, (*t >> 7) as u8, d.len() as u8]);
+                o.extend(d);
+            }
+        }
+    }
+    q.set("xl/worksheets/sheet1.bin", o);
+    q.write().unwrap()
+}
+fn wide(s: &str) -> Vec<u8> {
+    let u: Vec<u16> = s.encode_utf16().collect();
+    [(u.len() as u32).to_le_bytes().to_vec(), u.iter().flat_map(|c| c.to_le_bytes()).collect()].concat()
+}
+
+#[test]
+fn what_the_filter_lets_through() {
+    let column = |n: u8| (163, vec![n, 0, 0, 0, 0, 0]);
+    let end = (164, vec![]);
+    let records = [
+        column(0), (165, vec![1, 0, 0, 0, 0, 0, 0, 0]), (167, wide("a & b")), (167, wide("_x0041_")), (166, vec![]), end.clone(),
+        column(1), (172, vec![0; 4]), (174, [vec![4, 6], (-1.5f64).to_le_bytes().to_vec()].concat()), (174, [vec![6, 5], vec![0; 8], wide("x*")].concat()), (173, vec![]), end.clone(),
+        column(2), (170, [vec![2], 25f64.to_le_bytes().to_vec(), vec![0; 8]].concat()), end.clone(),
+    ];
+    let (l, mut q, warnings) = open(&with_filters(&records));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    let f = "<autoFilter ref=\"A2:E7\"><filterColumn colId=\"0\"><filters blank=\"1\"><filter val=\"a &amp; b\"/><filter val=\"_x005F_x0041_\"/></filters></filterColumn>\
+        <filterColumn colId=\"1\"><customFilters and=\"1\"><customFilter operator=\"greaterThanOrEqual\" val=\"-1.5\"/><customFilter operator=\"notEqual\" val=\"x*\"/></customFilters></filterColumn>\
+        <filterColumn colId=\"2\"><top10 top=\"0\" percent=\"1\" val=\"25\"/></filterColumn></autoFilter>";
+    assert!(s.contains(f), "{s}");
+    assert_eq!(l.sheets[0].filter.as_ref().map(|f| f.criteria.len()), Some(3));
+    // With "or"; and blanks that are asked for together with something else cannot be said.
+    let custom = |any: u8| [column(1), (172, vec![any, 0, 0, 0]), (174, [vec![12, 2], vec![0; 8]].concat()), (174, [vec![4, 2], 3f64.to_le_bytes().to_vec()].concat()), (173, vec![]), end.clone()];
+    let (_, mut q, warnings) = open(&with_filters(&custom(1)));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let x = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    assert!(x.contains("<filterColumn colId=\"1\"><filters blank=\"1\"><filter val=\"3\"/></filters></filterColumn></autoFilter>"), "{x}");
+    let (_, mut q, warnings) = open(&with_filters(&custom(0)));
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(!String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap().contains("filterColumn"));
+    // One by colour: it is said, and the others come.
+    let (_, mut q, warnings) = open(&with_filters(&[&[column(3), (168, vec![0; 8]), end.clone(), (166, vec![]), (165, vec![0; 8])][..], &records].concat()));
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    assert!(s.contains(f), "{s}");
+}

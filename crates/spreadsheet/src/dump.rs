@@ -430,11 +430,11 @@ pub(crate) type Columns = (u32, u32, Option<f32>, Option<u16>);
 
 /// Applies widths or styles to spans of columns, splitting those that cross them. All in one go:
 /// a sheet may have thousands of columns, each with its own width.
-pub(crate) fn columns(a: &mut Tree, pre: &str, changes: &[Columns]) {
-    columns_apart(a, pre, changes, &|_| 0);
+pub(crate) fn columns(a: &mut Tree, pre: &str, digit: f64, changes: &[Columns]) {
+    columns_apart(a, pre, digit, changes, &|_| 0);
 }
 /// The same, where those that `kind` tells apart are not made one.
-pub(crate) fn columns_apart(a: &mut Tree, pre: &str, changes: &[Columns], kind: &dyn Fn(u32) -> u8) {
+pub(crate) fn columns_apart(a: &mut Tree, pre: &str, digit: f64, changes: &[Columns], kind: &dyn Fn(u32) -> u8) {
     if changes.is_empty() {
         return;
     }
@@ -459,7 +459,7 @@ pub(crate) fn columns_apart(a: &mut Tree, pre: &str, changes: &[Columns], kind: 
         any
     });
     for c in changes {
-        change_columns(a, pre, &mut v, *c);
+        change_columns(a, pre, digit, &mut v, *c);
     }
     // Those side by side that say the same are one, or each command that goes by columns would
     // leave thousands.
@@ -490,22 +490,26 @@ pub(crate) fn columns_apart(a: &mut Tree, pre: &str, changes: &[Columns], kind: 
         c.children = children;
     }
 }
+/// A width in digits of the usual letter.
+fn characters(px: f64, digit: f64) -> String {
+    ((px / digit * 1e4).round() / 1e4).to_string()
+}
 /// Another width for the columns that have none of their own, also for those that are there only for their style.
-fn usual_width(a: &mut Tree, pre: &str, px: f64) {
+fn usual_width(a: &mut Tree, pre: &str, digit: f64, px: f64) {
     if a.root.child("sheetFormatPr").is_none() {
         let mut e = a.new(&format!("{pre}sheetFormatPr"));
         e.set_attr("defaultRowHeight", "15");
         insert(&mut a.root, e, ORDER);
     }
     let Some(f) = a.root.child_mut("sheetFormatPr") else { return };
-    let was = f.attr("defaultColWidth").and_then(|w| w.parse::<f64>().ok()).map(|w| w * 7.).or_else(|| f.attr("baseColWidth").and_then(|b| b.parse::<f64>().ok()).map(|b| ((b * 7. + 5.) / 8.).ceil() * 8.)).unwrap_or(64.);
-    let new = ((px / 7. * 1e4).round() / 1e4).to_string();
+    let was = f.attr("defaultColWidth").and_then(|w| w.parse::<f64>().ok()).map(|w| w * digit).or_else(|| f.attr("baseColWidth").and_then(|b| b.parse::<f64>().ok()).map(|b| ooxml::digits::usual(b, digit))).unwrap_or(ooxml::digits::usual(8., digit));
+    let new = characters(px, digit);
     f.set_attr("defaultColWidth", &new);
     for c in a.root.child_mut("cols").iter_mut().flat_map(|c| &mut c.children) {
         if let Child::E(e) = c {
             let says = |k: &str| e.attr(k).is_some_and(|x| x == "1" || x == "true");
             let free = !says("customWidth") || says("bestFit");
-            if free && e.attr("width").and_then(|w| w.parse::<f64>().ok()).is_none_or(|w| (w * 7. - was).abs() < 1.) {
+            if free && e.attr("width").and_then(|w| w.parse::<f64>().ok()).is_none_or(|w| (w * digit - was).abs() < 1.) {
                 e.set_attr("width", &new);
             }
         }
@@ -524,14 +528,14 @@ fn best_fit(a: &mut Tree, h: &Sheet, changes: &[Columns]) {
         }
     }
 }
-fn change_columns(a: &mut Tree, pre: &str, v: &mut Vec<(u32, u32, Elem)>, (c0, c1, width, style): Columns) {
+fn change_columns(a: &mut Tree, pre: &str, digit: f64, v: &mut Vec<(u32, u32, Elem)>, (c0, c1, width, style): Columns) {
     let change = |e: &mut Elem| {
         if let Some(w) = width {
             if w.is_nan() {
                 ["hidden", "width", "customWidth", "bestFit"].iter().for_each(|k| e.remove_attr(k));
             } else if w > 0. {
                 e.remove_attr("hidden");
-                e.set_attr("width", &((w / 7. * 1e4).round() / 1e4).to_string());
+                e.set_attr("width", &characters(w as f64, digit));
                 e.set_attr("customWidth", "1");
                 e.remove_attr("bestFit");
             } else {
@@ -620,7 +624,7 @@ pub(crate) fn rows_at(shell: &[u8]) -> Option<usize> {
 /// As `pieces_from`, without reading: for a sheet whose part has no rows.
 pub(crate) fn pieces_of(s: &str, l: &Workbook, h: &Sheet, k: &Changes, out: &mut dyn FnMut(&str) -> Result<(), Error>) -> Result<String, Error> {
     let mut pre = String::new();
-    let shell = sheet_with(s, l.place_of(h), h, k, |_, p, _| Ok(pre.push_str(p)))?;
+    let shell = sheet_with(s, (l.place_of(h), l.styles.digit()), h, k, |_, p, _| Ok(pre.push_str(p)))?;
     all_rows(l, h, &pre, k, out)?;
     Ok(shell)
 }
@@ -735,7 +739,7 @@ pub(crate) fn pieces_from(r: &mut dyn std::io::Read, size: usize, l: &Workbook, 
         return None;
     }
     write(&mut waiting, true)?;
-    Some(sheet_with(&around, l.place_of(h), h, &k, |_, _, _| Ok(())))
+    Some(sheet_with(&around, (l.place_of(h), l.styles.digit()), h, &k, |_, _, _| Ok(())))
 }
 /// If the cell that holds a shared formula changes, the others need their own.
 fn with_shared(h: &Sheet, k: &Changes) -> Changes {
@@ -754,7 +758,7 @@ fn with_shared(h: &Sheet, k: &Changes) -> Changes {
 /// The XML of the sheet with the changes.
 pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Error> {
     let whole = split(s)?.rows;
-    sheet_with(s, l.place_of(h), h, k, |k, pre, o| {
+    sheet_with(s, (l.place_of(h), l.styles.digit()), h, k, |k, pre, o| {
         let later = k.moved.as_ref().map(|m| m.rows(h)).transpose()?;
         let f = later.as_deref().unwrap_or(whole);
         if k.all {
@@ -768,7 +772,7 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
     })
 }
 /// `write` puts the rows, with the changes that there are at the end.
-fn sheet_with(s: &str, place: Option<crate::place::Place>, h: &Sheet, k: &Changes, write: impl FnOnce(&Changes, &str, &mut String) -> Result<(), Error>) -> Result<String, Error> {
+fn sheet_with(s: &str, (place, digit): (Option<crate::place::Place>, f64), h: &Sheet, k: &Changes, write: impl FnOnce(&Changes, &str, &mut String) -> Result<(), Error>) -> Result<String, Error> {
     let k = with_shared(h, k);
     let r = around(
         s,
@@ -777,7 +781,7 @@ fn sheet_with(s: &str, place: Option<crate::place::Place>, h: &Sheet, k: &Change
                 let (f, c) = (h.used.0.clamp(1, MAX_ROWS), h.used.1.clamp(1, MAX_COLS));
                 d.set_attr("ref", &format!("A1:{}{f}", letters(c - 1)));
             }
-            columns(a, pre, &k.cols);
+            columns(a, pre, digit, &k.cols);
             best_fit(a, h, &k.cols);
             if k.merged {
                 a.root.remove("mergeCells");
@@ -823,7 +827,7 @@ fn sheet_with(s: &str, place: Option<crate::place::Place>, h: &Sheet, k: &Change
                 insert(&mut a.root, e, ORDER);
             }
             if k.default_width {
-                usual_width(a, pre, h.width.default);
+                usual_width(a, pre, digit, h.width.default);
             }
             if k.default_height || k.rest {
                 if a.root.child("sheetFormatPr").is_none() {

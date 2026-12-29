@@ -151,7 +151,7 @@ impl Table {
 }
 
 /// How many cells there are in some ranges.
-fn cells_of(range: &str) -> usize {
+pub(super) fn cells_of(range: &str) -> usize {
     let of = |r: Ref| {
         let b = r.b.unwrap_or(r.a);
         let side = |a: Option<(u32, bool)>, b: Option<(u32, bool)>| a.zip(b).map_or(usize::MAX, |(a, b)| a.0.abs_diff(b.0) as usize + 1);
@@ -827,6 +827,7 @@ impl<'a> R<'a> {
                 }
                 *x += "<c:marker val=\"1\"/>";
             }
+            "bubbleChart" => *x += &extras::bubbles_part(self.plot),
             "areaChart" => *x += &extras::between_part(self.plot, false),
             "stockChart" => {
                 *x += "<c:hiLowLines/>";
@@ -1096,7 +1097,16 @@ impl<'a> R<'a> {
             _ => "",
         };
         let pos = if pos.is_empty() || self.solid.is_some() { String::new() } else { format!("<c:dLblPos val=\"{pos}\"/>") };
-        let code = self.format(n);
+        let of_percent = || {
+            let own = self.style(n)?.attr("percentage-data-style-name").and_then(|d| numbers::code(d, &self.formats));
+            // As RustyOffice wrote it before.
+            own.or_else(|| Some(self.format(n)).filter(|c| c.contains('%')))
+        };
+        let code = match (value, percent) {
+            (_, false) => self.format(n),
+            (false, true) => of_percent().unwrap_or_else(|| "General".into()),
+            (true, true) => of_percent().unwrap_or_else(|| self.format(n)),
+        };
         let code = if code == "General" { String::new() } else { format!("<c:numFmt formatCode=\"{}\" sourceLinked=\"0\"/>", escaped(&code)) };
         let sep = self.props(n, "chart-properties").and_then(|p| p.child("label-separator")).map(|s| s.children.iter().map(text).collect::<Vec<_>>().join("\n")).filter(|s| !s.is_empty() && s.len() < 20);
         let sep = sep.map(|s| format!("<c:separator>{}</c:separator>", escaped(&s))).unwrap_or_default();
@@ -1154,7 +1164,7 @@ impl<'a> R<'a> {
         let (t, v) = match a("error-category") {
             Some("constant") => ("fixedVal", num("error-upper-limit").or(num("error-lower-limit"))),
             Some("percentage") => ("percentage", num("error-percentage")),
-            Some("standard-deviation") => ("stdDev", Some(1.)),
+            Some("standard-deviation") => ("stdDev", Some(num("ro:error-times").filter(|v| *v > 0.).unwrap_or(1.))),
             Some("standard-error") => ("stdErr", None),
             Some("cell-range") => ("cust", None),
             _ => return,
@@ -1173,7 +1183,7 @@ impl<'a> R<'a> {
         if kind.is_xy() {
             let _ = write!(x, "<c:errDir val=\"{dir}\"/>");
         }
-        let _ = write!(x, "<c:errBarType val=\"{bars}\"/><c:errValType val=\"{t}\"/><c:noEndCap val=\"0\"/>");
+        let _ = write!(x, "<c:errBarType val=\"{bars}\"/><c:errValType val=\"{t}\"/><c:noEndCap val=\"{}\"/>", (a("ro:error-caps") == Some("false")) as u8);
         if t == "cust" {
             for (k, side) in [("error-upper-range", "plus"), ("error-lower-range", "minus")] {
                 if let Some(r) = a(k) {
@@ -1246,7 +1256,7 @@ impl<'a> R<'a> {
         let values = tag == "valAx";
         let log = values && is("logarithmic");
         if log {
-            *x += "<c:logBase val=\"10\"/>";
+            let _ = write!(x, "<c:logBase val=\"{}\"/>", extras::of_axis(p, "logBase").unwrap_or("10"));
         }
         // In a net the reversed axis is only the direction it turns.
         let reversed = is("reverse-direction") && !matches!(base, Kind::Radar | Kind::FilledRadar);
@@ -1318,9 +1328,14 @@ impl<'a> R<'a> {
             }
             *x += &extras::units_part(p);
         } else if tag == "catAx" {
-            *x += "<c:auto val=\"1\"/><c:lblAlgn val=\"ctr\"/><c:lblOffset val=\"100\"/><c:noMultiLvlLbl val=\"0\"/>";
+            let _ = write!(x, "<c:auto val=\"{}\"/>", (n.and_then(|n| n.attr("axis-type")) != Some("text")) as u8);
+            for k in ["lblAlgn", "lblOffset", "tickLblSkip", "tickMarkSkip", "noMultiLvlLbl"] {
+                if let Some(v) = extras::of_axis(p, k) {
+                    let _ = write!(x, "<c:{k} val=\"{v}\"/>");
+                }
+            }
         } else {
-            *x += "<c:auto val=\"1\"/><c:lblOffset val=\"100\"/>";
+            let _ = write!(x, "<c:auto val=\"1\"/><c:lblOffset val=\"{}\"/>", extras::of_axis(p, "lblOffset").unwrap_or("100"));
             if let Some(d) = n.and_then(|n| n.child("date-scale")) {
                 let unit = |k: &str| d.attr(k).and_then(ooxml::chart::Span::named).map(|u| u.name());
                 if let Some(u) = unit("base-time-unit") {

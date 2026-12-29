@@ -49,7 +49,7 @@ impl SheetView {
         let face = f.find(&font.name, font.bold, font.italic);
         let digit = f.shape_kern(&face, "0123456789", false).glyphs.iter().map(|g| g.advance).fold(0f32, f32::max);
         let dots = ((font.size * 600. / 72.).round() * digit).round() as f64;
-        let k = dots * 96. / 600. / 7.;
+        let k = dots * 96. / 600. / st.digit();
         if (0.25..4.).contains(&k) { k } else { 1. }
     }
     /// Some rows, or columns, by pages, at that scale and with the columns that much wider.

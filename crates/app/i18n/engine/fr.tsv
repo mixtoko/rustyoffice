@@ -1539,3 +1539,4 @@ Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña.
 Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como un marco entero.	Les barrés et les cadres incomplets des équations sont enregistrés en ODT comme un cadre entier.
 Las listas de validación con comas en sus valores se parten por ellas en Excel	Les listes de validation dont les valeurs contiennent des virgules sont coupées à ces virgules dans Excel
 Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	Les messages des validations sont coupés : Excel en accepte 255 lettres au plus, et 32 pour leurs titres
+Algún filtro no se traduce: las filas que oculta siguen ocultas	Un filtre n’est pas converti : les lignes qu’il masque restent masquées

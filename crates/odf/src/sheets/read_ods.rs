@@ -523,6 +523,12 @@ impl XlsxStyles {
     fn format(&mut self, c: &str) -> u32 {
         self.format_with(c, None)
     }
+    /// Excel column width, in digits of the usual letter, for a width in points.
+    fn excel_width(&self, pt: f64) -> f64 {
+        let said = |k: &str| self.fonts.first()?.split(k).nth(1)?.split('"').next();
+        let digit = ooxml::digits::digit(said("<name val=\"").unwrap_or(""), said("<sz val=\"").and_then(|s| s.parse().ok()).unwrap_or(10.));
+        (pt * 96. / 72. / digit).clamp(0., MAX_WIDTH)
+    }
     /// `kept` is what the code does not say (`numbers::whole`).
     fn format_with(&mut self, c: &str, kept: Option<String>) -> u32 {
         let next = 164 + self.formats.len() as u32;
@@ -1090,6 +1096,10 @@ impl Props {
                 // That of every side takes the place of those that were for one.
                 if x.attr("padding").is_some() {
                     self.p.retain(|k, _| !k.starts_with("padding"));
+                }
+                // A letter by its name takes the place of the declared one that the parent had.
+                if x.attr("font-family").is_some() && x.attr("font-name").is_none() {
+                    self.p.remove("font-name");
                 }
                 for k in *ks {
                     if let Some(v) = x.attr(k) {
@@ -4211,7 +4221,7 @@ impl Ods {
         }
         // The one that the last columns have, if they are said: the others without their own have it too.
         let usual = h.cols.last().filter(|c| c.fits && !c.hidden && c.end == MAX_COLS).and_then(|c| c.width).filter(|w| *w > 0.).unwrap_or(DEFAULT_WIDTH);
-        o.push_str(&format!(" defaultColWidth=\"{}\"/>", short(excel_width(usual))));
+        o.push_str(&format!(" defaultColWidth=\"{}\"/>", short(self.x.excel_width(usual))));
         // Columns: consecutive runs with the same width, style and visibility are merged.
         let mut cols = String::new();
         let mut i = 0;
@@ -4225,7 +4235,7 @@ impl Ods {
             if a.width.is_some() || a.hidden || a.xf != 0 || a.level > 0 || a.folded {
                 cols.push_str(&format!("<col min=\"{}\" max=\"{}\"", a.begin + 1, end));
                 let w = a.width.unwrap_or(DEFAULT_WIDTH);
-                cols.push_str(&format!(" width=\"{}\" customWidth=\"1\"", short(excel_width(w))));
+                cols.push_str(&format!(" width=\"{}\" customWidth=\"1\"", short(self.x.excel_width(w))));
                 if a.fits {
                     cols.push_str(" bestFit=\"1\"");
                 }
@@ -4688,10 +4698,6 @@ impl Default for Page {
 
 /// The widest column there is: 255 characters and the margins, as Excel writes it.
 const MAX_WIDTH: f64 = 1790. / 7.;
-/// Excel column width (in 7 px characters) for a width in points.
-fn excel_width(pt: f64) -> f64 {
-    (pt * 96. / 72. / 7.).clamp(0., MAX_WIDTH)
-}
 
 fn threshold(e: &Node) -> String {
     let v = e.attr("value").unwrap_or("0");

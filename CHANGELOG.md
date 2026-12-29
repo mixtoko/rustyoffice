@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: the widths of the columns are those of the letter of the workbook: Times New Roman 12, Arial 12 or Verdana 10 have wider digits than Calibri 11, and with them the columns came out narrower on screen, on paper, and between XLSX, XLS and ODS.
+- RustyCalc: opening a CSV reads as numbers those with many decimals, as `0.3333333333333333`, and those in powers of ten, as `1.5E+10` or `2e-07`, that other programs and RustyCalc itself write. They were left as text, and a sum passed over them. `12E4`, with neither a decimal mark nor a sign, is still a text.
+- RustyCalc: charts keep in an ODS the base of a logarithmic scale, which texts of the categories are seen and how they are placed, the times of the standard deviation and the ends of the error bars, and how bubbles are measured.
+- RustyCalc: in an ODS, the cells that a conditional format highlights keep their letter, size and bold in LibreOffice. They took those of the default style.
+- Charts: the number format of the percentages in the labels, as `0.0%`, goes to LibreOffice in an ODF file and comes from it.
+- RustyCalc: a chart made by a program that does not write its values in it keeps in an ODS the slices set apart, and the colours and labels of single points.
+- RustyCalc: opening an XLS or XLSB keeps what its automatic filters let through; before, the rows stayed hidden by a filter with no criteria. Criteria that have no translation are told. From an XLS also come the colour of the tab, the number of the first page and the order of the pages.
+- RustyCalc: a text such as `_x0041_` in an XLS or XLSB is no longer read as the letter it would stand for.
 - RustyCalc: opening an ODS completes the functions that OpenDocument lets one write with fewer arguments than Excel takes, such as `ROUND(2.5)`, `IF(A1>0)`, `NORMDIST(1;0;1)` or `POISSON(1;2)`. The cell showed its formula instead of a number, and it went incomplete to an XLSX. `CHISQDIST` and `CHISQINV` get the names they have in Excel.
 - RustyCalc: `CRITBINOM` and `BINOM.INV` gave one success too many when the probability was reached exactly.
 - RustyCalc: opening an ODS keeps `0.##` in the number formats of older files, which got the decimals that are zeros, a page margin given for the four sides at once, and a letter size given as a percentage of that of the parent style.

@@ -779,6 +779,10 @@ fn forced_number(t: &str, point: bool) -> Option<String> {
         None => (s, ""),
     };
     let (mark, group) = if point { ('.', ',') } else { (',', '.') };
+    if percent.is_empty() && crate::csv_values::scientific(s, mark as u8).is_some() {
+        let s = s.replace(mark, ooxml::regional::current().decimal.encode_utf8(&mut [0; 4]));
+        return Some(format!("{}{s}", if minus { "-" } else { "" }));
+    }
     let (int, dec) = s.split_once(mark).unwrap_or((s, ""));
     let digits = |t: &str| t.bytes().all(|b| b.is_ascii_digit());
     let parts: Vec<&str> = int.split(|c: char| c == group || c.is_whitespace() || matches!(c, '\'' | '’')).collect();
