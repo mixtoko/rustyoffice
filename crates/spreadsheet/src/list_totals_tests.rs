@@ -1,4 +1,5 @@
 use crate::edit::{Axis2, Editor};
+use crate::sort_options::SortOptions;
 use crate::subtotals::Subtotals;
 use crate::{Range, Workbook};
 
@@ -91,4 +92,23 @@ fn a_row_put_in_a_group_is_of_it() {
     // Below the last one it is outside.
     e.insert_formatted(&mut l, 0, Axis2::Rows, 5, 1).unwrap();
     assert_eq!(levels(&l), [0, 1, 1, 1, 1, 0, 0, 0]);
+}
+
+/// From left to right, the column with the totals of each row stays at the end.
+#[test]
+fn a_total_after_the_columns_is_not_sorted_with_them() {
+    let columns = || SortOptions { columns: true, ..Default::default() };
+    let rows: &[&[&str]] = &[&["K", "a", "b", "c", "Total", "Tax"], &["x", "1", "3", "2", "=SUM(B2:D2)", "=E2*0.5"], &["y", "4", "5", "6", "=SUM(B3:D3)", "=E3*2"]];
+    let (mut l, mut e) = book(rows);
+    e.sort_with(&mut l, 0, r("A1:F3"), &[(1, true)], true, columns()).unwrap();
+    assert_eq!(seen(&l, "A1:F3"), ["K", "b", "c", "a", "Total", "Tax", "x", "3", "2", "1", "6", "3", "y", "5", "6", "4", "15", "30"]);
+    assert_eq!(formula(&l, "E2"), "SUM(B2:D2)");
+    // With totals of each half, not.
+    let (mut l, mut e) = book(&[&["1", "3", "=SUM(A1:B1)", "2", "9", "=SUM(D1:E1)"]]);
+    assert!(e.sort_with(&mut l, 0, r("A1:F1"), &[(0, true)], false, columns()).is_err());
+    assert_eq!(seen(&l, "A1:F1"), ["1", "3", "4", "2", "9", "11"]);
+    // What sums the rows above goes with its column.
+    let (mut l, mut e) = book(&[&["1", "3", "2"], &["4", "5", "6"], &["=SUM(A1:A2)", "=SUM(B1:B2)", "=SUM(C1:C2)"]]);
+    e.sort_with(&mut l, 0, r("A1:C3"), &[(0, true)], false, columns()).unwrap();
+    assert_eq!(seen(&l, "A1:C3"), ["3", "2", "1", "5", "6", "4", "8", "8", "5"]);
 }

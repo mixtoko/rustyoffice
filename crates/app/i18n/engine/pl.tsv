@@ -1453,4 +1453,5 @@ el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	pole po
 ese campo de firma ya no está o ya está firmado	tego pola podpisu już nie ma albo jest już podpisane
 el servidor no admite más descargas por ahora: inténtalo más tarde	serwer nie przyjmuje na razie więcej pobrań: spróbuj później
 la descarga lleva a un servidor que no es de GitHub	pobieranie prowadzi do serwera, który nie należy do GitHuba
+La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	Lista ma sumy między kolumnami, które przestałyby się zgadzać: najpierw je usuń albo zaznacz tylko kolumny jednej grupy
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	Lista ma sumy między wierszami, które przestałyby się zgadzać: najpierw je usuń albo zaznacz tylko wiersze jednej grupy

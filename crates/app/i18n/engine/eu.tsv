@@ -1453,4 +1453,5 @@ el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	sinadur
 ese campo de firma ya no está o ya está firmado	sinadura-eremu hori ez dago jada, edo sinatuta dago
 el servidor no admite más descargas por ahora: inténtalo más tarde	zerbitzariak ez du oraingoz deskarga gehiago onartzen: saiatu geroago
 la descarga lleva a un servidor que no es de GitHub	deskargak GitHubena ez den zerbitzari batera darama
+La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	Zerrendak guztizkoak ditu zutabeen artean, eta ez lukete gehiago berea batuko: kendu aurretik, edo hautatu talde bateko zutabeak bakarrik
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	Zerrendak guztizkoak ditu errenkaden artean, eta ez lukete gehiago berea batuko: kendu aurretik, edo hautatu talde bateko errenkadak bakarrik
