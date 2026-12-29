@@ -251,11 +251,14 @@ impl Editor {
         // taken for results.
         if again {
             let to = &l.sheets[j];
-            let last = to.used.0.min(if i == j && data.c0 <= dest.c1 && dest.c0 <= data.c1 && data.f0 > f0 { data.f0 } else { MAX_ROWS });
+            // Whatever starts under them is something else.
+            let others = to.merged.iter().chain(&to.pivots).chain(to.tables.iter().map(|t| &t.range)).chain(to.data_tables.iter().map(|t| &t.range)).chain(to.arrays.iter().map(|a| &a.range));
+            let other = others.filter(|r| r.f0 > f0 && r.c0 <= dest.c1 && dest.c0 <= r.c1).map(|r| r.f0).min().unwrap_or(MAX_ROWS);
+            let last = to.used.0.min(other).min(if i == j && data.c0 <= dest.c1 && dest.c0 <= data.c1 && data.f0 > f0 { data.f0 } else { MAX_ROWS });
             for f in dest.f1 + 1..last {
                 let row = Range { f0: f, f1: f, ..dest };
                 let old: Vec<u32> = to.in_range(row).filter(|x| x.1.kind != Kind::Blank || x.1.formula).map(|x| x.1.col as u32).collect();
-                if old.is_empty() || to.merged.iter().any(|m| crate::areas::intersect(*m, row).is_some()) || (v.len() + old.len()) as u64 > MAX_CELLS as u64 {
+                if old.is_empty() || (v.len() + old.len()) as u64 > MAX_CELLS as u64 {
                     break;
                 }
                 v.extend(old.into_iter().map(|c| (f, c, Some(Content::empty()), None)));
@@ -430,6 +433,26 @@ mod tests {
         assert_eq!(l.visible(&l.sheets[0], 3, 9), "beside");
         e.undo(&mut l, false).unwrap();
         assert_eq!(see(&l), first);
+        // What starts under them is not theirs, although nothing separates it.
+        let under = n as u32 + 1;
+        for kind in 0..3 {
+            let (mut l, mut e) = book();
+            write(&mut e, &mut l, &[("D1", "Ventas"), ("D2", ">=5")]);
+            e.advanced_filter(&mut l, 0, DATA, c, to, false).unwrap();
+            let r = Range { f0: under, c0: 7, f1: under + 1, c1: 8 };
+            write(&mut e, &mut l, &[(&format!("H{}", under + 1), "Team"), (&format!("I{}", under + 1), "Sum"), (&format!("H{}", under + 2), "a"), (&format!("I{}", under + 2), "7")]);
+            match kind {
+                0 => e.create_table(&mut l, 0, r, true, None).map(|_| ()).unwrap(),
+                1 => e.write_array(&mut l, 0, Range { c0: 8, ..r }, "=B2:B3").map(|_| ()).unwrap(),
+                _ => {}
+            }
+            let before: Vec<_> = (under..under + 2).map(|f| l.visible(&l.sheets[0], f, 8)).collect();
+            write(&mut e, &mut l, &[("D2", ">=30")]);
+            e.advanced_filter(&mut l, 0, DATA, c, to, false).unwrap();
+            let after: Vec<_> = (under..under + 2).map(|f| l.visible(&l.sheets[0], f, 8)).collect();
+            assert_eq!(l.visible(&l.sheets[0], under - 1, 8), "", "{kind}");
+            assert_eq!(after, if kind < 2 { before } else { vec![String::new(); 2] }, "{kind}");
+        }
     }
 
     /// A condition that reads a circular formula, which shows itself, lets nothing through.
