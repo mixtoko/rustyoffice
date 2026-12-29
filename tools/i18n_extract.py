@@ -44,7 +44,9 @@ FORMATO = {'format', 'write', 'writeln', 'format_args'}
 # Developer output: never shown in the window.
 NO_UI = {'println', 'eprintln', 'print', 'eprint', 'panic', 'assert', 'assert_eq', 'assert_ne', 'debug_assert',
          'debug_assert_eq', 'debug_assert_ne', 'unreachable', 'todo', 'unimplemented', 'include_str', 'include_bytes',
-         'concat', 'env', 'matches', 'cfg', 'compile_error', 'expect', 'dbg', 'say', 'say_raw'}
+         'concat', 'env', 'matches', 'cfg', 'compile_error', 'expect', 'dbg'}
+# These only with their `!`: a function that is called `say` is of the window.
+NO_UI_MACROS = {'say!', 'say_raw!'}
 SI_UI = {'tr', 'trf'}
 # What the other crates write into documents in the language of the interface (`ooxml::word`).
 PALABRAS = {'word', 'numbered'}
@@ -226,7 +228,7 @@ def extraer():
         rel = os.path.relpath(ruta, RAIZ)
         for s, ctx, _ in literales(texto):
             nombre = ctx.rstrip('!')
-            if nombre in NO_UI:
+            if nombre in NO_UI or ctx in NO_UI_MACROS:
                 continue
             if nombre == 'trf':
                 ui.setdefault(s, rel)
@@ -267,7 +269,7 @@ def extraer_motores():
             if rel in fuera:
                 continue
             for s, ctx, _ in literales(open(ruta, encoding='utf-8').read()):
-                if ' ' not in s.strip() or ctx.rstrip('!') in NO_UI or not FRASE.search(s) or re.search(r'^#|[<=|\n]', s):
+                if ' ' not in s.strip() or ctx.rstrip('!') in NO_UI or ctx in NO_UI_MACROS or not FRASE.search(s) or re.search(r'^#|[<=|\n]', s):
                     continue
                 r.setdefault(re.sub(r'\{[^{}]*\}', '{}', s), 'crates/' + rel)
     return r
