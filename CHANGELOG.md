@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: a damaged Word file that can be opened can be saved too. With a quote out of place in what declares its parts, it was refused, though nothing had been touched.
 - RustyImpress: a slide that is cut, or copied, and pasted in its presentation keeps its links to the other slides, and a slide cut and pasted elsewhere is still where the others lead. The links disappeared without a word, also between the pages of a drawing in RustyDraw.
 - RustyWriter: a form control that has not been filled in goes on so where it is copied or cut and pasted. Its hint (*Choose an option*) became the answer.
 - RustyWriter: in a mail merge, the fields in the header, the footer and the notes have the data of each letter, and so does the preview. All the letters said `«Name»` there.
