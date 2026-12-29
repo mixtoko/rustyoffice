@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: a chapter cut or copied with its section break and pasted elsewhere in the same document keeps its page: a sideways sheet, its margins, its columns, its header. They were lost, and only the text went. What is around it stays as it was. With the changes tracked, and in cells, notes or another document, only the text goes.
+- RustyWriter: deleting a whole section leaves the next one starting as it did. It took from the deleted one whether to start a page and whether its first page is different.
 - RustyCalc: copying several shapes of a damaged file does not close the program. What cannot be read goes only as a picture.
 - RustyCalc: pasting a whole column with a format no longer fills a million cells when that column has an empty cell with another format near the end of the sheet. After it the workbook took ten times longer to edit and to save.
 - RustyCalc: `=A1:A3A2`, a range that ends in a name that nobody has defined, gives `#NAME?`, as in LibreOffice. It showed its own text.
