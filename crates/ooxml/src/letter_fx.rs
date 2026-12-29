@@ -20,20 +20,30 @@ fn named(pre: &str, l: &str) -> String {
     if pre.is_empty() { l.into() } else { format!("{pre}:{l}") }
 }
 /// Letters without a fill and with a line: only their outline is seen. LibreOffice fills them with
-/// white, so that they are not lost where there is no outline.
+/// white and says nothing else of the line. White ones with a line of PowerPoint are not hollow.
 fn is_hollow(rpr: &Elem) -> bool {
     let white = |f: &Elem| f.child("srgbClr").is_some_and(|c| c.attr("val").is_some_and(|v| is_white(&v)) && c.elems().next().is_none());
-    let Some(line) = rpr.child("ln").and_then(|l| l.child("solidFill")) else { return false };
-    rpr.child("noFill").is_some() || rpr.child("solidFill").is_some_and(white) && !white(line)
+    let Some(line) = rpr.child("ln") else { return false };
+    let Some(fill) = line.child("solidFill") else { return false };
+    rpr.child("noFill").is_some() || SAYS.iter().all(|k| line.attr(k).is_none()) && rpr.child("solidFill").is_some_and(white) && !white(fill)
 }
+/// What PowerPoint says of a line.
+const SAYS: [&str; 4] = ["w", "cap", "cmpd", "algn"];
 fn is_white(c: &str) -> bool {
     c.eq_ignore_ascii_case("FFFFFF")
 }
 /// The fill of the outline of letters that are only that (`is_hollow`).
 pub fn hollow_ink(rpr: &Node) -> Option<&Node> {
     let white = |f: &Node| f.child("srgbClr").is_some_and(|c| c.attr("val").is_some_and(is_white) && c.children.is_empty());
-    let line = rpr.path(&["ln", "solidFill"])?;
-    (rpr.child("noFill").is_some() || rpr.child("solidFill").is_some_and(white) && !white(line)).then_some(line)
+    let line = rpr.child("ln")?;
+    let fill = line.child("solidFill")?;
+    (rpr.child("noFill").is_some() || SAYS.iter().all(|k| line.attr(k).is_none()) && rpr.child("solidFill").is_some_and(white) && !white(fill)).then_some(fill)
+}
+/// The line around letters that have their own colour too, and its thickness in points.
+pub fn rim(rpr: &Node) -> Option<(&Node, f32)> {
+    let line = rpr.child("ln").filter(|_| rpr.child("noFill").is_none() && hollow_ink(rpr).is_none())?;
+    let w = line.num::<f32>("w").filter(|w| w.is_finite()).unwrap_or(9525.) / 12_700.;
+    Some((line.child("solidFill")?, crate::shapes::seen_width(w, 0.1, 50.)))
 }
 /// The fill that says the colour of the letters.
 fn ink(rpr: &mut Elem) -> Option<&mut Elem> {
@@ -241,6 +251,9 @@ mod tests {
         assert_eq!(after(&x, &[F::Outline(false, 0)]), format!("<a:rPr>{RED}</a:rPr>"));
         let ink = |x: &str| hollow_ink(&crate::xml::Node::read(x.replace("<a:rPr>", "<a:rPr xmlns:a=\"a\">").as_bytes()).unwrap()).is_some();
         assert!(ink(&x) && !ink(&x.replace("FFFFFF", "FFFF00")) && !ink(&format!("<a:rPr><a:ln>{white}</a:ln>{white}</a:rPr>")));
+        // White ones with a line of PowerPoint: their colour is that of the inside.
+        let x = format!("<a:rPr><a:ln w=\"12700\">{RED}</a:ln>{white}</a:rPr>");
+        assert!(!ink(&x) && after(&x, &[F::Color(Some(0x00FF00))]) == x.replace("FFFFFF", "00FF00"), "{x}");
         // Another colour is for the outline, and what is seen through them stays.
         let x = after("<a:rPr/>", &[on, F::Opacity(40, 0), F::Color(Some(0x00FF00))]);
         assert_eq!(x, "<a:rPr><a:ln w=\"9525\"><a:solidFill><a:srgbClr val=\"00FF00\"><a:alpha val=\"40000\"/></a:srgbClr></a:solidFill></a:ln><a:noFill/></a:rPr>");

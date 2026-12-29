@@ -231,15 +231,18 @@ fn letters_are_as_wide_and_as_raised_as_odf_says() {
 
 #[test]
 fn hollow_letters_are_drawn_hollow() {
-    let of = |fill: &str| {
-        let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='5080000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz='2000'><a:ln w='9525'><a:solidFill><a:srgbClr val='FF0000'/></a:solidFill></a:ln>{fill}</a:rPr><a:t>Abc</a:t></a:r></a:p></p:txBody></p:sp>");
+    let of = |line: &str, fill: &str| {
+        let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='5080000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz='2000'><a:ln{line}><a:solidFill><a:srgbClr val='FF0000'/></a:solidFill></a:ln>{fill}</a:rPr><a:t>Abc</a:t></a:r></a:p></p:txBody></p:sp>");
         let c = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
-        c.iter().find_map(|c| if let Command::Text { color, shape, .. } = c { Some((*color, shape.look.outline)) } else { None }).unwrap()
+        c.iter().find_map(|c| if let Command::Text { color, shape, .. } = c { Some((*color, shape.look.outline, shape.look.rim.map(|r| r.0), shape.look.inside(*color))) } else { None }).unwrap()
     };
-    assert_eq!(of("<a:noFill/>"), (0xFF0000, true));
-    assert_eq!(of("<a:solidFill><a:srgbClr val='00FF00'/></a:solidFill>"), (0x00FF00, false));
+    let filled = |c: &str| format!("<a:solidFill><a:srgbClr val='{c}'/></a:solidFill>");
+    assert_eq!(of(" w='9525'", "<a:noFill/>"), (0xFF0000, true, None, 0xFFFFFF));
     // LibreOffice fills them with white: nothing would be seen on a white page.
-    assert_eq!(of("<a:solidFill><a:srgbClr val='FFFFFF'/></a:solidFill>"), (0xFF0000, true));
+    assert_eq!(of("", &filled("FFFFFF")), (0xFF0000, true, None, 0xFFFFFF));
+    // Letters of PowerPoint with a line around them have their own colour inside, whatever is behind.
+    assert_eq!(of(" w='9525'", &filled("FFFFFF")), (0xFFFFFF, false, Some(0xFF0000), 0xFFFFFF));
+    assert_eq!(of(" w='9525'", &filled("00FF00")), (0x00FF00, false, Some(0xFF0000), 0x00FF00));
 }
 
 /// Letters can be told from their glow, or from the shadow of their shape: a page on its way to being
