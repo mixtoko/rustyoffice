@@ -47,15 +47,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a workbook to CSV from the command line says what a CSV does not keep, as saving it does.
 - Windows: the first document after installing opens without waiting for all the fonts of the system to be read, which took seconds. It waits only for those it uses, and the rest are read meanwhile.
 - RustyCalc: opening an ODS says when a shape is filled with a picture, which is not kept when it is saved. It became a colour without a word.
-
-## [0.14.2-beta] - 2026-12-29
-
-### Added
-- A new version can be installed from RustyOffice itself: one button downloads it and checks it, and your documents stay open meanwhile. On Linux (the AppImage, or the `.tar.gz` with its `install.sh`) and on macOS it takes the place of the old one; on Windows its installer starts when you close the program, after asking about anything not saved. It is only offered for versions signed by the project, and never for an older one. This version is the first that can do it, so the next one is the first that is installed this way.
-- Whoever opens documents without going through the launcher sees a small sign in the status bar when there is a new version. It never appears while you write nor in a slide show.
-- RustyOffice can look for new versions once a week, if you say so: the launcher asks the first time, and without a yes nothing is asked of anybody. It only asks GitHub which versions there are, and sends nothing of yours. It says what is new in the one it finds, and when it corrects lost data or wrong results. In Preferences it is turned on and off, and Help > Check for Updates does it at any time. Installed with a package of the system, nothing is asked, and it says the command that installs the new one.
-
-### Fixed
 - AI agents can add text, tables, pictures and charts at the end of a document that has notes, a header or a footer without saying after which paragraph. It was refused.
 - RustyImpress: a slide that is duplicated, pasted or brought from another presentation keeps what is drawn in its notes: pictures, shapes and links. Only the text came.
 - RustyImpress: the sections of a PowerPoint presentation that have no slides stay when it is saved. Adding, moving or deleting any slide deleted them.
@@ -90,6 +81,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a horizontal line of Word has its width in an ODT. It was so narrow that it was not seen.
 - RustyWriter: a check box of Word with signs of its own keeps them in an ODT and back.
 - RustyWriter: saving a DOCX as ODT says when ActiveX controls, online videos, the parts of a master document, or the content controls around pictures, rows and cells do not get there. It was not said.
+
+## [0.14.2-beta] - 2026-12-29
+
+### Added
+- A new version can be installed from RustyOffice itself: one button downloads it and checks it, and your documents stay open meanwhile. On Linux (the AppImage, or the `.tar.gz` with its `install.sh`) and on macOS it takes the place of the old one; on Windows its installer starts when you close the program, after asking about anything not saved. It is only offered for versions signed by the project, and never for an older one. This version is the first that can do it, so the next one is the first that is installed this way.
+- Whoever opens documents without going through the launcher sees a small sign in the status bar when there is a new version. It never appears while you write nor in a slide show.
+- RustyOffice can look for new versions once a week, if you say so: the launcher asks the first time, and without a yes nothing is asked of anybody. It only asks GitHub which versions there are, and sends nothing of yours. It says what is new in the one it finds, and when it corrects lost data or wrong results. In Preferences it is turned on and off, and Help > Check for Updates does it at any time. Installed with a package of the system, nothing is asked, and it says the command that installs the new one.
+
+### Fixed
 - RustyCalc: a shape filled with a picture is seen and printed with it, and keeps it when an ODS is saved, in tiles, stretched or once, and also from ODS to XLSX and back. It became a plain colour in an ODS, and in an XLSX it was not seen.
 - RustyCalc: the scenarios of an ODS keep the colour of their border, what is copied with them and which one is active when it is saved.
 - RustyCalc: saving an ODS as XLSX says when a form list has its own lines, which are empty in Excel. It was not said.

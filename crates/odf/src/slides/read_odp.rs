@@ -2485,7 +2485,7 @@ fn margin(c: &[&El], k: &str) -> Option<Emu> {
         let Some(v) = p.attr(k).or_else(|| p.attr("fo:margin").filter(|_| k != "fo:text-indent")) else { continue };
         match pct(v) {
             Some(v) => (part, any) = (part * v as f64 / 100., true),
-            None => return length(v).map(|v| (v as f64 * part).round() as Emu),
+            None => return length(v).map(|v| if any { (v as f64 * part).round().clamp(-51_206_400., 51_206_400.) as Emu } else { v }),
         }
     }
     any.then_some(0)

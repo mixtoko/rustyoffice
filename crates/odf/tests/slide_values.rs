@@ -116,3 +116,17 @@ fn text_in_columns_goes_to_its_side() {
         has(&o, &[&shape.replace(" draw:textarea-v", "\u{0}").split('\u{0}').next().unwrap(), &format!("draw:textarea-vertical-align=\"{up}\"")]);
     }
 }
+/// Parts of parts of a margin and of a size, as big as they can be said.
+#[test]
+fn parts_without_measure_are_not_believed() {
+    let base = r#"<style:paragraph-properties fo:margin="9000cm" fo:text-indent="-9000cm"/><style:text-properties fo:font-size="4000pt"/>"#;
+    for v in ["99999999999999999999999999999999999999%", "-99999999999999999999999999999999999999%", "nan%", "inf%"] {
+        let (p, _) = both(&deck(base, "", &format!("fo:margin=\"{v}\" fo:text-indent=\"{v}\""), "<style:tab-stop style:position=\"1cm\"/>", &format!("fo:font-size=\"{v}\"")));
+        assert!(!p.contains("9223372036854775807") && !p.contains("NaN"), "{v}: {p}");
+        presentation_opens(&deck(base, "", &format!("fo:margin=\"{v}\""), "", ""));
+    }
+}
+fn presentation_opens(odp: &[u8]) {
+    let p = to_pptx(odp).unwrap().bytes;
+    assert!(from_pptx(&p).is_ok());
+}

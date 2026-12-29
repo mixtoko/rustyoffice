@@ -228,3 +228,16 @@ fn borders_that_are_not_joined_stay_so() {
     let b = odt("", r##"<style:style style:name="P1" style:family="paragraph"><style:paragraph-properties style:join-border="false"/></style:style>"##, r#"<text:p text:style-name="P1">uno</text:p>"#);
     assert!(style_of(&resaved(&b), "uno").contains("style:join-border=\"false\""));
 }
+/// A height of the lines that no number holds in points is still a number.
+#[test]
+fn a_line_height_without_measure() {
+    for rule in ["auto", "exact", "atLeast"] {
+        for v in ["1e38pt", "3e38", "-1e38in", "nan"] {
+            let b = docx("", "", &format!("<w:p><w:pPr><w:spacing w:line=\"{v}\" w:lineRule=\"{rule}\"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>"));
+            let said = format!("{:?}", paragraphs(&open(&b))[0].prop.line_spacing);
+            assert!(!said.contains("inf") && !said.contains("NaN"), "{v} {rule}: {said}");
+            let o = part(&from_docx(&b).unwrap().bytes, "content.xml");
+            assert!(!o.contains("inf") && !o.contains("NaN"), "{v} {rule}: {o}");
+        }
+    }
+}

@@ -366,7 +366,7 @@ impl Styles {
                     } else if let Some(i) = twips(x, "after") {
                         p.after = i.max(0.);
                     }
-                    if let Some(l) = x.attr("line").and_then(|l| ooxml::lengths::points(l, 20.)).map(|l| l * 20.).filter(|l| *l > 0.) {
+                    if let Some(l) = x.attr("line").and_then(|l| ooxml::lengths::points(l, 20.)).map(|l| (l * 20.).min(1e6)).filter(|l| *l > 0.) {
                         p.line_spacing = match x.attr("lineRule") {
                             Some("exact") => LineRule::Exact((l / 20.).max(1.)),
                             Some("atLeast") => LineRule::AtLeast(l / 20.),
