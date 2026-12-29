@@ -1474,4 +1474,5 @@ el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	the sig
 ese campo de firma ya no está o ya está firmado	that signature field is no longer there or is already signed
 el servidor no admite más descargas por ahora: inténtalo más tarde	the server accepts no more downloads for now: try again later
 la descarga lleva a un servidor que no es de GitHub	the download leads to a server that is not GitHub's
+La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	The list has totals among its columns, which would no longer add up their own: remove them first, or select only the columns of one group
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	The list has totals among its rows, which would no longer add up their own: remove them first, or select only the rows of one group
