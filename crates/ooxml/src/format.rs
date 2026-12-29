@@ -248,7 +248,7 @@ fn section(t: &str) -> Option<Section> {
                     let (symbol, loc) = r.split_once('-').unwrap_or((r, ""));
                     match loc.to_ascii_uppercase().as_str() {
                         "F800" | "X-SYSDATE" => {
-                            return section("dddd, d \"de\" mmmm \"de\" yyyy");
+                            return section(&long_date(current()));
                         }
                         "F400" | "X-SYSTIME" => return section("h:mm:ss"),
                         l => {
@@ -608,7 +608,10 @@ impl Format {
     pub fn parse(c: &str) -> Format {
         let c = if c.is_empty() { "General" } else { c };
         match split(c).iter().take(4).map(|s| section(s)).collect::<Option<Vec<_>>>() {
-            Some(s) => Format { s, unknown: false, code: c.into(), system: 0 },
+            Some(s) => {
+                let system = if s.len() == 1 && says_long_date(c) { LONG_DATE } else { 0 };
+                Format { s, unknown: false, code: c.into(), system }
+            }
             None => Format { s: vec![section("General").unwrap_or_default()], unknown: true, code: c.into(), system: 0 },
         }
     }
@@ -627,13 +630,16 @@ impl Format {
             return None;
         }
         let r = current().regional;
+        if self.system == LONG_DATE {
+            return locals(r).last();
+        }
         crate::regional::local_builtin(self.system as u32, r)?;
         Some(&locals(r)[self.system as usize])
     }
     /// The code to show for editing: the locale's own for a built-in that depends on it.
     pub fn local_code(&self) -> &str {
         match self.system {
-            0 => &self.code,
+            0 | LONG_DATE => &self.code,
             id => crate::regional::local_builtin(id as u32, current().regional).unwrap_or(&self.code),
         }
     }
@@ -995,11 +1001,21 @@ impl Section {
     }
 }
 
-/// The locale-dependent built-ins of one locale, parsed once.
+/// Instead of the id of a built-in: the long date of the system, `[$-F800]`.
+const LONG_DATE: u8 = u8::MAX;
+fn says_long_date(code: &str) -> bool {
+    code.get(..8).is_some_and(|c| c.eq_ignore_ascii_case("[$-F800]")) || code.get(..12).is_some_and(|c| c.eq_ignore_ascii_case("[$-X-SYSDATE"))
+}
+/// With the day of the week, as each language writes it.
+fn long_date(c: &crate::regional::Conventions) -> String {
+    format!("dddd\", \"{}", c.long_date)
+}
+
+/// The locale-dependent built-ins of one locale, parsed once, and the long date of its system.
 fn locals(r: crate::regional::Regional) -> &'static [Format] {
     use std::sync::OnceLock;
     static T: [OnceLock<Vec<Format>>; crate::regional::Regional::ALL.len()] = [const { OnceLock::new() }; crate::regional::Regional::ALL.len()];
-    T[r as usize].get_or_init(|| (0..50).map(|id| Format::parse(crate::regional::local_builtin(id, r).unwrap_or("General"))).collect())
+    T[r as usize].get_or_init(|| (0..50).map(|id| crate::regional::local_builtin(id, r).unwrap_or("General").to_string()).chain([long_date(r.conventions())]).map(|c| Format::parse(&c)).collect())
 }
 
 pub fn format_value(v: f64, code: &str, f1904: bool) -> Formatted {
@@ -1011,6 +1027,20 @@ mod tests {
     use super::*;
     fn t(v: f64, c: &str) -> String {
         format_value(v, c, false).text.replace(FIGURE_SPACE, " ")
+    }
+    /// Read in one language and seen in another, too.
+    #[test]
+    fn the_long_date_of_the_system_in_each_language() {
+        use crate::regional::{Regional, with_regional};
+        for code in ["[$-F800]dddd, mmmm dd, yyyy", "[$-x-sysdate]dddd, mmmm dd, yyyy"] {
+            let f = with_regional(Regional::EsEs, || Format::parse(code));
+            let of = |r: Regional| with_regional(r, || f.number(45366.6, false).text);
+            assert_eq!(of(Regional::EsEs), "viernes, 15 de marzo de 2024");
+            assert_eq!(of(Regional::EnUs), "Friday, March 15, 2024");
+            assert_eq!(of(Regional::DeDe), "Freitag, 15. März 2024");
+            assert_eq!(f.local_code(), code);
+            assert!(f.is_date());
+        }
     }
     #[test]
     fn usual_numbers_are_rounded_like_any() {

@@ -45,7 +45,7 @@ mod tests {
 
     #[test]
     fn the_digits_of_each_letter() {
-        for (name, size, px) in [("Calibri", 11., 7.), ("Calibri", 12., 8.), ("Arial", 10., 7.), ("ARIAL ", 8., 6.), ("Times New Roman", 12., 8.), ("Verdana", 10., 8.), ("Unknown", 11., 7.), ("Arial", f64::NAN, 8.), ("Arial", 0., 1.)] {
+        for (name, size, px) in [("Calibri", 11., 7.), ("Calibri", 12., 8.), ("Arial", 10., 7.), ("ARIAL ", 8., 6.), ("Times New Roman", 12., 8.), ("Verdana", 10., 8.), ("Unknown", 11., 7.), ("Aptos Narrow", 11., 7.), ("Arial", f64::NAN, 8.), ("Arial", 0., 1.)] {
             assert_eq!(digit(name, size), px, "{name} {size}");
         }
         assert_eq!([7., 8.].map(|d| (usual(8., d), widest(d))), [(64., 1790.), (72., 2045.)]);
