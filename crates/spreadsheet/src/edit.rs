@@ -2458,6 +2458,7 @@ impl Editor {
         self.unselected = self.open_on(l.active, mend)? && !apart.is_empty();
         self.refresh_charts(l)?;
         self.refresh_cameras(l)?;
+        self.refresh_linked_texts(l)?;
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.package);
         // What has been deleted stays here, for undo, and not in the file.

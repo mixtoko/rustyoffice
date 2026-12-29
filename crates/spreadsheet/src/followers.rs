@@ -37,7 +37,7 @@ pub(crate) fn fix_source(e: &mut Elem, own: bool, name: &str, op: &Op) -> bool {
     true
 }
 /// Some shape of a drawing shows a cell.
-fn shows_cells(b: &[u8]) -> bool {
+pub(crate) fn shows_cells(b: &[u8]) -> bool {
     const KEY: &[u8] = b"textlink=";
     memchr::memmem::find_iter(b, KEY).any(|k| b.get(k + KEY.len()).zip(b.get(k + KEY.len() + 1)).is_some_and(|(q, x)| q != x))
 }

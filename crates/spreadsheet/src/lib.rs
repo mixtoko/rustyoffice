@@ -42,6 +42,7 @@ mod chart_caches;
 pub mod chart_link;
 mod chart_names;
 mod followers;
+mod linked_text;
 mod chart_place;
 pub use chart_place::ChartAt;
 pub mod edit_chart;

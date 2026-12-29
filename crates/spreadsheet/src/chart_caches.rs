@@ -55,8 +55,12 @@ impl Stale {
             }
             let Some((sheet, cells)) = l.chart_ref(f).rsplit_once('!') else { return false };
             let (Some(i), Some(r)) = (l.sheet_index(&parse::sheet_name(&format!("{sheet}!"))), Range::read(cells)) else { return false };
-            parts.get(i).and_then(|p| self.sheets.get(p)).is_some_and(|t| areas::intersect(*t, r).is_some())
+            parts.get(i).is_some_and(|p| self.touched(p, r))
         })
+    }
+    /// Whether some of those cells were touched.
+    pub fn touched(&self, part: &str, r: Range) -> bool {
+        self.all || self.sheets.get(part).is_some_and(|t| areas::intersect(*t, r).is_some())
     }
 }
 
@@ -338,7 +342,8 @@ fn renew(cache: &mut Elem, now: Vec<Option<String>>, numbers: bool, counted: boo
         return Some(false);
     }
     let was: Vec<Option<Elem>> = now.iter().zip(was).map(|(a, p)| p.filter(|_| same(a, p)).cloned()).collect();
-    let pre = cache.prefix().to_string();
+    // The cache of the labels that are in cells is of an extension, and what is inside is not.
+    let pre = cache.elems().next().unwrap_or(cache).prefix().to_string();
     let pre = if pre.is_empty() { pre } else { format!("{pre}:") };
     cache.children.retain(|c| !matches!(c, Child::E(e) if e.is("pt") || e.is("ptCount")));
     let mut points = vec![];

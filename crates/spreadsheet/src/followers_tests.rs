@@ -222,3 +222,19 @@ fn a_rule_that_is_cut_goes_on_looking_at_the_same() {
     assert_eq!(inside(&sheet(&l, &mut e, 1), "formula")[0].replace("&lt;", "<"), "AND(E8>'Uno'!$C$1,E8<'Uno'!B3)");
     assert_eq!(l.sheets[1].conditional[0].ranges, [r("E8:E9")]);
 }
+/// The filters that each person has of a shared book, and the cells of an XML map, stayed where they were.
+#[test]
+fn filters_of_each_person_and_cells_of_a_map_follow_their_cells() {
+    let views = "<namedSheetViews xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2019/namedsheetviews\" xmlns:x=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><namedSheetView name=\"Mine\" id=\"{0}\"><nsvFilter filterId=\"{1}\" ref=\"A1:C6\" tableId=\"0\"><columnFilter colId=\"0\"/><columnFilter colId=\"2\"/><sortRules><sortRule colId=\"1\"><sortCondition ref=\"B1:B6\"/></sortRule></sortRules></nsvFilter></namedSheetView></namedSheetViews>";
+    let map = "<singleXmlCells xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><singleXmlCell id=\"1\" r=\"B8\" connectionId=\"0\"/><singleXmlCell id=\"2\" r=\"C9\" connectionId=\"0\"/></singleXmlCells>";
+    let kind = "http://schemas.microsoft.com/office/2019/04/relationships/namedSheetView";
+    let (mut l, mut e) = book(["", ""], &[(kind, "xl/namedSheetViews/namedSheetView1.xml", views.into()), ("tableSingleCells", "xl/tables/tableSingleCells1.xml", map.into())]);
+    e.insert(&mut l, 0, Axis2::Rows, 0, 2).unwrap();
+    e.insert(&mut l, 1, Axis2::Rows, 0, 5).unwrap();
+    // The first column of the filter goes away, and one of the cells.
+    e.insert(&mut l, 0, Axis2::Columns, 0, -1).unwrap();
+    e.insert(&mut l, 0, Axis2::Rows, 10, -1).unwrap();
+    let s = part(&l, &mut e, "xl/namedSheetViews/namedSheetView1.xml");
+    assert_eq!((said(&s, "ref"), said(&s, "colId")), (vec!["A3:B8".to_string(), "A3:A8".into()], vec!["1".to_string(), "0".into()]));
+    assert_eq!(said(&part(&l, &mut e, "xl/tables/tableSingleCells1.xml"), "r"), ["A10"]);
+}

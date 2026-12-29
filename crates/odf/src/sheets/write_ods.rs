@@ -772,6 +772,9 @@ impl Xlsx {
         if self.sources.lost {
             self.warning("Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.");
         }
+        if q.names().any(|n| n.starts_with("xl/namedsheetviews/") || n == "xl/xmlmaps.xml") {
+            self.warning("Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.");
+        }
         self.changes = super::changes::Written::read(q);
         self.custom_views.workbook(&w);
         self.table_columns = super::tables_kept::MAX_COLUMNS;
@@ -3179,6 +3182,9 @@ impl Xlsx {
                         self.warning("Algún gráfico no se pudo guardar en ODS.");
                         continue;
                     };
+                    if chart.is_some_and(|r| q.relationships(&r.target).values().any(|r| r.kind == "chartUserShapes")) {
+                        self.warning("Lo que hay dibujado encima de un gráfico no se guarda en ODS.");
+                    }
                     if c.lessened {
                         self.warning("Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.");
                     }

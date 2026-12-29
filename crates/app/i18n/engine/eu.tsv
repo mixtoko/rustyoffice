@@ -1400,6 +1400,8 @@ las líneas dobles o triples se guardan, pero otros programas las enseñan senci
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	gradientea edo eredua duten lerroak eta letrak gordetzen dira, baina beste programek kolore bakarrean erakusten dituzte
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	alde batetik bestera banatutako paragrafoak gordetzen dira, baina beste programek justifikatuta erakusten dituzte
 Las guías fonéticas de las celdas no se guardan en ODS.	Gelaxken gida fonetikoak ez dira ODSn gordetzen.
+Lo que hay dibujado encima de un gráfico no se guarda en ODS.	Grafiko baten gainean marraztutakoa ez da ODSn gordetzen.
+Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.	Pertsona bakoitzaren orri-ikuspegiak eta Excel-en XML mapak ez dira ODSn gordetzen.
 Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	Gelaxken ereduak eta gradienteak gordetzen dira, baina beste programek kolore lau gisa erakusten dituzte.
 Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	Liburuaren taula-estilo propioak gordetzen dira, baina beste programek taula estilorik gabe erakusten dute.
 Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	Baldintzapeko formatu batean banan-banan aukeratutako ikonoak gordetzen dira, baina beste programek beren multzokoak erakusten dituzte.

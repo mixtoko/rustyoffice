@@ -772,7 +772,7 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
                     e.set_attr("sqref", &list(&t));
                 }
             }
-            "mergeCell" | "hyperlink" | "comment" | "threadedComment" | "table" | "autoFilter" | "sortState" | "sortCondition" => {
+            "mergeCell" | "hyperlink" | "comment" | "threadedComment" | "table" | "autoFilter" | "nsvFilter" | "sortState" | "sortCondition" => {
                 if let Some(r) = e.attr("ref").and_then(|t| Range::read(&t)) {
                     e.set_attr("ref", &whole_after(r, op).map(|r| r.a1()).unwrap_or_default());
                 }
@@ -790,8 +790,11 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
                 e.set_attr("r", &move_range(r, op).map(|r| r.a1()).unwrap_or_default());
             }
         }
-        if let (true, Some(r)) = (e.is("autoFilter"), e.attr("ref").and_then(|t| Range::read(&t))) {
+        if let (true, Some(r)) = (matches!(e.local(), "autoFilter" | "nsvFilter"), e.attr("ref").and_then(|t| Range::read(&t))) {
             filter_columns(e, r, op);
+            if let Some(s) = e.child_mut("sortRules") {
+                filter_columns(s, r, op);
+            }
         }
         for k in ["ref", "sqref", "topLeftCell", "activeCell"] {
             // `r:id` and the like are not cells.
@@ -829,7 +832,7 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
             b.set_attr("id", &without_rows(v, i).to_string());
         }
     }
-    if custom && e.is("cellWatch") {
+    if custom && matches!(e.local(), "cellWatch" | "singleXmlCell") {
         if let Some(r) = e.attr("r").and_then(|t| Range::read(&t)) {
             e.set_attr("r", &place(op, r.f0, r.c0).map(|p| Range::single(p.0, p.1).a1()).unwrap_or_default());
         }
@@ -844,10 +847,10 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
         e.set_attr("count", &n.to_string());
     }
     let sin = |x: &Elem| {
-        matches!(x.local(), "mergeCell" | "hyperlink" | "autoFilter" | "ignoredError" | "protectedRange" | "comment" | "threadedComment" | "sortState" | "sortCondition") && (x.attr("ref").as_deref() == Some("") || x.attr("sqref").as_deref() == Some(""))
+        matches!(x.local(), "mergeCell" | "hyperlink" | "autoFilter" | "nsvFilter" | "ignoredError" | "protectedRange" | "comment" | "threadedComment" | "sortState" | "sortCondition") && (x.attr("ref").as_deref() == Some("") || x.attr("sqref").as_deref() == Some(""))
             || matches!(x.local(), "conditionalFormatting" | "dataValidation" | "sparkline" | "ignoredError" | "protectedRange") && (x.attr("sqref").as_deref() == Some("") || x.child("sqref").is_some_and(|s| s.text().is_empty()))
             || x.is("mergeCell") && x.attr("ref").is_some_and(|r| !r.contains(':'))
-            || x.is("cellWatch") && x.attr("r").as_deref() == Some("")
+            || matches!(x.local(), "cellWatch" | "singleXmlCell") && x.attr("r").as_deref() == Some("")
             || x.is("dataRef") && x.attr("ref").as_deref() == Some("")
     };
     e.children.retain(|h| !matches!(h, Child::E(x) if sin(x)));
@@ -1346,8 +1349,9 @@ impl Editor {
         let q = &mut self.package;
         let mentions = |s: &str| s.contains('!') || s.contains("&#") || s.contains(&*escape(name)) || s.contains(name);
         // Defined names, charts, tables and pivot table sources.
-        let parts: Vec<String> = q.names().filter(|n| n.ends_with(".xml") && (n.starts_with("xl/charts/chart") || n.starts_with("xl/tables/") || n.starts_with("xl/pivotcache/pivotcachedefinition") || *n == "xl/connections.xml") || *n == self.workbook_part.to_lowercase()).map(String::from).collect();
-        let tables = dangling(q, &self.parts[i], "table");
+        let parts: Vec<String> = q.names().filter(|n| n.ends_with(".xml") && (n.starts_with("xl/charts/chart") || n.starts_with("xl/tables/") || n.starts_with("xl/namedsheetviews/") || n.starts_with("xl/pivotcache/pivotcachedefinition") || *n == "xl/connections.xml") || *n == self.workbook_part.to_lowercase()).map(String::from).collect();
+        // Its tables, the cells that were taken from an XML and what each person filters.
+        let tables: Vec<String> = ["table", "tableSingleCells", "namedSheetView"].iter().flat_map(|k| dangling(q, &self.parts[i], k)).collect();
         for p in parts {
             let b = q.part(&p).map_err(err)?;
             let own = tables.iter().any(|t| t.eq_ignore_ascii_case(&p));

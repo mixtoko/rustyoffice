@@ -111,12 +111,16 @@ impl Out {
             let Some(p) = p else { continue };
             queries.extend(q.relationships(p).into_values().filter(|r| r.kind == "queryTable" && !r.external).map(|r| (i, r.target)));
         }
+        let part = rels.values().find(|r| r.kind == "connections" && !r.external).map(|r| r.target.clone());
+        let connections = part.and_then(|p| q.xml(&p).ok());
+        // Those of a table, and the ones that no cells have, as the queries of Power Query, do not go.
+        let mut alone: HashSet<i64> = connections.iter().flat_map(|x| x.all_items("connection").filter_map(|c| c.num("id"))).collect();
         if queries.is_empty() {
+            o.lost = !alone.is_empty();
             return o;
         }
         o.lost = queries.len() > MAX;
-        let part = rels.values().find(|r| r.kind == "connections" && !r.external).map(|r| r.target.clone());
-        let known: HashMap<i64, (String, Which)> = part.and_then(|p| q.xml(&p).ok()).map_or_else(HashMap::new, |x| x.all_items("connection").take(MAX).filter_map(of_connection).map(|(id, t, w)| (id, (t, w))).collect());
+        let known: HashMap<i64, (String, Which)> = connections.map_or_else(HashMap::new, |x| x.all_items("connection").take(MAX).filter_map(of_connection).map(|(id, t, w)| (id, (t, w))).collect());
         let mut names = HashMap::new();
         for d in w.child("definedNames").iter().flat_map(|d| d.all_items("definedName")) {
             if let (Some(n), Some(i)) = (d.attr("name"), d.num::<usize>("localSheetId")) {
@@ -126,7 +130,9 @@ impl Out {
         for (i, p) in queries.into_iter().take(MAX) {
             let found = (|| {
                 let x = q.xml(&p).ok()?;
-                let (target, which) = known.get(&x.num("connectionId")?)?.clone();
+                let id = x.num("connectionId")?;
+                let (target, which) = known.get(&id)?.clone();
+                alone.remove(&id);
                 let cells = names.get(&(i, plain(x.attr("name")?)))?;
                 let r = super::write_ods::range(cells)?;
                 Some((r, target, which))
@@ -137,6 +143,7 @@ impl Out {
             };
             o.at.entry(i).or_default().push(((r.0, r.1), Source { target, which, size: (r.2 - r.0 + 1, r.3 - r.1 + 1) }));
         }
+        o.lost |= !alone.is_empty();
         o
     }
     /// The elements of a sheet, each with its cell. Two of the same cell cannot be: the last one.
