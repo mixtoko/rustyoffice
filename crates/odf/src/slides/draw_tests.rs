@@ -105,7 +105,7 @@ fn editor_changes_reach_the_odg() {
     // A4 portrait, in points.
     e.poner_tamano(595.3, 841.9).unwrap();
     e.poner_nombre_pagina(0, "Planta").unwrap();
-    e.poner_capas(vec![Layer { name: "Cotas".into(), visible: true, printable: false, locked: true, says: ["Las <cotas>".into(), "De obra".into()] }]).unwrap();
+    e.poner_capas(vec![Layer { name: "Cotas".into(), visible: true, printable: false, locked: true, says: ["Las <cotas>".into(), "De obra\ny reforma".into()] }]).unwrap();
     e.poner_estilo_relleno(0, &ids[..1], FillStyle::Gradient(3)).unwrap();
     e.poner_capa(0, &ids[..1], Some("Cotas")).unwrap();
     e.poner_estilo_relleno(0, &ids[1..2], FillStyle::Hatch("cross")).unwrap();
@@ -116,7 +116,7 @@ fn editor_changes_reach_the_odg() {
     let (content, styles) = (part(&back, "content.xml"), part(&back, "styles.xml"));
     assert!(styles.contains("fo:page-width=\"21cm\"") || styles.contains("fo:page-width=\"21.0"), "{styles}");
     assert!(content.contains("draw:name=\"Planta\""), "{content}");
-    assert!(styles.contains("<draw:layer draw:name=\"Cotas\" draw:display=\"screen\" draw:protected=\"true\"><svg:title>Las &lt;cotas&gt;</svg:title><svg:desc>De obra</svg:desc></draw:layer>"), "{styles}");
+    assert!(styles.contains("<draw:layer draw:name=\"Cotas\" draw:display=\"screen\" draw:protected=\"true\"><svg:title>Las &lt;cotas&gt;</svg:title><svg:desc>De obra\ny reforma</svg:desc></draw:layer>"), "{styles}");
     assert!(styles.contains("draw:style=\"radial\"") && styles.contains("<draw:hatch "), "{styles}");
     assert!(content.contains("draw:opacity=\"50%\""), "{content}");
     assert_eq!(content.matches("draw:layer=\"Cotas\"").count(), 1, "{content}");

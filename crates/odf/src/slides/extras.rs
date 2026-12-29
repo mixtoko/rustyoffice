@@ -238,7 +238,7 @@ mod tests {
         assert_eq!(read_shape(&nv), extras);
         assert_eq!(get(&extras, "hatch"), Some("45 0.1cm 2"));
         assert!(shape_ext(&[]).is_empty());
-        let layers = vec![Layer { name: "Capa 1".into(), visible: false, printable: true, locked: true, says: ["Cotas & \"más\"".into(), "De obra".into()] }, Layer { name: "layout".into(), visible: true, printable: false, locked: false, says: Default::default() }];
+        let layers = vec![Layer { name: "Capa 1".into(), visible: false, printable: true, locked: true, says: ["Cotas & \"más\"".into(), "De obra\ny reforma".into()] }, Layer { name: "layout".into(), visible: true, printable: false, locked: false, says: Default::default() }];
         let p = Node::read(format!("<p:presentation xmlns:p=\"p\"><p:sldSz cx=\"1\" cy=\"1\"/>{}</p:presentation>", layers_ext(&layers, Scale::default())).as_bytes()).unwrap();
         assert_eq!(read_layers(&p), layers);
         let set = layer_set_xml(&layers);
