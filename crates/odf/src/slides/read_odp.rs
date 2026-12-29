@@ -93,6 +93,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         p.greatest_gap = super::guides::gaps_add_up(&s).map_or(p.greatest_gap, |added| !added);
         p.scale = super::guides::scale_of(&s, p.scale.unit).unwrap_or(p.scale);
     }
+    super::guides::color(&mut p.guides, &content);
     if cut {
         p.warnings.insert(crate::CUT.trim_end_matches('.').into());
     }
@@ -436,7 +437,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
     }
     let names: Vec<Option<&str>> = pres_el.all_items("draw:page").map(|pg| pg.attr("draw:name")).collect();
-    super::sections::read(pres_el, &names, &mut p.slides);
+    p.empty_sections = super::sections::read(pres_el, &names, &mut p.slides);
     p.show = super::show::from_odp(pres_el, &names, o.ours);
     // What the placeholders do not say is in the styles of their master, which take it from here.
     p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country"), t.attr("style:rfc-language-tag")));

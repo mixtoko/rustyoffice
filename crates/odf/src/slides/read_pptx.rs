@@ -159,6 +159,14 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     if l.unused_own(&layouts, &masters) {
         l.p.warnings.insert("los diseños propios que no usa ninguna diapositiva no se guardan en ODP".into());
     }
+    super::unsaid::around(&pres.node, &mut l.p.warnings);
+    for (k, d) in layouts.iter().chain(&masters).enumerate() {
+        if !layouts[..k.min(layouts.len())].contains(d) && !masters[..k.saturating_sub(layouts.len())].contains(d) {
+            if let Some(part) = l.part(d) {
+                super::unsaid::around(&part.node, &mut l.p.warnings);
+            }
+        }
+    }
     join_equal(&mut l.p, &mut layouts, &mut masters);
     l.name_masters(&layouts, &masters);
     if l.p.masters.is_empty() {
@@ -171,7 +179,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     if l.p.slides.is_empty() {
         l.p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
     }
-    for (s, name) in l.p.slides.iter_mut().zip(sections(&pres.node)) {
+    let (named, empty) = sections(&pres.node);
+    l.p.empty_sections = empty;
+    for (s, name) in l.p.slides.iter_mut().zip(named) {
         s.section = name;
     }
     // Slide show settings, with the slides by their relationship ids as read above.
@@ -1743,19 +1753,27 @@ pub(crate) fn paths(g: &Node, v: &HashMap<String, f64>) -> Vec<Path> {
 }
 
 /// For each slide, the name of the section that starts there (`p14:sectionLst`). The first slides
-/// may be in none.
-fn sections(pres: &Node) -> Vec<Option<String>> {
+/// may be in none. And those without slides, with the slide that each one goes before.
+fn sections(pres: &Node) -> (Vec<Option<String>>, Vec<(usize, String)>) {
     let ids: Vec<Option<&str>> = pres.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).take(5000).map(|s| s.attr("id")).collect();
     let mut v = vec![None; ids.len()];
-    let Some(l) = pres.child("extLst").and_then(|l| l.all_items("ext").find_map(|e| e.child("sectionLst"))) else { return v };
+    let Some(l) = pres.child("extLst").and_then(|l| l.all_items("ext").find_map(|e| e.child("sectionLst"))) else { return (v, vec![]) };
+    let (mut empty, mut waiting) = (vec![], 0);
     let at: HashMap<&str, usize> = ids.iter().enumerate().filter_map(|(k, i)| Some(((*i)?, k))).collect();
     for s in l.all_items("section").take(5000) {
+        let title = || s.attr("name").unwrap_or("").chars().take(super::sections::MAX_NAME).collect::<String>();
+        if s.child("sldIdLst").is_none_or(|l| l.child("sldId").is_none()) {
+            empty.push((ids.len(), title()));
+            continue;
+        }
         let first = s.child("sldIdLst").and_then(|l| l.all_items("sldId").filter_map(|i| at.get(i.attr("id")?)).min());
         if let Some(k) = first {
-            v[*k] = Some(s.attr("name").unwrap_or("").chars().take(200).collect());
+            v[*k] = Some(title());
+            empty[waiting..].iter_mut().for_each(|e: &mut (usize, String)| e.0 = *k);
+            waiting = empty.len();
         }
     }
-    v
+    (v, empty)
 }
 
 /// What the effects of a slide need from the file.

@@ -73,3 +73,26 @@ fn the_controls_of_a_slide_are_told() {
     let w = from_pptx(&q.write().unwrap()).unwrap().warnings;
     assert!(w.len() == 1 && w[0].contains("ActiveX"), "{w:?}");
 }
+#[test]
+fn what_add_ins_put_and_the_guides_of_a_master_are_told() {
+    let tags = "las etiquetas y los datos que los complementos ponen en la presentación se pierden";
+    let list = "<p:custDataLst><p:tags r:id=\"rId99\"/></p:custDataLst>";
+    let of = |part: &str, before: &str, x: &str| {
+        let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+        let s = String::from_utf8(q.part(part).unwrap()).unwrap();
+        assert!(s.contains(before), "{s}");
+        q.set(part, s.replacen(before, &format!("{x}{before}"), 1).into_bytes());
+        from_pptx(&q.write().unwrap()).unwrap().warnings
+    };
+    let shape = format!("<p:sp><p:nvSpPr><p:cNvPr id=\"90\" name=\"F\"/><p:cNvSpPr/><p:nvPr>{list}</p:nvPr></p:nvSpPr><p:spPr/></p:sp>");
+    let master = "ppt/slideMasters/slideMaster1.xml";
+    let full = |s: &str| format!("{}{}.", s[..1].to_uppercase(), &s[1..]);
+    for (part, before, x) in [("ppt/presentation.xml", "<p:defaultTextStyle", list), (SLIDE, "</p:cSld>", list), (SLIDE, "</p:spTree>", &shape), (master, "</p:spTree>", &shape), ("ppt/slideLayouts/slideLayout1.xml", "</p:spTree>", &shape)] {
+        let w = of(part, before, x);
+        assert!(w.iter().any(|w| *w == full(tags) || w == tags), "{part}: {w:?}");
+    }
+    let guides = "<p:extLst><p:ext uri=\"{27BBF7A9-308A-43DC-89C8-2F10F3537804}\"><p15:sldGuideLst xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\"><p15:guide id=\"1\" pos=\"800\"/></p15:sldGuideLst></p:ext></p:extLst>";
+    let w = of(master, "</p:sldMaster>", guides);
+    assert!(w.len() == 1 && w[0].to_lowercase().contains("las guías propias de los patrones"), "{w:?}");
+    assert!(from_pptx(&Editor::blank().bytes().unwrap()).unwrap().warnings.is_empty());
+}
