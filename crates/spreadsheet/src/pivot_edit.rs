@@ -46,6 +46,8 @@ struct Saved {
     named: Option<String>,
     /// Some title of its source is another one now, and its cache does not know.
     renamed: bool,
+    /// Its columns are not where they were: the numbers of the fields that its part has are not those of `def`.
+    aligned: bool,
 }
 
 /// Value of a cache item.
@@ -105,7 +107,11 @@ impl Editor {
         let page_idx = loc.and_then(|x| x.num::<u32>("rowPageCount")).unwrap_or(0);
         let page_idx = if page_idx > 0 { page_idx + 1 } else { 0 };
         let c = self.package.xml(&cache).map_err(err)?;
-        let (def, items) = match definition(l, &t, &c) {
+        // By their titles, if the columns are no longer where they were.
+        let first = definition(l, &t, &c);
+        let again = if first.is_err() { aligned(l, &t, &c).and_then(|(t, c)| definition(l, &t, &c).ok()) } else { None };
+        let aligned = again.is_some();
+        let (def, items) = match again.map_or(first, Ok) {
             Ok((d, items)) => {
                 let axes: Vec<usize> = d.on_axes().collect();
                 let items = ooxml::light_sort::small_map(axes.into_iter().filter_map(|f| Some((f, items.get(f)?.iter().map(Item::key).collect()))));
@@ -121,7 +127,7 @@ impl Editor {
             names.truncate(d.width());
             !renamed(&cfs, &names).is_some_and(|v| v.is_empty())
         });
-        Ok(Saved { part, cache, page_idx, location, def, items, named, renamed })
+        Ok(Saved { part, cache, page_idx, location, def, items, named, renamed, aligned })
     }
     /// What a table already in place summarizes, to change it.
     pub fn read_pivot(&mut self, l: &Workbook, sheet: usize, k: usize) -> R<Definition> {
@@ -567,7 +573,10 @@ impl Editor {
                     }
                     return Ok(());
                 }
-                let kept = g.def.as_ref().ok().map(|was| (was, crate::pivot_kept::before(a, &|f, k| g.items.get(&f)?.get(k).cloned())));
+                if g.aligned {
+                    lost = usize::from(["formats", "conditionalFormats"].iter().any(|n| a.root.child(n).is_some()));
+                }
+                let kept = g.def.as_ref().ok().filter(|_| !g.aligned).map(|was| (was, crate::pivot_kept::before(a, &|f, k| g.items.get(&f)?.get(k).cloned())));
                 for n in ["pivotFields", "rowFields", "rowItems", "colFields", "colItems", "pageFields", "dataFields", "formats", "conditionalFormats", "chartFormats", "filters"] {
                     while a.root.remove(n) {}
                 }
@@ -1202,16 +1211,15 @@ fn renamed(cfs: &[&Node], names: &[String]) -> Option<Vec<usize>> {
     sound.then_some(v)
 }
 
-/// Understands a saved table, if it is one of those that can be rebuilt. With the items of each
-/// field, in the order of its cache.
-pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<(Definition, Vec<Vec<Item>>), String> {
+/// Where the data of a table are, as its cache says.
+fn source(l: &Workbook, c: &Node) -> Result<(usize, Range), String> {
     let no = |m: &str| Err(format!("Esta tabla dinámica {m}: no se puede rehacer aquí"));
     let font = c.child("cacheSource").ok_or("La tabla dinámica no dice de dónde salen sus datos")?;
     if font.attr("type").is_some_and(|x| x != "worksheet") {
         return no("toma sus datos de fuera del libro");
     }
     let ws = font.child("worksheetSource").ok_or("La tabla dinámica no dice de dónde salen sus datos")?;
-    let (sheet, origin) = match (ws.attr("ref").and_then(Range::read), ws.attr("name")) {
+    Ok(match (ws.attr("ref").and_then(Range::read), ws.attr("name")) {
         (Some(r), _) => (ws.attr("sheet").and_then(|s| l.sheet_index(s)).ok_or("La hoja de origen ya no existe")?, r),
         (None, Some(n)) => {
             if let Some((i, t)) = l.sheets.iter().enumerate().find_map(|(i, h)| h.tables.iter().find(|t| t.name.eq_ignore_ascii_case(n)).map(|t| (i, t))) {
@@ -1224,7 +1232,89 @@ pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<(Definition
             }
         }
         _ => return Err("La tabla dinámica no dice de dónde salen sus datos".into()),
+    })
+}
+
+/// A table and its cache with their fields in the order that the columns of the source have now, by their
+/// titles, when some were put in, taken away or moved. `None` if one that is used is no longer there, if
+/// they are not the same ones by their titles.
+fn aligned(l: &Workbook, t: &Node, c: &Node) -> Option<(Node, Node)> {
+    let (sheet, origin) = source(l, c).ok()?;
+    let names = fields(l, &Definition::fresh(sheet, origin));
+    let was: Vec<&Node> = c.child("cacheFields")?.all_items("cacheField").collect();
+    let lower = |n: &str| n.trim().to_lowercase();
+    let mut at: HashMap<String, usize> = HashMap::new();
+    for (i, n) in names.iter().enumerate() {
+        // Two with the same title, or one without it, are not told apart.
+        if n.is_empty() || at.insert(lower(n), i).is_some() {
+            return None;
+        }
+    }
+    // Those that are not of a column, of groups or calculated, go after the ones that are.
+    let mut more = names.len()..;
+    let mut to: Vec<Option<usize>> = vec![];
+    for f in &was {
+        let own = at.get(&lower(f.attr("name").unwrap_or(""))).copied();
+        let apart = matches!(f.attr("databaseField"), Some("0" | "false"));
+        if apart && own.is_some() {
+            return None;
+        }
+        to.push(if apart { more.next() } else { own });
+    }
+    let mut from = vec![None; more.start];
+    for (i, k) in to.iter().enumerate() {
+        if let Some(k) = k {
+            if from[*k].replace(i).is_some() {
+                return None;
+            }
+        }
+    }
+    let element = |name: &str, attrs: &[(&str, &str)], children| Node::from_parts(name.as_bytes(), attrs.iter().map(|(k, v)| ((*k).into(), (*v).into())).collect(), children, String::new(), 0);
+    let mut c2 = c.clone();
+    c2.children.iter_mut().find(|x| x.is("cacheFields"))?.children = from.iter().enumerate().map(|(k, f)| f.map_or_else(|| element("cacheField", &[("name", names.get(k).map_or("", |n| n))], vec![element("sharedItems", &[], vec![])]), |f| was[f].clone())).collect();
+    // Each number of a field; -2, and its like in a reference, are the values.
+    let moved = |x: &mut Node, k: &str| -> Option<()> {
+        let Some(f) = x.num::<i64>(k).filter(|f| (0..4_294_967_294).contains(f)) else { return Some(()) };
+        let f = to.get(usize::try_from(f).ok()?).copied().flatten()?;
+        x.set_attr(k, &f.to_string());
+        Some(())
     };
+    for g in c2.children.iter_mut().filter(|x| x.is("cacheFields")).flat_map(|x| &mut x.children).flat_map(|f| &mut f.children).filter(|g| g.is("fieldGroup")) {
+        moved(g, "base")?;
+        moved(g, "par")?;
+    }
+    let mut t2 = t.clone();
+    // They count the fields too, and are only looks.
+    t2.children.retain(|x| !matches!(&*x.name, "formats" | "conditionalFormats" | "chartFormats"));
+    for x in &mut t2.children {
+        match &*x.name {
+            "pivotFields" => {
+                let old: Vec<Node> = x.all_items("pivotField").cloned().collect();
+                x.children = from.iter().map(|f| f.and_then(|f| old.get(f).cloned()).unwrap_or_else(|| element("pivotField", &[("showAll", "0")], vec![]))).collect();
+            }
+            "rowFields" | "colFields" => x.children.iter_mut().try_for_each(|f| moved(f, "x"))?,
+            "pageFields" | "filters" => x.children.iter_mut().try_for_each(|f| moved(f, "fld"))?,
+            "dataFields" => {
+                for f in &mut x.children {
+                    moved(f, "fld")?;
+                    if f.attr("showDataAs").is_none_or(|a| a == "normal") && f.children.is_empty() {
+                        f.set_attr("baseField", "0");
+                    } else {
+                        moved(f, "baseField")?;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    Some((t2, c2))
+}
+
+/// Understands a saved table, if it is one of those that can be rebuilt. With the items of each
+/// field, in the order of its cache.
+pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<(Definition, Vec<Vec<Item>>), String> {
+    let no = |m: &str| Err(format!("Esta tabla dinámica {m}: no se puede rehacer aquí"));
+    let (sheet, origin) = source(l, c)?;
     let cfs: Vec<&Node> = c.child("cacheFields").map(|x| x.all_items("cacheField").collect()).unwrap_or_default();
     if c.child("calculatedItems").is_some() {
         return no("tiene elementos calculados");
@@ -1461,7 +1551,47 @@ mod tests {
         assert!(cache.contains("name=\"Zona\"") && !cache.contains("Región"), "{cache}");
         assert_eq!(e.read_pivot(&l, 1, 0).unwrap(), def());
         e.write(&mut l, 0, vec![(0, 0, "Producto".into()), (0, 1, "Zona".into())]).unwrap();
+        // The other way round: each one goes on being the one of its title.
+        assert_eq!(e.read_pivot(&l, 1, 0).unwrap().rows, [1]);
+        // With one of them gone there is nothing to look for.
+        e.write(&mut l, 0, vec![(0, 1, "Lugar".into())]).unwrap();
         assert!(e.read_pivot(&l, 1, 0).is_err());
+    }
+    /// It could not be computed again, and went on with the old numbers.
+    #[test]
+    fn columns_come_and_go_in_the_source() {
+        let made = || {
+            let (mut l, mut e) = workbook(SALES);
+            let mut d = def();
+            d.columns = vec![1];
+            d.filters = vec![3];
+            d.hidden.insert(0, ["norte".to_string()].into());
+            e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
+            let hidden = e.read_pivot(&l, 1, 0).unwrap().hidden;
+            (l, e, hidden)
+        };
+        let total = |l: &Workbook| { let r = l.sheets[1].pivots[0]; l.visible(&l.sheets[1], r.f1, r.c1).to_string() };
+        let (mut l, mut e, hidden) = made();
+        let before = total(&l);
+        e.insert(&mut l, 0, crate::edit::Axis2::Columns, 2, 1).unwrap();
+        e.write(&mut l, 0, vec![(0, 2, "Tipo".into()), (1, 2, "a".into()), (4, 3, "1007".into())]).unwrap();
+        let d = e.read_pivot(&l, 1, 0).unwrap();
+        assert_eq!((d.rows, d.columns, d.filters, d.values[0].field, &d.hidden), (vec![0], vec![1], vec![4], 3, &hidden));
+        e.refresh_pivot(&mut l, 1, 0).unwrap();
+        assert_eq!(total(&l).parse::<f64>().unwrap(), before.parse::<f64>().unwrap() + 1000.);
+        let (l2, mut e2) = reread(&mut e, &l);
+        assert_eq!(e2.read_pivot(&l2, 1, 0).unwrap(), e.read_pivot(&l, 1, 0).unwrap());
+        assert_eq!(total(&l2), total(&l));
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(total(&l), before);
+        // One that is not used goes; one that is, cannot.
+        e.refresh_pivot(&mut l, 1, 0).unwrap();
+        e.insert(&mut l, 0, crate::edit::Axis2::Columns, 2, -1).unwrap();
+        e.refresh_pivot(&mut l, 1, 0).unwrap();
+        assert_eq!(total(&l).parse::<f64>().unwrap(), before.parse::<f64>().unwrap() + 1000.);
+        let (mut l, mut e, _) = made();
+        e.insert(&mut l, 0, crate::edit::Axis2::Columns, 1, -1).unwrap();
+        assert!(e.refresh_pivot(&mut l, 1, 0).is_err() && total(&l) == before);
     }
     #[test]
     fn sheets_move_and_copy_around_a_pivot() {
