@@ -6684,3 +6684,12 @@ RustyOffice {} está listo para instalar	RustyOffice {} è pronto per l’instal
 Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	RustyOffice si chiude, chiedendo prima di ciò che non è salvato, e si apre il programma di installazione.
 Si no se vuelve a abrir solo al terminar, ábrelo tú.	Se alla fine non si riapre da solo, aprilo tu.
 La versión anterior queda en {} hasta que se abra la nueva	La versione precedente resta in {} finché non si apre la nuova
+El archivo está cortado: le falta el final, y lo que hay no basta para enseñar nada. Vuelve a descargarlo o a copiarlo.	Il file è troncato: manca la fine, e quello che c'è non basta per mostrare nulla. Scaricalo o copialo di nuovo.
+El archivo está dañado: dentro solo hay ceros. Suele pasar cuando se interrumpe una copia. Vuelve a copiarlo del original.	Il file è danneggiato: dentro ci sono solo zeri. Di solito succede quando una copia viene interrotta. Copialo di nuovo dall'originale.
+El archivo está vacío: no tiene nada dentro. Si lo has copiado o descargado, prueba a hacerlo otra vez.	Il file è vuoto: non contiene nulla. Se lo hai copiato o scaricato, prova a farlo di nuovo.
+El archivo ya no está en su sitio. Puede que lo hayan borrado, movido o cambiado de nombre.	Il file non è più al suo posto. Forse è stato eliminato, spostato o rinominato.
+Es de un programa de Microsoft que RustyOffice no abre, o está dañado. Pide que lo guarden como DOCX, XLSX, PPTX o PDF.	È di un programma di Microsoft che RustyOffice non apre, o è danneggiato. Chiedi che lo salvino come DOCX, XLSX, PPTX o PDF.
+Es una carpeta, no un archivo. Ábrela y elige dentro el documento.	È una cartella, non un file. Aprila e scegli il documento al suo interno.
+La carpeta de este archivo ya no está. Si es de un disco externo o de la red, comprueba que esté conectado.	La cartella di questo file non c'è più. Se è su un disco esterno o in rete, controlla che sia collegato.
+No es un archivo que se pueda abrir.	Non è un file che si possa aprire.
+No se reconoce lo que tiene dentro: o está dañado, o es de otro programa. Si lo has descargado o te lo han enviado, consíguelo otra vez.	Non si riconosce quello che contiene: o è danneggiato, o è di un altro programma. Se lo hai scaricato o te lo hanno inviato, procuratelo di nuovo.

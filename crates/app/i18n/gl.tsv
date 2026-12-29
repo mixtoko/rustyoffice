@@ -6620,3 +6620,12 @@ RustyOffice {} está listo para instalar	RustyOffice {} está listo para instala
 Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	Péchase RustyOffice, preguntando antes polo que non estea gardado, e ábrese o instalador.
 Si no se vuelve a abrir solo al terminar, ábrelo tú.	Se non se volve abrir só ao rematar, ábreo ti.
 La versión anterior queda en {} hasta que se abra la nueva	A versión anterior queda en {} ata que se abra a nova
+El archivo está cortado: le falta el final, y lo que hay no basta para enseñar nada. Vuelve a descargarlo o a copiarlo.	O ficheiro está cortado: fáltalle o final, e o que hai non abonda para amosar nada. Volve descargalo ou copialo.
+El archivo está dañado: dentro solo hay ceros. Suele pasar cuando se interrumpe una copia. Vuelve a copiarlo del original.	O ficheiro está danado: dentro só hai ceros. Adoita pasar cando se interrompe unha copia. Volve copialo do orixinal.
+El archivo está vacío: no tiene nada dentro. Si lo has copiado o descargado, prueba a hacerlo otra vez.	O ficheiro está baleiro: non ten nada dentro. Se o copiaches ou descargaches, proba a facelo outra vez.
+El archivo ya no está en su sitio. Puede que lo hayan borrado, movido o cambiado de nombre.	O ficheiro xa non está no seu sitio. Pode que o borrasen, o movesen ou lle cambiasen o nome.
+Es de un programa de Microsoft que RustyOffice no abre, o está dañado. Pide que lo guarden como DOCX, XLSX, PPTX o PDF.	É dun programa de Microsoft que RustyOffice non abre, ou está danado. Pide que o garden como DOCX, XLSX, PPTX ou PDF.
+Es una carpeta, no un archivo. Ábrela y elige dentro el documento.	É un cartafol, non un ficheiro. Ábreo e elixe dentro o documento.
+La carpeta de este archivo ya no está. Si es de un disco externo o de la red, comprueba que esté conectado.	O cartafol deste ficheiro xa non está. Se é dun disco externo ou da rede, comproba que estea conectado.
+No es un archivo que se pueda abrir.	Non é un ficheiro que se poida abrir.
+No se reconoce lo que tiene dentro: o está dañado, o es de otro programa. Si lo has descargado o te lo han enviado, consíguelo otra vez.	Non se recoñece o que ten dentro: ou está danado, ou é doutro programa. Se o descargaches ou cho enviaron, consígueo outra vez.

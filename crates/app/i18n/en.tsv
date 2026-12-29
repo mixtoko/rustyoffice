@@ -6686,3 +6686,12 @@ RustyOffice {} está listo para instalar	RustyOffice {} is ready to install
 Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	RustyOffice closes, asking first about anything not saved, and the installer opens.
 Si no se vuelve a abrir solo al terminar, ábrelo tú.	If it does not open again by itself at the end, open it yourself.
 La versión anterior queda en {} hasta que se abra la nueva	The previous version stays in {} until the new one is opened
+El archivo está cortado: le falta el final, y lo que hay no basta para enseñar nada. Vuelve a descargarlo o a copiarlo.	The file is cut short: its end is missing, and what there is is not enough to show anything. Download it or copy it again.
+El archivo está dañado: dentro solo hay ceros. Suele pasar cuando se interrumpe una copia. Vuelve a copiarlo del original.	The file is damaged: there are only zeros inside. It usually happens when a copy is interrupted. Copy it again from the original.
+El archivo está vacío: no tiene nada dentro. Si lo has copiado o descargado, prueba a hacerlo otra vez.	The file is empty: there is nothing inside. If you copied or downloaded it, try doing it again.
+El archivo ya no está en su sitio. Puede que lo hayan borrado, movido o cambiado de nombre.	The file is no longer there. It may have been deleted, moved or renamed.
+Es de un programa de Microsoft que RustyOffice no abre, o está dañado. Pide que lo guarden como DOCX, XLSX, PPTX o PDF.	It is from a Microsoft program that RustyOffice does not open, or it is damaged. Ask for it to be saved as DOCX, XLSX, PPTX or PDF.
+Es una carpeta, no un archivo. Ábrela y elige dentro el documento.	It is a folder, not a file. Open it and choose the document inside.
+La carpeta de este archivo ya no está. Si es de un disco externo o de la red, comprueba que esté conectado.	The folder of this file is no longer there. If it is on an external drive or on the network, check that it is connected.
+No es un archivo que se pueda abrir.	It is not a file that can be opened.
+No se reconoce lo que tiene dentro: o está dañado, o es de otro programa. Si lo has descargado o te lo han enviado, consíguelo otra vez.	What is inside is not recognized: either it is damaged or it is from another program. If you downloaded it or it was sent to you, get it again.

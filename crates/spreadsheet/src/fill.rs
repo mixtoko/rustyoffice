@@ -295,10 +295,47 @@ pub enum Filled {
     Contents,
 }
 /// The cells of each column, or of each row, that a fill starts from, with their styles.
-fn lines(l: &Workbook, i: usize, from: Range, vertical: bool) -> Vec<(u32, Vec<(Content, u16)>)> {
+fn lines(l: &Workbook, i: usize, from: Range, way: &Way) -> Vec<(u32, Vec<(Content, u16)>)> {
     let cell = |f: u32, c: u32| (Editor::copied(l, i, Range::single(f, c), f, c), l.sheets[i].style(f, c));
-    let across = if vertical { from.c0..=from.c1 } else { from.f0..=from.f1 };
-    across.map(|x| (x, if vertical { (from.f0..=from.f1).map(|f| cell(f, x)).collect() } else { (from.c0..=from.c1).map(|c| cell(x, c)).collect() })).collect()
+    let across = if way.vertical { from.c0..=from.c1 } else { from.f0..=from.f1 };
+    across.map(|x| (x, way.sources.iter().map(|k| if way.vertical { cell(*k, x) } else { cell(x, *k) }).collect())).collect()
+}
+/// The rows, or the columns, that a fill goes over. Down a list with a filter only those that are seen count.
+pub(crate) struct Way {
+    pub(crate) vertical: bool,
+    /// The filter hides some of them: what would be a series is copied, as in Excel, unless it is asked for.
+    pub(crate) filtered: bool,
+    /// Where what is filled comes from.
+    pub(crate) sources: Vec<u32>,
+    /// Those that are filled, and how far each is from the first of the sources.
+    pub(crate) targets: Vec<(u32, i64)>,
+}
+impl Way {
+    pub(crate) fn of(l: &Workbook, i: usize, from: Range, to: Range) -> Way {
+        let vertical = to.c0 == from.c0 && to.c1 == from.c1;
+        let (a0, a1, b0, b1) = if vertical { (from.f0, from.f1, to.f0, to.f1) } else { (from.c0, from.c1, to.c0, to.c1) };
+        let h = &l.sheets[i];
+        let filtered = vertical && h.has_filtered(to.f0, to.f1);
+        let seen = |k: &u32| !filtered || !h.filtered(*k);
+        let mut sources: Vec<u32> = (a0..=a1).filter(seen).collect();
+        if sources.is_empty() {
+            sources = (a0..=a1).collect();
+        }
+        let n = sources.len() as i64;
+        let mut targets: Vec<(u32, i64)> = (b0..a0).rev().filter(seen).zip(1..).map(|(k, d)| (k, -d)).collect();
+        targets.reverse();
+        targets.extend((a1 + 1..=b1).filter(seen).zip(n..));
+        Way { vertical, filtered, sources, targets }
+    }
+    /// Which of the sources goes `d` away from the first one.
+    pub(crate) fn source(&self, d: i64) -> usize {
+        d.rem_euclid(self.sources.len() as i64) as usize
+    }
+    /// A formula of that source, in row or column `k`.
+    pub(crate) fn moved(&self, t: &str, source: usize, k: u32) -> String {
+        let m = k as i64 - self.sources[source] as i64;
+        if self.vertical { functions::shift(t, m, 0) } else { functions::shift(t, 0, m) }
+    }
 }
 /// Whether the fill handle goes on with a series there by itself, and whether there may be one.
 pub fn can_go_on(l: &Workbook, i: usize, from: Range, to: Range) -> Option<(bool, bool)> {
@@ -306,10 +343,11 @@ pub fn can_go_on(l: &Workbook, i: usize, from: Range, to: Range) -> Option<(bool
     if (from.f1 - from.f0 + 1) as u64 * (from.c1 - from.c0 + 1) as u64 > MAX_CELLS {
         return None;
     }
-    let v = lines(l, i, from, to.c0 == from.c0 && to.c1 == from.c1);
+    let way = Way::of(l, i, from, to);
+    let v = lines(l, i, from, &way);
     let goes_on = v.iter().any(|o| Line::of(l, &o.1).at(o.1.len() as i64).is_some());
     let number = v.iter().any(|o| matches!(&o.1[..], [(c, _)] if c.formula.is_none() && matches!(c.value, Value::Num(_))));
-    Some((goes_on, goes_on || number))
+    Some((goes_on && !way.filtered, goes_on || number))
 }
 /// How the cells of a column, or of a row, go on.
 pub(crate) enum Line {
@@ -472,34 +510,30 @@ impl Editor {
     /// Fills from `from` to `to` in one of the ways that are offered once it is done. `series`: how the
     /// contents go when only they do.
     pub fn fill_as(&mut self, l: &mut Workbook, i: usize, from: Range, to: Range, what: Filled, series: bool) -> Result<(), String> {
-        let vertical = to.c0 == from.c0 && to.c1 == from.c1;
         if (to.f1 - to.f0 + 1) as u64 * (to.c1 - to.c0 + 1) as u64 > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());
         }
+        let way = Way::of(l, i, from, to);
         let series = what == Filled::Series || what == Filled::Contents && series;
         let mut v = vec![];
-        for origin in lines(l, i, from, vertical) {
-            let line = if series { Line::of(l, &origin.1) } else { Line::Again };
-            let (x, origin) = origin;
-            let (a0, a1, b0, b1) = if vertical { (from.f0, from.f1, to.f0, to.f1) } else { (from.c0, from.c1, to.c0, to.c1) };
-            let n = origin.len() as i64;
-            for k in (b0..a0).chain(a1 + 1..=b1) {
-                let d = k as i64 - a0 as i64;
-                let o = &origin[d.rem_euclid(n) as usize];
-                let m = d - d.rem_euclid(n);
+        for (x, origin) in lines(l, i, from, &way) {
+            let line = if series { Line::of(l, &origin) } else { Line::Again };
+            for &(k, d) in &way.targets {
+                let s = way.source(d);
+                let o = &origin[s];
                 let content = || {
                     if let Some(x) = line.at(d) {
                         return crate::edit::Content::from_value(x);
                     }
                     let mut c = o.0.clone();
                     if let Some(t) = &c.formula {
-                        c.formula = Some(if vertical { functions::shift(t, m, 0) } else { functions::shift(t, 0, m) });
-                    } else if let (Value::Num(x), 1, true) = (&c.value, n, series) {
+                        c.formula = Some(way.moved(t, s, k));
+                    } else if let (Value::Num(x), 1, true) = (&c.value, origin.len(), series) {
                         c = crate::edit::Content::from_value(Value::Num(x + d as f64));
                     }
                     c
                 };
-                let (f, c) = if vertical { (k, x) } else { (x, k) };
+                let (f, c) = if way.vertical { (k, x) } else { (x, k) };
                 if !l.sheets[i].filtered(f) {
                     v.push((f, c, (what != Filled::Formats).then(content), (what != Filled::Contents).then_some(o.1)));
                 }
@@ -511,24 +545,21 @@ impl Editor {
     /// The fill handle dragged with Ctrl, as in Excel: what would be a series is copied (formulas
     /// with their relative references moved), and a single number counts up by one instead.
     pub fn fill_copy(&mut self, l: &mut Workbook, i: usize, from: Range, to: Range) -> Result<(), String> {
-        let vertical = to.c0 == from.c0 && to.c1 == from.c1;
         if (to.f1 - to.f0 + 1) as u64 * (to.c1 - to.c0 + 1) as u64 > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());
         }
-        let (a0, a1, b0, b1) = if vertical { (from.f0, from.f1, to.f0, to.f1) } else { (from.c0, from.c1, to.c0, to.c1) };
-        let n = (a1 - a0 + 1) as i64;
+        let way = Way::of(l, i, from, to);
         let mut v = vec![];
-        for x in if vertical { from.c0..=from.c1 } else { from.f0..=from.f1 } {
-            let pos = |k: u32| if vertical { (k, x) } else { (x, k) };
-            for k in (b0..a0).chain(a1 + 1..=b1) {
-                let d = k as i64 - a0 as i64;
-                let s = pos(a0 + d.rem_euclid(n) as u32);
+        for x in if way.vertical { from.c0..=from.c1 } else { from.f0..=from.f1 } {
+            let pos = |k: u32| if way.vertical { (k, x) } else { (x, k) };
+            for &(k, d) in &way.targets {
+                let source = way.source(d);
+                let s = pos(way.sources[source]);
                 let mut c = Self::content(l, i, s.0, s.1);
-                let m = d - d.rem_euclid(n);
-                if let (Value::Num(x), None, 1) = (&c.value, &c.formula, n) {
+                if let (Value::Num(x), None, 1) = (&c.value, &c.formula, way.sources.len()) {
                     c = crate::edit::Content::from_value(Value::Num(x + d as f64));
                 } else if let Some(t) = &c.formula {
-                    c.formula = Some(if vertical { functions::shift(t, m, 0) } else { functions::shift(t, 0, m) });
+                    c.formula = Some(way.moved(t, source, k));
                     c.value = Value::Empty;
                 }
                 let (f, q) = pos(k);

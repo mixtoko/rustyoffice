@@ -114,7 +114,7 @@ impl Editor {
         let first = v.pieces.len() + 2;
         for (k, p) in v.pieces.into_iter().enumerate() {
             let What::Shape(s) = p.what else { return None };
-            let mut e = t.from_text(&s.xml);
+            let mut e = t.from_foreign(&s.xml)?;
             let id = (k + 2).to_string();
             new.extend(crate::joints::number(&e).map(|was| (was.to_string(), id.clone())));
             e.child_mut(["sp", "cxnSp", "pic", "grpSp"].iter().find(|n| e.is(n)).map(|n| match *n {

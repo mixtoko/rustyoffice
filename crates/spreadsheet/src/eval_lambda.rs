@@ -206,6 +206,7 @@ impl<'a> Ctx<'a> {
         c.count.cells.set(self.count.cells.get());
         c.count.most.set(self.count.most.get());
         c.count.only_names.set(self.count.only_names.get());
+        c.count.here.set(self.count.here.get());
         let r = run(&c);
         self.functions.replace(c.functions.take());
         self.count.cells.set(c.count.cells.get());

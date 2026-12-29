@@ -144,6 +144,25 @@ fn copied_together_they_go_on_glued() {
     assert!(near(ends(&l, n)[1], (500., 370.)), "{:?}", ends(&l, n));
     assert!(near(ends(&reread(&mut e, &l), n)[1], (500., 370.)));
 }
+/// A tag with its quotes broken is written as it was, and may not be read again on its own.
+#[test]
+fn a_damaged_shape_does_not_go_in_a_group() {
+    let (l, mut e) = boxes(false);
+    let good = drawing(&mut e, &l);
+    let file = e.bytes(&l).unwrap();
+    let mut refused = 0;
+    for bad in ["\"", "\" x=:p><x id=\""] {
+        for (at, _) in good.char_indices().skip(60).step_by(3) {
+            let mut q = ooxml::Package::from_bytes(file.clone()).unwrap();
+            q.set("xl/drawings/drawing1.xml", format!("{}{bad}{}", &good[..at], &good[at..]).into_bytes());
+            let Ok(l) = Workbook::from_package(&mut q, &mut |_| {}) else { continue };
+            let Ok(mut e) = Editor::from_package(q) else { continue };
+            let items: Vec<Item> = (0..l.sheets[0].objects.len()).map(Item::Object).collect();
+            refused += usize::from(!items.is_empty() && e.loose_group(&l, 0, &items).is_none());
+        }
+    }
+    assert!(refused > 0);
+}
 /// A file where nothing is where the lines say: only what is touched moves.
 #[test]
 fn others_are_left_as_they_are() {

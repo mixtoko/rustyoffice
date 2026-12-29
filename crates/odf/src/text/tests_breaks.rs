@@ -86,6 +86,31 @@ fn deleted_breaks_after_a_page_break_or_a_drop_cap() {
     }
 }
 
+/// A chapter that starts a page is deleted: the next one goes on starting its own, and a page is not given
+/// to what had none.
+#[test]
+fn a_deleted_chapter_leaves_the_page_of_the_next() {
+    let style = |n: &str, page: bool| format!("<style:style style:name=\"{n}\" style:family=\"paragraph\" style:parent-style-name=\"Standard\"><style:paragraph-properties{}/></style:style>", if page { " fo:break-before=\"page\"" } else { "" });
+    let auto = style("P1", true) + &style("P2", false);
+    let pages = |b: &[u8], accept: bool| {
+        let mut e = open(b);
+        let s = (e.start(), e.start());
+        e.resolve_all_changes(s, accept).unwrap();
+        let mut v = vec![];
+        document::paragraphs(&e.doc.sections[0].blocks, &mut |p| v.push(p.prop.page_break_before));
+        v
+    };
+    for (first, had) in [("P1", true), ("P2", false)] {
+        let region = format!("<text:p text:style-name=\"{first}\">two</text:p><text:p text:style-name=\"Standard\">end</text:p><text:p text:style-name=\"P1\"/>");
+        let b = odt("", &auto, &format!("<text:tracked-changes>{}</text:tracked-changes><text:p>one</text:p><text:p text:style-name=\"P1\">{C1}three</text:p>", deleted(1, "Ana", &region)), "");
+        check(first, &b, &["one", "three"], &["one", "two", "end", "three"]);
+        for (k, b) in [b.clone(), saved(&b), saved(&saved(&b))].iter().enumerate() {
+            assert_eq!(pages(b, true), [false, true], "{first}, saved {k} times");
+            assert_eq!(pages(b, false), [false, had, false, true], "{first}, saved {k} times");
+        }
+    }
+}
+
 #[test]
 fn inserted_breaks_go_away() {
     let b = file(&inserted(1, "Ana"), "<text:p>one<text:change-start text:change-id=\"c1\"/> new</text:p><text:p>whole</text:p><text:p>start <text:change-end text:change-id=\"c1\"/>two</text:p>");

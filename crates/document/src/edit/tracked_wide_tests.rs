@@ -1117,6 +1117,107 @@ fn moved_paragraphs_leave_theirs_struck_out() {
     e.undo(false);
     assert_eq!(marked_paragraphs(&e), ["a", "b", "c"]);
 }
+#[test]
+fn a_chapter_that_is_moved_can_be_rejected() {
+    let h = |t: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr>{}</w:p>", r(t));
+    let table = format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc><w:tcPr/>{}</w:tc></w:tr></w:tbl>", p(&r("cell")));
+    let xml = [p(&r("front")), h("One"), p(&r("a")), h("Two"), table, p(&r("b")), h("Three"), p(&r("c"))].concat();
+    let texts = |e: &Editor| e.ids.iter().map(|p| e.logical(*p)).collect::<Vec<_>>();
+    let title = |e: &Editor, t: &str| *e.ids.iter().find(|p| e.logical(**p) == t && !e.is_gone(e.root(**p).find(**p).unwrap())).unwrap();
+    let moves: &[&[(&str, i32)]] = &[&[("Two", -1)], &[("Two", 1)], &[("Three", -1)], &[("One", 1)], &[("Three", -1), ("Three", -1)], &[("Two", -1), ("Three", -1)], &[("One", 1), ("Two", 1)], &[("One", 1), ("One", 1), ("Three", -1)], &[("Two", 1), ("Two", -1)]];
+    for m in moves {
+        let go = |tracks: bool| {
+            let mut e = open(&bytes_of(&xml));
+            e.doc.track_changes = tracks;
+            for (t, d) in *m {
+                let (s, id) = (e.start(), title(&e, t));
+                let s = e.move_chapter((s, s), id, *d).unwrap();
+                assert_eq!((e.logical(s.0.p), s.0.i), (t.to_string(), 0), "{m:?}");
+                assert_eq!(s.0.p, title(&e, t), "{m:?}");
+            }
+            e
+        };
+        let plain = texts(&go(false));
+        for accept in [true, false] {
+            let mut e = go(true);
+            let s = e.start();
+            e.resolve_all_changes((s, s), accept).unwrap();
+            assert!(!e.doc.has_changes, "{m:?}");
+            assert_eq!(texts(&e), if accept { plain.clone() } else { texts(&open(&bytes_of(&xml))) }, "{m:?} {accept}");
+        }
+        let mut e = go(true);
+        m.iter().for_each(|_| _ = e.undo(false));
+        assert_eq!(texts(&e), texts(&open(&bytes_of(&xml))), "{m:?}");
+    }
+}
+/// The same with chapters inside others, several moves one after the other, and text typed and deleted between them.
+#[test]
+fn chapters_moved_at_random_with_changes() {
+    // With a table at the end, an empty paragraph goes after it.
+    let texts = |e: &Editor| {
+        let mut v = e.ids.iter().map(|p| e.logical(*p)).collect::<Vec<_>>();
+        v.pop_if(|t| t.is_empty());
+        v
+    };
+    let live = |e: &Editor| e.ids.iter().copied().filter(|p| !e.is_gone(e.root(*p).find(*p).unwrap())).collect::<Vec<_>>();
+    let n: u64 = std::env::var("CHAPTERS").ok().and_then(|n| n.parse().ok()).unwrap_or(150);
+    for seed in 0..n {
+        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let mut next = |m: usize| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 20) as usize % m
+        };
+        let mut xml = p(&r("front"));
+        for i in 0..4 + next(5) {
+            let more = ["", "<w:pageBreakBefore/>", "<w:keepNext/>"][next(3)];
+            xml += &pp(&format!("{more}<w:outlineLvl w:val=\"{}\"/>", next(3)), &r(&format!("T{i}")));
+            (0..next(3)).for_each(|k| xml += &p(&r(&format!("b{i}{k}"))));
+            if next(4) == 0 {
+                xml += &table(1, &[cell("", &p(&r(&format!("c{i}"))))]);
+            }
+        }
+        xml += &p(&r("end"));
+        let steps: Vec<[usize; 3]> = (0..1 + next(5)).map(|_| [next(6), next(100), next(2)]).collect();
+        let go = |tracks: bool| {
+            let mut e = open(&bytes_of(&xml));
+            e.doc.track_changes = tracks;
+            let mut done = vec![];
+            for [what, k, d] in &steps {
+                let v = live(&e);
+                let q = v[k % v.len()];
+                let (s, end) = (TextPos { p: q, i: 0 }, TextPos { p: q, i: e.logical(q).chars().count() as u32 });
+                let ok = match what {
+                    0..=3 => e.move_chapter((s, s), q, *d as i32 * 2 - 1).is_ok(),
+                    4 => e.write((end, end), "+", &[]).is_ok(),
+                    _ => end.i > 1 && e.delete((s, TextPos { p: q, i: 1 })).is_ok(),
+                };
+                done.push(ok);
+            }
+            (e, done)
+        };
+        let before = texts(&open(&bytes_of(&xml)));
+        let (plain, did) = go(false);
+        let (e, did_too) = go(true);
+        // What is told apart by its place is not the same one once something was refused in only one of them, nor
+        // are places counted alike with a letter struck out.
+        let alike = did == did_too && steps.iter().all(|s| s[0] != 5);
+        for accept in [true, false] {
+            let mut e = open(&{ let mut e = go(true).0; e.bytes().unwrap() });
+            let s = e.start();
+            e.resolve_all_changes((s, s), accept).unwrap();
+            if !accept {
+                assert_eq!(texts(&e), before, "{seed} {steps:?} rejected");
+            } else if alike {
+                assert_eq!(texts(&e), texts(&plain), "{seed} {steps:?} accepted");
+            }
+        }
+        let mut e = e;
+        while e.undo(false).is_some() {}
+        assert_eq!(texts(&e), before, "{seed} {steps:?} undone");
+    }
+}
 /// Other programs would leave the field there, with nothing around it to say that it goes.
 #[test]
 fn a_simple_field_struck_out_goes_with_its_instruction() {

@@ -936,7 +936,7 @@ impl L<'_, '_> {
                     Some(Block::Close(_)) => super::named_sections::any_visible(&*blocks),
                     // Word leaves an empty line after an index: only that written here is not one.
                     Some(Block::Index(_)) => c.attr("ro:end").is_some(),
-                    _ => false,
+                    b => p.only_ends(b),
                 };
                 if !only_closer {
                     blocks.push(Block::P(p));

@@ -93,6 +93,9 @@ pub struct Count {
     doubtful: Cell<bool>,
     /// A function that does not exist is `#NAME?`, whoever wrote it.
     pub(crate) only_names: Cell<bool>,
+    /// It is worked out to be shown here, and not to compare it with what a file had: a text is a
+    /// number or not as it is read here.
+    pub(crate) here: Cell<bool>,
     depth: Cell<u32>,
     /// LAMBDA calls one inside another, and where the stack was at the first one.
     calls: Cell<(u32, usize)>,
@@ -104,7 +107,7 @@ pub struct Count {
 const MAX_CELLS: u64 = 5_000_000;
 impl Default for Count {
     fn default() -> Count {
-        Count { cells: Cell::new(0), most: Cell::new(MAX_CELLS), doubtful: Cell::new(false), only_names: Cell::new(false), depth: Cell::new(0), calls: Cell::new((0, 0)), endless: Cell::new(false), is_missing: Cell::new(None) }
+        Count { cells: Cell::new(0), most: Cell::new(MAX_CELLS), doubtful: Cell::new(false), only_names: Cell::new(false), here: Cell::new(false), depth: Cell::new(0), calls: Cell::new((0, 0)), endless: Cell::new(false), is_missing: Cell::new(None) }
     }
 }
 impl Count {
@@ -574,6 +577,7 @@ impl<'a> Ctx<'a> {
         let mut c = Ctx::new(self.workbook, self.sheet, self.cell, self.cell);
         (c.pending_items, c.without_result, c.lacking) = (self.pending_items, self.without_result, self.lacking);
         c.count.depth.set(self.count.depth.get() + 1);
+        c.count.here.set(self.count.here.get());
         if self.count.is_short() {
             c.count.most.set(self.count.most.get().saturating_sub(self.count.cells.get()));
         }
@@ -811,7 +815,7 @@ impl<'a> Ctx<'a> {
             return Some(v);
         }
         // With a decimal point it depends on the language of whoever wrote it.
-        if number(t).is_some() {
+        if number(t).is_some() && !self.count.here.get() {
             self.doubt();
         }
         None

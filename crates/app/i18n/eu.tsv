@@ -6620,3 +6620,12 @@ RustyOffice {} está listo para instalar	RustyOffice {} instalatzeko prest dago
 Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	RustyOffice itxi egiten da, gorde gabe dagoenaz galdetu ondoren, eta instalatzailea irekitzen da.
 Si no se vuelve a abrir solo al terminar, ábrelo tú.	Amaitzean bere kabuz berriro irekitzen ez bada, ireki zuk.
 La versión anterior queda en {} hasta que se abra la nueva	Aurreko bertsioa hemen geratzen da berria ireki arte: {}
+El archivo está cortado: le falta el final, y lo que hay no basta para enseñar nada. Vuelve a descargarlo o a copiarlo.	Fitxategia moztuta dago: amaiera falta zaio, eta dagoena ez da nahikoa ezer erakusteko. Deskargatu edo kopiatu berriro.
+El archivo está dañado: dentro solo hay ceros. Suele pasar cuando se interrumpe una copia. Vuelve a copiarlo del original.	Fitxategia hondatuta dago: barruan zeroak besterik ez daude. Kopia bat eteten denean gertatu ohi da. Kopiatu berriro jatorrizkotik.
+El archivo está vacío: no tiene nada dentro. Si lo has copiado o descargado, prueba a hacerlo otra vez.	Fitxategia hutsik dago: ez du ezer barruan. Kopiatu edo deskargatu baduzu, saiatu berriro egiten.
+El archivo ya no está en su sitio. Puede que lo hayan borrado, movido o cambiado de nombre.	Fitxategia ez dago jada bere lekuan. Agian ezabatu, lekuz aldatu edo izenez aldatu dute.
+Es de un programa de Microsoft que RustyOffice no abre, o está dañado. Pide que lo guarden como DOCX, XLSX, PPTX o PDF.	RustyOffice-k irekitzen ez duen Microsoft programa batena da, edo hondatuta dago. Eskatu DOCX, XLSX, PPTX edo PDF gisa gordetzeko.
+Es una carpeta, no un archivo. Ábrela y elige dentro el documento.	Karpeta bat da, ez fitxategi bat. Ireki eta aukeratu barruan dokumentua.
+La carpeta de este archivo ya no está. Si es de un disco externo o de la red, comprueba que esté conectado.	Fitxategi honen karpeta ez dago jada. Kanpoko disko batekoa edo sarekoa bada, egiaztatu konektatuta dagoela.
+No es un archivo que se pueda abrir.	Ez da ireki daitekeen fitxategi bat.
+No se reconoce lo que tiene dentro: o está dañado, o es de otro programa. Si lo has descargado o te lo han enviado, consíguelo otra vez.	Ez da ezagutzen barruan duena: edo hondatuta dago, edo beste programa batena da. Deskargatu baduzu edo bidali badizute, lortu berriro.

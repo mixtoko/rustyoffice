@@ -6684,3 +6684,12 @@ RustyOffice {} está listo para instalar	RustyOffice {} està a punt per instal�
 Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	Es tanca RustyOffice, preguntant abans pel que no estigui desat, i s'obre l'instal·lador.
 Si no se vuelve a abrir solo al terminar, ábrelo tú.	Si no es torna a obrir sol en acabar, obre'l tu.
 La versión anterior queda en {} hasta que se abra la nueva	La versió anterior queda a {} fins que s'obri la nova
+El archivo está cortado: le falta el final, y lo que hay no basta para enseñar nada. Vuelve a descargarlo o a copiarlo.	El fitxer està tallat: li falta el final, i el que hi ha no és prou per mostrar res. Torna'l a baixar o a copiar.
+El archivo está dañado: dentro solo hay ceros. Suele pasar cuando se interrumpe una copia. Vuelve a copiarlo del original.	El fitxer està malmès: a dins només hi ha zeros. Sol passar quan s'interromp una còpia. Torna'l a copiar de l'original.
+El archivo está vacío: no tiene nada dentro. Si lo has copiado o descargado, prueba a hacerlo otra vez.	El fitxer és buit: no té res a dins. Si l'has copiat o baixat, prova de fer-ho una altra vegada.
+El archivo ya no está en su sitio. Puede que lo hayan borrado, movido o cambiado de nombre.	El fitxer ja no és al seu lloc. Potser l'han esborrat, mogut o canviat de nom.
+Es de un programa de Microsoft que RustyOffice no abre, o está dañado. Pide que lo guarden como DOCX, XLSX, PPTX o PDF.	És d'un programa de Microsoft que RustyOffice no obre, o està malmès. Demana que el desin com a DOCX, XLSX, PPTX o PDF.
+Es una carpeta, no un archivo. Ábrela y elige dentro el documento.	És una carpeta, no un fitxer. Obre-la i tria a dins el document.
+La carpeta de este archivo ya no está. Si es de un disco externo o de la red, comprueba que esté conectado.	La carpeta d'aquest fitxer ja no hi és. Si és d'un disc extern o de la xarxa, comprova que estigui connectat.
+No es un archivo que se pueda abrir.	No és un fitxer que es pugui obrir.
+No se reconoce lo que tiene dentro: o está dañado, o es de otro programa. Si lo has descargado o te lo han enviado, consíguelo otra vez.	No es reconeix el que té a dins: o està malmès, o és d'un altre programa. Si l'has baixat o te l'han enviat, aconsegueix-lo una altra vegada.
