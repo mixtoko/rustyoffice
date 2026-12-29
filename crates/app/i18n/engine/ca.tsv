@@ -1420,6 +1420,7 @@ las líneas dobles o triples se guardan, pero otros programas las enseñan senci
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	les línies i les lletres amb degradat o trama es desen, però altres programes les mostren d’un sol color
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	els paràgrafs distribuïts de costat a costat es desen, però altres programes els mostren justificats
 Las guías fonéticas de las celdas no se guardan en ODS.	Les guies fonètiques de les cel·les no es desen en ODS.
+La imagen de fondo de una hoja no se guarda en ODS.	La imatge de fons d’un full no es desa en ODS.
 Lo que hay dibujado encima de un gráfico no se guarda en ODS.	El que hi ha dibuixat damunt d’un gràfic no es desa en ODS.
 Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.	Les vistes de full de cada persona i els mapes XML de l’Excel no es desen en ODS.
 Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	Les trames i els degradats de les cel·les es desen, però altres programes els mostren com un color llis.

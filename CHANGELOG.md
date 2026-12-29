@@ -9,7 +9,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: changing a cell that gives its label to a point of a chart saves an XLSX that Excel can read.
 - RustyCalc: a formula that reads the cells of an array that is not calculated here, as that of `GROUPBY`, has no value either when its data change. It took them as empty, and a sum gave 0.
 - RustyCalc: the filters that each person has in a shared workbook, and the cells of an XML map, follow their rows and columns.
-- RustyCalc: saving as ODS says that the queries and connections, what is drawn on a chart, the sheet views of each person and the XML maps do not go.
+- RustyCalc: saving as ODS says that the queries and connections, what is drawn on a chart, the background picture of a sheet, the sheet views of each person and the XML maps do not go.
+- RustyCalc: a table that is changed, as when a header is renamed, keeps how it was sorted; and filtering a list or a table leaves without a button the columns that did not show it.
 - RustyCalc: the validations that Excel keeps apart, as those with a list in another sheet, are there: their list is shown and what is typed is checked. They were not read, so another one could be set over them, and they stayed behind when their cells were cut or copied.
 - RustyCalc: the text of a shape linked to a cell, the ranges to consolidate, the parameters of a query and the sparklines follow the cells that they name when rows, columns or cells are moved, or a sheet gets another name. They went on naming the old place. The sparklines and the linked shapes of a copied sheet show the cells of the copy.
 - RustyCalc: cutting the source of a pivot table, or cells named in a calculated column of a table, is followed by them also when no formula uses those cells.

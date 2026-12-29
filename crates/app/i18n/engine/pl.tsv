@@ -1400,6 +1400,7 @@ las líneas dobles o triples se guardan, pero otros programas las enseñan senci
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	linie i litery z gradientem lub deseniem są zapisywane, ale inne programy pokazują je w jednym kolorze
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	akapity rozłożone są zapisywane, ale inne programy pokazują je wyjustowane
 Las guías fonéticas de las celdas no se guardan en ODS.	Oznaczenia fonetyczne komórek nie są zapisywane w ODS.
+La imagen de fondo de una hoja no se guarda en ODS.	Obraz tła arkusza nie jest zapisywany w ODS.
 Lo que hay dibujado encima de un gráfico no se guarda en ODS.	To, co narysowano na wykresie, nie jest zapisywane w ODS.
 Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.	Widoki arkusza poszczególnych osób i mapy XML programu Excel nie są zapisywane w ODS.
 Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	Desenie i gradienty komórek są zapisywane, ale inne programy pokazują je jako jednolity kolor.

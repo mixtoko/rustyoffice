@@ -1613,6 +1613,9 @@ impl Xlsx {
         let color = pr.and_then(|p| p.child("tabColor")).and_then(|c| self.color(c));
         let view = w.path(&["sheetViews", "sheetView"]);
         let rtl = view.is_some_and(|v| v.attr("rightToLeft").is_some_and(|x| x == "1" || x == "true"));
+        if w.child("picture").is_some() {
+            self.warning("La imagen de fondo de una hoja no se guarda en ODS.");
+        }
         let found = w.child("legacyDrawingHF").and_then(|e| e.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external).map(|r| self.logos.0.read(q, &r.target)).unwrap_or_default();
         let master_page = self.page(&w, &found);
         let kt = format!("{hidden}{color:?}{rtl}{master_page}");

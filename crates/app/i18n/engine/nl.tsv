@@ -1400,6 +1400,7 @@ las líneas dobles o triples se guardan, pero otros programas las enseñan senci
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	lijnen en letters met een kleurverloop of patroon worden opgeslagen, maar andere programma's tonen ze in één kleur
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	verdeelde alinea's worden opgeslagen, maar andere programma's tonen ze uitgevuld
 Las guías fonéticas de las celdas no se guardan en ODS.	De fonetische hulp van de cellen wordt niet in ODS opgeslagen.
+La imagen de fondo de una hoja no se guarda en ODS.	De achtergrondafbeelding van een blad wordt niet in ODS opgeslagen.
 Lo que hay dibujado encima de un gráfico no se guarda en ODS.	Wat over een grafiek is getekend, wordt niet in ODS opgeslagen.
 Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.	De bladweergaven van elke persoon en de XML-toewijzingen van Excel worden niet in ODS opgeslagen.
 Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	De patronen en kleurverlopen van de cellen worden opgeslagen, maar andere programma's tonen ze als een effen kleur.

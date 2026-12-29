@@ -1421,6 +1421,7 @@ las líneas dobles o triples se guardan, pero otros programas las enseñan senci
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	lines and letters with a gradient or a pattern are saved, but other programs show them in a single color
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	distributed paragraphs are saved, but other programs show them justified
 Las guías fonéticas de las celdas no se guardan en ODS.	The phonetic guides of the cells are not saved in ODS.
+La imagen de fondo de una hoja no se guarda en ODS.	The background picture of a sheet is not saved in ODS.
 Lo que hay dibujado encima de un gráfico no se guarda en ODS.	What is drawn on top of a chart is not saved in ODS.
 Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.	The sheet views of each person and the XML maps of Excel are not saved in ODS.
 Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	The patterns and gradients of the cells are saved, but other programs show them as a plain colour.

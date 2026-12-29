@@ -1420,6 +1420,7 @@ las líneas dobles o triples se guardan, pero otros programas las enseñan senci
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	as linhas e as letras com gradiente ou padrão são guardadas, mas outros programas mostram-nas de uma só cor
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	os parágrafos distribuídos de um lado ao outro são guardados, mas outros programas mostram-nos justificados
 Las guías fonéticas de las celdas no se guardan en ODS.	Os guias fonéticos das células não são guardados em ODS.
+La imagen de fondo de una hoja no se guarda en ODS.	A imagem de fundo de uma folha não é guardada em ODS.
 Lo que hay dibujado encima de un gráfico no se guarda en ODS.	O que está desenhado por cima de um gráfico não é guardado em ODS.
 Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.	As vistas de folha de cada pessoa e os mapas XML do Excel não são guardados em ODS.
 Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	As tramas e os gradientes das células são guardados, mas outros programas mostram-nos como uma cor lisa.

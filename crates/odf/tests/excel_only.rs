@@ -10,6 +10,10 @@ const VIEWS: &str = "Las vistas de hoja de cada persona y los mapas XML de Excel
 
 /// A workbook with a chart. `parts`: whose they are, their kind, their path and what they say.
 fn said(parts: &[(&str, &str, &str, &str)]) -> Vec<String> {
+    said_with(parts, "")
+}
+/// And `after`, the last thing in its sheet.
+fn said_with(parts: &[(&str, &str, &str, &str)], after: &str) -> Vec<String> {
     let b = spreadsheet::blank::template("H").write().unwrap();
     let mut l = spreadsheet::Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
     let mut e = Editor::new(b, false).unwrap();
@@ -24,6 +28,8 @@ fn said(parts: &[(&str, &str, &str, &str)]) -> Vec<String> {
         let kind = if kind.contains(':') { kind.to_string() } else { format!("{R}/{kind}") };
         q.set(&rels, was.replace("</Relationships>", &format!("<Relationship Id=\"new{n}\" Type=\"{kind}\" Target=\"/{path}\"/></Relationships>")).into_bytes());
     }
+    let sheet = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    q.set("xl/worksheets/sheet1.xml", sheet.replace("</worksheet>", &format!("{after}</worksheet>")).into_bytes());
     odf::sheets::from_xlsx(&q.write().unwrap()).unwrap().warnings
 }
 
@@ -39,4 +45,5 @@ fn what_does_not_go_is_said() {
     let views = "<namedSheetViews xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2019/namedsheetviews\"/>";
     assert_eq!(said(&[("xl/worksheets/sheet1.xml", "http://schemas.microsoft.com/office/2019/04/relationships/namedSheetView", "xl/namedSheetViews/namedSheetView1.xml", views)]), [VIEWS]);
     assert_eq!(said(&[("xl/workbook.xml", "xmlMaps", "xl/xmlMaps.xml", &format!("<MapInfo {main} SelectionNamespaces=\"\"/>"))]), [VIEWS]);
+    assert_eq!(said_with(&[], &format!("<picture r:id=\"p\" xmlns:r=\"{R}\"/>")), ["La imagen de fondo de una hoja no se guarda en ODS."]);
 }

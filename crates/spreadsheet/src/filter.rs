@@ -264,17 +264,40 @@ impl Filter {
         let mut e = a.new(&format!("{pre}autoFilter"));
         e.set_attr("ref", &self.range.a1());
         self.write_columns(a, pre, &mut e, old.as_ref(), self.criteria.iter());
+        self.keep_buttons(&mut e, old.as_ref());
         // How the list was sorted, while it is of the same cells.
         let sorted = old.and_then(|o| o.child("sortState").cloned()).filter(|s| s.attr("ref").as_deref().and_then(Range::read).is_some_and(|s| crate::areas::inside(s, self.range)));
         e.children.extend(sorted.map(Child::E));
         e
+    }
+    /// The columns that do not show their button go on without it, whether they hide something or not.
+    fn keep_buttons(&self, e: &mut Elem, old: Option<&Elem>) {
+        let id = |x: &Elem| x.attr("colId").and_then(|c| c.trim().parse::<u32>().ok());
+        for x in old.iter().flat_map(|o| o.elems().filter(|x| x.is("filterColumn"))) {
+            let Some(c) = old.and_then(|o| column_of(o, x)).filter(|c| (self.range.c0..=self.range.c1).contains(c)).map(|c| c - self.range.c0) else { continue };
+            let button: Vec<(&str, String)> = ["hiddenButton", "showButton"].iter().filter_map(|k| Some((*k, x.attr(k)?.to_string()))).collect();
+            if button.is_empty() {
+                continue;
+            }
+            let at = e.elems().position(|y| id(y).is_some_and(|y| y >= c)).unwrap_or(e.children.len());
+            if e.elems().nth(at).and_then(id) != Some(c) {
+                let mut bare = x.clone();
+                bare.children.clear();
+                bare.set_attr("colId", &c.to_string());
+                e.children.insert(at, Child::E(bare));
+            }
+            if let Some(Child::E(y)) = e.children.get_mut(at) {
+                button.iter().for_each(|(k, v)| y.set_attr(k, v));
+            }
+        }
     }
     fn write_columns<'a>(&self, a: &mut Tree, pre: &str, e: &mut Elem, old: Option<&Elem>, list: impl Iterator<Item = (&'a u32, &'a Criterion)>) {
         for (c, k) in list {
             let id = (c - self.range.c0).to_string();
             match k {
                 Criterion::Other => {
-                    let x = old.and_then(|v| v.elems().find(|x| x.is("filterColumn") && x.attr("colId").as_deref() == Some(&id)).cloned());
+                    let mut x = old.and_then(|v| v.elems().find(|x| column_of(v, x) == Some(*c)).cloned());
+                    x.iter_mut().for_each(|x| x.set_attr("colId", &id));
                     e.children.extend(x.map(Child::E));
                 }
                 Criterion::Values(_) | Criterion::Dates { .. } => {
@@ -362,6 +385,12 @@ impl Filter {
             }
         }
     }
+}
+
+/// The column of the sheet that a `filterColumn` of an `autoFilter` is for.
+fn column_of(filter: &Elem, x: &Elem) -> Option<u32> {
+    let c: u32 = x.is("filterColumn").then(|| x.attr("colId"))??.trim().parse().ok()?;
+    c.checked_add(Range::read(filter.attr("ref").as_deref()?)?.c0)
 }
 
 /// One line of a filter's list.
