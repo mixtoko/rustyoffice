@@ -431,6 +431,10 @@ pub(crate) type Columns = (u32, u32, Option<f32>, Option<u16>);
 /// Applies widths or styles to spans of columns, splitting those that cross them. All in one go:
 /// a sheet may have thousands of columns, each with its own width.
 pub(crate) fn columns(a: &mut Tree, pre: &str, changes: &[Columns]) {
+    columns_apart(a, pre, changes, &|_| 0);
+}
+/// The same, where those that `kind` tells apart are not made one.
+pub(crate) fn columns_apart(a: &mut Tree, pre: &str, changes: &[Columns], kind: &dyn Fn(u32) -> u8) {
     if changes.is_empty() {
         return;
     }
@@ -463,7 +467,7 @@ pub(crate) fn columns(a: &mut Tree, pre: &str, changes: &[Columns]) {
     for (x, y, mut e) in v {
         ["min", "max"].iter().for_each(|k| e.remove_attr(k));
         match whole.last_mut() {
-            Some(u) if u.1 + 1 == x && e.children.is_empty() && u.2.children.is_empty() && e.attr("collapsed").is_none() && u.2.attributes() == e.attributes() => u.1 = y,
+            Some(u) if u.1 + 1 == x && kind(u.1) == kind(x) && e.children.is_empty() && u.2.children.is_empty() && e.attr("collapsed").is_none() && u.2.attributes() == e.attributes() => u.1 = y,
             _ => whole.push((x, y, e)),
         }
     }

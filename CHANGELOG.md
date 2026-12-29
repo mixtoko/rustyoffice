@@ -10,6 +10,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: an advanced filter copied again to the same titles leaves nothing of the copy before. With fewer rows now, the last ones of then stayed below as if they passed.
 - RustyCalc: dates copied between a workbook that counts them from 1900 and one from 1904 are pasted as the same dates. They came as numbers, four years away.
 - RustyCalc: a duplicated sheet has its own names for its cells, as in Excel and LibreOffice. The totals of the copy that used them went on adding up the first sheet, and the names that were only of that sheet gave `#NAME?`.
+- RustyCalc: a group of columns inside another one, or beside hidden columns, is still there when the file is opened again. Being of the same width, they were saved as one.
 - RustyCalc: copying a data table brings all its results. Only the first one was pasted, and the others were empty.
 - RustyCalc: sorting the columns of a list from left to right leaves the one with the totals of each row at the end, too.
 - RustyWriter: a damaged Word file that can be opened can be saved too. With a quote out of place in what declares its parts, it was refused, though nothing had been touched.
