@@ -548,6 +548,9 @@ fn in_its_format(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, 
                 warnings.push(odf::versions::NOTICE.into());
             }
             office_passwords(&ooxml, &mut warnings);
+            if odf::text::controls::any_in_docx(&ooxml) {
+                warnings.push(odf::text::controls::PICTURES.into());
+            }
             let (ooxml, moved) = document::edit::for_word(ooxml)?;
             if moved {
                 warnings.push("un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto".into());
@@ -932,6 +935,30 @@ pub(crate) mod macro_tests {
             assert_eq!(lost.iter().filter(|w| *w == odf::macros::NOTICE).count(), 1, "{ext}: {lost:?}");
             assert!(Package::from_bytes(b).unwrap().names().all(|n| !n.contains("basic")));
         }
+    }
+
+    /// A button of a form goes back to its ODT with what it did; in a DOCX it is a picture, and it is said.
+    #[test]
+    fn a_control_keeps_its_macro_in_an_odt() {
+        let d = testdir::TempDir::new("control-macro");
+        let p = d.join("a.odt");
+        let mut q = Package::from_bytes(with_macro(odf::Kind::Text)).unwrap();
+        let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+        let listener = r#"<office:event-listeners><script:event-listener script:language="ooo:script" script:event-name="form:performaction" xlink:href="vnd.sun.star.script:Standard.Module1.Main?language=Basic&amp;location=document"/></office:event-listeners>"#;
+        let forms = format!(r#"<office:text><office:forms><form:form form:name="F"><form:button form:name="go" xml:id="c1" form:label="Go">{listener}</form:button></form:form></office:forms><text:p>x<draw:control text:anchor-type="as-char" svg:width="3cm" svg:height="1cm" draw:control="c1"/></text:p>"#);
+        assert!(c.contains("<office:text>") && c.contains("xmlns:form=") && c.contains("xmlns:script="));
+        q.set("content.xml", c.replacen("<office:text>", &forms, 1).into_bytes());
+        std::fs::write(&p, q.write().unwrap()).unwrap();
+        let (ooxml, said) = read(&p).unwrap();
+        assert_eq!(said, [odf::macros::NOTICE]);
+        let (b, lost) = for_saving(&d.join("b.odt"), &p, ooxml.clone()).unwrap();
+        assert!(lost.is_empty(), "{lost:?}");
+        let x = String::from_utf8(Package::from_bytes(b).unwrap().part("content.xml").unwrap()).unwrap();
+        let button = x.split("<form:button ").nth(1).unwrap().split("</form:button>").next().unwrap();
+        assert!(button.contains("form:performaction") && button.contains("Standard.Module1.Main"), "{x}");
+        let (b, lost) = for_saving(&d.join("b.docx"), &p, ooxml).unwrap();
+        testdir::package::check("b.docx", &b);
+        assert!(lost.iter().any(|w| w == odf::text::controls::PICTURES), "{lost:?}");
     }
 
     /// Of every kind, with a password and without it; not in a file of Office.

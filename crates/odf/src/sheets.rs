@@ -22,7 +22,7 @@ mod cell_kept;
 mod excel_kept;
 mod page_kept;
 mod logos;
-mod controls;
+pub(crate) mod controls;
 mod objects;
 mod equations;
 mod arrays;

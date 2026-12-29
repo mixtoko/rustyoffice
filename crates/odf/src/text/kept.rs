@@ -146,6 +146,9 @@ pub static BREAKS: &[Row] = &[
 /// Of `style:drop-cap`.
 pub static CAP: &[Row] = &[("style:length", 1, ""), ("style:style-name", 2, "")];
 
+/// The border and the background, among what `GRAPHIC` keeps.
+pub const LINE: u8 = 4;
+pub const PAPER: u8 = 5;
 /// How a picture is flipped, among what `GRAPHIC` keeps.
 pub const MIRROR: u8 = 20;
 /// Of a frame or a picture, with what it takes from its styles.
@@ -410,14 +413,16 @@ pub struct FrameKept {
     pub frame: Kept,
     /// What a DOCX says of it and is not in the others.
     pub word: super::word_kept::WordKept,
+    /// If it is the picture of a control of a form, what that is: see `controls`.
+    pub control: Option<Arc<str>>,
 }
 impl FrameKept {
     pub fn word(&self) -> String {
-        self.look.attr("look") + &self.frame.attr("frame")
+        self.look.attr("look") + &self.frame.attr("frame") + &super::controls::attr(&self.control)
     }
     pub fn from_word(pr: Option<&E>) -> FrameKept {
         let of = |t, n| pr.and_then(|p| p.attr(n)).map(|v| Kept::from_word(t, v)).unwrap_or_default();
-        FrameKept { look: of(GRAPHIC, "ro:look"), frame: of(FRAME, "ro:frame"), word: Default::default() }
+        FrameKept { look: of(GRAPHIC, "ro:look"), frame: of(FRAME, "ro:frame"), word: Default::default(), control: pr.and_then(|p| p.attr("ro:control")).map(Into::into) }
     }
 }
 

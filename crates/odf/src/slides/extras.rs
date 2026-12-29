@@ -75,6 +75,8 @@ pub(super) const SPACINGS: [&str; 4] = ["draw:start-line-spacing-horizontal", "d
 pub(super) const RUNS: &str = "gradient";
 /// A shape of a text that is a picture cut to it (`ro:picture`).
 pub const PICTURE: &str = "picture";
+/// What the control of a form of a text is, in a group: see `text::controls`.
+pub(crate) const CONTROL: &str = "control";
 /// The layers every ODF drawing has; shapes on `layout` say nothing.
 pub const STANDARD_LAYERS: [&str; 5] = ["layout", "background", "backgroundobjects", "controls", "measurelines"];
 /// Most layers kept (a drawing with more is hostile).

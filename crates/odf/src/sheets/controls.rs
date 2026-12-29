@@ -14,13 +14,13 @@ fn yes(n: &Node, k: &str) -> bool {
     n.attr(k) == Some("true")
 }
 /// The longest control that is kept as it was, and all those of a sheet.
-const MAX_KEPT: usize = 1 << 16;
-const MAX_ALL_KEPT: usize = 4 << 20;
-/// What a control of a form has inside. Not what it starts, nor its pictures.
-const INSIDE: [&str; 9] = ["properties", "property", "list-property", "list-value", "option", "item", "column", "text", "formatted-text"];
+pub(crate) const MAX_KEPT: usize = 1 << 16;
+pub(crate) const MAX_ALL_KEPT: usize = 4 << 20;
+/// What a control of a form has inside, and a form besides its controls. Not what it starts, nor its pictures.
+const INSIDE: [&str; 17] = ["properties", "property", "list-property", "list-value", "option", "item", "column", "text", "textarea", "formatted-text", "checkbox", "listbox", "combobox", "number", "date", "time", "hidden"];
 
 /// A control as it was, with only what is known of it; nothing if it is too long.
-fn written(n: &Node, depth: usize, o: &mut String) {
+pub(crate) fn written(n: &Node, depth: usize, o: &mut String) {
     if o.len() > MAX_KEPT {
         return;
     }

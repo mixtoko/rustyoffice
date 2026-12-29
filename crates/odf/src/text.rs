@@ -3,6 +3,7 @@
 //! Both formats are read into a neutral model (`model`) and written from it.
 mod borders;
 mod charts;
+pub mod controls;
 mod changes;
 mod deletions;
 mod docx_write;
@@ -128,6 +129,9 @@ fn from_docx_inside(ooxml: &[u8]) -> ConvResult {
         doc.warn(changes::BREAKS);
     }
     let bytes = odt_write::write(&doc)?;
+    if controls::left_as_pictures(&doc.media, &bytes) {
+        doc.warn(controls::AS_PICTURES);
+    }
     // What is compared, so that the text is not twice in memory.
     let (before, texts, breaks) = (doc.shapes(), doc.texts(), doc.deleted_breaks());
     let stranded = doc.sections.iter().any(|s| floating_tables::stranded(&s.blocks));

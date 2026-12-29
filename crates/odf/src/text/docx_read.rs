@@ -1845,6 +1845,10 @@ impl L<'_, '_> {
                 Some(d) => self.medium_at(d)?,
                 None => self.blip(b, look.clear)?,
             };
+            // Another picture in its place is only that.
+            if !self.doc.media.get(middle).is_some_and(|m| super::controls::is_picture(&m.1)) {
+                kept.control = None;
+            }
             let washout = look.washed();
             let map = crate::image_map::of_word(frame.child("wp:docPr"));
             // Cropped, turned or with a border, it is more than a picture.
