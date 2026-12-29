@@ -960,12 +960,13 @@ impl<'a> RtfWriter<'a> {
                     escape(text, &mut t);
                     let _ = write!(self.o, "{{\\tc\\tcl{level}{{\\v {t}}}}}");
                 }
-                Ins::Field { field: Field::IndexEntry { levels, .. }, .. } => {
+                Ins::Field { field: Field::IndexEntry { levels, strong, more }, .. } => {
                     let mut t = String::new();
                     escape(&levels.iter().map(|l| l.replace(':', "\\:")).collect::<Vec<_>>().join(":"), &mut t);
                     let c = self.changed();
                     // Outside, on rejecting it LibreOffice takes all that comes next.
-                    let _ = write!(self.o, "{{\\xe{{{c}\\v {t}}}}}");
+                    let look = [(*strong, "\\bxe"), (more.contains(" \\i"), "\\ixe")].map(|(is, k)| if is { k } else { "" }).concat();
+                    let _ = write!(self.o, "{{\\xe{look}{{{c}\\v {t}}}}}");
                 }
                 Ins::Field { text, pc, .. } if super::forms::whole_field(ins, at) => {
                     let mut t = String::new();

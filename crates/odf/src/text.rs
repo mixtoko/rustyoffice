@@ -40,6 +40,7 @@ pub(crate) mod odt_write;
 mod references;
 mod rtf_write;
 mod ruby;
+mod separators;
 mod odt_read;
 mod typography;
 mod user_fields;

@@ -101,6 +101,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
     l.absolute_tabs = absolute_tabs(&settings);
     compatibility(&mut l.doc, &settings);
     l.doc.word = word_kept::settings_from_odf(&|n| item(&settings, n));
+    l.doc.separators = super::separators::Separators::from_odt(&|n| item(&settings, n));
     l.page_zero = page_zero(&content);
     l.template = template;
     match named_citations(&settings) {
@@ -3142,7 +3143,7 @@ fn toc_entry(mark: &E, text: &str) -> Option<Field> {
 /// An index entry from ODF's keys: `key1` is the main entry, `key2` and the text go below it.
 fn index_entry(key1: Option<&str>, key2: Option<&str>, value: &str, mark: &E) -> Option<Field> {
     let levels: Vec<String> = [key1, key2.filter(|_| key1.is_some_and(|k| !k.trim().is_empty())), Some(value)].into_iter().flatten().map(ooxml::word_fields::clean).filter(|l| !l.is_empty()).collect();
-    (!levels.is_empty()).then_some(Field::IndexEntry { levels, strong: mark.attr("text:main-entry") == Some("true") })
+    (!levels.is_empty()).then_some(Field::IndexEntry { levels, strong: mark.attr("text:main-entry") == Some("true"), more: mark.attr("ro:entry").map(|m| ooxml::word_fields::xe_more(&format!("XE \"\" {m}"))).unwrap_or_default() })
 }
 
 fn field(o: &mut Vec<Ins>, c: Field, x: &E, ctx: &Ctx) {

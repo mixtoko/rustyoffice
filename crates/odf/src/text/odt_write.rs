@@ -527,7 +527,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     });
     let settings = format!(
         "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">{}</config:config-item-set></office:settings></office:document-settings>",
-        settings(d, e.marks) + &protect + &cited + &word_kept::settings_to_odf(&d.word)
+        settings(d, e.marks) + &protect + &cited + &word_kept::settings_to_odf(&d.word) + &d.separators.odt()
     );
     let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>");
     let mut parts: Vec<(String, Vec<u8>)> = vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec())];
@@ -1530,15 +1530,16 @@ impl OdtWriter<'_> {
                     spacing = false;
                 }
                 Ins::Break(..) => {}
-                Ins::Field { field: Field::IndexEntry { levels, strong }, .. } => {
+                Ins::Field { field: Field::IndexEntry { levels, strong, more }, .. } => {
                     let strong = if *strong { " text:main-entry=\"true\"" } else { "" };
+                    let more = if more.is_empty() { String::new() } else { format!(" ro:entry=\"{}\"", xml_escape(more.trim_start())) };
                     // The last one is the entry, and there are only two above it.
                     let (above, entry) = levels.split_at(levels.len().min(3) - 1);
                     let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\"", xml_escape(&entry.join(", ")));
                     for (k, l) in above.iter().enumerate() {
                         let _ = write!(o, " text:key{}=\"{}\"", k + 1, xml_escape(l));
                     }
-                    let _ = write!(o, "{strong}/>");
+                    let _ = write!(o, "{strong}{more}/>");
                 }
                 Ins::Field { field: Field::TocEntry { text: t, level, index }, .. } => {
                     let (kind, name) = index.as_ref().map_or(("toc", String::new()), |n| ("user-index", format!(" text:index-name=\"{}\"", xml_escape(n))));

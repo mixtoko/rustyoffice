@@ -393,6 +393,7 @@ impl L<'_, '_> {
             let Some(p) = self.of_kind(t) else { continue };
             let r = self.q.relationships(&p);
             let Some(x) = self.xml(&p) else { continue };
+            super::separators::from_docx(&x, endnotes, &mut self.doc);
             let mut m = HashMap::new();
             for n in x.h.into_iter().filter_map(|h| if let H::E(e) = h { Some(e) } else { None }) {
                 if n.attr("w:type").is_some_and(|t| t != "normal") {
@@ -428,7 +429,13 @@ impl L<'_, '_> {
                 }
                 self.rels = saved_ones;
                 self.threads(&x);
+                if let Some(x) = self.of_kind("commentsExtensible").and_then(|p| self.xml(&p)) {
+                    self.unsaid.reactions(&x);
+                }
             }
+        }
+        if self.of_kind("glossaryDocument").and_then(|p| self.xml(&p)).is_some_and(|g| super::unsaid::building_blocks(&g)) {
+            self.doc.warn("Los bloques de texto guardados con el documento (Autotexto y elementos rápidos) no se guardan en ODT.");
         }
         self.doc.properties = ooxml::custom::read(&mut self.q);
         let core = self.q.relationships("").values().find(|r| r.kind == "core-properties").map(|r| r.target.clone());
@@ -2498,7 +2505,7 @@ fn field_kind(instr: &str) -> Option<Field> {
         "SEQ" => Field::Sequence(Sequence::from_word(instr)?),
         "REF" | "PAGEREF" | "NOTEREF" | "CITATION" => super::references::word_field(instr)?,
         "XE" => {
-            Field::IndexEntry { levels: ooxml::word_fields::xe_levels(instr)?, strong: ooxml::word_fields::xe_is_main(instr) }
+            Field::IndexEntry { levels: ooxml::word_fields::xe_levels(instr)?, strong: ooxml::word_fields::xe_is_main(instr), more: ooxml::word_fields::xe_more(instr) }
         }
         "TC" => {
             let (text, level, index) = ooxml::word_fields::parse_tc(instr)?;
