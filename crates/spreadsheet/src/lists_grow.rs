@@ -2,6 +2,7 @@
 //! range formats and formulas»: what is typed takes the format of its column, the formulas that
 //! read it are put beside it, and a total below counts it.
 use crate::edit::{Editor, R};
+use crate::eval::Value;
 use crate::functions::shift;
 use crate::parse::{bbox, deps, parse, Deps, Expr};
 use crate::{Kind, Range, Restyle, Sheet, Workbook, MAX_COLS, MAX_ROWS};
@@ -112,14 +113,19 @@ fn total(h: &Sheet, f: u32, c: u32) -> Option<(u32, String)> {
     let g = (f + 1..=(f + 1 + GAP).min(MAX_ROWS - 1)).find(|g| full(h, *g, c))?;
     let x = h.formula(g, c).filter(|_| h.array(g, c).is_none())?;
     let Expr::F(name, v) = parse(&x)? else { return None };
-    let [Expr::R(r)] = &v[..] else { return None };
+    // Those of Subtotals, and of a list that is filtered.
+    let (code, r) = match &v[..] {
+        [Expr::R(r)] if ["SUM", "AVERAGE", "COUNT", "MAX", "MIN"].contains(&&*name) => (String::new(), r),
+        [Expr::V(Value::Num(k)), Expr::R(r)] if name == "SUBTOTAL" && matches!(*k as u32 % 100, 1..=5 | 9) => (format!("{k},"), r),
+        _ => return None,
+    };
     let (a, b) = (r.a, r.b);
-    if !["SUM", "AVERAGE", "COUNT", "MAX", "MIN"].contains(&&*name) || r.sheet.is_some() || (a.0, b.0) != (c, c) || b.3 || b.2 + 1 != f || a.2 + AGREE as u32 > f {
+    if r.sheet.is_some() || (a.0, b.0) != (c, c) || b.3 || b.2 + 1 != f || a.2 + AGREE as u32 > f {
         return None;
     }
     let fixed = |x: bool| if x { "$" } else { "" };
     let n = crate::letters(c);
-    Some((g, format!("{name}({}{n}{}{}:{}{n}{})", fixed(a.1), fixed(a.3), a.2 + 1, fixed(b.1), f + 1)))
+    Some((g, format!("{name}({code}{}{n}{}{}:{}{n}{})", fixed(a.1), fixed(a.3), a.2 + 1, fixed(b.1), f + 1)))
 }
 
 impl Editor {
@@ -145,7 +151,9 @@ impl Editor {
                 return Ok(());
             }
             let mut v: Vec<_> = formulas(l, i, (f, c)).into_iter().map(|(c, x, look)| (f, c, Some(Self::formula_at(l, i, f, c, &x)), look)).collect();
-            let number = h.cell(f, c).is_some_and(|x| x.kind == Kind::Num && !x.formula);
+            // The count of a subtotal just below is of texts too.
+            let counted = h.formula(f + 1, c).is_some_and(|x| x.starts_with("SUBTOTAL(3,") || x.starts_with("SUBTOTAL(103,"));
+            let number = counted || h.cell(f, c).is_some_and(|x| x.kind == Kind::Num && !x.formula);
             let grown: Vec<u32> = v.iter().map(|x| x.1).chain(number.then_some(c)).collect();
             v.extend(grown.into_iter().filter_map(|c| total(h, f, c).map(|(g, x)| (g, c, Some(Self::formula_at(l, i, g, c, &x)), None))));
             if let Some(focus) = crate::edit::bbox(v.iter().map(|x| (x.0, x.1))) {

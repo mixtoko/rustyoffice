@@ -131,6 +131,8 @@ fn order(l: &Workbook, i: usize, r: Range, keys: &[SortKey], header: bool, o: &S
     }
     let (a, b) = if o.columns { (r.c0 + header as u32, r.c1) } else { (r.f0 + header as u32, r.f1) };
     // A filter hides rows, that stay where they are; columns are all sorted.
+    // The totals below the rows stay below.
+    let b = if o.columns || a > b { b } else { crate::list_totals::end_of_data(h, r, a, b)?.saturating_sub(1) };
     let places: Vec<u32> = if a > b { vec![] } else { (a..=b).filter(|x| o.columns || !h.filtered(*x)).collect() };
     let value = |x: u32, k: &SortKey| {
         let (f, c) = if o.columns { (k.at, x) } else { (x, k.at) };

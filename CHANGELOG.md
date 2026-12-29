@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: sorting a list leaves the totals below it where they are. They were sorted as one more row, so a quick descending sort put the total first with `#REF!`. A list with subtotals among its rows is not sorted, and says why: they ended up adding rows of other groups, without a word.
+- RustyCalc: *Remove Duplicates* keeps the totals below the list, which add up what is left. They could be taken as repeated rows, or end up adding the title too.
+- RustyCalc: a row typed just below a chapter, before its `SUBTOTAL`, counts in it. Only the grand total had it.
+- RustyCalc: a row or a column inserted inside a group of the outline is of that group. It stayed in sight when the group was folded, and split it in two.
 - RustyCalc: copying several shapes of a damaged file does not close the program. What cannot be read goes only as a picture.
 - RustyCalc: pasting a whole column with a format no longer fills a million cells when that column has an empty cell with another format near the end of the sheet. After it the workbook took ten times longer to edit and to save.
 - RustyCalc: `=A1:A3A2`, a range that ends in a name that nobody has defined, gives `#NAME?`, as in LibreOffice. It showed its own text.

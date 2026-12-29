@@ -123,7 +123,7 @@ impl Outline {
         let n = e.level(i) + 1;
         (e.level(neighbor) >= n).then(|| e.group(n, neighbor)).flatten()
     }
-    fn axis_mut(&mut self, rows: bool) -> (&mut Levels, &mut BTreeSet<u32>) {
+    pub(crate) fn axis_mut(&mut self, rows: bool) -> (&mut Levels, &mut BTreeSet<u32>) {
         if rows { (&mut self.rows, &mut self.collapsed_rows) } else { (&mut self.columns, &mut self.collapsed_cols) }
     }
 }
