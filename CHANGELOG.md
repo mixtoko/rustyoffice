@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: opening an ODS completes the functions that OpenDocument lets one write with fewer arguments than Excel takes, such as `ROUND(2.5)`, `IF(A1>0)`, `NORMDIST(1;0;1)` or `POISSON(1;2)`. The cell showed its formula instead of a number, and it went incomplete to an XLSX. `CHISQDIST` and `CHISQINV` get the names they have in Excel.
+- RustyCalc: `CRITBINOM` and `BINOM.INV` gave one success too many when the probability was reached exactly.
+- RustyCalc: opening an ODS keeps `0.##` in the number formats of older files, which got the decimals that are zeros, a page margin given for the four sides at once, and a letter size given as a percentage of that of the parent style.
+- RustyCalc: a conditional format that takes away the bold, italics, underline or strikethrough of a cell does so on screen, and keeps it in an ODS. The rules of dates have in an XLSX saved from an ODS the formula that other programs read.
+- RustyCalc: validation lists whose values have commas or quotation marks go from an ODS to an XLSX and back whole. Saving as XLSX cuts the messages of validations at the length Excel takes, and says it.
 - RustyWriter: the separators of the notes of a DOCX that are texts or lines of its own are kept in an ODT and come back. They became the usual line without a word.
 - RustyWriter: an index entry in bold or italics, with a range or a text instead of the page, keeps it in an ODT.
 - RustyWriter: saving a DOCX as ODT says when building blocks (AutoText), reactions to comments, moved text, XML and smart tags, ink, the macros and status texts of old form fields, or the frames and strikes of equations are not kept or are only seen here.

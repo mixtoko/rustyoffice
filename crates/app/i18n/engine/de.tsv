@@ -1537,3 +1537,5 @@ Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradad
 Los marcos de las ecuaciones se guardan en ODT, pero LibreOffice no los enseña.	Die Rahmen in Formeln werden in ODT gespeichert, aber LibreOffice zeigt sie nicht.
 Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña.	Die Rahmen in Formeln werden in RTF gespeichert, aber LibreOffice zeigt sie nicht.
 Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como un marco entero.	Durchstreichungen und unvollständige Rahmen in Formeln werden in ODT als ganzer Rahmen gespeichert.
+Las listas de validación con comas en sus valores se parten por ellas en Excel	Gültigkeitslisten mit Kommas in ihren Werten werden in Excel an diesen getrennt
+Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	Die Meldungen der Gültigkeitsprüfungen werden gekürzt: Excel erlaubt höchstens 255 Zeichen und 32 in ihren Titeln

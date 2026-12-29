@@ -866,3 +866,5 @@ Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradad
 Los marcos de las ecuaciones se guardan en ODT, pero LibreOffice no los enseña.	As molduras das equações são salvas em ODT, mas o LibreOffice não as mostra.
 Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña.	As molduras das equações são salvas em RTF, mas o LibreOffice não as mostra.
 Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como un marco entero.	Os riscados e as molduras incompletas das equações são salvos em ODT como uma moldura inteira.
+Las listas de validación con comas en sus valores se parten por ellas en Excel	As listas de validação com vírgulas nos valores são divididas por elas no Excel
+Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	As mensagens das validações são cortadas: o Excel aceita no máximo 255 letras, e 32 nos títulos

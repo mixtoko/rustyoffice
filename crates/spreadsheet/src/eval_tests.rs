@@ -377,6 +377,10 @@ fn empty_cells_are_not_omitted_arguments() {
     assert_eq!(c("LOGNORM.INV(0.3,-1,A9)"), Some(Error(NUM)));
     // Searches that would never end, and a tail that needs too many steps.
     assert_eq!(c("BINOM.INV(1E+300,0.5,0.5)"), Some(Error(NUM)));
+    // Half of the throws of an odd number of them, exactly.
+    for (n, k) in [(1, 0.), (3, 1.), (5, 2.), (7, 3.), (9, 4.), (21, 10.)] {
+        assert_eq!(c(&format!("CRITBINOM({n},0.5,0.5)")), Some(Num(k)), "{n}");
+    }
     let Some(Num(t)) = c("T.DIST(1.5,1E+10,TRUE)") else { panic!() };
     assert!((t - 0.933192798731).abs() < 1e-9, "{t}");
 }
@@ -513,4 +517,24 @@ fn ranges_that_were_removed() {
     // What never was a range is another thing.
     assert_eq!(in_cell(&h, "COUNTIF(5,1)"), None);
     assert_eq!(in_cell(&h, "COUNTIF(A1:A3,\">1\")"), Some(Value::Num(2.)));
+}
+
+/// A rule that takes the line of a cell away says so, and one that says nothing leaves it.
+#[test]
+fn a_rule_takes_away_a_line() {
+    let mut q = crate::blank::template("S");
+    let t = |q: &mut ooxml::Package, n: &str| String::from_utf8(q.part(n).unwrap().to_vec()).unwrap();
+    let s = t(&mut q, "xl/styles.xml");
+    let a = s.find("<dxfs").unwrap_or(s.find("</cellStyles>").unwrap() + 13);
+    let b = s[a..].find("<tableStyles").or(s[a..].find("</styleSheet>")).unwrap() + a;
+    let dxfs = "<dxfs count=\"2\"><dxf><font><strike val=\"0\"/><u val=\"none\"/></font></dxf><dxf><font><b/><strike/><u/></font></dxf></dxfs>";
+    q.set("xl/styles.xml", format!("{}{dxfs}{}", &s[..a], &s[b..]).into_bytes());
+    let h = t(&mut q, "xl/worksheets/sheet1.xml");
+    let i = h.find("<pageMargins").unwrap_or(h.find("</worksheet>").unwrap());
+    let rule = |d: u8, p: u8, at: &str| format!("<conditionalFormatting sqref=\"{at}\"><cfRule type=\"expression\" dxfId=\"{d}\" priority=\"{p}\"><formula>1</formula></cfRule></conditionalFormatting>");
+    q.set("xl/worksheets/sheet1.xml", format!("{}{}{}{}", &h[..i], rule(0, 1, "A1"), rule(1, 2, "A1:A2"), &h[i..]).into_bytes());
+    let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let of = |f| crate::conditional::effect(&l, &l.sheets[0], f, 0).map(|e| (e.dxf.bold, e.dxf.underline, e.dxf.strike));
+    assert_eq!(of(0), Some((Some(true), Some(false), Some(false))));
+    assert_eq!(of(1), Some((Some(true), Some(true), Some(true))));
 }

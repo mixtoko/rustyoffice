@@ -365,3 +365,10 @@ fn what_begins_in_a_hidden_row_stays() {
     assert_eq!(inside(&x), inside(&back));
     assert_eq!(inside(&x)[1], (3, 1, 9., 8.));
 }
+
+/// One margin for the four sides, but for the one that has its own.
+#[test]
+fn a_margin_for_all_the_sides() {
+    let x = to_xlsx(&pages("", "fo:margin=\"1in\" fo:margin-right=\"0.5in\"", "")).unwrap().bytes;
+    has(&part(&x, "xl/worksheets/sheet1.xml"), &["left=\"1\"", "right=\"0.5\""]);
+}

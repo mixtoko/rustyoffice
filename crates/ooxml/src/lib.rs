@@ -34,6 +34,7 @@ pub mod outside;
 pub mod vml;
 pub mod widths;
 pub mod shared_parts;
+pub mod periods;
 pub mod picture;
 pub mod properties;
 pub mod protection;
