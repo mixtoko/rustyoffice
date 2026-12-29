@@ -57,6 +57,17 @@ fn inherits_position_font_and_color() {
     assert!(blank);
     assert!(g.commands.iter().any(|o| matches!(o, Command::Rect { w, color: 0, .. } if *w == 1.)), "la forma suelta del patrón sí sale");
 }
+/// The text of a shape that is upside down is seen turned over, not in a mirror.
+#[test]
+fn text_of_a_shape_upside_down() {
+    let turns = |attr: &str| {
+        let p = make(&shape("", &(xf(attr) + "<a:prstGeom prst='rect'/>"), "<a:p><a:r><a:t>Hola</a:t></a:r></a:p>"), "");
+        let turned = |c: &Command| matches!(c, Command::Text { rotation, .. } if (rotation.abs() - 180.).abs() < 0.1);
+        p.pages[0].commands.iter().filter(|c| matches!(c, Command::Text { .. })).all(turned)
+    };
+    assert!(turns("flipV='1'") && turns("flipV='1' flipH='1'"));
+    assert!(!turns("") && !turns("flipH='1'") && !turns("flipV='1' rot='10800000'"));
+}
 /// The borders that many PDFs draw as very thin boxes, at any zoom and wherever they fall.
 #[test]
 fn a_box_thinner_than_a_pixel_is_seen() {

@@ -234,7 +234,7 @@ impl Slide<'_, '_> {
                 let bold = st.iter().find_map(|s| s.attr("b")).map(|b| b == "on");
                 let lists: Vec<&Node> = tx.child("lstStyle").into_iter().chain(&def).collect();
                 let n = tx.child("lstStyle").is_some() as usize;
-                let h = Inheritance { lists, bodies: vec![&body], color: color.map(|c| (n, c)), bold };
+                let h = Inheritance { lists, bodies: vec![&body], color: color.map(|c| (n, c)), bold, over: false };
                 let bbox = [xs[k.c], ys[k.f], xs[k.cf] - xs[k.c], ys[k.ff] - ys[k.f]];
                 let before = std::mem::replace(&mut self.rels, rels.clone());
                 let (h0, p0) = (o.checkpoints.len(), o.pars.len());

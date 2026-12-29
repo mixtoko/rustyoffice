@@ -124,6 +124,8 @@ struct CommonStyles {
     /// With the drawing of LibreOffice, or as long as wide, as in PowerPoint.
     arrowheads: Vec<(ArrowHead, bool)>,
     dashes: Vec<DashStyle>,
+    /// The attributes of those that are only of ODF.
+    own_dashes: Vec<String>,
     fonts: Vec<String>,
     /// There are letters of Asian or complex scripts, which have a font, a size and a weight of their own.
     scripts: bool,
@@ -336,6 +338,7 @@ fn named_styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &Hash
             Some(l) => {
                 g += &line_attrs(l, &mut ctx);
                 super::tips::to_odf(&mut g, f, &mut ctx.com.arrowheads);
+        super::tips::dashes_to_odf(&mut g, f, &mut ctx.com.own_dashes);
             }
             None => g += " draw:stroke=\"none\"",
         }
@@ -750,6 +753,9 @@ fn definitions(com: &CommonStyles) -> String {
     for g in &com.dashes {
         objects += &dash_def(*g);
     }
+    for (i, d) in com.own_dashes.iter().enumerate() {
+        let _ = write!(objects, "<draw:stroke-dash draw:name=\"Rayas{}\"{d}/>", i + 1);
+    }
     objects
 }
 
@@ -1074,16 +1080,22 @@ fn para_attrs(p: &Paragraph, with_margin: bool) -> String {
 }
 
 /// Those of ODF are measured from the left margin of the paragraph, not from the edge.
-fn tab_stops(tabs: &[(Emu, TabKind)], left: Emu) -> String {
+fn tab_stops(tabs: &[(Emu, TabKind)], fills: Option<&str>, left: Emu) -> String {
+    let mut fills = fills.unwrap_or("").chars();
     let mut s = String::from("<style:tab-stops>");
     for (at, kind) in tabs {
+        let (fill, at_sign) = (fills.next().unwrap_or(' '), fills.next().filter(|c| *c != ' ').unwrap_or(','));
         let kind = match kind {
-            TabKind::Left => "",
-            TabKind::Center => " style:type=\"center\"",
-            TabKind::Right => " style:type=\"right\"",
-            TabKind::Decimal => " style:type=\"char\" style:char=\",\"",
+            TabKind::Left => "".into(),
+            TabKind::Center => " style:type=\"center\"".into(),
+            TabKind::Right => " style:type=\"right\"".into(),
+            TabKind::Decimal => format!(" style:type=\"char\" style:char=\"{}\"", xml_escape(&at_sign.to_string())),
         };
-        let _ = write!(s, "<style:tab-stop style:position=\"{}\"{kind}/>", cm(at.saturating_sub(left)));
+        let filled = match fill {
+            ' ' => String::new(),
+            c => format!(" style:leader-style=\"{}\" style:leader-text=\"{}\"", if c == '.' { "dotted" } else { "solid" }, xml_escape(&c.to_string())),
+        };
+        let _ = write!(s, "<style:tab-stop style:position=\"{}\"{kind}{filled}/>", cm(at.saturating_sub(left)));
     }
     s + "</style:tab-stops>"
 }
@@ -1130,7 +1142,7 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
         }
     }
     if let Some(b) = l.strike {
-        s += [" style:text-line-through-style=\"none\"", " style:text-line-through-style=\"solid\"", " style:text-line-through-style=\"solid\" style:text-line-through-type=\"double\""][b as usize % 3];
+        s += [" style:text-line-through-style=\"none\"", " style:text-line-through-style=\"solid\" style:text-line-through-type=\"single\"", " style:text-line-through-style=\"solid\" style:text-line-through-type=\"double\""][b as usize % 3];
     }
     if let Some(k) = l.caps {
         s += [" fo:text-transform=\"none\" fo:font-variant=\"normal\"", " fo:text-transform=\"uppercase\"", " fo:font-variant=\"small-caps\""][k as usize % 3];
@@ -1157,9 +1169,9 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
     if let Some(o) = l.shadow {
         s += if o { " fo:text-shadow=\"1pt 1pt\"" } else { " fo:text-shadow=\"none\"" };
     }
-    if let Some(b) = l.base.filter(|b| *b != 0) {
+    if let Some(b) = l.base {
         // As big as they are drawn, that is what is seen when the file is opened again.
-        let _ = write!(s, " style:text-position=\"{}% 66%\"", b.clamp(-100, 100));
+        let _ = write!(s, " style:text-position=\"{}% {}%\"", b.clamp(-100, 100), if b == 0 { 100 } else { 66 });
     }
     if let Some(l) = l.lang {
         s += &l.odf();
@@ -1487,6 +1499,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
     if let Some(l) = &f.line {
         g += &line_attrs(l, ctx);
         super::tips::to_odf(&mut g, f, &mut ctx.com.arrowheads);
+        super::tips::dashes_to_odf(&mut g, f, &mut ctx.com.own_dashes);
     }
     // Of a picture, also of one in a placeholder: what is cropped of it and how it is mirrored.
     let mut bbox = f.bbox;
@@ -1701,6 +1714,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 if let Some(l) = &f.line {
                     g += &line_attrs(l, ctx);
                     super::tips::to_odf(&mut g, f, &mut ctx.com.arrowheads);
+        super::tips::dashes_to_odf(&mut g, f, &mut ctx.com.own_dashes);
                 }
             } else if f.fill.is_none() {
                 g += " draw:fill=\"none\"";
@@ -2150,7 +2164,7 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
         }
         let mut body_style = String::new();
         let left = p.margin_left.or(base.as_ref().and_then(|b| b.margin_left)).unwrap_or(0);
-        let stops = p.tabs.as_ref().map(|t| tab_stops(t, left)).unwrap_or_default();
+        let stops = p.tabs.as_ref().map(|t| tab_stops(t, p.fills.as_deref(), left)).unwrap_or_default();
         if !pp.is_empty() || !stops.is_empty() {
             let _ = write!(body_style, "<style:paragraph-properties{pp}>{stops}</style:paragraph-properties>");
         }

@@ -1339,7 +1339,9 @@ impl Slide<'_, '_> {
                 bodies.extend(tx.child("bodyPr"));
             }
             let color = style("fontRef").and_then(|(_, n)| self.theme.color_dml(n)).map(|c| (own, c));
-            let h = Inheritance { lists, bodies, color, bold: None };
+            // Upside down, the letters are turned over; they are never seen in a mirror.
+            let over = g.fv && s.child("txXfrm").is_none() && !geo.and_then(|g| g.attr("prst")).is_some_and(ooxml::shapes::is_line);
+            let h = Inheritance { lists, bodies, color, bold: None, over };
             // In SmartArt the text brings its own box.
             let bbox = match s.child("txXfrm").and_then(position) {
                 Some(t) => {

@@ -656,6 +656,8 @@ fn text_paragraphs<'e>(e: &'e El, o: &mut Vec<Option<&'e str>>, depth: usize) {
 
 /// What a `draw:stroke-dash` is, for a line of this width.
 pub(crate) fn dash_of<'a>(attr: &dyn Fn(&str) -> Option<&'a str>, width: Emu) -> DashStyle {
+    // Those of a line of no width are as if it had the least one.
+    let width = if width <= 0 { 9525 } else { width };
     let n1 = attr("draw:dots1").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
     let n2 = attr("draw:dots2").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
     let len = |k: &str| attr(k).map(|v| pct(v).map(|p| p as f64 / 100. * width as f64).or(length(v).map(|m| m as f64)).unwrap_or(0.)).unwrap_or(0.);
@@ -837,7 +839,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         let alpha = said.opacity.and_then(|v| pct(v).map(|p| p / 100.).or_else(|| v.parse().ok())).unwrap_or(1f32).clamp(0., 1.);
         let col = Color { rgb: said.color.and_then(color).unwrap_or(0x3465A4), alpha, auto: false };
-        let width = said.width.and_then(length).filter(|w| *w > 0).unwrap_or(9525).min(20 * 12_700 * 100);
+        let width = said.width.and_then(length).filter(|w| *w >= 0).unwrap_or(0).min(20 * 12_700 * 100);
         let dash = if stroke == "dash" {
             match said.dash.and_then(|n| self.objects.get(&("draw:stroke-dash", n))) {
                 Some(d) => dash_of(&|k| d.attr(k), width),
@@ -985,7 +987,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         let col = col.and_then(|p| color(p.attr("fo:color")?)).map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha }, auto: false });
         let mut c = Char {
             font,
-            size: a("fo:font-size").and_then(|s| s.trim().strip_suffix("pt")?.trim().parse::<f32>().ok()).filter(|v| *v > 0. && *v < 4000.),
+            size: font_size(c.iter().filter_map(|e| e.child(t)?.attr("fo:font-size")), None),
             bold: a("fo:font-weight").map(is_bold),
             italic: a("fo:font-style").map(|s| s != "normal"),
             underline: a("style:text-underline-style").map(|s| Under {
@@ -1018,7 +1020,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             link: None,
             lang: Lang::from_odf(a("fo:language"), a("fo:country"), a("style:rfc-language-tag").map(String::from).or_else(|| Some(super::language::whole_tag(a("fo:language")?, Some(a("fo:script")?), a("fo:country"), None))).as_deref()),
             outline: a("style:text-outline").map(|v| v == "true").filter(|v| *v),
-            shadow: a("fo:text-shadow").map(|v| v != "none").filter(|v| *v),
+            shadow: a("fo:text-shadow").map(|v| v != "none"),
             asian: None,
             complex: None,
             more: None,
@@ -1185,6 +1187,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         if let Some(l) = f.line.as_ref().filter(|l| l.begin.is_some() || l.end.is_some()) {
             let t = super::tips::from_odf(&said, |n| self.objects.get(&("draw:marker", n)).copied(), l);
             f.extras.extend(t.map(|t| (super::extras::TIPS.into(), t)));
+        }
+        if let (Some(l), Some(d)) = (&f.line, said.dash.filter(|_| stroke == Some("dash")).and_then(|n| self.objects.get(&("draw:stroke-dash", n)))) {
+            f.extras.extend(super::tips::dashes_from_odf(d, l.dash).map(|d| (super::extras::DASHES.into(), d)));
         }
         f.bbox = odf_box(e);
         super::glue::read(e, &mut f);
@@ -1747,6 +1752,8 @@ impl<'a, 'b> Odp<'a, 'b> {
         let mut all: Vec<&El> = style_chain.clone();
         all.extend(b.string.iter().copied());
         p.overlay(&para_props(&b.string));
+        // They may be a part of those of the shape, or none over them.
+        margins(&all, &mut p);
         p.level = level;
         if let Some(l) = list {
             let (v, margin, sang) = bullet(l, level as usize, self);
@@ -1809,6 +1816,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                         let own = self.string("text", x.attr("text:style-name"), style_scope, true);
                         let mut l = self.letter(&own);
                         l.overlay(letter);
+                        // A part of the size of the paragraph.
+                        let sizes = own.iter().filter_map(|e| e.child("style:text-properties")?.attr("fo:font-size"));
+                        l.size = font_size(sizes, letter.size.or(Some(18.))).or(l.size);
                         // The automatic one, over a paragraph with a colour.
                         if own.iter().find_map(|e| says_color(e)) == Some(true) {
                             l.color = None;
@@ -2404,16 +2414,51 @@ fn space(s: &str) -> Option<Space> {
 /// What one style says of the height of the lines, in one of three ways.
 fn line_space(p: &El) -> Option<Space> {
     let points = |k: &str| p.attr(k).and_then(length).filter(|m| *m >= 0).map(|m| m as f32 / PT as f32);
-    p.attr("fo:line-height").and_then(space).filter(|e| *e != Space::Pct(0.)).or_else(|| points("style:line-height-at-least").map(Space::Least)).or_else(|| points("style:line-spacing").map(Space::Added))
+    p.attr("fo:line-height").and_then(|v| if v == "normal" { Some(Space::Pct(1.)) } else { space(v) }).filter(|e| *e != Space::Pct(0.)).or_else(|| points("style:line-height-at-least").map(Space::Least)).or_else(|| points("style:line-spacing").map(Space::Added))
 }
 
+/// The size of some letters, from the nearest style: a length, or a part of that of the next one or of `base`.
+fn font_size<'s>(said: impl Iterator<Item = &'s str>, base: Option<f32>) -> Option<f32> {
+    let mut part = 1.;
+    let mut any = false;
+    for s in said {
+        match pct(s) {
+            Some(p) => (part, any) = (part * p / 100., true),
+            None => return length(s).map(|v| v as f32 / PT as f32 * part).filter(|v| *v > 0. && *v < 4000.),
+        }
+    }
+    base.filter(|_| any).map(|b| b * part).filter(|v| *v > 0. && *v < 4000.)
+}
+/// A margin of a paragraph: said alone or with the four (`fo:margin`), and perhaps as a part of that of the parent style.
+fn margin(c: &[&El], k: &str) -> Option<Emu> {
+    let mut part = 1.;
+    let mut any = false;
+    for p in c.iter().filter_map(|e| e.child("style:paragraph-properties")) {
+        let Some(v) = p.attr(k).or_else(|| p.attr("fo:margin").filter(|_| k != "fo:text-indent")) else { continue };
+        match pct(v) {
+            Some(v) => (part, any) = (part * v as f64 / 100., true),
+            None => return length(v).map(|v| (v as f64 * part).round() as Emu),
+        }
+    }
+    any.then_some(0)
+}
+
+fn margins(c: &[&El], p: &mut Paragraph) {
+    p.margin_left = margin(c, "fo:margin-left");
+    // To say that there is none is only of use over another one.
+    p.margin_right = margin(c, "fo:margin-right").filter(|m| *m != 0 || c.iter().any(|e| margin(&[e], "fo:margin-right").is_some_and(|m| m != 0)));
+    p.indent = margin(c, "fo:text-indent");
+    let space = |k: &str| margin(c, k).map(|m| Space::Pt(m as f32 / PT as f32));
+    (p.before, p.after) = (space("fo:margin-top"), space("fo:margin-bottom"));
+}
 fn para_props(c: &[&El]) -> Paragraph {
+    let stops = c.iter().find_map(|e| e.child("style:paragraph-properties")?.child("style:tab-stops"));
     let t = "style:paragraph-properties";
     let a = |k: &str| prop(c, t, k);
     let rtl = a("style:writing-mode").filter(|w| matches!(*w, "rl-tb" | "lr-tb" | "rl" | "lr")).map(|w| w.starts_with("rl"));
     // The side that is seen: a right-to-left paragraph starts on the right.
     let (start, end) = if rtl == Some(true) { (Align::Right, Align::Left) } else { (Align::Left, Align::Right) };
-    Paragraph {
+    let mut p = Paragraph {
         align: a("fo:text-align").or((rtl == Some(true)).then_some("start")).map(|v| match v {
             "center" => Align::Center,
             "end" => end,
@@ -2422,14 +2467,10 @@ fn para_props(c: &[&El]) -> Paragraph {
             "justify" => Align::Just,
             _ => start,
         }),
-        margin_left: a("fo:margin-left").and_then(length),
-        margin_right: a("fo:margin-right").and_then(length).filter(|m| *m != 0),
-        indent: a("fo:text-indent").and_then(length),
         line_spacing: c.iter().filter_map(|e| e.child(t)).find_map(line_space),
-        before: a("fo:margin-top").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
-        after: a("fo:margin-bottom").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
         rtl,
-        tabs: c.iter().find_map(|e| e.child(t)?.child("style:tab-stops")).map(|l| {
+        fills: stops.and_then(super::tabs::from_odf),
+        tabs: stops.map(|l| {
             let kind = |t: &El| match t.attr("style:type") {
                 Some("center") => TabKind::Center,
                 Some("right") => TabKind::Right,
@@ -2439,7 +2480,9 @@ fn para_props(c: &[&El]) -> Paragraph {
             l.all_items("style:tab-stop").take(MAX_TABS).filter_map(|t| Some((t.attr("style:position").and_then(length)?, kind(t)))).collect()
         }),
         ..Default::default()
-    }
+    };
+    margins(c, &mut p);
+    p
 }
 
 /// The kind of number of PPTX for a format of ODF, with what goes before and after.

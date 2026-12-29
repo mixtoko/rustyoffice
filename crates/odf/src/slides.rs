@@ -33,6 +33,7 @@ pub(crate) mod ppt_kept;
 mod caption;
 pub mod measured;
 mod tips;
+mod tabs;
 pub(crate) mod look;
 pub(crate) mod outlines;
 pub(crate) mod page_sizes;

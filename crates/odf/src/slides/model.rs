@@ -703,6 +703,8 @@ pub struct Paragraph {
     pub rtl: Option<bool>,
     /// Where its tabs stop, from the edge of the text.
     pub tabs: Option<Vec<(Emu, TabKind)>>,
+    /// Two letters for each one, or spaces: what fills it, and what a decimal one is aligned at. Only ODF has them.
+    pub fills: Option<Box<str>>,
     pub runs: Vec<Run>,
     /// Font at the end of the paragraph (gives empty paragraphs their height).
     pub end: Char,
@@ -725,7 +727,10 @@ impl Paragraph {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
         }
-        c!(align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs, own);
+        c!(align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, own);
+        if self.tabs.is_none() {
+            (self.tabs, self.fills) = (o.tabs.clone(), o.fills.clone());
+        }
         self.end.overlay(&o.end);
     }
 }

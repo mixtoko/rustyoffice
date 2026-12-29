@@ -270,7 +270,7 @@ fn unlike(a: &Level, b: &Level) -> Option<Level> {
     macro_rules! same {
         ($a:expr, $b:expr, $($k:ident),*) => {$( if $a.$k == $b.$k { $a.$k = None; } )*};
     }
-    same!(o, b, align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs, own);
+    same!(o, b, align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs, fills, own);
     same!(o.end, b.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex, more, own);
     o.runs.clear();
     (o != Level { level: o.level, ..Level::default() }).then_some(o)
@@ -1542,6 +1542,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 };
                 l.all_items("tab").take(MAX_TABS).filter_map(|t| Some((t.num::<Emu>("pos")?, kind(t)))).collect()
             }),
+            fills: super::tabs::from_pptx(p),
             // Only who asks for it needs it: almost all are of a master.
             own: None,
             ..Default::default()

@@ -1354,6 +1354,7 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, of: &Paragraph, def: Option<&Char>
     if let Some(d) = def {
         rpr(x, "a:defRPr", d, ctx);
     }
+    let mut ext = super::tabs::to_pptx(p);
     // Hundredths of a point, as the rest of them.
     if let Some((k, v)) = match p.line_spacing {
         Some(Space::Least(v)) => Some(("least", v)),
@@ -1362,7 +1363,10 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, of: &Paragraph, def: Option<&Char>
     } {
         let (kind, with) = p.line_spacing.map_or(("", 0), |s| space_value(&s.plain(of)));
         let with = ooxml::odf_lines::stamp(kind, &with.to_string());
-        let _ = write!(x.0, "<a:extLst><a:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" {k}=\"{1}\" with=\"{with}\"/></a:ext></a:extLst>", super::extras::URI, (v * 100.).round().clamp(0., 158_400.) as i64);
+        let _ = write!(ext, " {k}=\"{}\" with=\"{with}\"", (v * 100.).round().clamp(0., 158_400.) as i64);
+    }
+    if !ext.is_empty() {
+        let _ = write!(x.0, "<a:extLst><a:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\"{ext}/></a:ext></a:extLst>", super::extras::URI);
     }
     let _ = write!(x.0, "</{tag}>");
     ppt_kept::put(&ppt_kept::PARAGRAPH, &p.own, begin, &mut x.0, &mut |_| None);
@@ -1426,7 +1430,7 @@ fn letters(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
     }
     let under = l.underline.and_then(|u| u.kind.and(u.color));
     let glow = x.2.as_ref().filter(|_| tag == "a:rPr").cloned();
-    if l.more.is_none() && glow.is_none() && l.color.is_none() && l.font.is_none() && link.is_none() && l.fill.is_none() && under.is_none() && l.outline != Some(true) && l.shadow != Some(true) && l.asian.is_none() && l.complex.is_none() {
+    if l.more.is_none() && glow.is_none() && l.color.is_none() && l.font.is_none() && link.is_none() && l.fill.is_none() && under.is_none() && l.outline != Some(true) && l.shadow.is_none() && l.asian.is_none() && l.complex.is_none() {
         let _ = write!(x.0, "<{tag}{a}/>");
         return;
     }
@@ -1440,7 +1444,7 @@ fn letters(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
         }
         x.raw(if hollow { "</a:solidFill></a:ln><a:noFill/>" } else { "</a:solidFill>" });
     }
-    if glow.is_some() || l.shadow == Some(true) {
+    if glow.is_some() || l.shadow.is_some() {
         x.raw("<a:effectLst>");
         x.raw(glow.as_deref().unwrap_or(""));
         if l.shadow == Some(true) {

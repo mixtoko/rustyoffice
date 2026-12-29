@@ -12,7 +12,7 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
-pub const KEYS: [&str; 31] = [WAYS, EVEN, STYLE, super::equations::KEY, FIGURES, ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+pub const KEYS: [&str; 32] = [DASHES, WAYS, EVEN, STYLE, super::equations::KEY, FIGURES, ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
 /// What only PowerPoint says of a shape (`ppt_kept`): not one of `KEYS`, in a PPTX it goes in its place.
 pub(super) const OWN: &str = "ppt";
 /// The name of its style (`object_styles`).
@@ -37,6 +37,8 @@ pub(super) const FIGURES: &str = "figures";
 pub(super) const CAPTION: &str = "caption";
 /// How big its arrowheads are, exactly (`tips`).
 pub(super) const TIPS: &str = "tips";
+/// The dashes of its line as ODF says them, when they are not one of those of OOXML (`tips`).
+pub(super) const DASHES: &str = "dashes";
 /// Where ODF puts its text, when it is not said as it would be here (`frame`).
 pub(super) const FRAME: &str = "frame";
 /// Its lines are as tall as its letters say, whatever their font is (`style:font-independent-line-spacing`).

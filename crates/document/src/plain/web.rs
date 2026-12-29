@@ -106,6 +106,7 @@ fn attributes(tag: &str) -> Option<Vec<(&str, &str)>> {
 struct Style {
     run: Run,
     align: Align,
+    rtl: bool,
     /// What is behind its paragraphs.
     fill: Option<u32>,
     /// What it is inside of, for the rules that ask for it.
@@ -127,6 +128,7 @@ struct Table {
     cell: Option<Cell>,
     quote: u8,
     float: Option<crate::html::HtmlFloat>,
+    rtl: bool,
     /// How many of its cells have lines of their own, and how many it has.
     ruled: (usize, usize),
     /// Its titles, and whether they go below.
@@ -273,6 +275,7 @@ impl Reader {
     fn of(s: &str) -> Reader {
         let mut r = Reader { out: vec![], runs: vec![], style: Style::default(), open: vec![], heading: None, quote: 0, lists: vec![], item: None, count: 0, table: None, attributes: false, flattened: false, pictures: vec![], ruby: Default::default(), css: Css::of(s) };
         r.style.around = r.css.inside(0, "body", "");
+        r.style.rtl = is_rtl(s, &r.css);
         r
     }
     /// What a table says before its first row.
@@ -499,7 +502,7 @@ impl Reader {
         }
         let item = self.item.take();
         let inside = if item.is_some() { 0 } else { self.lists.len().min(MAX_LEVEL as usize) as u8 };
-        self.out.push(Node::Para(Para { kind: self.heading.map_or(Kind::Normal, Kind::Heading), quote: self.quote, inside, item, align: self.style.align, fill: self.style.fill, runs }));
+        self.out.push(Node::Para(Para { kind: self.heading.map_or(Kind::Normal, Kind::Heading), quote: self.quote, inside, item, align: self.style.align, rtl: self.style.rtl, fill: self.style.fill, runs }));
     }
     /// Closes the last open element with that name and those inside it.
     fn close(&mut self, n: &str) {
@@ -558,7 +561,7 @@ impl Reader {
                             // Those that a class gives to its cells, or each one its own, are not written again there.
                             let lines = if ruled && cells_ruled(&self.css) != Some(true) { LINES.into() } else { lines_of(&t.tag) };
                             let web = Told { drawn, columns: columns_of(&rows), lines: &lines, head: &t.head }.write();
-                            self.out.push(Node::Table(rows, t.quote, t.float, Lines { drawn, other: false, web: Some(web.into()) }));
+                            self.out.push(Node::Table(rows, t.quote, t.float, Lines { drawn, rtl: t.rtl, other: false, web: Some(web.into()) }));
                         }
                         titles(true, &mut self.out);
                     }
@@ -631,6 +634,10 @@ impl Reader {
         let said = self.css.said_in(self.style.around, n, class, &attribute(tag, "style").unwrap_or_default());
         let e = &mut self.style;
         e.around = self.css.inside(e.around, n, class);
+        if let Some(r) = direction(tag, &said).filter(|_| block || matches!(n, "html" | "body" | "table" | "tbody" | "thead" | "tfoot" | "tr" | "td" | "th" | "ul" | "ol")) {
+            e.rtl = r;
+        }
+        let rtl = e.rtl;
         match n {
             "b" | "strong" => e.run.bold = true,
             "i" | "em" | "cite" | "var" | "dfn" => e.run.italic = true,
@@ -679,12 +686,12 @@ impl Reader {
                 };
                 self.item = Some(Item { list, ordered, level, number });
             }
-            "table" => self.table = Some(Table { tag: tag.into(), head: String::new(), rows: vec![], cell: None, quote: self.quote, float: crate::html::float(tag), ruled: (0, 0), titles: vec![], title: None }),
+            "table" => self.table = Some(Table { tag: tag.into(), head: String::new(), rows: vec![], cell: None, quote: self.quote, float: crate::html::float(tag), rtl, ruled: (0, 0), titles: vec![], title: None }),
             "caption" if !in_cell => {
                 let below = said.get("caption-side").map(String::from).or_else(|| self.css.said("table", "", "").get("caption-side").map(String::from)).or_else(|| attribute(tag, "align"));
                 if let Some(t) = &mut self.table {
                     t.title = Some(below.is_some_and(|v| v.eq_ignore_ascii_case("bottom")));
-                    t.cell = Some(Cell { align: alignment(tag, &said).unwrap_or(Align::Center), cols: 1, rows: 1, ..Default::default() });
+                    t.cell = Some(Cell { align: alignment(tag, &said, rtl).unwrap_or(Align::Center), rtl, cols: 1, rows: 1, ..Default::default() });
                 }
                 self.style.run = Run::default();
             }
@@ -695,19 +702,22 @@ impl Reader {
             }
             "td" | "th" => {
                 let span = |a: &str| attribute(tag, a).and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(1).clamp(1, 1000);
-                let align = alignment(tag, &said).unwrap_or_default();
+                let align = alignment(tag, &said, rtl).unwrap_or_default();
                 let fill = said.get("background-color").and_then(css::color).or_else(|| css::color(&attribute(tag, "bgcolor")?));
                 if let Some(t) = &mut self.table {
                     t.ruled.0 += said.borders().is_some_and(|b| b.iter().any(Option::is_some)) as usize;
                     t.ruled.1 += 1;
-                    t.cell = Some(Cell { runs: vec![], header: n == "th", align, cols: span("colspan"), rows: span("rowspan"), fill });
+                    t.cell = Some(Cell { runs: vec![], header: n == "th", align, rtl, cols: span("colspan"), rows: span("rowspan"), fill });
                 }
                 self.style.run = Run::default();
             }
             _ => {}
         }
         if block {
-            if let Some(a) = alignment(tag, &said) {
+            if let Some(c) = self.table.as_mut().and_then(|t| t.cell.as_mut()).filter(|c| in_cell && c.runs.is_empty()) {
+                c.rtl = rtl;
+            }
+            if let Some(a) = alignment(tag, &said, rtl) {
                 self.style.align = a;
                 // A cell goes as its first paragraph: this is how other programs, and the pages of the exports, say it.
                 if let Some(c) = self.table.as_mut().and_then(|t| t.cell.as_mut()).filter(|c| in_cell && c.runs.is_empty()) {
@@ -745,15 +755,41 @@ fn letters(s: &Said, inside: bool) -> Letters {
     let color = |k: &str| s.get(k).and_then(css::color);
     Letters { color: color("color"), fill: if inside { color("background-color") } else { None }, font: s.get("font-family").and_then(css::family), size: s.get("font-size").and_then(css::points), light: s.bold() == Some(false), ..Default::default() }
 }
-fn alignment(tag: &str, s: &Said) -> Option<Align> {
+/// Whether an element says that it goes from right to left, or that it does not.
+fn direction(tag: &str, s: &Said) -> Option<bool> {
+    let v = s.get("direction").map(String::from).or_else(|| attribute(tag, "dir"))?;
+    if v.eq_ignore_ascii_case("rtl") { Some(true) } else { v.eq_ignore_ascii_case("ltr").then_some(false) }
+}
+/// Whether all of a page goes from right to left.
+fn is_rtl(page: &str, rules: &Css) -> bool {
+    let of = |t: &str| {
+        let at = find(page, t, 0)?;
+        let tag = page[at + 1..].split('>').next()?;
+        direction(tag, &rules.said_in(0, &t[1..], "", &attribute(tag, "style").unwrap_or_default()))
+    };
+    of("<body").or_else(|| of("<html")).unwrap_or(false)
+}
+/// From the side of the page to where the text begins in one that goes from right to left, or the other way round.
+fn turned(a: Align) -> Align {
+    match a {
+        Align::Left => Align::Right,
+        Align::Right => Align::Left,
+        a => a,
+    }
+}
+fn alignment(tag: &str, s: &Said, rtl: bool) -> Option<Align> {
     // Those of Excel say `general`, that is not one of them: then what the tag says is seen.
     let known = |v: &&str| matches!(*v, "left" | "start" | "center" | "right" | "end" | "justify");
     let v = s.get("text-align").filter(known).map(String::from).or_else(|| attribute(tag, "align").map(|a| a.to_lowercase()))?;
     Some(match v.as_str() {
         "center" => Align::Center,
-        "right" | "end" => Align::Right,
+        "end" => Align::Right,
+        "start" => Align::Left,
+        "right" if rtl => Align::Left,
+        "left" if rtl => Align::Right,
+        "right" => Align::Right,
         "justify" => Align::Justified,
-        "left" | "start" => Align::Left,
+        "left" => Align::Left,
         _ => return None,
     })
 }
@@ -937,7 +973,7 @@ fn bare_name(font: &str) -> String {
 const WITH_LETTERS: [(&str, Kind); 10] = [("p", Kind::Normal), ("li", Kind::Normal), ("td", Kind::Normal), ("th", Kind::Normal), ("h1", Kind::Heading(1)), ("h2", Kind::Heading(2)), ("h3", Kind::Heading(3)), ("h4", Kind::Heading(4)), ("h5", Kind::Heading(5)), ("h6", Kind::Heading(6))];
 /// Whether an item goes alone in its `li`.
 fn is_bare(p: &Para) -> bool {
-    p.item.is_some() && p.align == Align::Left && p.fill.is_none() && !matches!(p.kind, Kind::Heading(_))
+    p.item.is_some() && !p.rtl && p.align == Align::Left && p.fill.is_none() && !matches!(p.kind, Kind::Heading(_))
 }
 /// The rules of a new page: for each element, the letters that most of its text has. `grid`: the lines of its tables.
 fn rules(v: &[Node], grid: Option<(f32, u32)>) -> String {
@@ -997,20 +1033,28 @@ fn rules(v: &[Node], grid: Option<(f32, u32)>) -> String {
     }
     if o.is_empty() { o } else { format!("<style>\n{o}</style>\n") }
 }
-/// `there`: how the rules of the page align it.
-fn styled(a: Align, there: Align, fill: Option<u32>, more: Option<&str>) -> String {
+/// `there`: how the rules of the page align it. `rtl`: whether it goes from right to left, and whether the page does.
+fn styled(a: Align, rtl: (bool, bool), there: Align, fill: Option<u32>, more: Option<&str>) -> String {
+    let dir = match rtl {
+        (a, b) if a == b => "",
+        (true, _) => " dir=\"rtl\"",
+        _ => " dir=\"ltr\"",
+    };
+    let a = if rtl.0 { turned(a) } else { a };
+    // Where it goes if nothing is said.
+    let usual = if rtl.0 { Align::Right } else { Align::Left };
     let side = match a {
         Align::Center => "center",
-        Align::Right => "right",
         Align::Justified | Align::JustifiedAll | Align::JustifiedCenter => "justify",
-        Align::Left if there != Align::Left => "left",
-        Align::Left => "",
+        a if a == usual && there == Align::Left => "",
+        Align::Right => "right",
+        Align::Left => "left",
     };
     let mut v = vec![];
     v.extend((!side.is_empty()).then(|| format!("text-align:{side}")));
     v.extend(fill.map(|c| format!("background-color:#{c:06x}")));
     v.extend(more.map(String::from));
-    if v.is_empty() { String::new() } else { format!(" style=\"{}\"", v.join(";")) }
+    if v.is_empty() { dir.into() } else { format!("{dir} style=\"{}\"", v.join(";")) }
 }
 
 /// Whether the rules of a page say lines for its cells, whatever their class is, or that they have none, as in those
@@ -1046,8 +1090,9 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
         // Only of what is bold by itself is it said that it is not.
         let strong = tag == "th" || tag.starts_with('h');
         let l = letters(&s, false);
-        (Letters { light: l.light && strong, bold: !strong && s.bold() == Some(true), italic: s.italic() == Some(true), fill: marked, ..l }, alignment("", &s).unwrap_or_default())
+        (Letters { light: l.light && strong, bold: !strong && s.bold() == Some(true), italic: s.italic() == Some(true), fill: marked, ..l }, alignment("", &s, false).unwrap_or_default())
     };
+    let page_rtl = is_rtl(old, &rules);
     let fills = |tag: &str| rules.said_in(rules.inside(0, "body", ""), tag, "", "").get("background-color").and_then(css::color);
     let ruled = cells_ruled(&rules);
     // The title of a table goes in its tag if it is beside it.
@@ -1057,8 +1102,8 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
         let other = below != side.is_some_and(|v| v == "bottom");
         let at = other.then_some(if below { "caption-side:bottom" } else { "caption-side:top" });
         let x = inline(&p.runs, &Letters { light: false, fill: marked, ..letters(&s, false) }, &Letters::usual(&p.kind, false));
-        let usual = alignment("", &s).unwrap_or(Align::Center);
-        let align = if p.align == usual { String::new() } else { styled(p.align, usual, None, at) };
+        let usual = alignment("", &s, false).unwrap_or(Align::Center);
+        let align = if p.align == usual && p.rtl == page_rtl { String::new() } else { styled(p.align, (p.rtl, page_rtl), usual, None, at) };
         let align = if align.is_empty() { at.map_or(align, |a| format!(" style=\"{a}\"")) } else { align };
         if x.is_empty() { x } else { format!("<caption{align}>{x}</caption>\n") }
     };
@@ -1137,7 +1182,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
                 let below = if above.is_none() { titled(i + 1, true) } else { None };
                 let inside = above.map(|p| caption(p, false)).or_else(|| below.map(|p| caption(p, true))).unwrap_or_default();
                 // The rules of the page would put them back.
-                table(&mut o, t, *float, &there, &(inside + &head), &said, match (ruled, lines.drawn) {
+                table(&mut o, t, *float, &there, &(inside + &head), &said, (lines.rtl, page_rtl), match (ruled, lines.drawn) {
                     (Some(true), false) => Some("border:none"),
                     // Not to a table that only had them around.
                     (Some(false), true) if said == LINES => Some("border:.5pt solid"),
@@ -1184,7 +1229,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
                         o.push_str(&x);
                     } else {
                         let x = if x.is_empty() { "<br>" } else { &x };
-                        o.push_str(&format!("<{tag}{}>{x}</{tag}>", styled(p.align, align, None, behind(p.fill, fills(&tag)).as_deref())));
+                        o.push_str(&format!("<{tag}{}>{x}</{tag}>", styled(p.align, (p.rtl, page_rtl), align, None, behind(p.fill, fills(&tag)).as_deref())));
                         if item.is_none() {
                             o.push('\n');
                         }
@@ -1210,16 +1255,17 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
     (format!("{head}{gap}{o}{}", &old[b.max(a)..]).replace("\r\n", "\n"), other_lines)
 }
 
-fn table(o: &mut String, t: &[Vec<Cell>], float: Option<crate::html::HtmlFloat>, there: &dyn Fn(&str) -> (Letters, Align), head: &str, lines: &str, cells: Option<&str>) {
+fn table(o: &mut String, t: &[Vec<Cell>], float: Option<crate::html::HtmlFloat>, there: &dyn Fn(&str) -> (Letters, Align), head: &str, lines: &str, (rtl, page_rtl): (bool, bool), cells: Option<&str>) {
     let known = [there("td"), there("th")];
+    let dir = if rtl == page_rtl { "" } else if rtl { " dir=\"rtl\"" } else { " dir=\"ltr\"" };
     let usual = Letters::usual(&Kind::Normal, false);
     match float {
         // The two that it says, in one.
         Some(f) => o.push_str(&match lines.split_once(" style=\"") {
-            Some((a, b)) => format!("<table{a} style=\"{};{b}>\n", f.css()),
-            None => format!("<table{lines} style=\"{}\">\n", f.css()),
+            Some((a, b)) => format!("<table{dir}{a} style=\"{};{b}>\n", f.css()),
+            None => format!("<table{dir}{lines} style=\"{}\">\n", f.css()),
         }),
-        None => o.push_str(&format!("<table{lines}>\n")),
+        None => o.push_str(&format!("<table{dir}{lines}>\n")),
     }
     o.push_str(head);
     for r in t {
@@ -1233,7 +1279,7 @@ fn table(o: &mut String, t: &[Vec<Cell>], float: Option<crate::html::HtmlFloat>,
                 }
             }
             let (letters, align) = &known[c.header as usize];
-            o.push_str(&format!("<{tag}{a}{}>{}</{tag}>", styled(c.align, *align, c.fill, cells), inline(&c.runs, letters, &usual)));
+            o.push_str(&format!("<{tag}{a}{}>{}</{tag}>", styled(c.align, (c.rtl, rtl), *align, c.fill, cells), inline(&c.runs, letters, &usual)));
         }
         o.push_str("</tr>\n");
     }

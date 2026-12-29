@@ -178,6 +178,8 @@ pub(crate) struct Inheritance<'a> {
     /// Colour from the shape's style, ahead of the lists from the one where it is stated.
     pub color: Option<(usize, Color)>,
     pub bold: Option<bool>,
+    /// Turned over, as its shape is upside down.
+    pub over: bool,
 }
 
 fn level(l: &Node, n: usize) -> Option<&Node> {
@@ -780,8 +782,9 @@ impl Slide<'_, '_> {
                 self.m.text_scale = fit_scale(&h.bodies).0;
                 let mut d = Batch::default();
                 self.stacked(tx, h, [bbox[0] + l, bbox[1] + t, w, a], anchor, rtl == 1, &mut d);
-                if let Some(turn) = body("rot").and_then(|r| r.parse::<f32>().ok()).filter(|r| r.is_finite() && *r != 0.) {
-                    d.rotate(bbox[0] + bbox[2] / 2., bbox[1] + bbox[3] / 2., turn / 60_000. % 360.);
+                let turn = body("rot").and_then(|r| r.parse::<f32>().ok()).filter(|r| r.is_finite()).map_or(0., |r| r / 60_000. % 360.) + if h.over { 180. } else { 0. };
+                if turn != 0. {
+                    d.rotate(bbox[0] + bbox[2] / 2., bbox[1] + bbox[3] / 2., turn);
                 }
                 o.put(d);
             }
@@ -918,7 +921,7 @@ impl Slide<'_, '_> {
             yy += al;
         }
         // Besides, the text may have a turn of its own inside the shape.
-        let turn = own_turn(&h.bodies);
+        let turn = own_turn(&h.bodies) + if h.over { 180. } else { 0. };
         if turn != 0. {
             d.rotate(cx, cy, turn);
         }

@@ -1,10 +1,10 @@
 //! How big the arrowheads of ODF are: as many centimetres as it says, and not one of the three sizes of
 //! OOXML. It goes along with the shape while its line and its heads stay the same.
 use super::dom::El;
-use super::extras::TIPS;
+use super::extras::{DASHES, TIPS};
 use super::model::*;
 use super::write_odp::{cm, head_name};
-use super::read_odp::length;
+use super::read_odp::{dash_of, length};
 
 #[derive(Default)]
 pub(super) struct HeadSaid<'a> {
@@ -102,4 +102,35 @@ pub(super) fn to_odf(s: &mut String, f: &Shape, used: &mut Vec<(ArrowHead, bool)
             }
         }
     }
+}
+
+const DASH: [&str; 6] = ["draw:style", "draw:dots1", "draw:dots1-length", "draw:dots2", "draw:dots2-length", "draw:distance"];
+fn dash_def(v: &str) -> Option<String> {
+    let v: Vec<&str> = v.split(';').collect();
+    if v.len() != DASH.len() || v.iter().any(|v| v.len() > 20 || !v.bytes().all(|b| b.is_ascii_alphanumeric() || b"-.%".contains(&b))) {
+        return None;
+    }
+    Some(DASH.iter().zip(v).filter(|x| !x.1.is_empty()).map(|(k, v)| format!(" {k}=\"{v}\"")).collect())
+}
+/// The dashes of a `draw:stroke-dash`, if what is written of `kind` is not the same.
+pub(super) fn dashes_from_odf(e: &El, kind: DashStyle) -> Option<String> {
+    let v = DASH.map(|k| e.attr(k).unwrap_or("").trim()).join(";");
+    let def = dash_def(&v)?;
+    let same = |k: &&str| super::write_odp::dash_def(kind).contains(&format!(" {k}=\"{}\"", e.attr(k).unwrap_or("")));
+    (!def.is_empty() && !DASH.iter().filter(|k| e.attr(k).is_some()).all(|k| same(&k))).then_some(v)
+}
+/// Puts them among the attributes of the shape while its line has the dashes that they gave. `used` are those to define.
+pub(super) fn dashes_to_odf(s: &mut String, f: &Shape, used: &mut Vec<String>) {
+    let (Some(v), Some(l)) = (super::extras::get(&f.extras, DASHES), &f.line) else { return };
+    let Some(def) = dash_def(v) else { return };
+    let said: Vec<&str> = v.split(';').collect();
+    let attr = |k: &str| DASH.iter().position(|d| *d == k).map(|i| said[i]).filter(|v| !v.is_empty());
+    if l.color.is_none() || dash_of(&attr, l.width) != l.dash {
+        return;
+    }
+    let n = used.iter().position(|u| *u == def).unwrap_or_else(|| {
+        used.push(def);
+        used.len() - 1
+    });
+    super::letters::put(s, "draw:stroke-dash", &format!("Rayas{}", n + 1));
 }
