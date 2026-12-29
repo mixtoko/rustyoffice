@@ -268,3 +268,17 @@ fn the_sort_and_the_hidden_buttons_of_a_table_outlive_its_changes() {
     assert_eq!((said(&x, "colId"), said(&x, "hiddenButton").len()), (vec!["0".into(), "2".into()], 2), "{x}");
     assert!(x.contains("<sortState ref=\"A2:D6\">"), "{x}");
 }
+/// `Jan` could be a column: here it goes between quotes, and Excel writes it without them.
+#[test]
+fn the_pages_of_a_copied_sheet_are_its_own() {
+    let mut q = crate::blank::template("Jan");
+    let x = String::from_utf8(q.part("xl/workbook.xml").unwrap()).unwrap();
+    let names = "<definedNames><definedName name=\"_xlnm.Print_Area\" localSheetId=\"0\">Jan!$A$1:$B$5,'Jan'!$D$1:$E$4</definedName><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">Jan!$A:$A,Jan!$1:$2</definedName></definedNames>";
+    q.set("xl/workbook.xml", x.replace("</sheets>", &format!("</sheets>{names}")).into_bytes());
+    let (mut l, mut e) = open(q.write().unwrap());
+    e.copy_sheet(&mut l, 0).unwrap();
+    let x = part(&l, &mut e, "xl/workbook.xml").replace("&apos;", "'");
+    let (_, copy) = x.split_once("localSheetId=\"1\"").unwrap();
+    assert!(copy.contains("'Jan (2)'!$A$1:$B$5,'Jan (2)'!$D$1:$E$4<") && copy.contains("'Jan (2)'!$A:$A,'Jan (2)'!$1:$2<"), "{x}");
+    assert!(!copy.contains("Jan!"), "{x}");
+}

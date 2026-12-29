@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: the copy of a sheet called as a column could be, such as `Jan`, has its own print area and titles. In a workbook of Excel they were of the other sheet, so the copy printed all of it.
 - RustyCalc: a shape linked to a cell shows what the cell says now, on the screen, on paper and in the file. It went on showing what it said when Excel saved the workbook. What is typed in one of them stays: Excel put the text of the cell back.
 - RustyCalc: changing a cell that gives its label to a point of a chart saves an XLSX that Excel can read.
 - RustyCalc: a formula that reads the cells of an array that is not calculated here, as that of `GROUPBY`, has no value either when its data change. It took them as empty, and a sum gave 0.

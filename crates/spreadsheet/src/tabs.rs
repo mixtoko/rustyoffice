@@ -315,7 +315,6 @@ impl Editor {
             })?;
             s.permute(&|k| if k >= following { k + 1 } else { k })?;
             // Print area and titles, with the new name.
-            let (old, new) = (quote_sheet(&base), quote_sheet(&name));
             s.workbook_xml(|a| {
                 let Some(n) = a.root.child("definedNames") else { return };
                 let is_local = |e: &Elem| e.attr("localSheetId").as_deref() == Some(&i.to_string());
@@ -338,8 +337,10 @@ impl Editor {
                     .map(|e| {
                         let mut c = a.copy(e);
                         c.set_attr("localSheetId", &following.to_string());
-                        let t = c.text().replace(&format!("{old}!"), &format!("{new}!"));
-                        c.set_text(&t);
+                        // Excel writes the name of the sheet with quotes or without them.
+                        if let Some(t) = crate::structure::fix(&e.text(), false, &base, &rename) {
+                            c.set_text(&t);
+                        }
                         c
                     })
                     .collect();
