@@ -282,3 +282,23 @@ fn the_pages_of_a_copied_sheet_are_its_own() {
     assert!(copy.contains("'Jan (2)'!$A$1:$B$5,'Jan (2)'!$D$1:$E$4<") && copy.contains("'Jan (2)'!$A:$A,'Jan (2)'!$1:$2<"), "{x}");
     assert!(!copy.contains("Jan!"), "{x}");
 }
+/// A filter that says the same columns over and over takes what it is long, not its square.
+#[test]
+fn a_filter_with_the_same_columns_many_times() {
+    let icon = "<iconFilter iconSet=\"3Arrows\" iconId=\"1\"/>";
+    let filter = |times: usize| {
+        let all: String = (0..times).flat_map(|_| 0..16_000).map(|c| format!("<filterColumn colId=\"{c}\" hiddenButton=\"1\">{icon}</filterColumn>")).collect();
+        format!("<table xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:WQJ6\"><autoFilter ref=\"A1:WQJ6\">{all}</autoFilter></table>")
+    };
+    let time = |times: usize| {
+        let x = filter(times);
+        let mut a = ooxml::tree::Tree::read(x.as_bytes()).unwrap();
+        let g = crate::filter::Filter::read(&a.root.child("autoFilter").unwrap().to_node(), &[]).unwrap();
+        let t = testdir::CpuTimer::start();
+        let e = g.write(&mut a, "");
+        assert_eq!(e.elems().filter(|x| x.attr("hiddenButton").is_some() && x.child("iconFilter").is_some()).count(), 16_000);
+        t.elapsed()
+    };
+    let (one, many) = (time(1), time(12));
+    assert!(many.as_secs() < 3, "{one:?} {many:?}");
+}

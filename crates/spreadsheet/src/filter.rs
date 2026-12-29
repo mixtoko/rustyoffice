@@ -180,7 +180,7 @@ impl Filter {
         for b in &g.any {
             let mut e = a.new(&format!("{pre}autoFilter"));
             e.set_attr("ref", &g.range.a1());
-            g.write_columns(a, pre, &mut e, None, b.iter().map(|(c, x)| (c, x)));
+            g.write_columns(a, pre, &mut e, &BTreeMap::new(), b.iter().map(|(c, x)| (c, x)));
             any.children.push(Child::E(e));
         }
         let mut x = a.new(&format!("{pre}ext"));
@@ -263,40 +263,47 @@ impl Filter {
         let old = a.root.child("autoFilter").cloned();
         let mut e = a.new(&format!("{pre}autoFilter"));
         e.set_attr("ref", &self.range.a1());
-        self.write_columns(a, pre, &mut e, old.as_ref(), self.criteria.iter());
-        self.keep_buttons(&mut e, old.as_ref());
+        let was = old.as_ref().map(columns_of).unwrap_or_default();
+        self.write_columns(a, pre, &mut e, &was, self.criteria.iter());
+        self.keep_buttons(&mut e, &was);
         // How the list was sorted, while it is of the same cells.
         let sorted = old.and_then(|o| o.child("sortState").cloned()).filter(|s| s.attr("ref").as_deref().and_then(Range::read).is_some_and(|s| crate::areas::inside(s, self.range)));
         e.children.extend(sorted.map(Child::E));
         e
     }
     /// The columns that do not show their button go on without it, whether they hide something or not.
-    fn keep_buttons(&self, e: &mut Elem, old: Option<&Elem>) {
-        let id = |x: &Elem| x.attr("colId").and_then(|c| c.trim().parse::<u32>().ok());
-        for x in old.iter().flat_map(|o| o.elems().filter(|x| x.is("filterColumn"))) {
-            let Some(c) = old.and_then(|o| column_of(o, x)).filter(|c| (self.range.c0..=self.range.c1).contains(c)).map(|c| c - self.range.c0) else { continue };
+    fn keep_buttons(&self, e: &mut Elem, was: &BTreeMap<u32, &Elem>) {
+        let mut all = BTreeMap::new();
+        for x in std::mem::take(&mut e.children) {
+            let Child::E(y) = &x else { continue };
+            if let Some(c) = y.attr("colId").and_then(|c| c.trim().parse::<u32>().ok()) {
+                all.insert(c, x);
+            }
+        }
+        for (c, x) in was.range(self.range.c0..=self.range.c1) {
             let button: Vec<(&str, String)> = ["hiddenButton", "showButton"].iter().filter_map(|k| Some((*k, x.attr(k)?.to_string()))).collect();
             if button.is_empty() {
                 continue;
             }
-            let at = e.elems().position(|y| id(y).is_some_and(|y| y >= c)).unwrap_or(e.children.len());
-            if e.elems().nth(at).and_then(id) != Some(c) {
-                let mut bare = x.clone();
+            let id = c - self.range.c0;
+            let y = all.entry(id).or_insert_with(|| {
+                let mut bare = (*x).clone();
                 bare.children.clear();
-                bare.set_attr("colId", &c.to_string());
-                e.children.insert(at, Child::E(bare));
-            }
-            if let Some(Child::E(y)) = e.children.get_mut(at) {
+                bare.set_attr("colId", &id.to_string());
+                Child::E(bare)
+            });
+            if let Child::E(y) = y {
                 button.iter().for_each(|(k, v)| y.set_attr(k, v));
             }
         }
+        e.children.extend(all.into_values());
     }
-    fn write_columns<'a>(&self, a: &mut Tree, pre: &str, e: &mut Elem, old: Option<&Elem>, list: impl Iterator<Item = (&'a u32, &'a Criterion)>) {
+    fn write_columns<'a>(&self, a: &mut Tree, pre: &str, e: &mut Elem, was: &BTreeMap<u32, &Elem>, list: impl Iterator<Item = (&'a u32, &'a Criterion)>) {
         for (c, k) in list {
             let id = (c - self.range.c0).to_string();
             match k {
                 Criterion::Other => {
-                    let mut x = old.and_then(|v| v.elems().find(|x| column_of(v, x) == Some(*c)).cloned());
+                    let mut x = was.get(c).map(|x| (*x).clone());
                     x.iter_mut().for_each(|x| x.set_attr("colId", &id));
                     e.children.extend(x.map(Child::E));
                 }
@@ -387,10 +394,16 @@ impl Filter {
     }
 }
 
-/// The column of the sheet that a `filterColumn` of an `autoFilter` is for.
-fn column_of(filter: &Elem, x: &Elem) -> Option<u32> {
-    let c: u32 = x.is("filterColumn").then(|| x.attr("colId"))??.trim().parse().ok()?;
-    c.checked_add(Range::read(filter.attr("ref").as_deref()?)?.c0)
+/// The `filterColumn` of each column of the sheet in an `autoFilter`: the first one, if a file has several.
+fn columns_of(filter: &Elem) -> BTreeMap<u32, &Elem> {
+    let mut all = BTreeMap::new();
+    let Some(r) = filter.attr("ref").as_deref().and_then(Range::read) else { return all };
+    for x in filter.elems().filter(|x| x.is("filterColumn")) {
+        if let Some(c) = x.attr("colId").and_then(|c| c.trim().parse::<u32>().ok()?.checked_add(r.c0)) {
+            all.entry(c).or_insert(x);
+        }
+    }
+    all
 }
 
 /// One line of a filter's list.
