@@ -124,6 +124,37 @@ fn a_stock_chart_with_empty_series_is_one() {
     assert_eq!(x.matches("<c:ser>").count(), 3);
 }
 
+/// The picture that fills a shape, as it covers it, there and back, once in the file however many have it.
+#[test]
+fn a_shape_filled_with_a_picture_keeps_it() {
+    let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x40\0\0\0\x20\x08\x06\0\0\0\x1f\x15\xc4\x89".to_vec();
+    let ways = ["style:repeat=\"stretch\"", "style:repeat=\"repeat\" draw:fill-image-width=\"1cm\" draw:fill-image-height=\"0.5cm\" draw:fill-image-ref-point=\"top-left\"", "style:repeat=\"no-repeat\" draw:fill-image-width=\"1cm\" draw:fill-image-height=\"1cm\" draw:fill-image-ref-point=\"center\" draw:opacity=\"40%\"", "style:repeat=\"stretch\" draw:fill-color=\"#123456\""];
+    let autos: String = ways.iter().enumerate().map(|(i, w)| format!(r#"<style:style style:name="g{i}" style:family="graphic"><style:graphic-properties draw:fill="bitmap" draw:fill-image-name="{}" {w}/></style:style>"#, if i == 3 { "gone" } else { "Bitmap_20_1" })).collect();
+    let rect = |i: usize| format!(r#"<draw:rect draw:style-name="g{i}" svg:x="{}cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"/>"#, 1 + 3 * i);
+    let shapes = format!("<table:shapes>{}<draw:g>{}{}</draw:g></table:shapes>", (0..4).map(rect).collect::<String>(), rect(5).replace("g5", "g0"), rect(6).replace("g6", "g1"));
+    let styles = format!(r#"<office:document-styles {NS} office:version="1.3"><office:styles><draw:fill-image draw:name="Bitmap_20_1" xlink:href="Pictures/a.png" xlink:type="simple"/><draw:fill-image draw:name="gone" xlink:href="Pictures/none.png" xlink:type="simple"/></office:styles></office:document-styles>"#);
+    let mut q = ooxml::Package::from_bytes(ods(&autos, &shapes, "", "", "", &[("styles.xml", styles)])).unwrap();
+    q.set("Pictures/a.png", png.clone());
+    let xlsx = to_xlsx(&q.write().unwrap()).unwrap();
+    assert!(!xlsx.warnings.iter().any(|w| w.contains("imagen")), "{:?}", xlsx.warnings);
+    let x = part(&xlsx.bytes, "xl/drawings/drawing1.xml");
+    // The one that is out of the file is linked.
+    assert_eq!((x.matches("<a:blipFill").count(), x.matches("r:link=").count()), (6, 1), "{x}");
+    all_in(&x, &["<a:tile ", "amt=\"40000\""]);
+    assert_eq!(part(&xlsx.bytes, "xl/drawings/_rels/drawing1.xml.rels").matches("/image\"").count(), 2);
+    let again = from_xlsx(&xlsx.bytes).unwrap();
+    assert!(!again.warnings.iter().any(|w| w.contains("imagen")), "{:?}", again.warnings);
+    let c = part(&again.bytes, "content.xml");
+    assert_eq!(c.matches("draw:fill=\"bitmap\"").count(), 6, "{c}");
+    all_in(&c, &["style:repeat=\"stretch\"", "style:repeat=\"repeat\"", "style:repeat=\"no-repeat\"", "draw:opacity=\"40%\"", "draw:fill-image-width=\"1.000cm\" draw:fill-image-height=\"0.500cm\""]);
+    let styles = part(&again.bytes, "styles.xml");
+    assert_eq!(styles.matches("<draw:fill-image ").count(), 2, "{styles}");
+    let mut q = ooxml::Package::from_bytes(again.bytes).unwrap();
+    assert_eq!(q.names().filter(|n| n.to_ascii_lowercase().starts_with("pictures/")).count(), 1);
+    let at = styles.split("xlink:href=\"").map(|h| h.split('"').next().unwrap()).find(|h| h.starts_with("Pictures/imagen")).unwrap();
+    assert!(q.part(at).unwrap() == png);
+}
+
 /// What has no place here is said.
 #[test]
 fn what_is_lost_is_said() {

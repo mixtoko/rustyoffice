@@ -73,6 +73,8 @@ pub struct Shape {
     /// Its `spPr`, if it says more of how it looks than a colour and a line: a gradient, a pattern, dashes,
     /// a shadow, or that something is seen through it.
     pub look: Option<Arc<Node>>,
+    /// The picture that fills it, as `look` says.
+    pub picture: Option<Arc<Vec<u8>>>,
 }
 /// Most links of the text of a shape.
 const MOST_LINKS: usize = 2000;
@@ -154,6 +156,7 @@ impl Shape {
             written: None,
             link: None,
             look: None,
+            picture: None,
         }
     }
     /// The background and the border of a picture, as a rectangle.
@@ -225,7 +228,7 @@ impl Shape {
         let opacity = (fill.map_or(1., |f| f.1), border.map_or(1., |b| b.1));
         let dash = ln.and_then(ooxml::dash::of).and_then(|d| ooxml::dash::DASHES.iter().find(|x| x.0 == d)).map(|x| x.0);
         let shines = sp.and_then(|s| s.child("effectLst")).is_some_and(|l| !l.children.is_empty());
-        let more = shines || opacity != (1., 1.) || border.is_some() && dash.is_some() || fill.is_some() && sp.is_some_and(|s| s.child("gradFill").or(s.child("pattFill")).is_some());
+        let more = shines || !line && sp.is_some_and(|s| s.child("blipFill").is_some()) || opacity != (1., 1.) || border.is_some() && dash.is_some() || fill.is_some() && sp.is_some_and(|s| s.child("gradFill").or(s.child("pattFill")).is_some());
         let color = first.and_then(|r| r.child("solidFill")).and_then(|f| theme.color_dml(f)).or_else(|| x.path(&["style", "fontRef"]).and_then(|f| theme.color_dml(f))).unwrap_or(0);
         let warp = box_.and_then(|b| Warp::read(b, first, color, theme));
         Shape {
@@ -258,6 +261,7 @@ impl Shape {
             }),
             link: None,
             look: sp.filter(|_| more).map(|s| Arc::new(s.clone())),
+            picture: None,
         }
     }
     /// With where it and the links of its text lead, as the drawing it is in says. `x`: what it was read from.
@@ -271,6 +275,8 @@ impl Shape {
     /// The same when it is another version of `old`, in the same drawing.
     fn linked_as(mut self, old: &Shape) -> Shape {
         self.link = old.link.clone();
+        // Unless it has another fill now.
+        self.picture = old.picture.clone().filter(|_| self.look.as_ref().is_some_and(|l| l.child("blipFill").is_some()));
         if let (Some(w), Some(old)) = (self.written.as_mut().and_then(Arc::get_mut), &old.written) {
             w.links = old.links.clone();
         }

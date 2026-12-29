@@ -6,7 +6,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - RustyWriter: the form controls of LibreOffice Writer in an ODT (buttons, check boxes, options, lists, fields for text, numbers, dates or passwords, also in a group or a table) are seen and printed, and go back to the file with their place, their value, their lines and their form when it is saved. They were not there, and saving deleted them. They cannot be filled in here. In a DOCX or an RTF they go as a picture, and it is said.
-- RustyCalc: opening an ODS says when a shape is filled with a picture, which is not kept when it is saved. It became a colour without a word.
+- RustyCalc: a shape filled with a picture is seen and printed with it, and keeps it when an ODS is saved, in tiles, stretched or once, and also from ODS to XLSX and back. It became a plain colour in an ODS, and in an XLSX it was not seen.
 - RustyCalc: the ranges of *Data > Define Range* of an ODS, and those of a standard or advanced filter, keep their filter, their order and their subtotals when the file is saved. They were wiped without a word.
 - RustyCalc: curves, dimension lines, callouts and parts of an ellipse drawn in LibreOffice Calc are seen. They were not, and saving the ODS deleted them. The text on a line stays too.
 - RustyCalc: the form controls of an ODS keep their name, their lines, their value, their format and their hint when it is saved. A list came back empty, a number or a date field became one for text, and image buttons and file fields disappeared. The text of a field is seen.

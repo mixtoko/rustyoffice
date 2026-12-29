@@ -14,6 +14,11 @@ pub(crate) fn natural(b: &[u8]) -> Option<(f64, f64)> {
     }
 }
 
+/// The same in EMU.
+pub(crate) fn natural_emu(b: &[u8]) -> Option<(i64, i64)> {
+    natural(b).map(|(w, h)| ((w * 12_700.).round() as i64, (h * 12_700.).round() as i64))
+}
+
 pub(crate) mod formulas;
 mod books;
 mod sources;

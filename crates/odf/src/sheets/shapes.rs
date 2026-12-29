@@ -46,6 +46,8 @@ pub struct Spot<'a> {
     pub glued: &'a super::connectors::Glued,
     /// Those of its drawing, with where its links lead.
     pub rels: &'a ooxml::Relationships,
+    /// The picture that fills it: where it is in the ODS, and its size.
+    pub filling: Option<(String, Option<(i64, i64)>)>,
 }
 
 /// Whether a shape is a line with no bends, that may have no height or no width.
@@ -124,7 +126,11 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, named: &mut BTreeMap<S
         let f = s.child("xfrm");
         let on = |k: &str| f.is_some_and(|f| matches!(f.attr(k), Some("1" | "true")));
         let rot = f.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).unwrap_or(0.) / 60_000.;
-        cell_fill::to_odf(s, theme, &Rect { x: 0, y: 0, w: e(p.size.0), h: e(p.size.1), rot, fh: on("flipH"), fv: on("flipV") }, named)
+        let b = Rect { x: 0, y: 0, w: e(p.size.0), h: e(p.size.1), rot, fh: on("flipH"), fv: on("flipV") };
+        match (&p.filling, s.child("blipFill")) {
+            (Some((path, own)), Some(f)) => Some(cell_fill::picture_to_odf(f, &b, path, *own, named)),
+            _ => cell_fill::to_odf(s, theme, &b, named),
+        }
     });
     match (fill, bent.as_ref().and_then(|w| w.fill).filter(|f| f.0 != f.1)) {
         _ if rich.is_some() => g += rich.as_deref().unwrap_or_default(),
