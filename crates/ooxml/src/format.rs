@@ -1008,7 +1008,11 @@ fn says_long_date(code: &str) -> bool {
 }
 /// With the day of the week, as each language writes it.
 fn long_date(c: &crate::regional::Conventions) -> String {
-    format!("dddd\", \"{}", c.long_date)
+    match c.code.split('-').next() {
+        Some("fr" | "it" | "nl") => format!("dddd {}", c.long_date),
+        Some("eu") => format!("{}\", \"dddd", c.long_date),
+        _ => format!("dddd\", \"{}", c.long_date),
+    }
 }
 
 /// The locale-dependent built-ins of one locale, parsed once, and the long date of its system.
@@ -1038,6 +1042,10 @@ mod tests {
             assert_eq!(of(Regional::EsEs), "viernes, 15 de marzo de 2024");
             assert_eq!(of(Regional::EnUs), "Friday, March 15, 2024");
             assert_eq!(of(Regional::DeDe), "Freitag, 15. März 2024");
+            assert_eq!(of(Regional::FrFr), "vendredi 15 mars 2024");
+            assert_eq!(of(Regional::ItIt), "venerdì 15 marzo 2024");
+            assert_eq!(of(Regional::NlNl), "vrijdag 15 maart 2024");
+            assert_eq!(of(Regional::EuEs), "2024(e)ko martxoaren 15(a), ostirala");
             assert_eq!(f.local_code(), code);
             assert!(f.is_date());
         }
