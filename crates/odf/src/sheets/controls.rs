@@ -68,7 +68,8 @@ pub fn read(forms: &Node) -> Forms {
         let control = Control {
             kind,
             anchor: [0; 8],
-            text: n.attr(if kind == Kind::Edit { "current-value" } else { "label" }).unwrap_or_default().chars().take(2_000).collect(),
+            // What is typed in one for a password is not to be seen.
+            text: n.attr(if kind == Kind::Edit { "current-value" } else { "label" }).filter(|_| !n.is("password")).unwrap_or_default().chars().take(2_000).collect(),
             state,
             link: address("linked-cell"),
             source: address("source-cell-range"),

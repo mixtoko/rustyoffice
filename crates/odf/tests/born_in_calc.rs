@@ -73,6 +73,16 @@ fn the_controls_of_a_form_are_as_they_were() {
     all_in(&back(&xlsx), &[r#"form:name="who""#, r#"form:current-value="Ann""#, r#"form:max-length="9""#, r#"office:string-value="Hint""#, r#"form:label="red""#, r#"form:label="blue""#, "<form:number ", r#"form:max-value="50""#, "<form:file "]);
 }
 
+/// What LibreOffice shows as asterisks is not text of the sheet, and it goes on in its file.
+#[test]
+fn a_password_field_does_not_show_what_it_has() {
+    let xlsx = to_xlsx(&form(r#"<form:password form:name="key" form:id="k0" form:echo-char="*" form:current-value="hush"/>"#, 1)).unwrap().bytes;
+    let vml = part(&xlsx, "xl/drawings/vmlDrawing1.vml");
+    let shown = &vml[vml.find("<v:textbox").unwrap()..vml.find("</v:textbox>").unwrap()];
+    assert!(!shown.contains("hush"), "{shown}");
+    all_in(&back(&xlsx), &["<form:password ", r#"form:echo-char="*""#, r#"form:current-value="hush""#]);
+}
+
 /// What is done here is said over what it was.
 #[test]
 fn a_control_that_changes_says_so_and_keeps_the_rest() {
