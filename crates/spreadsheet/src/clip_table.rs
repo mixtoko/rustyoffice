@@ -119,6 +119,8 @@ pub struct CopiedCell {
     pub col: u32,
     pub text: String,
     pub number: Option<f64>,
+    /// Whether that number is a date, counted from 1900.
+    pub days: bool,
     /// Index into `Table::looks`.
     pub look: u16,
     /// Rows and columns it covers when it starts a merge.
@@ -162,6 +164,8 @@ const MAX_PICTURES: usize = 10 << 20;
 const MOST_PICTURES: usize = 10_000;
 /// What says that a picture of a page is the content of its cell, and not something that is over it.
 const INSIDE: &str = "data-in-cell";
+/// Says that the number of a cell is a date: its text may not be read as one, as «March 2026».
+const DAYS: &str = "data-days";
 
 impl Table {
     /// What is shown in range `r` of sheet `h`, as `copy` puts it on the clipboard.
@@ -222,7 +226,7 @@ impl Table {
                     w.at(r.f0, r.c0)
                 });
                 let look = look_of(x.style, s.formatted.color, s.number.is_some(), own.unwrap_or_default(), &mut t);
-                row.push(CopiedCell { col: 0, text: s.formatted.text.replace('\u{2007}', " "), number: from_1900(l, x.style, s.number), look, span: None, rich: rich(x), picture });
+                row.push(CopiedCell { col: 0, text: s.formatted.text.replace('\u{2007}', " "), number: from_1900(l, x.style, s.number), days: s.number.is_some() && l.date_format(x.style).is_some(), look, span: None, rich: rich(x), picture });
             }
             t.rows.push(row);
             t.widths.push(h.width.size(r.c0) as f32);
@@ -264,7 +268,7 @@ impl Table {
                 let picture = t.picture(l, x);
                 let c = x.col as u32;
                 let span = open.iter().find(|m| m.f0 == f && m.c0 == c).map(|m| (m.f1.min(f1) - m.f0 + 1, m.c1.min(c1) - m.c0 + 1));
-                row.push(CopiedCell { col: c - r.c0, text, number: from_1900(l, x.style, s.number), look, span, rich: rich(x), picture });
+                row.push(CopiedCell { col: c - r.c0, text, number: from_1900(l, x.style, s.number), days: s.number.is_some() && l.date_format(x.style).is_some(), look, span, rich: rich(x), picture });
             }
             // Merges whose first cell is empty still cover their area.
             let empty: Vec<Range> = open.iter().filter(|m| m.f0 == f && !row.iter().any(|x: &CopiedCell| x.col == m.c0 - r.c0)).copied().collect();
@@ -389,6 +393,9 @@ impl Table {
                         if let Some(v) = x.number.filter(|v| v.is_finite()) {
                             // LibreOffice and Excel read the exact value back from these.
                             o += &format!(" sdval=\"{v}\" x:num=\"{v}\"");
+                            if x.days {
+                                o += &format!(" {DAYS}=\"1900\"");
+                            }
                         }
                         // A postcode that is a text would lose its zeros there.
                         let digits = x.number.is_none() && x.picture.is_none() && crate::input::typed(&x.text, today, false).is_some();
@@ -501,6 +508,8 @@ pub struct PastedCell {
     pub text: String,
     /// The exact value, when the program wrote it apart from the text shown.
     pub number: Option<f64>,
+    /// Whether RustyCalc said that it is a date, counted from 1900.
+    pub days: bool,
     /// Whether the program said that it is a text, though it looks like a number.
     pub literal: Literal,
     pub look: Look,
@@ -771,6 +780,7 @@ struct Building {
     text: String,
     look: Look,
     number: Option<f64>,
+    days: bool,
     literal: Literal,
     span: (u32, u32),
     /// Characters shown, and how many with each inline format.
@@ -1018,7 +1028,7 @@ fn read_from(html: &str, lower: &str, rules: &Css, start: usize, page: bool) -> 
         if row.len() < col + cs {
             row.resize(col + cs, None);
         }
-        row[col] = Some(PastedCell { text, number: c.number, literal: c.literal, look, runs, picture: c.picture });
+        row[col] = Some(PastedCell { text, number: c.number, days: c.days, literal: c.literal, look, runs, picture: c.picture });
         // Two of them are never over each other: this one stops where one from above goes on.
         let free = (1..cs).find(|k| busy.get(col + k).is_some_and(|b| *b > f)).unwrap_or(cs);
         if (rs > 1 || free > 1) && merged.len() < MOST_MERGED {
@@ -1049,7 +1059,7 @@ fn read_from(html: &str, lower: &str, rules: &Css, start: usize, page: bool) -> 
                 grid.push(vec![]);
                 row = Some(grid.len() - 1);
                 inline.clear();
-                cell = Some(Building { text: String::new(), look: Look::default(), number: None, literal: Literal::No, span: (1, 1), shown: 0, marks: [0; 4], colors: HashMap::new(), pieces: vec![], picture: None });
+                cell = Some(Building { text: String::new(), look: Look::default(), number: None, days: false, literal: Literal::No, span: (1, 1), shown: 0, marks: [0; 4], colors: HashMap::new(), pieces: vec![], picture: None });
             }
             if let (Some(c), 0) = (cell.as_mut(), skip) {
                 let raw = &html[i..e];
@@ -1211,7 +1221,7 @@ fn read_from(html: &str, lower: &str, rules: &Css, start: usize, page: bool) -> 
                 if number.is_some() && look.align == Some(HAlign::Right) {
                     look.align = None;
                 }
-                cell = Some(Building { text: String::new(), look, number, literal: literal(&a, &says), span: (span("rowspan"), span("colspan")), shown: 0, marks: [0; 4], colors: HashMap::new(), pieces: vec![], picture: None });
+                cell = Some(Building { text: String::new(), look, number, days: attr(&a, DAYS).is_some(), literal: literal(&a, &says), span: (span("rowspan"), span("colspan")), shown: 0, marks: [0; 4], colors: HashMap::new(), pieces: vec![], picture: None });
             }
             ("td" | "th", true) if depth == 1 => {
                 if let (Some(c), Some(f)) = (cell.take(), row) {
@@ -1380,7 +1390,7 @@ impl Editor {
                 // (another language, fewer decimals shown), the value wins.
                 if let Some(mut n) = x.number {
                     // The date that is read in a workbook that counts from 1904.
-                    if l.f1904 && matches!(content.value, Value::Num(m) if (m - (n - TO_1904)).abs() < 1.) {
+                    if l.f1904 && (x.days || matches!(content.value, Value::Num(m) if (m - (n - TO_1904)).abs() < 1.)) {
                         n -= TO_1904;
                     }
                     let same = matches!(content.value, Value::Num(m) if (m - n).abs() <= 1e-9 * n.abs().max(1.)) && content.formula.is_none();
