@@ -1065,6 +1065,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	kolumny nie mogą być wewnątrz tabeli: zaznacz także tekst poza nią
 la tabla es demasiado grande	tabela jest za duża
 las formas dibujadas en las páginas de notas se pierden	kształty narysowane na stronach notatek zostają utracone
+las formas dibujadas en los patrones de notas y de documentos se pierden	kształty narysowane na wzorcach notatek i materiałów informacyjnych zostają utracone
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Własne style tabel skoroszytu nie są zapisywane w ODS: tabela wraca bez stylu.
 el cuadro donde sigue el texto tiene que estar vacío	pole, w którym tekst jest kontynuowany, musi być puste
 el documento ya tiene demasiados cuadros enlazados	dokument ma już zbyt wiele połączonych pól
@@ -1455,3 +1456,5 @@ el servidor no admite más descargas por ahora: inténtalo más tarde	serwer nie
 la descarga lleva a un servidor que no es de GitHub	pobieranie prowadzi do serwera, który nie należy do GitHuba
 La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	Lista ma sumy między kolumnami, które przestałyby się zgadzać: najpierw je usuń albo zaznacz tylko kolumny jednej grupy
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	Lista ma sumy między wierszami, które przestałyby się zgadzać: najpierw je usuń albo zaznacz tylko wiersze jednej grupy
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	Automatyczne sumy częściowe zakresu z przyciskami filtra nie są zapisywane: pozostają ich wyniki.
+La imagen que rellena una forma no se guarda: queda un color.	Obraz wypełniający kształt nie jest zapisywany: pozostaje kolor.

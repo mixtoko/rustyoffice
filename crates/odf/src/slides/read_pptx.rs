@@ -547,7 +547,11 @@ impl<'z, 'b> Reader<'z, 'b> {
     fn background(&mut self, part: &Part, c: &Layers) -> Option<Fill> {
         let b = part.node.path(&["cSld", "bg"])?;
         if let Some(pr) = b.child("bgPr") {
-            return self.fill(pr, c, &part.rels, None);
+            self.hatch_actual = super::extras::cell_hatch(pr);
+            self.area = Some(Rect { w: self.p.width, h: self.p.height, ..Default::default() });
+            let f = self.fill(pr, c, &part.rels, None);
+            (self.hatch_actual, self.area) = (None, None);
+            return f;
         }
         let r = b.child("bgRef")?;
         let ph = color(&c.theme, r, None).map(|x| x.rgb);

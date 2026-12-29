@@ -5,6 +5,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: opening an ODS says when a shape is filled with a picture, which is not kept when it is saved. It became a colour without a word.
+- RustyImpress and RustyDraw: a gradient over the gradient of a named style of LibreOffice stays when an ODP or ODG is saved. It was there in the file, but LibreOffice showed the one of the parent style, so whole backgrounds of its own templates turned grey.
+- RustyImpress and RustyDraw: the picture of a page background that is seen only once, in its place and with its size, is seen so and saved so. It filled the whole page.
+- RustyImpress and RustyDraw: the hatch of a page background is seen and saved with its own angle and distance. It was much denser.
+- RustyImpress and RustyDraw: a circular gradient in the background of a master of an ODP or ODG has its size.
+- RustyImpress: subtitle boxes of an ODP have the fill and the line that their style gives them. They were seen without either.
+- RustyImpress: the automatic date of the footer of an ODP is written in the PPTX with today's date. Other programs showed nothing until it was updated.
+- RustyImpress: it says that what is drawn on the notes and handout masters of an ODP is lost.
+- Charts in ODF: the second and later series of a bubble chart of LibreOffice keep their places and sizes, and a wall without a line has no line.
+- Charts: the lines across the names go through the points when these begin on the axis. They were between them.
+- Charts: see-through lines of the grid let what is behind be seen. Over something dark they were almost white.
+- Shadows: a dark shadow with a narrow soft edge is soft. It looked hard and wider.
 - RustyCalc: the ranges of *Data > Define Range* of an ODS, and those of a standard or advanced filter, keep their filter, their order and their subtotals when the file is saved. They were wiped without a word.
 - RustyCalc: curves, dimension lines, callouts and parts of an ellipse drawn in LibreOffice Calc are seen. They were not, and saving the ODS deleted them. The text on a line stays too.
 - RustyCalc: the form controls of an ODS keep their name, their lines, their value, their format and their hint when it is saved. A list came back empty, a number or a date field became one for text, and image buttons and file fields disappeared. The text of a field is seen.

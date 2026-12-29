@@ -1085,6 +1085,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	les colonnes ne vont pas dans un tableau : sélectionnez aussi du texte en dehors
 la tabla es demasiado grande	le tableau est trop grand
 las formas dibujadas en las páginas de notas se pierden	les formes dessinées sur les pages de commentaires sont perdues
+las formas dibujadas en los patrones de notas y de documentos se pierden	les formes dessinées sur les masques des notes et du document sont perdues
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Les styles de tableau propres au classeur ne sont pas enregistrés en ODS : le tableau revient sans style.
 el cuadro donde sigue el texto tiene que estar vacío	la zone où le texte continue doit être vide
 el documento ya tiene demasiados cuadros enlazados	le document a déjà trop de zones liées
@@ -1475,3 +1476,5 @@ el servidor no admite más descargas por ahora: inténtalo más tarde	le serveur
 la descarga lleva a un servidor que no es de GitHub	le téléchargement mène à un serveur qui n’est pas de GitHub
 La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	La liste contient des totaux parmi ses colonnes, qui n’additionneraient plus les leurs : supprimez-les d’abord, ou sélectionnez seulement les colonnes d’un groupe
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	La liste contient des totaux parmi ses lignes, qui n’additionneraient plus les leurs : supprimez-les d’abord, ou sélectionnez seulement les lignes d’un groupe
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	Les sous-totaux automatiques d’une plage avec boutons de filtre ne sont pas enregistrés : leurs résultats restent.
+La imagen que rellena una forma no se guarda: queda un color.	L’image qui remplit une forme n’est pas enregistrée : il reste une couleur.

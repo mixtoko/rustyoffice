@@ -1065,6 +1065,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	kolommen kunnen niet binnen een tabel: selecteer ook tekst erbuiten
 la tabla es demasiado grande	de tabel is te groot
 las formas dibujadas en las páginas de notas se pierden	de vormen die op de notitiepagina's zijn getekend, gaan verloren
+las formas dibujadas en los patrones de notas y de documentos se pierden	de vormen die op het notitie- en het hand-outmodel zijn getekend, gaan verloren
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	De eigen tabelstijlen van de werkmap worden niet in ODS opgeslagen: de tabel komt zonder stijl terug.
 el cuadro donde sigue el texto tiene que estar vacío	het vak waar de tekst verdergaat moet leeg zijn
 el documento ya tiene demasiados cuadros enlazados	het document heeft al te veel gekoppelde vakken
@@ -1455,3 +1456,5 @@ el servidor no admite más descargas por ahora: inténtalo más tarde	de server 
 la descarga lleva a un servidor que no es de GitHub	de download leidt naar een server die niet van GitHub is
 La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	De lijst heeft totalen tussen de kolommen, die niet meer zouden kloppen: verwijder ze eerst, of selecteer alleen de kolommen van één groep
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	De lijst heeft totalen tussen de rijen, die niet meer zouden kloppen: verwijder ze eerst, of selecteer alleen de rijen van één groep
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	De automatische subtotalen van een bereik met filterknoppen worden niet opgeslagen: de resultaten blijven.
+La imagen que rellena una forma no se guarda: queda un color.	De afbeelding die een vorm vult, wordt niet opgeslagen: er blijft een kleur.

@@ -96,7 +96,7 @@ pub fn ext(attrs: &str) -> String {
 pub fn cell_ext(hatch: &str) -> String {
     ext(&format!(" hatch=\"{}\"", xml_escape(hatch))).replace("p:ext", "a:ext")
 }
-/// That hatch, from `a:tcPr`.
+/// That hatch, from `a:tcPr`, or that of a background, from `p:bgPr`.
 pub fn cell_hatch(pr: &Node) -> Option<String> {
     let e = pr.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some(URI))?.child("odf")?;
     Some(e.attr("hatch")?.chars().take(1000).collect())
