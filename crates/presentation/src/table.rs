@@ -238,7 +238,19 @@ impl Slide<'_, '_> {
                 let bbox = [xs[k.c], ys[k.f], xs[k.cf] - xs[k.c], ys[k.ff] - ys[k.f]];
                 let before = std::mem::replace(&mut self.rels, rels.clone());
                 let (h0, p0) = (o.checkpoints.len(), o.pars.len());
-                let uses = self.text(tx, &h, bbox, o, paints);
+                let mut uses = self.text(tx, &h, bbox, o, paints);
+                if !paints && matches!(pr.attr("vert"), Some("vert" | "vert270")) {
+                    // What does not fit across would be over the next cell: its lines get longer, up to the height of a usual slide.
+                    let (mut tall, most) = (bbox[3], bbox[3].max(540.));
+                    for _ in 0..4 {
+                        if uses <= bbox[2] + 0.5 || tall >= most {
+                            break;
+                        }
+                        tall = (tall.max(10.) * (uses / bbox[2].max(1.)).clamp(1.1, 4.)).min(most);
+                        uses = self.text(tx, &h, [bbox[0], bbox[1], bbox[2], tall], o, false);
+                    }
+                    uses = if tall > bbox[3] { tall } else { 0. };
+                }
                 self.rels = before;
                 if paints && self.m.edit {
                     let text = crate::TextView { body: tx.id, bbox, checkpoints: o.checkpoints.drain(h0..).collect(), paragraphs: o.pars.drain(p0..).collect(), frame: crate::text::frame(&h.bodies), ..Default::default() };

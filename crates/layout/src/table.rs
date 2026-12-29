@@ -417,9 +417,21 @@ impl Engine<'_> {
             length = length.max(least.min(LONGEST));
         }
         self.in_cell = true;
-        let v = self.stack_up(&k.blocks, length);
+        let mut v = self.stack_up(&k.blocks, length);
+        let tall = |v: &[Piece]| v.iter().map(|p| p.height).sum::<f32>();
+        let mut total = tall(&v);
+        // What does not fit across would be over the next cell: the row grows, up to a page.
+        let most = self.text_height() * 0.9;
+        for _ in 0..4 {
+            if exact || nested || total <= across + 0.5 || length >= most {
+                break;
+            }
+            length = (length * (total / across).clamp(1.1, 4.)).min(most);
+            self.in_cell = true;
+            v = self.stack_up(&k.blocks, length);
+            total = tall(&v);
+        }
         self.in_turned = nested;
-        let total: f32 = v.iter().map(|p| p.height).sum();
         let free = (across - total).max(0.);
         let mut y = match k.vertical {
             Vertical::Top => 0.,
@@ -575,7 +587,7 @@ impl Engine<'_> {
     fn fitting(f: &LaidRow, stub: f32, forced: bool) -> Option<Fit> {
         // With a merge that continues further down, it is only split if there is no other way.
         let joins = f.cells.iter().any(|c| c.spans > 1 && !c.pieces.is_empty());
-        if f.exact || (f.cant_split || joins) && !forced {
+        if (f.exact || f.cant_split || joins) && !forced {
             return None;
         }
         let mut cells = vec![];
@@ -650,7 +662,8 @@ impl Engine<'_> {
                 rest = rest.max(c.height);
             }
         }
-        f.height = rest.max(2.);
+        // One of an exact height is still cut where it said.
+        f.height = if f.exact { (f.height - part.height).max(2.) } else { rest.max(2.) };
         part
     }
 }

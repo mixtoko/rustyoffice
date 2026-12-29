@@ -977,6 +977,8 @@ impl Fonts {
         let mut faces = vec![face.clone()];
         // Runs with the same font and script.
         let mut runs: Vec<(usize, usize, usize, Script)> = vec![];
+        // Which of the faces has the emoji: its space is as wide as they are.
+        let mut pictures = None;
         for (i, c) in text.char_indices() {
             let end = i + c.len_utf8();
             let common = c.is_whitespace() || c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{fe00}'..='\u{fe0f}');
@@ -988,6 +990,7 @@ impl Fonts {
                     faces.push(f);
                     faces.len() - 1
                 });
+                pictures = Some(k);
                 match runs.last_mut() {
                     Some(u) if u.2 == k => u.1 = end,
                     _ => runs.push((i, end, k, Script::Latin)),
@@ -997,7 +1000,7 @@ impl Fonts {
             if let Some(u) = runs.last_mut() {
                 // A space after a fallback run stays in it only if that face has one: the
                 // symbols face has none, and `✓ ` drew a missing-glyph box.
-                let merges = if c.is_whitespace() { u.2 == 0 || faces[u.2].has(c) } else { common };
+                let merges = if c.is_whitespace() { u.2 == 0 || faces[u.2].has(c) && !(pictures == Some(u.2) && face.has(c)) } else { common };
                 if merges || (faces[u.2].has(c) && s.is_none_or(|s| s == u.3)) && (u.2 == 0 || !face.has(c)) {
                     u.1 = end;
                     continue;
@@ -1023,7 +1026,8 @@ impl Fonts {
         let mut x = 0.;
         for (a, b, k, s) in runs {
             let f = faces[k].clone();
-            let rtl = rtl_all || matches!(s, Script::Arabic | Script::Hebrew | Script::Syriac | Script::Thaana);
+            // The digits of Arabic go from left to right, as all numbers do.
+            let rtl = rtl_all || matches!(s, Script::Arabic | Script::Hebrew | Script::Syriac | Script::Thaana) && text[a..b].chars().any(crate::bidi::is_rtl_letter);
             let mut sh = self
                 .cx
                 .builder(f.font())
@@ -1112,6 +1116,21 @@ mod tests {
         }
         assert_eq!(rare!("Carlito-BoldItalic"), include_bytes!("../fonts/Carlito-BoldItalic.ttf"));
     }
+    /// The figures of Arabic and Persian too go from left to right, alone or among letters.
+    #[test]
+    fn arabic_figures_go_from_left_to_right() {
+        let mut f = Fonts::default();
+        let c = f.find("DejaVu Sans", false, false);
+        let order = |s: &Shape, from: usize| s.glyphs.iter().map(|g| g.byte as usize).filter(|b| *b >= from).collect::<Vec<_>>();
+        for t in ["\u{661}\u{662}\u{663}", "\u{6F1}\u{6F2}\u{6F3}"] {
+            assert_eq!(order(&f.shape_text(&c, t), 0), [0, 2, 4], "{t}");
+            assert_eq!(order(&f.shape_line(&c, t, None), 0), [0, 2, 4], "{t}");
+            let word = "\u{645}\u{631}\u{62D} ";
+            assert_eq!(order(&f.shape_line(&c, &format!("{word}{t}"), None), word.len()), [7, 9, 11], "{t}");
+        }
+        let word = order(&f.shape_text(&c, "\u{645}\u{631}\u{62D}"), 0);
+        assert!(word.windows(2).all(|w| w[0] >= w[1]), "{word:?}");
+    }
     #[test]
     fn calibri_is_carlito() {
         let mut f = Fonts::default();
@@ -1149,6 +1168,9 @@ mod tests {
         let g = f.shape_text(&c, "a 🙂 b 👍🏽 ❤️");
         assert_eq!(g.faces.len(), 2);
         assert!(g.faces[1].family.to_lowercase().contains("emoji"));
+        // The space after one is that of the letters, not one as wide as they are.
+        let space = f.width(&c, "a b") - f.width(&c, "ab");
+        assert!((f.width(&c, "🙂 b") - f.width(&c, "🙂b") - space).abs() < 0.02);
         let of = |s: &str| g.glyphs.iter().filter(|q| s.contains(&g.text[q.byte as usize..].chars().next().unwrap().to_string())).all(|q| q.face == 1);
         assert!(of("🙂👍🏽❤"));
         // In macOS only the font of emoji has it.

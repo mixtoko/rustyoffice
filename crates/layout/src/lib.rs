@@ -655,3 +655,5 @@ mod tests_linked;
 mod tests_turned;
 #[cfg(test)]
 mod tests_effects;
+#[cfg(test)]
+mod tests_on_paper;

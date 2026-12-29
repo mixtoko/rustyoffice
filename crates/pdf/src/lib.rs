@@ -299,6 +299,11 @@ fn string(s: &str) -> String {
     format!("<FEFF{h}>")
 }
 
+/// Whether the letters of that script are written with glyphs that are in other letters as well.
+fn shares_glyphs(c: char) -> bool {
+    matches!(c, '\u{300}'..='\u{36F}' | '\u{900}'..='\u{10FF}' | '\u{1780}'..='\u{1CFF}' | '\u{A800}'..='\u{ABFF}' | '\u{10A00}'..='\u{11FFF}')
+}
+
 /// `None` if cancelled.
 pub fn create(page_list: &[Page], title: &str, cancel: &AtomicBool) -> Option<Vec<u8>> {
     create_with(page_list, &Options::with_title(title), cancel)
@@ -957,6 +962,8 @@ impl State<'_> {
         // glyphs (Arabic dots are often one of their own): those that would be read as another
         // letter say theirs.
         let rtl = render::bidi::has_rtl(&shape.text);
+        // In Thai or in the scripts of India too: the marks of one syllable are in others.
+        let shared = rtl || shape.text.chars().any(shares_glyphs);
         let mut span = false;
         s.put(b"BT ");
         // Font, group, height and expected advance of the open run.
@@ -1000,7 +1007,7 @@ impl State<'_> {
             };
             let fu = &mut self.fonts[k];
             // Asked for once per letter of the font, but where what each glyph says is written.
-            let t = if repeated || !rtl && fu.has_text(g.id) {
+            let t = if repeated || !shared && fu.has_text(g.id) {
                 ""
             } else {
                 let next = if starts.is_empty() { shape.glyphs[i + 1..].iter().map(|q| q.byte).find(|b| *b > g.byte) } else { starts.get(starts.partition_point(|o| *o <= g.byte)).copied() };
@@ -1008,8 +1015,10 @@ impl State<'_> {
             };
             let (group, code) = fu.use_glyphs(g.id, t, &mut self.w);
             let width = fu.width(g.id);
-            if rtl {
-                let own = fu.says(g.id) != t || t.is_empty();
+            // From left to right the glyphs of a syllable say it together: that way it is as wide as all of them.
+            if shared && (rtl || !repeated) {
+                let several = !rtl && shape.glyphs.get(i + 1).is_some_and(|q| q.byte == g.byte);
+                let own = several || fu.says(g.id) != t || t.is_empty();
                 if own || span {
                     if open_call.take().is_some() {
                         s.push_str(">]TJ ");
