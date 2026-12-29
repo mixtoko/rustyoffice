@@ -89,7 +89,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a horizontal line of Word has its width in an ODT. It was so narrow that it was not seen.
 - RustyWriter: a check box of Word with signs of its own keeps them in an ODT and back.
 - RustyWriter: saving a DOCX as ODT says when ActiveX controls, online videos, the parts of a master document, or the content controls around pictures, rows and cells do not get there. It was not said.
-- RustyCalc: opening an ODS says when a shape is filled with a picture, which is not kept when it is saved. It became a colour without a word.
+- RustyCalc: opening a flat ODS (`.fods`), or one that has lost its pictures, says when the one that fills a shape is not kept. It became a colour without a word.
 
 ## [0.14.2-beta] - 2026-12-29
 
