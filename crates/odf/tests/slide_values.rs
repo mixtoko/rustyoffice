@@ -78,3 +78,41 @@ fn letters_without_what_their_style_has() {
     assert!(!run.contains("baseline"), "{run}");
     has(&o, &["style:text-line-through-type=\"single\"", "style:text-position=\"0% 100%\""]);
 }
+/// Each thing said of a line is of its own: the rest is that of the style.
+#[test]
+fn a_part_of_an_underline_leaves_the_rest() {
+    let base = r##"<style:text-properties style:text-underline-style="dotted" style:text-underline-type="single" style:text-underline-width="bold" style:text-underline-color="#0000ff" style:text-line-through-style="solid" style:text-line-through-type="double"/>"##;
+    let run = |text: &str| both(&deck(base, "", "", "", text)).0.split("<a:r>").nth(1).unwrap().split("</a:r>").next().unwrap().to_string();
+    has(&run(r##"style:text-underline-color="#ff0000" style:text-line-through-type="single""##), &["u=\"dottedHeavy\"", "strike=\"sngStrike\"", "<a:uFill><a:solidFill><a:srgbClr val=\"FF0000\"/>"]);
+    has(&run(r#"style:text-underline-style="wave""#), &["u=\"wavyHeavy\"", "strike=\"dblStrike\"", "0000FF"]);
+    let plain = run(r#"style:text-underline-color="font-color" style:text-underline-width="auto""#);
+    assert!(plain.contains("u=\"dotted\"") && !plain.contains("0000FF"), "{plain}");
+}
+/// LibreOffice looks at the settings for how far a tab goes, and at a property of its own for a paragraph.
+#[test]
+fn tabs_go_as_far_as_they_say() {
+    let odp = String::from_utf8(deck("", "", r#"loext:tab-stop-distance="4cm""#, "", "")).unwrap().replacen("<office:document ", r#"<office:document xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" "#, 1);
+    let all = |settings: &str| to_pptx(odp.replacen("<office:styles>", &format!("{settings}<office:styles>"), 1).as_bytes()).unwrap().bytes;
+    let p = all("");
+    // The 1.25 cm of LibreOffice, and not the inch of PowerPoint.
+    has(&part(&p, "ppt/presentation.xml"), &["<a:lvl1pPr defTabSz=\"450000\"", "<a:lvl2pPr defTabSz=\"450000\""]);
+    has(&part(&p, "ppt/slideMasters/slideMaster1.xml"), &["defTabSz=\"450000\""]);
+    has(&part(&p, "ppt/slides/slide1.xml"), &["defTabSz=\"1440000\""]);
+    let o = from_pptx(&p).unwrap().bytes;
+    has(&part(&o, "settings.xml"), &["\"DefaultTabStop\" config:type=\"int\">1250<"]);
+    has(&part(&o, "content.xml"), &["loext:tab-stop-distance=\"4cm\""]);
+    let p = all(r#"<office:settings><config:config-item-set config:name="ooo:configuration-settings"><config:config-item config:name="DefaultTabStop" config:type="int">2000</config:config-item></config:config-item-set></office:settings>"#);
+    has(&part(&p, "ppt/presentation.xml"), &["<a:lvl1pPr defTabSz=\"720000\""]);
+}
+/// In columns from right to left, what is above for the letters is at the right of the shape.
+#[test]
+fn text_in_columns_goes_to_its_side() {
+    for (side, up, anchor) in [("right", "top", "anchor=\"t\""), ("center", "top", "anchor=\"ctr\""), ("left", "middle", "anchor=\"b\" anchorCtr=\"1\"")] {
+        let shape = format!("draw:textarea-horizontal-align=\"{side}\" draw:textarea-vertical-align=\"{up}\"");
+        let b = String::from_utf8(deck("", &shape, "", "", "")).unwrap().replacen(&format!("{shape}/>"), &format!("{shape}/><style:paragraph-properties style:writing-mode=\"tb-rl\"/>"), 1);
+        let (p, o) = both(b.as_bytes());
+        let body = p.split("<a:bodyPr").nth(1).unwrap().split('>').next().unwrap();
+        assert!(body.contains("vert=\"eaVert\"") && body.contains(anchor) && (up == "middle") == body.contains("anchorCtr"), "{side}: {body}");
+        has(&o, &[&shape.replace(" draw:textarea-v", "\u{0}").split('\u{0}').next().unwrap(), &format!("draw:textarea-vertical-align=\"{up}\"")]);
+    }
+}

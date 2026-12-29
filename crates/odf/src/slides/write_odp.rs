@@ -280,7 +280,7 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     meta += "</office:meta></office:document-meta>";
     w.start_file("meta.xml", op).map_err(bad)?;
     w.write_all(meta.as_bytes()).map_err(|e| e.to_string())?;
-    if let Some(s) = super::guides::settings(HEADER, &p.guides, p.scale, !p.greatest_gap) {
+    if let Some(s) = super::guides::settings(HEADER, &p.guides, p.scale, !p.greatest_gap, p.tab) {
         w.start_file("settings.xml", op).map_err(bad)?;
         w.write_all(s.as_bytes()).map_err(|e| e.to_string())?;
         manifest += "<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/>";
@@ -963,13 +963,22 @@ fn line_attrs(l: &Line, ctx: &mut Ctx) -> String {
 
 /// Whether the letters go turned. LibreOffice only turns those of a shape, and when it is said among what is drawn.
 fn turned(t: &Body) -> bool {
-    t.vertical && !matches!(t.way, Some("eaVert" | "mongolianVert"))
+    t.vertical && !t.in_columns()
 }
 const BLANK: &str = " draw:textarea-horizontal-align=\"center\" draw:textarea-vertical-align=\"middle\"";
 const CENTERED: &str = "<style:paragraph-properties fo:text-align=\"center\"/>";
-fn body_attrs(t: &Body, text_box: bool) -> String {
+/// `columns`: it is written as columns that go from right to left (`tb-rl`).
+fn body_attrs(t: &Body, text_box: bool, columns: bool) -> String {
     let mut s = String::new();
-    if let Some(a) = t.anchor {
+    if columns {
+        // They begin on the right.
+        s += match t.anchor {
+            None | Some(TextAnchor::Top) => " draw:textarea-horizontal-align=\"right\"",
+            Some(TextAnchor::Medium) => " draw:textarea-horizontal-align=\"center\"",
+            Some(TextAnchor::Bottom) => " draw:textarea-horizontal-align=\"left\"",
+        };
+        s += if t.centered { " draw:textarea-vertical-align=\"middle\"" } else { " draw:textarea-vertical-align=\"top\"" };
+    } else if let Some(a) = t.anchor {
         s += match a {
             TextAnchor::Top => " draw:textarea-vertical-align=\"top\"",
             TextAnchor::Medium => " draw:textarea-vertical-align=\"middle\"",
@@ -991,7 +1000,7 @@ fn body_attrs(t: &Body, text_box: bool) -> String {
         None if !text_box => s += " draw:auto-grow-height=\"false\"",
         None => {}
     }
-    if let Some(w) = t.way.filter(|_| t.vertical) {
+    if let Some(w) = t.way.or(columns.then_some("vert")).filter(|_| t.vertical) {
         let _ = write!(s, " ro:vertical=\"{w}\"");
     }
     match t.wrap {
@@ -1075,6 +1084,9 @@ fn para_attrs(p: &Paragraph, with_margin: bool) -> String {
     }
     if p.align == Some(Align::Just) && p.own.as_ref().is_some_and(|o| o.contains(" algn=\"dist\"")) {
         s += " fo:text-align-last=\"justify\"";
+    }
+    if let Some(t) = p.tab {
+        let _ = write!(s, " loext:tab-stop-distance=\"{}\"", cm(t));
     }
     s + &ppt_kept::attr(&p.own)
 }
@@ -1531,7 +1543,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         }
         let pres = pres_style(m.class, ctx);
         let t = f.text.clone().unwrap_or_default();
-        g += &(body_attrs(&t, true) + &margins(&t));
+        g += &(body_attrs(&t, true, t.vertical && !t.upwards) + &margins(&t));
         // One with text that does not fit as its master says so itself.
         if !ctx.in_master && !matches!(t.fitting, Some(Wrap::Shrink(..))) && !(f.empty && t.fitting.is_none()) && ctx.p.masters.get(ctx.master).is_some_and(|x| shrinks(x, m.class)) {
             g += " draw:fit-to-size=\"false\" style:shrink-to-fit=\"false\"";
@@ -1642,7 +1654,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 g += " draw:fill=\"none\"";
             }
             if let Some(t) = f.text.as_ref().filter(|t| t.margins.is_some() || t.wrap.is_some()) {
-                g += &(body_attrs(t, false) + &margins(t));
+                g += &(body_attrs(t, false, false) + &margins(t));
             }
             super::curved::to_odf(&mut g, f);
             let length = super::extras::get(&f.extras, "measure").map(MeasureLook::read);
@@ -1809,7 +1821,10 @@ pub(super) fn place(f: &Shape) -> String {
     let Some(t) = &f.text else {
         return format!("{BLANK}{}", if plain_shape(f).is_none() { " draw:auto-grow-height=\"false\"" } else { "" });
     };
-    let turned = t.vertical && !matches!(t.way, Some("eaVert" | "mongolianVert"));
+    if t.in_columns() {
+        return body_attrs(t, text_box, true);
+    }
+    let turned = turned(t);
     let upright_box = text_box && !turned;
     let plain = !upright_box && !turned && plain_shape(f).is_some();
     let across = match (&t.warp, t.centered, plain || t.wrap == Some(false)) {
@@ -1822,15 +1837,15 @@ pub(super) fn place(f: &Shape) -> String {
         },
         _ => grows_from(t, upright_box),
     };
-    format!(" draw:textarea-horizontal-align=\"{across}\"{}", body_attrs(t, text_box))
+    format!(" draw:textarea-horizontal-align=\"{across}\"{}", body_attrs(t, text_box, false))
 }
 /// Those of a path.
 pub(super) fn path_place(f: &Shape) -> String {
     match &f.text {
         None if matches!(&f.kind, Kind::Custom(v) if v[0].fill) => format!("{BLANK} draw:auto-grow-height=\"false\""),
         None => String::new(),
-        Some(t) if t.centered => format!(" draw:textarea-horizontal-align=\"center\"{}", body_attrs(t, false)),
-        Some(t) => body_attrs(t, false),
+        Some(t) if t.centered => format!(" draw:textarea-horizontal-align=\"center\"{}", body_attrs(t, false, false)),
+        Some(t) => body_attrs(t, false, false),
     }
 }
 /// The alignment of the shape itself, for one whose text does not wrap and has no side in its attributes `place`:

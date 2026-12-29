@@ -93,10 +93,10 @@ pub fn from_pptx(pres: &Node) -> Vec<Guide> {
     l.all_items("guide").take(MAX).filter_map(|g| Some(Guide { vertical: g.attr("orient") != Some("horz"), at: (g.num::<f64>("pos").filter(|v| v.is_finite())? * EIGHTH).clamp(-1e9, 1e9) as Emu, color: g.child("clr").and_then(Ink::read) })).collect()
 }
 /// `settings.xml`, if there is something to say.
-pub fn settings(header: &str, v: &[Guide], scale: Scale, gaps_add_up: bool) -> Option<String> {
+pub fn settings(header: &str, v: &[Guide], scale: Scale, gaps_add_up: bool, tab: Option<Emu>) -> Option<String> {
     let scaled = scale.paper != scale.real;
     let measured = measure_unit(scale.unit).filter(|_| scale.unit != Unit::default());
-    if v.is_empty() && !scaled && measured.is_none() && !gaps_add_up {
+    if v.is_empty() && !scaled && measured.is_none() && !gaps_add_up && tab.is_none() {
         return None;
     }
     let s: String = v.iter().take(MAX).map(|g| format!("{}{}", if g.vertical { 'V' } else { 'H' }, (g.at as f64 / HUNDREDTH).round() as i64)).collect();
@@ -106,6 +106,9 @@ pub fn settings(header: &str, v: &[Guide], scale: Scale, gaps_add_up: bool) -> O
     own += &measured.map_or(String::new(), |k| item("MeasureUnit", "short", k.to_string()));
     if gaps_add_up {
         own += &item("ParagraphSummation", "boolean", "true".into());
+    }
+    if let Some(t) = tab {
+        own += &item("DefaultTabStop", "int", (t as f64 / HUNDREDTH).round().to_string());
     }
     let scale = if own.is_empty() { own } else { format!("<config:config-item-set config:name=\"ooo:configuration-settings\">{own}</config:config-item-set>") };
     Some(format!("{header}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings>{view}{scale}</office:settings></office:document-settings>"))
@@ -136,6 +139,11 @@ pub fn unit_of(root: &El) -> Option<Unit> {
 /// Whether the spaces of two paragraphs are added up, if the settings say so.
 pub fn gaps_add_up(root: &El) -> Option<bool> {
     setting(root, "ParagraphSummation").map(|v| v.trim() == "true")
+}
+/// How far a tab goes when nothing says where it stops.
+pub fn tab_of(root: &El) -> Option<Emu> {
+    let n: Emu = setting(root, "DefaultTabStop")?.trim().parse().ok()?;
+    n.checked_mul(HUNDREDTH as Emu).filter(|t| super::tabs::DISTANCES.contains(t))
 }
 /// The scale of the drawing, from the settings of an ODF.
 pub fn scale_of(root: &El, unit: Unit) -> Option<Scale> {
@@ -171,15 +179,15 @@ mod tests {
         let p = Node::read(format!("<p:presentation xmlns:p=\"p\">{}</p:presentation>", with_ext("<p:extLst><p:ext uri=\"a\"/></p:extLst>".into(), &g)).as_bytes()).unwrap();
         let near = |a: &[Guide], b: &[Guide]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.vertical == b.vertical && (a.at - b.at).abs() < 1000);
         assert!(x.starts_with("<p:extLst>") && near(&from_pptx(&p), &g), "{:?}", from_pptx(&p));
-        let s = settings("", &g, Scale::default(), false).unwrap();
+        let s = settings("", &g, Scale::default(), false, None).unwrap();
         assert!(s.contains(">V10000H5000<"));
         assert_eq!(from_odf(&super::super::dom::read(s.as_bytes()).unwrap()), g);
         // The unit of the dimension lines, for when there is none that says it.
         for unit in Unit::ALL.into_iter().filter(|u| *u != Unit::default()) {
-            let s = settings("", &[], Scale { unit, ..Default::default() }, false).unwrap();
+            let s = settings("", &[], Scale { unit, ..Default::default() }, false, None).unwrap();
             assert_eq!(unit_of(&super::super::dom::read(s.as_bytes()).unwrap()), Some(unit));
         }
-        assert!(settings("", &[], Scale::default(), false).is_none() && with_ext(String::new(), &[]).is_empty());
+        assert!(settings("", &[], Scale::default(), false, None).is_none() && with_ext(String::new(), &[]).is_empty());
         assert_eq!(parse("P100,200V-50H7xH99999999999V"), [Guide { vertical: true, at: -18_000, color: None }, Guide { vertical: false, at: 2_520, color: None }]);
     }
 }

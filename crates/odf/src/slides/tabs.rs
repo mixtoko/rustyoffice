@@ -7,6 +7,12 @@ use super::read_odp::length;
 use ooxml::xml::Node;
 use std::fmt::Write as _;
 
+/// How far a tab goes when nothing says it, in PowerPoint and in LibreOffice.
+pub(super) const OF_POWERPOINT: Emu = 914_400;
+pub(super) const OF_LIBREOFFICE: Emu = 450_000;
+/// Those that make sense: a tab of nothing would not be one.
+pub(super) const DISTANCES: std::ops::RangeInclusive<Emu> = 12_700..=51_206_400;
+
 fn one(v: Option<&str>) -> Option<char> {
     let mut c = v?.chars();
     c.next().filter(|x| c.next().is_none() && !x.is_control() && *x != '\u{FFFE}' && *x != '\u{FFFF}')

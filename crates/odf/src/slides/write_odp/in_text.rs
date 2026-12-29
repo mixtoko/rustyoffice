@@ -142,8 +142,13 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
             // The default of the document is not to wrap: LibreOffice then puts the text outside the shape.
             let body = Body { wrap: body.wrap.or(text.is_some().then_some(true)), ..body };
             let warp = body.warp.is_some();
+            // The text of a shape of Writer is a frame of its own: its sides are those of its letters.
+            let columns = body.in_columns();
             g += if warp { " draw:textarea-horizontal-align=\"center\"" } else { " draw:textarea-horizontal-align=\"justify\"" };
-            g += &(body_attrs(&body, false) + &super::margins(&body));
+            g += &(body_attrs(&body, false, false) + &super::margins(&body));
+            if super::turned(&body) {
+                g += if body.upwards { " loext:writing-mode=\"bt-lr\"" } else { " loext:writing-mode=\"tb-rl90\"" };
+            }
             g += &super::super::look::odf_style(&f.look, false);
             // Without it LibreOffice shrinks the shape to the text.
             if !matches!(body.fitting, Some(Wrap::Shape)) {
@@ -152,7 +157,7 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
                 let side = |size: Emu, free: f64, m: Emu| cm(((size as f64 * (1. - free)) as Emu - m).max(0));
                 let _ = write!(g, " fo:min-height=\"{}\" fo:min-width=\"{}\"", side(f.bbox.h, t + b, m[1] + m[3]), side(f.bbox.w, l + r, m[0] + m[2]));
             }
-            let pp = if body.vertical { super::vertical_text(body.upwards) } else { "" };
+            let pp = if columns { super::vertical_text(false) } else { "" };
             // Fontwork is drawn with the letter of its shape, not of the document's frames.
             let st = match f.id.filter(|_| warp) {
                 Some(id) => {

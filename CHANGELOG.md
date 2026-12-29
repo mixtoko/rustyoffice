@@ -21,6 +21,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: the dashes of a line, what fills a tab and what its decimals are aligned at are kept in an ODP or ODG as they were.
 - RustyImpress and RustyDraw: letters without a shadow, not raised, struck through once, or with the usual line height, over a style that says the opposite, stay so in ODP and ODG.
 - RustyImpress: the text of a shape that is upside down is turned over, as in LibreOffice and in RustyWriter.
+- RustyImpress and RustyDraw: a tab without a stop of its own goes as far as in LibreOffice in an ODP or ODG (1.25 cm, or what the file says), and a PPTX saved as ODP keeps the distance that it had. It always went one inch.
+- RustyImpress and RustyDraw: vertical text in columns from right to left (`eaVert`, `tb-rl`) stays on its side of the shape in ODP and ODG. What was on the right went to the left, and the other way round.
+- RustyWriter: a text box of a DOCX that reads upwards is in its place when LibreOffice opens the ODT.
+- RustyImpress and RustyDraw: what some letters of an ODP or ODG say of their underline or strike, as only its colour, leaves the rest as in their style.
 - All the colours that DrawingML calls by their name are read: more than half of them were black. Also the complementary one, and grey as bright as the colour that it comes from.
 - RustyWriter: the separators of the notes of a DOCX that are texts or lines of its own are kept in an ODT and come back. They became the usual line without a word.
 - RustyWriter: an index entry in bold or italics, with a range or a text instead of the page, keeps it in an ODT.

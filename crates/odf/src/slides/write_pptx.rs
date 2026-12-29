@@ -205,7 +205,10 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     s.part("ppt/tableStyles.xml", Some("application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"), &format!("{HEADER}<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}\">{known}</a:tblStyleLst>"))?;
     let mut default = Xml(String::new(), p.lang, None);
     if let Some(master_def) = p.masters.first() {
-        level_style(&mut default, "a:lvl1pPr", &master_def.other, &mut Ctx::new(Rels::default(), &[]));
+        level_style(&mut default, "a:lvl1pPr", &with_tab(&master_def.other, p), &mut Ctx::new(Rels::default(), &[]));
+        if let Some(t) = p.tab.filter(|t| *t != super::tabs::OF_POWERPOINT) {
+            (2..10).for_each(|i| _ = write!(default.0, "<a:lvl{i}pPr defTabSz=\"{t}\"/>"));
+        }
     }
     for (i, f) in p.fonts.iter().enumerate() {
         s.binary(&format!("ppt/fonts/font{}.fntdata", i + 1), &fontfile::to_eot(&f.data, &f.family, f.bold, f.italic))?;
@@ -414,7 +417,7 @@ fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
             let foot = matches!(m.class, Class::Date | Class::Footer | Class::Number).then(|| f.text.as_ref()?.paragraphs.first()).flatten();
             if let (Some(one), Some(i)) = (foot, x.0[begin..].find("<a:lstStyle/>")) {
                 let mut own = Xml("<a:lstStyle>".into(), x.1, None);
-                level_style(&mut own, "a:lvl1pPr", &Level { end: Char { link: None, ..one.end.clone() }, runs: vec![], ..one.clone() }, ctx);
+                level_style(&mut own, "a:lvl1pPr", &with_tab(&Level { end: Char { link: None, ..one.end.clone() }, runs: vec![], ..one.clone() }, p), ctx);
                 own.raw("</a:lstStyle>");
                 x.0.replace_range(begin + i..begin + i + "<a:lstStyle/>".len(), &own.0);
             }
@@ -433,13 +436,13 @@ fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
     }
     x.raw("</p:spTree></p:cSld><p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/>");
     let _ = write!(x.0, "<p:sldLayoutIdLst>{list}</p:sldLayoutIdLst><p:txStyles><p:titleStyle>");
-    level_style(&mut x, "a:lvl1pPr", &master_def.title, ctx);
+    level_style(&mut x, "a:lvl1pPr", &with_tab(&master_def.title, p), ctx);
     x.raw("</p:titleStyle><p:bodyStyle>");
     for (i, n) in master_def.body.iter().enumerate().take(9) {
-        level_style(&mut x, &format!("a:lvl{}pPr", i + 1), n, ctx);
+        level_style(&mut x, &format!("a:lvl{}pPr", i + 1), &with_tab(n, p), ctx);
     }
     x.raw("</p:bodyStyle><p:otherStyle>");
-    level_style(&mut x, "a:lvl1pPr", &master_def.other, ctx);
+    level_style(&mut x, "a:lvl1pPr", &with_tab(&master_def.other, p), ctx);
     x.raw("</p:otherStyle></p:txStyles></p:sldMaster>");
     ppt_kept::put(&ppt_kept::MASTER, &master_def.own, HEADER.len(), &mut x.0, &mut |_| None);
     x.0
@@ -1277,6 +1280,9 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, of: &Paragraph, def: Option<&Char>
     if let Some(s) = p.indent {
         let _ = write!(a, " indent=\"{}\"", s.clamp(-51_206_400, 51_206_400));
     }
+    if let Some(t) = p.tab {
+        let _ = write!(a, " defTabSz=\"{t}\"");
+    }
     if let Some(al) = p.align {
         a += match al {
             Align::Left => " algn=\"l\"",
@@ -1386,6 +1392,10 @@ fn office_char(c: &str) -> String {
     }
 }
 
+/// With the distance between its tabs, which OOXML does not say for all of the presentation.
+fn with_tab(n: &Level, p: &Pres) -> Level {
+    Level { tab: n.tab.or(p.tab).filter(|t| *t != super::tabs::OF_POWERPOINT), ..n.clone() }
+}
 fn level_style(x: &mut Xml, tag: &str, n: &Level, ctx: &mut Ctx) {
     ppr(x, tag, n, n, Some(&n.end), n.end.size, Some(ctx));
 }
