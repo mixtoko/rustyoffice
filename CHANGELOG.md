@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: the form controls of LibreOffice Writer in an ODT (buttons, check boxes, options, lists, fields for text, numbers, dates or passwords, also in a group or a table) are seen and printed, and go back to the file with their place, their value, their lines and their form when it is saved. They were not there, and saving deleted them. They cannot be filled in here. In a DOCX or an RTF they go as a picture, and it is said.
 - RustyCalc: opening an ODS says when a shape is filled with a picture, which is not kept when it is saved. It became a colour without a word.
 - RustyImpress and RustyDraw: a gradient over the gradient of a named style of LibreOffice stays when an ODP or ODG is saved. It was there in the file, but LibreOffice showed the one of the parent style, so whole backgrounds of its own templates turned grey.
 - RustyImpress and RustyDraw: the picture of a page background that is seen only once, in its place and with its size, is seen so and saved so. It filled the whole page.

@@ -1458,3 +1458,8 @@ La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quít
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	De lijst heeft totalen tussen de rijen, die niet meer zouden kloppen: verwijder ze eerst, of selecteer alleen de rijen van één groep
 Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	De automatische subtotalen van een bereik met filterknoppen worden niet opgeslagen: de resultaten blijven.
 La imagen que rellena una forma no se guarda: queda un color.	De afbeelding die een vorm vult, wordt niet opgeslagen: er blijft een kleur.
+Algún control de formulario no se ha podido leer, y no se conserva.	Een formulierbesturingselement kon niet worden gelezen en blijft niet behouden.
+Algún control de formulario se guarda en ODT como una imagen, que no se puede rellenar.	Een formulierbesturingselement wordt in ODT opgeslagen als afbeelding, die niet kan worden ingevuld.
+Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	Wat de formulierbesturingselementen doen (macro's, adressen en gebeurtenissen) blijft niet behouden.
+Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	De formulierbesturingselementen staan in een DOCX als afbeelding: in andere programma's kunnen ze niet worden ingevuld.
+Los controles de formulario se guardan en RTF como una imagen.	De formulierbesturingselementen worden in RTF opgeslagen als afbeelding.

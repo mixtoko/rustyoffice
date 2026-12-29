@@ -31,6 +31,7 @@ const NAMESPACES: &[(&str, &str)] = &[
     ("urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0", "svg"),
     ("urn:oasis:names:tc:opendocument:xmlns:meta:1.0", "meta"),
     ("urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0", "number"),
+    ("urn:oasis:names:tc:opendocument:xmlns:form:1.0", "form"),
     ("urn:oasis:names:tc:opendocument:xmlns:config:1.0", "config"),
     ("urn:oasis:names:tc:opendocument:xmlns:manifest:1.0", "manifest"),
     ("urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0", "loext"),

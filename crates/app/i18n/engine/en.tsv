@@ -1479,3 +1479,8 @@ La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quít
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	The list has totals among its rows, which would no longer add up their own: remove them first, or select only the rows of one group
 Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	The automatic subtotals of a range with filter buttons are not saved: their results stay.
 La imagen que rellena una forma no se guarda: queda un color.	The picture that fills a shape is not saved: a colour stays.
+Algún control de formulario no se ha podido leer, y no se conserva.	Some form control could not be read, and is not kept.
+Algún control de formulario se guarda en ODT como una imagen, que no se puede rellenar.	Some form control is saved in ODT as a picture, which cannot be filled in.
+Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	What the form controls do (macros, addresses and events) is not kept.
+Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	The form controls are left as a picture in a DOCX: they cannot be filled in with other programs.
+Los controles de formulario se guardan en RTF como una imagen.	The form controls are saved in RTF as a picture.

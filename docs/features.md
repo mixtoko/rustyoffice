@@ -193,7 +193,7 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - **User guide** (F1): short topics on what people do, found also by the names LibreOffice and Word use, with buttons that carry out their steps. It works without internet and [can be read here](guide.md).
 - **Command palette** (Shift+Esc): find any command by its name, or by the one it has in other office programs ("Freeze Panes", "Merge and Center"). Ctrl+Shift+Y repeats the last command.
 - **Protected documents:** a DOCX that is read only, or that takes only comments, tracked changes or form fields, lets exactly that be done; the parts of it that Word marks as editable by everyone can be changed, and nothing else; Tools > Protect Document protects it, with a password if wanted, and lifts it. Kept in ODT and RTF, that say what other programs will not respect.
-- **Form fields** in DOCX and ODT: fill in check boxes, lists, dates and text (content controls and the old form fields), going from one to the next with Tab, also in documents protected as forms; Insert > Form Fields makes them.
+- **Form fields** in DOCX and ODT: fill in check boxes, lists, dates and text (content controls and the old form fields), going from one to the next with Tab, also in documents protected as forms; Insert > Form Fields makes them. The form controls of LibreOffice Writer are seen and kept in ODT, but not filled in.
 - **Links to files** ask before opening, and never open programs or network paths.
 - **Send by email** (File menu): your mail program opens with a copy attached, and you send it.
 - **QR codes** as pictures, made on your computer.
