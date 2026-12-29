@@ -1030,6 +1030,7 @@ impl DocReader<'_> {
             }
             None => vec![],
         };
+        let margin = if linked.is_none() && body.and_then(|b| b.attr("wrap")) == Some("none") { unwrapped(margin, &blocks) } else { margin };
         // WordArt: the letters, bent, are the drawing.
         if let (Some(sp), false) = (sp, is_line) {
             if let Some((w, fill, line)) = crate::art::warp(body, &blocks, n.path(&["txbx", "txbxContent"]), &t) {
@@ -2193,6 +2194,18 @@ impl Document {
 /// Whether a box is as high as its text asks for.
 fn fits_text(body: Option<&Node>) -> bool {
     body.is_some_and(|b| b.child("spAutoFit").is_some() || b.child("extLst").is_some_and(|l| l.all_items("ext").any(|e| e.attr("uri") == Some(ooxml::GROWS))))
+}
+/// The margins of a text that does not wrap: it has all the room it wants past the side it does not
+/// start from, or past both if it is centred.
+fn unwrapped([t, r, b, l]: [f32; 4], blocks: &[Block]) -> [f32; 4] {
+    const ROOM: f32 = 3000.;
+    let Some(p) = blocks.iter().find_map(|b| if let Block::Paragraph(p) = b { Some(&p.prop) } else { None }) else { return [t, r, b, l] };
+    match (p.align, p.rtl) {
+        (Align::Center, _) => [t, r - ROOM, b, l - ROOM],
+        (Align::Right, false) | (Align::Left | Align::Justified, true) => [t, r, b, l - ROOM],
+        (Align::Left | Align::Justified, false) | (Align::Right, true) => [t, r - ROOM, b, l],
+        _ => [t, r, b, l],
+    }
 }
 /// Vertical alignment of the text inside a shape.
 fn box_vertical(body: Option<&Node>) -> Vertical {

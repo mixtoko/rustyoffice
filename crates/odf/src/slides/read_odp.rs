@@ -1197,7 +1197,12 @@ impl<'a, 'b> Odp<'a, 'b> {
         let with_text = |f: &mut Shape, content: &El| {
             let pars = self.paragraphs(content, &base);
             let mut cu = body_props(&custom);
-            let (whole, usual) = self.based(family, &string);
+            let (mut whole, mut usual) = self.based(family, &string);
+            if self.in_text && &*e.n != "draw:frame" {
+                // LibreOffice Writer leaves no room round the letters of a shape, unless it says so.
+                whole.retain(|e| !self.named(family, e));
+                usual = [0; 4];
+            }
             // The subtitle has no place in the master to take it from.
             if class == Some(Class::Subtitle) && cu.anchor.is_none() {
                 cu.anchor = body_props(&string).anchor;
