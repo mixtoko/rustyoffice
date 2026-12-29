@@ -309,7 +309,21 @@ impl Editor {
             let (old, new) = (quote_sheet(&base), quote_sheet(&name));
             s.workbook_xml(|a| {
                 let Some(n) = a.root.child("definedNames") else { return };
-                let own: Vec<Elem> = n.elems().filter(|e| e.attr("localSheetId").as_deref() == Some(&i.to_string()) && e.attr("name").is_some_and(|x| x.starts_with("_xlnm."))).cloned().collect();
+                let is_local = |e: &Elem| e.attr("localSheetId").as_deref() == Some(&i.to_string());
+                let own: Vec<Elem> = n.elems().filter(|e| is_local(e) && e.attr("name").is_some_and(|x| x.starts_with("_xlnm."))).cloned().collect();
+                // The names of its cells are of the copy too, as in Excel: its totals would go on adding up the
+                // other sheet.
+                let hidden = |x: &str| x.starts_with("_xl") || crate::views::is_own_name(x) || ooxml::chart::modern::is_own_name(x);
+                let local: std::collections::HashSet<String> = n.elems().filter(|e| is_local(e)).filter_map(|e| Some(e.attr("name")?.to_lowercase())).collect();
+                let rename = crate::structure::Op::Rename(name.clone());
+                let mut named: Vec<(Elem, Option<String>)> = vec![];
+                for e in n.elems() {
+                    let Some(x) = e.attr("name").filter(|x| !hidden(x)) else { continue };
+                    let t = crate::structure::fix(&e.text(), false, &base, &rename);
+                    if is_local(e) || t.is_some() && e.attr("localSheetId").is_none() && !local.contains(&x.to_lowercase()) {
+                        named.push((e.clone(), t));
+                    }
+                }
                 let new_items: Vec<Elem> = own
                     .iter()
                     .map(|e| {
@@ -320,8 +334,19 @@ impl Editor {
                         c
                     })
                     .collect();
+                let named: Vec<Elem> = named
+                    .iter()
+                    .map(|(e, t)| {
+                        let mut c = a.copy(e);
+                        c.set_attr("localSheetId", &following.to_string());
+                        if let Some(t) = t {
+                            c.set_text(t);
+                        }
+                        c
+                    })
+                    .collect();
                 if let Some(n) = a.root.child_mut("definedNames") {
-                    n.children.extend(new_items.into_iter().map(Child::E));
+                    n.children.extend(new_items.into_iter().chain(named).map(Child::E));
                 }
             })?;
             let active = following;
