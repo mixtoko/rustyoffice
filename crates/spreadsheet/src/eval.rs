@@ -145,7 +145,7 @@ fn link_with(x: &Ctx, l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<crate::
         return None;
     }
     let target = l.place_named(&to).or_else(|| crate::links::is_valid_target(&to).ok())?;
-    Some(crate::Link { range: Range::single(f, c), target, tip: String::new() })
+    Some(crate::Link { range: Range::single(f, c), target, tip: String::new(), display: String::new() })
 }
 pub fn cell_value(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Value {
     h.cell(f, c).map_or(Empty, |x| value(l, h, x))

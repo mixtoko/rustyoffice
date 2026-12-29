@@ -1606,7 +1606,7 @@ impl Editor {
             return Ok(dest);
         }
         let used = self.is_used(l, what.sheet, &op)?;
-        let (arrive, leave) = (self.pasted_rules(l, i, what, dest, false), self.emptied_rules(l, what.sheet, o));
+        let (arrive, leave) = (self.sent_rules(l, i, what, dest, &name, &mine), self.emptied_rules(l, what.sheet, o));
         // Merged cells that were there would hide what arrives.
         let merges = !brings.is_empty() || l.sheets[i].merged.iter().any(|m| crate::areas::inside(*m, dest));
         let linked = self.links_change(l, i, dest, !what.links.is_empty());
@@ -1969,7 +1969,7 @@ impl Editor {
     /// Column width, in pixels, that the program gives. Zero hides them.
     pub fn width(&mut self, l: &mut Workbook, i: usize, c0: u32, c1: u32, w: f32) -> R<()> {
         let r = Range { f0: 0, c0, f1: MAX_ROWS - 1, c1 };
-        let w = w.clamp(0., 1790.);
+        let w = w.clamp(0., l.styles.widest());
         if self.csv.is_some() {
             let h = Arc::make_mut(&mut l.sheets[i]);
             h.width.set(c0, c1, w);
@@ -2458,6 +2458,7 @@ impl Editor {
         self.unselected = self.open_on(l.active, mend)? && !apart.is_empty();
         self.refresh_charts(l)?;
         self.refresh_cameras(l)?;
+        self.refresh_linked_texts(l)?;
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.package);
         // What has been deleted stays here, for undo, and not in the file.

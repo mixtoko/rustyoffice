@@ -148,6 +148,9 @@ pub struct PropC {
     pub double_strike: bool,
     pub color: Option<Color>,
     pub background: Option<Color>,
+    /// Its background is a `w:highlight`, over what a `w:shd` puts behind it.
+    pub marked: bool,
+    pub behind: Option<Color>,
     /// 1 superscript, -1 subscript.
     pub position: i8,
     pub raise: f32,
@@ -247,6 +250,8 @@ impl Default for PropC {
             caps: false,
             small_caps: false,
             fx: LetterFx::default(),
+            marked: false,
+            behind: None,
             hidden: false,
             char_spacing: 0.,
             kern: 0.,
@@ -1378,7 +1383,7 @@ impl Document {
 }
 
 pub use reader::{Images, Parts};
-pub use numbering::{number, symbol, Numbering};
+pub use numbering::{number, symbol, symbol_of, Numbering};
 
 /// Walks all the paragraphs of the document: body, notes, headers and footers.
 pub fn all_paragraphs<'a>(d: &'a Document, f: &mut dyn FnMut(&'a Paragraph)) {

@@ -78,6 +78,8 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.p.greatest_gap = super::extras::read_gaps(&pres.node);
     l.p.from_odf = super::extras::was_odf(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
+    let tab = l.default.as_ref().and_then(|d| d.child("lvl1pPr")?.num::<Emu>("defTabSz")).filter(|t| super::tabs::DISTANCES.contains(t));
+    l.p.tab = Some(tab.unwrap_or(super::tabs::OF_POWERPOINT));
     super::embedded::Fonts { list: l.p.fonts, told: l.p.fonts_told, .. } = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
     let (core, app, own) = (l.z.read("docProps/core.xml"), l.z.read(crate::text::properties::APP), l.z.read(ooxml::custom::PART));
@@ -159,6 +161,18 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     if l.unused_own(&layouts, &masters) {
         l.p.warnings.insert("los diseños propios que no usa ninguna diapositiva no se guardan en ODP".into());
     }
+    super::unsaid::around(&pres.node, &mut l.p.warnings);
+    let data: Vec<String> = pres.rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.clone()).take(200).collect();
+    if data.iter().any(|d| l.part(d).is_some_and(|p| ooxml::custom::has_data(&p.node))) {
+        l.p.warnings.insert(super::unsaid::DATA.into());
+    }
+    for (k, d) in layouts.iter().chain(&masters).enumerate() {
+        if !layouts[..k.min(layouts.len())].contains(d) && !masters[..k.saturating_sub(layouts.len())].contains(d) {
+            if let Some(part) = l.part(d) {
+                super::unsaid::around(&part.node, &mut l.p.warnings);
+            }
+        }
+    }
     join_equal(&mut l.p, &mut layouts, &mut masters);
     l.name_masters(&layouts, &masters);
     if l.p.masters.is_empty() {
@@ -171,7 +185,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     if l.p.slides.is_empty() {
         l.p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
     }
-    for (s, name) in l.p.slides.iter_mut().zip(sections(&pres.node)) {
+    let (named, empty) = sections(&pres.node);
+    l.p.empty_sections = empty;
+    for (s, name) in l.p.slides.iter_mut().zip(named) {
         s.section = name;
     }
     // Slide show settings, with the slides by their relationship ids as read above.
@@ -180,6 +196,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let view = l.of_kind(&pres, "viewProps");
     l.p.own = [ppt_kept::of(&ppt_kept::PRESENTATION, Some(&pres.node)), ppt_kept::of(&ppt_kept::PROPERTIES, props.as_ref().map(|p| &p.node)), ppt_kept::of(&ppt_kept::VIEW, view.as_ref().map(|p| &p.node))];
     l.p.show = super::show::from_pptx(&pres.node, &rids, props.as_ref().map(|p| &p.node));
+    if ["notesMaster", "handoutMaster"].into_iter().filter_map(|kind| l.of_kind(&pres, kind)).any(|m| m.node.path(&["cSld", "spTree"]).is_some_and(drawn_over)) {
+        l.p.warnings.insert("las formas dibujadas en los patrones de notas y de documentos se pierden".into());
+    }
     let [notes, handout] = ["notesMaster", "handoutMaster"].map(|kind| l.of_kind(&pres, kind).map(|m| super::notes_master::from_pptx(&m.node, &pres.node)));
     if notes.is_some() || handout.is_some() {
         let notes = notes.unwrap_or_else(|| super::notes_master::from_pptx(&Default::default(), &pres.node));
@@ -253,7 +272,7 @@ fn unlike(a: &Level, b: &Level) -> Option<Level> {
     macro_rules! same {
         ($a:expr, $b:expr, $($k:ident),*) => {$( if $a.$k == $b.$k { $a.$k = None; } )*};
     }
-    same!(o, b, align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs, own);
+    same!(o, b, align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs, tab, fills, own);
     same!(o.end, b.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex, more, own);
     o.runs.clear();
     (o != Level { level: o.level, ..Level::default() }).then_some(o)
@@ -312,6 +331,10 @@ fn num<T: std::str::FromStr>(n: Option<&Node>, k: &str) -> Option<T> {
     n?.num(k)
 }
 
+/// Whether a page has shapes besides the places for its content.
+fn drawn_over(tree: &Node) -> bool {
+    tree.children.iter().any(|s| ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"].iter().any(|k| s.is(k)) && placeholder_of(s).is_none())
+}
 fn placeholder_of(s: &Node) -> Option<(Class, Option<u32>, &str)> {
     let ph = s.children.iter().find(|h| h.name.starts_with("nv"))?.child("nvPr")?.child("ph")?;
     let t = ph.attr("type").unwrap_or("obj");
@@ -689,6 +712,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         let master = &mut master_def;
         for n in [&mut master.title, &mut master.subtitle, &mut master.other].into_iter().chain(&mut master.body) {
             n.end.font.get_or_insert_with(|| c.theme.minor.clone());
+            n.tab = Some(n.tab.unwrap_or(super::tabs::OF_POWERPOINT)).filter(|t| Some(*t) != self.p.tab);
             n.end.size.get_or_insert(18.);
             if n.end.color.is_none() {
                 n.end.color = c.theme.by_name("tx1").map(|rgb| Color { auto: self.p.from_odf && rgb == 0, ..Color::from_rgb(rgb) });
@@ -750,10 +774,13 @@ impl<'z, 'b> Reader<'z, 'b> {
         if approx {
             self.p.warnings.insert("algunas animaciones se cambian por la más parecida".into());
         }
+        if s.node.path(&["cSld", "controls"]).is_some_and(|l| !l.children.is_empty()) {
+            self.p.warnings.insert("los controles ActiveX de las diapositivas se pierden".into());
+        }
         if let Some(n) = self.of_kind(&s, "notesSlide") {
             let cn = Layers { slide: Some(n.clone()), layout: None, master: None, theme: c.theme.clone(), format: c.format.clone() };
             if let Some(a) = n.node.path(&["cSld", "spTree"]) {
-                if a.children.iter().any(|s| ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"].iter().any(|k| s.is(k)) && placeholder_of(s).is_none()) {
+                if drawn_over(a) {
                     self.p.warnings.insert("las formas dibujadas en las páginas de notas se pierden".into());
                 }
                 for sp in a.all_items("sp").filter(|sp| placeholder_of(sp).is_some_and(|m| m.2 == "body")) {
@@ -833,6 +860,10 @@ impl<'z, 'b> Reader<'z, 'b> {
                     // The picture that stands for a zoom has the link of the slide, at most.
                     if s.child("Choice").and_then(|c| c.child("graphicFrame")?.path(&["graphic", "graphicData"])?.attr("uri")).is_some_and(|u| u.starts_with("http://schemas.microsoft.com/office/powerpoint/2016/") && u.ends_with("zoom")) {
                         self.p.warnings.insert("los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven".into());
+                    }
+                    let choice = s.child("Choice").filter(|_| s.child("Fallback").is_some());
+                    if choice.is_some_and(|c| c.child("contentPart").is_some() || c.child("graphicFrame").and_then(|f| f.path(&["graphic", "graphicData", "model3d"])).is_some()) {
+                        self.p.warnings.insert("la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo".into());
                     }
                     // In place of a chart of Office 2016 there is only a picture, or a text.
                     let mut modern = |c: &Node| {
@@ -1313,7 +1344,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                         let mut l = self.letter(r.child("rPr"), c, click);
                         let rels = c.slide.as_ref().map(|s| s.clone());
                         l.own = match (r.child("rPr"), rels) {
-                            (Some(x), Some(s)) => ppt_kept::from_pptx(&ppt_kept::LETTERS, x, &mut |h| self.link(&s.rels, h)),
+                            (Some(x), Some(s)) => ppt_kept::from_pptx(&ppt_kept::LETTERS, x, &mut |h| self.pointed(&s.rels, h)),
                             _ => None,
                         };
                         if l.own.as_ref().is_some_and(|o| o.contains("<a:hlinkMouseOver")) {
@@ -1432,6 +1463,14 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
         super::links::ways_from_pptx(link, h, sound.flatten())
     }
+    /// Where it leads to have the pointer over something. ODF has no place for its sound.
+    fn pointed(&mut self, rels: &HashMap<String, Rel>, h: &Node) -> Option<String> {
+        let link = self.link(rels, h)?;
+        if super::links::sound(&link).is_some() {
+            self.p.warnings.insert("los sonidos al pasar el ratón por encima de algo se pierden".into());
+        }
+        super::links::address(&link)
+    }
     fn odd_action(&mut self) {
         self.p.warnings.insert("las acciones al pasar el ratón y las de macros, programas o pases personalizados se guardan, pero otros programas no las hacen".into());
     }
@@ -1440,7 +1479,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         if self.of_text {
             return;
         }
-        let Some(mut own) = ppt_kept::of_object(s, &mut |h| self.link(&part.rels, h)) else { return };
+        let Some(mut own) = ppt_kept::of_object(s, &mut |h| self.pointed(&part.rels, h)) else { return };
         if own.contains("<a:hlinkHover") {
             self.odd_action();
         }
@@ -1506,6 +1545,8 @@ impl<'z, 'b> Reader<'z, 'b> {
                 };
                 l.all_items("tab").take(MAX_TABS).filter_map(|t| Some((t.num::<Emu>("pos")?, kind(t)))).collect()
             }),
+            tab: p.num::<Emu>("defTabSz").filter(|t| super::tabs::DISTANCES.contains(t)),
+            fills: super::tabs::from_pptx(p),
             // Only who asks for it needs it: almost all are of a master.
             own: None,
             ..Default::default()
@@ -1729,19 +1770,27 @@ pub(crate) fn paths(g: &Node, v: &HashMap<String, f64>) -> Vec<Path> {
 }
 
 /// For each slide, the name of the section that starts there (`p14:sectionLst`). The first slides
-/// may be in none.
-fn sections(pres: &Node) -> Vec<Option<String>> {
+/// may be in none. And those without slides, with the slide that each one goes before.
+fn sections(pres: &Node) -> (Vec<Option<String>>, Vec<(usize, String)>) {
     let ids: Vec<Option<&str>> = pres.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).take(5000).map(|s| s.attr("id")).collect();
     let mut v = vec![None; ids.len()];
-    let Some(l) = pres.child("extLst").and_then(|l| l.all_items("ext").find_map(|e| e.child("sectionLst"))) else { return v };
+    let Some(l) = pres.child("extLst").and_then(|l| l.all_items("ext").find_map(|e| e.child("sectionLst"))) else { return (v, vec![]) };
+    let (mut empty, mut waiting) = (vec![], 0);
     let at: HashMap<&str, usize> = ids.iter().enumerate().filter_map(|(k, i)| Some(((*i)?, k))).collect();
     for s in l.all_items("section").take(5000) {
+        let title = || s.attr("name").unwrap_or("").chars().take(super::sections::MAX_NAME).collect::<String>();
+        if s.child("sldIdLst").is_none_or(|l| l.child("sldId").is_none()) {
+            empty.push((ids.len(), title()));
+            continue;
+        }
         let first = s.child("sldIdLst").and_then(|l| l.all_items("sldId").filter_map(|i| at.get(i.attr("id")?)).min());
         if let Some(k) = first {
-            v[*k] = Some(s.attr("name").unwrap_or("").chars().take(200).collect());
+            v[*k] = Some(title());
+            empty[waiting..].iter_mut().for_each(|e: &mut (usize, String)| e.0 = *k);
+            waiting = empty.len();
         }
     }
-    v
+    (v, empty)
 }
 
 /// What the effects of a slide need from the file.

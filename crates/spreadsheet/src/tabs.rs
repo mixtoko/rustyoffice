@@ -263,6 +263,15 @@ impl Editor {
                 &x,
                 |a, _| {
                     lost |= without_what_stays(&mut a.root, &rels, &|id| there.contains(id));
+                    // The macros call the sheet by it: there is one with that name.
+                    if let Some(e) = a.root.child_mut("sheetPr") {
+                        e.remove_attr("codeName");
+                    }
+                    // The sparklines of the copy show the data of the copy, as its charts do.
+                    let rename = crate::structure::Op::Rename(name.clone());
+                    a.root.child_mut("extLst").into_iter().flat_map(|x| x.elems_mut()).filter(|x| x.child("sparklineGroups").is_some()).for_each(|x| {
+                        let _ = crate::structure::fix_tree(x, false, &base, &rename);
+                    });
                     // A single selected sheet in the workbook: not the copy.
                     if let Some(v) = a.root.child_mut("sheetViews") {
                         v.elems_mut().for_each(|e| e.remove_attr("tabSelected"));
@@ -306,7 +315,6 @@ impl Editor {
             })?;
             s.permute(&|k| if k >= following { k + 1 } else { k })?;
             // Print area and titles, with the new name.
-            let (old, new) = (quote_sheet(&base), quote_sheet(&name));
             s.workbook_xml(|a| {
                 let Some(n) = a.root.child("definedNames") else { return };
                 let is_local = |e: &Elem| e.attr("localSheetId").as_deref() == Some(&i.to_string());
@@ -329,8 +337,10 @@ impl Editor {
                     .map(|e| {
                         let mut c = a.copy(e);
                         c.set_attr("localSheetId", &following.to_string());
-                        let t = c.text().replace(&format!("{old}!"), &format!("{new}!"));
-                        c.set_text(&t);
+                        // Excel writes the name of the sheet with quotes or without them.
+                        if let Some(t) = crate::structure::fix(&e.text(), false, &base, &rename) {
+                            c.set_text(&t);
+                        }
                         c
                     })
                     .collect();

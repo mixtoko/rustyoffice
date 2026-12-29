@@ -41,6 +41,8 @@ pub mod validation;
 mod chart_caches;
 pub mod chart_link;
 mod chart_names;
+mod followers;
+mod linked_text;
 mod chart_place;
 pub use chart_place::ChartAt;
 pub mod edit_chart;
@@ -458,6 +460,8 @@ pub struct Link {
     pub target: String,
     /// What is read with the pointer over it; empty if nothing was written for it.
     pub tip: String,
+    /// The text that the file says it shows, which goes along with it when it is copied or moved.
+    pub display: String,
 }
 
 #[derive(Clone, Debug)]

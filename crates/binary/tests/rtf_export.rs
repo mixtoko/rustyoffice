@@ -234,3 +234,47 @@ fn a_poster_keeps_its_size() {
     let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
     assert!(x.contains("<w:pgSz w:w=\"33680\" w:h=\"47690\""), "{x}");
 }
+
+/// Values that are not usual, one by one.
+#[test]
+fn odd_values_come_back_as_they_were() {
+    let par = |pr: &str, r: &str| format!("<w:p><w:pPr>{pr}</w:pPr><w:r><w:rPr>{r}</w:rPr><w:t>x</w:t></w:r></w:p>");
+    let edge = |t: &str, more: &str| format!("<w:{t} w:val=\"double\" w:sz=\"6\" w:space=\"1\" w:color=\"FF0000\"{more}/>");
+    let shadow = " w:shadow=\"1\"";
+    let body = [
+        // The number that means "as high as it is" in RTF is not a length.
+        par("<w:spacing w:line=\"1000\" w:lineRule=\"exact\"/>", ""),
+        par(&format!("<w:pBdr>{}{}{}</w:pBdr>", edge("top", shadow), edge("bottom", shadow), edge("between", "")), ""),
+        par("<w:textAlignment w:val=\"center\"/>", ""),
+        par("<w:textAlignment w:val=\"top\"/>", "<w:lang w:val=\"sr-Latn-RS\"/>"),
+        par("", "<w:lang w:val=\"ca-ES-valencia\"/>"),
+        par("", "<w:rStyle w:val=\"Boxed\"/><w:bdr w:val=\"nil\"/>"),
+    ]
+    .concat();
+    let styles = "<w:style w:type=\"character\" w:styleId=\"Boxed\"><w:name w:val=\"Boxed\"/><w:rPr><w:bdr w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"00FF00\"/></w:rPr></w:style>";
+    let mut b = back(&docx(&body, &[("styles", styles)]));
+    b.has("document", &["w:line=\"1001\" w:lineRule=\"exact\"", &edge("top", shadow), &edge("bottom", shadow), &edge("between", ""), "<w:textAlignment w:val=\"center\"/>", "<w:textAlignment w:val=\"top\"/>", "\"sr-Latn-RS\"", "\"ca-ES-valencia\""]);
+    assert!(b.rtf.contains("\\chbrdr\\brdrnone"), "{}", b.rtf);
+    // And there it is none.
+    let d = document::Document::from_package(&mut b.q).unwrap();
+    let mut last = None;
+    document::all_paragraphs(&d, &mut |p| last = Some(p.clone()));
+    assert!(last.unwrap().chunks[0].prop.fx.border.is_none());
+}
+
+/// Borders of the page that are measured from the paper, each at its own distance.
+#[test]
+fn borders_measured_from_the_edge_of_the_paper() {
+    let all = [("top", 24), ("left", 1), ("bottom", 31), ("right", 7)].map(|(t, n)| format!("<w:{t} w:val=\"single\" w:sz=\"8\" w:space=\"{n}\" w:color=\"FF0000\"/>"));
+    let mut b = back(&docx(&format!("{}<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1417\" w:right=\"1701\" w:bottom=\"1417\" w:left=\"1701\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/><w:pgBorders w:offsetFrom=\"page\">{}</w:pgBorders></w:sectPr>", p("x"), all.concat()), &[]));
+    b.has("document", &["<w:pgBorders w:offsetFrom=\"page\">", &all[0], &all[1], &all[2], &all[3]]);
+}
+
+/// A level of a list that does not start again and whose numbers are all in figures; and its own look.
+#[test]
+fn the_look_and_the_rules_of_a_level() {
+    let numbering = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"upperRoman\"/><w:lvlText w:val=\"%1\"/></w:lvl><w:lvl w:ilvl=\"1\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlRestart w:val=\"0\"/><w:isLgl/><w:lvlText w:val=\"%1.%2\"/><w:rPr><w:i/><w:u w:val=\"double\"/><w:color w:val=\"00AA00\"/><w:spacing w:val=\"40\"/><w:sz w:val=\"30\"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>";
+    let mut b = back(&docx("<w:p><w:pPr><w:numPr><w:ilvl w:val=\"1\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:t>x</w:t></w:r></w:p>", &[("numbering", numbering)]));
+    assert!(b.said.is_empty(), "{:?}", b.said);
+    b.has("numbering", &["<w:lvlRestart w:val=\"0\"/>", "<w:isLgl/>", "<w:i/>", "<w:u w:val=\"double\"", "w:val=\"00AA00\"", "<w:spacing w:val=\"40\"/>", "<w:sz w:val=\"30\"/>"]);
+}

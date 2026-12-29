@@ -126,6 +126,9 @@ pub(crate) fn value(t: &str, mark: u8) -> Option<(f64, Look)> {
         Some(r) => (!plus, r),
         None => (false, t),
     };
+    if let Some(v) = scientific(r, mark) {
+        return Some((if neg { -v } else { v }, Look::Number { decimals: 0, grouped: false, with: With::Nothing }));
+    }
     let mut with = With::Nothing;
     let mut n = r;
     if let Some(x) = r.strip_suffix('%') {
@@ -150,7 +153,8 @@ pub(crate) fn value(t: &str, mark: u8) -> Option<(f64, Look)> {
         }
         let v = if matches!(with, With::Percent(_)) { v / 100. } else { v };
         // What the general format shows the same has no format, so that it hides no decimals typed later.
-        let general = with == With::Nothing && !grouped && !n.ends_with('0') && n.len() <= 10;
+        // Nor has one with more figures than a number shows, as other programs write a third.
+        let general = with == With::Nothing && !grouped && (!n.ends_with('0') && n.len() <= 10 || n.len() > 16);
         return Some((if neg { -v } else { v }, Look::Number { decimals: if general { 0 } else { decimals }, grouped, with }));
     }
     if neg || plus || with != With::Nothing {
@@ -244,14 +248,32 @@ fn figure(t: &str, mark: u8) -> Option<(f64, u8, bool)> {
     } else {
         int
     };
-    // Fifteen digits are all a number holds.
-    if !digits(int) || int.len() > 1 && int.starts_with('0') || int.len() + dec.len() > 15 {
+    // Fifteen digits are all a number holds. Those lost after the decimal mark are not worth making it a text.
+    if !digits(int) || int.len() > 1 && int.starts_with('0') || int.len() > 15 {
         return None;
+    }
+    if int.len() + dec.len() > 15 {
+        return Some((format!("{int}.{dec}").parse().ok()?, dec.len().min(30) as u8, grouped));
     }
     // Up to fifteen digits and a power of ten are exact, and so their quotient is the nearest number.
     let whole = int.bytes().chain(dec.bytes()).fold(0u64, |n, b| n * 10 + (b - b'0') as u64);
     let v = if dec.is_empty() { whole as f64 } else { whole as f64 / POWERS[dec.len()] };
     Some((v, dec.len() as u8, grouped))
+}
+/// «1.5E+10» and «2e-07». Without a decimal mark or a sign, as «12E4», it is more often a code.
+pub(crate) fn scientific(t: &str, mark: u8) -> Option<f64> {
+    let (n, power) = t.split_once(['E', 'e'])?;
+    let (int, dec) = n.split_once(mark as char).map_or((n, None), |(a, b)| (a, Some(b)));
+    let bare = power.strip_prefix(['+', '-']).unwrap_or(power);
+    let signed = bare.len() < power.len();
+    if !(signed || dec.is_some()) || !digits(int) || int.len() > 15 || dec.is_some_and(|d| !digits(d)) || !digits(bare) {
+        return None;
+    }
+    let dec = dec.unwrap_or("0");
+    let v: f64 = format!("{int}.{dec}e{power}").parse().ok()?;
+    // Too big or too small to be one.
+    let none = int.bytes().chain(dec.bytes()).all(|b| b == b'0');
+    (v.is_finite() && (v != 0. || none)).then_some(v)
 }
 fn time(t: &str) -> Option<(f64, bool, bool)> {
     let mut p = t.split(':');
@@ -310,6 +332,7 @@ pub(crate) fn decimal_clue(s: &str, sep: u8) -> Option<u8> {
         let t = t.trim();
         let t = crate::input::currency_code(t, false).map_or(t, |x| x.0);
         let t = t.trim_start_matches(['-', '(', '€', '$', '£']).trim_end_matches(['%', '€', '$', '£', ')', '-']).trim();
+        let t = t.split_once(['E', 'e']).filter(|x| digits(x.1.trim_start_matches(['+', '-']))).map_or(t, |x| x.0);
         let Some(i) = t.rfind([',', '.']).filter(|i| *i > 0 && t.len() < 30) else { continue };
         let (a, b) = (&t[..i], &t[i + 1..]);
         // Three digits may be thousands.
@@ -370,7 +393,9 @@ pub(crate) fn shown(l: &Workbook, h: &Sheet, f: u32, c: u32, mark: u8) -> String
     let Some(x) = h.cell(f, c).filter(|x| x.kind == Kind::Num && !l.styles.format(x.style).is_date()) else { return t };
     let n = f64::from_bits(x.datum);
     if value(&t, local as u8).is_none_or(|v| (v.0 - n).abs() > n.abs() * 1e-12) {
-        return n.to_string().replace('.', (mark as char).encode_utf8(&mut [0; 4]));
+        // With all its digits written out, it would come back as a text.
+        let t = if n != 0. && !(1e-9..1e15).contains(&n.abs()) { format!("{n:E}").replace('E', "E+").replace("E+-", "E-") } else { n.to_string() };
+        return t.replace('.', (mark as char).encode_utf8(&mut [0; 4]));
     }
     if local as u32 == mark as u32 {
         return t;
@@ -382,6 +407,7 @@ pub(crate) fn shown(l: &Workbook, h: &Sheet, f: u32, c: u32, mark: u8) -> String
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
     /// French, Swiss and many other files group the thousands with a space or an apostrophe.
     #[test]
     fn thousands_with_a_space_or_an_apostrophe() {
@@ -407,6 +433,28 @@ mod tests {
         }
         assert_eq!(decimal_clue("a;12,5 EUR\n", b';'), Some(b','));
     }
+    /// As other programs write what does not end, what is very big and what is very small.
+    #[test]
+    fn many_decimals_and_powers_of_ten() {
+        let v = |t: &str| value(t, b'.').map(|x| (x.0, x.1.is_plain()));
+        for (t, w) in [("0.3333333333333333", 1. / 3.), ("0.30000000000000004", 0.1 + 0.2), ("-1234567.891234567", -1234567.891234567), ("1.0000000000000000", 1.),
+            ("1.5E+10", 1.5e10), ("1.5E10", 1.5e10), ("-2e-07", -2e-7), ("1E+20", 1e20), ("1.234567890123456E+15", 1.234567890123456e15), ("0.0e5", 0.), ("0.1000000000000000055511151231257827", 0.1)] {
+            assert_eq!(v(t), Some((w, true)), "{t}");
+        }
+        // Codes, accounts and what no number holds.
+        for t in ["12E4", "1E5", "5E", "E+5", "1.5E", "1.5E+", "1.5E+-1", "1.E5", "1E+400", "1E-400", "1.5E5.5", "1E+2 €", "1234567890123456", "1234567890123456.5", "1234567890123456E+2", "1,5E+3", "0x1E+2"] {
+            assert_eq!(v(t), None, "{t}");
+        }
+        assert_eq!(value("1,5E-7", b',').map(|x| x.0), Some(1.5e-7));
+        assert_eq!(decimal_clue("a;1,5E-7\n", b';'), Some(b','));
+        // Changed cells are written so that they come back as numbers.
+        for (n, t) in [(1f64 / 3., "0.3333333333333333"), (1.23456789e20, "1.23456789E+20"), (-1.5e-12, "-1.5E-12"), (1e300, "1E+300")] {
+            let mut l = crate::csv::read("a,b\n1,2\n".into(), "x".into());
+            Arc::make_mut(&mut l.sheets[0]).cells[2].datum = n.to_bits();
+            assert_eq!(shown(&l, &l.sheets[0], 1, 0, b'.'), t);
+            assert_eq!(value(t, b'.').map(|x| x.0), Some(n));
+        }
+    }
     #[test]
     fn below_nothing_as_accountants_write_it() {
         let v = |t: &str| value(t, b'.').map(|x| x.0);
@@ -426,7 +474,7 @@ mod tests {
             n = n.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
             let (int, dec) = (n >> 40 & 0xFFFFFF, format!("{:0w$}", n % 1_000_000, w = 6 + i % 3));
             let t = format!("{int}.{dec}");
-            assert_eq!(value(&t, b'.').map(|v| v.0), t.parse().ok().filter(|_| t.len() <= 16), "{t}");
+            assert_eq!(value(&t, b'.').map(|v| v.0), t.parse().ok(), "{t}");
         }
     }
     /// Reading a figure where it is gives what reading its text does, and leaves the rest.

@@ -270,3 +270,38 @@ fn equations_are_mathematics() {
     let opf = &f["EPUB/package.opf"];
     assert!(opf.contains("chapter0001.xhtml\" media-type=\"application/xhtml+xml\"/>") && opf.contains("chapter0002.xhtml\" media-type=\"application/xhtml+xml\" properties=\"mathml\"/>"), "{opf}");
 }
+
+/// What a book has no place for was left out with nothing said.
+#[test]
+fn what_does_not_go_in_a_book_is_said() {
+    let doc = |head: &str| {
+        let mut q = crate::blank::template();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+        let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+        q.set("word/header9.xml", format!("<w:hdr {ns}><w:p><w:r><w:t>{head}</w:t></w:r></w:p></w:hdr>").into_bytes());
+        let rels = String::from_utf8(q.part("word/_rels/document.xml.rels").unwrap().to_vec()).unwrap();
+        q.set("word/_rels/document.xml.rels", rels.replace("</Relationships>", "<Relationship Id=\"rIdH9\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header9.xml\"/></Relationships>").into_bytes());
+        let at = x.find("<w:sectPr").and_then(|i| Some(i + x[i..].find('>')? + 1)).unwrap();
+        q.set("word/document.xml", format!("{}<w:headerReference xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"default\" r:id=\"rIdH9\"/>{}", &x[..at], &x[at..]).into_bytes());
+        Document::from_package(&mut q).unwrap()
+    };
+    assert!(losses(&doc("")).is_empty());
+    assert_eq!(losses(&doc("Cabecera")), ["los encabezados y los pies de página no van en un libro electrónico"]);
+}
+
+/// In a paragraph that goes from right to left, its margins and its side are those where it begins and ends.
+#[test]
+fn text_from_right_to_left_keeps_its_side() {
+    let one = |align: Align| {
+        let mut b = para("Normal", None, vec![run("a", |_| {})]);
+        if let Block::Paragraph(p) = &mut b {
+            (p.prop.rtl, p.prop.align, p.prop.left) = (true, align, 36.);
+        }
+        let mut d = Document::default();
+        d.sections.push(Section { blocks: vec![b], ..Default::default() });
+        book(&d, false).1["EPUB/style.css"].clone() + &book(&d, false).1["EPUB/chapter0001.xhtml"]
+    };
+    let x = one(Align::Left);
+    assert!(x.contains("direction: rtl; text-align: right; margin: 0 36pt 0 0"), "{x}");
+    assert!(one(Align::Right).contains("direction: rtl; text-align: left;"));
+}

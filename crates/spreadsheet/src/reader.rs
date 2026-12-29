@@ -682,8 +682,12 @@ impl ReadState<'_> {
         let read = |r: &mut dyn std::io::Read| {
             let mut l = Reader::new(r)?;
             let (mut heights, mut autos) = (vec![], vec![]);
-            let mut default_width = 64f64;
+            let digit = self.e.digit();
+            let widest = self.e.widest();
+            let mut default_width = ooxml::digits::usual(8., digit);
+            h.width = Axis::new(default_width, vec![]);
             let mut cf_order = 0;
+            let mut checks = 0;
             let mut inside = false;
             let mut shell = None;
             loop {
@@ -807,9 +811,9 @@ impl ReadState<'_> {
                                     h.height = Axis::new(0., vec![]);
                                 }
                                 if let Some(x) = n.num::<f64>("defaultColWidth").filter(|x| *x >= 0. && *x < 256.) {
-                                    default_width = (x * 7.).round();
+                                    default_width = (x * digit).round();
                                 } else if let Some(x) = n.num::<f64>("baseColWidth").filter(|x| *x >= 0. && *x < 256.) {
-                                    default_width = ((x * 7. + 5.) / 8.).ceil() * 8.;
+                                    default_width = ooxml::digits::usual(x, digit);
                                 }
                                 h.width = Axis::new(default_width, vec![]);
                             }
@@ -826,9 +830,9 @@ impl ReadState<'_> {
                                     }
                                     free = b + 1;
                                     let hidden = c.attr("hidden").is_some_and(|x| x == "1" || x == "true");
-                                    let w = c.num::<f32>("width").filter(|w| w.is_finite()).map_or(default_width as f32, |w| (w * 7.).round());
+                                    let w = c.num::<f32>("width").filter(|w| w.is_finite()).map_or(default_width as f32, |w| (w * digit as f32).round());
                                     if hidden && w > 0. {
-                                        h.previous_widths.extend((a - 1..b).take(1000).map(|c| (c, w.clamp(8., 1790.))));
+                                        h.previous_widths.extend((a - 1..b).take(1000).map(|c| (c, w.clamp(8., widest))));
                                     }
                                     // «Best fit» is what the program chose, though it is not the usual one.
                                     let says = |k| c.attr(k).is_some_and(|x| x == "1" || x == "true");
@@ -839,7 +843,7 @@ impl ReadState<'_> {
                                             _ => h.held_widths.push((a - 1, b - 1)),
                                         }
                                     }
-                                    v.push((a - 1, b, if hidden { 0. } else { w.clamp(0., 1790.) }));
+                                    v.push((a - 1, b, if hidden { 0. } else { w.clamp(0., widest) }));
                                     if let Some(s) = c.num::<u16>("style").filter(|s| *s > 0) {
                                         match h.col_styles.last_mut() {
                                             Some(u) if u.1 + 1 == a - 1 && u.2 == s => u.1 = b - 1,
@@ -869,14 +873,19 @@ impl ReadState<'_> {
                                     };
                                     let mut tip = x.attr("tooltip").unwrap_or("").to_string();
                                     ooxml::unescape(&mut tip);
-                                    h.links.push(Link { range, target, tip });
+                                    let mut display = x.attr("display").unwrap_or("").to_string();
+                                    ooxml::unescape(&mut display);
+                                    h.links.push(Link { range, target, tip, display });
                                 }
                             }
                             b"conditionalFormatting" => {
                                 let v = conditional::read(&n, &|c| self.e.color(c), &mut h.warnings, &mut cf_order);
                                 h.conditional.extend(v);
                             }
-                            b"dataValidations" => h.validations = crate::validation::read(&n),
+                            b"dataValidations" => {
+                                checks = n.all_items("dataValidation").count() as u32;
+                                h.validations = crate::validation::read(&n);
+                            }
                             b"autoFilter" => h.filter = crate::filter::Filter::read(&n, &self.e.dxf),
                             b"drawing" => drawing = n.rel("id").map(String::from),
                             b"legacyDrawingHF" => logos = n.rel("id").map(String::from),
@@ -888,6 +897,7 @@ impl ReadState<'_> {
                                 if let Some(g) = &mut h.filter {
                                     g.read_any(&n, &self.e.dxf);
                                 }
+                                crate::validation::outside(&n, checks, &mut h.validations);
                                 conditional::extended(&n, &mut h.conditional, &|c| self.e.color(c));
                                 h.conditional.extend(conditional::outside(&n, &|c| self.e.color(c), &mut h.warnings, &mut cf_order));
                                 let mut others = false;

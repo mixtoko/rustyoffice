@@ -101,6 +101,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
     l.absolute_tabs = absolute_tabs(&settings);
     compatibility(&mut l.doc, &settings);
     l.doc.word = word_kept::settings_from_odf(&|n| item(&settings, n));
+    l.doc.separators = super::separators::Separators::from_odt(&|n| item(&settings, n));
     l.page_zero = page_zero(&content);
     l.template = template;
     match named_citations(&settings) {
@@ -113,12 +114,22 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
     if cut {
         l.doc.warn(crate::CUT);
     }
+    left(&content, &mut l.doc);
+    left(&styles, &mut l.doc);
     if macros {
         l.doc.warn(crate::macros::NOTICE);
     }
     l.controls.warnings(macros).for_each(|w| l.doc.warn(w));
     l.settle_lines();
     Ok(l.doc)
+}
+
+/// Says what `e` has that is not read.
+fn left(e: &E, doc: &mut Doc) {
+    if let Some(w) = crate::left_behind::in_text((&e.n, &|k| e.attr(k))) {
+        doc.warn(w);
+    }
+    e.elems().for_each(|x| left(x, doc));
 }
 
 /// LibreOffice measures tabs from the indent unless the document says otherwise
@@ -705,13 +716,8 @@ impl<'a> Reader<'a> {
         t
     }
     /// Effective left indent of a common style (tabs count from it).
-    fn left_of(&self, n: Option<&str>, depth: usize) -> f32 {
-        let def = self.default_style_el.and_then(|d| d.child("style:paragraph-properties")).and_then(|p| p.attr("fo:margin-left")).and_then(length).unwrap_or(0.);
-        let Some(e) = n.and_then(|n| self.style_el("paragraph", n)) else { return def };
-        if let Some(v) = e.child("style:paragraph-properties").and_then(|p| p.attr("fo:margin-left")).and_then(length) {
-            return v;
-        }
-        if depth > 32 { def } else { self.left_of(e.attr("style:parent-style-name"), depth + 1) }
+    fn left_of(&self, n: Option<&str>) -> f32 {
+        self.inherited_margin(n, "fo:margin-left").unwrap_or(0.)
     }
 
     fn font(&self, n: &str) -> String {
@@ -757,7 +763,8 @@ impl<'a> Reader<'a> {
             let (v, scale) = (v.next().unwrap_or("0"), v.next().and_then(|s| s.trim_end_matches('%').parse::<f32>().ok()).unwrap_or(100.));
             // With its own size it is only higher or lower.
             let raised = v.trim_end_matches('%').parse::<f32>().ok().filter(|x| *x != 0. && x.is_finite() && scale >= 95.);
-            c.raise = raised.map(|x| x.clamp(-100., 100.) / 100. * c.size.unwrap_or(base));
+            let level = v.trim_end_matches('%').parse::<f32>() == Ok(0.);
+            c.raise = raised.map(|x| x.clamp(-100., 100.) / 100. * c.size.unwrap_or(base)).or(level.then_some(0.));
             c.vertical = Some(match v {
                 "super" => Vert::Super,
                 "sub" => Vert::Sub,
@@ -794,10 +801,7 @@ impl<'a> Reader<'a> {
             c.lang = Some(NOT_CHECKED.into());
         }
         if let Some(l) = a("fo:language").filter(|l| *l != NOT_CHECKED && *l != "none") {
-            c.lang = Some(match a("fo:country").filter(|p| *p != "none") {
-                Some(p) => format!("{l}-{p}"),
-                None => l.to_string(),
-            });
+            c.lang = Some(crate::slides::language::whole_tag(l, a("fo:script"), a("fo:country"), a("style:rfc-language-tag")));
         }
         c.shape_outline = a("style:text-outline").map(|v| v == "true");
         c.shadow = a("fo:text-shadow").map(|v| v != "none");
@@ -867,6 +871,7 @@ impl<'a> Reader<'a> {
         let is_unseen = |b: &Borders, color: &str| b.iter().flatten().flatten().any(|b| unseen(b, Some(color)));
         if says(p) {
             let color = r.background.clone().or_else(|| self.inherited(parent, |e| e.attr("fo:background-color").map(hex)).flatten());
+            let color = color.filter(|c| c != "transparent");
             r.borders = odt_padding(p, color.as_deref(), borders_of(p));
             if let (Some(b), Some(c)) = (&r.borders, color) {
                 if is_unseen(b, &c) {
@@ -877,34 +882,37 @@ impl<'a> Reader<'a> {
                 }
             }
         } else if let Some(c) = &r.background {
-            // The border that is not seen changes with the background.
+            // The border that is not seen changes with the background, or goes with it.
+            if c == "transparent" {
+                let color = self.inherited(parent, |e| e.attr("fo:background-color").map(hex)).flatten();
+                let below = color.as_deref().and_then(|c| self.inherited(parent, |e| says(e).then(|| odt_padding(e, Some(c), borders_of(e)))).flatten().filter(|b| is_unseen(b, c)).map(|b| (b, c)));
+                r.borders = below.map(|(b, c)| b.map(|b| b.flatten().filter(|b| unseen(b, Some(c))).map(|_| None)));
+                return;
+            }
             r.borders = self.inherited(parent, |e| says(e).then(|| odt_padding(e, Some(c), borders_of(e)))).flatten().filter(|b| is_unseen(b, c));
         }
     }
 
     /// A paragraph with a border on some side has its padding on all of them. Word only has it with
     /// its line, so above and below it goes to the space of the paragraph.
-    fn bare_padding(&self, p: &E, parent: Option<&str>, r: &mut PropP) -> bool {
+    fn bare_padding(&self, p: &E, parent: Option<&str>, r: &mut PropP) {
         let of = |ks: [&str; 2]| ks.iter().find_map(|k| p.attr(k)).map(String::from).or_else(|| self.inherited(parent, |e| ks.iter().find_map(|k| e.attr(k)).map(String::from)));
         let sides = ["top", "bottom", "left", "right"];
         let is_said = |k: &str| p.attr(k).is_some();
-        if !["fo:border", "fo:padding", "fo:margin-top", "fo:margin-bottom"].iter().any(|k| is_said(k)) && !sides.iter().any(|s| is_said(&format!("fo:border-{s}")) || is_said(&format!("fo:padding-{s}"))) {
-            return false;
+        if !["fo:border", "fo:padding", "fo:margin", "fo:margin-top", "fo:margin-bottom"].iter().any(|k| is_said(k)) && !sides.iter().any(|s| is_said(&format!("fo:border-{s}")) || is_said(&format!("fo:padding-{s}"))) {
+            return;
         }
         let lines = sides.map(|s| of([&format!("fo:border-{s}"), "fo:border"]).is_some_and(|b| border(&b).is_some()));
         if !lines.contains(&true) {
-            return false;
+            return;
         }
-        let mut any = false;
         for (i, k) in ["fo:margin-top", "fo:margin-bottom"].iter().enumerate().filter(|(i, _)| !lines[*i]) {
             let gap = of([&format!("fo:padding-{}", sides[i]), "fo:padding"]).and_then(|v| length(&v)).unwrap_or(0.).clamp(0., 200.);
             if gap > 0. {
-                let own = of([k, "fo:margin"]).and_then(|v| length(&v)).unwrap_or(0.);
+                let own = self.margin(p, k, parent).or_else(|| self.inherited_margin(parent, k)).unwrap_or(0.);
                 *(if i == 0 { &mut r.before } else { &mut r.after }) = Some(own + gap);
-                any = true;
             }
         }
-        any
     }
 
     /// `parent` is the style it inherits from; its indent moves the tabs to the page margin.
@@ -921,15 +929,16 @@ impl<'a> Reader<'a> {
             },
             _ => Align::Left,
         });
-        r.left = a("fo:margin-left").and_then(length);
-        r.right = a("fo:margin-right").and_then(length);
-        r.background = shade.as_ref().map(|g| format!("{:06X}", g.mean())).or_else(|| a("fo:background-color").and_then(hex));
+        r.left = self.margin(p, "fo:margin-left", parent);
+        r.right = self.margin(p, "fo:margin-right", parent);
+        r.background = shade.as_ref().map(|g| format!("{:06X}", g.mean())).or_else(|| a("fo:background-color").and_then(|c| hex(c).or((c == "transparent").then(|| c.into()))));
         r.gradient = shade;
         self.paragraph_borders(p, parent, &mut r);
-        r.first_line = a("fo:text-indent").and_then(length);
-        r.before = a("fo:margin-top").and_then(length);
-        r.after = a("fo:margin-bottom").and_then(length);
-        let outside = self.bare_padding(p, parent, &mut r);
+        r.first_line = self.margin(p, "fo:text-indent", parent);
+        r.before = self.margin(p, "fo:margin-top", parent);
+        r.after = self.margin(p, "fo:margin-bottom", parent);
+        let alone = [r.before, r.after];
+        self.bare_padding(p, parent, &mut r);
         r.line_spacing = if let Some(l) = a("fo:line-height").filter(|l| *l != "normal") {
             if let Some(p) = l.strip_suffix('%') {
                 p.trim().parse::<f32>().ok().map(|v| LineRule::Prop(v / 100.))
@@ -946,7 +955,7 @@ impl<'a> Reader<'a> {
             a("style:line-spacing").and_then(length).map(|e| LineRule::Added(e.clamp(0., 1500.), 1. + (e / tall).clamp(0., 12.)))
         };
         if let Some(t) = p.child("style:tab-stops") {
-            let base = if self.absolute_tabs { 0. } else { r.left.unwrap_or_else(|| self.left_of(parent, 0)) };
+            let base = if self.absolute_tabs { 0. } else { r.left.unwrap_or_else(|| self.left_of(parent)) };
             r.tabs = Some(
                 t.children("style:tab-stop")
                     .filter_map(|x| {
@@ -992,11 +1001,50 @@ impl<'a> Reader<'a> {
         }
         super::typography::odt_paragraph(p, &mut r);
         r.word = self.word_of(p, word_kept::paragraph_from_odf);
-        r.kept = Kept::new(super::kept::PARAGRAPH, &self.with_behind(p), &self.telling, || super::odt_write::paragraph_attrs(&super::kept::word_paragraph(&r), None, self.doc.no_shrink));
-        if outside {
-            r.kept.without(super::kept::BOX);
+        let mut said = self.with_behind(p);
+        // Those of its style, with what its padding adds, are now its own.
+        for (k, alone, now) in [("fo:margin-top", alone[0], r.before), ("fo:margin-bottom", alone[1], r.after)] {
+            if alone.is_none() && now.is_some() {
+                said.a.push((k.to_string(), pt(self.inherited_margin(parent, k).unwrap_or(0.))));
+            }
         }
+        r.kept = Kept::new(super::kept::PARAGRAPH, &said, &self.telling, || super::odt_write::paragraph_attrs(&super::kept::word_paragraph(&r), None, self.doc.no_shrink));
         r
+    }
+    /// A margin or the indent of a paragraph or a style. In parts of a hundred, it is of that of its style.
+    fn margin(&self, p: &E, k: &str, parent: Option<&str>) -> Option<f32> {
+        let v = p.attr(k).or(p.attr("fo:margin").filter(|_| k.starts_with("fo:margin")))?;
+        match v.trim().strip_suffix('%') {
+            Some(part) => {
+                let part = part.trim().parse::<f32>().ok().filter(|v| v.is_finite())?;
+                Some((self.inherited_margin(parent, k)? * part / 100.).clamp(-1e4, 1e4))
+            }
+            None => length(v),
+        }
+    }
+    /// That of a style, with those it is based on.
+    fn inherited_margin(&self, style: Option<&str>, k: &str) -> Option<f32> {
+        let mut at = style.and_then(|n| self.style_el("paragraph", n));
+        let mut share = 1.;
+        let mut say = |e: &E| -> Option<f32> {
+            let p = e.child("style:paragraph-properties")?;
+            let v = p.attr(k).or(p.attr("fo:margin").filter(|_| k.starts_with("fo:margin")))?;
+            match v.trim().strip_suffix('%') {
+                Some(part) => {
+                    share *= part.trim().parse::<f32>().ok().filter(|v| v.is_finite())? / 100.;
+                    None
+                }
+                None => length(v).map(|v| (v * share).clamp(-1e4, 1e4)),
+            }
+        };
+        for _ in 0..40 {
+            let Some(e) = at else { break };
+            if let Some(v) = say(e) {
+                return Some(v);
+            }
+            at = e.attr("style:parent-style-name").and_then(|n| self.style_el("paragraph", n));
+        }
+        self.default_style_el.and_then(say)
     }
 
     // ---------- Lists ----------
@@ -1760,6 +1808,9 @@ impl<'a> Reader<'a> {
             if from_style != Some(n) {
                 pp.outline = Some(n);
             }
+        } else if e.is("text:p") && style.and_then(|s| self.doc.style(s)).is_some_and(|s| s.pp.outline.is_some_and(|n| n > 0)) {
+            // Only a heading has the level of its style.
+            pp.outline = Some(0);
         }
         if let Some(i) = &self.indents {
             let pad = i.paragraph(&self.doc, pp, style, list);
@@ -3142,7 +3193,7 @@ fn toc_entry(mark: &E, text: &str) -> Option<Field> {
 /// An index entry from ODF's keys: `key1` is the main entry, `key2` and the text go below it.
 fn index_entry(key1: Option<&str>, key2: Option<&str>, value: &str, mark: &E) -> Option<Field> {
     let levels: Vec<String> = [key1, key2.filter(|_| key1.is_some_and(|k| !k.trim().is_empty())), Some(value)].into_iter().flatten().map(ooxml::word_fields::clean).filter(|l| !l.is_empty()).collect();
-    (!levels.is_empty()).then_some(Field::IndexEntry { levels, strong: mark.attr("text:main-entry") == Some("true") })
+    (!levels.is_empty()).then_some(Field::IndexEntry { levels, strong: mark.attr("text:main-entry") == Some("true"), more: mark.attr("ro:entry").map(|m| ooxml::word_fields::xe_more(&format!("XE \"\" {m}"))).unwrap_or_default() })
 }
 
 fn field(o: &mut Vec<Ins>, c: Field, x: &E, ctx: &Ctx) {

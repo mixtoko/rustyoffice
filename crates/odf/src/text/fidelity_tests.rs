@@ -186,7 +186,13 @@ fn turned_text_goes_and_comes_back() {
     let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
     let i = x.find("<w:body>").unwrap() + 8;
     q.set("word/document.xml", format!("{}{body}{}", &x[..i], &x[i..]).into_bytes());
-    let docx = to_docx(&from_docx(&q.write().unwrap()).unwrap().bytes).unwrap().bytes;
+    let odt = from_docx(&q.write().unwrap()).unwrap().bytes;
+    // LibreOffice looks at what is drawn: among what is said of the paragraphs it left them out of their place.
+    let x = part(&odt, "content.xml");
+    for k in [r#"loext:writing-mode="tb-rl90""#, r#"loext:writing-mode="bt-lr""#] {
+        assert!(x.split("<style:graphic-properties ").skip(1).any(|g| g.split('>').next().unwrap().contains(k)), "{k} {x}");
+    }
+    let docx = to_docx(&odt).unwrap().bytes;
     let x = part(&docx, "word/document.xml");
     for k in [r#"textDirection w:val="btLr""#, r#"textDirection w:val="tbRl""#, r#"vert="vert""#, r#"vert="vert270""#] {
         assert_eq!(x.matches(k).count(), 1, "{k} {x}");

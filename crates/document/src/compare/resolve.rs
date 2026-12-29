@@ -4,9 +4,10 @@ use ooxml::tree::{Child, Elem};
 use crate::edit::anchors;
 use std::collections::HashSet;
 
-/// Wrapper of inserted, deleted or moved text.
+/// Wrapper of inserted, deleted or moved text. Where the line of a freeform shape begins (`a:moveTo`)
+/// has the name of one, and is not.
 pub(crate) fn is_wrapper(e: &Elem) -> bool {
-    matches!(e.local(), "ins" | "del" | "moveFrom" | "moveTo")
+    matches!(e.local(), "ins" | "del" | "moveFrom") || e.is("moveTo") && e.child("pt").is_none()
 }
 pub(crate) fn deletes(e: &Elem) -> bool {
     matches!(e.local(), "del" | "moveFrom" | "cellDel")
@@ -17,7 +18,7 @@ fn is_range_mark(n: &str) -> bool {
 /// There is something to accept or reject in it.
 pub fn has_changes(e: &Elem) -> bool {
     let n = e.local();
-    matches!(n, "ins" | "del" | "moveFrom" | "moveTo" | "cellIns" | "cellDel") || n.ends_with("Change") && n != "Change" || is_range_mark(n) || e.elems().any(has_changes)
+    is_wrapper(e) || matches!(n, "cellIns" | "cellDel") || n.ends_with("Change") && n != "Change" || is_range_mark(n) || e.elems().any(has_changes)
 }
 
 fn rename(e: &mut Elem, n: &str) {
@@ -39,7 +40,8 @@ pub(crate) fn mark_deleted(e: &mut Elem) {
     match e.local() {
         "t" => rename(e, "delText"),
         "instrText" => rename(e, "delInstrText"),
-        "txbxContent" | "oMath" | "oMathPara" => return,
+        // Nor is the text of a drawing, `a:t`, the one of a paragraph.
+        "txbxContent" | "oMath" | "oMathPara" | "graphicData" => return,
         _ => {}
     }
     e.elems_mut().for_each(mark_deleted);

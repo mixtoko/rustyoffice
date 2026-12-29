@@ -42,7 +42,7 @@ pub(super) fn is_text_box(w: &E) -> bool {
 }
 
 /// The shape with the names of a slide; the text of each one is left apart, numbered.
-fn slide<'e>(e: &'e E, texts: &mut Vec<(u32, &'e E)>, own: &mut Vec<(u32, u32)>, n: &mut u32, lost: &mut bool, depth: usize) -> Option<E> {
+fn slide<'e>(e: &'e E, texts: &mut Vec<(u32, &'e E, &'e E)>, own: &mut Vec<(u32, u32)>, n: &mut u32, lost: &mut bool, depth: usize) -> Option<E> {
     *n += 1;
     let number = *n;
     if *n as usize > MAX_IN_GROUP || depth > MAX_DEPTH {
@@ -74,7 +74,7 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<(u32, &'e E)>, own: &mut Vec<(u32, u32)>,
             let line = e.child("wps:cNvCnPr").is_some();
             let text = e.path(&["wps:txbx", "w:txbxContent"]);
             if let Some(t) = text {
-                texts.push((number, t));
+                texts.push((number, t, e));
             }
             let mut r = new(if line && text.is_none() { "p:cxnSp" } else { "p:sp" }, vec![H::E(new("p:nvSpPr", vec![id(e.child("wps:cNvPr"))]))]);
             // What it is glued to, as the file calls it.
@@ -123,12 +123,46 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<(u32, &'e E)>, own: &mut Vec<(u32, u32)>,
             }
             Some(r)
         }
-        "wpg:graphicFrame" | "wpg:contentPart" => {
+        "wpg:graphicFrame" | "wpg:contentPart" | "w14:contentPart" => {
             *lost = true;
             None
         }
         _ => None,
     }
+}
+
+/// A drawing canvas as the group of what is in it, and of the rectangle that it is if it is seen.
+pub(super) fn canvas(c: &E, size: (f32, f32)) -> E {
+    let new = |n: &str, h: Vec<H>| E { n: n.into(), a: vec![], h };
+    let pair = |n: &str, k: [&str; 2], v: (f32, f32)| H::E(E { n: n.into(), a: vec![(k[0].into(), emu(v.0)), (k[1].into(), emu(v.1))], h: vec![] });
+    fn emu(v: f32) -> String {
+        ((v as f64 * 12_700.) as i64).to_string()
+    }
+    let (off, ext) = (["x", "y"], ["cx", "cy"]);
+    let place = |group: bool| {
+        let mut v = vec![pair("a:off", off, (0., 0.)), pair("a:ext", ext, size)];
+        if group {
+            v.extend([pair("a:chOff", off, (0., 0.)), pair("a:chExt", ext, size)]);
+        }
+        H::E(new("a:xfrm", v))
+    };
+    let mut g = new("wpg:wgp", vec![H::E(new("wpg:grpSpPr", vec![place(true)]))]);
+    let fill = c.child("wpc:bg").and_then(|b| b.elems().find(|x| x.n.ends_with("Fill") && !x.is("a:noFill")));
+    let line = c.path(&["wpc:whole", "a:ln"]).filter(|l| l.elems().any(|x| x.n.ends_with("Fill") && !x.is("a:noFill")));
+    if fill.is_some() || line.is_some() {
+        let rect = E { n: "a:prstGeom".into(), a: vec![("prst".into(), "rect".into())], h: vec![] };
+        let mut v = vec![place(false), H::E(rect), H::E(fill.cloned().unwrap_or_else(|| new("a:noFill", vec![])))];
+        v.extend(line.cloned().map(H::E));
+        g.h.push(H::E(new("wps:wsp", vec![H::E(new("wps:cNvSpPr", vec![])), H::E(new("wps:spPr", v)), H::E(new("wps:bodyPr", vec![]))])));
+    }
+    for x in c.elems().filter(|x| !matches!(x.n.as_str(), "wpc:bg" | "wpc:whole")) {
+        let mut x = x.clone();
+        if x.is("wpc:graphicFrame") {
+            x.n = "wpg:graphicFrame".into();
+        }
+        g.h.push(H::E(x));
+    }
+    g
 }
 
 /// The part of the box of a group that has nothing: top, right, bottom and left, in points. Read, a
@@ -205,6 +239,15 @@ impl L<'_, '_> {
         };
         s.fill = Some(Fill::Image { middle, tile: None, alpha: 1. });
         s.extras.push((crate::slides::extras::PICTURE.into(), "1".into()));
+    }
+    /// The colour that the style of a shape gives to its letters, on those that say none.
+    pub(super) fn letters_of(&mut self, w: &E, blocks: &mut [Block]) {
+        let Some(f) = w.path(&["wps:style", "a:fontRef"]) else { return };
+        let own = f.child("a:srgbClr").and_then(|c| c.attr("val")).filter(|v| v.len() == 6 && v.bytes().all(|b| b.is_ascii_hexdigit())).map(|v| v.to_ascii_uppercase());
+        // Black is what they are without it.
+        if let Some(c) = own.or_else(|| self.theme_color(f)).filter(|c| c != "000000") {
+            self.dress_text(&PropP::default(), &PropC { color: Some(c), ..Default::default() }, blocks);
+        }
     }
     /// A shape or group: `e` is `wps:wsp` or `wpg:wgp`.
     pub(super) fn figure(&mut self, e: &E, size: (f32, f32), anchor: Option<Anchor>, name: &str, description: String) -> Option<Ins> {
@@ -288,7 +331,15 @@ impl L<'_, '_> {
         });
         self.joined |= joined;
         let fields = std::mem::take(&mut self.fields);
-        let texts = with_text.into_iter().filter_map(|i| Some((before + i, self.blocks(texts[texts.binary_search_by_key(&i, |t| t.0).ok()?].1)))).collect();
+        let texts = with_text
+            .into_iter()
+            .filter_map(|i| {
+                let (_, t, of) = texts[texts.binary_search_by_key(&i, |t| t.0).ok()?];
+                let mut b = self.blocks(t);
+                self.letters_of(of, &mut b);
+                Some((before + i, b))
+            })
+            .collect();
         self.fields = fields;
         let mut room = empty_room(e, &shape.bbox);
         let mut anchor = anchor;

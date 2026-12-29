@@ -2,7 +2,7 @@
 use super::formula::{translate, Tokens};
 use super::{range, range_text, records, rich, string, styles, text, warning, Book, HEADER, MAX_COLUMNS, MAX_ROWS, NS};
 use crate::reading::{u16_, u32_, L};
-use crate::write::{col as letters, num, xml_escape};
+use crate::write::{col as letters, num, xml_escape, xml_escape_text};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -49,6 +49,8 @@ pub fn read<'a>(book: &Book, b: &'a [u8], there: &dyn Fn(&str) -> bool, budget: 
     let mut shared: HashMap<(u32, u32), (Tokens<'a>, bool)> = HashMap::new();
     let mut last: Option<Cell<'a>> = None;
     let mut row: Option<u32> = None;
+    // What the automatic filter lets through, while it is read.
+    let (mut filter, mut criteria): (Option<String>, _) = (None, crate::filters::Columns::default());
     let mut next_row = 0;
     let mut next_column = 0;
     for (t, d) in records(b) {
@@ -80,7 +82,7 @@ pub fn read<'a>(book: &Book, b: &'a [u8], there: &dyn Fn(&str) -> bool, budget: 
                     let s = string(v, &mut p).unwrap_or_default();
                     c.kind = if t == 8 { "str" } else { "inlineStr" };
                     if t == 8 {
-                        xml_escape(&mut c.value, &s);
+                        xml_escape_text(&mut c.value, &s);
                     } else {
                         text(&mut c.value, &s);
                     }
@@ -201,8 +203,25 @@ pub fn read<'a>(book: &Book, b: &'a [u8], there: &dyn Fn(&str) -> bool, budget: 
                 }
             }
             161 => {
-                if let Some(r) = range_text(range(d, 0)).filter(|_| parts[FILTER].is_empty()) {
+                filter = range_text(range(d, 0)).filter(|_| parts[FILTER].is_empty());
+                criteria = Default::default();
+                if let Some(r) = &filter {
                     let _ = write!(parts[FILTER], "<autoFilter ref=\"{r}\"/>");
+                }
+            }
+            162 => {
+                filter = None;
+            }
+            163..=175 => {
+                let mut x = String::new();
+                if filter.is_some() && criteria.record(t, d, &mut x) && !x.is_empty() {
+                    let p = &mut parts[FILTER];
+                    let end = if p.ends_with("</autoFilter>") { 13 } else { 2 };
+                    p.truncate(p.len() - end);
+                    let _ = write!(p, "{}{x}</autoFilter>", if end == 2 { ">" } else { "" });
+                }
+                if std::mem::take(&mut criteria.lost) {
+                    warning(warnings, crate::xls::FILTERS);
                 }
             }
             176 => {

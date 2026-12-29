@@ -30,6 +30,24 @@ pub(super) fn padding(shape: &E) -> [f32; 4] {
     [side(0, 7.2), side(1, 3.6), side(2, 7.2), side(3, 3.6)]
 }
 
+/// A horizontal line of Word, with the width that it is seen with: its own, a part of the one of the
+/// text, or all of it if it says neither.
+pub(super) fn rule(s: &E, text: f32) -> E {
+    let style = s.attr("style").unwrap_or("");
+    let own = style.split(';').filter_map(|p| p.split_once(':')).find(|p| p.0.trim() == "width").and_then(|p| length(p.1.trim()));
+    let part = s.attr("o:hrpct").and_then(|v| v.parse::<f32>().ok()).filter(|v| *v > 0. && *v <= 1000.).map(|v| text * v / 1000.);
+    let width = part.or(own.filter(|v| *v > 0.)).unwrap_or(text);
+    let mut s = s.clone();
+    s.a.retain(|a| a.0 != "style");
+    s.a.push(("style".into(), format!("{};width:{width}pt", style.split(';').filter(|p| p.split(':').next().is_some_and(|k| k.trim() != "width")).collect::<Vec<_>>().join(";"))));
+    for (k, v) in [("stroked", "f"), ("fillcolor", "#a0a0a0")] {
+        if s.attr(k).is_none() {
+            s.a.push((k.into(), v.into()));
+        }
+    }
+    s
+}
+
 impl L<'_, '_> {
     /// The types that a drawing brings.
     pub(super) fn learn_vml(&mut self, p: &E) {

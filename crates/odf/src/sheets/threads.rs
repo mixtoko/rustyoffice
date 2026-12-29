@@ -1,7 +1,7 @@
 //! Comments with answers of the cells: in an ODS, LibreOffice 26.8 keeps them inside the note of their cell, and who
 //! says them at the end of the workbook. The note itself is what programs without them show.
 use super::{cell, escaped, xml_escape};
-use ooxml::remarks::{groups, is_done, MAX_SAID};
+use ooxml::remarks::{groups, is_done, mentioned, MAX_SAID};
 use ooxml::xml::Node;
 use ooxml::Package;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -39,6 +39,18 @@ struct Remark {
     date: String,
     person: String,
     text: String,
+    /// Who is named in it: from which letter, how many, and their identifier in the file.
+    mentions: Vec<(usize, usize, String)>,
+}
+/// Persons named in a remark that are read.
+const MAX_MENTIONS: usize = 1_000;
+/// `0 4 {…}; 9 4 {…}`: LibreOffice has nowhere to say it.
+fn mentions(t: Option<&str>) -> Vec<(usize, usize, String)> {
+    let one = |x: &str| {
+        let mut v = x.trim().splitn(3, ' ');
+        Some((v.next()?.parse().ok()?, v.next()?.parse().ok()?, v.next()?.to_string()))
+    };
+    t.unwrap_or_default().split(';').take(MAX_MENTIONS).filter_map(one).collect()
 }
 /// The comment of a cell of an ODS, with its answers.
 pub(super) struct Thread {
@@ -53,6 +65,7 @@ pub(super) fn of_odf(note: &Node) -> Option<Thread> {
         date: date(n.attr("date-time")).into(),
         person: cut(n.attr("person-id")),
         text: n.child("text").map(|t| t.text.clone()).unwrap_or_default(),
+        mentions: mentions(n.attr("mentions")),
     };
     Some(Thread { said: std::iter::once(t).chain(t.all_items("reply").take(MAX_SAID - 1)).map(one).collect(), done: t.attr("resolved") == Some("true") })
 }
@@ -126,7 +139,18 @@ impl People {
                     root = id;
                     o.push_str(if t.done { " done=\"1\"" } else { "" });
                 }
-                let _ = write!(o, "><text>{}</text></threadedComment>", escaped(&escape_x(&r.text)));
+                let _ = write!(o, "><text>{}</text>", escaped(&escape_x(&r.text)));
+                let long = r.text.encode_utf16().count();
+                let named: Vec<_> = r.mentions.iter().filter(|m| m.0.checked_add(m.1).is_some_and(|n| n <= long)).filter_map(|m| Some((m, *self.known.get(&m.2)?))).collect();
+                if !named.is_empty() {
+                    o.push_str("<mentions>");
+                    for (m, who) in named {
+                        let id = self.new_guid();
+                        let _ = write!(o, "<mention mentionpersonId=\"{}\" mentionId=\"{id}\" startIndex=\"{}\" length=\"{}\"/>", self.list[who][0], m.0, m.1);
+                    }
+                    o.push_str("</mentions>");
+                }
+                o.push_str("</threadedComment>");
             }
         }
         o.push_str("</ThreadedComments>");
@@ -160,6 +184,11 @@ pub(super) fn to_odf(n: &Node, place: impl Fn(&str) -> Option<(u32, u32)>, o: &m
                 if let Some(t) = t.filter(|t| !t.is_empty()) {
                     let _ = write!(x, " loext:{a}=\"{}\"", escaped(&cut(Some(t))));
                 }
+            }
+            // The identifiers of persons are of the file: one with the separator could not be read again.
+            let named: Vec<String> = mentioned(r).filter(|m| !m.2.contains(';') && m.2.chars().count() <= MAX_NAME).map(|(a, n, i)| format!("{a} {n} {i}")).collect();
+            if !named.is_empty() {
+                let _ = write!(x, " ro:mentions=\"{}\"", escaped(&named.join(";")));
             }
             x.push_str("><loext:text>");
             let mut t = r.child("text").map(|t| t.text.clone()).unwrap_or_default();

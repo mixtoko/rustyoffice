@@ -497,10 +497,16 @@ fn linked_control_is_unlinked() {
     let (a, b) = (e.start(), e.final_());
     e.write((b, b), "x", &[]).unwrap();
     assert_eq!(xml(&mut e).matches("dataBinding").count(), 2);
+    assert!(!e.unlinked);
     e.write((a, a), "x", &[]).unwrap();
     assert_eq!(xml(&mut e).matches("dataBinding").count(), 1);
+    assert!(std::mem::take(&mut e.unlinked));
+    // Once: it is no longer linked.
+    e.write((a, a), "y", &[]).unwrap();
+    assert!(!e.unlinked);
     let d = TextPos { p: b.p, i: 2 };
     e.write((d, d), "x", &[]).unwrap();
+    assert!(std::mem::take(&mut e.unlinked));
     let x = xml(&mut e);
     assert!(!x.contains("dataBinding") && !x.contains("showingPlcHdr") && x.contains("alias"));
     while e.can().0 {

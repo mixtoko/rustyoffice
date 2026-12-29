@@ -76,20 +76,58 @@ pub(super) fn joins_text(own: [u8; 2]) -> String {
 /// The guides in `presentation.xml`.
 fn guides_in(pres: &Elem) -> Vec<Guide> {
     let Some(l) = pres.child("extLst").and_then(|l| l.elems().find(|e| e.is("ext") && e.attr("uri").as_deref() == Some(GUIDES_URI))).and_then(|e| e.child("sldGuideLst")) else { return vec![] };
-    l.elems().filter(|g| g.is("guide")).take(MAX_GUIDES).filter_map(|g| Some(Guide { vertical: g.attr("orient").as_deref() != Some("horz"), at: g.attr("pos")?.parse::<f32>().ok().filter(|v| v.is_finite())? / GUIDE })).collect()
+    l.elems().filter(|g| g.is("guide")).take(MAX_GUIDES).filter_map(guide_of).collect()
 }
-/// Writes the guides in a copy of `presentation.xml`; those that were there keep their colour.
+fn guide_of(g: &Elem) -> Option<Guide> {
+    Some(Guide { vertical: g.attr("orient").as_deref() != Some("horz"), at: g.attr("pos")?.parse::<f32>().ok().filter(|v| v.is_finite())? / GUIDE })
+}
+/// Writes the guides in a copy of `presentation.xml`; those that were there keep their colour and
+/// their name, also when they are moved.
 pub(super) fn write_guides(pres: &mut Tree, v: &[Guide]) {
+    let v = &v[..v.len().min(MAX_GUIDES)];
+    let there = guides_in(&pres.root);
+    if there == v {
+        return;
+    }
     let pp = pres.root.prefix().to_string();
     let n = |l: &str| if pp.is_empty() { l.to_string() } else { format!("{pp}:{l}") };
     if pres.root.child("extLst").is_none() {
         let e = pres.new(&n("extLst"));
         pres.root.children.push(Child::E(e));
     }
-    let l: String = v.iter().take(MAX_GUIDES).enumerate().map(|(k, g)| format!("<p15:guide id=\"{}\"{} pos=\"{}\" userDrawn=\"1\"/>", k + 1, if g.vertical { "" } else { " orient=\"horz\"" }, (g.at * GUIDE).round() as i64)).collect();
-    let ext = pres.from_text(&format!("<{}><p15:sldGuideLst xmlns:p15=\"{P15}\">{l}</p15:sldGuideLst></{}>", n(&format!("ext uri=\"{GUIDES_URI}\"")), n("ext")));
+    let is_guides = |h: &Child| matches!(h, Child::E(e) if e.is("ext") && e.attr("uri").as_deref() == Some(GUIDES_URI));
+    let old = pres.root.child("extLst").and_then(|l| l.children.iter().find(|h| is_guides(h))).and_then(|h| match h { Child::E(e) => Some(e.clone()), _ => None });
+    let mut elems: Vec<Option<Elem>> = old.iter().filter_map(|e| e.child("sldGuideLst")).flat_map(|l| l.elems()).filter(|g| g.is("guide")).take(MAX_GUIDES).filter(|g| guide_of(g).is_some()).map(|g| Some(g.clone())).collect();
+    // First those that have not moved; when none came or went, the others by their place in the list.
+    let mut kept: Vec<Option<Elem>> = v.iter().map(|g| there.iter().zip(&mut elems).find(|(t, e)| e.is_some() && *t == g).and_then(|(_, e)| e.take())).collect();
+    if there.len() == v.len() {
+        for ((k, e), (g, t)) in kept.iter_mut().zip(&mut elems).zip(v.iter().zip(&there)) {
+            if k.is_none() && g.vertical == t.vertical {
+                *k = e.take();
+            }
+        }
+    }
+    let mut used: std::collections::HashSet<u32> = kept.iter().flatten().filter_map(|e| e.attr("id")?.parse().ok()).collect();
+    let list: Vec<Child> = v.iter().zip(kept).map(|(g, e)| {
+        let pos = ((g.at * GUIDE).round() as i64).to_string();
+        Child::E(match e {
+            Some(mut e) => {
+                e.set_attr("pos", &pos);
+                e
+            }
+            None => {
+                let id = (1..).find(|k| !used.contains(k)).unwrap_or(1);
+                used.insert(id);
+                pres.from_text(&format!("<p15:guide xmlns:p15=\"{P15}\" id=\"{id}\"{} pos=\"{pos}\" userDrawn=\"1\"/>", if g.vertical { "" } else { " orient=\"horz\"" }))
+            }
+        })
+    }).collect();
+    let mut ext = old.filter(|e| e.child("sldGuideLst").is_some()).unwrap_or_else(|| pres.from_text(&format!("<{}><p15:sldGuideLst xmlns:p15=\"{P15}\"/></{}>", n(&format!("ext uri=\"{GUIDES_URI}\"")), n("ext"))));
+    if let Some(l) = ext.child_mut("sldGuideLst") {
+        l.children = list;
+    }
     let Some(l) = pres.root.child_mut("extLst") else { return };
-    l.children.retain(|h| !matches!(h, Child::E(e) if e.is("ext") && e.attr("uri").as_deref() == Some(GUIDES_URI)));
+    l.children.retain(|h| !is_guides(h));
     if !v.is_empty() {
         l.children.push(Child::E(ext));
     }
@@ -197,6 +235,43 @@ mod tests {
         assert_eq!(e.joins(0, c)[0], Some(Union { shape: a, position: 3 }));
         assert!(!String::from_utf8(e.xml(0).unwrap().0.write()).unwrap().contains("joins="));
         assert!(e.add_glue_point(0, c, (0., 0.)).is_err());
+    }
+    #[test]
+    fn guides_keep_their_colour() {
+        let mut e = Editor::blank();
+        e.set_guides([100., 200., 300.].map(|at| Guide { vertical: true, at }).to_vec()).unwrap();
+        let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+        let p = e.pres_part.clone();
+        let mut x = String::from_utf8(q.part(&p).unwrap()).unwrap();
+        for (at, c) in [(800, "AA0000"), (1600, "00AA00"), (2400, "0000AA")] {
+            let a = format!("pos=\"{at}\" userDrawn=\"1\"");
+            assert!(x.contains(&a), "{x}");
+            x = x.replace(&format!("{a}/>"), &format!("{a}><p15:clr><a:srgbClr val=\"{c}\"/></p15:clr></p15:guide>"));
+        }
+        q.set(&p, x.into_bytes());
+        let b = q.write_linked().unwrap();
+        // One goes, one comes, one moves, and all of them with the size of the page.
+        type Change = fn(&mut Editor, Vec<Guide>);
+        let all: [(Change, &str); 4] = [
+            (|e, mut v| { v.remove(0); e.set_guides(v).unwrap() }, "1600 00AA00, 2400 0000AA"),
+            (|e, mut v| { v.insert(0, Guide { vertical: false, at: 50. }); e.set_guides(v).unwrap() }, "400 -, 800 AA0000, 1600 00AA00, 2400 0000AA"),
+            (|e, mut v| { v[1].at = 210.; e.set_guides(v).unwrap() }, "800 AA0000, 1680 00AA00, 2400 0000AA"),
+            (|e, _| e.set_slide_size(480., 540., false).unwrap(), "- AA0000, - 00AA00, - 0000AA"),
+        ];
+        for (k, (change, want)) in all.iter().enumerate() {
+            let mut e = Editor::new(b.clone()).unwrap();
+            let v = e.guides();
+            change(&mut e, v);
+            let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+            let x = String::from_utf8(q.part(&p).unwrap()).unwrap();
+            let l = &x[x.find("<p15:sldGuideLst").unwrap()..x.find("</p15:sldGuideLst>").unwrap()];
+            let value = |t: &str, a: &str| t.split_once(a).and_then(|(_, t)| t.split('"').next()).unwrap_or("-").to_string();
+            let guides: Vec<&str> = l.split("<p15:guide ").skip(1).collect();
+            let got = guides.iter().map(|g| format!("{} {}", if k == 3 { "-".into() } else { value(g, "pos=\"") }, value(g, "srgbClr val=\""))).collect::<Vec<_>>().join(", ");
+            assert_eq!(got, *want, "{k}");
+            let ids: std::collections::HashSet<String> = guides.iter().map(|g| value(g, "id=\"")).collect();
+            assert_eq!(ids.len(), guides.len(), "{l}");
+        }
     }
     #[test]
     fn guides_are_saved_and_undone() {

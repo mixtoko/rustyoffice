@@ -40,7 +40,7 @@ fn letters_and_paragraphs_keep_what_only_powerpoint_says() {
     let stops = "<a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"/></a:gs></a:gsLst>";
     let run = |a: &str, x: &str| format!("<a:r><a:rPr lang=\"es-ES\"{a}>{x}</a:rPr><a:t>uno</a:t></a:r>");
     let text = format!(
-        "<a:p><a:pPr algn=\"dist\" fontAlgn=\"ctr\" defTabSz=\"500000\"><a:buAutoNum type=\"hebrew2Minus\"/></a:pPr>{}{}{}<a:fld id=\"{{0C1E7B52-6D0A-4B7E-9C5B-3A0D6E2F9B14}}\" type=\"footer\"><a:rPr/><a:t>pie</a:t></a:fld></a:p>",
+        "<a:p><a:pPr algn=\"dist\" fontAlgn=\"ctr\" defTabSz=\"504000\"><a:buAutoNum type=\"hebrew2Minus\"/></a:pPr>{}{}{}<a:fld id=\"{{0C1E7B52-6D0A-4B7E-9C5B-3A0D6E2F9B14}}\" type=\"footer\"><a:rPr/><a:t>pie</a:t></a:fld></a:p>",
         run(" kern=\"1200\" u=\"sng\"", "<a:uLn w=\"9525\"><a:solidFill><a:srgbClr val=\"00FF00\"/></a:solidFill></a:uLn><a:sym typeface=\"Wingdings\"/>"),
         run(" altLang=\"en-US\"", &format!("<a:gradFill>{stops}<a:lin ang=\"0\" scaled=\"0\"/></a:gradFill><a:ea typeface=\"MS Gothic\"/>")),
         run("", "<a:hlinkMouseOver r:id=\"\" action=\"ppaction://hlinkshowjump?jump=nextslide\"/>"),
@@ -48,7 +48,7 @@ fn letters_and_paragraphs_keep_what_only_powerpoint_says() {
     let (_, p) = both(&deck(&shape("", "", " vertOverflow=\"clip\" spcFirstLastPara=\"1\"", &text), "", |_, x| x));
     let s = part(&p, SLIDE);
     for k in [
-        "algn=\"dist\"", "fontAlgn=\"ctr\"", "defTabSz=\"500000\"", "<a:buAutoNum type=\"hebrew2Minus\"/>", " kern=\"1200\"", "<a:uLn w=\"9525\">", "<a:sym typeface=\"Wingdings\"/>", " altLang=\"en-US\"", "<a:gradFill><a:gsLst>", "<a:ea typeface=\"MS Gothic\"/>",
+        "algn=\"dist\"", "fontAlgn=\"ctr\"", "defTabSz=\"504000\"", "<a:buAutoNum type=\"hebrew2Minus\"/>", " kern=\"1200\"", "<a:uLn w=\"9525\">", "<a:sym typeface=\"Wingdings\"/>", " altLang=\"en-US\"", "<a:gradFill><a:gsLst>", "<a:ea typeface=\"MS Gothic\"/>",
         "<a:hlinkMouseOver r:id=\"\" action=\"ppaction://hlinkshowjump?jump=nextslide\"/>", " type=\"footer\">", " vertOverflow=\"clip\"", " spcFirstLastPara=\"1\"",
     ] {
         assert!(s.contains(k), "{k}: {s}");
@@ -61,12 +61,17 @@ fn shapes_keep_what_only_powerpoint_says() {
     let ln = "<a:ln w=\"50000\" cmpd=\"tri\"><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill><a:headEnd type=\"triangle\" w=\"lg\" len=\"sm\"/></a:ln>";
     let fx = "<a:effectLst><a:innerShdw blurRad=\"63500\"><a:srgbClr val=\"000000\"/></a:innerShdw></a:effectLst><a:sp3d prstMaterial=\"metal\"><a:bevelT w=\"63500\"/></a:sp3d>";
     let theme = "<a:solidFill><a:schemeClr val=\"accent1\"><a:shade val=\"50000\"/></a:schemeClr></a:solidFill>";
-    let s = shape("<a:hlinkHover r:id=\"\" action=\"ppaction://hlinkshowjump?jump=lastslide\"/>", &format!("{theme}{ln}{fx}"), "", "<a:p/>").replace("<p:cNvSpPr/>", "<p:cNvSpPr><a:spLocks noTextEdit=\"1\"/></p:cNvSpPr>");
-    let (_, p) = both(&deck(&s, "", |_, x| x));
+    let first = shape("<a:hlinkHover r:id=\"\" action=\"ppaction://hlinkshowjump?jump=lastslide\"/>", &format!("{theme}{ln}{fx}"), "", "<a:p/>").replace("<p:cNvSpPr/>", "<p:cNvSpPr><a:spLocks noTextEdit=\"1\"/></p:cNvSpPr>");
+    let (_, p) = both(&deck(&first, "", |_, x| x));
     let s = part(&p, SLIDE);
     for k in ["cmpd=\"tri\"", "w=\"lg\"", "len=\"sm\"", "<a:innerShdw blurRad=\"63500\">", "<a:bevelT w=\"63500\"/>", theme, "noTextEdit=\"1\"", "<a:hlinkHover r:id=\"\" action=\"ppaction://hlinkshowjump?jump=lastslide\"/>"] {
         assert!(s.contains(k), "{k}: {s}");
     }
+    // Neither the text that it shows nor how it does it take it away.
+    let s = shape("<a:hlinkHover r:id=\"\" action=\"ppaction://hlinkshowjump?jump=lastslide\" tooltip=\"Go\" highlightClick=\"1\"/>", "", "", "<a:p/>");
+    let (_, p) = both(&deck(&s, "", |_, x| x));
+    assert!(part(&p, SLIDE).contains("<a:hlinkHover r:id=\"\" action=\"ppaction://hlinkshowjump?jump=lastslide\" tooltip=\"Go\"/>"), "{}", part(&p, SLIDE));
+    let s = part(&both(&deck(&first, "", |_, x| x)).1, SLIDE);
     // In the order they have in the file.
     let at = |k: &str| s.rfind(k).unwrap();
     assert!(at("<a:prstGeom") < at(theme) && at(theme) < at("<a:ln w=\"") && at("<a:ln w=\"") < at("<a:innerShdw") && at("<a:innerShdw") < at("<a:sp3d"), "{s}");

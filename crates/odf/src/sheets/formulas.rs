@@ -44,6 +44,8 @@ const RENAMED: &[(&str, &str)] = &[
 /// Other names for the same: only to read.
 const ALSO: &[(&str, &str)] = &[
     ("B", "_xlfn.BINOM.DIST.RANGE"),
+    ("CHISQDIST", "_xlfn.CHISQ.DIST"),
+    ("CHISQINV", "_xlfn.CHISQ.INV"),
     ("ORG.OPENOFFICE.CONVERT", "CONVERT"),
     ("COM.SUN.STAR.SHEET.ADDIN.DATEFUNCTIONS.GETROT13", "ROT13"),
 ];
@@ -64,6 +66,46 @@ const NEW_FUNCS: &[&str] = &[
     "IMSINH", "IMTAN", "ISFORMULA", "ISOWEEKNUM", "MUNIT", "NUMBERVALUE", "PDURATION", "PERMUTATIONA", "PHI", "RRI",
     "SEC", "SECH", "SHEET", "SHEETS", "UNICHAR", "UNICODE", "XOR", "BINOM.DIST.RANGE",
 ];
+
+/// Arguments OpenFormula lets one leave out and Excel does not: with how many there are, how many
+/// more LibreOffice writes for it. Those of a longer call come with the function that takes them.
+const LEFT_OUT: &[(&str, usize, &str)] = &[
+    ("ACCRINTM", 3, ",1000"),
+    ("CHISQ.DIST", 2, ",1"),
+    ("EUROCONVERT", 3, ",0"),
+    ("F.DIST", 3, ",1"),
+    ("GAMMADIST", 3, ",1"),
+    ("IF", 1, ",TRUE()"),
+    ("LOGINV", 1, ",0,1"),
+    ("LOGINV", 2, ",1"),
+    ("LOGNORMDIST", 1, ",0,1"),
+    ("LOGNORMDIST", 2, ",1"),
+    ("NORMDIST", 3, ",1"),
+    ("POISSON", 2, ",1"),
+    ("ROUND", 1, ",0"),
+    ("ROUNDDOWN", 1, ",0"),
+    ("ROUNDUP", 1, ",0"),
+];
+const LONGER: &[(&str, usize, &str)] = &[("HYPGEOMDIST", 5, "_xlfn.HYPGEOM.DIST"), ("LOGNORMDIST", 4, "_xlfn.LOGNORM.DIST")];
+/// A call of [`LEFT_OUT`] or [`LONGER`] being read: where its name is, how deep and with how many arguments.
+struct Call {
+    name: std::ops::Range<usize>,
+    depth: usize,
+    args: usize,
+}
+impl Call {
+    fn end(self, o: &mut String) {
+        if o[self.name.end..].trim_start().trim_start_matches('(').trim().is_empty() {
+            return;
+        }
+        let n = o[self.name.clone()].trim_start_matches("_xlfn.");
+        if let Some(r) = LEFT_OUT.iter().find(|r| r.0 == n && r.1 == self.args) {
+            o.push_str(r.2);
+        } else if let Some(r) = LONGER.iter().find(|r| r.0 == n && r.1 == self.args) {
+            o.replace_range(self.name, r.2);
+        }
+    }
+}
 
 /// It has no counterpart in Excel's syntax.
 fn only_libreoffice(n: &str) -> bool {
@@ -418,6 +460,7 @@ pub fn to_excel_with(f: &str, far: &mut dyn FnMut(&str) -> Option<Result<Ref, St
     let b = s.as_bytes();
     let mut o = String::with_capacity(s.len());
     let mut i = 0;
+    let (mut depth, mut calls) = (0usize, Vec::<Call>::new());
     while i < b.len() {
         let c = b[i];
         match c {
@@ -447,7 +490,24 @@ pub fn to_excel_with(f: &str, far: &mut dyn FnMut(&str) -> Option<Result<Ref, St
                 }
                 i = j + 1;
             }
+            // An array counts as deeper: its semicolons are not between arguments.
+            b'(' | b'{' => {
+                depth += 1;
+                o.push(c as char);
+                i += 1;
+            }
+            b')' | b'}' => {
+                if calls.last().is_some_and(|x| x.depth == depth) {
+                    calls.pop().unwrap().end(&mut o);
+                }
+                depth = depth.saturating_sub(1);
+                o.push(c as char);
+                i += 1;
+            }
             b';' => {
+                if let Some(x) = calls.last_mut().filter(|x| x.depth == depth) {
+                    x.args += 1;
+                }
                 o.push(',');
                 i += 1;
             }
@@ -483,7 +543,12 @@ pub fn to_excel_with(f: &str, far: &mut dyn FnMut(&str) -> Option<Result<Ref, St
                     if n.eq_ignore_ascii_case("MULTIPLE.OPERATIONS") {
                         return Err("operaciones múltiples de LibreOffice".into());
                     }
-                    o.push_str(&to_excel_name(n));
+                    let name = to_excel_name(n);
+                    let bare = name.trim_start_matches("_xlfn.");
+                    if LEFT_OUT.iter().chain(LONGER).any(|r| r.0 == bare) {
+                        calls.push(Call { name: o.len()..o.len() + name.len(), depth: depth + 1, args: 1 });
+                    }
+                    o.push_str(&name);
                 } else {
                     o.push_str(n);
                 }
@@ -859,6 +924,20 @@ mod tests {
         assert_eq!(to_odf("_xlfn._xlws.SORT(A1:A2)", 0, 0).unwrap(), "of:=COM.MICROSOFT.SORT([.A1:.A2])");
     }
     #[test]
+    fn arguments_that_excel_wants() {
+        let t = |f: &str| to_excel(f).unwrap();
+        assert_eq!(t("of:=ROUND([.A1])+ROUND ( [.A1] ;2)"), "ROUND(A1,0)+ROUND ( A1 ,2)");
+        assert_eq!(t("of:=ROUNDUP(SUM({1;2;3};4))*ROUNDDOWN(ROUND(MAX(1;2)))"), "ROUNDUP(SUM({1,2,3},4),0)*ROUNDDOWN(ROUND(MAX(1,2),0),0)");
+        assert_eq!(t("of:=IF([.A1]>0)&IF(1;2)&\"IF(1)\""), "IF(A1>0,TRUE())&IF(1,2)&\"IF(1)\"");
+        assert_eq!(t("of:=NORMDIST(1;0;1)+NORMDIST(1;0;1;0)+POISSON(1;2)+GAMMADIST(1;2;3)"), "NORMDIST(1,0,1,1)+NORMDIST(1,0,1,0)+POISSON(1,2,1)+GAMMADIST(1,2,3,1)");
+        assert_eq!(t("of:=FDIST(1;2;3)+CHISQDIST(1;2)"), "_xlfn.F.DIST(1,2,3,1)+_xlfn.CHISQ.DIST(1,2,1)");
+        assert_eq!(t("of:=LOGNORMDIST(2)+LOGNORMDIST(2;1)+LOGNORMDIST(2;1;2)+LOGNORMDIST(2;1;2;0)"), "LOGNORMDIST(2,0,1)+LOGNORMDIST(2,1,1)+LOGNORMDIST(2,1,2)+_xlfn.LOGNORM.DIST(2,1,2,0)");
+        assert_eq!(t("of:=HYPGEOMDIST(1;2;3;6)+HYPGEOMDIST(1;2;3;6;1)"), "HYPGEOMDIST(1,2,3,6)+_xlfn.HYPGEOM.DIST(1,2,3,6,1)");
+        // Half written: as it is.
+        assert_eq!(t("of:=ROUND()"), "ROUND()");
+        assert_eq!(t("of:=)ROUND(1"), ")ROUND(1");
+    }
+    #[test]
     fn odf_to_excel() {
         let t = |f: &str| to_excel(f).unwrap();
         assert_eq!(t("of:=SUM([.A1:.B2])"), "SUM(A1:B2)");
@@ -928,7 +1007,12 @@ mod tests {
     #[test]
     fn round_trip_of_every_function() {
         for f in spreadsheet::catalog::every() {
-            let x = format!("{}{}(1)", f.prefix, f.english);
+            // OpenFormula's, that Excel has under another name.
+            if ["CHISQDIST", "CHISQINV"].contains(&&*f.english) {
+                continue;
+            }
+            // As many arguments that none is missing.
+            let x = format!("{}{}(1,2,3,4,5,6)", f.prefix, f.english);
             let odf = to_odf(&x, 0, 0).unwrap();
             // Three have two names in Excel and one in LibreOffice, or the other way round.
             assert_eq!(to_excel(&odf).unwrap(), x, "{odf}");

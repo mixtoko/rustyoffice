@@ -4,6 +4,95 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+## [0.14.3-beta] - 2026-12-30
+
+### Fixed
+- RustyWriter: a drawing canvas of Word is saved in an ODT with all its shapes, texts and pictures. It was left empty without a word.
+- RustyWriter: a freeform shape made in Word keeps its line when it is cut and pasted, or when the changes beside it are accepted or rejected. Its first point was deleted, and the shape could not be drawn any more.
+- RustyCalc: opening a CSV reads as numbers those with many decimals, as `0.3333333333333333`, and those in powers of ten, as `1.5E+10` or `2e-07`, that other programs and RustyCalc itself write. They were left as text, and a sum passed over them. `12E4`, with neither a decimal mark nor a sign, is still a text.
+- RustyCalc: the validations that Excel keeps apart, as those with a list in another sheet, are there: their list is shown and what is typed is checked. They were not read, so another one could be set over them, and they stayed behind when their cells were cut or copied.
+- RustyCalc: opening an XLS or XLSB keeps what its automatic filters let through; before, the rows stayed hidden by a filter with no criteria. Criteria that have no translation are told. From an XLS also come the colour of the tab, the number of the first page and the order of the pages.
+- RustyCalc: opening an ODS completes the functions that OpenDocument lets one write with fewer arguments than Excel takes, such as `ROUND(2.5)`, `IF(A1>0)`, `NORMDIST(1;0;1)` or `POISSON(1;2)`. The cell showed its formula instead of a number, and it went incomplete to an XLSX. `CHISQDIST` and `CHISQINV` get the names they have in Excel.
+- RustyCalc: `CRITBINOM` and `BINOM.INV` gave one success too many when the probability was reached exactly.
+- RustyCalc: a formula that reads the cells of an array that is not calculated here, as that of `GROUPBY`, has no value either when its data change. It took them as empty, and a sum gave 0.
+- RustyCalc: a shape linked to a cell shows what the cell says now, on the screen, on paper and in the file. It went on showing what it said when Excel saved the workbook. What is typed in one of them stays: Excel put the text of the cell back.
+- RustyCalc: deleting rows with sparklines or notes leaves nothing of them in the XLSX. What was left could not be read by Excel.
+- RustyCalc: changing a cell that gives its label to a point of a chart saves an XLSX that Excel can read.
+- RustyWriter: the signs that Word inserts from the Symbol and Wingdings fonts are the ones that they are: the micro of 10 μm was read as an m, and replacing the m took it away. LibreOffice shows those of Wingdings in an ODT too.
+- All the colours that DrawingML calls by their name are read: more than half of them were black. Also the complementary one, and grey as bright as the colour that it comes from.
+- RustyImpress: a slide that is duplicated, pasted or brought from another presentation keeps what is drawn in its notes: pictures, shapes and links. Only the text came.
+- RustyImpress: the sections of a PowerPoint presentation that have no slides stay when it is saved. Adding, moving or deleting any slide deleted them.
+- RustyImpress: a button that starts a custom show of a PowerPoint presentation still starts the same one after any change in the settings of the slide show. They were numbered again, and it could start another one or none.
+- RustyWriter: a paragraph with a border in an ODT stays where it is each time that the document is saved. What the border and its padding take was added to its margins again and again.
+- RustyWriter: colours, highlighting, borders and heights that a paragraph or some words take away from their style (`transparent`, "none", position 0) are gone in ODT, RTF and DOCX, on the screen and in the file. Those of the style came back.
+- RustyWriter: the margins of an ODT given all at once (`fo:margin`) or as a part of those of the parent style are read. They were taken as none.
+- RustyWriter: the lengths of a DOCX that say their unit, as those of the strict format do, are read: `18pt` or `2.5cm`. They were ignored.
+- RustyWriter: highlighting is seen over shading, and taking it away shows the shading below.
+- RustyWriter: a paragraph of an ODT with the style of a heading that is not a heading is not one in the outline either.
+- RustyWriter: in an ODT, a list level without text has no number, one whose first line goes forward does not become a hanging one, and the bullets of Wingdings are their drawing and not a dot. The mark of a level keeps all its look in RTF.
+- RustyWriter: in RTF, a line height of exactly 50 points, the borders of the page measured from the edge of the paper, the line between paragraphs, the shadow of a border, how letters of several sizes are aligned, and the list levels that do not start again or only use figures are kept.
+- RustyWriter and RustyImpress: languages with a script or a variant, such as `sr-Latn-RS` or `ca-ES-valencia`, are whole in ODT, ODP and RTF.
+- RustyWriter: an ODT keeps the paragraphs that do not join their border with the next one.
+- RustyWriter: paragraphs, cells and tables that go from right to left say so in HTML and EPUB, with their text on its own side, and are read from a web page. They went from left to right, and those aligned to the left went to the right.
+- RustyWriter: a text box of a DOCX that reads upwards is in its place when LibreOffice opens the ODT.
+- RustyWriter: the separators of the notes of a DOCX that are texts or lines of its own are kept in an ODT and come back. They became the usual line without a word.
+- RustyWriter: an index entry in bold or italics, with a range or a text instead of the page, keeps it in an ODT.
+- RustyWriter: saving a DOCX as ODT says when building blocks (AutoText), reactions to comments, moved text, XML and smart tags, ink, the macros and status texts of old form fields, or the frames and strikes of equations are not kept or are only seen here.
+- RustyWriter: saving as RTF says what stays behind in an RTF, and not what an ODT would keep: letter effects, cell diagonals, hidden rows, the paper tray, picture bullets, replies to comments and others.
+- RustyWriter: typing in a field that takes its value from the data of the document says that it no longer does.
+- RustyWriter: saving as EPUB says that headers, footers, comments and hidden sections do not go.
+- RustyWriter: opening an ODT says that fields that run a macro, DDE fields, frames with a web page, and videos are not kept.
+- RustyWriter: the white letters that the shapes of Word have by their style go on being white in an ODT. They became black.
+- RustyWriter: a DOCX with a content control at the beginning of a paragraph, before a space, can be saved as ODT. It was refused.
+- RustyWriter: a horizontal line of Word has its width in an ODT. It was so narrow that it was not seen.
+- RustyWriter: a check box of Word with signs of its own keeps them in an ODT and back.
+- RustyWriter: saving a DOCX as ODT says when ActiveX controls, online videos, the parts of a master document, or the content controls around pictures, rows and cells do not get there. It was not said.
+- RustyCalc: the long date of the system is written as in the language of the program: `Friday, March 15, 2024` in English, and not `Friday, 15 de March de 2024`.
+- RustyCalc: the widths of the columns are those of the letter of the workbook: Times New Roman 12, Arial 12 or Verdana 10 have wider digits than Calibri 11, and with them the columns came out narrower on screen, on paper, and between XLSX, XLS and ODS.
+- RustyCalc: charts keep in an ODS the base of a logarithmic scale, which texts of the categories are seen and how they are placed, the times of the standard deviation and the ends of the error bars, and how bubbles are measured.
+- RustyCalc: in an ODS, the cells that a conditional format highlights keep their letter, size and bold in LibreOffice. They took those of the default style.
+- RustyCalc: a chart made by a program that does not write its values in it keeps in an ODS the slices set apart, and the colours and labels of single points.
+- RustyCalc: a text such as `_x0041_` in an XLS or XLSB is no longer read as the letter it would stand for.
+- RustyCalc: opening an ODS keeps `0.##` in the number formats of older files, which got the decimals that are zeros, a page margin given for the four sides at once, and a letter size given as a percentage of that of the parent style.
+- RustyCalc: a conditional format that takes away the bold, italics, underline or strikethrough of a cell does so on screen, and keeps it in an ODS. The rules of dates have in an XLSX saved from an ODS the formula that other programs read.
+- RustyCalc: validation lists whose values have commas or quotation marks go from an ODS to an XLSX and back whole. Saving as XLSX cuts the messages of validations at the length Excel takes, and says it.
+- RustyCalc: threaded comments that are copied or cut to another sheet keep their mentions and the accounts of who wrote them, and an ODS keeps the mentions.
+- RustyCalc: a link that is cut to another place keeps the text it shows.
+- RustyCalc: saving an XLSX as ODS says that its custom XML data do not go; opening an ODS, that dimension lines have no measurement and that ranges with filter buttons lose the database or the criteria they came from.
+- RustyCalc: the copy of a sheet called as a column could be, such as `Jan`, has its own print area and titles. In a workbook of Excel they were of the other sheet, so the copy printed all of it.
+- RustyCalc: the filters that each person has in a shared workbook, and the cells of an XML map, follow their rows and columns.
+- RustyCalc: saving as ODS says that the queries and connections, what is drawn on a chart, the background picture of a sheet, the sheet views of each person and the XML maps do not go.
+- RustyCalc: a table that is changed, as when a header is renamed, keeps how it was sorted; and filtering a list or a table leaves without a button the columns that did not show it.
+- RustyCalc: the text of a shape linked to a cell, the ranges to consolidate, the parameters of a query and the sparklines follow the cells that they name when rows, columns or cells are moved, or a sheet gets another name. They went on naming the old place. The sparklines and the linked shapes of a copied sheet show the cells of the copy.
+- RustyCalc: cutting the source of a pivot table, or cells named in a calculated column of a table, is followed by them also when no formula uses those cells.
+- RustyCalc: a conditional format or a validation that is cut to another sheet goes on looking at the cells that were not cut. It looked at those of the new sheet.
+- RustyCalc: opening a flat ODS (`.fods`), or one that has lost its pictures, says when the one that fills a shape is not kept. It became a colour without a word.
+- Charts: the number format of the percentages in the labels, as `0.0%`, goes to LibreOffice in an ODF file and comes from it.
+- RustyImpress and RustyDraw: the thinnest line of an ODP or ODG (a width of 0) is the thinnest one. It was drawn, and saved, as one of 0.75 points.
+- RustyImpress and RustyDraw: in an ODP or ODG, letters measured in centimetres, inches or as a part of those of their style have their size, and paragraphs their margins when they are given all at once or as a part.
+- RustyImpress and RustyDraw: the dashes of a line, what fills a tab and what its decimals are aligned at are kept in an ODP or ODG as they were.
+- RustyImpress and RustyDraw: letters without a shadow, not raised, struck through once, or with the usual line height, over a style that says the opposite, stay so in ODP and ODG.
+- RustyImpress: the text of a shape that is upside down is turned over, as in LibreOffice and in RustyWriter.
+- RustyImpress and RustyDraw: a tab without a stop of its own goes as far as in LibreOffice in an ODP or ODG (1.25 cm, or what the file says), and a PPTX saved as ODP keeps the distance that it had. It always went one inch.
+- RustyImpress and RustyDraw: vertical text in columns from right to left (`eaVert`, `tb-rl`) stays on its side of the shape in ODP and ODG. What was on the right went to the left, and the other way round.
+- RustyImpress and RustyDraw: what some letters of an ODP or ODG say of their underline or strike, as only its colour, leaves the rest as in their style.
+- RustyImpress: saving a PPTX as ODP keeps its empty sections, the colours of its guides and of the pointer, whether the controls of the media are shown, and the links that act when the pointer goes over, with their tooltip.
+- RustyImpress: saving a PPTX as ODP says that the tags and data of add-ins, the custom XML data, the sounds of links that act when the pointer goes over, and the guides of a single slide, master or layout are lost.
+- RustyImpress: opening an ODP says that frames with a web page, extruded shapes, and what runs a macro, hides or moves when it is clicked are not kept.
+- RustyImpress: a button of a slide master that leads to a slide keeps its link when both come from another presentation.
+- RustyImpress: it says when a link of the slides or shapes that are pasted or brought led to a slide that did not come. The link disappeared without a word.
+- RustyImpress and RustyDraw: shapes pasted in another window come also when an add-in had put its labels on them, and so do a zoom, ink, a 3D model or a picture with an artistic effect, as pictures. They were left out without a word. Of those that cannot come, such as SmartArt, it is said.
+- RustyImpress: it says when a new design takes away the pictures, texts or drawings of the slide master there was.
+- RustyImpress and RustyDraw: saving as PPTX says that other programs see dimension lines as arrows without a figure.
+- RustyImpress: a link to a custom show does not start another one with the same number when its slide or its shape is pasted or brought in another presentation: it is taken away, and it says so.
+- RustyImpress: the guides of a PowerPoint presentation keep their colour when one is moved, added or deleted, and when the size of the slides changes.
+- RustyImpress: saving a PPTX as ODP says that the ActiveX controls of the slides are lost.
+- RustyImpress: saving a PPTX as ODP says that ink and 3D models become pictures, and that what is drawn on the notes and handout masters is lost.
+- Converting a workbook to CSV from the command line says what a CSV does not keep, as saving it does.
+- Windows: the first document after installing opens without waiting for all the fonts of the system to be read, which took seconds. It waits only for those it uses, and the rest are read meanwhile.
+- AI agents can add text, tables, pictures and charts at the end of a document that has notes, a header or a footer without saying after which paragraph. It was refused.
+- Equations: in an ODT, the lines of Word aligned at a sign no longer have an ∧ and a question mark in LibreOffice, and what goes between the parts of a parenthesis is kept. It became a vertical line. An & of LibreOffice is its ∧.
+
 ## [0.14.2-beta] - 2026-12-29
 
 ### Added
@@ -3234,6 +3323,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.14.3-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.3-beta
 [0.14.2-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.2-beta
 [0.14.1-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.1-beta
 [0.14.0-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.0-beta

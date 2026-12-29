@@ -15,7 +15,11 @@ mod vml;
 mod table_styles;
 
 fn tw(s: &str) -> Option<f32> {
-    s.trim().parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| (v / 20.).clamp(-1e5, 1e5))
+    ooxml::lengths::points(s, 20.).map(|v| v.clamp(-1e5, 1e5))
+}
+/// Of the size of letters, in half points.
+fn half(s: &str) -> Option<f32> {
+    ooxml::lengths::points(s, 2.)
 }
 fn emu(s: &str) -> Option<f32> {
     s.trim().parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| (v / 12700.).clamp(-1e5, 1e5) as f32)
@@ -261,13 +265,6 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     Ok(l.doc)
 }
 
-/// Whether a data part says something: Word saves many with all their fields empty.
-fn has_data(x: &ooxml::xml::Node) -> bool {
-    let mut some = false;
-    x.walk(&mut |x| some |= !x.text.trim().is_empty() || x.has_attributes());
-    some
-}
-
 /// The end of a link, which is not there if it has nothing inside.
 fn end_link(o: &mut Vec<Ins>) {
     if matches!(o.last(), Some(Ins::LinkStart(_))) {
@@ -360,7 +357,7 @@ impl L<'_, '_> {
         let mut found = false;
         for p in custom.iter().take(200) {
             let x = self.q.xml(p).ok();
-            if x.as_ref().is_none_or(|x| !x.is("Sources") && has_data(x)) {
+            if x.as_ref().is_none_or(|x| !x.is("Sources") && ooxml::custom::has_data(x)) {
                 self.doc.warn("Los datos XML propios del documento (customXml) no se guardan en ODT.");
             }
             if let Some(x) = x.filter(|x| x.is("Sources") && !found) {
@@ -393,6 +390,7 @@ impl L<'_, '_> {
             let Some(p) = self.of_kind(t) else { continue };
             let r = self.q.relationships(&p);
             let Some(x) = self.xml(&p) else { continue };
+            super::separators::from_docx(&x, endnotes, &mut self.doc);
             let mut m = HashMap::new();
             for n in x.h.into_iter().filter_map(|h| if let H::E(e) = h { Some(e) } else { None }) {
                 if n.attr("w:type").is_some_and(|t| t != "normal") {
@@ -428,7 +426,13 @@ impl L<'_, '_> {
                 }
                 self.rels = saved_ones;
                 self.threads(&x);
+                if let Some(x) = self.of_kind("commentsExtensible").and_then(|p| self.xml(&p)) {
+                    self.unsaid.reactions(&x);
+                }
             }
+        }
+        if self.of_kind("glossaryDocument").and_then(|p| self.xml(&p)).is_some_and(|g| super::unsaid::building_blocks(&g)) {
+            self.doc.warn("Los bloques de texto guardados con el documento (Autotexto y elementos rápidos) no se guardan en ODT.");
         }
         self.doc.properties = ooxml::custom::read(&mut self.q);
         let core = self.q.relationships("").values().find(|r| r.kind == "core-properties").map(|r| r.target.clone());
@@ -580,7 +584,7 @@ impl L<'_, '_> {
                 "w:i" => c.italic = Some(active(x)),
                 "w:bCs" => c.bold_complex = Some(active(x)),
                 "w:iCs" => c.italic_complex = Some(active(x)),
-                "w:szCs" => c.size_complex = x.attr("w:val").and_then(|v| v.parse::<f32>().ok()).map(|v| (v / 2.).clamp(1., 1638.)),
+                "w:szCs" => c.size_complex = x.attr("w:val").and_then(half).map(|v| v.clamp(1., 1638.)),
                 "w:caps" => c.caps = Some(active(x)),
                 "w:smallCaps" => c.small_caps = Some(active(x)),
                 "w:strike" => c.strike = Some(active(x) as u8),
@@ -602,7 +606,7 @@ impl L<'_, '_> {
                     c.color = x.attr("w:val").map(|v| if v == "auto" { "auto".into() } else { v.to_ascii_uppercase() }).filter(|v| v == "auto" || v.len() == 6);
                     c.color_theme = c.color.as_ref().filter(|v| *v != "auto").and_then(|_| ooxml::theme::picked::from_wml(x.attr("w:themeColor")?, x.attr("w:themeTint"), x.attr("w:themeShade"))).map(|m| (m >> 24) as u8);
                 }
-                "w:sz" => c.size = x.attr("w:val").and_then(|v| v.parse::<f32>().ok()).map(|v| (v / 2.).clamp(1., 1638.)),
+                "w:sz" => c.size = x.attr("w:val").and_then(half).map(|v| v.clamp(1., 1638.)),
                 "w:highlight" => {
                     c.highlight = match x.attr("w:val") {
                         Some("none") => Some("transparent".into()),
@@ -610,8 +614,9 @@ impl L<'_, '_> {
                         None => None,
                     }
                 }
-                "w:shd" if c.highlight.is_none() => c.highlight = table_styles::shade(x),
-                "w:position" => c.raise = x.attr("w:val").and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).map(|v| v / 2.),
+                // Without colour, that of its style is not seen either.
+                "w:shd" if c.highlight.as_deref().is_none_or(|h| h == "transparent") => c.highlight = Some(table_styles::shade(x).unwrap_or_else(|| "transparent".into())),
+                "w:position" => c.raise = x.attr("w:val").and_then(half),
                 "w:u" => {
                     c.underline_color = x.attr("w:color").filter(|f| f.len() == 6 || *f == "auto").map(|f| if f == "auto" { f.to_string() } else { f.to_ascii_uppercase() });
                     c.underline = Some(super::looks::word_underline(x.attr("w:val").unwrap_or("single")))
@@ -628,7 +633,7 @@ impl L<'_, '_> {
                     })
                 }
                 "w:spacing" => c.char_spacing = x.attr("w:val").and_then(tw),
-                "w:kern" => c.kern = x.attr("w:val").and_then(|v| v.parse::<u32>().ok()).map(|v| v > 0),
+                "w:kern" => c.kern = x.attr("w:val").and_then(half).map(|v| v > 0.),
                 "w:w" => c.scale = x.attr("w:val").and_then(|v| v.trim_end_matches('%').parse::<f32>().ok()).filter(|v| *v > 0.).map(|v| (v.round() as u16).clamp(1, 600)),
                 "w:noProof" if !matches!(x.attr("w:val"), Some("0" | "false" | "off")) => c.lang = Some(NOT_CHECKED.into()),
                 "w:lang" => {
@@ -665,7 +670,8 @@ impl L<'_, '_> {
             if v.format == NumFormat::Bullet {
                 // The circle of Word is an o of Courier New: RTF keeps it as it is.
                 if self.paint.is_none() || v.text != "o" {
-                    v.text = bullet(&v.text);
+                    let font = lv.path(&["w:rPr", "w:rFonts"]).and_then(|f| f.attr("w:ascii").or(f.attr("w:hAnsi")));
+                    v.text = bullet(&v.text, font.unwrap_or(""));
                 }
             }
             v.continues = match val(lv, "w:suff") {
@@ -1477,7 +1483,7 @@ impl L<'_, '_> {
                                 let c = if (0x20..0x100).contains(&(c as u32)) { char::from_u32(0xF000 + c as u32).unwrap_or(c) } else { c };
                                 set_text(o, c.to_string(), style.clone(), PropC { font: Some(f.into()), ..pc.clone() });
                             }
-                            None => set_text(o, bullet(&c.to_string()), style.clone(), pc.clone()),
+                            None => set_text(o, bullet(&c.to_string(), ""), style.clone(), pc.clone()),
                         }
                     }
                 }
@@ -1891,7 +1897,8 @@ impl L<'_, '_> {
             let link = super::linked::of_word(w);
             if (text.is_some() || link.is_some_and(|l| l.seq > 0)) && shapes::is_text_box(w) {
                 let fields = std::mem::take(&mut self.fields);
-                let blocks = text.map(|t| self.blocks(t)).unwrap_or_default();
+                let mut blocks = text.map(|t| self.blocks(t)).unwrap_or_default();
+                self.letters_of(w, &mut blocks);
                 self.fields = fields;
                 let sp = w.child("wps:spPr");
                 let fill = sp.and_then(|s| s.child("a:solidFill"));
@@ -1916,6 +1923,10 @@ impl L<'_, '_> {
         if let Some(g) = gd.child("wpg:wgp") {
             self.number = frame.child("wp:docPr").and_then(|d| d.attr("id")?.parse().ok());
             return framed(self.figure(g, (width, height), anchor, name, description), kept);
+        }
+        if let Some(c) = gd.child("wpc:wpc") {
+            self.number = frame.child("wp:docPr").and_then(|d| d.attr("id")?.parse().ok());
+            return framed(self.figure(&shapes::canvas(c, (width, height)), (width, height), anchor, name, description), kept);
         }
         if gd.find("c:chart").is_some() || gd.attr("uri").is_some_and(|u| u.contains("chart")) {
             if self.paint.is_some() {
@@ -2004,6 +2015,8 @@ impl L<'_, '_> {
     fn vml(&mut self, p: &E) -> Option<Ins> {
         // The shape, not the type it is made from (`v:shapetype` goes before it).
         let shape = p.elems().find(|x| x.n.starts_with("v:") && x.n != "v:shapetype")?;
+        let rule = shape.attr("o:hr").is_some_and(|v| matches!(v, "t" | "true")).then(|| vml::rule(shape, self.text_width));
+        let shape = rule.as_ref().unwrap_or(shape);
         let style = shape.attr("style").unwrap_or("");
         let datum = |k: &str| style.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k)).and_then(|x| length(x.1.trim()));
         self.learn_vml(p);
@@ -2357,7 +2370,7 @@ fn after_mark(body: &mut [Block]) {
 }
 /// The branch of `mc:AlternateContent` that we understand; `chart` says if a chart of Office 2016 can be drawn.
 fn choose(x: &E, chart: impl FnOnce(&E) -> bool) -> Option<&E> {
-    let choice = x.children("mc:Choice").find(|c| c.attr("Requires").is_some_and(|r| r.split_whitespace().all(|p| matches!(p, "wps" | "wpg" | "w14" | "w15" | "wp14" | "a14" | "cx1" | "cx2" | "cx3" | "cx4" | "cx5" | "cx6" | "cx7" | "cx8"))));
+    let choice = x.children("mc:Choice").find(|c| c.attr("Requires").is_some_and(|r| r.split_whitespace().all(|p| matches!(p, "wps" | "wpg" | "wpc" | "w14" | "w15" | "wp14" | "a14" | "cx1" | "cx2" | "cx3" | "cx4" | "cx5" | "cx6" | "cx7" | "cx8"))));
     let choice = choice.filter(|c| c.find("cx:chart").is_none_or(chart) || x.child("mc:Fallback").is_none());
     choice.or(x.child("mc:Fallback"))
 }
@@ -2491,7 +2504,7 @@ fn field_kind(instr: &str) -> Option<Field> {
         "SEQ" => Field::Sequence(Sequence::from_word(instr)?),
         "REF" | "PAGEREF" | "NOTEREF" | "CITATION" => super::references::word_field(instr)?,
         "XE" => {
-            Field::IndexEntry { levels: ooxml::word_fields::xe_levels(instr)?, strong: ooxml::word_fields::xe_is_main(instr) }
+            Field::IndexEntry { levels: ooxml::word_fields::xe_levels(instr)?, strong: ooxml::word_fields::xe_is_main(instr), more: ooxml::word_fields::xe_more(instr) }
         }
         "TC" => {
             let (text, level, index) = ooxml::word_fields::parse_tc(instr)?;
@@ -2543,8 +2556,11 @@ fn framed(i: Option<Ins>, kept: super::kept::FrameKept) -> Option<Ins> {
 }
 
 /// Bullets from symbol fonts (Unicode private use area) to normal characters.
-fn bullet(s: &str) -> String {
+fn bullet(s: &str, font: &str) -> String {
     let c = s.chars().next().unwrap_or('•');
+    if let Some(c) = ooxml::symbol_fonts::known(font, c) {
+        return c.to_string();
+    }
     let r = match c as u32 {
         0xF0B7 | 0xF0A8 | 0xF09F => '•',
         0xF0A7 | 0xF06E => '▪',
@@ -2589,7 +2605,7 @@ pub fn para_props_of(p: &E) -> PropP {
                 if x.attr("w:afterAutospacing").is_some_and(|v| v == "1" || v == "true") {
                     r.after = Some(14.);
                 }
-                if let Some(l) = x.attr("w:line").and_then(|v| v.parse::<f32>().ok()) {
+                if let Some(l) = x.attr("w:line").and_then(tw).map(|v| v * 20.) {
                     r.line_spacing = Some(match x.attr("w:lineRule") {
                         Some("exact") => LineRule::Exact(l / 20.),
                         Some("atLeast") => LineRule::AtLeast(l / 20.),
@@ -2610,7 +2626,7 @@ pub fn para_props_of(p: &E) -> PropP {
                                 "center" => TabKind::Center,
                                 "right" | "end" => TabKind::Right,
                                 "decimal" => TabKind::Decimal,
-                                "left" | "start" => TabKind::Left,
+                                "left" | "start" | "num" => TabKind::Left,
                                 "clear" => TabKind::Clear,
                                 _ => return None,
                             };
@@ -2636,8 +2652,9 @@ pub fn para_props_of(p: &E) -> PropP {
             "w:pageBreakBefore" => r.page_break_before = Some(active(x)),
             "w:bidi" => r.rtl = Some(active(x)),
             "w:shd" => {
-                r.background = table_styles::shade(x);
-                r.gradient = x.attr("ro:gradient").filter(|_| r.background.is_some()).and_then(ooxml::shade::Gradient::from_word).map(Arc::new);
+                let color = table_styles::shade(x);
+                r.gradient = x.attr("ro:gradient").filter(|_| color.is_some()).and_then(ooxml::shade::Gradient::from_word).map(Arc::new);
+                r.background = Some(color.unwrap_or_else(|| "transparent".into()));
             }
             "w:pBdr" => {
                 let b = table_borders(x);

@@ -204,13 +204,20 @@ impl Writer<'_> {
         if c.small_caps {
             r += " font-variant: small-caps;";
         }
+        // Its sides are those where the text begins and ends.
+        let rtl = p.prop.rtl;
+        if rtl {
+            r += " direction: rtl;";
+        }
         let align = match p.prop.align {
             Align::Center => "center",
+            Align::Left if rtl => "right",
+            Align::Right if rtl => "left",
             Align::Right => "right",
             Align::Justified | Align::JustifiedAll | Align::JustifiedCenter => "justify",
             Align::Left => "left",
         };
-        let _ = write!(r, " text-align: {align}; margin: {} {} {} {};", pt(p.prop.before), pt(p.prop.right), pt(p.prop.after), pt(p.prop.left));
+        let _ = write!(r, " text-align: {align}; margin: {} {} {} {};", pt(p.prop.before), pt(if rtl { p.prop.left } else { p.prop.right }), pt(p.prop.after), pt(if rtl { p.prop.right } else { p.prop.left }));
         if p.prop.first_line != 0. && p.prop.num.is_none() {
             let _ = write!(r, " text-indent: {};", pt(p.prop.first_line));
         }
@@ -547,9 +554,12 @@ impl Writer<'_> {
         let continues = |r: usize, col: usize| rows.get(r).and_then(|f| starts[r].iter().position(|s| *s == col).map(|i| f.cells[i].union == UnionV::Continue)).unwrap_or(false);
         let header = rows.iter().take_while(|f| f.header).count();
         let header = if header < rows.len() { header } else { 0 };
+        // Its columns; the text of each cell says its own way.
+        let rtl = rows.iter().any(|r| r.rtl);
+        let way = if rtl { " dir=\"rtl\"" } else { "" };
         match &t.float {
-            Some(f) => out.push_str(&format!("<table style=\"{}\">\n", f.css(t.grid.iter().sum()))),
-            None => out.push_str("<table>\n"),
+            Some(f) => out.push_str(&format!("<table{way} style=\"{}\">\n", f.css(t.grid.iter().sum()))),
+            None => out.push_str(&format!("<table{way}>\n")),
         }
         for (r, f) in rows.iter().enumerate() {
             if r == 0 && header > 0 {
@@ -579,7 +589,7 @@ impl Writer<'_> {
                 }
                 let mut s = String::new();
                 self.blocks(&c.blocks, &mut s, false);
-                let _ = write!(out, "<{cell}{a}>{}</{cell}>", s.trim_end());
+                let _ = write!(out, "<{cell}{}{a}>{}</{cell}>", if rtl { " dir=\"ltr\"" } else { "" }, s.trim_end());
             }
             out.push_str("</tr>\n");
             if r + 1 == header {
@@ -615,6 +625,19 @@ fn page(title: &str, lang: &str, body: &str, kind: &str) -> String {
     )
 }
 
+/// What the document has and a book does not.
+pub fn losses(d: &Document) -> Vec<String> {
+    let heads = d.sections.iter().any(|s| s.headers.iter().chain(&s.footers).flatten().any(|b| b.iter().any(crate::carried::has_content)));
+    [
+        (heads, "los encabezados y los pies de página no van en un libro electrónico"),
+        (!d.comments.is_empty(), "los comentarios no van en un libro electrónico"),
+        (d.has_hidden_sections(), "lo que hay en las secciones ocultas no se guarda"),
+    ]
+    .into_iter()
+    .filter(|x| x.0)
+    .map(|x| x.1.to_string())
+    .collect()
+}
 /// The document as an EPUB 3 book, without fonts.
 pub fn write(d: &Document, op: &EpubOptions) -> Result<Vec<u8>, String> {
     write_with(d, op, &mut |_, _, _| None)

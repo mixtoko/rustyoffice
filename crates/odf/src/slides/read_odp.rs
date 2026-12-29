@@ -87,12 +87,14 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     p.about = about.map(|b| crate::text::properties::Data::of_meta(&b)).unwrap_or_default();
     if let Some(s) = settings {
         p.guides = super::guides::from_odf(&s);
+        p.tab = super::guides::tab_of(&s).or(p.tab);
         if let Some(u) = super::guides::unit_of(&s).filter(|_| !super::write_odp::every(&p).any(|f| super::extras::get(&f.extras, "measure").is_some())) {
             p.scale.unit = u;
         }
         p.greatest_gap = super::guides::gaps_add_up(&s).map_or(p.greatest_gap, |added| !added);
         p.scale = super::guides::scale_of(&s, p.scale.unit).unwrap_or(p.scale);
     }
+    super::guides::color(&mut p.guides, &content);
     if cut {
         p.warnings.insert(crate::CUT.trim_end_matches('.').into());
     }
@@ -175,11 +177,20 @@ fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 
 }
 
 /// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
+/// What `e` has that is not read.
+fn left(e: &El, lost: &mut std::collections::BTreeSet<&'static str>) {
+    lost.extend(crate::left_behind::in_slides((&e.n, &|k| e.attr(k))));
+    // Those of the document go with its macros, and are said with them.
+    e.elems().filter(|x| !x.is("office:scripts")).for_each(|x| left(x, lost));
+}
+
 pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
     let mut fonts = super::embedded::Fonts::default();
     for root in [content, styles] {
         super::embedded::from_odf(root, z, &mut fonts);
     }
+    let mut lost = std::collections::BTreeSet::new();
+    [content, styles].into_iter().for_each(|e| left(e, &mut lost));
     let mut o = open(content, styles, z);
     let generator = meta.and_then(|m| m.path(&["office:meta", "meta:generator"])).map(|g| g.text()).unwrap_or_default();
     o.exact_borders = generator.trim() == "RustyOffice";
@@ -206,6 +217,10 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     let font_lines = pres_el.attr("ro:lines") != Some("even");
     let greatest_gap = super::guides::gaps_add_up(content).map_or(font_lines, |added| !added);
     let mut p = Pres { from_odf: true, font_lines, greatest_gap, layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, fonts_told: fonts.told, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
+    // LibreOffice only looks at that of its settings. What we wrote without it was seen as in PowerPoint.
+    p.tab = super::guides::tab_of(content).or_else(|| if o.ours { Some(super::tabs::OF_POWERPOINT) } else { styles.child("office:styles").and_then(tab_of_styles) }).or(Some(super::tabs::OF_LIBREOFFICE));
+    // They get their full stop with the others.
+    p.warnings.extend(lost.into_iter().map(|w| w.trim_end_matches('.').to_string()));
     p.new_shapes = o.common.get(&("graphic", "standard")).and_then(|e| super::new_shapes::NewShapes::from_odf(e));
     for root in [content, styles] {
         for part in ["office:styles", "office:automatic-styles"] {
@@ -436,7 +451,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
     }
     let names: Vec<Option<&str>> = pres_el.all_items("draw:page").map(|pg| pg.attr("draw:name")).collect();
-    super::sections::read(pres_el, &names, &mut p.slides);
+    p.empty_sections = super::sections::read(pres_el, &names, &mut p.slides);
     p.show = super::show::from_odp(pres_el, &names, o.ours);
     // What the placeholders do not say is in the styles of their master, which take it from here.
     p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country"), t.attr("style:rfc-language-tag")));
@@ -644,6 +659,8 @@ fn text_paragraphs<'e>(e: &'e El, o: &mut Vec<Option<&'e str>>, depth: usize) {
 
 /// What a `draw:stroke-dash` is, for a line of this width.
 pub(crate) fn dash_of<'a>(attr: &dyn Fn(&str) -> Option<&'a str>, width: Emu) -> DashStyle {
+    // Those of a line of no width are as if it had the least one.
+    let width = if width <= 0 { 9525 } else { width };
     let n1 = attr("draw:dots1").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
     let n2 = attr("draw:dots2").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
     let len = |k: &str| attr(k).map(|v| pct(v).map(|p| p as f64 / 100. * width as f64).or(length(v).map(|m| m as f64)).unwrap_or(0.)).unwrap_or(0.);
@@ -825,7 +842,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         let alpha = said.opacity.and_then(|v| pct(v).map(|p| p / 100.).or_else(|| v.parse().ok())).unwrap_or(1f32).clamp(0., 1.);
         let col = Color { rgb: said.color.and_then(color).unwrap_or(0x3465A4), alpha, auto: false };
-        let width = said.width.and_then(length).filter(|w| *w > 0).unwrap_or(9525).min(20 * 12_700 * 100);
+        let width = said.width.and_then(length).filter(|w| *w >= 0).unwrap_or(0).min(20 * 12_700 * 100);
         let dash = if stroke == "dash" {
             match said.dash.and_then(|n| self.objects.get(&("draw:stroke-dash", n))) {
                 Some(d) => dash_of(&|k| d.attr(k), width),
@@ -973,26 +990,11 @@ impl<'a, 'b> Odp<'a, 'b> {
         let col = col.and_then(|p| color(p.attr("fo:color")?)).map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha }, auto: false });
         let mut c = Char {
             font,
-            size: a("fo:font-size").and_then(|s| s.trim().strip_suffix("pt")?.trim().parse::<f32>().ok()).filter(|v| *v > 0. && *v < 4000.),
+            size: font_size(c.iter().filter_map(|e| e.child(t)?.attr("fo:font-size")), None),
             bold: a("fo:font-weight").map(is_bold),
             italic: a("fo:font-style").map(|s| s != "normal"),
-            underline: a("style:text-underline-style").map(|s| Under {
-                kind: (s != "none").then(|| {
-                    let double = a("style:text-underline-type") == Some("double");
-                    let heavy = matches!(a("style:text-underline-width"), Some("bold" | "thick"));
-                    if a("style:text-underline-mode") == Some("skip-white-space") && s == "solid" && !double && !heavy {
-                        return "words";
-                    }
-                    let same = |u: &&(&'static str, &str, &str, &str)| u.1 == s && (u.2 == "double") == double;
-                    UNDERLINES.iter().filter(same).find(|u| (u.3 == "bold") == heavy).or_else(|| UNDERLINES.iter().find(same)).or_else(|| UNDERLINES.iter().find(|u| u.1 == s)).map_or("sng", |u| u.0)
-                }),
-                color: a("style:text-underline-color").and_then(color),
-            }),
-            strike: a("style:text-line-through-style").map(|s| match s {
-                "none" => 0,
-                _ if a("style:text-line-through-type") == Some("double") => 2,
-                _ => 1,
-            }),
+            underline: under(&a, None),
+            strike: struck(&a, None),
             caps: match (a("fo:font-variant"), a("fo:text-transform")) {
                 (Some("small-caps"), _) => Some(2),
                 (_, Some("uppercase")) => Some(1),
@@ -1004,9 +1006,9 @@ impl<'a, 'b> Odp<'a, 'b> {
             color: col,
             base: a("style:text-position").map(rise),
             link: None,
-            lang: Lang::from_odf(a("fo:language"), a("fo:country"), a("style:rfc-language-tag")),
+            lang: Lang::from_odf(a("fo:language"), a("fo:country"), a("style:rfc-language-tag").map(String::from).or_else(|| Some(super::language::whole_tag(a("fo:language")?, Some(a("fo:script")?), a("fo:country"), None))).as_deref()),
             outline: a("style:text-outline").map(|v| v == "true").filter(|v| *v),
-            shadow: a("fo:text-shadow").map(|v| v != "none").filter(|v| *v),
+            shadow: a("fo:text-shadow").map(|v| v != "none"),
             asian: None,
             complex: None,
             more: None,
@@ -1174,6 +1176,9 @@ impl<'a, 'b> Odp<'a, 'b> {
             let t = super::tips::from_odf(&said, |n| self.objects.get(&("draw:marker", n)).copied(), l);
             f.extras.extend(t.map(|t| (super::extras::TIPS.into(), t)));
         }
+        if let (Some(l), Some(d)) = (&f.line, said.dash.filter(|_| stroke == Some("dash")).and_then(|n| self.objects.get(&("draw:stroke-dash", n)))) {
+            f.extras.extend(super::tips::dashes_from_odf(d, l.dash).map(|d| (super::extras::DASHES.into(), d)));
+        }
         f.bbox = odf_box(e);
         super::glue::read(e, &mut f);
         if let Some(Fill::Image { tile: Some(t), .. }) = &mut f.fill {
@@ -1215,7 +1220,10 @@ impl<'a, 'b> Odp<'a, 'b> {
         let base = Base { string: texts, list: shape_list, scope: style_scope, body };
         let with_text = |f: &mut Shape, content: &El| {
             let pars = self.paragraphs(content, &base);
-            let mut cu = body_props(&custom);
+            let mut cu = body_props(&custom, Some(self.ours).filter(|_| !self.in_text));
+            if self.in_text && !self.ours && cu.vertical && !cu.upwards && prop(&custom, "style:paragraph-properties", "loext:writing-mode").is_none() {
+                cu.way = cu.way.or(Some("eaVert"));
+            }
             let (mut whole, mut usual) = self.based(family, &string);
             if self.in_text && &*e.n != "draw:frame" {
                 // LibreOffice Writer leaves no room round the letters of a shape, unless it says so.
@@ -1224,7 +1232,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             }
             // The subtitle has no place in the master to take it from.
             if class == Some(Class::Subtitle) && cu.anchor.is_none() {
-                cu.anchor = body_props(&string).anchor;
+                cu.anchor = body_props(&string, Some(self.ours)).anchor;
             }
             cu.margins = padding(&custom, &whole, placeholder.is_some() && style_scope == Scope::Content, usual);
             cu.paragraphs = pars;
@@ -1639,7 +1647,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     ce.cols = c.attr("table:number-columns-spanned").and_then(|v| v.parse().ok()).unwrap_or(1u32).clamp(1, 200);
                     ce.rows = c.attr("table:number-rows-spanned").and_then(|v| v.parse().ok()).unwrap_or(1u32).clamp(1, 1000);
                     ce.fill = self.fill_or(&style_chain, "style:graphic-properties", p, unsaid);
-                    let mut cu = body_props(&style_chain);
+                    let mut cu = body_props(&style_chain, None);
                     match prop(&style_chain, "style:table-cell-properties", "style:rotation-angle").map(|a| a.trim_end_matches("deg")) {
                         Some("90") => (cu.vertical, cu.upwards) = (true, true),
                         Some("270") => cu.vertical = true,
@@ -1735,6 +1743,8 @@ impl<'a, 'b> Odp<'a, 'b> {
         let mut all: Vec<&El> = style_chain.clone();
         all.extend(b.string.iter().copied());
         p.overlay(&para_props(&b.string));
+        // They may be a part of those of the shape, or none over them.
+        margins(&all, &mut p);
         p.level = level;
         if let Some(l) = list {
             let (v, margin, sang) = bullet(l, level as usize, self);
@@ -1797,6 +1807,12 @@ impl<'a, 'b> Odp<'a, 'b> {
                         let own = self.string("text", x.attr("text:style-name"), style_scope, true);
                         let mut l = self.letter(&own);
                         l.overlay(letter);
+                        // They may say only a part of their lines.
+                        let a = |k: &str| prop(&own, "style:text-properties", k);
+                        (l.underline, l.strike) = (under(&a, letter.underline), struck(&a, letter.strike));
+                        // A part of the size of the paragraph.
+                        let sizes = own.iter().filter_map(|e| e.child("style:text-properties")?.attr("fo:font-size"));
+                        l.size = font_size(sizes, letter.size.or(Some(18.))).or(l.size);
                         // The automatic one, over a paragraph with a colour.
                         if own.iter().find_map(|e| says_color(e)) == Some(true) {
                             l.color = None;
@@ -2319,7 +2335,8 @@ fn shade_at(stops: &[(f32, Color)], at: f32) -> Color {
     Color { rgb: one(16) | one(8) | one(0), alpha: a.1.alpha + (b.1.alpha - a.1.alpha) * f, auto: false }
 }
 
-fn body_props(c: &[&El]) -> Body {
+/// `shape`: it is that of a shape, and not of a cell, and whether the file is one of ours.
+fn body_props(c: &[&El], shape: Option<bool>) -> Body {
     let t = "style:graphic-properties";
     let a = |k: &str| prop(c, t, k);
     let mut cu = Body {
@@ -2352,6 +2369,21 @@ fn body_props(c: &[&El]) -> Body {
     cu.upwards = loext == Some("bt-lr");
     cu.way = VERTICAL.into_iter().find(|v| a("ro:vertical") == Some(v));
     cu.vertical = cu.upwards || loext == Some("tb-rl90") || matches!(prop(c, "style:paragraph-properties", "style:writing-mode"), Some("tb-rl" | "tb"));
+    if let (true, None, Some(ours)) = (cu.vertical, loext, shape) {
+        // Its letters stand upright and its lines go from right to left: what is above for them is on the right, but
+        // ODF speaks of the sides of the shape. We said it the other way round before 0.14.3, with "justify"
+        // or without a side.
+        let side = a("draw:textarea-horizontal-align");
+        cu.way = cu.way.or((a("ro:vertical") != Some("vert")).then_some("eaVert"));
+        if !ours || !matches!(side, None | Some("justify")) {
+            cu.centered = cu.anchor == Some(TextAnchor::Medium);
+            cu.anchor = Some(match side {
+                Some("right") => TextAnchor::Top,
+                Some("center") => TextAnchor::Medium,
+                _ => TextAnchor::Bottom,
+            });
+        }
+    }
     cu
 }
 
@@ -2360,6 +2392,9 @@ fn unwrapped(t: &mut Body, across: Option<&str>) {
     t.wrap = Some(false);
     if t.fitting == Some(Wrap::Shape) {
         t.fitting = Some(Wrap::Nothing);
+    }
+    if t.in_columns() {
+        return;
     }
     // With no side of its own ("justify"), each paragraph goes where it says in the box.
     t.centered = match across {
@@ -2392,16 +2427,91 @@ fn space(s: &str) -> Option<Space> {
 /// What one style says of the height of the lines, in one of three ways.
 fn line_space(p: &El) -> Option<Space> {
     let points = |k: &str| p.attr(k).and_then(length).filter(|m| *m >= 0).map(|m| m as f32 / PT as f32);
-    p.attr("fo:line-height").and_then(space).filter(|e| *e != Space::Pct(0.)).or_else(|| points("style:line-height-at-least").map(Space::Least)).or_else(|| points("style:line-spacing").map(Space::Added))
+    p.attr("fo:line-height").and_then(|v| if v == "normal" { Some(Space::Pct(1.)) } else { space(v) }).filter(|e| *e != Space::Pct(0.)).or_else(|| points("style:line-height-at-least").map(Space::Least)).or_else(|| points("style:line-spacing").map(Space::Added))
 }
 
+/// The underline that some letters say; what they do not say of it is as in the one that they `had`.
+fn under<'s>(a: &impl Fn(&str) -> Option<&'s str>, had: Option<Under>) -> Option<Under> {
+    let (style, double, width) = (a("style:text-underline-style"), a("style:text-underline-type"), a("style:text-underline-width"));
+    let (mode, hue) = (a("style:text-underline-mode"), a("style:text-underline-color"));
+    if [style, double, width, mode, hue].iter().all(Option::is_none) {
+        return had;
+    }
+    let was = had.and_then(|u| u.kind).unwrap_or("none");
+    let known = UNDERLINES.iter().find(|u| u.0 == if was == "words" { "sng" } else { was });
+    let s = style.or(known.map(|u| u.1));
+    if s.is_none() && had.is_none() {
+        return None;
+    }
+    let s = s.unwrap_or("none");
+    let double = double.map_or(known.is_some_and(|u| u.2 == "double"), |d| d == "double");
+    let heavy = width.map_or(known.is_some_and(|u| u.3 == "bold"), |w| matches!(w, "bold" | "thick"));
+    let words = mode.map_or(was == "words", |m| m == "skip-white-space");
+    let kind = (s != "none").then(|| {
+        if words && s == "solid" && !double && !heavy {
+            return "words";
+        }
+        let same = |u: &&(&'static str, &str, &str, &str)| u.1 == s && (u.2 == "double") == double;
+        UNDERLINES.iter().filter(same).find(|u| (u.3 == "bold") == heavy).or_else(|| UNDERLINES.iter().find(same)).or_else(|| UNDERLINES.iter().find(|u| u.1 == s)).map_or("sng", |u| u.0)
+    });
+    Some(Under { kind, color: hue.map_or(had.and_then(|u| u.color), color) })
+}
+/// Whether some letters are struck through, once or twice, over what they `had`.
+fn struck<'s>(a: &impl Fn(&str) -> Option<&'s str>, had: Option<u8>) -> Option<u8> {
+    let double = a("style:text-line-through-type").map(|t| t == "double");
+    match a("style:text-line-through-style") {
+        Some("none") => Some(0),
+        None if double.is_none() || had.unwrap_or(0) == 0 => had,
+        _ => Some(1 + double.unwrap_or(had == Some(2)) as u8),
+    }
+}
+/// The size of some letters, from the nearest style: a length, or a part of that of the next one or of `base`.
+fn font_size<'s>(said: impl Iterator<Item = &'s str>, base: Option<f32>) -> Option<f32> {
+    let mut part = 1.;
+    let mut any = false;
+    for s in said {
+        match pct(s) {
+            Some(p) => (part, any) = (part * p / 100., true),
+            None => return length(s).map(|v| v as f32 / PT as f32 * part).filter(|v| *v > 0. && *v < 4000.),
+        }
+    }
+    base.filter(|_| any).map(|b| b * part).filter(|v| *v > 0. && *v < 4000.)
+}
+/// A margin of a paragraph: said alone or with the four (`fo:margin`), and perhaps as a part of that of the parent style.
+fn margin(c: &[&El], k: &str) -> Option<Emu> {
+    let mut part = 1.;
+    let mut any = false;
+    for p in c.iter().filter_map(|e| e.child("style:paragraph-properties")) {
+        let Some(v) = p.attr(k).or_else(|| p.attr("fo:margin").filter(|_| k != "fo:text-indent")) else { continue };
+        match pct(v) {
+            Some(v) => (part, any) = (part * v as f64 / 100., true),
+            None => return length(v).map(|v| if any { (v as f64 * part).round().clamp(-51_206_400., 51_206_400.) as Emu } else { v }),
+        }
+    }
+    any.then_some(0)
+}
+
+/// The distance between tabs of the style that the others are over.
+fn tab_of_styles(s: &El) -> Option<Emu> {
+    let e = s.all_items("style:default-style").find(|e| e.attr("style:family") == Some("graphic"))?;
+    length(e.child("style:paragraph-properties")?.attr("style:tab-stop-distance")?).filter(|t| super::tabs::DISTANCES.contains(t))
+}
+fn margins(c: &[&El], p: &mut Paragraph) {
+    p.margin_left = margin(c, "fo:margin-left");
+    // To say that there is none is only of use over another one.
+    p.margin_right = margin(c, "fo:margin-right").filter(|m| *m != 0 || c.iter().any(|e| margin(&[e], "fo:margin-right").is_some_and(|m| m != 0)));
+    p.indent = margin(c, "fo:text-indent");
+    let space = |k: &str| margin(c, k).map(|m| Space::Pt(m as f32 / PT as f32));
+    (p.before, p.after) = (space("fo:margin-top"), space("fo:margin-bottom"));
+}
 fn para_props(c: &[&El]) -> Paragraph {
+    let stops = c.iter().find_map(|e| e.child("style:paragraph-properties")?.child("style:tab-stops"));
     let t = "style:paragraph-properties";
     let a = |k: &str| prop(c, t, k);
     let rtl = a("style:writing-mode").filter(|w| matches!(*w, "rl-tb" | "lr-tb" | "rl" | "lr")).map(|w| w.starts_with("rl"));
     // The side that is seen: a right-to-left paragraph starts on the right.
     let (start, end) = if rtl == Some(true) { (Align::Right, Align::Left) } else { (Align::Left, Align::Right) };
-    Paragraph {
+    let mut p = Paragraph {
         align: a("fo:text-align").or((rtl == Some(true)).then_some("start")).map(|v| match v {
             "center" => Align::Center,
             "end" => end,
@@ -2410,14 +2520,12 @@ fn para_props(c: &[&El]) -> Paragraph {
             "justify" => Align::Just,
             _ => start,
         }),
-        margin_left: a("fo:margin-left").and_then(length),
-        margin_right: a("fo:margin-right").and_then(length).filter(|m| *m != 0),
-        indent: a("fo:text-indent").and_then(length),
         line_spacing: c.iter().filter_map(|e| e.child(t)).find_map(line_space),
-        before: a("fo:margin-top").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
-        after: a("fo:margin-bottom").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
         rtl,
-        tabs: c.iter().find_map(|e| e.child(t)?.child("style:tab-stops")).map(|l| {
+        // The second one is how we said it before 0.14.3.
+        tab: a("loext:tab-stop-distance").and_then(length).or_else(|| a("ro:ppt")?.split_once(" defTabSz=\"")?.1.split('"').next()?.parse().ok()).filter(|t| super::tabs::DISTANCES.contains(t)),
+        fills: stops.and_then(super::tabs::from_odf),
+        tabs: stops.map(|l| {
             let kind = |t: &El| match t.attr("style:type") {
                 Some("center") => TabKind::Center,
                 Some("right") => TabKind::Right,
@@ -2427,7 +2535,9 @@ fn para_props(c: &[&El]) -> Paragraph {
             l.all_items("style:tab-stop").take(MAX_TABS).filter_map(|t| Some((t.attr("style:position").and_then(length)?, kind(t)))).collect()
         }),
         ..Default::default()
-    }
+    };
+    margins(c, &mut p);
+    p
 }
 
 /// The kind of number of PPTX for a format of ODF, with what goes before and after.

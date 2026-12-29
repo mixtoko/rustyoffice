@@ -207,13 +207,16 @@ impl Writer<'_, '_, '_> {
 
     /// Between two cells. In BIFF the offsets are parts of the column (1024) and of the row (256).
     fn place(&mut self, o: &mut String, a: [u16; 8], shape: &str) {
+        // The first format is that of Normal.
+        let font = self.l.xfs.first().and_then(|x| self.l.fonts.get(x.font as usize));
+        let digit = font.map_or(7., |f| ooxml::digits::digit(&f.name, f.height as f64 / 20.));
         o.push_str("<xdr:twoCellAnchor>");
         for (tag, k) in [("from", 0), ("to", 4)] {
             let (c, dx, f, dy) = (a[k].min(255), a[k + 1].min(1024), a[k + 2], a[k + 3].min(256));
             let width = self.h.columns.iter().find(|x| x.de <= c && c <= x.a).map(|x| if x.hidden { 0. } else { x.width });
-            let width = width.or(self.h.default_width).unwrap_or(self.h.base_width.unwrap_or(8) as f64 + 0.71).clamp(0., 256.);
+            let width = width.or(self.h.default_width).unwrap_or(ooxml::digits::usual(self.h.base_width.unwrap_or(8) as f64, digit) / digit).clamp(0., 256.);
             let height = self.h.rows.get(&f).map(|x| if x.hidden { 0. } else { x.height }).or(self.h.default_height).unwrap_or(12.75).clamp(0., 410.);
-            let (x, y) = (width * 7. * 9525. * dx as f64 / 1024., height * 12_700. * dy as f64 / 256.);
+            let (x, y) = (width * digit * 9525. * dx as f64 / 1024., height * 12_700. * dy as f64 / 256.);
             let _ = write!(o, "<xdr:{tag}><xdr:col>{c}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{f}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:{tag}>", x as i64, y as i64);
         }
         o.push_str(shape);

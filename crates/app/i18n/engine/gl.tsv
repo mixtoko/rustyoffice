@@ -1400,6 +1400,9 @@ las líneas dobles o triples se guardan, pero otros programas las enseñan senci
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	as liñas e as letras en degradado ou con trama gárdanse, pero outros programas amósanas dunha soa cor
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	os parágrafos distribuídos de lado a lado gárdanse, pero outros programas amósanos xustificados
 Las guías fonéticas de las celdas no se guardan en ODS.	As guías fonéticas das celas non se gardan en ODS.
+La imagen de fondo de una hoja no se guarda en ODS.	A imaxe de fondo dunha folla non se garda en ODS.
+Lo que hay dibujado encima de un gráfico no se guarda en ODS.	O que hai debuxado enriba dunha gráfica non se garda en ODS.
+Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.	As vistas de folla de cada persoa e os mapas XML de Excel non se gardan en ODS.
 Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	As tramas e os degradados das celas gárdanse, pero outros programas amósanos como unha cor lisa.
 Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	Os estilos de táboa propios do libro gárdanse, pero outros programas amosan a táboa sen estilo.
 Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	As iconas elixidas unha a unha nun formato condicional gárdanse, pero outros programas amosan as do seu xogo.
@@ -1464,3 +1467,56 @@ Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se c
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Os controis de formulario quedan nun DOCX como unha imaxe: noutros programas non se poden cubrir.
 Los controles de formulario se guardan en RTF como una imagen.	Os controis de formulario gárdanse en RTF como unha imaxe.
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Unha lista de formulario con liñas propias queda baleira en Excel: alí só saen de celas.
+Los controles de contenido que tienen una imagen, o filas o celdas de una tabla, se guardan en ODT como lo que tienen dentro.	Os controis de contido que teñen unha imaxe, ou filas ou celas dunha táboa, gárdanse en ODT como o que teñen dentro.
+Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.	Os controis ActiveX gárdanse en ODT como unha imaxe: alí xa non se poden usar.
+Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.	Os vídeos de internet gárdanse en ODT como a súa imaxe, sen o vídeo.
+Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.	Os documentos que un documento mestre de Word ten noutros ficheiros non se gardan en ODT.
+en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	nun PPTX as liñas de cota só teñen a súa medida neste programa: nos demais son frechas sen cifra
+la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	a tinta e os modelos 3D gárdanse como imaxes: xa non se poden borrar os trazos nin xirar o modelo
+los controles ActiveX de las diapositivas se pierden	os controis ActiveX das diapositivas pérdense
+los comentarios no van en un libro electrónico	os comentarios non van nun libro electrónico
+los encabezados y los pies de página no van en un libro electrónico	as cabeceiras e os pés de páxina non van nun libro electrónico
+De los vídeos y los sonidos de un texto solo queda su imagen, si tienen una.	Dos vídeos e dos sons dun texto só queda a súa imaxe, se teñen unha.
+Los campos que ejecutan una macro se quedan solo con su texto.	Os campos que executan unha macro quedan só co seu texto.
+Los enlaces DDE se quedan con su último contenido.	As ligazóns DDE quedan co seu último contido.
+Los marcos que enseñan una página web u otro archivo no se convierten.	Os marcos que amosan unha páxina web ou outro ficheiro non se converten.
+las formas con volumen (extrusión) de LibreOffice quedan planas	as formas con volume (extrusión) de LibreOffice quedan planas
+las formas que se ocultan o se mueven al pulsarlas dejan de hacerlo	as formas que se ocultan ou se moven ao premelas deixan de facelo
+lo que ejecuta una macro al pulsarlo deja de hacerlo	o que executa unha macro ao premelo deixa de facelo
+Las líneas de cota de una hoja quedan como flechas sin su medida.	As liñas de cota dunha folla quedan como frechas sen a súa medida.
+Un rango con botones de filtro que venía de una base de datos o tomaba sus condiciones de otras celdas se queda solo con sus datos.	Un intervalo con botóns de filtro que viña dunha base de datos ou tomaba as súas condicións doutras celas queda só cos seus datos.
+Los datos XML propios del libro (customXml) y los que los complementos ponen en sus hojas no se guardan en ODS.	Os datos XML propios do libro (customXml) e os que os complementos poñen nas súas follas non se gardan en ODS.
+los sonidos al pasar el ratón por encima de algo se pierden	os sons ao pasar o rato por riba de algo pérdense
+las etiquetas y los datos que los complementos ponen en la presentación se pierden	as etiquetas e os datos que os complementos poñen na presentación pérdense
+las guías propias de una diapositiva, de un patrón o de un diseño se pierden	as guías propias dunha diapositiva, dun patrón ou dun deseño pérdense
+los datos XML propios de la presentación (customXml) se pierden	os datos XML propios da presentación (customXml) pérdense
+Los bloques de texto guardados con el documento (Autotexto y elementos rápidos) no se guardan en ODT.	Os bloques de texto gardados co documento (Autotexto e elementos rápidos) non se gardan en ODT.
+Las respuestas a los comentarios se guardan en RTF como comentarios sueltos, y no se sabe cuáles están resueltos.	As respostas aos comentarios gárdanse en RTF como comentarios soltos, e non se sabe cales están resoltos.
+Las viñetas con una imagen se guardan en RTF con un punto.	As viñetas cunha imaxe gárdanse en RTF cun punto.
+Algún separador de las notas es demasiado largo y no se guarda en ODT.	Algún separador das notas é demasiado longo e non se garda en ODT.
+Las imágenes de los separadores de las notas no se guardan en ODT.	As imaxes dos separadores das notas non se gardan en ODT.
+Los textos propios de Word en los separadores de las notas no se guardan en RTF.	Os textos propios de Word nos separadores das notas non se gardan en RTF.
+Los textos propios de Word en los separadores de las notas se guardan en ODT, pero otros programas no los enseñan.	Os textos propios de Word nos separadores das notas gárdanse en ODT, pero outros programas non os amosan.
+El texto ajustado a un ancho se guarda en RTF con su ancho normal.	O texto axustado a un largo gárdase en RTF co seu largo normal.
+El texto movido con el control de cambios se guarda en ODT como eliminado de un sitio e insertado en otro.	O texto movido co control de cambios gárdase en ODT como eliminado dun sitio e inserido noutro.
+La alineación de las columnas de las matrices no se guarda en ODT.	O aliñamento das columnas das matrices non se garda en ODT.
+La bandeja del papel no se guarda en RTF.	A bandexa do papel non se garda en RTF.
+La numeración con un formato que RTF no tiene se guarda con cifras.	A numeración cun formato que RTF non ten gárdase con cifras.
+La numeración que pasa a cifras los niveles de encima no se guarda en RTF: cada nivel se ve a su manera.	A numeración que pasa a cifras os niveis de enriba non se garda en RTF: cada nivel vese ao seu xeito.
+La tinta se guarda en ODT como una imagen: allí ya no se puede cambiar.	A tinta gárdase en ODT como unha imaxe: alí xa non se pode cambiar.
+Las animaciones de las letras no se guardan en RTF.	As animacións das letras non se gardan en RTF.
+Las diagonales de las celdas no se guardan en RTF.	As diagonais das celas non se gardan en RTF.
+Las etiquetas XML y las etiquetas inteligentes puestas en el texto no se guardan en ODT, solo lo que tienen dentro.	As etiquetas XML e as etiquetas intelixentes postas no texto non se gardan en ODT, só o que teñen dentro.
+Las filas ocultas de las tablas se ven en RTF.	As filas ocultas das táboas vense en RTF.
+Las imágenes y los cuadros de texto ocultos se ven en RTF.	As imaxes e as caixas de texto ocultas vense en RTF.
+Las macros, los textos de la barra de estado y otras opciones de los campos de formulario antiguos no se guardan en ODT.	As macros, os textos da barra de estado e outras opcións dos campos de formulario antigos non se gardan en ODT.
+Las reacciones a los comentarios no se guardan en ODT.	As reaccións aos comentarios non se gardan en ODT.
+Las sangrías que cambian de lado en las páginas pares se guardan en RTF como las de las impares.	As sangrías que cambian de lado nas páxinas pares gárdanse en RTF como as das impares.
+Los bordes y las tabulaciones de barra no se guardan en RTF.	Os bordos e as tabulacións de barra non se gardan en RTF.
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en RTF.	Os efectos das letras (brillo, sombra de cor, reflexo, contorno e degradado) non se gardan en RTF.
+Los marcos de las ecuaciones se guardan en ODT, pero LibreOffice no los enseña.	Os marcos das ecuacións gárdanse en ODT, pero LibreOffice non os amosa.
+Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña.	Os marcos das ecuacións gárdanse en RTF, pero LibreOffice non os amosa.
+Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como un marco entero.	Os riscados e os marcos incompletos das ecuacións gárdanse en ODT como un marco enteiro.
+Las listas de validación con comas en sus valores se parten por ellas en Excel	As listas de validación con comas nos seus valores pártense por elas en Excel
+Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	As mensaxes das validacións córtanse: Excel admíteas de 255 letras como máximo e os seus títulos de 32
+Algún filtro no se traduce: las filas que oculta siguen ocultas	Algún filtro non se converte: as filas que oculta seguen ocultas

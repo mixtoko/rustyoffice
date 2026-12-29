@@ -111,6 +111,8 @@ mod word_tests;
 #[cfg(test)]
 mod open_zones_tests;
 #[cfg(test)]
+mod from_word_tests;
+#[cfg(test)]
 mod guard_tests;
 mod hyphen_options;
 mod cell_formulas;
@@ -389,6 +391,8 @@ pub struct Editor {
     own_from: u64,
     /// Something has been done that the tracked changes do not say, though they are on.
     pub unrecorded: bool,
+    /// A control has just stopped taking its value from the data of the document. Whoever shows it takes it.
+    pub unlinked: bool,
     /// The step that gave a shape its first letters: the next ones go with them.
     first_words: u64,
     /// The last change did not need the whole document read again.
@@ -1168,7 +1172,7 @@ fn clear_changes(e: &mut Elem) {
             Child::E(x) if matches!(x.local(), "del" | "moveFrom") => {
                 e.children.remove(i);
             }
-            Child::E(x) if matches!(x.local(), "ins" | "moveTo") => {
+            Child::E(x) if changes::is_rev(x) => {
                 let v = std::mem::take(&mut x.children);
                 e.children.splice(i..i + 1, v);
             }
@@ -1529,6 +1533,7 @@ impl Editor {
             next_rev: 0,
             own_from: 0,
             unrecorded: false,
+            unlinked: false,
             typed_in: None,
             over_link: None,
             first_words: 0,
@@ -2754,7 +2759,7 @@ impl Editor {
             let Child::E(e) = h else { continue };
             e.walk(&mut |x| in_two |= x.is("sdt") && hint(x) && old.get(&x.id).is_some_and(|v| hint(v) && said(v) != said(x)));
         }
-        let mut released = vec![];
+        let (mut released, mut unlinked) = (vec![], false);
         for h in now {
             let Child::E(e) = h else { continue };
             let mut any = false;
@@ -2768,6 +2773,7 @@ impl Editor {
                     let pasted = was.is_none() && !in_two && hint(x);
                     if was.is_none_or(|v| said(v) != said(x)) {
                         if let Some(pr) = x.child_mut("sdtPr") {
+                            unlinked |= was.is_some() && pr.child("dataBinding").is_some();
                             if pasted {
                                 any |= pr.remove("dataBinding");
                             } else {
@@ -2782,6 +2788,7 @@ impl Editor {
                 released.push(e.clone());
             }
         }
+        self.unlinked |= unlinked;
         // What is going to be read is how they are now.
         for e in released {
             match self.pending.paragraphs.last_mut().filter(|x| x.1.id == e.id) {
@@ -2791,16 +2798,20 @@ impl Editor {
         }
         let root = self.root(c.parent);
         let Some(path) = root.path(c.parent) else { return vec![] };
-        (0..=path.len())
+        let mut bound = false;
+        let around = (0..=path.len())
             .filter_map(|n| root.at_path(&path[..n]).filter(|x| x.is("sdt")))
             .filter_map(|x| {
                 let k = x.children.iter().position(|h| matches!(h, Child::E(p) if p.is("sdtPr") && loose(p)))?;
                 let Child::E(pr) = &x.children[k] else { return None };
                 let mut pr = pr.clone();
+                bound |= pr.child("dataBinding").is_some();
                 release(&mut pr);
                 Some((x.id, k, pr))
             })
-            .collect()
+            .collect();
+        self.unlinked |= bound;
+        around
     }
     fn undo_in_progress(&mut self) {
         while let Some(s) = self.in_progress.pop() {
@@ -5064,6 +5075,7 @@ impl Editor {
             next_rev: _,
             own_from: _,
             unrecorded: _,
+            unlinked: _,
             first_words: _,
             #[cfg(test)]
                 reread_alone: _,

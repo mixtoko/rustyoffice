@@ -234,6 +234,8 @@ struct Xlsx {
     /// The data styles of those that a code does not say.
     whole: HashMap<u32, String>,
     fonts: Vec<Font>,
+    /// Pixels of a digit of the usual letter.
+    digit: f64,
     fills: Vec<Option<Color>>,
     /// Those that are not of one colour, as an attribute.
     paints: Vec<Box<str>>,
@@ -739,6 +741,7 @@ impl Xlsx {
             self.xfs.push(Xf::default());
         }
         if self.fonts.is_empty() {
+            self.digit = 7.;
             self.fonts.push(Font { name: Some("Calibri".into()), size: Some(11.), ..Default::default() });
         }
         self.used = vec![false; self.xfs.len()];
@@ -771,6 +774,12 @@ impl Xlsx {
         self.sources = super::sources::Out::read(q, &w, &rels, &sheets.iter().map(|s| s.2.clone()).collect::<Vec<_>>());
         if self.sources.lost {
             self.warning("Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.");
+        }
+        if q.names().any(|n| n.starts_with("xl/namedsheetviews/") || n == "xl/xmlmaps.xml") {
+            self.warning("Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.");
+        }
+        if ooxml::custom::has_data_parts(q, &rels) || q.names().any(|n| n.to_ascii_lowercase().starts_with("xl/customproperty")) {
+            self.warning("Los datos XML propios del libro (customXml) y los que los complementos ponen en sus hojas no se guardan en ODS.");
         }
         self.changes = super::changes::Written::read(q);
         self.custom_views.workbook(&w);
@@ -898,6 +907,7 @@ impl Xlsx {
                 }
             }
         }
+        self.digit = ooxml::digits::of_styles(n);
         for f in n.child("fonts").iter().flat_map(|x| x.all_items("font")) {
             self.fonts.push(self.font(f));
         }
@@ -1610,6 +1620,9 @@ impl Xlsx {
         let color = pr.and_then(|p| p.child("tabColor")).and_then(|c| self.color(c));
         let view = w.path(&["sheetViews", "sheetView"]);
         let rtl = view.is_some_and(|v| v.attr("rightToLeft").is_some_and(|x| x == "1" || x == "true"));
+        if w.child("picture").is_some() {
+            self.warning("La imagen de fondo de una hoja no se guarda en ODS.");
+        }
         let found = w.child("legacyDrawingHF").and_then(|e| e.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external).map(|r| self.logos.0.read(q, &r.target)).unwrap_or_default();
         let master_page = self.page(&w, &found);
         let kt = format!("{hidden}{color:?}{rtl}{master_page}");
@@ -1679,9 +1692,9 @@ impl Xlsx {
         let default_row = if default_fixed || self.row_default.is_none_or(|h| (h - default_height).abs() > SAME_HEIGHT) { Some(self.row_style(default_height, default_fixed)) } else { None };
         let default_width_pt = format
             .and_then(|f| f.num::<f64>("defaultColWidth"))
-            .map(|w| w * 7.)
-            .or_else(|| format.and_then(|f| f.num::<f64>("baseColWidth")).map(|b| ((b * 7. + 5.) / 8.).ceil() * 8.))
-            .unwrap_or(64.)
+            .map(|w| w * self.digit)
+            .or_else(|| format.and_then(|f| f.num::<f64>("baseColWidth")).map(|b| ooxml::digits::usual(b, self.digit)))
+            .unwrap_or(ooxml::digits::usual(8., self.digit))
             * 0.75;
         let mut cols: Vec<(u32, u32, f64, bool, usize)> = vec![];
         // Those with a width given by hand.
@@ -1691,7 +1704,7 @@ impl Xlsx {
             if a == 0 || z < a || a > MAX_COLS {
                 continue;
             }
-            let width = c.num::<f64>("width").filter(|w| w.is_finite() && *w >= 0.).map_or(default_width_pt, |w| w * 7. * 0.75);
+            let width = c.num::<f64>("width").filter(|w| w.is_finite() && *w >= 0.).map_or(default_width_pt, |w| w * self.digit * 0.75);
             let says = |k| c.attr(k).is_some_and(|x| x == "1" || x == "true");
             if says("customWidth") && !says("bestFit") {
                 held.push((a - 1, z));
@@ -2661,8 +2674,8 @@ impl Xlsx {
         let cond = match kind {
             "list" => {
                 let f = f1?.trim();
-                if let Some(l) = f.strip_prefix('"').and_then(|x| x.strip_suffix('"')) {
-                    let v: Vec<String> = l.split(',').map(|x| format!("\"{}\"", x.trim().replace('"', "\"\""))).collect();
+                if let Some(l) = super::long_validations::values(f) {
+                    let v: Vec<String> = l.iter().map(|x| format!("\"{}\"", x.replace('"', "\"\""))).collect();
                     format!("cell-content-is-in-list({})", v.join(";"))
                 } else {
                     format!("cell-content-is-in-list({})", odf(f)?)
@@ -3179,6 +3192,9 @@ impl Xlsx {
                         self.warning("Algún gráfico no se pudo guardar en ODS.");
                         continue;
                     };
+                    if chart.is_some_and(|r| q.relationships(&r.target).values().any(|r| r.kind == "chartUserShapes")) {
+                        self.warning("Lo que hay dibujado encima de un gráfico no se guarda en ODS.");
+                    }
                     if c.lessened {
                         self.warning("Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.");
                     }
@@ -3369,7 +3385,6 @@ impl Xlsx {
         const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         self.write_changes();
         let cells = self.cell_styles_xml();
-        let font0 = self.fonts.first().cloned().unwrap_or_default();
         let mut fonts: Vec<String> = self.fonts.iter().filter_map(|f| f.name.clone()).collect();
         fonts.light_sort();
         fonts.dedup();
@@ -3418,8 +3433,6 @@ impl Xlsx {
         );
         // Styles: the "Default" one carries the font of Excel's style 0.
         let x0 = self.xfs.first().cloned().unwrap_or_default();
-        let f0 = self.fonts.get(x0.font).cloned().unwrap_or(font0);
-        let text0 = Self::text_props(&f0, None);
         let [c0, p0, letters0] = self.looks(&x0);
         let mut common = String::new();
         let data0 = self.data_xml("N0Defecto", x0.format).map(|x| {
@@ -3440,7 +3453,6 @@ impl Xlsx {
         }
         auto_est.push_str(&super::header_footer::styles(&self.header_looks));
         // Conditional formatting styles.
-        let base = Some(&f0);
         for i in std::mem::take(&mut self.used_dxfs) {
             if self.named_of_dxf(i).is_some() {
                 continue;
@@ -3472,23 +3484,25 @@ impl Xlsx {
             }
             if let Some(f) = f {
                 let mut t = String::new();
-                // In a conditional format only what changes counts.
-                if f.bold {
-                    t.push_str(" fo:font-weight=\"bold\"");
+                // In a conditional format only what changes counts, and also what it takes away.
+                let off = |k: &str| d.child("font").and_then(|x| x.child(k)).is_some_and(|x| !x.active());
+                if f.bold || off("b") {
+                    t.push_str(if f.bold { " fo:font-weight=\"bold\"" } else { " fo:font-weight=\"normal\"" });
                 }
-                if f.italic {
-                    t.push_str(" fo:font-style=\"italic\"");
+                if f.italic || off("i") {
+                    t.push_str(if f.italic { " fo:font-style=\"italic\"" } else { " fo:font-style=\"normal\"" });
                 }
                 if let Some(u) = f.underline {
                     t.push_str(&underline(u));
+                } else if d.child("font").is_some_and(|x| x.child("u").is_some()) {
+                    t.push_str(" style:text-underline-style=\"none\"");
                 }
-                if f.strike {
-                    t.push_str(" style:text-line-through-style=\"solid\"");
+                if f.strike || off("strike") {
+                    t.push_str(if f.strike { " style:text-line-through-style=\"solid\"" } else { " style:text-line-through-style=\"none\"" });
                 }
                 if let Some(c) = f.color {
                     t.push_str(&format!(" fo:color=\"{}\"{}", hex(c), said("char", c)));
                 }
-                let _ = base;
                 if !t.is_empty() {
                     common.push_str(&format!("<style:text-properties{t}/>"));
                 }
@@ -3499,10 +3513,11 @@ impl Xlsx {
         let common = self.new_shapes.map(|n| n.default_style()).unwrap_or_default() + &as_elements(common) + &if self.themed { crate::theme_color::theme(&self.theme.colors) } else { String::new() };
         let markers: String = if self.shapes > 0 { std::iter::once(super::shapes::MARKER).chain(self.gradients.values().map(String::as_str)).collect() } else { String::new() };
         let rows = self.row_default.map(|h| format!("<style:default-style style:family=\"table-row\"><style:table-row-properties style:row-height=\"{h}pt\" style:use-optimal-row-height=\"true\"/></style:default-style>")).unwrap_or_default();
-        let own0 = as_elements(format!("<style:text-properties{letters0}/>"));
-        let text0 = as_elements(format!("<style:text-properties{text0}/>"));
+        // Only there: LibreOffice gives what "Default" says to the cells where a conditional format is
+        // in force, over the letter that they have.
+        let text0 = as_elements(format!("<style:text-properties{letters0}/>"));
         let styles = format!(
-            "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles>{markers}{rows}<style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/>{text0}</style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}{own0}</style:style>{common}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
+            "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles>{markers}{rows}<style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/>{text0}</style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}</style:style>{common}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
             data0.as_ref().map(|d| format!(" style:data-style-name=\"{d}\"")).unwrap_or_default(),
             if c0.is_empty() { String::new() } else { as_elements(format!("<style:table-cell-properties{c0}/>")) },
             if p0.is_empty() { String::new() } else { format!("<style:paragraph-properties{p0}/>") },

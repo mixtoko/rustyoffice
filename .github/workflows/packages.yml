@@ -487,18 +487,19 @@ jobs:
           ARCH: ${{ matrix.arch }}
           EXPECT_VERSION: ${{ needs.version.outputs.version }}
 
+  # Often no arm64 machine is free for hours. The tag has the same commit as the release branch,
+  # already tried there on both: what is about to be published is tried on the other one.
   install-macos:
     name: Install on macOS ${{ matrix.arch }}
     needs: [version, macos, samples]
     strategy:
       fail-fast: false
       matrix:
+        arch: ${{ fromJSON(github.ref_type == 'tag' && '["x86_64"]' || '["arm64", "x86_64"]') }}
         include:
-          - arch: arm64
-            os: macos-latest
           - arch: x86_64
             os: macos-15-intel
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os || 'macos-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

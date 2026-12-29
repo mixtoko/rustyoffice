@@ -503,9 +503,22 @@ fn has_macros(b: &[u8]) -> bool {
 }
 
 /// A document of Office as other programs get it, if that is not as it is: its objects in ODF are
-/// translated, so that Office opens them (they come so from a file that was ODF), and its charts do
-/// not have inside the ones they were. With what is lost of them.
+/// translated, so that Office opens them (they come so from a file that was ODF), its validations are
+/// those that Excel takes, and its charts do not have inside the ones they were. With what is lost of them.
 pub fn for_office(b: &Arc<Vec<u8>>) -> Option<crate::Converted> {
+    let Some(c) = crate::sheets::long_validations::for_office(b) else { return parts_for_office(b) };
+    let mut warnings = c.warnings;
+    let b = Arc::new(c.bytes);
+    let bytes = match parts_for_office(&b) {
+        Some(more) => {
+            warnings.extend(more.warnings);
+            more.bytes
+        }
+        None => Arc::unwrap_or_clone(b),
+    };
+    Some(crate::Converted { bytes, warnings })
+}
+fn parts_for_office(b: &Arc<Vec<u8>>) -> Option<crate::Converted> {
     let r = objects_for_office(b);
     match crate::chart::without_originals(r.as_ref().map_or(b, |c| &c.bytes)) {
         Some(bytes) => Some(crate::Converted { bytes, warnings: r.map(|c| c.warnings).unwrap_or_default() }),

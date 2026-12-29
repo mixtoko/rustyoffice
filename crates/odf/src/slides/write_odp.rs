@@ -124,6 +124,8 @@ struct CommonStyles {
     /// With the drawing of LibreOffice, or as long as wide, as in PowerPoint.
     arrowheads: Vec<(ArrowHead, bool)>,
     dashes: Vec<DashStyle>,
+    /// The attributes of those that are only of ODF.
+    own_dashes: Vec<String>,
     fonts: Vec<String>,
     /// There are letters of Asian or complex scripts, which have a font, a size and a weight of their own.
     scripts: bool,
@@ -278,7 +280,7 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     meta += "</office:meta></office:document-meta>";
     w.start_file("meta.xml", op).map_err(bad)?;
     w.write_all(meta.as_bytes()).map_err(|e| e.to_string())?;
-    if let Some(s) = super::guides::settings(HEADER, &p.guides, p.scale, !p.greatest_gap) {
+    if let Some(s) = super::guides::settings(HEADER, &p.guides, p.scale, !p.greatest_gap, p.tab) {
         w.start_file("settings.xml", op).map_err(bad)?;
         w.write_all(s.as_bytes()).map_err(|e| e.to_string())?;
         manifest += "<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/>";
@@ -336,6 +338,7 @@ fn named_styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &Hash
             Some(l) => {
                 g += &line_attrs(l, &mut ctx);
                 super::tips::to_odf(&mut g, f, &mut ctx.com.arrowheads);
+        super::tips::dashes_to_odf(&mut g, f, &mut ctx.com.own_dashes);
             }
             None => g += " draw:stroke=\"none\"",
         }
@@ -534,12 +537,13 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
     for (k, own) in ["", "-show", "-view"].iter().zip(&p.own) {
         lines += &ppt_kept::attr(own).replacen(" ro:ppt=", &format!(" ro:ppt{k}="), 1);
     }
+    lines += &super::guides::colors_attr(&p.guides);
     let (open, close) = if drawing {
         (format!("<office:drawing{lines}>"), "</office:drawing>".to_string())
     } else {
         let name = |k: usize| p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1)));
         let show = super::show::to_odp(&p.show, &name);
-        let sections = super::sections::write(&p.slides, &|k| name(k).unwrap_or_default());
+        let sections = super::sections::write(&p.slides, &p.empty_sections, &|k| name(k).unwrap_or_default());
         (format!("<office:presentation{lines}{}>{footers}", p.first.map_or(String::new(), |n| format!(" ro:first-number=\"{n}\""))), format!("{sections}{show}</office:presentation>"))
     };
     let before = format!(
@@ -749,6 +753,9 @@ fn definitions(com: &CommonStyles) -> String {
     for g in &com.dashes {
         objects += &dash_def(*g);
     }
+    for (i, d) in com.own_dashes.iter().enumerate() {
+        let _ = write!(objects, "<draw:stroke-dash draw:name=\"Rayas{}\"{d}/>", i + 1);
+    }
     objects
 }
 
@@ -956,13 +963,22 @@ fn line_attrs(l: &Line, ctx: &mut Ctx) -> String {
 
 /// Whether the letters go turned. LibreOffice only turns those of a shape, and when it is said among what is drawn.
 fn turned(t: &Body) -> bool {
-    t.vertical && !matches!(t.way, Some("eaVert" | "mongolianVert"))
+    t.vertical && !t.in_columns()
 }
 const BLANK: &str = " draw:textarea-horizontal-align=\"center\" draw:textarea-vertical-align=\"middle\"";
 const CENTERED: &str = "<style:paragraph-properties fo:text-align=\"center\"/>";
-fn body_attrs(t: &Body, text_box: bool) -> String {
+/// `columns`: it is written as columns that go from right to left (`tb-rl`).
+fn body_attrs(t: &Body, text_box: bool, columns: bool) -> String {
     let mut s = String::new();
-    if let Some(a) = t.anchor {
+    if columns {
+        // They begin on the right.
+        s += match t.anchor {
+            None | Some(TextAnchor::Top) => " draw:textarea-horizontal-align=\"right\"",
+            Some(TextAnchor::Medium) => " draw:textarea-horizontal-align=\"center\"",
+            Some(TextAnchor::Bottom) => " draw:textarea-horizontal-align=\"left\"",
+        };
+        s += if t.centered { " draw:textarea-vertical-align=\"middle\"" } else { " draw:textarea-vertical-align=\"top\"" };
+    } else if let Some(a) = t.anchor {
         s += match a {
             TextAnchor::Top => " draw:textarea-vertical-align=\"top\"",
             TextAnchor::Medium => " draw:textarea-vertical-align=\"middle\"",
@@ -984,7 +1000,7 @@ fn body_attrs(t: &Body, text_box: bool) -> String {
         None if !text_box => s += " draw:auto-grow-height=\"false\"",
         None => {}
     }
-    if let Some(w) = t.way.filter(|_| t.vertical) {
+    if let Some(w) = t.way.or(columns.then_some("vert")).filter(|_| t.vertical) {
         let _ = write!(s, " ro:vertical=\"{w}\"");
     }
     match t.wrap {
@@ -1069,20 +1085,29 @@ fn para_attrs(p: &Paragraph, with_margin: bool) -> String {
     if p.align == Some(Align::Just) && p.own.as_ref().is_some_and(|o| o.contains(" algn=\"dist\"")) {
         s += " fo:text-align-last=\"justify\"";
     }
+    if let Some(t) = p.tab {
+        let _ = write!(s, " loext:tab-stop-distance=\"{}\"", cm(t));
+    }
     s + &ppt_kept::attr(&p.own)
 }
 
 /// Those of ODF are measured from the left margin of the paragraph, not from the edge.
-fn tab_stops(tabs: &[(Emu, TabKind)], left: Emu) -> String {
+fn tab_stops(tabs: &[(Emu, TabKind)], fills: Option<&str>, left: Emu) -> String {
+    let mut fills = fills.unwrap_or("").chars();
     let mut s = String::from("<style:tab-stops>");
     for (at, kind) in tabs {
+        let (fill, at_sign) = (fills.next().unwrap_or(' '), fills.next().filter(|c| *c != ' ').unwrap_or(','));
         let kind = match kind {
-            TabKind::Left => "",
-            TabKind::Center => " style:type=\"center\"",
-            TabKind::Right => " style:type=\"right\"",
-            TabKind::Decimal => " style:type=\"char\" style:char=\",\"",
+            TabKind::Left => "".into(),
+            TabKind::Center => " style:type=\"center\"".into(),
+            TabKind::Right => " style:type=\"right\"".into(),
+            TabKind::Decimal => format!(" style:type=\"char\" style:char=\"{}\"", xml_escape(&at_sign.to_string())),
         };
-        let _ = write!(s, "<style:tab-stop style:position=\"{}\"{kind}/>", cm(at.saturating_sub(left)));
+        let filled = match fill {
+            ' ' => String::new(),
+            c => format!(" style:leader-style=\"{}\" style:leader-text=\"{}\"", if c == '.' { "dotted" } else { "solid" }, xml_escape(&c.to_string())),
+        };
+        let _ = write!(s, "<style:tab-stop style:position=\"{}\"{kind}{filled}/>", cm(at.saturating_sub(left)));
     }
     s + "</style:tab-stops>"
 }
@@ -1129,7 +1154,7 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
         }
     }
     if let Some(b) = l.strike {
-        s += [" style:text-line-through-style=\"none\"", " style:text-line-through-style=\"solid\"", " style:text-line-through-style=\"solid\" style:text-line-through-type=\"double\""][b as usize % 3];
+        s += [" style:text-line-through-style=\"none\"", " style:text-line-through-style=\"solid\" style:text-line-through-type=\"single\"", " style:text-line-through-style=\"solid\" style:text-line-through-type=\"double\""][b as usize % 3];
     }
     if let Some(k) = l.caps {
         s += [" fo:text-transform=\"none\" fo:font-variant=\"normal\"", " fo:text-transform=\"uppercase\"", " fo:font-variant=\"small-caps\""][k as usize % 3];
@@ -1156,9 +1181,9 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
     if let Some(o) = l.shadow {
         s += if o { " fo:text-shadow=\"1pt 1pt\"" } else { " fo:text-shadow=\"none\"" };
     }
-    if let Some(b) = l.base.filter(|b| *b != 0) {
+    if let Some(b) = l.base {
         // As big as they are drawn, that is what is seen when the file is opened again.
-        let _ = write!(s, " style:text-position=\"{}% 66%\"", b.clamp(-100, 100));
+        let _ = write!(s, " style:text-position=\"{}% {}%\"", b.clamp(-100, 100), if b == 0 { 100 } else { 66 });
     }
     if let Some(l) = l.lang {
         s += &l.odf();
@@ -1486,6 +1511,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
     if let Some(l) = &f.line {
         g += &line_attrs(l, ctx);
         super::tips::to_odf(&mut g, f, &mut ctx.com.arrowheads);
+        super::tips::dashes_to_odf(&mut g, f, &mut ctx.com.own_dashes);
     }
     // Of a picture, also of one in a placeholder: what is cropped of it and how it is mirrored.
     let mut bbox = f.bbox;
@@ -1517,7 +1543,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         }
         let pres = pres_style(m.class, ctx);
         let t = f.text.clone().unwrap_or_default();
-        g += &(body_attrs(&t, true) + &margins(&t));
+        g += &(body_attrs(&t, true, t.vertical && !t.upwards) + &margins(&t));
         // One with text that does not fit as its master says so itself.
         if !ctx.in_master && !matches!(t.fitting, Some(Wrap::Shrink(..))) && !(f.empty && t.fitting.is_none()) && ctx.p.masters.get(ctx.master).is_some_and(|x| shrinks(x, m.class)) {
             g += " draw:fit-to-size=\"false\" style:shrink-to-fit=\"false\"";
@@ -1628,7 +1654,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 g += " draw:fill=\"none\"";
             }
             if let Some(t) = f.text.as_ref().filter(|t| t.margins.is_some() || t.wrap.is_some()) {
-                g += &(body_attrs(t, false) + &margins(t));
+                g += &(body_attrs(t, false, false) + &margins(t));
             }
             super::curved::to_odf(&mut g, f);
             let length = super::extras::get(&f.extras, "measure").map(MeasureLook::read);
@@ -1700,6 +1726,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 if let Some(l) = &f.line {
                     g += &line_attrs(l, ctx);
                     super::tips::to_odf(&mut g, f, &mut ctx.com.arrowheads);
+        super::tips::dashes_to_odf(&mut g, f, &mut ctx.com.own_dashes);
                 }
             } else if f.fill.is_none() {
                 g += " draw:fill=\"none\"";
@@ -1794,7 +1821,10 @@ pub(super) fn place(f: &Shape) -> String {
     let Some(t) = &f.text else {
         return format!("{BLANK}{}", if plain_shape(f).is_none() { " draw:auto-grow-height=\"false\"" } else { "" });
     };
-    let turned = t.vertical && !matches!(t.way, Some("eaVert" | "mongolianVert"));
+    if t.in_columns() {
+        return body_attrs(t, text_box, true);
+    }
+    let turned = turned(t);
     let upright_box = text_box && !turned;
     let plain = !upright_box && !turned && plain_shape(f).is_some();
     let across = match (&t.warp, t.centered, plain || t.wrap == Some(false)) {
@@ -1807,15 +1837,15 @@ pub(super) fn place(f: &Shape) -> String {
         },
         _ => grows_from(t, upright_box),
     };
-    format!(" draw:textarea-horizontal-align=\"{across}\"{}", body_attrs(t, text_box))
+    format!(" draw:textarea-horizontal-align=\"{across}\"{}", body_attrs(t, text_box, false))
 }
 /// Those of a path.
 pub(super) fn path_place(f: &Shape) -> String {
     match &f.text {
         None if matches!(&f.kind, Kind::Custom(v) if v[0].fill) => format!("{BLANK} draw:auto-grow-height=\"false\""),
         None => String::new(),
-        Some(t) if t.centered => format!(" draw:textarea-horizontal-align=\"center\"{}", body_attrs(t, false)),
-        Some(t) => body_attrs(t, false),
+        Some(t) if t.centered => format!(" draw:textarea-horizontal-align=\"center\"{}", body_attrs(t, false, false)),
+        Some(t) => body_attrs(t, false, false),
     }
 }
 /// The alignment of the shape itself, for one whose text does not wrap and has no side in its attributes `place`:
@@ -2149,7 +2179,7 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
         }
         let mut body_style = String::new();
         let left = p.margin_left.or(base.as_ref().and_then(|b| b.margin_left)).unwrap_or(0);
-        let stops = p.tabs.as_ref().map(|t| tab_stops(t, left)).unwrap_or_default();
+        let stops = p.tabs.as_ref().map(|t| tab_stops(t, p.fills.as_deref(), left)).unwrap_or_default();
         if !pp.is_empty() || !stops.is_empty() {
             let _ = write!(body_style, "<style:paragraph-properties{pp}>{stops}</style:paragraph-properties>");
         }

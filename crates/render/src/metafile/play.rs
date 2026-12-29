@@ -700,62 +700,7 @@ fn spaced(s: &Shape, steps: &[f64], em: f64) -> Option<Shape> {
 fn symbolic(f: &Font) -> bool {
     f.name.eq_ignore_ascii_case("symbol")
 }
-/// Letters of the Symbol font, as they are in Unicode.
-fn symbol(c: char) -> char {
-    const UPPER: &str = "ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ";
-    const LOWER: &str = "αβχδεφγηιϕκλμνοπθρστυϖωξψζ";
-    let v = match c as u32 {
-        v @ 0xF000..=0xF0FF => v - 0xF000,
-        v => v,
-    };
-    let letter = |s: &str, a: u32| s.chars().nth((v - a) as usize).unwrap_or(c);
-    match v {
-        0x41..=0x5A => letter(UPPER, 0x41),
-        0x61..=0x7A => letter(LOWER, 0x61),
-        0x22 => '∀',
-        0x24 => '∃',
-        0x27 => '∋',
-        0x2A => '∗',
-        0x2D => '−',
-        0x40 => '≅',
-        0x5C => '∴',
-        0x5E => '⊥',
-        0xA3 => '≤',
-        0xA5 => '∞',
-        0xAB => '↔',
-        0xAC => '←',
-        0xAD => '↑',
-        0xAE => '→',
-        0xAF => '↓',
-        0xB0 => '°',
-        0xB1 => '±',
-        0xB3 => '≥',
-        0xB4 => '×',
-        0xB5 => '∝',
-        0xB6 => '∂',
-        0xB7 => '•',
-        0xB8 => '÷',
-        0xB9 => '≠',
-        0xBA => '≡',
-        0xBB => '≈',
-        0xBC => '…',
-        0xC5 => '⊕',
-        0xC6 => '∅',
-        0xC7 => '∩',
-        0xC8 => '∪',
-        0xCE => '∈',
-        0xD0 => '∠',
-        0xD1 => '∇',
-        0xD5 => '∏',
-        0xD6 => '√',
-        0xD7 => '⋅',
-        0xDB => '⇔',
-        0xDE => '⇒',
-        0xE5 => '∑',
-        0xF2 => '∫',
-        v => char::from_u32(v).unwrap_or(c),
-    }
-}
+use ooxml::symbol_fonts::letter as symbol;
 
 /// Text in the code page of a font's character set.
 pub fn decode(b: &[u8], charset: u8) -> String {

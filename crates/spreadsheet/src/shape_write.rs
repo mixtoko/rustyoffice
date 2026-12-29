@@ -135,7 +135,10 @@ impl Editor {
         self.package.refresh();
         let mut t = Tree::read(&self.package.part(&d).map_err(err)?).map_err(err)?;
         let x = anchor(&mut t, o.n).and_then(|e| held(e, is_drawn)).ok_or(BAD)?;
-        let sp = shape(x, member, size_of(h, o)).and_then(|id| x.find(id)).ok_or(BAD)?.clone();
+        let mut sp = shape(x, member, size_of(h, o)).and_then(|id| x.find(id)).ok_or(BAD)?.clone();
+        if let Some(s) = sp.attr("textlink").and_then(|c| l.said_by(i, &c)) {
+            crate::linked_text::put(&mut sp, &s);
+        }
         t.root = body_of(&mut t, &sp, &l.styles.theme).ok_or(BAD)?;
         Ok(t)
     }
@@ -145,15 +148,21 @@ impl Editor {
         self.whole(l, (i, crate::Range::single(0, 0)), |s, l| {
             let mut body = body.clone();
             s.link_text(i, &mut body, links)?;
+            let was = s.take_text(l, i, k, member).ok().map(|t| crate::linked_text::text(&t.root));
             s.unrecorded(|s| {
                 s.touch_drawing(l, i, |t, h| {
                     let o = h.objects.get(k).filter(|o| !o.art).ok_or(BAD)?;
                     let size = size_of(h, o);
                     let x = anchor(t, o.n).and_then(|e| held_mut(e, is_drawn)).ok_or(BAD)?;
                     let sp = shape(x, member, size).and_then(|id| x.find_mut(id)).ok_or(BAD)?;
+                    let same = was.is_some_and(|w| w == crate::linked_text::text(&body));
                     match sp.child_mut("txBody") {
                         Some(b) => *b = body,
                         None => insert(sp, body, ORDER),
+                    }
+                    // What is written by hand would go as soon as another program looks at its cell.
+                    if !same {
+                        crate::linked_text::unlink(sp);
                     }
                     Ok(())
                 })?;

@@ -458,3 +458,206 @@ fn a_table_fits_the_page_it_goes_to() {
     let after = widths(&mut e, 1);
     assert!(before.iter().zip(&after).all(|(a, b)| (a * 2. - b).abs() < 0.5), "{before:?} {after:?}");
 }
+
+/// The part `name` of a file, and its relationships.
+fn part_and_rels(b: &[u8], name: &str) -> (String, String) {
+    let mut q = Package::from_bytes(b.to_vec()).unwrap();
+    [name.to_string(), rels_path(name)].map(|n| String::from_utf8(q.part(&n).unwrap()).unwrap()).into()
+}
+/// Two slides; the first one has, in its notes, a picture, a drawn box, a link of a word and one to the other slide.
+fn with_drawn_notes(text: &str) -> Editor {
+    let mut e = Editor::blank();
+    e.new_slide(Some(0), 1).unwrap();
+    e.set_notes(0, "word").unwrap();
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let n = "ppt/notesSlides/notesSlide1.xml";
+    let more = concat!(
+        "<p:pic><p:nvPicPr><p:cNvPr id=\"20\" name=\"Photo\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed=\"rId7\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"900000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>",
+        "<p:sp><p:nvSpPr><p:cNvPr id=\"21\" name=\"Drawn box\"><a:hlinkClick r:id=\"rId9\" action=\"ppaction://hlinksldjump\"/></p:cNvPr><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"900000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:sp></p:spTree>"
+    );
+    let x = String::from_utf8(q.part(n).unwrap()).unwrap().replace("</p:spTree>", more);
+    let (a, b) = x.split_at(x.find("word").unwrap());
+    let run = a.rfind("<a:t>").unwrap();
+    // Its letters are a link.
+    let head = a[..run].rsplit_once("<a:r>").unwrap().0;
+    let x = format!("{head}<a:r><a:rPr lang=\"en-US\"><a:hlinkClick r:id=\"rId8\"/></a:rPr><a:t>{}", b.replacen("word", text, 1));
+    q.set(n, x.into_bytes());
+    let r = String::from_utf8(q.part(&rels_path(n)).unwrap()).unwrap();
+    let rel = |id: &str, kind: &str, to: &str| format!("<Relationship Id=\"{id}\" Type=\"{REL}/{kind}\" Target=\"{to}\"/>");
+    let more = rel("rId7", "image", "../media/photo.png") + &rel("rId8", "hyperlink", "https://example.org/x\" TargetMode=\"External") + &rel("rId9", "slide", "../slides/slide2.xml") + "</Relationships>";
+    q.set(&rels_path(n), r.replace("</Relationships>", &more).into_bytes());
+    q.set("ppt/media/photo.png", PNG.to_vec());
+    let t = String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap();
+    if !t.contains("Extension=\"png\"") {
+        q.set("[Content_Types].xml", t.replacen("<Default ", "<Default Extension=\"png\" ContentType=\"image/png\"/><Default ", 1).into_bytes());
+    }
+    Editor::new(q.write_linked().unwrap()).unwrap()
+}
+/// That the notes with the name `n` have all that was drawn in them.
+fn drawn_notes(b: &[u8], n: &str, other: &str) {
+    sound(b);
+    let (x, r) = part_and_rels(b, n);
+    assert!(x.contains("Drawn box") && x.contains("Photo") && x.contains("hlinksldjump"), "{x}");
+    let mut q = Package::from_bytes(b.to_vec()).unwrap();
+    let rels = q.relationships(n);
+    let named = |after: &str| {
+        let s = &x[x.find(after).unwrap() + after.len()..];
+        rels.get(s.split('"').next().unwrap()).unwrap_or_else(|| panic!("{r}")).clone()
+    };
+    assert_eq!(q.part(&named("<a:blip r:embed=\"").target).unwrap(), PNG);
+    assert_eq!(named("<a:rPr lang=\"en-US\"><a:hlinkClick r:id=\"").target, "https://example.org/x");
+    assert_eq!(named("name=\"Drawn box\"><a:hlinkClick r:id=\"").target, other);
+    assert_eq!(rels.values().filter(|r| r.kind == "notesMaster").count(), 1);
+}
+#[test]
+fn a_copy_of_a_slide_has_what_was_drawn_in_its_notes() {
+    // Also when there is nothing written in them.
+    for text in ["word", " "] {
+        let mut e = with_drawn_notes(text);
+        e.duplicate(0).unwrap();
+        // A copy of the copy, before saving.
+        e.duplicate(1).unwrap();
+        let b = e.bytes().unwrap();
+        for n in 2..4 {
+            drawn_notes(&b, &format!("ppt/notesSlides/notesSlide{n}.xml"), "ppt/slides/slide2.xml");
+        }
+        assert!(b == e.bytes().unwrap());
+    }
+    let mut e = with_drawn_notes("word");
+    e.duplicate(0).unwrap();
+    assert_eq!(e.strip(super::strip::Strip { notes: true, ..Default::default() }).unwrap(), [0, 0, 2]);
+    assert!(!sound(&e.bytes().unwrap()).iter().any(|n| n.contains("notesSlide") || n.contains("photo")));
+}
+#[test]
+fn a_slide_brought_has_what_was_drawn_in_its_notes() {
+    let mut o = with_drawn_notes("word");
+    let mut e = Editor::blank();
+    e.import_slides(&mut o, &[0, 1], 1, true).unwrap();
+    drawn_notes(&e.bytes().unwrap(), "ppt/notesSlides/notesSlide1.xml", "ppt/slides/slide3.xml");
+    assert!(!e.take_links_left());
+    let mut e = Editor::blank();
+    let b = o.copy_slides(&[0, 1]).unwrap();
+    e.paste_slides(&b, 1, true).unwrap();
+    drawn_notes(&e.bytes().unwrap(), "ppt/notesSlides/notesSlide1.xml", "ppt/slides/slide3.xml");
+}
+#[test]
+fn a_link_to_a_custom_show_does_not_start_another() {
+    let shows = |e: &mut Editor, name: &str| {
+        let s = ShowSettings { custom: vec![CustomShow { name: name.into(), slides: vec![0] }], ..Default::default() };
+        e.set_show_settings(&s).unwrap();
+    };
+    let mut o = Editor::blank();
+    o.insert_shape(0, 0, [100., 100., 200., 100.]).unwrap();
+    shows(&mut o, "Short");
+    let mut q = Package::from_bytes(o.bytes().unwrap()).unwrap();
+    let p = "ppt/slides/slide1.xml";
+    let x = String::from_utf8(q.part(p).unwrap()).unwrap();
+    let at = x.rfind("<p:cNvPr ").unwrap();
+    let end = at + x[at..].find("/>").unwrap();
+    q.set(p, format!("{}><a:hlinkClick r:id=\"\" action=\"ppaction://customshow?id=0&amp;return=true\"/></p:cNvPr>{}", &x[..end], &x[end + 2..]).into_bytes());
+    let mut o = Editor::new(q.write_linked().unwrap()).unwrap();
+    let links = |e: &mut Editor| {
+        let b = e.bytes().unwrap();
+        let mut q = Package::from_bytes(b).unwrap();
+        (1..=e.num()).filter(|k| String::from_utf8(q.part(&format!("ppt/slides/slide{k}.xml")).unwrap()).unwrap().contains("customshow?id=0")).count()
+    };
+    assert_eq!(links(&mut o), 1);
+    // Another one with that number is another show; the same one is a version of the presentation.
+    for (name, left) in [("Other", true), ("Short", false)] {
+        let mut e = Editor::blank();
+        shows(&mut e, name);
+        e.import_slides(&mut o, &[0], 1, true).unwrap();
+        assert_eq!((e.take_links_left(), links(&mut e)), (left, usize::from(!left)), "{name}");
+    }
+    // From another window, slides and shapes; and in the same one.
+    let b = o.copy_slides(&[0]).unwrap();
+    let mut e = Editor::blank();
+    shows(&mut e, "Other");
+    e.paste_slides(&b, 1, true).unwrap();
+    assert_eq!((e.take_links_left(), links(&mut e)), (true, 0));
+    let s = o.draw(0, &mut Fonts::default()).unwrap().1.last().unwrap().id;
+    let c = o.copy(0, &[(s, [100., 100., 200., 100.])]).unwrap();
+    let shapes = o.clip_bytes(0, &c).unwrap();
+    e.paste_bytes(0, &shapes).unwrap();
+    assert_eq!((e.take_links_left(), links(&mut e)), (true, 0));
+    o.paste_slides(&b, 1, true).unwrap();
+    assert_eq!((o.take_links_left(), links(&mut o)), (false, 2));
+}
+#[test]
+fn links_to_slides_that_do_not_come_are_told() {
+    let mut o = other();
+    // Both slides: the link still leads to the other one.
+    let mut e = Editor::blank();
+    e.import_slides(&mut o, &[0, 2], 1, true).unwrap();
+    assert!(!e.take_links_left());
+    e.import_slides(&mut o, &[2], 1, true).unwrap();
+    assert_eq!([e.take_links_left(), e.take_links_left()], [true, false]);
+    // The same from another window, where only what was copied is known.
+    for (picked, left) in [(&[0, 2][..], false), (&[2], true)] {
+        let b = o.copy_slides(picked).unwrap();
+        let mut e = Editor::blank();
+        e.paste_slides(&b, 1, true).unwrap();
+        assert_eq!(e.take_links_left(), left, "{picked:?}");
+        sound(&e.bytes().unwrap());
+    }
+    // Those of a file are not left leading nowhere.
+    sound(&o.slides_bytes(&[2]).unwrap());
+    // Where it was copied from, nothing is lost.
+    let b = o.copy_slides(&[2]).unwrap();
+    o.paste_slides(&b, 3, true).unwrap();
+    assert!(!o.take_links_left());
+}
+#[test]
+fn the_button_of_a_master_leads_to_the_slide_that_came() {
+    let mut o = Editor::blank();
+    o.new_slide(Some(0), 1).unwrap();
+    o.ensure_masters();
+    let s = o.insert_shape(MASTER, 0, [10., 10., 50., 50.]).unwrap();
+    o.set_click_action(MASTER, &[s], Some(&ClickAction::Slide(1))).unwrap();
+    let mut o = Editor::new(o.bytes().unwrap()).unwrap();
+    let mut e = Editor::blank();
+    e.import_slides(&mut o, &[0, 1], 1, true).unwrap();
+    assert!(!e.take_links_left());
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let all: Vec<String> = q.names().filter(|n| n.starts_with("ppt/slidemasters/slidemaster")).map(String::from).collect();
+    let to: Vec<String> = all.iter().flat_map(|n| q.relationships(n).into_values()).filter(|r| r.kind == "slide").map(|r| r.target).collect();
+    assert_eq!(to, ["ppt/slides/slide3.xml"]);
+}
+#[test]
+fn what_was_drawn_in_a_master_is_told_when_another_takes_its_place() {
+    let designed = |k| Editor::from_package(crate::designs::designed(k, "Calibri")).unwrap();
+    // The pieces of a design go with it.
+    let mut e = designed(2);
+    e.apply_design(&mut designed(3), None).unwrap();
+    assert!(!e.take_drawings_left());
+    type Draw = fn(&mut Editor, usize);
+    let all: [Draw; 3] = [
+        |e, i| { e.insert_image(i, PNG.to_vec(), "png", 40, 30).unwrap(); },
+        |e, i| { e.insert_shape(i, 0, [10., 10., 50., 50.]).unwrap(); },
+        |e, i| { e.insert_text_box(i, [10., 10., 50., 50.]).unwrap(); },
+    ];
+    for (k, draw) in all.iter().enumerate() {
+        for i in [MASTER, MASTER + 1] {
+            let mut e = Editor::blank();
+            e.ensure_masters();
+            draw(&mut e, i);
+            let mut e = Editor::new(e.bytes().unwrap()).unwrap();
+            // Only for some slides, the master stays.
+            e.new_slide(Some(0), 1).unwrap();
+            e.apply_design(&mut designed(2), Some(&[1])).unwrap();
+            assert!(!e.take_drawings_left());
+            e.apply_design(&mut designed(3), None).unwrap();
+            assert_eq!([e.take_drawings_left(), e.take_drawings_left()], [true, false], "{k} {i}");
+        }
+    }
+    // The same logo in the new one.
+    let logo = || {
+        let mut e = Editor::blank();
+        e.ensure_masters();
+        e.insert_image(MASTER, PNG.to_vec(), "png", 40, 30).unwrap();
+        e
+    };
+    let mut e = logo();
+    e.apply_design(&mut logo(), None).unwrap();
+    assert!(!e.take_drawings_left());
+}

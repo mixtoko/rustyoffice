@@ -83,6 +83,28 @@ pub fn xe_of(levels: &[&str]) -> String {
 pub fn xe_is_main(instr: &str) -> bool {
     words(instr).iter().skip(2).any(|w| w.eq_ignore_ascii_case("\\b"))
 }
+/// What else an `XE` says of its entry: its number in italics, the pages of a bookmark, a text instead of the
+/// number, the index it is of and how it is read. As it goes at the end of the instruction.
+pub fn xe_more(instr: &str) -> String {
+    let w = words(instr);
+    let mut o = String::new();
+    let mut k = 2;
+    while let Some(x) = w.get(k) {
+        k += 1;
+        let x = x.to_ascii_lowercase();
+        if x == "\\i" && !o.contains(" \\i") {
+            o.push_str(" \\i");
+        } else if matches!(x.as_str(), "\\r" | "\\t" | "\\f" | "\\y") {
+            let Some(v) = w.get(k).filter(|v| !v.starts_with('\\')) else { continue };
+            k += 1;
+            let v: String = v.chars().filter(|c| !c.is_control() && !matches!(c, '"' | '\\')).take(200).collect();
+            if !v.trim().is_empty() && !o.contains(&format!(" {x} ")) {
+                o.push_str(&format!(" {x} \"{v}\""));
+            }
+        }
+    }
+    o
+}
 /// The entry of an index that a `TC` marks: its text, its level and what the index is called, if it is not the table of contents.
 pub fn parse_tc(instr: &str) -> Option<(String, u8, Option<String>)> {
     let w = words(instr);
@@ -626,6 +648,8 @@ mod tests {
         for x in ["", "TC", "TC \"\"", "TOC \"x\"", "TC \" \" \\l 2"] {
             assert_eq!(parse_tc(x), None, "{x}");
         }
+        assert_eq!(xe_more("XE \"a\" \\b \\I \\t \"See c\" \\r mark \\r other \\z \\y"), " \\i \\t \"See c\" \\r \"mark\"");
+        assert_eq!(xe_more(&format!("XE \"a\"{}", xe_more("XE \"a\" \\f \"x\\\"y\" \\i"))), " \\f \"xy\" \\i");
         assert!(xe_is_main("XE \"a\" \\b") && !xe_is_main("XE \"\\\\b\"") && !xe_is_main("XE \"a\" \\i"));
     }
     #[test]

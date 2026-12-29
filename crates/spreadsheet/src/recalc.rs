@@ -393,6 +393,8 @@ struct Laid {
     values: Option<Vec<Value>>,
     /// Without them because it reads itself.
     circular: bool,
+    /// Without them because it, or what it reads, is not known here: it keeps the cells it had.
+    stays: bool,
 }
 
 /// Computes the given formulas, each one after those it needs. Those that cannot be
@@ -632,6 +634,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             }
             stack.pop();
             on_stack[index] = false;
+            let read = n.e.is_some();
             nodes[index] = None;
             if area(&g) > MANY {
                 pending.remove_wide(p.0, g);
@@ -653,7 +656,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             // An array that changes size, or one from a file with cells missing.
             let settled = if res.is_none() { g.is_single() && wants.is_none() } else { to == g };
             if dynamic && (!settled || missing(&l.sheets[p.0], g)) || array && !dynamic && res.is_some() && missing(&l.sheets[p.0], g) {
-                let x = Laid { p, size, values: res, circular };
+                let x = Laid { p, size, values: res, circular, stays: !circular && read };
                 run.moved += l.sheets[p.0].cells.len();
                 if run.moved < MAX_MOVED {
                     let from = deltas.len();
@@ -755,7 +758,7 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
         let books = &l.books;
         let h = Arc::make_mut(&mut l.sheets[i]);
         let mut items: Vec<(u32, u32, Option<Cell>, Option<Formula>)> = vec![];
-        for Laid { p, size, values, circular } in batch {
+        for Laid { p, size, values, circular, stays } in batch {
             let Some(mut a) = h.arrays.at(p.1, p.2).copied() else { continue };
             let (old, was) = (a.range, a.wanted);
             let computed = values.is_some();
@@ -763,7 +766,10 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
             a.wanted = None;
             if !a.is_dynamic() {
             } else if !computed {
-                a.range = Range::single(p.1, p.2);
+                // Its cells are still its own if it is not known here: whoever reads them has no value either.
+                if !stays {
+                    a.range = Range::single(p.1, p.2);
+                }
             } else {
                 let to = Range { f0: p.1, c0: p.2, f1: p.1.saturating_add(size.0 - 1), c1: p.2.saturating_add(size.1 - 1) };
                 run.work += (h.merged.len() + h.tables.len() + h.pivots.len()) as u64;

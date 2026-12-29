@@ -28,6 +28,10 @@ fn emu(pt: f32) -> i64 {
     (pt as f64 * 12_700.).round().clamp(-2e9, 2e9) as i64
 }
 
+/// `\sl1000` is the word for a line as high as what it has: the nearest one is said instead.
+fn sl(v: i64) -> i64 {
+    if v == 1000 { 1001 } else { v }
+}
 /// Text with the specials of RTF escaped and what is not ASCII as `\uN?`.
 fn escape(s: &str, o: &mut String) {
     for c in s.chars() {
@@ -60,11 +64,13 @@ fn name(s: &str) -> String {
 }
 
 /// The languages by their Windows number; the first of each one is the usual.
-const LANGUAGES: [(&str, u16); 41] = [
+const LANGUAGES: [(&str, u16); 53] = [
         ("ca-ES", 1027), ("de-DE", 1031), ("en-US", 1033), ("es-ES", 3082), ("es-ES", 1034), ("es-MX", 2058), ("es-AR", 11274), ("fr-FR", 1036), ("it-IT", 1040), ("nl-NL", 1043), ("pl-PL", 1045),
         ("pt-BR", 1046), ("ru-RU", 1049), ("eu-ES", 1069), ("gl-ES", 1110), ("en-GB", 2057), ("pt-PT", 2070), ("ar-SA", 1025), ("he-IL", 1037), ("fa-IR", 1065), ("ur-PK", 1056),
         ("zh-CN", 2052), ("zh-TW", 1028), ("ja-JP", 1041), ("ko-KR", 1042), ("cs-CZ", 1029), ("da-DK", 1030), ("el-GR", 1032), ("fi-FI", 1035), ("hu-HU", 1038), ("nb-NO", 1044),
         ("ro-RO", 1048), ("sk-SK", 1051), ("sv-SE", 1053), ("tr-TR", 1055), ("uk-UA", 1058), ("de-AT", 3079), ("de-CH", 2055), ("fr-CA", 3084), ("en-IN", 16393), ("fr-BE", 2060),
+        ("ca-ES-valencia", 2051), ("sr-Cyrl-RS", 10266), ("sr-RS", 10266), ("sr-Latn-RS", 9242), ("sr-Latn-BA", 6170), ("sr-Cyrl-BA", 7194), ("bs-Latn-BA", 5146), ("hr-HR", 1050), ("sl-SI", 1060), ("bg-BG", 1026),
+        ("vi-VN", 1066), ("th-TH", 1054),
 ];
 /// Windows number of a language.
 fn language(l: &str) -> Option<u16> {
@@ -391,6 +397,9 @@ impl<'a> RtfWriter<'a> {
         if let Some(Some(x)) = &c.border {
             o.push_str("\\chbrdr");
             self.border(&mut o, x);
+        } else if matches!(c.border, Some(None)) {
+            // Over that of the paragraph or of a style of letters.
+            o.push_str("\\chbrdr\\brdrnone");
         }
         match (c.strike, b.strike) {
             (Some(2), _) => o.push_str("\\striked1"),
@@ -557,14 +566,21 @@ impl<'a> RtfWriter<'a> {
         let (a, b) = if p.rtl == Some(true) { (r, l) } else { (l, r) };
         let _ = write!(o, "\\fi{f}\\li{a}\\lin{l}\\ri{b}\\rin{r}\\sb{}\\sa{}", tw(p.before.unwrap_or(0.)).max(0), tw(p.after.unwrap_or(0.)).max(0));
         let _ = match p.line_spacing {
-            Some(LineRule::Prop(m) | LineRule::Added(_, m)) if (m - 1.).abs() > 0.002 => write!(o, "\\sl{}\\slmult1", (m * 240.).round() as i64),
-            Some(LineRule::Exact(v)) => write!(o, "\\sl-{}\\slmult0", tw(v).max(1)),
-            Some(LineRule::AtLeast(v)) if v > 0. => write!(o, "\\sl{}\\slmult0", tw(v)),
+            Some(LineRule::Prop(m) | LineRule::Added(_, m)) if (m - 1.).abs() > 0.002 => write!(o, "\\sl{}\\slmult1", sl((m * 240.).round() as i64)),
+            Some(LineRule::Exact(v)) => write!(o, "\\sl-{}\\slmult0", sl(tw(v).max(1))),
+            Some(LineRule::AtLeast(v)) if v > 0. => write!(o, "\\sl{}\\slmult0", sl(tw(v))),
             _ => Ok(()),
         };
         if let Some(n) = p.outline.map(|n| if n == 0 { 10 } else { n }).filter(|n| *n <= 10) {
             let _ = write!(o, "\\outlinelevel{}", n - 1);
         }
+        o.push_str(match p.word.get("w:textAlignment", "w:val") {
+            Some("top") => "\\fahang",
+            Some("center") => "\\facenter",
+            Some("baseline") => "\\faroman",
+            Some("bottom") => "\\favar",
+            _ => "",
+        });
         o
     }
 
@@ -666,6 +682,12 @@ impl<'a> RtfWriter<'a> {
             Continue::Nothing => 2,
         };
         let _ = write!(o, "{{\\listlevel\\levelnfc{nfc}\\levelnfcn{nfc}\\leveljc{jc}\\leveljcn{jc}\\levelfollow{follow}\\levelstartat{}", l.start.min(32_767));
+        if l.word.get("w:lvlRestart", "w:val") == Some("0") {
+            o.push_str("\\levelnorestart1");
+        }
+        if l.word.on("w:isLgl") {
+            o.push_str("\\levellegal1");
+        }
         // The text, with its length first and the levels it shows as characters 0 to 8; then,
         // where those are.
         let (mut text, mut places, mut len) = (String::new(), String::new(), 0);
@@ -690,18 +712,18 @@ impl<'a> RtfWriter<'a> {
         let _ = write!(o, "{{\\leveltext\\'{len:02x}{text};}}{{\\levelnumbers{places};}}");
         let p = &l.pc;
         for (v, k) in [(p.bold, "b"), (p.italic, "i"), (p.caps, "caps"), (p.small_caps, "scaps")] {
-            if let Some(v) = v {
-                let _ = write!(o, "\\{k}{}", if v { "" } else { "0" });
+            if v == Some(false) {
+                let _ = write!(o, "\\{k}0");
             }
         }
-        if let Some(f) = p.font.as_deref().filter(|f| !f.eq_ignore_ascii_case("OpenSymbol")) {
-            let _ = write!(o, "\\f{}", self.fonts.get(f));
-        }
-        if let Some(s) = p.size {
-            let _ = write!(o, "\\fs{}", (s * 2.).round() as i64);
-        }
-        if let Some(c) = p.color.as_deref() {
-            let _ = write!(o, "\\cf{}", self.color(c));
+        // Only what is its own, as in a character style. Whether it is hidden is not of the text around it.
+        let own = PropC { font: p.font.clone().filter(|f| !f.eq_ignore_ascii_case("OpenSymbol")), ..p.clone() };
+        let around = std::mem::take(&mut self.hidden);
+        self.alone = true;
+        o.push_str(&self.rpr(&own, None));
+        self.hidden = around;
+        if p.color.as_deref() == Some("auto") {
+            o.push_str("\\cf0");
         }
         let _ = write!(o, "\\fi{}\\li{}", tw(-l.indent), tw(l.left));
         if let Some(t) = l.tab.filter(|_| l.continues == Continue::Tab) {
@@ -960,12 +982,13 @@ impl<'a> RtfWriter<'a> {
                     escape(text, &mut t);
                     let _ = write!(self.o, "{{\\tc\\tcl{level}{{\\v {t}}}}}");
                 }
-                Ins::Field { field: Field::IndexEntry { levels, .. }, .. } => {
+                Ins::Field { field: Field::IndexEntry { levels, strong, more }, .. } => {
                     let mut t = String::new();
                     escape(&levels.iter().map(|l| l.replace(':', "\\:")).collect::<Vec<_>>().join(":"), &mut t);
                     let c = self.changed();
                     // Outside, on rejecting it LibreOffice takes all that comes next.
-                    let _ = write!(self.o, "{{\\xe{{{c}\\v {t}}}}}");
+                    let look = [(*strong, "\\bxe"), (more.contains(" \\i"), "\\ixe")].map(|(is, k)| if is { k } else { "" }).concat();
+                    let _ = write!(self.o, "{{\\xe{look}{{{c}\\v {t}}}}}");
                 }
                 Ins::Field { text, pc, .. } if super::forms::whole_field(ins, at) => {
                     let mut t = String::new();
@@ -1253,7 +1276,11 @@ impl<'a> RtfWriter<'a> {
         if let Some(l) = self.d.line_numbering {
             let _ = write!(o, "\\linemod{}\\linex{}\\linestarts{}{}", l.count_by.max(1), tw(l.distance), l.start, if l.restart_on_page { "\\lineppage" } else { "\\linecont" });
         }
-        for (k, b) in p.borders.iter().enumerate() {
+        let (from_page, borders) = p.word_borders();
+        if from_page {
+            o.push_str("\\pgbrdropt32");
+        }
+        for (k, b) in borders.iter().enumerate() {
             if let Some(b) = b {
                 o.push_str(["\\pgbrdrt", "\\pgbrdrb", "\\pgbrdrl", "\\pgbrdrr"][k]);
                 self.border(&mut o, b);
@@ -1320,6 +1347,12 @@ impl<'a> RtfWriter<'a> {
             let _ = write!(o, "\\hyphauto1\\hyphhotz{}\\hyphconsec{}\\hyphcaps{}", d.hyphen.zone.map_or(360, tw), d.hyphen.limit, !d.hyphen.no_caps as u8);
         }
         o.push_str(&notes(d));
+        if d.comments.iter().any(|c| c.done || c.parent.is_some()) {
+            self.warn("Las respuestas a los comentarios se guardan en RTF como comentarios sueltos, y no se sabe cuáles están resueltos.");
+        }
+        if d.lists.iter().any(|l| l.levels.iter().any(|n| n.picture.is_some())) {
+            self.warn("Las viñetas con una imagen se guardan en RTF con un punto.");
+        }
         if d.merge_source.is_some() {
             self.warn("El origen de datos de la combinación de correspondencia no se guarda en RTF.");
         }

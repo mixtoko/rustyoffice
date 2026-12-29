@@ -13,6 +13,7 @@ pub mod sheets;
 pub mod slides;
 mod sound;
 mod image_map;
+mod left_behind;
 pub mod repack;
 pub mod text;
 mod theme_color;

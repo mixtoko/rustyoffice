@@ -1420,6 +1420,9 @@ las líneas dobles o triples se guardan, pero otros programas las enseñan senci
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	le linee e le lettere con sfumatura o motivo vengono salvate, ma altri programmi le mostrano di un solo colore
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	i paragrafi distribuiti da un lato all’altro vengono salvati, ma altri programmi li mostrano giustificati
 Las guías fonéticas de las celdas no se guardan en ODS.	Le guide fonetiche delle celle non vengono salvate in ODS.
+La imagen de fondo de una hoja no se guarda en ODS.	L’immagine di sfondo di un foglio non viene salvata in ODS.
+Lo que hay dibujado encima de un gráfico no se guarda en ODS.	Ciò che è disegnato sopra un grafico non viene salvato in ODS.
+Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.	Le visualizzazioni del foglio di ogni persona e le mappe XML di Excel non vengono salvate in ODS.
 Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	I motivi e le sfumature delle celle vengono salvati, ma altri programmi li mostrano come un colore uniforme.
 Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	Gli stili di tabella propri della cartella vengono salvati, ma altri programmi mostrano la tabella senza stile.
 Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	Le icone scelte una per una in una formattazione condizionale vengono salvate, ma altri programmi mostrano quelle del loro insieme.
@@ -1484,3 +1487,56 @@ Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se c
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	I controlli di modulo restano in un DOCX come immagine: in altri programmi non si possono compilare.
 Los controles de formulario se guardan en RTF como una imagen.	I controlli di modulo vengono salvati in RTF come immagine.
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Un elenco di modulo con righe proprie resta vuoto in Excel: lì provengono solo dalle celle.
+Los controles de contenido que tienen una imagen, o filas o celdas de una tabla, se guardan en ODT como lo que tienen dentro.	I controlli del contenuto che hanno un'immagine, o righe o celle di una tabella, vengono salvati in ODT come ciò che contengono.
+Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.	I controlli ActiveX vengono salvati in ODT come immagine: lì non si possono più usare.
+Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.	I video online vengono salvati in ODT come la loro immagine, senza il video.
+Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.	I documenti che un documento master di Word ha in altri file non vengono salvati in ODT.
+en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	in un PPTX le linee di quota hanno la loro misura solo in questo programma: negli altri sono frecce senza cifra
+la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	l'input penna e i modelli 3D si salvano come immagini: non si possono più cancellare i tratti né ruotare il modello
+los controles ActiveX de las diapositivas se pierden	i controlli ActiveX delle diapositive vanno persi
+los comentarios no van en un libro electrónico	i commenti non vanno in un libro elettronico
+los encabezados y los pies de página no van en un libro electrónico	le intestazioni e i piè di pagina non vanno in un libro elettronico
+De los vídeos y los sonidos de un texto solo queda su imagen, si tienen una.	Dei video e dei suoni di un testo resta solo l’immagine, se ne hanno una.
+Los campos que ejecutan una macro se quedan solo con su texto.	I campi che eseguono una macro mantengono solo il loro testo.
+Los enlaces DDE se quedan con su último contenido.	I collegamenti DDE mantengono il loro ultimo contenuto.
+Los marcos que enseñan una página web u otro archivo no se convierten.	Le cornici che mostrano una pagina web o un altro file non vengono convertite.
+las formas con volumen (extrusión) de LibreOffice quedan planas	le forme con volume (estrusione) di LibreOffice diventano piatte
+las formas que se ocultan o se mueven al pulsarlas dejan de hacerlo	le forme che si nascondono o si spostano al clic non lo fanno più
+lo que ejecuta una macro al pulsarlo deja de hacerlo	ciò che esegue una macro al clic non lo fa più
+Las líneas de cota de una hoja quedan como flechas sin su medida.	Le linee di quota di un foglio diventano frecce senza la loro misura.
+Un rango con botones de filtro que venía de una base de datos o tomaba sus condiciones de otras celdas se queda solo con sus datos.	Un intervallo con pulsanti di filtro che veniva da un database o prendeva le condizioni da altre celle mantiene solo i suoi dati.
+Los datos XML propios del libro (customXml) y los que los complementos ponen en sus hojas no se guardan en ODS.	I dati XML propri della cartella di lavoro (customXml) e quelli che i componenti aggiuntivi mettono nei suoi fogli non vengono salvati in ODS.
+los sonidos al pasar el ratón por encima de algo se pierden	i suoni al passaggio del mouse su qualcosa si perdono
+las etiquetas y los datos que los complementos ponen en la presentación se pierden	le etichette e i dati che i componenti aggiuntivi mettono nella presentazione si perdono
+las guías propias de una diapositiva, de un patrón o de un diseño se pierden	le guide proprie di una diapositiva, di uno schema o di un layout si perdono
+los datos XML propios de la presentación (customXml) se pierden	i dati XML propri della presentazione (customXml) si perdono
+Los bloques de texto guardados con el documento (Autotexto y elementos rápidos) no se guardan en ODT.	I blocchi di testo salvati con il documento (glossario e parti rapide) non vengono salvati in ODT.
+Las respuestas a los comentarios se guardan en RTF como comentarios sueltos, y no se sabe cuáles están resueltos.	Le risposte ai commenti vengono salvate in RTF come commenti separati, e non si sa quali sono risolti.
+Las viñetas con una imagen se guardan en RTF con un punto.	I punti elenco con un’immagine vengono salvati in RTF con un punto.
+Algún separador de las notas es demasiado largo y no se guarda en ODT.	Qualche separatore delle note è troppo lungo e non viene salvato in ODT.
+Las imágenes de los separadores de las notas no se guardan en ODT.	Le immagini dei separatori delle note non vengono salvate in ODT.
+Los textos propios de Word en los separadores de las notas no se guardan en RTF.	I testi propri di Word nei separatori delle note non vengono salvati in RTF.
+Los textos propios de Word en los separadores de las notas se guardan en ODT, pero otros programas no los enseñan.	I testi propri di Word nei separatori delle note vengono salvati in ODT, ma altri programmi non li mostrano.
+El texto ajustado a un ancho se guarda en RTF con su ancho normal.	Il testo adattato a una larghezza viene salvato in RTF con la sua larghezza normale.
+El texto movido con el control de cambios se guarda en ODT como eliminado de un sitio e insertado en otro.	Il testo spostato con le modifiche registrate viene salvato in ODT come eliminato da un punto e inserito in un altro.
+La alineación de las columnas de las matrices no se guarda en ODT.	L’allineamento delle colonne delle matrici non viene salvato in ODT.
+La bandeja del papel no se guarda en RTF.	Il cassetto della carta non viene salvato in RTF.
+La numeración con un formato que RTF no tiene se guarda con cifras.	La numerazione con un formato che RTF non ha viene salvata con cifre.
+La numeración que pasa a cifras los niveles de encima no se guarda en RTF: cada nivel se ve a su manera.	La numerazione che trasforma in cifre i livelli superiori non viene salvata in RTF: ogni livello si vede a modo suo.
+La tinta se guarda en ODT como una imagen: allí ya no se puede cambiar.	L’inchiostro viene salvato in ODT come immagine: lì non si può più modificare.
+Las animaciones de las letras no se guardan en RTF.	Le animazioni delle lettere non vengono salvate in RTF.
+Las diagonales de las celdas no se guardan en RTF.	Le diagonali delle celle non vengono salvate in RTF.
+Las etiquetas XML y las etiquetas inteligentes puestas en el texto no se guardan en ODT, solo lo que tienen dentro.	I tag XML e gli smart tag messi nel testo non vengono salvati in ODT, solo ciò che contengono.
+Las filas ocultas de las tablas se ven en RTF.	Le righe nascoste delle tabelle si vedono in RTF.
+Las imágenes y los cuadros de texto ocultos se ven en RTF.	Le immagini e le caselle di testo nascoste si vedono in RTF.
+Las macros, los textos de la barra de estado y otras opciones de los campos de formulario antiguos no se guardan en ODT.	Le macro, i testi della barra di stato e altre opzioni dei vecchi campi modulo non vengono salvati in ODT.
+Las reacciones a los comentarios no se guardan en ODT.	Le reazioni ai commenti non vengono salvate in ODT.
+Las sangrías que cambian de lado en las páginas pares se guardan en RTF como las de las impares.	I rientri che cambiano lato nelle pagine pari vengono salvati in RTF come quelli delle dispari.
+Los bordes y las tabulaciones de barra no se guardan en RTF.	I bordi e le tabulazioni a barra non vengono salvati in RTF.
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en RTF.	Gli effetti delle lettere (bagliore, ombra colorata, riflesso, contorno e sfumatura) non vengono salvati in RTF.
+Los marcos de las ecuaciones se guardan en ODT, pero LibreOffice no los enseña.	Le cornici delle equazioni vengono salvate in ODT, ma LibreOffice non le mostra.
+Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña.	Le cornici delle equazioni vengono salvate in RTF, ma LibreOffice non le mostra.
+Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como un marco entero.	Le barrature e le cornici incomplete delle equazioni vengono salvate in ODT come una cornice intera.
+Las listas de validación con comas en sus valores se parten por ellas en Excel	Gli elenchi di convalida con virgole nei valori vengono divisi in quei punti in Excel
+Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	I messaggi delle convalide vengono tagliati: Excel ne accetta 255 lettere al massimo e 32 nei titoli
+Algún filtro no se traduce: las filas que oculta siguen ocultas	Qualche filtro non viene convertito: le righe che nasconde restano nascoste

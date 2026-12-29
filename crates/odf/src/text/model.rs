@@ -480,7 +480,8 @@ pub enum Field {
     /// `CITATION`, `text:bibliography-mark`.
     Citation(ooxml::bibliography::Citation),
     /// An alphabetical index entry: `XE "main:sub"`, `text:alphabetical-index-mark`. `strong`: its main place.
-    IndexEntry { levels: Vec<String>, strong: bool },
+    /// `more`: what else Word says of it (`xe_more`).
+    IndexEntry { levels: Vec<String>, strong: bool, more: String },
     /// An entry for the table of contents, or for the index with this name, that is not in the text:
     /// `TC "text" \l 1`, `text:toc-mark`, `text:user-index-mark`.
     TocEntry { text: String, level: u8, index: Option<String> },
@@ -1163,6 +1164,24 @@ impl Page {
     pub fn text_width(&self) -> f32 {
         self.width - self.margin[1] - self.margin[3] - self.gutter
     }
+    /// Its borders with their gap as Word counts it, and whether it is from the edge of the paper. ODF
+    /// measures it from the text, as `offsetFrom="text"` does; but Word does not go beyond 31 points, and
+    /// then it is said from the edge.
+    pub fn word_borders(&self) -> (bool, [Option<Border>; 4]) {
+        let m = self.margin;
+        let far = self.borders.iter().flatten().any(|b| b.space > 31.);
+        let one = |k: usize| {
+            let b = self.borders[k].as_ref()?;
+            // Around the header and the footer too, where there are.
+            let margin = match k {
+                0 if self.header.normal.is_some() => m[0].min(self.header_dist),
+                1 if self.footer.normal.is_some() => m[2].min(self.footer_dist),
+                _ => m[[0, 2, 3, 1][k]],
+            };
+            Some(Border { space: if far { margin - b.space - b.whole() } else { b.space }, ..b.clone() })
+        };
+        (far, [0, 1, 2, 3].map(one))
+    }
 }
 impl Default for Page {
     fn default() -> Page {
@@ -1258,6 +1277,8 @@ pub struct Doc {
     pub note_gap: Option<f32>,
     /// That line, when it is not the usual one of the format.
     pub note_line: Option<NoteLine>,
+    /// What Word has there that is not a line.
+    pub separators: super::separators::Separators,
     /// The spaces of a justified line are never made narrower to fit one more word.
     pub no_shrink: bool,
     /// Those of `RULES` that an ODT says, with their value.

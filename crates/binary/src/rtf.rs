@@ -105,6 +105,8 @@ const NO_LINES: u16 = 64;
 const NO_HYPHENS: u16 = 128;
 /// `\nosnaplinegrid`.
 const OFF_GRID: u16 = 256;
+/// `\brdrsh`, which is of its whole box.
+const BOX_SHADOW: u16 = 512;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 struct Border {
@@ -145,6 +147,10 @@ struct Para {
     tabs: Vec<Tab>,
     /// Top, left, bottom, right.
     borders: [Option<Border>; 4],
+    /// `\brdrbtw`.
+    between: Option<Border>,
+    /// `w:textAlignment`, if it is said.
+    font_align: &'static str,
     in_table: bool,
     depth: u8,
     ls: i32,
@@ -172,6 +178,8 @@ impl Default for Para {
             background: 0,
             tabs: vec![],
             borders: [None; 4],
+            between: None,
+            font_align: "",
             in_table: false,
             depth: 1,
             ls: 0,
@@ -337,6 +345,9 @@ struct ListLevel {
     start: i32,
     align: i32,
     follow: i32,
+    /// `\levelnorestart` and `\levellegal`.
+    goes_on: bool,
+    legal: bool,
     text: String,
     left: i32,
     first: i32,
@@ -448,6 +459,7 @@ enum Edge {
     None,
     Letters,
     Para(usize),
+    Between,
     Box,
     Cell(usize),
     Row(usize),
@@ -1517,6 +1529,7 @@ impl<'a> Reader<'a> {
             Edge::None => {}
             Edge::Letters => go(&mut self.state.chars.border),
             Edge::Para(k) => go(&mut self.para().borders[k]),
+            Edge::Between => go(&mut self.para().between),
             Edge::Box => self.para().borders.iter_mut().for_each(go),
             Edge::Cell(k) => go(&mut self.cell_def().borders[k]),
             Edge::Row(k) => go(&mut self.row_def().borders[k]),
@@ -1608,12 +1621,14 @@ impl<'a> Reader<'a> {
                             self.list_ids.entry(v).or_insert(self.lists.len() - 1);
                         }
                     }
-                    "levelnfc" | "levelnfcn" | "levelstartat" | "leveljc" | "leveljcn" | "levelfollow" => {
+                    "levelnfc" | "levelnfcn" | "levelstartat" | "leveljc" | "leveljcn" | "levelfollow" | "levelnorestart" | "levellegal" => {
                         if let Some(l) = self.lists.last_mut().and_then(|l| l.levels.last_mut()) {
                             match w {
                                 "levelnfc" | "levelnfcn" => l.format = v,
                                 "levelstartat" => l.start = v,
                                 "levelfollow" => l.follow = v,
+                                "levelnorestart" => l.goes_on = v != 0,
+                                "levellegal" => l.legal = v != 0,
                                 _ => l.align = v.max(0),
                             }
                         }
@@ -1905,8 +1920,21 @@ impl<'a> Reader<'a> {
                 self.edge = Edge::Letters;
                 self.change_border(|_| {});
             }
-            "brdrbtw" | "brdrbar" | "cldglu" | "cldgll" => self.edge = Edge::None,
-            "brdrs" | "brdrth" | "brdrhair" | "brdrsh" | "brdrdb" | "brdrdot" | "brdrdash" | "brdrdashsm" | "brdrdashd" | "brdrdashdd" | "brdrtriple" | "brdrwavy" | "brdrwavydb" | "brdremboss" | "brdrengrave" | "brdroutset" | "brdrinset" | "brdrnone" | "brdrnil"
+            "brdrbtw" => self.edge = Edge::Between,
+            // It is beside the kind of line, not instead of it.
+            "brdrsh" => {
+                if matches!(self.edge, Edge::Para(_) | Edge::Box) {
+                    self.para_flag(BOX_SHADOW, on);
+                }
+                self.change_border(|b| b.kind = if b.kind == "nil" { "single" } else { b.kind });
+            }
+            "faauto" | "fafixed" => self.para().font_align = "auto",
+            "fahang" => self.para().font_align = "top",
+            "facenter" => self.para().font_align = "center",
+            "faroman" => self.para().font_align = "baseline",
+            "favar" => self.para().font_align = "bottom",
+            "brdrbar" | "cldglu" | "cldgll" => self.edge = Edge::None,
+            "brdrs" | "brdrth" | "brdrhair" | "brdrdb" | "brdrdot" | "brdrdash" | "brdrdashsm" | "brdrdashd" | "brdrdashdd" | "brdrtriple" | "brdrwavy" | "brdrwavydb" | "brdremboss" | "brdrengrave" | "brdroutset" | "brdrinset" | "brdrnone" | "brdrnil"
             | "brdrtnthsg" | "brdrthtnsg" | "brdrtnthtnsg" | "brdrtnthmg" | "brdrthtnmg" | "brdrtnthtnmg" | "brdrtnthlg" | "brdrthtnlg" | "brdrtnthtnlg" | "brdrdashdotstr" => {
                 let kind = match w {
                     "brdrth" => "thick",

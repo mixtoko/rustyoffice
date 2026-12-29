@@ -85,7 +85,15 @@ pub(super) struct Stored {
     pointer: Pointer,
     from: Option<u32>,
     current: Option<usize>,
-    custom: Vec<(String, Vec<u32>)>,
+    /// Name, slides and identifier: links and buttons lead to a custom show by it.
+    custom: Vec<(String, Vec<u32>, u32)>,
+}
+
+/// An identifier that no custom show has: after the last one, or the first there is.
+fn free_id(used: impl Iterator<Item = u32>) -> u32 {
+    let used: HashSet<u32> = used.filter(|n| *n < u32::MAX).collect();
+    let next = used.iter().max().map_or(0, |n| n + 1);
+    if next < u32::MAX { next } else { (0..).find(|n| !used.contains(n)).unwrap_or(0) }
 }
 
 impl Editor {
@@ -103,8 +111,17 @@ impl Editor {
         let mut ids = vec![];
         for c in self.pres.root.child("custShowLst").into_iter().flat_map(|l| l.elems()).filter(|e| e.is("custShow")).take(MAX_SHOWS) {
             let slides = c.child("sldLst").into_iter().flat_map(|l| l.elems()).filter_map(|x| x.attr(&format!("{rp}:id"))).filter_map(|r| self.sid_of_rid(&r)).take(MAX_SLIDES).collect();
-            s.custom.push((c.attr("name").unwrap_or_default(), slides));
+            s.custom.push((c.attr("name").unwrap_or_default(), slides, u32::MAX));
             ids.push(c.attr("id"));
+        }
+        for (k, id) in ids.iter().enumerate() {
+            let id = id.as_deref().and_then(|v| v.trim().parse().ok()).filter(|n| *n < u32::MAX && s.custom.iter().all(|c| c.2 != *n));
+            s.custom[k].2 = id.unwrap_or(u32::MAX);
+        }
+        for k in 0..s.custom.len() {
+            if s.custom[k].2 == u32::MAX {
+                s.custom[k].2 = free_id(s.custom.iter().map(|c| c.2));
+            }
         }
         let Some(x) = self.props_part().and_then(|p| self.q.xml(&p).ok()) else { return s };
         let Some(pr) = x.child("showPr") else { return s };
@@ -127,6 +144,11 @@ impl Editor {
             s.current = ids.iter().position(|i| i.as_deref() == Some(c));
         }
         s
+    }
+    /// The numbers of the custom shows that another presentation has with the same name.
+    pub(super) fn shows_shared(&mut self, other: &mut Editor) -> Vec<String> {
+        let there = other.stored().custom;
+        self.stored().custom.iter().filter(|c| there.iter().any(|t| t.2 == c.2 && t.0 == c.0)).map(|c| c.2.to_string()).collect()
     }
     fn stored(&mut self) -> Stored {
         match &self.state.show {
@@ -155,7 +177,7 @@ impl Editor {
     pub fn show_settings(&mut self) -> ShowSettings {
         let s = self.stored();
         let pos = |sid: &u32| self.state.slides.iter().position(|d| d.sid == *sid);
-        let custom: Vec<CustomShow> = s.custom.iter().map(|(n, v)| CustomShow { name: n.clone(), slides: v.iter().filter_map(pos).collect() }).collect();
+        let custom: Vec<CustomShow> = s.custom.iter().map(|(n, v, _)| CustomShow { name: n.clone(), slides: v.iter().filter_map(pos).collect() }).collect();
         let range = match (s.current.filter(|c| *c < custom.len()), s.from.and_then(|f| pos(&f))) {
             (Some(c), _) => ShowRange::Custom(c),
             (None, Some(k)) if k > 0 => ShowRange::From(k),
@@ -164,10 +186,23 @@ impl Editor {
         ShowSettings { looping: s.looping, pause: s.pause, use_timings: s.use_timings, narration: !s.silent, kiosk: s.kiosk, window: s.window, by_click: !s.no_click, pointer: s.pointer, range, custom }
     }
     pub fn set_show_settings(&mut self, x: &ShowSettings) -> R<()> {
+        let there = self.stored().custom;
         let sid = |k: &usize| self.state.slides.get(*k).map(|d| d.sid);
-        let custom: Vec<(String, Vec<u32>)> = x.custom.iter().take(MAX_SHOWS).map(|c| (c.name.trim().to_string(), c.slides.iter().filter_map(sid).collect())).collect();
+        let mut custom: Vec<(String, Vec<u32>, u32)> = x.custom.iter().take(MAX_SHOWS).map(|c| (c.name.trim().to_string(), c.slides.iter().filter_map(sid).collect(), u32::MAX)).collect();
         if custom.iter().any(|c| c.0.is_empty()) {
             return Err("cada presentación personalizada necesita un nombre".into());
+        }
+        // Each one keeps its identifier: by its name, or by its place if it is the name that changed.
+        let taken = |v: &[(String, Vec<u32>, u32)], id: u32| v.iter().any(|c| c.2 == id);
+        for k in 0..custom.len() {
+            let same = there.iter().find(|c| c.0.trim() == custom[k].0 && !taken(&custom, c.2)).map(|c| c.2);
+            custom[k].2 = same.unwrap_or(u32::MAX);
+        }
+        for k in 0..custom.len() {
+            if custom[k].2 == u32::MAX {
+                let here = there.get(k).filter(|c| there.len() == custom.len() && !taken(&custom, c.2)).map(|c| c.2);
+                custom[k].2 = here.unwrap_or_else(|| free_id(there.iter().chain(&custom).map(|c| c.2)));
+            }
         }
         let (from, current) = match x.range {
             ShowRange::All => (None, None),
@@ -214,7 +249,7 @@ impl Editor {
         pres.root.remove("custShowLst");
         if !s.custom.is_empty() {
             let mut x = format!("<{pp}:custShowLst>");
-            for (k, (n, v)) in s.custom.iter().enumerate() {
+            for (n, v, k) in &s.custom {
                 let _ = write!(x, "<{pp}:custShow name=\"{}\" id=\"{k}\"><{pp}:sldLst>", ooxml::tree::escape(n));
                 for d in v.iter().filter_map(|sid| self.state.slides.iter().find(|d| d.sid == *sid)) {
                     let _ = write!(x, "<{pp}:sld {rp}:id=\"{}\"/>", d.rid);
@@ -286,7 +321,7 @@ impl Editor {
         }
         pr.children.retain(|h| !matches!(h, Child::E(e) if e.is("sldAll") || e.is("sldRg") || e.is("custShow")));
         let pos = |sid: u32| self.state.slides.iter().position(|d| d.sid == sid);
-        let range = match (s.current, s.from.and_then(pos)) {
+        let range = match (s.current.and_then(|c| s.custom.get(c)).map(|c| c.2), s.from.and_then(pos)) {
             (Some(c), _) => format!("<{p}:custShow id=\"{c}\"/>"),
             (None, Some(k)) => format!("<{p}:sldRg st=\"{}\" end=\"{}\"/>", k + 1, self.num().max(k + 1)),
             _ => format!("<{p}:sldAll/>"),

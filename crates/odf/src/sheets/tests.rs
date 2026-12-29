@@ -1184,6 +1184,35 @@ fn the_usual_width_is_not_by_hand() {
     }
 }
 
+/// An inch is 96 pixels: 12 digits of the letter of the default style, if they take 8, or 13.7143 of 7.
+#[test]
+fn the_widths_go_by_the_letter_of_the_default_style() {
+    let auto = "<style:style style:name=\"co1\" style:family=\"table-column\"><style:table-column-properties style:column-width=\"1in\"/></style:style>";
+    let body = "<table:table table:name=\"H\"><table:table-column table:style-name=\"co1\"/><table:table-row><table:table-cell office:value-type=\"string\"><text:p>a</text:p></table:table-cell></table:table-row></table:table>";
+    for (font, size, digits) in [("Liberation Serif", 12, " width=\"12\""), ("Liberation Sans", 10, " width=\"13.7143\""), ("Verdana", 10, " width=\"12\"")] {
+        let look = format!("<style:style style:name=\"Default\" style:family=\"table-cell\"><style:text-properties fo:font-family=\"{font}\" fo:font-size=\"{size}pt\"/></style:style>");
+        let x = to_xlsx(&ods(auto, body, &look, "")).unwrap().bytes;
+        let s = String::from_utf8(Package::from_bytes(x.clone()).unwrap().part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        assert!(s.contains(digits), "{font}: {s}");
+        assert_eq!(workbook(&x).sheets[0].width.size(0), 96., "{font}");
+        // As it is measured in the file, and not only here.
+        let o = Package::from_bytes(from_xlsx(&x).unwrap().bytes).unwrap().part("content.xml").unwrap().to_vec();
+        assert!(String::from_utf8(o).unwrap().contains("column-width=\"2.54cm\""), "{font}");
+    }
+}
+
+/// What the usual style says of the letter, LibreOffice gives it to the cells with a conditional format in force.
+#[test]
+fn the_default_style_leaves_the_letter_to_the_usual_one() {
+    let x = to_xlsx(&sample()).unwrap().bytes;
+    let mut p = Package::from_bytes(from_xlsx(&x).unwrap().bytes).unwrap();
+    let s = p.xml("styles.xml").unwrap();
+    let styles = s.child("styles").unwrap();
+    let own = styles.all_items("style").find(|n| n.attr("name") == Some("Default")).unwrap();
+    assert!(own.child("text-properties").is_none());
+    let usual = styles.all_items("default-style").find(|n| n.attr("family") == Some("table-cell")).unwrap();
+    assert!(usual.child("text-properties").is_some_and(|t| t.attr("font-size").is_some()));
+}
 /// The one that is given to all the columns without one of their own.
 #[test]
 fn another_usual_width_round_trip() {
@@ -1806,4 +1835,19 @@ fn an_array_of_an_unknown_function_keeps_its_error() {
         });
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// What only LibreOffice has in a sheet: it went with nothing said.
+#[test]
+fn what_only_a_sheet_of_libreoffice_has_is_said() {
+    let said = |shapes: &str, base: &str| {
+        let body = format!("<table:table table:name=\"H\"><table:shapes>{shapes}</table:shapes><table:table-row><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row></table:table><table:database-ranges><table:database-range table:name=\"d\" table:target-range-address=\"H.A1:H.B3\" table:display-filter-buttons=\"true\">{base}</table:database-range></table:database-ranges>");
+        to_xlsx(&ods("", &body, "", "")).unwrap().warnings
+    };
+    let line = |n: &str| format!("<draw:{n} svg:x1=\"1cm\" svg:y1=\"1cm\" svg:x2=\"3cm\" svg:y2=\"1cm\"/>");
+    assert!(said(&line("line"), "").is_empty());
+    assert_eq!(said(&line("measure"), ""), ["Las líneas de cota de una hoja quedan como flechas sin su medida."]);
+    for base in ["<table:database-source-sql table:database-name=\"b\" table:sql-statement=\"select 1\"/>", "<table:filter table:condition-source=\"cell-range\" table:condition-source-range-address=\"H.E1:H.F2\"/>"] {
+        assert!(said("", base).iter().any(|w| w.starts_with("Un rango con botones de filtro que venía")), "{base}");
+    }
 }

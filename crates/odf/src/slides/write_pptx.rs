@@ -205,7 +205,10 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     s.part("ppt/tableStyles.xml", Some("application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"), &format!("{HEADER}<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}\">{known}</a:tblStyleLst>"))?;
     let mut default = Xml(String::new(), p.lang, None);
     if let Some(master_def) = p.masters.first() {
-        level_style(&mut default, "a:lvl1pPr", &master_def.other, &mut Ctx::new(Rels::default(), &[]));
+        level_style(&mut default, "a:lvl1pPr", &with_tab(&master_def.other, p), &mut Ctx::new(Rels::default(), &[]));
+        if let Some(t) = p.tab.filter(|t| *t != super::tabs::OF_POWERPOINT) {
+            (2..10).for_each(|i| _ = write!(default.0, "<a:lvl{i}pPr defTabSz=\"{t}\"/>"));
+        }
     }
     for (i, f) in p.fonts.iter().enumerate() {
         s.binary(&format!("ppt/fonts/font{}.fntdata", i + 1), &fontfile::to_eot(&f.data, &f.family, f.bold, f.italic))?;
@@ -414,7 +417,7 @@ fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
             let foot = matches!(m.class, Class::Date | Class::Footer | Class::Number).then(|| f.text.as_ref()?.paragraphs.first()).flatten();
             if let (Some(one), Some(i)) = (foot, x.0[begin..].find("<a:lstStyle/>")) {
                 let mut own = Xml("<a:lstStyle>".into(), x.1, None);
-                level_style(&mut own, "a:lvl1pPr", &Level { end: Char { link: None, ..one.end.clone() }, runs: vec![], ..one.clone() }, ctx);
+                level_style(&mut own, "a:lvl1pPr", &with_tab(&Level { end: Char { link: None, ..one.end.clone() }, runs: vec![], ..one.clone() }, p), ctx);
                 own.raw("</a:lstStyle>");
                 x.0.replace_range(begin + i..begin + i + "<a:lstStyle/>".len(), &own.0);
             }
@@ -433,13 +436,13 @@ fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
     }
     x.raw("</p:spTree></p:cSld><p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/>");
     let _ = write!(x.0, "<p:sldLayoutIdLst>{list}</p:sldLayoutIdLst><p:txStyles><p:titleStyle>");
-    level_style(&mut x, "a:lvl1pPr", &master_def.title, ctx);
+    level_style(&mut x, "a:lvl1pPr", &with_tab(&master_def.title, p), ctx);
     x.raw("</p:titleStyle><p:bodyStyle>");
     for (i, n) in master_def.body.iter().enumerate().take(9) {
-        level_style(&mut x, &format!("a:lvl{}pPr", i + 1), n, ctx);
+        level_style(&mut x, &format!("a:lvl{}pPr", i + 1), &with_tab(n, p), ctx);
     }
     x.raw("</p:bodyStyle><p:otherStyle>");
-    level_style(&mut x, "a:lvl1pPr", &master_def.other, ctx);
+    level_style(&mut x, "a:lvl1pPr", &with_tab(&master_def.other, p), ctx);
     x.raw("</p:otherStyle></p:txStyles></p:sldMaster>");
     ppt_kept::put(&ppt_kept::MASTER, &master_def.own, HEADER.len(), &mut x.0, &mut |_| None);
     x.0
@@ -447,20 +450,33 @@ fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
 
 /// The `extLst` of the presentation with its sections.
 fn sections(p: &Pres, ext: String) -> String {
-    if p.slides.iter().all(|s| s.section.is_none()) {
+    if p.slides.iter().all(|s| s.section.is_none()) && p.empty_sections.is_empty() {
         return ext;
     }
     let mut v = String::new();
     let mut open = false;
-    for (k, s) in p.slides.iter().enumerate() {
+    let begin = |v: &mut String, open: &mut bool, of: u32, n: &str, k: usize| {
+        let _ = write!(v, "{}<p14:section name=\"{}\" id=\"{{5EC71011-0000-4000-{of}-{:012X}}}\">", if std::mem::take(open) { "</p14:sldIdLst></p14:section>" } else { "" }, super::dom::xml_escape(n), k + 1);
+    };
+    let mut left = p.empty_sections.iter().enumerate().peekable();
+    for k in 0..=p.slides.len() {
+        while let Some((i, (_, n))) = left.next_if(|e| e.1 .0 <= k || k == p.slides.len()) {
+            begin(&mut v, &mut open, 8001, n, i);
+            v += "<p14:sldIdLst/></p14:section>";
+        }
+        let Some(s) = p.slides.get(k) else { break };
         // Every slide has to be in one.
-        if let Some(n) = s.section.as_deref().or((k == 0).then_some("")) {
-            let _ = write!(v, "{}<p14:section name=\"{}\" id=\"{{5EC71011-0000-4000-8000-{:012X}}}\"><p14:sldIdLst>", if open { "</p14:sldIdLst></p14:section>" } else { "" }, super::dom::xml_escape(n), k + 1);
+        if let Some(n) = s.section.as_deref().or((!open).then_some("")) {
+            begin(&mut v, &mut open, 8000, n, k);
+            v += "<p14:sldIdLst>";
             open = true;
         }
         let _ = write!(v, "<p14:sldId id=\"{}\"/>", 256 + k);
     }
-    let v = format!("<p:ext uri=\"{{521415D9-36F7-43E2-AB2F-B90AF26B5E84}}\"><p14:sectionLst xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\">{v}</p14:sldIdLst></p14:section></p14:sectionLst></p:ext></p:extLst>");
+    if open {
+        v += "</p14:sldIdLst></p14:section>";
+    }
+    let v = format!("<p:ext uri=\"{{521415D9-36F7-43E2-AB2F-B90AF26B5E84}}\"><p14:sectionLst xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\">{v}</p14:sectionLst></p:ext></p:extLst>");
     match ext.strip_suffix("</p:extLst>") {
         Some(e) => e.to_string() + &v,
         None => format!("<p:extLst>{v}"),
@@ -1264,6 +1280,9 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, of: &Paragraph, def: Option<&Char>
     if let Some(s) = p.indent {
         let _ = write!(a, " indent=\"{}\"", s.clamp(-51_206_400, 51_206_400));
     }
+    if let Some(t) = p.tab {
+        let _ = write!(a, " defTabSz=\"{t}\"");
+    }
     if let Some(al) = p.align {
         a += match al {
             Align::Left => " algn=\"l\"",
@@ -1341,6 +1360,7 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, of: &Paragraph, def: Option<&Char>
     if let Some(d) = def {
         rpr(x, "a:defRPr", d, ctx);
     }
+    let mut ext = super::tabs::to_pptx(p);
     // Hundredths of a point, as the rest of them.
     if let Some((k, v)) = match p.line_spacing {
         Some(Space::Least(v)) => Some(("least", v)),
@@ -1349,7 +1369,10 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, of: &Paragraph, def: Option<&Char>
     } {
         let (kind, with) = p.line_spacing.map_or(("", 0), |s| space_value(&s.plain(of)));
         let with = ooxml::odf_lines::stamp(kind, &with.to_string());
-        let _ = write!(x.0, "<a:extLst><a:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" {k}=\"{1}\" with=\"{with}\"/></a:ext></a:extLst>", super::extras::URI, (v * 100.).round().clamp(0., 158_400.) as i64);
+        let _ = write!(ext, " {k}=\"{}\" with=\"{with}\"", (v * 100.).round().clamp(0., 158_400.) as i64);
+    }
+    if !ext.is_empty() {
+        let _ = write!(x.0, "<a:extLst><a:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\"{ext}/></a:ext></a:extLst>", super::extras::URI);
     }
     let _ = write!(x.0, "</{tag}>");
     ppt_kept::put(&ppt_kept::PARAGRAPH, &p.own, begin, &mut x.0, &mut |_| None);
@@ -1369,6 +1392,10 @@ fn office_char(c: &str) -> String {
     }
 }
 
+/// With the distance between its tabs, which OOXML does not say for all of the presentation.
+fn with_tab(n: &Level, p: &Pres) -> Level {
+    Level { tab: n.tab.or(p.tab).filter(|t| *t != super::tabs::OF_POWERPOINT), ..n.clone() }
+}
 fn level_style(x: &mut Xml, tag: &str, n: &Level, ctx: &mut Ctx) {
     ppr(x, tag, n, n, Some(&n.end), n.end.size, Some(ctx));
 }
@@ -1413,7 +1440,7 @@ fn letters(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
     }
     let under = l.underline.and_then(|u| u.kind.and(u.color));
     let glow = x.2.as_ref().filter(|_| tag == "a:rPr").cloned();
-    if l.more.is_none() && glow.is_none() && l.color.is_none() && l.font.is_none() && link.is_none() && l.fill.is_none() && under.is_none() && l.outline != Some(true) && l.shadow != Some(true) && l.asian.is_none() && l.complex.is_none() {
+    if l.more.is_none() && glow.is_none() && l.color.is_none() && l.font.is_none() && link.is_none() && l.fill.is_none() && under.is_none() && l.outline != Some(true) && l.shadow.is_none() && l.asian.is_none() && l.complex.is_none() {
         let _ = write!(x.0, "<{tag}{a}/>");
         return;
     }
@@ -1427,7 +1454,7 @@ fn letters(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
         }
         x.raw(if hollow { "</a:solidFill></a:ln><a:noFill/>" } else { "</a:solidFill>" });
     }
-    if glow.is_some() || l.shadow == Some(true) {
+    if glow.is_some() || l.shadow.is_some() {
         x.raw("<a:effectLst>");
         x.raw(glow.as_deref().unwrap_or(""));
         if l.shadow == Some(true) {

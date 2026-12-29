@@ -588,18 +588,30 @@ impl App {
             v.show_new(made);
             Ok(())
         });
-        if self.fonts_left() {
-            self.notify(FONTS_LEFT);
-        }
+        self.say_what_was_left();
         Some(r.is_some())
     }
-    /// Whether some font did not come with the slides just brought.
-    pub(super) fn fonts_left(&mut self) -> bool {
-        self.slides().and_then(|v| v.editor.as_mut()).is_some_and(|e| e.take_fonts_left())
+    /// What did not come with the slides or the shapes just brought, or went with the design there was.
+    pub(super) fn what_was_left(&mut self) -> Vec<&'static str> {
+        let Some(e) = self.slides().and_then(|v| v.editor.as_mut()) else { return vec![] };
+        let all = [(e.take_shapes_left(), SHAPES_LEFT), (e.take_drawings_left(), DRAWINGS_LEFT), (e.take_links_left(), LINKS_LEFT), (e.take_fonts_left(), FONTS_LEFT)];
+        all.into_iter().filter(|x| x.0).map(|x| crate::lang::tr(x.1)).collect()
+    }
+    pub(super) fn say_what_was_left(&mut self) {
+        let v = self.what_was_left();
+        if !v.is_empty() {
+            self.notify(v.join(". "));
+        }
     }
 }
+/// What is said of the shapes that name something that does not travel with them.
+const SHAPES_LEFT: &str = "Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diagrama SmartArt: no se ha pegado";
+/// Of the logos and drawings of a master that another one took the place of.
+const DRAWINGS_LEFT: &str = "El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas";
+/// Of the links to slides of the other presentation.
+const LINKS_LEFT: &str = "Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado";
 /// What is said of the fonts that may not go from one presentation to another.
-pub(super) const FONTS_LEFT: &str = "Alguna fuente de esas diapositivas no permite ir incrustada en otro documento: no se ha traído";
+const FONTS_LEFT: &str = "Alguna fuente de esas diapositivas no permite ir incrustada en otro documento: no se ha traído";
 impl SlidesView {
     /// Where what comes from elsewhere goes: after the last of those picked.
     fn after_picked(&self) -> usize {
@@ -692,9 +704,7 @@ impl Content for Import {
             Ok(())
         })
         .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())?;
-        if app.fonts_left() {
-            self.warnings.push(crate::lang::tr(FONTS_LEFT).into());
-        }
+        self.warnings.extend(app.what_was_left().into_iter().map(String::from));
         if let Some(p) = app.tabs.get_mut(app.current) {
             for w in std::mem::take(&mut self.warnings) {
                 if !p.warnings.contains(&w) {
