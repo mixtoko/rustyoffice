@@ -12,6 +12,8 @@ pub const MAX_SAID: usize = 1_000;
 const MAX_READ: usize = 100_000;
 /// Letters of the name of somebody, as many as Excel lets.
 const MAX_NAME: usize = 255;
+/// Persons mentioned in each one that are read.
+const MAX_MENTIONS: usize = 1_000;
 /// Letters of each one next to its cell.
 const MAX_SHOWN: usize = 4_000;
 
@@ -19,9 +21,31 @@ const MAX_SHOWN: usize = 4_000;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Remark {
     pub author: String,
+    /// Their account, if whoever wrote the file had one.
+    pub account: Option<Arc<Person>>,
     /// In universal time, as the file has it: `2026-12-21T10:30:00.00`.
     pub date: String,
     pub text: String,
+    pub mentions: Vec<Mention>,
+}
+/// Somebody of the persons of a workbook.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Person {
+    pub name: String,
+    pub user: String,
+    pub provider: String,
+}
+impl Person {
+    pub fn has_account(&self) -> bool {
+        !matches!(self.provider.as_str(), "" | "None")
+    }
+}
+/// Somebody named in what is said, who was told of it: from which letter and how many, in UTF-16.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mention {
+    pub start: usize,
+    pub length: usize,
+    pub who: Arc<Person>,
 }
 /// A comment and its answers, in order.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -69,12 +93,25 @@ impl Thread {
     }
 }
 
-pub type People = HashMap<String, String>;
+pub type People = HashMap<String, Arc<Person>>;
+
+/// The persons mentioned in a remark, with their identifiers.
+pub fn mentioned(n: &Node) -> impl Iterator<Item = (usize, usize, &str)> {
+    let v = n.child("mentions").into_iter().flat_map(|m| m.all_items("mention")).take(MAX_MENTIONS);
+    v.filter_map(|m| Some((m.attr("startIndex")?.parse().ok()?, m.attr("length")?.parse().ok()?, m.attr("mentionpersonId")?)))
+}
 
 pub fn of_node(n: &Node, people: &People) -> Remark {
     let mut text = n.child("text").map(|t| t.text.clone()).unwrap_or_default();
     crate::unescape(&mut text);
-    Remark { author: n.attr("personId").and_then(|i| people.get(i)).cloned().unwrap_or_default(), date: n.attr("dT").unwrap_or_default().chars().take(40).collect(), text }
+    let who = n.attr("personId").and_then(|i| people.get(i));
+    Remark {
+        author: who.map(|w| w.name.clone()).unwrap_or_default(),
+        account: who.filter(|w| w.has_account()).cloned(),
+        date: n.attr("dT").unwrap_or_default().chars().take(40).collect(),
+        text,
+        mentions: mentioned(n).filter_map(|(start, length, i)| Some(Mention { start, length, who: people.get(i)?.clone() })).collect(),
+    }
 }
 pub fn is_done(n: &Node) -> bool {
     matches!(n.attr("done"), Some("1" | "true"))
@@ -115,14 +152,18 @@ pub fn people_part(q: &mut Package) -> Option<String> {
     v.push("xl/persons/person.xml".into());
     v.into_iter().find(|p| q.exists(p))
 }
-/// Their names, by their identifiers.
+/// Who they are, by their identifiers.
 pub fn people(q: &mut Package) -> People {
     let Some(n) = people_part(q).and_then(|p| q.xml(&p).ok()) else { return Default::default() };
     n.all_items("person").filter_map(|x| {
-        let mut name = x.attr("displayName")?.to_string();
-        crate::unescape(&mut name);
-        // It is said with each remark: a long one, many times, would fill the memory.
-        Some((x.attr("id")?.to_string(), name.chars().take(MAX_NAME).collect()))
+        let of = |k: &str| {
+            let mut t = x.attr(k)?.to_string();
+            crate::unescape(&mut t);
+            // It is said with each remark: a long one, many times, would fill the memory.
+            Some(t.chars().take(MAX_NAME).collect::<String>())
+        };
+        let who = Person { name: of("displayName")?, user: of("userId").unwrap_or_default(), provider: of("providerId").unwrap_or_default() };
+        Some((x.attr("id")?.to_string(), Arc::new(who)))
     }).collect()
 }
 
@@ -132,7 +173,7 @@ mod tests {
 
     #[test]
     fn a_thread_as_a_note() {
-        let r = |a: &str, d: &str, t: &str| Remark { author: a.into(), date: d.into(), text: t.into() };
+        let r = |a: &str, d: &str, t: &str| Remark { author: a.into(), date: d.into(), text: t.into(), ..Default::default() };
         let t = Thread { said: vec![r("Ana", "2026-05-04T10:00:00.00", "One "), r("", "", "Two"), r("Eva", "ñ", "Three")], done: true };
         let when = crate::when::to_local("2026-05-04T10:00:00")[..16].replace('T', " ");
         assert_eq!(t.as_note(), format!("Ana ({when}):\nOne\n\nTwo\n\nEva:\nThree\n\n[Resuelto]"));
