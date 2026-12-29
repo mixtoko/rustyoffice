@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: copying several shapes of a damaged file does not close the program. What cannot be read goes only as a picture.
 - RustyCalc: pasting a whole column with a format no longer fills a million cells when that column has an empty cell with another format near the end of the sheet. After it the workbook took ten times longer to edit and to save.
 - RustyCalc: `=A1:A3A2`, a range that ends in a name that nobody has defined, gives `#NAME?`, as in LibreOffice. It showed its own text.
 - RustyCalc: a pivot table can be refreshed after inserting, deleting or moving columns in its source. It was refused, and the table went on with the old numbers.

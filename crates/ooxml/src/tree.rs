@@ -620,6 +620,12 @@ impl Tree {
         self.number(&mut e);
         e
     }
+    /// The same with one that comes from a file: a damaged one may not be read again.
+    pub fn from_foreign(&mut self, s: &str) -> Option<Elem> {
+        let mut e = Tree::read(s.as_bytes()).ok()?.root;
+        self.number(&mut e);
+        Some(e)
+    }
     pub fn write(&self) -> Vec<u8> {
         let mut o = self.before.to_string();
         self.root.write(&mut o);
