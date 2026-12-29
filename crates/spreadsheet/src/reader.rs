@@ -470,7 +470,7 @@ impl ReadState<'_> {
                                     None => &value,
                                 };
                                 // Numbers have no use for it.
-                                let es = || std::str::from_utf8(value).unwrap_or("").trim();
+                                let es = || ooxml::xml::trimmed(std::str::from_utf8(value).unwrap_or(""));
                                 let txt_kind = &t[..nt];
                                 let put = |h: &mut Sheet, s: &str| -> Result<(Kind, u64), Error> {
                                     let a = h.texts.len();
