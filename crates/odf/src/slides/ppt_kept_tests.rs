@@ -61,12 +61,17 @@ fn shapes_keep_what_only_powerpoint_says() {
     let ln = "<a:ln w=\"50000\" cmpd=\"tri\"><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill><a:headEnd type=\"triangle\" w=\"lg\" len=\"sm\"/></a:ln>";
     let fx = "<a:effectLst><a:innerShdw blurRad=\"63500\"><a:srgbClr val=\"000000\"/></a:innerShdw></a:effectLst><a:sp3d prstMaterial=\"metal\"><a:bevelT w=\"63500\"/></a:sp3d>";
     let theme = "<a:solidFill><a:schemeClr val=\"accent1\"><a:shade val=\"50000\"/></a:schemeClr></a:solidFill>";
-    let s = shape("<a:hlinkHover r:id=\"\" action=\"ppaction://hlinkshowjump?jump=lastslide\"/>", &format!("{theme}{ln}{fx}"), "", "<a:p/>").replace("<p:cNvSpPr/>", "<p:cNvSpPr><a:spLocks noTextEdit=\"1\"/></p:cNvSpPr>");
-    let (_, p) = both(&deck(&s, "", |_, x| x));
+    let first = shape("<a:hlinkHover r:id=\"\" action=\"ppaction://hlinkshowjump?jump=lastslide\"/>", &format!("{theme}{ln}{fx}"), "", "<a:p/>").replace("<p:cNvSpPr/>", "<p:cNvSpPr><a:spLocks noTextEdit=\"1\"/></p:cNvSpPr>");
+    let (_, p) = both(&deck(&first, "", |_, x| x));
     let s = part(&p, SLIDE);
     for k in ["cmpd=\"tri\"", "w=\"lg\"", "len=\"sm\"", "<a:innerShdw blurRad=\"63500\">", "<a:bevelT w=\"63500\"/>", theme, "noTextEdit=\"1\"", "<a:hlinkHover r:id=\"\" action=\"ppaction://hlinkshowjump?jump=lastslide\"/>"] {
         assert!(s.contains(k), "{k}: {s}");
     }
+    // Neither the text that it shows nor how it does it take it away.
+    let s = shape("<a:hlinkHover r:id=\"\" action=\"ppaction://hlinkshowjump?jump=lastslide\" tooltip=\"Go\" highlightClick=\"1\"/>", "", "", "<a:p/>");
+    let (_, p) = both(&deck(&s, "", |_, x| x));
+    assert!(part(&p, SLIDE).contains("<a:hlinkHover r:id=\"\" action=\"ppaction://hlinkshowjump?jump=lastslide\" tooltip=\"Go\"/>"), "{}", part(&p, SLIDE));
+    let s = part(&both(&deck(&first, "", |_, x| x)).1, SLIDE);
     // In the order they have in the file.
     let at = |k: &str| s.rfind(k).unwrap();
     assert!(at("<a:prstGeom") < at(theme) && at(theme) < at("<a:ln w=\"") && at("<a:ln w=\"") < at("<a:innerShdw") && at("<a:innerShdw") < at("<a:sp3d"), "{s}");

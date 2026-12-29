@@ -50,6 +50,11 @@ fn with_tip(link: String, tip: Option<&str>) -> String {
 pub fn sound(link: &str) -> Option<usize> {
     link.split_once(WAY)?.1.split_once(SOUND)?.1.parse().ok()
 }
+/// Only where it leads, for what cannot say anything else.
+pub fn address(link: &str) -> Option<String> {
+    let to = split(link).0;
+    (to != NOTHING).then(|| to.to_string())
+}
 fn has_way(link: &str, w: char) -> bool {
     link.split_once(WAY).is_some_and(|l| l.1.split(SOUND).next().is_some_and(|l| l.contains(w)))
 }

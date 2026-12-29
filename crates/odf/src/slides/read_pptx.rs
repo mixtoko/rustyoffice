@@ -1341,7 +1341,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                         let mut l = self.letter(r.child("rPr"), c, click);
                         let rels = c.slide.as_ref().map(|s| s.clone());
                         l.own = match (r.child("rPr"), rels) {
-                            (Some(x), Some(s)) => ppt_kept::from_pptx(&ppt_kept::LETTERS, x, &mut |h| self.link(&s.rels, h)),
+                            (Some(x), Some(s)) => ppt_kept::from_pptx(&ppt_kept::LETTERS, x, &mut |h| self.pointed(&s.rels, h)),
                             _ => None,
                         };
                         if l.own.as_ref().is_some_and(|o| o.contains("<a:hlinkMouseOver")) {
@@ -1460,6 +1460,14 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
         super::links::ways_from_pptx(link, h, sound.flatten())
     }
+    /// Where it leads to have the pointer over something. ODF has no place for its sound.
+    fn pointed(&mut self, rels: &HashMap<String, Rel>, h: &Node) -> Option<String> {
+        let link = self.link(rels, h)?;
+        if super::links::sound(&link).is_some() {
+            self.p.warnings.insert("los sonidos al pasar el ratón por encima de algo se pierden".into());
+        }
+        super::links::address(&link)
+    }
     fn odd_action(&mut self) {
         self.p.warnings.insert("las acciones al pasar el ratón y las de macros, programas o pases personalizados se guardan, pero otros programas no las hacen".into());
     }
@@ -1468,7 +1476,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         if self.of_text {
             return;
         }
-        let Some(mut own) = ppt_kept::of_object(s, &mut |h| self.link(&part.rels, h)) else { return };
+        let Some(mut own) = ppt_kept::of_object(s, &mut |h| self.pointed(&part.rels, h)) else { return };
         if own.contains("<a:hlinkHover") {
             self.odd_action();
         }

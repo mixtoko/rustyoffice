@@ -464,7 +464,11 @@ fn merge(piece: &str, more: &str, rule: &Rule, kept: bool, link: Link) -> String
             (Some(r), _) if r.attrs.contains(&TO) => match value(&x[..tag_end(x)], TO).filter(|_| !kept) {
                 None => x.to_string(),
                 Some(v) => match link(&ooxml::xml::unescape(v.1.as_bytes())) {
-                    Some(l) => l,
+                    // What is read there goes as it was: it is not in where it leads.
+                    Some(l) => match value(&x[..tag_end(x)], "tooltip").filter(|_| value(&l, "tooltip").is_none() && l.ends_with("/>")) {
+                        Some(t) => format!("{} tooltip=\"{}\"/>", &l[..l.len() - 2], t.1),
+                        None => l,
+                    },
                     None => continue,
                 },
             },
