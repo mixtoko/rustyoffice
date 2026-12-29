@@ -50,6 +50,23 @@ fn a_design_for_all_and_for_some() {
     assert_eq!(accent(&mut b, 1), had);
 }
 #[test]
+fn a_logo_that_goes_with_the_design_is_told() {
+    for (drawn, told) in [(false, false), (true, true)] {
+        let mut b = bench();
+        if drawn {
+            let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+            e.ensure_masters();
+            e.insert_text_box(presentation::edit::MASTER, [10., 10., 90., 30.]).unwrap();
+        }
+        b.app.make(Action::Impress(Op::Master(OpP::Designs)));
+        b.app.dialog_action(Act::Choose(LIST, 3));
+        b.app.dialog_action(Act::Accept);
+        b.paint();
+        assert!(b.app.dialog.is_none());
+        assert_eq!(b.app.tabs[b.app.current].note.as_ref().is_some_and(|n| n.contains("patr")), told, "{:?}", b.app.tabs[b.app.current].note);
+    }
+}
+#[test]
 fn the_design_of_a_file() {
     let mut o = Editor::from_package(designed(5, "Carlito")).unwrap();
     let d = testdir::TempDir::new("design-file");

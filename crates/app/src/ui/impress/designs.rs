@@ -136,7 +136,9 @@ impl App {
             v.sel.clear();
             v.editor.as_mut().ok_or("no se puede editar")?.apply_design(&mut from, only)
         });
-        done.ok_or_else(|| self.tabs.get(self.current).and_then(|p| p.note.clone()).unwrap_or_default())
+        done.ok_or_else(|| self.tabs.get(self.current).and_then(|p| p.note.clone()).unwrap_or_default())?;
+        self.say_what_was_left();
+        Ok(())
     }
     /// The file asked for from the dialog.
     pub(super) fn design_from(&mut self, path: &Path) {

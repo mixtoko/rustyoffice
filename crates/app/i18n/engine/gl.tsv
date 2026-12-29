@@ -1471,3 +1471,6 @@ Los controles de contenido que tienen una imagen, o filas o celdas de una tabla,
 Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.	Os controis ActiveX gárdanse en ODT como unha imaxe: alí xa non se poden usar.
 Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.	Os vídeos de internet gárdanse en ODT como a súa imaxe, sen o vídeo.
 Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.	Os documentos que un documento mestre de Word ten noutros ficheiros non se gardan en ODT.
+en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	nun PPTX as liñas de cota só teñen a súa medida neste programa: nos demais son frechas sen cifra
+la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	a tinta e os modelos 3D gárdanse como imaxes: xa non se poden borrar os trazos nin xirar o modelo
+los controles ActiveX de las diapositivas se pierden	os controis ActiveX das diapositivas pérdense

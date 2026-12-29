@@ -5,6 +5,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyImpress: a slide that is duplicated, pasted or brought from another presentation keeps what is drawn in its notes: pictures, shapes and links. Only the text came.
+- RustyImpress: the sections of a PowerPoint presentation that have no slides stay when it is saved. Adding, moving or deleting any slide deleted them.
+- RustyImpress: a button of a slide master that leads to a slide keeps its link when both come from another presentation.
+- RustyImpress: it says when a link of the slides or shapes that are pasted or brought led to a slide that did not come. The link disappeared without a word.
+- RustyImpress and RustyDraw: shapes pasted in another window come also when an add-in had put its labels on them, and so do a zoom, ink, a 3D model or a picture with an artistic effect, as pictures. They were left out without a word. Of those that cannot come, such as SmartArt, it is said.
+- RustyImpress: it says when a new design takes away the pictures, texts or drawings of the slide master there was.
+- RustyImpress and RustyDraw: saving as PPTX says that other programs see dimension lines as arrows without a figure.
+- RustyImpress: a button that starts a custom show of a PowerPoint presentation still starts the same one after any change in the settings of the slide show. They were numbered again, and it could start another one or none.
+- RustyImpress: a link to a custom show does not start another one with the same number when its slide or its shape is pasted or brought in another presentation: it is taken away, and it says so.
+- RustyImpress: the guides of a PowerPoint presentation keep their colour when one is moved, added or deleted, and when the size of the slides changes.
+- RustyImpress: saving a PPTX as ODP says that the ActiveX controls of the slides are lost.
+- RustyImpress: saving a PPTX as ODP says that ink and 3D models become pictures, and that what is drawn on the notes and handout masters is lost.
 - RustyCalc: the copy of a sheet called as a column could be, such as `Jan`, has its own print area and titles. In a workbook of Excel they were of the other sheet, so the copy printed all of it.
 - RustyCalc: a shape linked to a cell shows what the cell says now, on the screen, on paper and in the file. It went on showing what it said when Excel saved the workbook. What is typed in one of them stays: Excel put the text of the cell back.
 - RustyCalc: changing a cell that gives its label to a point of a chart saves an XLSX that Excel can read.

@@ -17,9 +17,9 @@ fn mark(b: &[u8]) -> u64 {
 }
 
 impl Editor {
-    /// `slides_bytes`, remembering the slides in case they are pasted here.
+    /// `slides_bytes`, remembering the slides in case they are pasted here, and saying which links lose theirs.
     pub fn copy_slides(&mut self, picked: &[usize]) -> R<Vec<u8>> {
-        let b = self.slides_bytes(picked)?;
+        let b = self.slides_apart(picked, true)?;
         let slides = picked.iter().filter_map(|i| self.state.slides.get(*i)).cloned().collect();
         self.copy = Some(Copy { mark: mark(&b), sizes: self.sizes(), slides });
         Ok(b)

@@ -1491,3 +1491,6 @@ Los controles de contenido que tienen una imagen, o filas o celdas de una tabla,
 Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.	Les contrôles ActiveX sont enregistrés en ODT comme une image : ils n’y sont plus utilisables.
 Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.	Les vidéos en ligne sont enregistrées en ODT comme leur image, sans la vidéo.
 Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.	Les documents qu’un document maître de Word a dans d’autres fichiers ne sont pas enregistrés en ODT.
+en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	dans un fichier PPTX, les lignes de cote n'ont leur mesure que dans ce programme : dans les autres, ce sont des flèches sans chiffre
+la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	l'encre et les modèles 3D sont enregistrés comme images : on ne peut plus effacer les traits ni faire tourner le modèle
+los controles ActiveX de las diapositivas se pierden	les contrôles ActiveX des diapositives sont perdus

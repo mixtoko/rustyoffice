@@ -4,6 +4,38 @@ use super::extras::{FIGURES, MEASURED};
 use super::letters::{put, valid_value};
 use super::model::{Char, Color, Shape, Under};
 use ooxml::drawing_scale::{MeasureLetters, Unit};
+use std::io::{Read, Seek};
+
+/// What is said of them in a file of Office.
+pub const ONLY_HERE: &str = "en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra";
+/// Whether the slides of a PPTX have any.
+pub fn any_in_pptx(b: &[u8]) -> bool {
+    ooxml::archive(b).is_ok_and(|mut z| any_in(&mut z, &[]))
+}
+/// Whether a PPTX has any and the one there was `before` had none.
+pub fn first_in_pptx(b: &[u8], before: &std::path::Path) -> bool {
+    let (Ok(mut now), before) = (ooxml::archive(b), std::fs::File::open(before).map(zip::ZipArchive::new)) else { return false };
+    let Ok(Ok(mut before)) = before else { return any_in(&mut now, &[]) };
+    // The slides that are as they were have nothing new, and almost all are: they are not read.
+    let there: Vec<(u32, u64)> = slides(&before).into_iter().filter_map(|k| before.by_index_raw(k).ok().map(|p| (p.crc32(), p.size()))).collect();
+    any_in(&mut now, &there) && !any_in(&mut before, &[])
+}
+fn slides<R: Read + Seek>(z: &zip::ZipArchive<R>) -> Vec<usize> {
+    (0..z.len()).filter(|k| z.name_for_index(*k).is_some_and(|n| n.is_ok_and(|n| n.starts_with("ppt/slides/") && n.ends_with(".xml")))).collect()
+}
+/// Looks in the slides that are not among those `known`.
+fn any_in<R: Read + Seek>(z: &mut zip::ZipArchive<R>, known: &[(u32, u64)]) -> bool {
+    slides(z).into_iter().any(|k| {
+        if !known.is_empty() && z.by_index_raw(k).is_ok_and(|p| known.contains(&(p.crc32(), p.size()))) {
+            return false;
+        }
+        let mut x = vec![];
+        let read = z.by_index(k).is_ok_and(|p| p.take(MOST).read_to_end(&mut x).is_ok());
+        read && memchr::memmem::find(&x, b" measure=\"").is_some() && memchr::memmem::find(&x, b"urn:rustyoffice:odf").is_some()
+    })
+}
+/// Bytes looked at in each slide.
+const MOST: u64 = 256 << 20;
 
 const KEPT: [&str; 10] = [
     "draw:placing",

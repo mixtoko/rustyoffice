@@ -149,6 +149,7 @@ impl Editor {
                 Some(p) => p.clone(),
                 None if x.kind == "slide" => {
                     self.leads_nowhere = true;
+                    self.links_left = true;
                     GONE.into()
                 }
                 None if !from.q.exists(&x.target) => continue,
@@ -229,7 +230,7 @@ impl Editor {
             self.design_parts.insert(i.part.clone());
             let k = self.next_master;
             self.next_master += 1;
-            self.state.masters.push(Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k, rid: String::new(), x: None, notes: None, comments: None, equations: None, section: None, size: None, fresh: false, changed: false, show: self.next_version }));
+            self.state.masters.push(Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k, rid: String::new(), x: None, notes: None, notes_rels: None, comments: None, equations: None, section: None, size: None, fresh: false, changed: false, show: self.next_version }));
             self.next_version += 1;
         }
         self.state.infos = Arc::new(infos);
@@ -371,6 +372,7 @@ impl Editor {
         let picked: Vec<usize> = slides.map_or_else(|| (0..self.num()).collect(), |v| v.iter().copied().filter(|i| *i < self.num()).collect());
         let mut c = Carried::default();
         let mut r = Ok(());
+        self.drawings_left = false;
         let done = self.all_or_nothing(|e| {
             let own: Vec<Option<Layout>> = picked.iter().map(|i| e.layout_of(*i).and_then(|k| e.layouts.get(k)).cloned()).collect();
             let old: Vec<String> = e.state.infos.iter().filter(|x| x.class == Class::Master).map(|x| x.part.clone()).collect();
@@ -385,11 +387,14 @@ impl Editor {
                 let k = e.similar_layout(l.as_ref(), &|l| new.contains(&key(&l.part))).ok_or("la presentación no tiene diseños")?;
                 e.put_layout(*i, k, false)?;
             }
+            let there = e.drawings_of(&|x| new.contains(&key(&x.part)));
             // From the last one: the others keep their places. All of them if all the slides changed.
             for p in old.iter().rev() {
                 let Some(k) = e.state.infos.iter().position(|x| x.part == *p) else { continue };
                 let layouts: Vec<String> = e.state.infos.iter().filter(|x| x.class == Class::Layout && x.master == k).map(|x| x.part.clone()).collect();
                 if slides.is_none() && !e.in_use(&layouts) {
+                    let here = e.drawings_of(&|x| x.part == *p || layouts.contains(&x.part));
+                    e.drawings_left |= !here.is_subset(&there);
                     e.delete_master(MASTER + k)?;
                 }
             }
@@ -401,7 +406,52 @@ impl Editor {
         self.designs_changed();
         done
     }
+    /// Whether the last design put took away a logo, a text or a drawing that the master there was had,
+    /// and the new one does not.
+    pub fn take_drawings_left(&mut self) -> bool {
+        std::mem::take(&mut self.drawings_left)
+    }
+    /// What there is drawn in some masters and layouts besides the places for the content.
+    fn drawings_of(&mut self, of: &dyn Fn(&MasterInfo) -> bool) -> HashSet<(String, String, u64)> {
+        let mut v = HashSet::new();
+        for k in (0..self.state.infos.len()).filter(|k| self.state.infos[*k].class != Class::Theme && of(&self.state.infos[*k])).collect::<Vec<_>>() {
+            let Some(part) = self.d(MASTER + k).map(|d| d.part.clone()) else { continue };
+            let Ok((xml, rels)) = self.xml(MASTER + k).cloned() else { continue };
+            let rels = list_rels(&rels, dir_of(&part));
+            for e in tree_of(&xml.root).into_iter().flat_map(|t| t.elems()).filter(|e| matches!(e.local(), "sp" | "pic" | "graphicFrame" | "grpSp" | "cxnSp" | "contentPart" | "AlternateContent") && placeholder_of(e).is_none()) {
+                let mut text = String::new();
+                text_of(e, &mut text);
+                // The pieces of the designs of this program go with them.
+                if text.trim().is_empty() && e.child("style").is_none() && e.child("nvSpPr").and_then(|n| n.child("nvPr")).is_some_and(|n| n.attr("userDrawn").as_deref() == Some("1")) {
+                    continue;
+                }
+                let mut pictures = 0u64;
+                e.walk(&mut |b| {
+                    let image = b.is("blip").then(|| b.attr("r:embed")).flatten().and_then(|i| self.q.part(&rels.get(&i)?.target).ok());
+                    pictures = image.map_or(pictures, |b| pictures.rotate_left(1) ^ versions::hash(&b));
+                });
+                v.insert((e.local().to_string(), text, pictures));
+            }
+        }
+        v
+    }
     fn import(&mut self, from: &mut Editor, picked: &[usize], at: usize, design: bool, fit: Option<Fit>, c: &mut Carried) -> R<()> {
+        // The slides get their names first: they may link to each other, and their masters to them.
+        let mut new = vec![];
+        for i in picked {
+            let (notes, notes_rels) = from.notes_copy(*i).unzip();
+            let comments = from.comments_copy(*i);
+            let part = from.d(*i).ok_or("no existe esa diapositiva")?.part.clone();
+            let (xml, rels) = from.xml(*i)?.clone();
+            let mut s = self.new_slide_xml(xml, rels, notes);
+            s.comments = comments;
+            c.map.insert(key(&part), s.part.clone());
+            let size = from.size_of(*i);
+            if self.own_sizes {
+                s.size = self.own_size(size);
+            }
+            new.push((s, part, self.fit_from(size), notes_rels));
+        }
         // Layouts of the slides: brought, or their equal here.
         let mut masters = vec![];
         let mut layouts = vec![];
@@ -438,26 +488,14 @@ impl Editor {
             self.add_masters(&masters)?;
         }
         let fonts = self.carry_fonts(from, picked, c)?;
-        // The slides get their names first: they may link to each other.
-        let mut new = vec![];
-        for i in picked {
-            let notes = from.notes_copy(*i);
-            let comments = from.comments_copy(*i);
-            let part = from.d(*i).ok_or("no existe esa diapositiva")?.part.clone();
-            let (mut xml, rels) = from.xml(*i)?.clone();
-            if !fonts.is_empty() {
+        if !fonts.is_empty() {
+            for (xml, _) in new.iter_mut().filter_map(|n| n.0.x.as_deref_mut()) {
                 carry_fonts::rename(&mut xml.root, &fonts);
             }
-            let mut s = self.new_slide_xml(xml, rels, notes);
-            s.comments = comments;
-            c.map.insert(key(&part), s.part.clone());
-            let size = from.size_of(*i);
-            if self.own_sizes {
-                s.size = self.own_size(size);
-            }
-            new.push((s, part, self.fit_from(size)));
         }
-        for (k, ((mut s, part, fit), layout)) in new.into_iter().zip(layouts).enumerate() {
+        // The custom shows of the same name and number: those of another version of this one.
+        let shows = (!self.in_between).then(|| self.shows_shared(from));
+        for (k, ((mut s, part, fit, notes_rels), layout)) in new.into_iter().zip(layouts).enumerate() {
             let new_dir = dir_of(&s.part).to_string();
             let Some((xml, r)) = s.x.as_deref_mut() else { continue };
             // Notes and classic comments are written again when saving.
@@ -481,6 +519,11 @@ impl Editor {
             if let Some(f) = fit {
                 fit_tree(xml, f);
             }
+            self.links_left |= shows.as_ref().is_some_and(|v| links::drop_show_links(&mut xml.root, v));
+            if let Some((mut r, dir)) = notes_rels {
+                self.carry_rels(from, c, &mut r, &dir, NOTES_DIR, 0)?;
+                s.notes_rels = Some(Arc::new(r));
+            }
             self.state.slides.insert(at + k, Arc::new(s));
         }
         self.receive_zooms(at..at + picked.len());
@@ -489,7 +532,11 @@ impl Editor {
     }
     /// A small presentation with some slides and their design, to take them to another window.
     pub fn slides_bytes(&mut self, picked: &[usize]) -> R<Vec<u8>> {
+        self.slides_apart(picked, false)
+    }
+    pub(super) fn slides_apart(&mut self, picked: &[usize], says_gone: bool) -> R<Vec<u8>> {
         let mut e = Editor::blank();
+        e.says_gone = says_gone;
         e.own_sizes = true;
         e.in_between = true;
         let (w, h) = self.sizes();
@@ -567,7 +614,7 @@ impl Editor {
         let (k, show, part) = (self.next_master, self.next_version, info.part.clone());
         Arc::make_mut(&mut self.state.infos).push(info);
         (self.next_master, self.next_version) = (k + 1, show + 1);
-        self.state.masters.push(Arc::new(Slide { part, sid: u32::MAX - k, rid: String::new(), x: None, notes: None, comments: None, equations: None, section: None, size: None, fresh: false, changed: false, show }));
+        self.state.masters.push(Arc::new(Slide { part, sid: u32::MAX - k, rid: String::new(), x: None, notes: None, notes_rels: None, comments: None, equations: None, section: None, size: None, fresh: false, changed: false, show }));
         Ok(())
     }
     /// A new master with nothing of its own but the usual layouts. Returns it.
