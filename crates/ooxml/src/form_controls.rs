@@ -92,6 +92,8 @@ pub struct Control {
     /// What is seen of an object.
     pub picture: Option<std::sync::Arc<Vec<u8>>>,
     pub signature: Option<Box<SignatureLine>>,
+    /// The control of an ODS as it was there, for what is not said here.
+    pub odf: String,
 }
 fn kind(s: &str) -> Option<Kind> {
     Some(match s {
@@ -127,13 +129,15 @@ pub fn word(k: Kind) -> &'static str {
 
 impl Default for Control {
     fn default() -> Control {
-        Control { kind: Kind::Check, anchor: [0; 8], text: String::new(), state: State::Off, link: String::new(), source: String::new(), chosen: 0, value: [0; 3], step: [1, 10], multi: false, picked: vec![], printed: true, group: 0, order: 0, id: String::new(), part: None, picture: None, signature: None }
+        Control { kind: Kind::Check, anchor: [0; 8], text: String::new(), state: State::Off, link: String::new(), source: String::new(), chosen: 0, value: [0; 3], step: [1, 10], multi: false, picked: vec![], printed: true, group: 0, order: 0, id: String::new(), part: None, picture: None, signature: None, odf: String::new() }
     }
 }
 impl Control {
     pub fn horizontal(&self) -> bool {
         let a = self.anchor;
-        self.kind == Kind::Scroll && a[4].saturating_sub(a[0]) > 1
+        // A column is some 64 pixels wide, and a row some 20 high.
+        let long = |k: usize, n: i64| (i64::from(a[k + 4]) - i64::from(a[k])) * n + i64::from(a[k + 5]) - i64::from(a[k + 1]);
+        self.kind == Kind::Scroll && long(0, 64) > long(2, 20)
     }
     /// What it has chosen, as its drawing and its part say it: the names there, the value, and
     /// what it is when it is not said, if that can be left out.
@@ -171,8 +175,9 @@ pub fn text_box(text: &str) -> String {
 pub fn shape(c: &Control, id: &str, z: usize) -> String {
     use std::fmt::Write;
     let anchor = c.anchor.map(|x| x.to_string()).join(", ");
+    let odf = if c.odf.is_empty() { String::new() } else { format!(" xmlns:ro=\"urn:rustyoffice:odf\" ro:form=\"{}\"", crate::tree::escape(&c.odf)) };
     let mut o = format!(
-        "<v:shape id=\"{id}\" type=\"#_x0000_t201\" style=\"position:absolute;z-index:{z}\" stroked=\"f\" o:insetmode=\"auto\"><v:textbox style=\"mso-direction-alt:auto\">{}</v:textbox><x:ClientData ObjectType=\"{}\"><x:SizeWithCells/><x:Anchor>{anchor}</x:Anchor><x:AutoFill>False</x:AutoFill>",
+        "<v:shape id=\"{id}\"{odf} type=\"#_x0000_t201\" style=\"position:absolute;z-index:{z}\" stroked=\"f\" o:insetmode=\"auto\"><v:textbox style=\"mso-direction-alt:auto\">{}</v:textbox><x:ClientData ObjectType=\"{}\"><x:SizeWithCells/><x:Anchor>{anchor}</x:Anchor><x:AutoFill>False</x:AutoFill>",
         text_box(&c.text),
         word(c.kind)
     );
@@ -296,6 +301,7 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
             part: None,
             picture,
             signature: line,
+            odf: e.plain_attr("ro:form").unwrap_or_default().to_string(),
         });
     }
     let mut parts: std::collections::HashMap<String, &str> = Default::default();

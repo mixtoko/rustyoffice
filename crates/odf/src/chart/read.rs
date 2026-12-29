@@ -745,6 +745,9 @@ impl<'a> R<'a> {
 
     #[allow(clippy::too_many_arguments)]
     fn group(&mut self, x: &mut String, kind: Kind, secondary: bool, of: &[&Series], base: Kind, categories: Option<&str>, common: Option<&str>, axes: &[&'a Node], three_d: bool) {
+        // LibreOffice leaves series without values behind those of a stock chart.
+        let with: Vec<&Series> = of.iter().copied().filter(|s| kind != Kind::Stock || s.n.attr("values-cell-range-address").is_some_and(|v| !v.trim().is_empty())).collect();
+        let of = if with.is_empty() { of } else { &with[..] };
         // Stacking is that of the columns when there are also lines.
         let stacks = matches!(kind, Kind::Bar | Kind::Area) || kind == Kind::Line && base == Kind::Line;
         let grouping = match (self.on("percentage"), self.on("stacked")) {

@@ -28,7 +28,8 @@ pub fn x14(c: &Node, id: &str, sqref: &str) -> String {
     if let Some(d) = c.attr("ro:direction").filter(|d| matches!(*d, "leftToRight" | "rightToLeft")) {
         let _ = write!(own, " direction=\"{d}\"");
     }
-    if c.attr("ro:same-color") == Some("true") {
+    // One that does not say it is painted there as the others.
+    if c.attr("ro:same-color") == Some("true") || c.attr("negative-color").is_none() {
         own.push_str(" negativeBarColorSameAsPositive=\"1\"");
     }
     if border.is_some() {
@@ -52,14 +53,14 @@ pub fn x14(c: &Node, id: &str, sqref: &str) -> String {
         let v = e.attr("value").unwrap_or("0");
         let _ = match kind {
             "autoMin" | "autoMax" | "min" | "max" => write!(o, "<x14:cfvo type=\"{kind}\"/>"),
-            "formula" => write!(o, "<x14:cfvo type=\"formula\"><xm:f>{}</xm:f></x14:cfvo>", escaped(&formulas::to_excel(&format!("of:={v}")).unwrap_or_else(|_| "0".into()))),
+            "formula" => write!(o, "<x14:cfvo type=\"formula\"><xm:f>{}</xm:f></x14:cfvo>", escaped(&formulas::to_excel(&format!("of:={}", v.trim().trim_start_matches('='))).unwrap_or_else(|_| "0".into()))),
             _ => write!(o, "<x14:cfvo type=\"{kind}\"><xm:f>{}</xm:f></x14:cfvo>", escaped(v)),
         };
     }
     if let Some(v) = &border {
         let _ = write!(o, "<x14:borderColor rgb=\"{v}\"/>");
     }
-    let _ = write!(o, "<x14:negativeFillColor rgb=\"{}\"/>", of("negative-color").unwrap_or_else(|| "FFFF0000".into()));
+    let _ = write!(o, "<x14:negativeFillColor rgb=\"{}\"/>", of("negative-color").or_else(|| of("positive-color")).unwrap_or_else(|| "FFFF0000".into()));
     if let (Some(_), Some(v)) = (&border, &negative_border) {
         let _ = write!(o, "<x14:negativeBorderColor rgb=\"{v}\"/>");
     }
@@ -84,7 +85,7 @@ pub fn x14_icons(c: &Node, set: &str, more: &str, at: (usize, usize), sqref: &st
             t @ ("percent" | "percentile" | "formula") => t,
             _ => "num",
         };
-        let v = if kind == "formula" { formulas::to_excel(&format!("of:={v}")).unwrap_or_else(|_| "0".into()) } else { v.to_string() };
+        let v = if kind == "formula" { formulas::to_excel(&format!("of:={}", v.trim().trim_start_matches('='))).unwrap_or_else(|_| "0".into()) } else { v.to_string() };
         let _ = write!(o, "<x14:cfvo type=\"{kind}\"{}><xm:f>{}</xm:f></x14:cfvo>", if e.attr("gte") == Some("false") { " gte=\"0\"" } else { "" }, escaped(&v));
     }
     if more.contains(" custom=") {

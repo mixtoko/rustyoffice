@@ -13,9 +13,32 @@ pub type Forms = HashMap<String, Control>;
 fn yes(n: &Node, k: &str) -> bool {
     n.attr(k) == Some("true")
 }
+/// The longest control that is kept as it was, and all those of a sheet.
+const MAX_KEPT: usize = 1 << 16;
+const MAX_ALL_KEPT: usize = 4 << 20;
+/// What a control of a form has inside. Not what it starts, nor its pictures.
+const INSIDE: [&str; 9] = ["properties", "property", "list-property", "list-value", "option", "item", "column", "text", "formatted-text"];
+
+/// A control as it was, with only what is known of it; nothing if it is too long.
+fn written(n: &Node, depth: usize, o: &mut String) {
+    if o.len() > MAX_KEPT {
+        return;
+    }
+    let _ = write!(o, "<form:{}", n.name);
+    for (k, v) in n.attributes() {
+        let known = k.split_once(':').is_some_and(|(p, k)| matches!(p, "form" | "office") && !matches!(k, "id" | "image-data" | "href") && k.bytes().all(|b| b.is_ascii_lowercase() || b == b'-'));
+        if known || matches!(k, "ro:chosen") {
+            let _ = write!(o, " {k}=\"{}\"", escaped(v));
+        }
+    }
+    o.push('>');
+    n.children.iter().filter(|c| depth < 6 && INSIDE.contains(&&*c.name)).for_each(|c| written(c, depth + 1, o));
+    let _ = write!(o, "{}</form:{}>", escaped(&n.text), n.name);
+}
 /// Reads the forms of a sheet.
 pub fn read(forms: &Node) -> Forms {
     let mut v = Forms::new();
+    let mut left = MAX_ALL_KEPT;
     forms.walk(&mut |n| {
         let kind = match &*n.name {
             "checkbox" => Kind::Check,
@@ -26,7 +49,8 @@ pub fn read(forms: &Node) -> Forms {
             "listbox" if yes(n, "dropdown") => Kind::Drop,
             "listbox" => Kind::List,
             "combobox" => Kind::Drop,
-            "text" | "textarea" | "formatted-text" | "number" | "date" | "time" => Kind::Edit,
+            "image" => Kind::Button,
+            "text" | "textarea" | "formatted-text" | "number" | "date" | "time" | "password" | "file" | "generic-control" | "grid" => Kind::Edit,
             "value-range" if n.attr("control-implementation").is_some_and(|c| c.ends_with("SpinButton")) => Kind::Spin,
             "value-range" => Kind::Scroll,
             _ => return,
@@ -44,7 +68,8 @@ pub fn read(forms: &Node) -> Forms {
         let control = Control {
             kind,
             anchor: [0; 8],
-            text: n.attr("label").unwrap_or_default().chars().take(2_000).collect(),
+            // What is typed in one for a password is not to be seen.
+            text: n.attr(if kind == Kind::Edit { "current-value" } else { "label" }).filter(|_| !n.is("password")).unwrap_or_default().chars().take(2_000).collect(),
             state,
             link: address("linked-cell"),
             source: address("source-cell-range"),
@@ -60,7 +85,12 @@ pub fn read(forms: &Node) -> Forms {
             part: None,
             picture: None,
             signature: None,
+            odf: String::new(),
         };
+        let mut odf = String::new();
+        written(n, 0, &mut odf);
+        let control = Control { odf: if odf.len() <= MAX_KEPT.min(left) { odf } else { String::new() }, ..control };
+        left -= control.odf.len();
         v.insert(id.to_string(), control);
     });
     v
@@ -69,6 +99,118 @@ pub fn read(forms: &Node) -> Forms {
 /// The shapes of a sheet for its VML drawing. `first` is the number of the first one.
 pub fn vml(v: &[Control], first: usize) -> String {
     v.iter().enumerate().map(|(i, c)| shape(c, &format!("_x0000_s{}", first + i), i + 1)).collect()
+}
+
+type Says = Vec<(String, String)>;
+/// The element of a control, its implementation and its attributes.
+fn says(c: &Control, address: &dyn Fn(&str) -> Option<String>) -> Option<(&'static str, &'static str, Says)> {
+    let (tag, what) = match c.kind {
+        Kind::Check => ("checkbox", "CheckBox"),
+        Kind::Radio => ("radio", "RadioButton"),
+        Kind::Button => ("button", "CommandButton"),
+        Kind::Label => ("fixed-text", "FixedText"),
+        Kind::Group => ("frame", "GroupBox"),
+        Kind::List | Kind::Drop => ("listbox", "ListBox"),
+        Kind::Spin => ("value-range", "SpinButton"),
+        Kind::Scroll => ("value-range", "ScrollBar"),
+        Kind::Edit => ("text", "TextField"),
+        Kind::Object | Kind::Signature => return None,
+    };
+    let mut o: Says = vec![];
+    // LibreOffice does not keep the one chosen in a list without a cell: only this program.
+    let mut chosen = String::new();
+    let mut put = |k: &str, t: &str| {
+        o.push((format!("form:{k}"), t.to_string()));
+    };
+    if !matches!(c.kind, Kind::List | Kind::Drop | Kind::Spin | Kind::Scroll | Kind::Edit) {
+        put("label", &c.text);
+    }
+    match c.kind {
+        Kind::Check => {
+            if c.state != State::Off {
+                put("current-state", if c.state == State::On { "checked" } else { "unknown" });
+            }
+        }
+        Kind::Radio => {
+            put("value", &c.order.to_string());
+            if c.state == State::On {
+                put("current-selected", "true");
+            }
+        }
+        Kind::Button => put("button-type", "push"),
+        Kind::List | Kind::Drop => {
+            if c.kind == Kind::Drop {
+                put("dropdown", "true");
+            }
+            // The standard says `indices`; LibreOffice only knows this.
+            put("list-linkage-type", "selection-indexes");
+            put("bound-column", "1");
+            if c.multi {
+                put("multiple", "true");
+            }
+            if c.multi && !c.picked.is_empty() {
+                chosen = picks_text(&c.picked);
+            } else if !c.multi && c.chosen > 0 {
+                chosen = c.chosen.to_string();
+            }
+            if let Some(a) = address(&c.source) {
+                put("source-cell-range", &a);
+            }
+        }
+        Kind::Spin | Kind::Scroll => {
+            for (k, n) in ["value", "min-value", "max-value"].iter().zip(c.value) {
+                put(k, &n.to_string());
+            }
+            put("current-value", &c.value[0].to_string());
+            put("step-size", &c.step[0].to_string());
+            put("page-step-size", &c.step[1].to_string());
+            put("orientation", if c.horizontal() { "horizontal" } else { "vertical" });
+        }
+        Kind::Edit if !c.text.is_empty() => put("current-value", &c.text),
+        _ => {}
+    }
+    if let Some(a) = address(&c.link) {
+        put("linked-cell", &a);
+    }
+    if !chosen.is_empty() {
+        o.push(("ro:chosen".into(), chosen));
+    }
+    Some((tag, what, o))
+}
+/// The control that it was in its ODS with what has changed since then, which is what it says now
+/// (`now`) and did not say. `None` if it was not there, or is another thing by now.
+fn as_it_was(c: &Control, id: &str, now: &Says, address: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    let n = Some(&c.odf).filter(|s| !s.is_empty() && s.len() <= MAX_KEPT)?;
+    let n = Node::read(format!("<r>{n}</r>").as_bytes()).ok()?;
+    let mut n = n.children.into_iter().next()?;
+    n.set_attr("form:id", id);
+    let was = read(&n).remove(id).filter(|w| w.kind == c.kind)?;
+    let was = says(&Control { anchor: c.anchor, group: c.group, order: c.order, ..was }, address)?.2;
+    let said = |v: &Says, k: &str| v.iter().find(|x| x.0 == k).map(|x| x.1.clone());
+    // What is chosen in a list of its own is said by each of its lines.
+    if said(&was, "ro:chosen") != said(now, "ro:chosen") {
+        let list = picks(&said(now, "ro:chosen").unwrap_or_default());
+        for (o, k) in n.children.iter_mut().filter(|o| o.is("option")).zip(1..) {
+            o.set_attr("form:current-selected", if list.contains(&k) { "true" } else { "false" });
+        }
+    }
+    let mut keys: Vec<&String> = was.iter().chain(now).map(|x| &x.0).collect();
+    keys.sort();
+    keys.dedup();
+    let mut gone = vec![];
+    for k in keys {
+        match said(now, k) {
+            x if x == said(&was, k) => {}
+            Some(x) => n.set_attr(k, &x),
+            None => gone.push(k.clone()),
+        }
+    }
+    let mut o = String::new();
+    let n = Node::from_parts(n.name.as_bytes(), n.attributes().filter(|a| !gone.iter().any(|g| g == a.0)).map(|(k, v)| (k.into(), v.into())).collect(), std::mem::take(&mut n.children), std::mem::take(&mut n.text), 0);
+    written(&n, 0, &mut o);
+    let end = 6 + n.name.len();
+    o.insert_str(end, &format!(" xml:id=\"{id}\" form:id=\"{id}\""));
+    Some(o)
 }
 
 /// The forms of an ODS sheet with those controls, whose names begin with `name`. LibreOffice
@@ -87,76 +229,18 @@ pub fn forms(v: &mut [Control], sheet: &str, name: &str) -> String {
         })
     };
     for (i, c) in v.iter().enumerate() {
-        let (tag, what) = match c.kind {
-            Kind::Check => ("checkbox", "CheckBox"),
-            Kind::Radio => ("radio", "RadioButton"),
-            Kind::Button => ("button", "CommandButton"),
-            Kind::Label => ("fixed-text", "FixedText"),
-            Kind::Group => ("frame", "GroupBox"),
-            Kind::List | Kind::Drop => ("listbox", "ListBox"),
-            Kind::Spin => ("value-range", "SpinButton"),
-            Kind::Scroll => ("value-range", "ScrollBar"),
-            Kind::Edit => ("text", "TextField"),
-            Kind::Object | Kind::Signature => continue,
-        };
+        let id = format!("{name}_{}", i + 1);
         // The option buttons of a group are the ones with the same name.
-        let own = if c.kind == Kind::Radio { format!("{name}_g{}", c.group) } else { format!("{name}_{}", i + 1) };
-        let _ = write!(o, "<form:{tag} form:name=\"{own}\" form:control-implementation=\"ooo:com.sun.star.form.component.{what}\" xml:id=\"{name}_{0}\" form:id=\"{name}_{0}\"", i + 1);
-        // LibreOffice does not keep the one chosen in a list without a cell: only this program.
-        let mut chosen = String::new();
-        let mut put = |k: &str, t: &str| {
-            let _ = write!(o, " form:{k}=\"{}\"", escaped(t));
-        };
-        if !matches!(c.kind, Kind::List | Kind::Drop | Kind::Spin | Kind::Scroll | Kind::Edit) {
-            put("label", &c.text);
+        let own = if c.kind == Kind::Radio { format!("{name}_g{}", c.group) } else { id.clone() };
+        let Some((tag, what, says)) = says(c, &address) else { continue };
+        if let Some(x) = as_it_was(c, &id, &says, &address) {
+            o.push_str(&x);
+            continue;
         }
-        match c.kind {
-            Kind::Check => {
-                if c.state != State::Off {
-                    put("current-state", if c.state == State::On { "checked" } else { "unknown" });
-                }
-            }
-            Kind::Radio => {
-                put("value", &c.order.to_string());
-                if c.state == State::On {
-                    put("current-selected", "true");
-                }
-            }
-            Kind::Button => put("button-type", "push"),
-            Kind::List | Kind::Drop => {
-                if c.kind == Kind::Drop {
-                    put("dropdown", "true");
-                }
-                // The standard says `indices`; LibreOffice only knows this.
-                put("list-linkage-type", "selection-indexes");
-                put("bound-column", "1");
-                if c.multi {
-                    put("multiple", "true");
-                }
-                if c.multi && !c.picked.is_empty() {
-                    chosen = format!(" ro:chosen=\"{}\"", picks_text(&c.picked));
-                } else if !c.multi && c.chosen > 0 {
-                    chosen = format!(" ro:chosen=\"{}\"", c.chosen);
-                }
-                if let Some(a) = address(&c.source) {
-                    put("source-cell-range", &a);
-                }
-            }
-            Kind::Spin | Kind::Scroll => {
-                for (k, n) in ["value", "min-value", "max-value"].iter().zip(c.value) {
-                    put(k, &n.to_string());
-                }
-                put("current-value", &c.value[0].to_string());
-                put("step-size", &c.step[0].to_string());
-                put("page-step-size", &c.step[1].to_string());
-                put("orientation", if c.horizontal() { "horizontal" } else { "vertical" });
-            }
-            _ => {}
+        let _ = write!(o, "<form:{tag} form:name=\"{own}\" form:control-implementation=\"ooo:com.sun.star.form.component.{what}\" xml:id=\"{id}\" form:id=\"{id}\"");
+        for (k, t) in says {
+            let _ = write!(o, " {k}=\"{}\"", escaped(&t));
         }
-        if let Some(a) = address(&c.link) {
-            put("linked-cell", &a);
-        }
-        o.push_str(&chosen);
         o.push_str("/>");
     }
     o + "</form:form></office:forms>"

@@ -820,6 +820,12 @@ impl Xlsx {
                 _ if n.starts_with("_xlnm.") || n.starts_with("_xlfn.") => continue,
                 _ => {}
             }
+            if let Some(kept) = d.plain_attr("ro:database") {
+                let seen = !matches!(d.attr("hidden"), Some("1" | "true"));
+                let base = formulas::sheet_and_range(f).and_then(|(h, r)| super::tables_kept::plain_range_back(kept, seen.then_some(n), &range_address(&h, &r), r.3 - r.1 + 1));
+                self.bases.push_str(&base.unwrap_or_default());
+                continue;
+            }
             let base = format!("${}.$A$1", sheet_address(&self.sheets[local.unwrap_or(0)]));
             let hidden = matches!(d.attr("hidden"), Some("1" | "true"));
             let mut more = d.attr("comment").map(|c| format!(" ro:comment=\"{}\"", escaped(c))).unwrap_or_default();

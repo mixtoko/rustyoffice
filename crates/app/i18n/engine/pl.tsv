@@ -1408,7 +1408,7 @@ Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Filtry wed
 Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Filtry według miesiąca lub kwartału dowolnego roku są zapisywane, ale inne programy ich nie pokazują: wiersze pozostają ukryte.
 Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Filtry takie jak „ten miesiąc” lub „powyżej średniej” są zapisywane, ale inne programy pokazują je z obecnymi datami lub średnią.
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	Łącza całych arkuszy z innym plikiem i łącza DDE nie są zapisywane: pozostają ich ostatnie wartości.
-La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	Konsolidacja, automatyczne sumy częściowe i zakresy etykiet nie są zapisywane: pozostają ich wyniki.
+La consolidación y los rangos de etiquetas no se guardan: quedan sus resultados.	Konsolidacja i zakresy etykiet nie są zapisywane: pozostają ich wyniki.
 El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	Dokument zbyt wiele razy powtarza to, co zna tylko jego pierwotny format: część nie jest zapisywana.
 la diapositiva no tiene diseño	slajd nie ma układu
 ese estilo no existe	nie ma takiego stylu
