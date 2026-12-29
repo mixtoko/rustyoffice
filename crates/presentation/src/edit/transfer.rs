@@ -428,7 +428,13 @@ impl Editor {
     /// Pastes shapes copied as bytes (by `clip_bytes`, maybe in another window) on slide `i`.
     /// Returns the new shapes.
     pub fn paste_bytes(&mut self, i: usize, b: &[u8]) -> R<Vec<u32>> {
-        self.paste_counting(i, b).map(|r| r.0)
+        let (ids, all) = self.paste_counting(i, b)?;
+        self.shapes_left |= ids.len() < all;
+        Ok(ids)
+    }
+    /// Whether some shape was left out of those pasted since the last time it was asked.
+    pub fn take_shapes_left(&mut self) -> bool {
+        std::mem::take(&mut self.shapes_left)
     }
     /// A chart of a workbook, linked to it instead of with its data.
     pub fn paste_linked_chart(&mut self, i: usize, b: &[u8]) -> R<Vec<u32>> {
@@ -554,7 +560,18 @@ impl Editor {
         }
         // Links to slides of the other presentation lead nowhere here.
         let attr = format!("{rp}:id");
-        t.root.walk_mut(&mut |e| e.children.retain(|h| !matches!(h, Child::E(l) if l.local().starts_with("hlink") && l.attr(&attr).is_some_and(|i| !i.is_empty() && !relationships.contains_key(&i)))));
+        let mut lost = false;
+        t.root.walk_mut(&mut |e| {
+            // Neither do the labels that other programs put on them, which are not seen.
+            if e.is("nvPr") {
+                e.remove("custDataLst");
+            }
+            // What an artistic effect was made from: the picture has it already.
+            e.children.retain(|h| !matches!(h, Child::E(x) if x.is("ext") && x.child("imgProps").is_some()));
+            let n = e.children.len();
+            e.children.retain(|h| !matches!(h, Child::E(l) if l.local().starts_with("hlink") && l.attr(&attr).is_some_and(|i| !i.is_empty() && !relationships.contains_key(&i))));
+            lost |= e.children.len() < n;
+        });
         // Shapes that use something that did not travel are left out: their references would
         // point at whatever has that name here.
         let refers = |e: &Elem| {
@@ -564,20 +581,28 @@ impl Editor {
             ok
         };
         let all = t.root.elems().filter(|e| !e.is("extLst")).count();
-        let mut shapes: Vec<Elem> = t.root.elems().filter(|e| SHAPE_ELEMENTS.iter().any(|n| e.is(n)) && refers(e)).cloned().collect();
+        // What is written in two ways (a zoom, ink, a 3D model) comes as the picture that says what it is.
+        let fallback = |e: &Elem| {
+            let mut v = e.child("Fallback").filter(|_| e.is("AlternateContent"))?.elems().filter(|e| !e.is("extLst"));
+            v.next().filter(|_| v.next().is_none()).cloned()
+        };
+        let mut shapes: Vec<Elem> = t.root.elems().filter_map(|e| fallback(e).or_else(|| Some(e.clone()))).filter(|e| SHAPE_ELEMENTS.iter().any(|n| e.is(n)) && refers(e)).collect();
         if shapes.is_empty() {
             return Err("las formas copiadas usan algo que no se puede pegar aquí".into());
         }
         for (id, g, plain) in &modern {
             shapes.iter_mut().for_each(|f| dress(&mut t, f, id, g, plain, &attr));
         }
-        Ok((self.paste(i, &Clip { shapes, rels: relationships, text })?, all))
+        let ids = self.paste(i, &Clip { shapes, rels: relationships, text })?;
+        self.links_left |= lost;
+        Ok((ids, all))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ClickAction;
     use render::Fonts;
 
     fn part(b: &[u8], n: &str) -> String {
@@ -628,6 +653,63 @@ mod tests {
         assert_eq!(Editor::new(b).unwrap().linked_charts().len(), 1);
         // The usual paste keeps on bringing the data.
         assert!(e.paste_bytes(0, &with("file:///a.xlsx", &xml)).is_ok() && e.linked_charts().len() == 1);
+    }
+    /// What other programs put with a shape does not travel, but the shape does; and what cannot be left whole
+    /// is told.
+    #[test]
+    fn a_shape_is_not_left_out_for_what_it_brings() {
+        let mut e = Editor::blank();
+        e.new_slide(Some(0), 1).unwrap();
+        let v = [0., 100., 200.].map(|x| e.insert_shape(0, 0, [x, 100., 50., 50.]).unwrap());
+        e.set_click_action(0, &[v[0]], Some(&ClickAction::Slide(1))).unwrap();
+        let all: Vec<(u32, [f32; 4])> = v.iter().enumerate().map(|(k, id)| (*id, [100. * k as f32, 100., 50., 50.])).collect();
+        let clip = |e: &mut Editor, v: &[(u32, [f32; 4])]| {
+            let c = e.copy(0, v).unwrap();
+            e.clip_bytes(0, &c).unwrap()
+        };
+        let whole = clip(&mut e, &all);
+        let bare = clip(&mut e, &all[1..]);
+        let xml = std::str::from_utf8(find(&bare, 1).unwrap()).unwrap().to_string();
+        let with = |f: &dyn Fn(&str) -> String| {
+            let mut b = MAGIC.to_vec();
+            record(&mut b, 1, f(&xml).as_bytes());
+            b
+        };
+        let paste = |b: &[u8]| {
+            let mut o = Editor::blank();
+            let n = o.paste_bytes(0, b).unwrap().len();
+            testdir::package::check("pasted", &o.bytes().unwrap());
+            (n, o.take_shapes_left(), o.take_links_left())
+        };
+        assert_eq!(paste(&whole), (3, false, true));
+        assert_eq!(paste(&bare), (2, false, false));
+        // The label of an add-in.
+        let tags = "<p:nvPr><p:custDataLst><p:tags r:id=\"rId77\"/></p:custDataLst></p:nvPr>";
+        assert!(xml.contains("<p:nvPr/>"));
+        assert_eq!(paste(&with(&|x| x.replace("<p:nvPr/>", tags))), (2, false, false));
+        // Two ways of being written, with a part that does not come in the first.
+        let pair = |x: &str, other: &str| {
+            let (a, z) = (x.find("<p:sp>").unwrap(), x.find("</p:sp>").unwrap() + 7);
+            format!("{}<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:contentPart r:id=\"rId78\"/></mc:Choice>{other}</mc:AlternateContent>{}", &x[..a], &x[z..]).replace("THE", &x[a..z])
+        };
+        assert_eq!(paste(&with(&|x| pair(x, "<mc:Fallback>THE</mc:Fallback>"))), (2, false, false));
+        assert_eq!(paste(&with(&|x| pair(x, ""))), (1, true, false));
+        // A picture with an artistic effect, as Office leaves it.
+        let mut p = Editor::blank();
+        const PNG: [u8; 67] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0, 1, 0, 0, 5, 0, 1, 0x0D, 0x0A, 0x2D, 0xB4, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82];
+        let id = p.insert_image(0, PNG.to_vec(), "png", 40, 30).unwrap();
+        let b = clip(&mut p, &[(id, [0., 0., 40., 30.])]);
+        let layer = "<a:extLst><a:ext uri=\"{BEBA8EAE-BF5A-486C-A8C5-ECC9F3942E4B}\"><a14:imgProps xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\"><a14:imgLayer r:embed=\"rId79\"/></a14:imgProps></a:ext></a:extLst></a:blip>";
+        let mut o = MAGIC.to_vec();
+        let x = std::str::from_utf8(find(&b, 1).unwrap()).unwrap().replace("</a:blip>", layer);
+        let x = if x.contains("imgLayer") { x } else {
+            let at = x.find("<a:blip ").unwrap();
+            let end = at + x[at..].find("/>").unwrap();
+            format!("{}>{layer}{}", &x[..end], &x[end + 2..])
+        };
+        record(&mut o, 1, x.as_bytes());
+        records(&b, 3).for_each(|r| record(&mut o, 3, r));
+        assert_eq!(paste(&o), (1, false, false));
     }
     /// Pasted, it could not be saved any more: what was read again was not the same.
     #[test]

@@ -180,6 +180,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let view = l.of_kind(&pres, "viewProps");
     l.p.own = [ppt_kept::of(&ppt_kept::PRESENTATION, Some(&pres.node)), ppt_kept::of(&ppt_kept::PROPERTIES, props.as_ref().map(|p| &p.node)), ppt_kept::of(&ppt_kept::VIEW, view.as_ref().map(|p| &p.node))];
     l.p.show = super::show::from_pptx(&pres.node, &rids, props.as_ref().map(|p| &p.node));
+    if ["notesMaster", "handoutMaster"].into_iter().filter_map(|kind| l.of_kind(&pres, kind)).any(|m| m.node.path(&["cSld", "spTree"]).is_some_and(drawn_over)) {
+        l.p.warnings.insert("las formas dibujadas en los patrones de notas y de documentos se pierden".into());
+    }
     let [notes, handout] = ["notesMaster", "handoutMaster"].map(|kind| l.of_kind(&pres, kind).map(|m| super::notes_master::from_pptx(&m.node, &pres.node)));
     if notes.is_some() || handout.is_some() {
         let notes = notes.unwrap_or_else(|| super::notes_master::from_pptx(&Default::default(), &pres.node));
@@ -312,6 +315,10 @@ fn num<T: std::str::FromStr>(n: Option<&Node>, k: &str) -> Option<T> {
     n?.num(k)
 }
 
+/// Whether a page has shapes besides the places for its content.
+fn drawn_over(tree: &Node) -> bool {
+    tree.children.iter().any(|s| ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"].iter().any(|k| s.is(k)) && placeholder_of(s).is_none())
+}
 fn placeholder_of(s: &Node) -> Option<(Class, Option<u32>, &str)> {
     let ph = s.children.iter().find(|h| h.name.starts_with("nv"))?.child("nvPr")?.child("ph")?;
     let t = ph.attr("type").unwrap_or("obj");
@@ -753,7 +760,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         if let Some(n) = self.of_kind(&s, "notesSlide") {
             let cn = Layers { slide: Some(n.clone()), layout: None, master: None, theme: c.theme.clone(), format: c.format.clone() };
             if let Some(a) = n.node.path(&["cSld", "spTree"]) {
-                if a.children.iter().any(|s| ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"].iter().any(|k| s.is(k)) && placeholder_of(s).is_none()) {
+                if drawn_over(a) {
                     self.p.warnings.insert("las formas dibujadas en las páginas de notas se pierden".into());
                 }
                 for sp in a.all_items("sp").filter(|sp| placeholder_of(sp).is_some_and(|m| m.2 == "body")) {
@@ -833,6 +840,10 @@ impl<'z, 'b> Reader<'z, 'b> {
                     // The picture that stands for a zoom has the link of the slide, at most.
                     if s.child("Choice").and_then(|c| c.child("graphicFrame")?.path(&["graphic", "graphicData"])?.attr("uri")).is_some_and(|u| u.starts_with("http://schemas.microsoft.com/office/powerpoint/2016/") && u.ends_with("zoom")) {
                         self.p.warnings.insert("los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vuelven".into());
+                    }
+                    let choice = s.child("Choice").filter(|_| s.child("Fallback").is_some());
+                    if choice.is_some_and(|c| c.child("contentPart").is_some() || c.child("graphicFrame").and_then(|f| f.path(&["graphic", "graphicData", "model3d"])).is_some()) {
+                        self.p.warnings.insert("la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo".into());
                     }
                     // In place of a chart of Office 2016 there is only a picture, or a text.
                     let mut modern = |c: &Node| {

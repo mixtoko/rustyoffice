@@ -28,13 +28,14 @@ impl Editor {
         }
         if what.notes {
             for i in 0..self.num() {
-                if self.notes_part(i).is_none() {
+                if self.notes_part(i).is_none() && self.d(i).is_none_or(|d| d.notes.is_none()) {
                     continue;
                 }
                 n[2] += !self.notes(i).trim().is_empty() as usize;
                 self.make(None, |e| {
                     e.touch(i)?.1.root.children.retain(|h| !matches!(h, Child::E(r) if r.attr("Type").is_some_and(|t| t.ends_with("/notesSlide"))));
-                    Arc::make_mut(&mut e.state.slides[i]).notes = None;
+                    let d = Arc::make_mut(&mut e.state.slides[i]);
+                    (d.notes, d.notes_rels) = (None, None);
                     Ok(())
                 })?;
             }

@@ -141,6 +141,7 @@ impl App {
             if done {
                 v.touched();
                 self.tabs[self.current].note = None;
+                self.say_what_was_left();
             }
             return done;
         }
@@ -148,6 +149,7 @@ impl App {
             Ok(()) => {
                 v.touched();
                 self.tabs[self.current].note = None;
+                self.say_what_was_left();
                 true
             }
             Err(_) => false,
@@ -201,6 +203,32 @@ mod tests {
         let v = b.app.slides().unwrap();
         let two = v.shapes().into_iter().find(|f| v.sel == [f.id]).unwrap();
         assert!((two.bbox[2] - 300.).abs() < 0.1, "{:?}", two.bbox);
+    }
+    #[test]
+    fn a_link_that_does_not_come_is_told() {
+        let mut a = deck();
+        let v = a.app.slides().unwrap();
+        let e = v.editor.as_mut().unwrap();
+        e.new_slide(Some(0), 0).unwrap();
+        let id = e.insert_shape(0, 0, [10., 10., 90., 60.]).unwrap();
+        e.set_click_action(0, &[id], Some(&presentation::ClickAction::Slide(1))).unwrap();
+        let note = |b: &Bench| b.app.tabs[b.app.current].note.clone();
+        for both in [true, false] {
+            let v = a.app.slides().unwrap();
+            v.sel.clear();
+            (v.extra.picked, v.current) = (if both { vec![0, 1] } else { vec![] }, 0);
+            let c = v.editor.as_mut().unwrap().copy_slides(if both { &[0, 1] } else { &[0] }).unwrap();
+            let mut b = deck();
+            assert_eq!(b.app.paste_slides_from(&[super::super::deck::MAGIC, &c].concat()), Some(true));
+            assert_eq!(note(&b).is_some(), !both, "{:?}", note(&b));
+        }
+        // The shape alone.
+        let e = a.app.slides().unwrap().editor.as_mut().unwrap();
+        let c = e.copy(0, &[(id, [10., 10., 90., 60.])]).unwrap();
+        let c = e.clip_bytes(0, &c).unwrap();
+        let mut b = deck();
+        assert!(b.app.paste_foreign_shapes(&c));
+        assert!(note(&b).is_some());
     }
     fn shapes(b: &mut Bench) -> usize {
         b.app.slides().unwrap().shapes().len()

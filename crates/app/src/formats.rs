@@ -561,13 +561,22 @@ fn in_its_format(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, 
             if own_page_sizes(&ooxml) {
                 warnings.push("en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás".into());
             }
+            if odf::slides::measured::any_in_pptx(&ooxml) {
+                warnings.push(odf::slides::measured::ONLY_HERE.into());
+            }
             let ooxml = inside_for_office(ooxml, &mut lost);
             lost.retain(|w| !warnings.contains(w));
             warnings.extend(lost);
             Ok((recompress(&ooxml)?, warnings))
         }
         // It may have come from OpenDocument, and been saved as this since.
-        None => Ok((inside_for_office(document::edit::for_word(ooxml)?.0, &mut lost), lost)),
+        None => {
+            // It is said once: not when the file has them already.
+            if odf::slides::measured::any_in_pptx(&ooxml) && !std::fs::read(own).is_ok_and(|b| odf::slides::measured::any_in_pptx(&b)) {
+                lost.push(odf::slides::measured::ONLY_HERE.into());
+            }
+            Ok((inside_for_office(document::edit::for_word(ooxml)?.0, &mut lost), lost))
+        }
     }
 }
 
@@ -741,6 +750,32 @@ mod tests {
         odf::text::from_docx(&e.bytes().unwrap()).unwrap().bytes
     }
 
+    /// Other programs see an arrow without the figure.
+    #[test]
+    fn dimension_lines_are_said_in_a_pptx() {
+        let d = testdir::TempDir::new("dimensions");
+        let mut e = presentation::edit::Editor::blank_drawing();
+        let line = e.insert_line(0, (10., 50.), (200., 50.), ["triangle", "none"], [None, None]).unwrap();
+        let odg = d.join("a.odg");
+        let out = d.join("b.pptx");
+        let from_odg = |e: &mut presentation::edit::Editor| {
+            std::fs::write(&odg, odf::slides::from_pptx_drawing(&e.bytes().unwrap()).unwrap().bytes).unwrap();
+            for_saving(&out, &odg, read(&odg).unwrap().0).unwrap()
+        };
+        let said = |v: &[String]| v.iter().filter(|w| *w == odf::slides::measured::ONLY_HERE).count();
+        assert_eq!(said(&from_odg(&mut e).1), 0);
+        // One that has no file yet.
+        assert_eq!(said(&for_saving(&out, &out, e.bytes().unwrap()).unwrap().1), 0);
+        e.delete_shapes(0, &[line]).unwrap();
+        e.insertar_cota(0, (10., 50.), (200., 50.)).unwrap();
+        assert_eq!(said(&for_saving(&out, &out, e.bytes().unwrap()).unwrap().1), 1);
+        let (b, v) = from_odg(&mut e);
+        assert_eq!(said(&v), 1, "{v:?}");
+        // In its own format it is what it was, and it is not said again of a file that has them.
+        assert_eq!(said(&for_saving(&odg, &odg, e.bytes().unwrap()).unwrap().1), 0);
+        std::fs::write(&out, &b).unwrap();
+        assert_eq!(said(&for_saving(&out, &out, b).unwrap().1), 0);
+    }
     #[test]
     fn slides_of_different_sizes_are_said_in_a_pptx() {
         let d = testdir::TempDir::new("mixed-sizes");

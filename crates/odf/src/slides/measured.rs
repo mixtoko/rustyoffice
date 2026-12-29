@@ -5,6 +5,21 @@ use super::letters::{put, valid_value};
 use super::model::{Char, Color, Shape, Under};
 use ooxml::drawing_scale::{MeasureLetters, Unit};
 
+/// What is said of them in a file of Office.
+pub const ONLY_HERE: &str = "en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra";
+/// Whether the slides of a PPTX have any.
+pub fn any_in_pptx(b: &[u8]) -> bool {
+    let Ok(mut z) = ooxml::archive(b) else { return false };
+    let all: Vec<usize> = (0..z.len()).filter(|k| z.name_for_index(*k).is_some_and(|n| n.is_ok_and(|n| n.starts_with("ppt/slides/") && n.ends_with(".xml")))).collect();
+    all.into_iter().any(|k| {
+        let mut x = vec![];
+        let read = z.by_index(k).is_ok_and(|p| std::io::Read::read_to_end(&mut std::io::Read::take(p, MOST), &mut x).is_ok());
+        read && memchr::memmem::find(&x, b" measure=\"").is_some() && memchr::memmem::find(&x, b"urn:rustyoffice:odf").is_some()
+    })
+}
+/// Bytes looked at in each slide.
+const MOST: u64 = 256 << 20;
+
 const KEPT: [&str; 10] = [
     "draw:placing",
     "draw:guide-overhang",

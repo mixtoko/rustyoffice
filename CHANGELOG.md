@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyImpress: a slide that is duplicated, pasted or brought from another presentation keeps what is drawn in its notes: pictures, shapes and links. Only the text came.
+- RustyImpress: the sections of a PowerPoint presentation that have no slides stay when it is saved. Adding, moving or deleting any slide deleted them.
+- RustyImpress: a button of a slide master that leads to a slide keeps its link when both come from another presentation.
+- RustyImpress: it says when a link of the slides or shapes that are pasted or brought led to a slide that did not come. The link disappeared without a word.
+- RustyImpress and RustyDraw: shapes pasted in another window come also when an add-in had put its labels on them, and so do a zoom, ink, a 3D model or a picture with an artistic effect, as pictures. They were left out without a word. Of those that cannot come, such as SmartArt, it is said.
+- RustyImpress: it says when a new design takes away the pictures, texts or drawings of the slide master there was.
+- RustyImpress and RustyDraw: saving as PPTX says that other programs see dimension lines as arrows without a figure.
+- RustyImpress: saving a PPTX as ODP says that ink and 3D models become pictures, and that what is drawn on the notes and handout masters is lost.
 - RustyCalc: a shape filled with a picture is seen and printed with it, and keeps it when an ODS is saved, in tiles, stretched or once, and also from ODS to XLSX and back. It became a plain colour in an ODS, and in an XLSX it was not seen.
 - RustyCalc: the scenarios of an ODS keep the colour of their border, what is copied with them and which one is active when it is saved.
 - RustyCalc: saving an ODS as XLSX says when a form list has its own lines, which are empty in Excel. It was not said.

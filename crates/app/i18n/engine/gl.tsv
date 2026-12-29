@@ -1464,3 +1464,5 @@ Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se c
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Os controis de formulario quedan nun DOCX como unha imaxe: noutros programas non se poden cubrir.
 Los controles de formulario se guardan en RTF como una imagen.	Os controis de formulario gárdanse en RTF como unha imaxe.
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Unha lista de formulario con liñas propias queda baleira en Excel: alí só saen de celas.
+en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	nun PPTX as liñas de cota só teñen a súa medida neste programa: nos demais son frechas sen cifra
+la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	a tinta e os modelos 3D gárdanse como imaxes: xa non se poden borrar os trazos nin xirar o modelo

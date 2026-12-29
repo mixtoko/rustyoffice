@@ -154,6 +154,9 @@ const SP_ORDER: &[&str] = &["nvSpPr", "nvCxnSpPr", "nvPicPr", "spPr", "style", "
 /// Shapes that can be inserted: display name and geometry.
 pub const SHAPES: [(&str, &str); 7] = [("Rectángulo", "rect"), ("Rectángulo redondeado", "roundRect"), ("Elipse", "ellipse"), ("Triángulo", "triangle"), ("Flecha", "rightArrow"), ("Línea", "line"), ("Conector con flecha", "straightConnector1")];
 
+/// Where new notes are written.
+const NOTES_DIR: &str = "ppt/notesSlides";
+
 /// Slide: where it lives, its tree and what changed.
 #[derive(Clone)]
 struct Slide {
@@ -164,6 +167,8 @@ struct Slide {
     x: Option<Box<(Tree, Tree)>>,
     /// Notes written here, if they were changed.
     notes: Option<Arc<Tree>>,
+    /// What the notes of a copy name (pictures, links), from `NOTES_DIR`, until they have a part.
+    notes_rels: Option<Arc<Tree>>,
     /// Comments, if they were changed here.
     comments: Option<Arc<Vec<Comment>>>,
     /// Its shapes with equations as they came, if it has any.
@@ -365,10 +370,18 @@ pub struct Editor {
     out_of_order: Arc<std::sync::OnceLock<Vec<String>>>,
     /// Some embedded font did not come with its slides, as its owner does not let it.
     fonts_left: bool,
+    /// Some link of the slides brought went to one that did not come (`take_links_left`).
+    links_left: bool,
+    /// The master that another design took the place of had drawings of its own (`take_drawings_left`).
+    drawings_left: bool,
+    /// Some shape pasted from another window could not come (`take_shapes_left`).
+    shapes_left: bool,
     /// The slides last copied here.
     copy: Option<same_slides::Copy>,
     /// It is only for the clipboard: nothing is left out until it is pasted.
     in_between: bool,
+    /// Its links to slides that did not come are written, for whoever pastes it to know.
+    says_gone: bool,
     next_master: u32,
     /// Version of each master, layout or theme last put in the package for drawing.
     sync_state: std::collections::HashMap<String, u64>,
@@ -586,7 +599,7 @@ impl Editor {
             };
             let Some(r) = rels.get(&rid).filter(|r| !r.external && q.exists(&r.target)) else { return Err("falta una diapositiva".into()) };
             next_sid = next_sid.max(sid);
-            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, comments: None, equations: None, section: None, size: page_size::of_sld_id(&s.to_node()).filter(|t| *t != (reader.width, reader.height)), fresh: false, changed: false, show: slides.len() as u64 + 1 }));
+            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, notes_rels: None, comments: None, equations: None, section: None, size: page_size::of_sld_id(&s.to_node()).filter(|t| *t != (reader.width, reader.height)), fresh: false, changed: false, show: slides.len() as u64 + 1 }));
         }
         sections::read(&pres, &mut slides);
         if slides.len() > MAX_SLIDES {
@@ -649,8 +662,12 @@ impl Editor {
             leads_nowhere: false,
             out_of_order: Default::default(),
             fonts_left: false,
+            links_left: false,
+            drawings_left: false,
+            shapes_left: false,
             copy: None,
             in_between: false,
+            says_gone: false,
             next_master: 0,
             sync_state: Default::default(),
             previous: Default::default(),
@@ -1219,7 +1236,7 @@ impl Editor {
         let (sid, show) = (self.next_sid, self.next_version);
         self.next_sid += 1;
         self.next_version += 1;
-        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, comments: None, equations: None, section: None, size: None, fresh: true, changed: true, show }
+        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, notes_rels: None, comments: None, equations: None, section: None, size: None, fresh: true, changed: true, show }
     }
     /// Empty slide with a layout, after `following` (or at the beginning). Returns its position.
     pub fn new_slide(&mut self, following: Option<usize>, layout: usize) -> R<usize> {
@@ -1320,7 +1337,7 @@ impl Editor {
     }
     fn duplicate_with(&mut self, i: usize, c: &mut designs::Copied) -> R<usize> {
         self.load(i)?;
-        let notes = self.notes_copy(i);
+        let (notes, notes_rels) = self.notes_copy(i).unzip();
         let comments = self.comments_copy(i);
         self.make(None, |e| {
             let d = e.state.slides[i].clone();
@@ -1334,6 +1351,9 @@ impl Editor {
             let r = e.rels_for_copy(&rels, dir_of(&d.part), dir_of(&fresh.part), c)?;
             if let Some(x) = fresh.x.as_deref_mut() {
                 x.1 = r;
+            }
+            if let Some((r, dir)) = notes_rels {
+                fresh.notes_rels = Some(Arc::new(e.rels_for_copy(&r, &dir, NOTES_DIR, c)?));
             }
             e.state.slides.insert(i + 1, Arc::new(fresh));
             Ok(i + 1)
@@ -2041,8 +2061,12 @@ impl Editor {
             leads_nowhere: self.leads_nowhere,
             out_of_order: self.out_of_order.clone(),
             fonts_left: self.fonts_left,
+            links_left: self.links_left,
+            drawings_left: self.drawings_left,
+            shapes_left: self.shapes_left,
             copy: None,
             in_between: self.in_between,
+            says_gone: self.says_gone,
             next_master: self.next_master,
             sync_state: self.sync_state.clone(),
             previous: self.previous.clone(),
@@ -2172,7 +2196,7 @@ impl Editor {
             if let Some(x) = zooms::settle(&xml, &mut rels, dir_of(&d.part), &places, &named) {
                 xml = std::borrow::Cow::Owned(x);
             }
-            let gone = list_rels(&rels, dir_of(&d.part)).values().any(|r| r.kind == "slide" && !r.external && !current.contains(&key(&r.target))) && links::drop_dead_links(xml.to_mut(), &mut rels, dir_of(&d.part), &current);
+            let gone = !self.says_gone && list_rels(&rels, dir_of(&d.part)).values().any(|r| r.kind == "slide" && !r.external && !current.contains(&key(&r.target))) && links::drop_dead_links(xml.to_mut(), &mut rels, dir_of(&d.part), &current);
             if let Some(c) = &d.comments {
                 self.write_comments(&d.part, c, &mut rels, &mut authors, &mut pres_rels, &mut new_ct, &mut written, &mut deleted)?;
                 self.write_conversations(&d, c, &mut xml, &mut rels, &mut people, &mut pres_rels, &mut new_ct, &mut written, &mut deleted)?;
@@ -2183,11 +2207,19 @@ impl Editor {
                 match existing {
                     Some(n) => put(&mut self.q, &mut written, &n, tree.write()),
                     None => {
-                        let n = self.saved_part(&d.part, "ppt/notesSlides", "notesSlide", "xml");
+                        let n = self.saved_part(&d.part, NOTES_DIR, "notesSlide", "xml");
                         put(&mut self.q, &mut written, &n, tree.write());
                         let pn = notes_master.clone().ok_or("falta el patrón de notas")?;
                         let nd = dir_of(&n).to_string();
-                        put(&mut self.q, &mut written, &rels_path(&n), template::rels(&[("rId1", "notesMaster", &relative(&nd, &pn)), ("rId2", "slide", &relative(&nd, &d.part))]).into_bytes());
+                        let own = match d.notes_rels.as_deref().cloned() {
+                            Some(mut r) => {
+                                add_rel(&mut r, &nd, "notesMaster", &pn, false);
+                                add_rel(&mut r, &nd, "slide", &d.part, false);
+                                r.write()
+                            }
+                            None => template::rels(&[("rId1", "notesMaster", &relative(&nd, &pn)), ("rId2", "slide", &relative(&nd, &d.part))]).into_bytes(),
+                        };
+                        put(&mut self.q, &mut written, &rels_path(&n), own);
                         new_ct.push((n.clone(), CT_NOTES.into()));
                         add_rel(&mut rels, &dir, "notesSlide", &n, false);
                     }
@@ -2241,7 +2273,7 @@ impl Editor {
             aside.push((key(&n), self.q.changes.get(&key(&n)).cloned()));
             self.q.delete(&n);
         }
-        if !deleted.is_empty() || self.leads_nowhere {
+        if !self.says_gone && (!deleted.is_empty() || self.leads_nowhere) {
             self.without_dead_links(&current, &mut aside);
         }
         self.say_fields(&mut aside);

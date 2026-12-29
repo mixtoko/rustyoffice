@@ -137,22 +137,27 @@ impl Editor {
             None => Ok(Arc::new(fresh())),
         }
     }
-    /// A copy for another slide: links and pictures belong to the original's relationships.
-    pub(super) fn notes_copy(&mut self, i: usize) -> Option<Arc<Tree>> {
-        if self.notes(i).trim().is_empty() {
+    /// A copy for another slide, with the relationships it uses and the folder they start from.
+    /// `None` if there is nothing in them.
+    pub(super) fn notes_copy(&mut self, i: usize) -> Option<(Arc<Tree>, (Tree, String))> {
+        let part = self.notes_part(i);
+        if part.is_none() && self.d(i)?.notes.is_none() {
             return None;
         }
-        let mut t = self.notes_tree(i).ok()?;
-        let a = Arc::make_mut(&mut t);
-        if let Some(s) = tree_mut(&mut a.root) {
-            s.children.retain(|h| !matches!(h, Child::E(e) if matches!(e.local(), "sp" | "pic" | "graphicFrame" | "grpSp" | "cxnSp" | "contentPart" | "AlternateContent") && !placeholder_of(e).is_some_and(|m| e.is("sp") && m.0 != "pic")));
+        let t = self.notes_tree(i).ok()?;
+        let drawn = tree_of(&t.root).is_some_and(|s| s.elems().any(|e| !e.is("nvGrpSpPr") && !e.is("grpSpPr") && !e.is("extLst") && placeholder_of(e).is_none()));
+        if !drawn && self.notes(i).trim().is_empty() {
+            return None;
         }
-        a.root.walk_mut(&mut |e| {
-            for k in ["hlinkClick", "hlinkMouseOver", "blipFill", "buBlip"] {
-                while e.remove(k) {}
-            }
-        });
-        Some(t)
+        let (mut rels, dir) = match &part {
+            Some(p) => (self.q.part(&rels_path(p)).ok().and_then(|b| Tree::read(&b).ok()).unwrap_or_else(empty_rels), dir_of(p).to_string()),
+            None => (self.d(i)?.notes_rels.as_deref().cloned().unwrap_or_else(empty_rels), NOTES_DIR.to_string()),
+        };
+        // The slide and the notes master are those of the copy, unless something leads there.
+        let mut used = HashSet::new();
+        t.root.walk(&mut |e| used.extend(e.list().into_iter().filter(|a| a.0.contains(':')).map(|a| a.1.to_string())));
+        rels.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Id").is_none_or(|i| !used.contains(&*i))));
+        Some((t, (rels, dir)))
     }
     fn in_notes(&mut self, i: usize, typed: bool, op: impl FnOnce(&mut Tree, &mut Elem, &str)) -> R<()> {
         let mut t = self.notes_tree(i)?;

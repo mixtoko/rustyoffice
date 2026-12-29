@@ -41,3 +41,27 @@ fn a_zoom_is_told() {
     let w = from_pptx(&e.bytes().unwrap()).unwrap().warnings;
     assert!(w.len() == 1 && w[0].contains("zooms"), "{w:?}");
 }
+
+/// What is drawn where only PowerPoint keeps it, with something `inside` the tree of a part.
+fn told_with(q: &mut ooxml::Package, part: &str, inside: &str) -> Vec<String> {
+    let s = String::from_utf8(q.part(part).unwrap()).unwrap();
+    q.set(part, s.replacen("</p:spTree>", &format!("{inside}</p:spTree>"), 1).into_bytes());
+    from_pptx(&q.write().unwrap()).unwrap().warnings
+}
+#[test]
+fn what_becomes_a_picture_or_goes_with_the_notes_master_is_told() {
+    let package = || {
+        let mut e = Editor::blank();
+        e.set_notes(0, "a note").unwrap();
+        ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap()
+    };
+    let sp = "<p:sp><p:nvSpPr><p:cNvPr id=\"90\" name=\"F\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"900000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:sp>";
+    let two = |choice: &str| format!("<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice Requires=\"p14\">{choice}</mc:Choice><mc:Fallback>{sp}</mc:Fallback></mc:AlternateContent>");
+    assert!(from_pptx(&package().write().unwrap()).unwrap().warnings.is_empty());
+    let ink = "<p:contentPart r:id=\"rId90\"/>";
+    let model = "<p:graphicFrame><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/drawing/2017/model3d\"><am3d:model3d xmlns:am3d=\"http://schemas.microsoft.com/office/drawing/2017/model3d\" r:embed=\"rId91\"/></a:graphicData></a:graphic></p:graphicFrame>";
+    for (part, inside, what) in [(SLIDE, two(ink), "la tinta y los modelos 3D"), (SLIDE, two(model), "la tinta y los modelos 3D"), ("ppt/notesMasters/notesMaster1.xml", sp.to_string(), "patrones de notas")] {
+        let w = told_with(&mut package(), part, &inside);
+        assert!(w.len() == 1 && w[0].contains(what), "{what}: {w:?}");
+    }
+}

@@ -1464,3 +1464,5 @@ Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se c
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	De formulierbesturingselementen staan in een DOCX als afbeelding: in andere programma's kunnen ze niet worden ingevuld.
 Los controles de formulario se guardan en RTF como una imagen.	De formulierbesturingselementen worden in RTF opgeslagen als afbeelding.
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Een formulierlijst met eigen regels is leeg in Excel: daar komen ze alleen uit cellen.
+en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	in een PPTX hebben maatlijnen hun maat alleen in dit programma: in andere zijn het pijlen zonder getal
+la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	inkt en 3D-modellen worden opgeslagen als afbeeldingen: de streken kunnen niet meer worden gewist en het model niet meer gedraaid

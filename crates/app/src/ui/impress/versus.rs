@@ -268,10 +268,9 @@ impl Content for Versus {
             Ok(())
         })
         .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())?;
-        if app.fonts_left() {
-            if let Some(p) = app.tabs.get_mut(app.current) {
-                p.warnings.push(crate::lang::tr(super::deck::FONTS_LEFT).into());
-            }
+        let left = app.what_was_left();
+        if let Some(p) = app.tabs.get_mut(app.current) {
+            p.warnings.extend(left.into_iter().map(String::from));
         }
         app.notify(trf!("Cambios traídos: {}", chosen.len()));
         Ok(())

@@ -6696,3 +6696,6 @@ Es una carpeta, no un archivo. Ábrela y elige dentro el documento.	It is a fold
 La carpeta de este archivo ya no está. Si es de un disco externo o de la red, comprueba que esté conectado.	The folder of this file is no longer there. If it is on an external drive or on the network, check that it is connected.
 No es un archivo que se pueda abrir.	It is not a file that can be opened.
 No se reconoce lo que tiene dentro: o está dañado, o es de otro programa. Si lo has descargado o te lo han enviado, consíguelo otra vez.	What is inside is not recognized: either it is damaged or it is from another program. If you downloaded it or it was sent to you, get it again.
+Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diagrama SmartArt: no se ha pegado	One of the copied shapes uses something that cannot be pasted here, such as a SmartArt diagram: it was not pasted
+Algún enlace llevaba a una diapositiva que no se ha traído: se ha quitado	A link led to a slide that was not brought: it was removed
+El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	The previous master had pictures, texts or drawings that the new design does not have: they are no longer seen on the slides

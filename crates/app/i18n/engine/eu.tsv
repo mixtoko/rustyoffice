@@ -1464,3 +1464,5 @@ Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se c
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Inprimakiko kontrolak irudi gisa geratzen dira DOCX batean: beste programetan ezin dira bete.
 Los controles de formulario se guardan en RTF como una imagen.	Inprimakiko kontrolak irudi gisa gordetzen dira RTFn.
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Bere lerroak dituen inprimaki-zerrenda hutsik geratzen da Excel-en: han gelaxketatik bakarrik datoz.
+en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	PPTX batean kota-lerroek programa honetan bakarrik dute neurria: besteetan zifrarik gabeko geziak dira
+la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	tinta eta 3D ereduak irudi gisa gordetzen dira: jada ezin dira trazuak ezabatu, ezta eredua biratu ere

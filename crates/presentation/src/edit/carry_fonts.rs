@@ -109,6 +109,11 @@ impl Editor {
     pub fn take_fonts_left(&mut self) -> bool {
         std::mem::take(&mut self.fonts_left)
     }
+    /// Whether some link of the slides brought since the last time it was asked led to a slide that did
+    /// not come with them.
+    pub fn take_links_left(&mut self) -> bool {
+        std::mem::take(&mut self.links_left)
+    }
     /// Brings the embedded fonts some slides use. Returns the ones that change their name, by
     /// the one they had, in lower case.
     pub(super) fn carry_fonts(&mut self, from: &mut Editor, picked: &[usize], c: &mut Carried) -> R<HashMap<String, String>> {
