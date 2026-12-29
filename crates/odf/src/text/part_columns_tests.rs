@@ -134,3 +134,17 @@ fn what_ends_a_section_is_not_an_empty_line() {
     assert_eq!(d.sections[0].blocks.len(), 3);
     assert_eq!(lines(&from_docx(&docx).unwrap().bytes), 3);
 }
+
+/// After a page break it is the one that makes the empty page: without it, that page was lost.
+#[test]
+fn what_ends_a_section_after_a_page_break_stays() {
+    let mut e = Editor::blank();
+    let s = e.write((e.start(), e.start()), "Title", &[]).unwrap();
+    let s = e.page_break(s).unwrap();
+    let s = e.section_break(s).unwrap();
+    e.write(s, "Below", &[]).unwrap();
+    let count = |d: &Document| d.sections.iter().map(|s| s.blocks.len()).collect::<Vec<_>>();
+    let before = count(&e.doc);
+    let odt = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    assert_eq!(count(&open(&to_docx(&odt).unwrap().bytes)), before);
+}
