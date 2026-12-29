@@ -1483,3 +1483,4 @@ Algún control de formulario se guarda en ODT como una imagen, que no se puede r
 Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	Was die Formular-Steuerelemente tun (Makros, Adressen und Ereignisse), bleibt nicht erhalten.
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Die Formular-Steuerelemente stehen in einer DOCX-Datei als Bild: in anderen Programmen lassen sie sich nicht ausfüllen.
 Los controles de formulario se guardan en RTF como una imagen.	Die Formular-Steuerelemente werden in RTF als Bild gespeichert.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Eine Formularliste mit eigenen Zeilen ist in Excel leer: Dort kommen sie nur aus Zellen.

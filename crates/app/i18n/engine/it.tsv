@@ -1483,3 +1483,4 @@ Algún control de formulario se guarda en ODT como una imagen, que no se puede r
 Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	Ciò che fanno i controlli di modulo (macro, indirizzi ed eventi) non viene conservato.
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	I controlli di modulo restano in un DOCX come immagine: in altri programmi non si possono compilare.
 Los controles de formulario se guardan en RTF como una imagen.	I controlli di modulo vengono salvati in RTF come immagine.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Un elenco di modulo con righe proprie resta vuoto in Excel: lì provengono solo dalle celle.

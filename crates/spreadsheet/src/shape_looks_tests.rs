@@ -79,3 +79,42 @@ fn what_is_not_changed_stays() {
     (0..3).for_each(|_| assert!(e.undo(&mut l, false).is_some()));
     assert_eq!((of(&l).dash, of(&l).opacity, of(&l).width.round()), (Some("dash"), (0.5, 1.), 1.));
 }
+/// A shape filled with a picture is seen with it, also copied, grouped, changed and undone, until it has another fill.
+#[test]
+fn the_picture_that_fills_a_shape_goes_with_it() {
+    use crate::shape_copy::{LooseShape, Reference};
+    let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89".to_vec();
+    let xml = "<xdr:sp><xdr:nvSpPr><xdr:cNvPr id=\"8\" name=\"F\"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"476250\" cy=\"476250\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:blipFill><a:blip r:embed=\"rId4\"/><a:stretch><a:fillRect/></a:stretch></a:blipFill></xdr:spPr></xdr:sp>";
+    let x = LooseShape { xml: xml.into(), references: vec![("rId4".into(), Reference::Picture("png".into(), png.clone()))], size: (50., 50.) };
+    let mut q = crate::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    fn filled(c: &Content, png: &[u8]) -> usize {
+        match c {
+            Content::Shape(s) => (s.look.is_some() && s.picture.as_ref().is_some_and(|p| ***p == *png)) as usize,
+            Content::Group(g) => g.members.iter().map(|m| filled(&m.1, png)).sum(),
+            _ => 0,
+        }
+    }
+    let count = |l: &Workbook| l.sheets[0].objects.iter().map(|o| filled(&o.content, &png)).sum::<usize>();
+    e.paste_shape(&mut l, 0, (1, 1), &x, "D").unwrap();
+    let y = e.loose_shape(&l, 0, 0).unwrap();
+    e.paste_shape(&mut l, 0, (9, 1), &y, "D").unwrap();
+    assert_eq!(count(&l), 2);
+    let of = |l: &Workbook| match &l.sheets[0].objects[0].content {
+        Content::Shape(s) => Shape::clone(s),
+        _ => panic!(),
+    };
+    let s = Shape { border: Some(0xFF0000), width: 3., ..of(&l) };
+    e.change_shape(&mut l, 0, 0, &s).unwrap();
+    assert_eq!(count(&l), 2);
+    let s = Shape { fill: Some(0x00FF00), ..of(&l) };
+    e.change_shape(&mut l, 0, 0, &s).unwrap();
+    assert_eq!((count(&l), of(&l).fill), (1, Some(0x00FF00)));
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(count(&l), 2);
+    e.group_items(&mut l, 0, &[0, 1]).unwrap();
+    assert_eq!((count(&l), l.sheets[0].objects.len()), (2, 1));
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    assert_eq!(count(&Workbook::from_package(&mut q, &mut |_| {}).unwrap()), 2);
+}

@@ -813,3 +813,4 @@ Algún control de formulario se guarda en ODT como una imagen, que no se puede r
 Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	O que os controles de formulário fazem (macros, endereços e eventos) não é mantido.
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Os controles de formulário ficam em um DOCX como uma imagem: em outros programas não podem ser preenchidos.
 Los controles de formulario se guardan en RTF como una imagen.	Os controles de formulário são salvos em RTF como uma imagem.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Uma lista de formulário com linhas próprias fica vazia no Excel: lá elas só vêm de células.

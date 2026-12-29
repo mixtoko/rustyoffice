@@ -246,10 +246,10 @@ pub(crate) fn line(ln: Option<&Node>, theme: &Theme, thickness: f32, color: Opti
 }
 
 /// A shape that is not in a text, such as one over the cells of a sheet, from its `spPr`. `color`: that of its
-/// fill and that of its line, if it does not say them; `styled`, whether a style gives it its line.
-pub fn alone(sp: &Node, theme: &Theme, color: (Option<Color>, Option<Color>), thickness: f32, styled: bool) -> Art {
+/// fill and that of its line, if it does not say them; `picture`: the one it is filled with; `styled`, whether a style gives it its line.
+pub fn alone(sp: &Node, theme: &Theme, color: (Option<Color>, Option<Color>), picture: Option<Arc<Vec<u8>>>, thickness: f32, styled: bool) -> Art {
     let line = line(sp.child("ln"), theme, thickness, color.1, styled);
-    art(sp, theme, fill(sp, theme, color.0, |_| None), line, None, Letters::default())
+    art(sp, theme, fill(sp, theme, color.0, |_| picture), line, None, Letters::default())
 }
 
 /// The degrees an `spPr` is turned, clockwise, and how it is mirrored.
