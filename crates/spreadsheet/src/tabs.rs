@@ -319,7 +319,7 @@ impl Editor {
                 let mut named: Vec<(Elem, Option<String>)> = vec![];
                 for e in n.elems() {
                     let Some(x) = e.attr("name").filter(|x| !hidden(x)) else { continue };
-                    let t = crate::structure::fix(&e.text(), false, &base, &rename);
+                    let t = crate::structure::fix(&e.text(), false, &base, &rename).filter(|t| !t.contains("#REF!"));
                     if is_local(e) || t.is_some() && e.attr("localSheetId").is_none() && !local.contains(&x.to_lowercase()) {
                         named.push((e.clone(), t));
                     }
