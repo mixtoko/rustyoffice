@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: a form control that has not been filled in goes on so where it is copied or cut and pasted. Its hint (*Choose an option*) became the answer.
 - RustyWriter: in a mail merge, the fields in the header, the footer and the notes have the data of each letter, and so does the preview. All the letters said `«Name»` there.
 - RustyWriter: in a mail merge to one document or PDF, each letter has its notes. Only the first one had them.
 - RustyWriter: in a mail merge to one document or PDF, the numbered lists and clauses of each copy start again. The second contract started at clause 5, while what refers to its clauses said the right numbers.

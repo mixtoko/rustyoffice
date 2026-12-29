@@ -2736,27 +2736,39 @@ impl Editor {
         if together(&c.new_ones) == together(now) {
             return vec![];
         }
+        let said = |x: &Elem| {
+            let mut o = String::new();
+            texts(x, &mut o);
+            o
+        };
+        // The hint of a control, and not an answer, is what it says until it is filled in.
+        let hint = |x: &Elem| x.child("sdtPr").is_some_and(|q| q.child("showingPlcHdr").is_some());
+        // One that comes whole, pasted, goes on showing it; not the piece of one that has been cut in two.
+        let mut in_two = false;
+        for h in &*now {
+            let Child::E(e) = h else { continue };
+            e.walk(&mut |x| in_two |= x.is("sdt") && hint(x) && old.get(&x.id).is_some_and(|v| hint(v) && said(v) != said(x)));
+        }
         let mut released = vec![];
         for h in now {
             let Child::E(e) = h else { continue };
             let mut any = false;
             e.walk_mut(&mut |x| {
                 if x.is("sdt") && x.child("sdtPr").is_some_and(loose) {
-                    let t = |x: &Elem| {
-                        let mut o = String::new();
-                        texts(x, &mut o);
-                        o
-                    };
                     let was = old.get(&x.id).copied();
                     // Its hint has just been put back.
-                    let hint = |x: &Elem| x.child("sdtPr").is_some_and(|q| q.child("showingPlcHdr").is_some());
                     if was.is_some_and(|v| !hint(v)) && hint(x) {
                         return;
                     }
-                    if was.is_none_or(|v| t(v) != t(x)) {
+                    let pasted = was.is_none() && !in_two && hint(x);
+                    if was.is_none_or(|v| said(v) != said(x)) {
                         if let Some(pr) = x.child_mut("sdtPr") {
-                            release(pr);
-                            any = true;
+                            if pasted {
+                                any |= pr.remove("dataBinding");
+                            } else {
+                                release(pr);
+                                any = true;
+                            }
                         }
                     }
                 }
