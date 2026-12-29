@@ -187,7 +187,7 @@ impl Typist {
         }
         d.save(&path);
         d.paint(&mut self.px);
-        let before = d.said();
+        let (before, notes) = (d.said(), d.notes_from());
         let chosen = Some(d.reading()).filter(|x| *x != read);
         self.breaks = ext == "odt" && d.breaks();
         self.fonts = std::mem::take(&mut d.app.fonts);
@@ -196,7 +196,7 @@ impl Typist {
         let mut d = self.open(&path);
         d.paint(&mut self.px);
         let after = d.said();
-        let (before, after) = if ext == "odt" { (notes_alone(before), notes_alone(after)) } else { (before, after) };
+        let (before, after) = if ext == "odt" { (notes_alone(before, notes), notes_alone(after, d.notes_from())) } else { (before, after) };
         if matches!(ext, "csv" | "tsv") && chosen.is_some_and(|x| x != d.reading()) {
             // The file does not say how somebody chose to read it: opened again, it is guessed.
         } else if matches!(ext, "csv" | "tsv") {
@@ -341,19 +341,14 @@ impl Typist {
 }
 
 /// In ODF the number of a note is not in its text, but always at its start and with a space after it: what
-/// was typed before that number, in the same paragraph or in others, comes back after it. The notes, that go
-/// after the text, are told as one, without spaces and without what a number is made of.
-fn notes_alone(mut v: Vec<String>) -> Vec<String> {
-    let of_number = |c: char| c.is_ascii_digit() || "ivxlc".contains(c);
-    // A note may be an item of a list.
-    let item = |s: &str| s.split_once(". ").filter(|x| !x.0.is_empty() && x.0.bytes().all(|c| c.is_ascii_digit())).map_or(0, |x| x.0.len() + 2);
-    let is_note = |s: &String| s[item(s)..].strip_prefix('[').and_then(|r| r.split_once("] ")).is_some_and(|(n, _)| !n.is_empty() && n.chars().all(of_number));
-    // One that begins with a table does not say its number: it is after the last text that calls a note.
-    let calls = |s: &String| s.split('[').skip(1).any(|r| r.split_once(']').is_some_and(|(n, _)| !n.is_empty() && n.chars().all(of_number)));
-    let table = |v: &[String]| v.iter().rposition(calls).map(|i| i + 1).filter(|i| v.get(*i).is_some_and(|l| l.contains('\t')));
-    if let Some(i) = v.iter().position(is_note).or_else(|| table(&v)) {
-        let notes: String = v.drain(i..).collect();
-        v.push(notes.chars().filter(|c| !c.is_whitespace() && !of_number(*c) && !matches!(c, '[' | ']')).collect());
+/// was typed before that number, in the same paragraph, in others or in a table, comes back after it. The
+/// notes, that go after the text, from line `from`, are told as one, without spaces and without what a number
+/// is made of.
+fn notes_alone(mut v: Vec<String>, from: usize) -> Vec<String> {
+    let of_number = |c: char| c.is_ascii_digit() || "ivxlc[]".contains(c);
+    if from < v.len() {
+        let notes: String = v.drain(from..).collect();
+        v.push(notes.chars().filter(|c| !c.is_whitespace() && !of_number(*c)).collect());
     }
     v
 }
@@ -368,6 +363,14 @@ fn same(what: &str, before: &[String], after: &[String]) {
     if before.len() != after.len() {
         panic!("{what}: there were {} lines and there are {}", before.len(), after.len());
     }
+}
+
+/// The text of a document, without the empty lines.
+fn lines_of(d: &document::Document) -> Vec<String> {
+    let (t, _) = document::plain::from_document(d, document::plain::Format::Text, None, "");
+    // A page break (`\f`) is not text in ODF, but something of the paragraph after it:
+    // there may be an empty one more, or less.
+    String::from_utf8_lossy(&t).split(['\u{c}', '\n']).filter(|l| !l.is_empty()).map(str::to_string).collect()
 }
 
 impl Desk {
@@ -620,6 +623,13 @@ impl Desk {
         }
     }
     /// What the document says: its paragraphs, its cells or the texts of its slides.
+    /// The first line of the notes in what [`Self::said`] gives: how many the text has.
+    fn notes_from(&self) -> usize {
+        let Some(View::Word(v)) = self.app.view() else { return usize::MAX };
+        let Some(mut d) = v.document().filter(|d| !d.notes.is_empty()).cloned() else { return usize::MAX };
+        d.notes.iter_mut().for_each(|n| n.blocks.clear());
+        lines_of(&d).len()
+    }
     fn said(&mut self) -> Vec<String> {
         // During a show the shapes known are not those of the slide asked for.
         self.app.end_show();
@@ -632,10 +642,7 @@ impl Desk {
         match self.app.tabs.get_mut(current).map(|t| &mut t.view) {
             Some(View::Word(v)) => {
                 let Some(d) = v.document() else { panic!("the document cannot be edited: {loaded:?}, {:?}", self.app.tabs[current].warnings) };
-                let (t, _) = document::plain::from_document(d, document::plain::Format::Text, None, "");
-                // A page break (`\f`) is not text in ODF, but something of the paragraph after it:
-                // there may be an empty one more, or less.
-                String::from_utf8_lossy(&t).split(['\u{c}', '\n']).filter(|l| !l.is_empty()).map(str::to_string).collect()
+                lines_of(d)
             }
             Some(View::Sheet(v)) => v
                 .workbook
