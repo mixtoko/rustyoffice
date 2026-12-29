@@ -1030,6 +1030,7 @@ impl DocReader<'_> {
             }
             None => vec![],
         };
+        let margin = if linked.is_none() && body.and_then(|b| b.attr("wrap")) == Some("none") { unwrapped(margin, &blocks) } else { margin };
         // WordArt: the letters, bent, are the drawing.
         if let (Some(sp), false) = (sp, is_line) {
             if let Some((w, fill, line)) = crate::art::warp(body, &blocks, n.path(&["txbx", "txbxContent"]), &t) {
@@ -2194,6 +2195,27 @@ impl Document {
 fn fits_text(body: Option<&Node>) -> bool {
     body.is_some_and(|b| b.child("spAutoFit").is_some() || b.child("extLst").is_some_and(|l| l.all_items("ext").any(|e| e.attr("uri") == Some(ooxml::GROWS))))
 }
+/// The margins of a text that does not wrap: it has all the room it wants past the side it does not
+/// start from, or past both if it is centred. With paragraphs at several sides, or with something that is
+/// measured from its beginning, the shape is what they have in common.
+fn unwrapped([t, r, b, l]: [f32; 4], blocks: &[Block]) -> [f32; 4] {
+    const ROOM: f32 = 3000.;
+    // Past its right, and past its left.
+    let past = |b: &Block| match b {
+        Block::Paragraph(p) => match (p.prop.align, p.prop.rtl) {
+            (Align::Center, _) => Some((true, true)),
+            (Align::Right, false) | (Align::Left | Align::Justified, true) => Some((false, true)),
+            (Align::Left | Align::Justified, false) | (Align::Right, true) => Some((true, false)),
+            _ => None,
+        },
+        _ => None,
+    };
+    let Some(at) = blocks.first().and_then(past).filter(|v| blocks.iter().all(|b| past(b) == Some(*v))) else { return [t, r, b, l] };
+    if at.1 && blocks.iter().any(|b| matches!(b, Block::Paragraph(p) if p.chunks.iter().any(|c| matches!(c.content, RunContent::Tab)))) {
+        return [t, r, b, l];
+    }
+    [t, if at.0 { r - ROOM } else { r }, b, if at.1 { l - ROOM } else { l }]
+}
 /// Vertical alignment of the text inside a shape.
 fn box_vertical(body: Option<&Node>) -> Vertical {
     match body.and_then(|c| c.attr("anchor")) {
@@ -2206,6 +2228,17 @@ fn box_vertical(body: Option<&Node>) -> Vertical {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_text_that_does_not_wrap_has_room_past_its_side() {
+        let p = |align: Align, tab: bool| Block::Paragraph(Paragraph { prop: PropP { align, ..Default::default() }, chunks: if tab { vec![Run { prop: Default::default(), content: RunContent::Tab }] } else { vec![] }, ..Default::default() });
+        let room = |v: &[Block]| { let m = unwrapped([1.; 4], v); (m[1] < 0., m[3] < 0.) };
+        assert_eq!(room(&[p(Align::Left, true)]), (true, false));
+        assert_eq!(room(&[p(Align::Right, false)]), (false, true));
+        assert_eq!(room(&[p(Align::Center, false), p(Align::Center, false)]), (true, true));
+        // The second one would begin far out of the shape, and the tab stops would go with it.
+        assert_eq!(room(&[p(Align::Center, false), p(Align::Left, false)]), (false, false));
+        assert_eq!((room(&[p(Align::Center, true)]), room(&[])), ((false, false), (false, false)));
+    }
     use std::io::Write;
 
     fn doc(body: &str, parts: &[(&str, &str, &str)]) -> Document {

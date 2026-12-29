@@ -1514,13 +1514,15 @@ impl OdtWriter<'_> {
                     spacing = false;
                 }
                 Ins::Break(..) => {}
-                Ins::Field { field: Field::IndexEntry { main, sub, strong }, .. } => {
+                Ins::Field { field: Field::IndexEntry { levels, strong }, .. } => {
                     let strong = if *strong { " text:main-entry=\"true\"" } else { "" };
-                    if sub.is_empty() {
-                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\"{strong}/>", xml_escape(main));
-                    } else {
-                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\" text:key1=\"{}\"{strong}/>", xml_escape(sub), xml_escape(main));
+                    // The last one is the entry, and there are only two above it.
+                    let (above, entry) = levels.split_at(levels.len().min(3) - 1);
+                    let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\"", xml_escape(&entry.join(", ")));
+                    for (k, l) in above.iter().enumerate() {
+                        let _ = write!(o, " text:key{}=\"{}\"", k + 1, xml_escape(l));
                     }
+                    let _ = write!(o, "{strong}/>");
                 }
                 Ins::Field { field: Field::TocEntry { text: t, level, index }, .. } => {
                     let (kind, name) = index.as_ref().map_or(("toc", String::new()), |n| ("user-index", format!(" text:index-name=\"{}\"", xml_escape(n))));
@@ -1567,7 +1569,11 @@ impl OdtWriter<'_> {
                     if let Some((n, kind)) = f.declares() {
                         self.variables.entry(n.to_string()).or_insert_with(|| kind.to_string());
                     }
-                    o.push_str(&f.odf(t, style.as_deref()));
+                    let mut x = f.odf(t, style.as_deref());
+                    if f.element == "text:bookmark-ref" && f.told("text:ref-name").is_some_and(|n| self.d.is_reference_mark(n)) {
+                        x = x.replacen("<text:bookmark-ref ", "<text:reference-ref ", 1).replace("</text:bookmark-ref>", "</text:reference-ref>");
+                    }
+                    o.push_str(&x);
                     if s.is_some() {
                         o.push_str("</text:span>");
                     }
@@ -1999,10 +2005,11 @@ impl OdtWriter<'_> {
         word_kept::frame_look_to_odf(&c.kept.word, &mut look);
         if let Some(s) = &c.fill {
             let fill = self.fill_of(s, c.width, c.height);
-            look = look.replacen(" fo:background-color=\"transparent\" draw:fill=\"none\"", &fill, 1);
+            look = look.replacen(CLEAR, &fill, 1);
         }
+        let columns = super::kept::take(&mut look, super::kept::COLUMNS).map(|c| super::kept::columns_back(&c)).unwrap_or_default();
         self.frame_style = true;
-        let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {look}/>"));
+        let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {look}>{columns}</style:graphic-properties>"));
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(c.anchor.as_ref(), n);
@@ -2233,6 +2240,7 @@ impl OdtWriter<'_> {
                     let _ = write!(cp, " style:vertical-align=\"{v}\"");
                 }
                 c.kept.put(super::kept::CELL, &mut cp);
+                let locked = super::kept::take(&mut cp, "table:protected").map_or("", |_| " table:protected=\"true\"");
                 let behind = self.behind(&mut cp, None);
                 cp.push_str(&c.word.attr());
                 let mut own = cell_text(c);
@@ -2251,7 +2259,7 @@ impl OdtWriter<'_> {
                     None if !own.is_empty() => own,
                     None => " office:value-type=\"string\"".into(),
                 };
-                let _ = write!(o, "<table:table-cell table:style-name=\"{st}\"{value}{a}>");
+                let _ = write!(o, "<table:table-cell table:style-name=\"{st}\"{value}{locked}{a}>");
                 let mut b = String::new();
                 self.blocks(&c.blocks, &mut b);
                 if b.is_empty() {
@@ -2354,6 +2362,9 @@ pub(super) fn figure_look(f: &Figure, media: &[(String, Vec<u8>)]) -> Option<Str
     let (im, more, _) = shapes::plain_picture(f, media)?;
     Some(placement(im.anchor.as_ref()).0 + &picture_look(&im) + &more)
 }
+/// A frame without fill. Unless it is said to be transparent, LibreOffice paints it as the page and
+/// it covers what is behind.
+pub(super) const CLEAR: &str = " fo:background-color=\"transparent\" style:background-transparency=\"100%\" draw:fill=\"none\"";
 /// How a text box is, besides where.
 fn frame_look(c: &TextBox, line: Option<&Border>) -> String {
     let [top, right, bottom, left] = c.padding.map(pt);
@@ -2362,7 +2373,7 @@ fn frame_look(c: &TextBox, line: Option<&Border>) -> String {
         Some(f) => {
             let _ = write!(extra, " fo:background-color=\"#{f}\" draw:fill=\"solid\" draw:fill-color=\"#{f}\"");
         }
-        None => extra.push_str(" fo:background-color=\"transparent\" draw:fill=\"none\""),
+        None => extra.push_str(CLEAR),
     }
     match line {
         Some(b) => {

@@ -67,6 +67,10 @@ impl Editor {
             let at = root.children.iter().position(|h| matches!(h, Child::E(x) if x.is("Source") && x.child("Tag").is_some_and(|t| t.text().trim() == s.tag)));
             let n = root.children.len();
             let old = at.and_then(|i| if let Child::E(x) = &root.children[i] { Some(x.clone()) } else { None });
+            // The rest of what it said is in the one it had.
+            if old.is_some() {
+                s.more.clear();
+            }
             let mut x = e.tree.from_text(&bib::to_xml(&s, &pre));
             // What we do not know about stays.
             if let Some(old) = old {
