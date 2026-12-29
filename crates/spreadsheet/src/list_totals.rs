@@ -33,10 +33,11 @@ pub(crate) fn end_of_data(h: &Sheet, r: Range, a: u32, b: u32) -> R<u32> {
     let from = h.formulas.partition_point(|x| x.0 < a);
     let v: Vec<(u32, u32, u32)> = (from..h.formulas.len()).take_while(|k| h.formulas[*k].0 <= b).filter(|k| (r.c0..=r.c1).contains(&(h.formulas[*k].1 as u32))).filter_map(|k| summed(h, k)).filter(|(_, p, q)| *p <= b && *q >= a).collect();
     let Some(&(t, ..)) = v.first() else { return Ok(b + 1) };
-    // What the first one sums is all there is above it, and the others do not sum rows of below.
+    // What the first one sums is all there is above it, and the others do not sum rows of below: only that total
+    // with what comes after it, such as the tax.
     let below = |f: u32| h.in_range(Range { f0: f, f1: t - 1, ..r }).any(|x| x.1.kind != crate::Kind::Blank || x.1.formula);
     let whole = v.iter().filter(|x| x.0 == t).any(|x| x.1 <= a && (x.2 + 1 >= t || !below(x.2 + 1)));
-    if whole && b - t < MOST && v.iter().all(|x| x.1 < t) {
+    if whole && b - t < MOST && v.iter().all(|x| x.1 <= t) {
         // Nor the empty rows before it.
         return Ok((a..t).rev().find(|f| h.in_range(Range { f0: *f, f1: *f, ..r }).any(|x| x.1.kind != crate::Kind::Blank || x.1.formula)).map_or(a, |f| f + 1));
     }

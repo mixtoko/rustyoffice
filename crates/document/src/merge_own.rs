@@ -149,8 +149,16 @@ impl Own {
             let there: HashMap<String, Elem> = t.root.elems().filter(|x| x.attr("type").is_none_or(|t| t == "normal")).filter_map(|x| Some((x.attr("id")?, x.clone()))).collect();
             let first = t.root.elems().filter_map(|x| x.attr("id")?.parse::<u32>().ok()).max().unwrap_or(0).saturating_add(1);
             let (mut all, mut used) = (vec![], std::collections::HashSet::new());
+            // Many marks of the same long note are as many copies of it.
+            let mut weight = 0usize;
             body.walk_mut(&mut |x| {
                 let Some((id, n)) = x.attr("id").filter(|_| x.is(reference)).and_then(|id| there.get_key_value(&id)) else { return };
+                if weight > MAX_OUTPUT / 8 {
+                    return;
+                }
+                let mut s = String::new();
+                n.write(&mut s);
+                weight += s.len();
                 let mut n = n.clone();
                 clear(&mut n);
                 set(&mut n, "id", &mark_of(What::Itself, 0));
@@ -159,6 +167,9 @@ impl Own {
                 all.push(as_pieces(&n));
                 used.insert(id.clone());
             });
+            if weight > MAX_OUTPUT / 8 {
+                return Err("el resultado sería demasiado grande: elige menos registros".into());
+            }
             if all.is_empty() {
                 continue;
             }

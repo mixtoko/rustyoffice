@@ -28,6 +28,12 @@ fn a_total_below_is_not_sorted_with_its_rows() {
     let (mut l, mut e) = book(LIST);
     e.sort(&mut l, 0, r("A2:B8"), 1, true).unwrap();
     assert_eq!(seen(&l, "A2:B8"), ["c", "3", "b", "2", "b", "2", "a", "1", "Total", "8", "Tax", "4", "All", "12"]);
+    // The last one sums the total and the tax; and the total of a second list is not of the first one.
+    let (mut l, mut e) = book(&[&["a", "1"], &["b", "2"], &["Total", "=SUM(B1:B2)"], &["Tax", "=B3*0.5"], &["All", "=SUM(B3:B4)"]]);
+    e.sort(&mut l, 0, r("A1:B5"), 1, true).unwrap();
+    assert_eq!(seen(&l, "A1:B5"), ["b", "2", "a", "1", "Total", "3", "Tax", "1.5", "All", "4.5"].map(|s| s.replace('.', if seen(&l, "B5")[0].contains(',') { "," } else { "." })));
+    let (mut l, mut e) = book(&[&["a", "1"], &["b", "2"], &["Total", "=SUM(B1:B2)"], &["c", "5"], &["d", "6"], &["Total", "=SUM(B4:B5)"]]);
+    assert!(e.sort(&mut l, 0, r("A1:B6"), 1, true).is_err());
     // By name it stays too, with the sum and the mean one below the other, after an empty row.
     let (mut l, mut e) = book(&[&["Zoe", "1"], &["Vic", "2"], &["Ann", "3"], &[], &["Total", "=SUM(B1:B3)"], &["Mean", "=AVERAGE(B1:B3)"]]);
     e.sort(&mut l, 0, r("A1:B6"), 0, false).unwrap();
