@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: the cells of a name typed without their sheet, as in `=LAMBDA(x;x*$B$1)`, are of the sheet that is seen, as in Excel. They did not move when a row was inserted above, and the formulas with that name read another cell.
 - RustyCalc: sorting a list, or removing its duplicates, keeps what its formulas read in other sheets. `=Sheet2!B5` moved with its row and showed the data of another one, or `#REF!`.
 - RustyCalc: *Replace > All* leaves the rows that a filter hides, and says how many there were. It changed them without a word.
 - RustyCalc: an advanced filter copied again to the same titles leaves nothing of the copy before. With fewer rows now, the last ones of then stayed below as if they passed.

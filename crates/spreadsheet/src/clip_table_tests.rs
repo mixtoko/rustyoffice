@@ -554,13 +554,17 @@ fn dates_come_whole_from_a_workbook_that_counts_from_1904() {
         let ((mut l, mut e), (mut m, mut d)) = (empty(), empty());
         (l.f1904, m.f1904) = (from, to);
         put(&mut e, &mut l, &[("A1", "01/03/2026"), ("A2", "46082"), ("A3", "12:30"), ("A4", "0,5"), ("A5", "01/03/2026 12:00")]);
-        let html = Table::copy(&l, &l.sheets[0], Range::read("A1:A5").unwrap()).html();
+        // Its text says another day, or none.
+        put(&mut e, &mut l, &[("B1", "16/03/2026")]);
+        e.style(&mut l, 0, Range::read("B1").unwrap(), &|_, _| vec![Restyle::Format("mmmm yyyy".into())]).unwrap();
+        let html = Table::copy(&l, &l.sheets[0], Range::read("A1:B5").unwrap()).html();
         assert!(html.contains("sdval=\"46082\""), "{html}");
         d.paste_table(&mut m, 0, (0, 0), &read_html(&html).unwrap(), true).unwrap();
         for c in ["A1", "A2", "A3", "A4", "A5"] {
             assert_eq!(shown(&m, c), shown(&l, c), "{c} {from} {to}");
         }
-        let day = cell_value(&m, &m.sheets[0], 0, 0);
-        assert_eq!(day, Value::Num(if to { 44620. } else { 46082. }), "{from} {to}");
+        for (c, day) in [(0, 46082.), (1, 46097.)] {
+            assert_eq!(cell_value(&m, &m.sheets[0], 0, c), Value::Num(if to { day - 1462. } else { day }), "{c} {from} {to}");
+        }
     }
 }
