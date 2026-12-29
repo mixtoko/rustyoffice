@@ -560,7 +560,8 @@ impl Editor {
         }
         // Links to slides of the other presentation lead nowhere here.
         let attr = format!("{rp}:id");
-        let mut lost = false;
+        // Nor do those to its custom shows.
+        let mut lost = links::drop_show_links(&mut t.root, &[]);
         t.root.walk_mut(&mut |e| {
             // Neither do the labels that other programs put on them, which are not seen.
             if e.is("nvPr") {

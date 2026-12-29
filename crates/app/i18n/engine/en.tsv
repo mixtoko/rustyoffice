@@ -1487,3 +1487,4 @@ Los controles de formulario se guardan en RTF como una imagen.	The form controls
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	A form list with its own lines is empty in Excel: there they only come from cells.
 en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	in a PPTX, dimension lines have their measurement only in this program: in others they are arrows without a figure
 la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	ink and 3D models are saved as pictures: the strokes can no longer be erased nor the model turned
+los controles ActiveX de las diapositivas se pierden	the ActiveX controls of the slides are lost

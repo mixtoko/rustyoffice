@@ -609,7 +609,7 @@ const SHAPES_LEFT: &str = "Alguna de las formas copiadas usa algo que no se pued
 /// Of the logos and drawings of a master that another one took the place of.
 const DRAWINGS_LEFT: &str = "El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas";
 /// Of the links to slides of the other presentation.
-const LINKS_LEFT: &str = "Algún enlace llevaba a una diapositiva que no se ha traído: se ha quitado";
+const LINKS_LEFT: &str = "Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado";
 /// What is said of the fonts that may not go from one presentation to another.
 const FONTS_LEFT: &str = "Alguna fuente de esas diapositivas no permite ir incrustada en otro documento: no se ha traído";
 impl SlidesView {

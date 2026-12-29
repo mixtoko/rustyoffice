@@ -816,3 +816,4 @@ Los controles de formulario se guardan en RTF como una imagen.	Os controles de f
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Uma lista de formulário com linhas próprias fica vazia no Excel: lá elas só vêm de células.
 en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	em um PPTX, as linhas de cota só têm sua medida neste programa: nos outros são setas sem número
 la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	a tinta e os modelos 3D são salvos como imagens: não é mais possível apagar os traços nem girar o modelo
+los controles ActiveX de las diapositivas se pierden	os controles ActiveX dos slides são perdidos

@@ -44,6 +44,43 @@ fn slides_moved_or_deleted_keep_the_lists_right() {
 }
 
 #[test]
+fn custom_shows_keep_the_identifier_that_links_have() {
+    let mut e = four();
+    let show = |name: &str, slides: &[usize]| CustomShow { name: name.into(), slides: slides.to_vec() };
+    e.set_show_settings(&ShowSettings { custom: vec![show("A", &[0]), show("B", &[1]), show("C", &[2])], ..Default::default() }).unwrap();
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let p = e.pres_part.clone();
+    let x = String::from_utf8(q.part(&p).unwrap()).unwrap();
+    // As PowerPoint leaves them once others have been deleted.
+    q.set(&p, x.replace("name=\"A\" id=\"0\"", "name=\"A\" id=\"5\"").replace("name=\"B\" id=\"1\"", "name=\"B\" id=\"0\"").replace("name=\"C\" id=\"2\"", "name=\"C\" id=\"3\"").into_bytes());
+    let b = q.write_linked().unwrap();
+    type Change = fn(&mut ShowSettings);
+    let all: [(Change, &str, Option<&str>); 6] = [
+        (|s| s.looping = true, "A 5, B 0, C 3", None),
+        (|s| { s.custom.remove(0); }, "B 0, C 3", None),
+        (|s| s.custom.swap(0, 2), "C 3, B 0, A 5", None),
+        (|s| s.custom[1].name = "New".into(), "A 5, New 0, C 3", None),
+        (|s| s.custom.insert(0, CustomShow { name: "New".into(), slides: vec![3] }), "New 6, A 5, B 0, C 3", None),
+        (|s| s.range = ShowRange::Custom(2), "A 5, B 0, C 3", Some("custShow id=\"3\"")),
+    ];
+    for (change, want, range) in all {
+        let mut e = Editor::new(b.clone()).unwrap();
+        let mut s = e.show_settings();
+        change(&mut s);
+        e.set_show_settings(&s).unwrap();
+        let b = e.bytes().unwrap();
+        assert_eq!(Editor::new(b.clone()).unwrap().show_settings(), s);
+        let mut q = Package::from_bytes(b).unwrap();
+        let x = q.xml(&p).unwrap();
+        let got: Vec<String> = x.child("custShowLst").unwrap().children.iter().map(|c| format!("{} {}", c.attr("name").unwrap(), c.attr("id").unwrap())).collect();
+        assert_eq!(got.join(", "), want);
+        if let Some(r) = range {
+            assert!(String::from_utf8(q.part("ppt/presProps.xml").unwrap()).unwrap().contains(r));
+        }
+    }
+}
+
+#[test]
 fn a_custom_show_needs_a_name() {
     let mut e = four();
     let s = ShowSettings { custom: vec![CustomShow { name: " ".into(), slides: vec![0] }], ..Default::default() };

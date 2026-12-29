@@ -493,6 +493,8 @@ impl Editor {
                 carry_fonts::rename(&mut xml.root, &fonts);
             }
         }
+        // The custom shows of the same name and number: those of another version of this one.
+        let shows = (!self.in_between).then(|| self.shows_shared(from));
         for (k, ((mut s, part, fit, notes_rels), layout)) in new.into_iter().zip(layouts).enumerate() {
             let new_dir = dir_of(&s.part).to_string();
             let Some((xml, r)) = s.x.as_deref_mut() else { continue };
@@ -517,6 +519,7 @@ impl Editor {
             if let Some(f) = fit {
                 fit_tree(xml, f);
             }
+            self.links_left |= shows.as_ref().is_some_and(|v| links::drop_show_links(&mut xml.root, v));
             if let Some((mut r, dir)) = notes_rels {
                 self.carry_rels(from, c, &mut r, &dir, NOTES_DIR, 0)?;
                 s.notes_rels = Some(Arc::new(r));

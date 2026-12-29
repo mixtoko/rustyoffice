@@ -541,6 +541,49 @@ fn a_slide_brought_has_what_was_drawn_in_its_notes() {
     drawn_notes(&e.bytes().unwrap(), "ppt/notesSlides/notesSlide1.xml", "ppt/slides/slide3.xml");
 }
 #[test]
+fn a_link_to_a_custom_show_does_not_start_another() {
+    let shows = |e: &mut Editor, name: &str| {
+        let s = ShowSettings { custom: vec![CustomShow { name: name.into(), slides: vec![0] }], ..Default::default() };
+        e.set_show_settings(&s).unwrap();
+    };
+    let mut o = Editor::blank();
+    o.insert_shape(0, 0, [100., 100., 200., 100.]).unwrap();
+    shows(&mut o, "Short");
+    let mut q = Package::from_bytes(o.bytes().unwrap()).unwrap();
+    let p = "ppt/slides/slide1.xml";
+    let x = String::from_utf8(q.part(p).unwrap()).unwrap();
+    let at = x.rfind("<p:cNvPr ").unwrap();
+    let end = at + x[at..].find("/>").unwrap();
+    q.set(p, format!("{}><a:hlinkClick r:id=\"\" action=\"ppaction://customshow?id=0&amp;return=true\"/></p:cNvPr>{}", &x[..end], &x[end + 2..]).into_bytes());
+    let mut o = Editor::new(q.write_linked().unwrap()).unwrap();
+    let links = |e: &mut Editor| {
+        let b = e.bytes().unwrap();
+        let mut q = Package::from_bytes(b).unwrap();
+        (1..=e.num()).filter(|k| String::from_utf8(q.part(&format!("ppt/slides/slide{k}.xml")).unwrap()).unwrap().contains("customshow?id=0")).count()
+    };
+    assert_eq!(links(&mut o), 1);
+    // Another one with that number is another show; the same one is a version of the presentation.
+    for (name, left) in [("Other", true), ("Short", false)] {
+        let mut e = Editor::blank();
+        shows(&mut e, name);
+        e.import_slides(&mut o, &[0], 1, true).unwrap();
+        assert_eq!((e.take_links_left(), links(&mut e)), (left, usize::from(!left)), "{name}");
+    }
+    // From another window, slides and shapes; and in the same one.
+    let b = o.copy_slides(&[0]).unwrap();
+    let mut e = Editor::blank();
+    shows(&mut e, "Other");
+    e.paste_slides(&b, 1, true).unwrap();
+    assert_eq!((e.take_links_left(), links(&mut e)), (true, 0));
+    let s = o.draw(0, &mut Fonts::default()).unwrap().1.last().unwrap().id;
+    let c = o.copy(0, &[(s, [100., 100., 200., 100.])]).unwrap();
+    let shapes = o.clip_bytes(0, &c).unwrap();
+    e.paste_bytes(0, &shapes).unwrap();
+    assert_eq!((e.take_links_left(), links(&mut e)), (true, 0));
+    o.paste_slides(&b, 1, true).unwrap();
+    assert_eq!((o.take_links_left(), links(&mut o)), (false, 2));
+}
+#[test]
 fn links_to_slides_that_do_not_come_are_told() {
     let mut o = other();
     // Both slides: the link still leads to the other one.

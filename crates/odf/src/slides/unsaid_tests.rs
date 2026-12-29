@@ -60,8 +60,16 @@ fn what_becomes_a_picture_or_goes_with_the_notes_master_is_told() {
     assert!(from_pptx(&package().write().unwrap()).unwrap().warnings.is_empty());
     let ink = "<p:contentPart r:id=\"rId90\"/>";
     let model = "<p:graphicFrame><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/drawing/2017/model3d\"><am3d:model3d xmlns:am3d=\"http://schemas.microsoft.com/office/drawing/2017/model3d\" r:embed=\"rId91\"/></a:graphicData></a:graphic></p:graphicFrame>";
-    for (part, inside, what) in [(SLIDE, two(ink), "la tinta y los modelos 3D"), (SLIDE, two(model), "la tinta y los modelos 3D"), ("ppt/notesMasters/notesMaster1.xml", sp.to_string(), "patrones de notas")] {
+    for (part, inside, what) in [(SLIDE, two(ink), "tinta y los modelos 3D"), (SLIDE, two(model), "tinta y los modelos 3D"), ("ppt/notesMasters/notesMaster1.xml", sp.to_string(), "patrones de notas")] {
         let w = told_with(&mut package(), part, &inside);
         assert!(w.len() == 1 && w[0].contains(what), "{what}: {w:?}");
     }
+}
+#[test]
+fn the_controls_of_a_slide_are_told() {
+    let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+    let s = String::from_utf8(q.part(SLIDE).unwrap()).unwrap();
+    q.set(SLIDE, s.replacen("</p:spTree>", "</p:spTree><p:controls><p:control name=\"TextBox1\" r:id=\"rId90\" imgW=\"100\" imgH=\"100\"/></p:controls>", 1).into_bytes());
+    let w = from_pptx(&q.write().unwrap()).unwrap().warnings;
+    assert!(w.len() == 1 && w[0].contains("ActiveX"), "{w:?}");
 }

@@ -572,7 +572,7 @@ fn in_its_format(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, 
         // It may have come from OpenDocument, and been saved as this since.
         None => {
             // It is said once: not when the file has them already.
-            if odf::slides::measured::any_in_pptx(&ooxml) && !std::fs::read(own).is_ok_and(|b| odf::slides::measured::any_in_pptx(&b)) {
+            if odf::slides::measured::first_in_pptx(&ooxml, own) {
                 lost.push(odf::slides::measured::ONLY_HERE.into());
             }
             Ok((inside_for_office(document::edit::for_word(ooxml)?.0, &mut lost), lost))
@@ -775,6 +775,15 @@ mod tests {
         assert_eq!(said(&for_saving(&odg, &odg, e.bytes().unwrap()).unwrap().1), 0);
         std::fs::write(&out, &b).unwrap();
         assert_eq!(said(&for_saving(&out, &out, b).unwrap().1), 0);
+        // One that comes to a file that had none, and is only in the slide that changed.
+        let mut e = presentation::edit::Editor::blank();
+        e.new_slide(Some(0), 0).unwrap();
+        std::fs::write(&out, e.bytes().unwrap()).unwrap();
+        let mut e = presentation::edit::Editor::new(std::fs::read(&out).unwrap()).unwrap();
+        e.set_notes(0, "a note").unwrap();
+        assert_eq!(said(&for_saving(&out, &out, e.bytes().unwrap()).unwrap().1), 0);
+        e.insertar_cota(1, (10., 50.), (200., 50.)).unwrap();
+        assert_eq!(said(&for_saving(&out, &out, e.bytes().unwrap()).unwrap().1), 1);
     }
     #[test]
     fn slides_of_different_sizes_are_said_in_a_pptx() {

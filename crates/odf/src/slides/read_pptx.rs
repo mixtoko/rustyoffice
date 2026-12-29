@@ -757,6 +757,9 @@ impl<'z, 'b> Reader<'z, 'b> {
         if approx {
             self.p.warnings.insert("algunas animaciones se cambian por la más parecida".into());
         }
+        if s.node.path(&["cSld", "controls"]).is_some_and(|l| !l.children.is_empty()) {
+            self.p.warnings.insert("los controles ActiveX de las diapositivas se pierden".into());
+        }
         if let Some(n) = self.of_kind(&s, "notesSlide") {
             let cn = Layers { slide: Some(n.clone()), layout: None, master: None, theme: c.theme.clone(), format: c.format.clone() };
             if let Some(a) = n.node.path(&["cSld", "spTree"]) {

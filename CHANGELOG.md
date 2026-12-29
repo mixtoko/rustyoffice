@@ -12,6 +12,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: shapes pasted in another window come also when an add-in had put its labels on them, and so do a zoom, ink, a 3D model or a picture with an artistic effect, as pictures. They were left out without a word. Of those that cannot come, such as SmartArt, it is said.
 - RustyImpress: it says when a new design takes away the pictures, texts or drawings of the slide master there was.
 - RustyImpress and RustyDraw: saving as PPTX says that other programs see dimension lines as arrows without a figure.
+- RustyImpress: a button that starts a custom show of a PowerPoint presentation still starts the same one after any change in the settings of the slide show. They were numbered again, and it could start another one or none.
+- RustyImpress: a link to a custom show does not start another one with the same number when its slide or its shape is pasted or brought in another presentation: it is taken away, and it says so.
+- RustyImpress: the guides of a PowerPoint presentation keep their colour when one is moved, added or deleted, and when the size of the slides changes.
+- RustyImpress: saving a PPTX as ODP says that the ActiveX controls of the slides are lost.
 - RustyImpress: saving a PPTX as ODP says that ink and 3D models become pictures, and that what is drawn on the notes and handout masters is lost.
 - RustyCalc: a shape filled with a picture is seen and printed with it, and keeps it when an ODS is saved, in tiles, stretched or once, and also from ODS to XLSX and back. It became a plain colour in an ODS, and in an XLSX it was not seen.
 - RustyCalc: the scenarios of an ODS keep the colour of their border, what is copied with them and which one is active when it is saved.

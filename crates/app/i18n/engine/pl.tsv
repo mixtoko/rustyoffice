@@ -1466,3 +1466,4 @@ Los controles de formulario se guardan en RTF como una imagen.	Formanty formular
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Lista formularza z własnymi wierszami jest pusta w programie Excel: tam pochodzą one tylko z komórek.
 en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	w pliku PPTX linie wymiarowe mają swój wymiar tylko w tym programie: w innych są strzałkami bez liczby
 la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	pismo odręczne i modele 3D są zapisywane jako obrazy: nie można już wymazać kresek ani obrócić modelu
+los controles ActiveX de las diapositivas se pierden	formanty ActiveX slajdów zostają utracone

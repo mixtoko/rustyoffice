@@ -1486,3 +1486,4 @@ Los controles de formulario se guardan en RTF como una imagen.	Die Formular-Steu
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Eine Formularliste mit eigenen Zeilen ist in Excel leer: Dort kommen sie nur aus Zellen.
 en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	in einer PPTX-Datei haben Maßlinien ihr Maß nur in diesem Programm: In anderen sind sie Pfeile ohne Zahl
 la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	Freihandeingaben und 3D-Modelle werden als Bilder gespeichert: Striche lassen sich nicht mehr löschen und das Modell nicht mehr drehen
+los controles ActiveX de las diapositivas se pierden	die ActiveX-Steuerelemente der Folien gehen verloren
