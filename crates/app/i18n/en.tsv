@@ -6699,3 +6699,4 @@ No se reconoce lo que tiene dentro: o está dañado, o es de otro programa. Si l
 Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diagrama SmartArt: no se ha pegado	One of the copied shapes uses something that cannot be pasted here, such as a SmartArt diagram: it was not pasted
 Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado	A link led to a slide or a custom show that was not brought: it was removed
 El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	The previous master had pictures, texts or drawings that the new design does not have: they are no longer seen on the slides
+Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian	This field took its value from the data of the document: now it keeps what you type, and those data do not change

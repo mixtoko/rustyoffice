@@ -480,7 +480,8 @@ pub enum Field {
     /// `CITATION`, `text:bibliography-mark`.
     Citation(ooxml::bibliography::Citation),
     /// An alphabetical index entry: `XE "main:sub"`, `text:alphabetical-index-mark`. `strong`: its main place.
-    IndexEntry { levels: Vec<String>, strong: bool },
+    /// `more`: what else Word says of it (`xe_more`).
+    IndexEntry { levels: Vec<String>, strong: bool, more: String },
     /// An entry for the table of contents, or for the index with this name, that is not in the text:
     /// `TC "text" \l 1`, `text:toc-mark`, `text:user-index-mark`.
     TocEntry { text: String, level: u8, index: Option<String> },
@@ -1258,6 +1259,8 @@ pub struct Doc {
     pub note_gap: Option<f32>,
     /// That line, when it is not the usual one of the format.
     pub note_line: Option<NoteLine>,
+    /// What Word has there that is not a line.
+    pub separators: super::separators::Separators,
     /// The spaces of a justified line are never made narrower to fit one more word.
     pub no_shrink: bool,
     /// Those of `RULES` that an ODT says, with their value.

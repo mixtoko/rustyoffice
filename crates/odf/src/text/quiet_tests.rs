@@ -313,3 +313,120 @@ fn an_attribute_said_twice_is_written_once() {
     let x = String::from_utf8(back.part("word/document.xml").unwrap().to_vec()).unwrap();
     assert!(x.contains("w14:textOutline") && x.matches(" U=").count() == 1, "{x}");
 }
+
+fn said(body: &str) -> Vec<String> {
+    from_docx(&docx(&body.replacen("<w:p>", "<w:p xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\">", 1), "", "", "", "")).unwrap().warnings
+}
+/// A DOCX with one more part, that its document names.
+fn with_part(kind: &str, x: &str) -> Vec<u8> {
+    let body = "<w:p><w:commentRangeStart w:id=\"0\"/><w:r><w:t>a</w:t></w:r><w:commentRangeEnd w:id=\"0\"/><w:r><w:commentReference w:id=\"0\"/></w:r></w:p>";
+    let mut q = ooxml::Package::from_bytes(docx(body, "", "", "", "")).unwrap();
+    let rels = String::from_utf8(q.part("word/_rels/document.xml.rels").unwrap()).unwrap();
+    let base = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let more = format!("<Relationship Id=\"c\" Type=\"{base}/comments\" Target=\"comments.xml\"/><Relationship Id=\"p\" Type=\"{kind}\" Target=\"more/part.xml\"/></Relationships>");
+    q.set("word/_rels/document.xml.rels", rels.replace("</Relationships>", &more).into_bytes());
+    q.set("word/comments.xml", b"<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:comment w:id=\"0\" w:author=\"A\"><w:p><w:r><w:t>hm</w:t></w:r></w:p></w:comment></w:comments>".to_vec());
+    q.set("word/more/part.xml", x.as_bytes().to_vec());
+    q.write().unwrap()
+}
+
+#[test]
+fn what_an_equation_loses_is_said() {
+    let boxed = |pr: &str| format!("<w:p><m:oMath><m:borderBox>{pr}<m:e><m:r><m:t>x</m:t></m:r></m:e></m:borderBox></m:oMath></w:p>");
+    assert_eq!(said(&boxed("")), ["Los marcos de las ecuaciones se guardan en ODT, pero LibreOffice no los enseña."]);
+    assert_eq!(said(&boxed("<m:borderBoxPr><m:hideTop m:val=\"0\"/></m:borderBoxPr>")).len(), 1);
+    for pr in ["hideTop", "strikeBLTR"] {
+        assert_eq!(said(&boxed(&format!("<m:borderBoxPr><m:{pr} m:val=\"1\"/></m:borderBoxPr>"))), ["Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como un marco entero."]);
+    }
+    let matrix = |side: &str| format!("<w:p><m:oMath><m:m><m:mPr><m:mcs><m:mc><m:mcPr><m:count m:val=\"1\"/><m:mcJc m:val=\"{side}\"/></m:mcPr></m:mc></m:mcs></m:mPr><m:mr><m:e><m:r><m:t>x</m:t></m:r></m:e></m:mr></m:m></m:oMath></w:p>");
+    assert_eq!(said(&matrix("left")), ["La alineación de las columnas de las matrices no se guarda en ODT."]);
+    assert!(said(&matrix("center")).is_empty());
+}
+
+#[test]
+fn what_old_forms_tags_and_moves_lose_is_said() {
+    let form = |x: &str| format!("<w:p><w:r><w:fldChar w:fldCharType=\"begin\"><w:ffData><w:name w:val=\"T\"/>{x}<w:helpText w:type=\"text\" w:val=\"Help\"/><w:textInput/></w:ffData></w:fldChar></w:r><w:r><w:instrText> FORMTEXT </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>a</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>");
+    assert!(said(&form("<w:enabled/><w:calcOnExit w:val=\"0\"/>")).is_empty());
+    for x in ["<w:enabled w:val=\"0\"/>", "<w:entryMacro w:val=\"M\"/>", "<w:statusText w:type=\"text\" w:val=\"S\"/>", "<w:calcOnExit/>"] {
+        assert_eq!(said(&form(x)), ["Las macros, los textos de la barra de estado y otras opciones de los campos de formulario antiguos no se guardan en ODT."], "{x}");
+    }
+    let r = "<w:r><w:t>a</w:t></w:r>";
+    for t in ["smartTag", "customXml"] {
+        assert_eq!(said(&format!("<w:p><w:{t} w:uri=\"u\" w:element=\"e\">{r}</w:{t}></w:p>")), ["Las etiquetas XML y las etiquetas inteligentes puestas en el texto no se guardan en ODT, solo lo que tienen dentro."]);
+    }
+    let moved = |k: &str, r: &str| format!("<w:{k} w:id=\"1\" w:author=\"A\" w:date=\"2026-01-01T00:00:00Z\">{r}</w:{k}>");
+    let v = said(&format!("<w:p>{}</w:p><w:p>{}</w:p>", moved("moveFrom", "<w:r><w:delText>a</w:delText></w:r>"), moved("moveTo", r)));
+    assert_eq!(v, ["El texto movido con el control de cambios se guarda en ODT como eliminado de un sitio e insertado en otro."]);
+}
+
+#[test]
+fn reactions_and_building_blocks_are_said() {
+    let reaction = "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible";
+    let ext = |x: &str| format!("<e:commentsExtensible xmlns:e=\"http://schemas.microsoft.com/office/word/2018/wordml/cex\"><e:commentExtensible e:durableId=\"1\" e:dateUtc=\"2026-01-01T00:00:00Z\">{x}</e:commentExtensible></e:commentsExtensible>");
+    let one = "<e:extLst><x xmlns:cr=\"http://schemas.microsoft.com/office/comments/2020/reactions\"><cr:reactions><cr:reaction reactionType=\"1\"><cr:reactionInfo dateUtc=\"2026-01-01T00:00:00Z\"/></cr:reaction></cr:reactions></x></e:extLst>";
+    assert!(from_docx(&with_part(reaction, &ext(""))).unwrap().warnings.is_empty());
+    assert_eq!(from_docx(&with_part(reaction, &ext(one))).unwrap().warnings, ["Las reacciones a los comentarios no se guardan en ODT."]);
+    let glossary = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/glossaryDocument";
+    let parts = |kind: &str| format!("<w:glossaryDocument xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:docParts><w:docPart><w:docPartPr><w:name w:val=\"Sign\"/><w:types><w:type w:val=\"{kind}\"/></w:types></w:docPartPr><w:docPartBody><w:p/></w:docPartBody></w:docPart></w:docParts></w:glossaryDocument>");
+    // The hints of the content controls are not anybody's.
+    assert!(from_docx(&with_part(glossary, &parts("bbPlcHdr"))).unwrap().warnings.is_empty());
+    assert_eq!(from_docx(&with_part(glossary, &parts("normal"))).unwrap().warnings, ["Los bloques de texto guardados con el documento (Autotexto y elementos rápidos) no se guardan en ODT."]);
+}
+
+/// The number of an entry in italics, the pages of a bookmark or a text instead of it.
+#[test]
+fn an_index_entry_keeps_what_word_says_of_it() {
+    let x = "<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> XE \"Rome:Forum\" \\i \\t \"See Italy\" </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r><w:r><w:t>a</w:t></w:r></w:p>";
+    let c = from_docx(&docx(x, "", "", "", "")).unwrap();
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    let back = part(&to_docx(&c.bytes).unwrap().bytes, "word/document.xml").replace("&quot;", "\"");
+    assert!(back.contains("XE \"Rome:Forum\" \\i \\t \"See Italy\""), "{back}");
+}
+
+#[test]
+fn ink_is_said() {
+    let ink = "<w:p><w:r><mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:wpi=\"http://schemas.microsoft.com/office/word/2010/wordprocessingInk\" Requires=\"wpi\"><w:drawing><wp:inline><wp:extent cx=\"635000\" cy=\"254000\"/><wp:docPr id=\"1\" name=\"I\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingInk\"><w14:contentPart xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" r:id=\"rId90\"/></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice><mc:Fallback/></mc:AlternateContent></w:r></w:p>";
+    let v = said(ink);
+    assert!(v.iter().any(|w| w == "La tinta se guarda en ODT como una imagen: allí ya no se puede cambiar."), "{v:?}");
+}
+
+/// What an ODT keeps for Word and an RTF does not: it was said that the RTF kept it.
+#[test]
+fn an_rtf_says_what_it_loses() {
+    let rtf = |body: &str| to_rtf(&docx(body, "", "", "", ""), &mut |_, _| None).unwrap();
+    let cell = |x: &str, row: &str| format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"900\"/></w:tblGrid><w:tr>{row}<w:tc><w:tcPr>{x}</w:tcPr><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>");
+    for (body, what) in [
+        (cell("<w:tcBorders><w:tl2br w:val=\"single\" w:sz=\"4\"/></w:tcBorders>", ""), "Las diagonales de las celdas no se guardan en RTF."),
+        (cell("", "<w:trPr><w:hidden/></w:trPr>"), "Las filas ocultas de las tablas se ven en RTF."),
+        ("<w:p><w:r><w:rPr><w:fitText w:val=\"900\"/></w:rPr><w:t>a</w:t></w:r></w:p>".into(), "El texto ajustado a un ancho se guarda en RTF con su ancho normal."),
+        ("<w:p><w:pPr><w:mirrorIndents/></w:pPr><w:r><w:t>a</w:t></w:r></w:p>".into(), "Las sangrías que cambian de lado en las páginas pares se guardan en RTF como las de las impares."),
+    ] {
+        assert_eq!(rtf(&body).warnings, [what], "{body}");
+    }
+    // This it does have.
+    let c = rtf(&cell("<w:tcBorders><w:top w:val=\"triple\" w:sz=\"12\"/></w:tcBorders>", ""));
+    assert!(c.warnings.is_empty() && String::from_utf8_lossy(&c.bytes).contains("\\brdrtriple"), "{:?}", c.warnings);
+    let x = "<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"/>";
+    let mut q = ooxml::Package::from_bytes(with_part("http://schemas.microsoft.com/office/2011/relationships/commentsExtended", x)).unwrap();
+    q.set("word/comments.xml", b"<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><w:comment w:id=\"0\" w:author=\"A\"><w:p w14:paraId=\"00000001\"><w:r><w:t>hm</w:t></w:r></w:p></w:comment></w:comments>".to_vec());
+    for (done, said) in [(0, 0), (1, 1)] {
+        q.set("word/more/part.xml", format!("<w15:commentsEx xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\"><w15:commentEx w15:paraId=\"00000001\" w15:done=\"{done}\"/></w15:commentsEx>").into_bytes());
+        let w = to_rtf(&q.write().unwrap(), &mut |_, _| None).unwrap().warnings;
+        assert_eq!(w.iter().filter(|w| w.contains("comentarios sueltos")).count(), said, "{w:?}");
+    }
+}
+
+/// What only LibreOffice has: it went with nothing said.
+#[test]
+fn what_only_a_text_of_libreoffice_has_is_said() {
+    let said = |body: &str| to_docx(&super::tests::odt("", "", body, "")).unwrap().warnings;
+    assert!(said("<text:p>a</text:p>").is_empty());
+    for (body, what) in [
+        ("<text:p><text:execute-macro text:name=\"Standard.M.a\">m</text:execute-macro></text:p>", crate::left_behind::MACRO),
+        ("<text:p><text:dde-connection text:connection-name=\"q\">m</text:dde-connection></text:p>", crate::left_behind::DDE),
+        ("<text:p>a<draw:frame svg:width=\"2cm\" svg:height=\"1cm\"><draw:floating-frame xlink:href=\"a.html\"/></draw:frame></text:p>", crate::left_behind::PAGES),
+        ("<text:p>a<draw:frame svg:width=\"2cm\" svg:height=\"1cm\"><draw:plugin xlink:href=\"a.mp4\"/></draw:frame></text:p>", crate::left_behind::FILMS),
+    ] {
+        assert_eq!(said(body), [what], "{body}");
+    }
+}

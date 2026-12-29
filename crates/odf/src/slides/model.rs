@@ -880,6 +880,8 @@ pub struct Pres {
     /// Margins of the pages, that only programs which print them look at: left, top, right and bottom.
     pub margins: [Emu; 4],
     pub guides: Vec<Guide>,
+    /// The sections without slides, each one with the slide that it goes before.
+    pub empty_sections: Vec<(usize, String)>,
     /// Scale of a drawing and unit of its dimension lines.
     pub scale: ooxml::drawing_scale::Scale,
     /// Number of the first slide, when it is not 1.
@@ -936,6 +938,8 @@ pub struct ChartPart {
 pub struct Guide {
     pub vertical: bool,
     pub at: Emu,
+    /// Only PowerPoint has it.
+    pub color: Option<super::guides::Ink>,
 }
 
 /// How the text goes at a tab stop.

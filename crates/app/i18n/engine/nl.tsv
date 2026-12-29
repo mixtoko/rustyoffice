@@ -1474,3 +1474,46 @@ Los documentos que un documento maestro de Word tiene en otros archivos no se gu
 en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra	in een PPTX hebben maatlijnen hun maat alleen in dit programma: in andere zijn het pijlen zonder getal
 la tinta y los modelos 3D se guardan como imágenes: ya no se pueden borrar los trazos ni girar el modelo	inkt en 3D-modellen worden opgeslagen als afbeeldingen: de streken kunnen niet meer worden gewist en het model niet meer gedraaid
 los controles ActiveX de las diapositivas se pierden	de ActiveX-besturingselementen van de dia's gaan verloren
+los comentarios no van en un libro electrónico	opmerkingen gaan niet mee in een e-book
+los encabezados y los pies de página no van en un libro electrónico	kop- en voetteksten gaan niet mee in een e-book
+De los vídeos y los sonidos de un texto solo queda su imagen, si tienen una.	Van video's en geluiden in een tekst blijft alleen de afbeelding over, als ze die hebben.
+Los campos que ejecutan una macro se quedan solo con su texto.	Velden die een macro uitvoeren, houden alleen hun tekst.
+Los enlaces DDE se quedan con su último contenido.	DDE-koppelingen houden hun laatste inhoud.
+Los marcos que enseñan una página web u otro archivo no se convierten.	Kaders die een webpagina of een ander bestand tonen, worden niet geconverteerd.
+las formas con volumen (extrusión) de LibreOffice quedan planas	vormen met volume (extrusie) van LibreOffice worden plat
+las formas que se ocultan o se mueven al pulsarlas dejan de hacerlo	vormen die bij aanklikken verdwijnen of bewegen, doen dat niet meer
+lo que ejecuta una macro al pulsarlo deja de hacerlo	wat bij aanklikken een macro uitvoert, doet dat niet meer
+Las líneas de cota de una hoja quedan como flechas sin su medida.	De maatlijnen van een blad worden pijlen zonder hun maat.
+Un rango con botones de filtro que venía de una base de datos o tomaba sus condiciones de otras celdas se queda solo con sus datos.	Een bereik met filterknoppen dat uit een database kwam of zijn voorwaarden uit andere cellen haalde, houdt alleen zijn gegevens.
+Los datos XML propios del libro (customXml) y los que los complementos ponen en sus hojas no se guardan en ODS.	De eigen XML-gegevens van de werkmap (customXml) en die welke invoegtoepassingen in de bladen zetten, worden niet in ODS opgeslagen.
+los sonidos al pasar el ratón por encima de algo se pierden	de geluiden bij het aanwijzen met de muis gaan verloren
+las etiquetas y los datos que los complementos ponen en la presentación se pierden	de labels en gegevens die invoegtoepassingen in de presentatie zetten, gaan verloren
+las guías propias de una diapositiva, de un patrón o de un diseño se pierden	de eigen hulplijnen van een dia, een model of een indeling gaan verloren
+los datos XML propios de la presentación (customXml) se pierden	de eigen XML-gegevens van de presentatie (customXml) gaan verloren
+Los bloques de texto guardados con el documento (Autotexto y elementos rápidos) no se guardan en ODT.	De tekstblokken die met het document zijn opgeslagen (AutoTekst en Snelonderdelen), worden niet in ODT opgeslagen.
+Las respuestas a los comentarios se guardan en RTF como comentarios sueltos, y no se sabe cuáles están resueltos.	Antwoorden op opmerkingen worden in RTF als losse opmerkingen opgeslagen, en het is niet bekend welke zijn opgelost.
+Las viñetas con una imagen se guardan en RTF con un punto.	Opsommingstekens met een afbeelding worden in RTF als een punt opgeslagen.
+Algún separador de las notas es demasiado largo y no se guarda en ODT.	Een scheidingsteken van de noten is te lang en wordt niet in ODT opgeslagen.
+Las imágenes de los separadores de las notas no se guardan en ODT.	Afbeeldingen in de scheidingstekens van de noten worden niet in ODT opgeslagen.
+Los textos propios de Word en los separadores de las notas no se guardan en RTF.	Eigen teksten van Word in de scheidingstekens van de noten worden niet in RTF opgeslagen.
+Los textos propios de Word en los separadores de las notas se guardan en ODT, pero otros programas no los enseñan.	Eigen teksten van Word in de scheidingstekens van de noten worden in ODT opgeslagen, maar andere programma's tonen ze niet.
+El texto ajustado a un ancho se guarda en RTF con su ancho normal.	Tekst die op een breedte is aangepast, wordt in RTF met zijn normale breedte opgeslagen.
+El texto movido con el control de cambios se guarda en ODT como eliminado de un sitio e insertado en otro.	Tekst die met bijgehouden wijzigingen is verplaatst, wordt in ODT opgeslagen als op de ene plaats verwijderd en op de andere ingevoegd.
+La alineación de las columnas de las matrices no se guarda en ODT.	De uitlijning van de kolommen van matrices wordt niet in ODT opgeslagen.
+La bandeja del papel no se guarda en RTF.	De papierlade wordt niet in RTF opgeslagen.
+La numeración con un formato que RTF no tiene se guarda con cifras.	Nummering met een indeling die RTF niet heeft, wordt met cijfers opgeslagen.
+La numeración que pasa a cifras los niveles de encima no se guarda en RTF: cada nivel se ve a su manera.	Nummering die de bovenliggende niveaus in cijfers omzet, wordt niet in RTF opgeslagen: elk niveau verschijnt op zijn eigen manier.
+La tinta se guarda en ODT como una imagen: allí ya no se puede cambiar.	Inkt wordt in ODT als afbeelding opgeslagen: daar kan die niet meer worden gewijzigd.
+Las animaciones de las letras no se guardan en RTF.	Animaties van letters worden niet in RTF opgeslagen.
+Las diagonales de las celdas no se guardan en RTF.	De diagonalen van de cellen worden niet in RTF opgeslagen.
+Las etiquetas XML y las etiquetas inteligentes puestas en el texto no se guardan en ODT, solo lo que tienen dentro.	XML-tags en infolabels in de tekst worden niet in ODT opgeslagen, alleen hun inhoud.
+Las filas ocultas de las tablas se ven en RTF.	Verborgen rijen van tabellen zijn in RTF zichtbaar.
+Las imágenes y los cuadros de texto ocultos se ven en RTF.	Verborgen afbeeldingen en tekstvakken zijn in RTF zichtbaar.
+Las macros, los textos de la barra de estado y otras opciones de los campos de formulario antiguos no se guardan en ODT.	De macro's, de teksten van de statusbalk en andere opties van oude formuliervelden worden niet in ODT opgeslagen.
+Las reacciones a los comentarios no se guardan en ODT.	Reacties met emoji op opmerkingen worden niet in ODT opgeslagen.
+Las sangrías que cambian de lado en las páginas pares se guardan en RTF como las de las impares.	Inspringingen die op even pagina's van kant wisselen, worden in RTF opgeslagen als die van de oneven pagina's.
+Los bordes y las tabulaciones de barra no se guardan en RTF.	Balkranden en balktabs worden niet in RTF opgeslagen.
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en RTF.	Effecten van letters (gloed, gekleurde schaduw, weerspiegeling, omtrek en kleurovergang) worden niet in RTF opgeslagen.
+Los marcos de las ecuaciones se guardan en ODT, pero LibreOffice no los enseña.	De kaders in vergelijkingen worden in ODT opgeslagen, maar LibreOffice toont ze niet.
+Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña.	De kaders in vergelijkingen worden in RTF opgeslagen, maar LibreOffice toont ze niet.
+Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como un marco entero.	Doorhalingen en onvolledige kaders in vergelijkingen worden in ODT als een heel kader opgeslagen.

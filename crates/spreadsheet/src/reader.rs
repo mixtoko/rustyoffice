@@ -870,7 +870,9 @@ impl ReadState<'_> {
                                     };
                                     let mut tip = x.attr("tooltip").unwrap_or("").to_string();
                                     ooxml::unescape(&mut tip);
-                                    h.links.push(Link { range, target, tip });
+                                    let mut display = x.attr("display").unwrap_or("").to_string();
+                                    ooxml::unescape(&mut display);
+                                    h.links.push(Link { range, target, tip, display });
                                 }
                             }
                             b"conditionalFormatting" => {

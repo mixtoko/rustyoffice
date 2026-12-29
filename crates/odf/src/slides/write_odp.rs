@@ -534,12 +534,13 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
     for (k, own) in ["", "-show", "-view"].iter().zip(&p.own) {
         lines += &ppt_kept::attr(own).replacen(" ro:ppt=", &format!(" ro:ppt{k}="), 1);
     }
+    lines += &super::guides::colors_attr(&p.guides);
     let (open, close) = if drawing {
         (format!("<office:drawing{lines}>"), "</office:drawing>".to_string())
     } else {
         let name = |k: usize| p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1)));
         let show = super::show::to_odp(&p.show, &name);
-        let sections = super::sections::write(&p.slides, &|k| name(k).unwrap_or_default());
+        let sections = super::sections::write(&p.slides, &p.empty_sections, &|k| name(k).unwrap_or_default());
         (format!("<office:presentation{lines}{}>{footers}", p.first.map_or(String::new(), |n| format!(" ro:first-number=\"{n}\""))), format!("{sections}{show}</office:presentation>"))
     };
     let before = format!(

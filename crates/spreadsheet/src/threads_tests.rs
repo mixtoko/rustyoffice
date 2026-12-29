@@ -287,3 +287,41 @@ fn a_workbook_with_thousands_of_sheets() {
     assert_eq!(say(&l, 2499, (2, 3)), say(&l, 0, (2, 3)));
     assert!(t.as_secs() < 3, "{t:?}");
 }
+
+/// The threads of `given`, where Ana has an account and Luis is mentioned.
+fn with_mentions() -> (Workbook, Editor) {
+    let (l, mut e) = given();
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let list = people_part(&mut q).unwrap();
+    let t = String::from_utf8(q.part(&list).unwrap()).unwrap().replacen("userId=\"Ana\" providerId=\"None\"", "userId=\"S::ana@example.org::1\" providerId=\"AD\"", 1);
+    assert!(t.contains("\"AD\""));
+    let luis = people(&mut q).into_iter().find(|p| p.1.name == "Luis").unwrap().0;
+    q.set(&list, t.into_bytes());
+    let p = parts(&mut q, "xl/worksheets/sheet1.xml").remove(0);
+    let t = String::from_utf8(q.part(&p).unwrap()).unwrap();
+    let t = t.replacen("<text>Look at this</text>", &format!("<text>@Luis look, @nobody</text><mentions><mention mentionpersonId=\"{luis}\" mentionId=\"{{B0000000-0000-4000-8000-000000000001}}\" startIndex=\"0\" length=\"5\"/><mention mentionpersonId=\"{{C}}\" mentionId=\"{{D}}\" startIndex=\"12\" length=\"7\"/></mentions>"), 1);
+    q.set(&p, t.into_bytes());
+    let b = q.write().unwrap();
+    (Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap(), Editor::new(b, false).unwrap())
+}
+#[test]
+fn a_copied_thread_keeps_its_mentions_and_accounts() {
+    let seen = |l: &Workbook, i: usize, p: (u32, u32)| {
+        let t = &l.sheets[i].threads[&p].said;
+        (t[0].account.as_ref().map(|a| (a.name.clone(), a.user.clone(), a.provider.clone())), t[0].mentions.iter().map(|m| (m.start, m.length, m.who.name.clone())).collect::<Vec<_>>(), t[1].account.is_none())
+    };
+    let whole = (Some(("Ana".to_string(), "S::ana@example.org::1".to_string(), "AD".to_string())), vec![(0, 5, "Luis".to_string())], true);
+    let at = Range::single(2, 3);
+    for cut in [false, true] {
+        let (mut l, mut e) = with_mentions();
+        assert_eq!(seen(&l, 0, (2, 3)), whole);
+        e.add_sheet(&mut l, 0).unwrap();
+        let c = Editor::copy(&l, 0, at, String::new(), cut);
+        e.paste(&mut l, 1, Range::single(5, 1), &c, false).unwrap();
+        assert_eq!(seen(&l, 1, (5, 1)), whole, "cut: {cut}");
+        assert_eq!(l.sheets[0].threads.contains_key(&(2, 3)), !cut);
+        let (l, _, mut q) = again(&mut e, &l);
+        assert_eq!(seen(&l, 1, (5, 1)), whole, "cut: {cut}");
+        assert_eq!(people(&mut q).len(), 2);
+    }
+}

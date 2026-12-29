@@ -36,7 +36,7 @@ pub(super) fn epub(d: &Document, op: &EpubOptions) -> Result<(Vec<u8>, Vec<Strin
         Some(BookFont { data, bold: b && !face.fake_bold, italic: i && !face.fake_italic, weights })
     })?;
     let told = (!out.is_empty()).then(|| trf!("Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}", out.into_iter().collect::<Vec<_>>().join(", ")));
-    Ok((b, told.into_iter().collect()))
+    Ok((b, document::epub::losses(d).into_iter().chain(told).collect()))
 }
 
 /// Whether the document carries a font that its owner does not let go in others: what is drawn

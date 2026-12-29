@@ -261,13 +261,6 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     Ok(l.doc)
 }
 
-/// Whether a data part says something: Word saves many with all their fields empty.
-fn has_data(x: &ooxml::xml::Node) -> bool {
-    let mut some = false;
-    x.walk(&mut |x| some |= !x.text.trim().is_empty() || x.has_attributes());
-    some
-}
-
 /// The end of a link, which is not there if it has nothing inside.
 fn end_link(o: &mut Vec<Ins>) {
     if matches!(o.last(), Some(Ins::LinkStart(_))) {
@@ -360,7 +353,7 @@ impl L<'_, '_> {
         let mut found = false;
         for p in custom.iter().take(200) {
             let x = self.q.xml(p).ok();
-            if x.as_ref().is_none_or(|x| !x.is("Sources") && has_data(x)) {
+            if x.as_ref().is_none_or(|x| !x.is("Sources") && ooxml::custom::has_data(x)) {
                 self.doc.warn("Los datos XML propios del documento (customXml) no se guardan en ODT.");
             }
             if let Some(x) = x.filter(|x| x.is("Sources") && !found) {
@@ -393,6 +386,7 @@ impl L<'_, '_> {
             let Some(p) = self.of_kind(t) else { continue };
             let r = self.q.relationships(&p);
             let Some(x) = self.xml(&p) else { continue };
+            super::separators::from_docx(&x, endnotes, &mut self.doc);
             let mut m = HashMap::new();
             for n in x.h.into_iter().filter_map(|h| if let H::E(e) = h { Some(e) } else { None }) {
                 if n.attr("w:type").is_some_and(|t| t != "normal") {
@@ -428,7 +422,13 @@ impl L<'_, '_> {
                 }
                 self.rels = saved_ones;
                 self.threads(&x);
+                if let Some(x) = self.of_kind("commentsExtensible").and_then(|p| self.xml(&p)) {
+                    self.unsaid.reactions(&x);
+                }
             }
+        }
+        if self.of_kind("glossaryDocument").and_then(|p| self.xml(&p)).is_some_and(|g| super::unsaid::building_blocks(&g)) {
+            self.doc.warn("Los bloques de texto guardados con el documento (Autotexto y elementos rápidos) no se guardan en ODT.");
         }
         self.doc.properties = ooxml::custom::read(&mut self.q);
         let core = self.q.relationships("").values().find(|r| r.kind == "core-properties").map(|r| r.target.clone());
@@ -2498,7 +2498,7 @@ fn field_kind(instr: &str) -> Option<Field> {
         "SEQ" => Field::Sequence(Sequence::from_word(instr)?),
         "REF" | "PAGEREF" | "NOTEREF" | "CITATION" => super::references::word_field(instr)?,
         "XE" => {
-            Field::IndexEntry { levels: ooxml::word_fields::xe_levels(instr)?, strong: ooxml::word_fields::xe_is_main(instr) }
+            Field::IndexEntry { levels: ooxml::word_fields::xe_levels(instr)?, strong: ooxml::word_fields::xe_is_main(instr), more: ooxml::word_fields::xe_more(instr) }
         }
         "TC" => {
             let (text, level, index) = ooxml::word_fields::parse_tc(instr)?;

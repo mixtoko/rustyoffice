@@ -1807,3 +1807,18 @@ fn an_array_of_an_unknown_function_keeps_its_error() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+/// What only LibreOffice has in a sheet: it went with nothing said.
+#[test]
+fn what_only_a_sheet_of_libreoffice_has_is_said() {
+    let said = |shapes: &str, base: &str| {
+        let body = format!("<table:table table:name=\"H\"><table:shapes>{shapes}</table:shapes><table:table-row><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row></table:table><table:database-ranges><table:database-range table:name=\"d\" table:target-range-address=\"H.A1:H.B3\" table:display-filter-buttons=\"true\">{base}</table:database-range></table:database-ranges>");
+        to_xlsx(&ods("", &body, "", "")).unwrap().warnings
+    };
+    let line = |n: &str| format!("<draw:{n} svg:x1=\"1cm\" svg:y1=\"1cm\" svg:x2=\"3cm\" svg:y2=\"1cm\"/>");
+    assert!(said(&line("line"), "").is_empty());
+    assert_eq!(said(&line("measure"), ""), ["Las líneas de cota de una hoja quedan como flechas sin su medida."]);
+    for base in ["<table:database-source-sql table:database-name=\"b\" table:sql-statement=\"select 1\"/>", "<table:filter table:condition-source=\"cell-range\" table:condition-source-range-address=\"H.E1:H.F2\"/>"] {
+        assert!(said("", base).iter().any(|w| w.starts_with("Un rango con botones de filtro que venía")), "{base}");
+    }
+}

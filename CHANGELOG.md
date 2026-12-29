@@ -5,6 +5,20 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: the separators of the notes of a DOCX that are texts or lines of its own are kept in an ODT and come back. They became the usual line without a word.
+- RustyWriter: an index entry in bold or italics, with a range or a text instead of the page, keeps it in an ODT.
+- RustyWriter: saving a DOCX as ODT says when building blocks (AutoText), reactions to comments, moved text, XML and smart tags, ink, the macros and status texts of old form fields, or the frames and strikes of equations are not kept or are only seen here.
+- RustyWriter: saving as RTF says what stays behind in an RTF, and not what an ODT would keep: letter effects, cell diagonals, hidden rows, the paper tray, picture bullets, replies to comments and others.
+- RustyWriter: typing in a field that takes its value from the data of the document says that it no longer does.
+- RustyWriter: saving as EPUB says that headers, footers, comments and hidden sections do not go.
+- RustyWriter: opening an ODT says that fields that run a macro, DDE fields, frames with a web page, and videos are not kept.
+- RustyImpress: saving a PPTX as ODP keeps its empty sections, the colours of its guides and of the pointer, whether the controls of the media are shown, and the links that act when the pointer goes over, with their tooltip.
+- RustyImpress: saving a PPTX as ODP says that the tags and data of add-ins, the custom XML data, the sounds of links that act when the pointer goes over, and the guides of a single slide, master or layout are lost.
+- RustyImpress: opening an ODP says that frames with a web page, extruded shapes, and what runs a macro, hides or moves when it is clicked are not kept.
+- RustyCalc: threaded comments that are copied or cut to another sheet keep their mentions and the accounts of who wrote them, and an ODS keeps the mentions.
+- RustyCalc: a link that is cut to another place keeps the text it shows.
+- RustyCalc: saving an XLSX as ODS says that its custom XML data do not go; opening an ODS, that dimension lines have no measurement and that ranges with filter buttons lose the database or the criteria they came from.
+- Converting a workbook to CSV from the command line says what a CSV does not keep, as saving it does.
 - Windows: the first document after installing opens without waiting for all the fonts of the system to be read, which took seconds. It waits only for those it uses, and the rest are read meanwhile.
 - AI agents can add text, tables, pictures and charts at the end of a document that has notes, a header or a footer without saying after which paragraph. It was refused.
 - RustyImpress: a slide that is duplicated, pasted or brought from another presentation keeps what is drawn in its notes: pictures, shapes and links. Only the text came.

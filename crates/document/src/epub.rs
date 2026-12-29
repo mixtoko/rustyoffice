@@ -615,6 +615,19 @@ fn page(title: &str, lang: &str, body: &str, kind: &str) -> String {
     )
 }
 
+/// What the document has and a book does not.
+pub fn losses(d: &Document) -> Vec<String> {
+    let heads = d.sections.iter().any(|s| s.headers.iter().chain(&s.footers).flatten().any(|b| b.iter().any(crate::carried::has_content)));
+    [
+        (heads, "los encabezados y los pies de página no van en un libro electrónico"),
+        (!d.comments.is_empty(), "los comentarios no van en un libro electrónico"),
+        (d.has_hidden_sections(), "lo que hay en las secciones ocultas no se guarda"),
+    ]
+    .into_iter()
+    .filter(|x| x.0)
+    .map(|x| x.1.to_string())
+    .collect()
+}
 /// The document as an EPUB 3 book, without fonts.
 pub fn write(d: &Document, op: &EpubOptions) -> Result<Vec<u8>, String> {
     write_with(d, op, &mut |_, _, _| None)

@@ -180,7 +180,7 @@ impl Editor {
         h.links = std::mem::take(&mut h.links)
             .into_iter()
             .flat_map(|x| match links.get(&key(x.range)) {
-                Some(v) => v.iter().map(|&range| Link { range, target: x.target.clone(), tip: x.tip.clone() }).collect(),
+                Some(v) => v.iter().map(|&range| Link { range, target: x.target.clone(), tip: x.tip.clone(), display: x.display.clone() }).collect(),
                 None => vec![x],
             })
             .collect();

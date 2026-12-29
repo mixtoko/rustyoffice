@@ -123,6 +123,9 @@ pub fn run(o: &mut Open, tool: &str, args: &Json, out: &Path) -> R<Json> {
             o_.push(("not_tracked".into(), "Some of the changes are of a kind that is not noted down as a tracked change: tell the user which ones you have made.".into()));
         }
         e.doc.track_changes = was;
+        if std::mem::take(&mut e.unlinked) {
+            o_.push(("unlinked".into(), "A field that took its value from the data of the document now only has the text written in it, and those data are the same as before: tell the user.".into()));
+        }
     }
     Ok(v)
 }

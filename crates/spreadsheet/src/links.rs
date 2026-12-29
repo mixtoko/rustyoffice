@@ -60,6 +60,10 @@ fn is_link_call(t: &str) -> bool {
     t.trim_start_matches('=').get(..10).is_some_and(|s| s.eq_ignore_ascii_case("HYPERLINK(")) && matches!(crate::parse::parse(t.trim_start_matches('=')), Some(crate::parse::Expr::F(..)))
 }
 
+/// A text of several lines for an attribute.
+fn attribute(t: &str) -> String {
+    ooxml::escape_x(t).replace('\n', "_x000a_")
+}
 /// Cells that links are taken out of, to look among them at once.
 struct Holes {
     /// By their first row, and the last row that each one and those before it reach.
@@ -112,9 +116,9 @@ impl Editor {
         }
         Ok(style)
     }
-    /// Takes the links out of `cells` and puts others, each with the text it shows if it says one.
+    /// Takes the links out of `cells` and puts others.
     /// The links that cover more than those cells keep the rest.
-    pub(crate) fn put_links(&mut self, l: &mut Workbook, i: usize, cells: &[Range], new: Vec<(Link, String)>) -> R<()> {
+    pub(crate) fn put_links(&mut self, l: &mut Workbook, i: usize, cells: &[Range], new: Vec<Link>) -> R<()> {
         let holes = Holes::new(cells);
         let left = |r: Range| holes.left(r);
         let (mut touched, mut pieces) = (false, 0);
@@ -133,7 +137,7 @@ impl Editor {
         self.package.refresh();
         // The relationships of the external targets: the same one for all that go to the same place.
         let mut ids: HashMap<&str, String> = HashMap::new();
-        if new.iter().any(|x| !x.0.target.starts_with('#')) {
+        if new.iter().any(|x| !x.target.starts_with('#')) {
             let r = rels_path(&part);
             if !self.package.exists(&r) {
                 self.package.set(&r, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
@@ -142,7 +146,7 @@ impl Editor {
                 let mut used: BTreeSet<String> = ooxml::parts::used_ids(&a.root).into_iter().collect();
                 let pre = a.root.prefix().to_string();
                 let mut n = 0;
-                for (x, _) in new.iter().filter(|x| !x.0.target.starts_with('#')) {
+                for x in new.iter().filter(|x| !x.target.starts_with('#')) {
                     if ids.contains_key(&x.target[..]) {
                         continue;
                     }
@@ -188,7 +192,7 @@ impl Editor {
                         remaining.push(x);
                     }
                 }
-                for (x, text) in &new {
+                for x in &new {
                     let mut e = a.new(&format!("{pre}hyperlink"));
                     e.set_attr("ref", &x.range.a1());
                     match (ids.get(&x.target[..]), x.target.strip_prefix('#')) {
@@ -197,10 +201,10 @@ impl Editor {
                         _ => {}
                     }
                     if !x.tip.is_empty() {
-                        e.set_attr("tooltip", &ooxml::escape_x(&x.tip).replace('\n', "_x000a_"));
+                        e.set_attr("tooltip", &attribute(&x.tip));
                     }
-                    if !text.is_empty() {
-                        e.set_attr("display", text);
+                    if !x.display.is_empty() {
+                        e.set_attr("display", &attribute(&x.display));
                     }
                     remaining.push(e);
                 }
@@ -243,10 +247,10 @@ impl Editor {
         h.links = old
             .into_iter()
             .flat_map(|x| match left(x.range) {
-                Some(v) => v.into_iter().map(|range| Link { range, target: x.target.clone(), tip: x.tip.clone() }).collect(),
+                Some(v) => v.into_iter().map(|range| Link { range, target: x.target.clone(), tip: x.tip.clone(), display: x.display.clone() }).collect(),
                 None => vec![x],
             })
-            .chain(new.into_iter().map(|x| x.0))
+            .chain(new)
             .collect();
         Ok(())
     }
@@ -270,8 +274,9 @@ impl Editor {
         let target = target.map(|d| if h.link_at(f, c).is_some_and(|k| k.target == d) { Ok(d) } else { is_valid_target(&d) }).transpose()?;
         let existing = h.link(f, c).is_some();
         let cell = Range::single(f, c);
+        let display = text.clone().unwrap_or_else(|| h.link_at(f, c).map(|k| k.display.clone()).unwrap_or_default());
         self.whole(l, (i, cell), |s, l| {
-            let new = target.iter().map(|t| (Link { range: cell, target: t.clone(), tip: tip.clone() }, text.clone().unwrap_or_default())).collect();
+            let new = target.iter().map(|t| Link { range: cell, target: t.clone(), tip: tip.clone(), display: display.clone() }).collect();
             s.put_links(l, i, &[cell], new)?;
             if let Some(t) = text.filter(|t| !t.is_empty()) {
                 s.unrecorded(|s| s.write(l, i, vec![(f, c, t)]))?;
@@ -298,7 +303,7 @@ pub(crate) fn copied_rows(h: &Sheet, r: Range, rows: &dyn Fn(u32, u32) -> Option
     let own = |x: &Link| {
         let p = intersect(x.range, r)?;
         let (f0, f1) = rows(p.f0, p.f1)?;
-        Some(Link { range: Range { f0, f1, c0: p.c0 - r.c0, c1: p.c1 - r.c0 }, target: x.target.clone(), tip: x.tip.clone() })
+        Some(Link { range: Range { f0, f1, c0: p.c0 - r.c0, c1: p.c1 - r.c0 }, target: x.target.clone(), tip: x.tip.clone(), display: x.display.clone() })
     };
     h.links.iter().filter_map(own).collect()
 }
@@ -313,7 +318,7 @@ pub(crate) fn of_columns(v: Vec<Link>, cols: &[u32]) -> R<Vec<Link>> {
             }
             match o.last_mut().filter(|_| last.is_some_and(|n: u32| n + 1 == m)) {
                 Some(y) => y.range.c1 = m,
-                None => o.push(Link { range: Range { c0: m, c1: m, ..x.range }, target: x.target.clone(), tip: x.tip.clone() }),
+                None => o.push(Link { range: Range { c0: m, c1: m, ..x.range }, target: x.target.clone(), tip: x.tip.clone(), display: x.display.clone() }),
             }
             last = Some(m);
         }
@@ -361,12 +366,12 @@ impl Editor {
                         return Err(TOO_MANY.into());
                     }
                     let r = Range { f0: g.f0 + f, f1: g.f1.saturating_add(f), c0: g.c0 + c, c1: g.c1.saturating_add(c) };
-                    v.extend(intersect(r, dest).map(|range| (Link { range, target: target.clone(), tip: x.tip.clone() }, String::new())));
+                    v.extend(intersect(r, dest).map(|range| Link { range, target: target.clone(), tip: x.tip.clone(), display: x.display.clone() }));
                 }
             }
         }
         let cells: Vec<Range> = if keep {
-            v.iter().map(|x| x.0.range).collect()
+            v.iter().map(|x| x.range).collect()
         } else if unseen.is_empty() {
             vec![dest]
         } else {
