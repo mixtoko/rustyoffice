@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: the long date of the system is written as in the language of the program: `Friday, March 15, 2024` in English, and not `Friday, 15 de March de 2024`.
 - RustyCalc: the widths of the columns are those of the letter of the workbook: Times New Roman 12, Arial 12 or Verdana 10 have wider digits than Calibri 11, and with them the columns came out narrower on screen, on paper, and between XLSX, XLS and ODS.
 - RustyCalc: opening a CSV reads as numbers those with many decimals, as `0.3333333333333333`, and those in powers of ten, as `1.5E+10` or `2e-07`, that other programs and RustyCalc itself write. They were left as text, and a sum passed over them. `12E4`, with neither a decimal mark nor a sign, is still a text.
 - RustyCalc: charts keep in an ODS the base of a logarithmic scale, which texts of the categories are seen and how they are placed, the times of the standard deviation and the ends of the error bars, and how bubbles are measured.
