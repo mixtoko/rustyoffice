@@ -1408,7 +1408,7 @@ Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Filters op
 Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Filters op een maand of kwartaal van een willekeurig jaar worden opgeslagen, maar andere programma's tonen ze niet: de rijen blijven verborgen.
 Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Filters als ‘deze maand’ of ‘boven het gemiddelde’ worden opgeslagen, maar andere programma's tonen ze met de datums of het gemiddelde van nu.
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	De koppelingen van hele bladen met een ander bestand en de DDE-koppelingen worden niet opgeslagen: de laatste waarden blijven.
-La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	De consolidatie, de automatische subtotalen en de labelbereiken worden niet opgeslagen: de resultaten blijven.
+La consolidación y los rangos de etiquetas no se guardan: quedan sus resultados.	De consolidatie en de labelbereiken worden niet opgeslagen: de resultaten blijven.
 El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	Het document herhaalt te vaak wat alleen de oorspronkelijke indeling kent: een deel wordt niet opgeslagen.
 la diapositiva no tiene diseño	de dia heeft geen indeling
 ese estilo no existe	die stijl bestaat niet

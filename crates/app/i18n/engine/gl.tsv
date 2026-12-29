@@ -1408,7 +1408,7 @@ Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Os filtros
 Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Os filtros por un mes ou un trimestre de calquera ano gárdanse, pero outros programas non os amosan: as filas seguen ocultas.
 Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Os filtros como «este mes» ou «por riba da media» gárdanse, pero outros programas amósanos coas datas ou a media de agora.
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	As ligazóns de follas enteiras con outro ficheiro e as ligazóns DDE non se gardan: quedan os seus últimos valores.
-La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	A consolidación, os subtotais automáticos e os intervalos de etiquetas non se gardan: quedan os seus resultados.
+La consolidación y los rangos de etiquetas no se guardan: quedan sus resultados.	A consolidación e os intervalos de etiquetas non se gardan: quedan os seus resultados.
 El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	O documento repite demasiadas veces o que só coñece o seu formato orixinal: unha parte non se garda.
 la diapositiva no tiene diseño	a diapositiva non ten deseño
 ese estilo no existe	ese estilo non existe

@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: the ranges of *Data > Define Range* of an ODS, and those of a standard or advanced filter, keep their filter, their order and their subtotals when the file is saved. They were wiped without a word.
+- RustyCalc: curves, dimension lines, callouts and parts of an ellipse drawn in LibreOffice Calc are seen. They were not, and saving the ODS deleted them. The text on a line stays too.
+- RustyCalc: the form controls of an ODS keep their name, their lines, their value, their format and their hint when it is saved. A list came back empty, a number or a date field became one for text, and image buttons and file fields disappeared. The text of a field is seen.
+- RustyCalc: a stock chart made in LibreOffice is seen when it has empty series behind, and goes to XLSX as one. Only its axes were there.
+- RustyCalc: a date of an ODS that only shows its quarter, its week or its era is not an empty cell.
+- RustyCalc: the negative data bars of an ODS that say no colour of their own have that of the others, as in LibreOffice. They were red.
 - RustyWriter: a text drawn in LibreOffice Writer lets what is behind it be seen after saving the ODT. It came back with a white background that hid it.
 - RustyWriter: the text of a shape drawn in LibreOffice Writer is placed as there, without room around it, and without going to another line when its shape does not ask for it.
 - RustyWriter: a frame of LibreOffice keeps its columns when the document is saved, and the colour of its border when not all its sides are the same.

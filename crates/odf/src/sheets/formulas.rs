@@ -821,6 +821,14 @@ pub fn addresses(s: &str) -> Vec<&str> {
     v
 }
 
+/// The sheet and the cells, in order, of an address with both.
+pub fn sheet_and_range(s: &str) -> Option<(String, (u32, u32, u32, u32))> {
+    let (r, end) = read_ref_excel(s.trim(), 0).ok()??;
+    let b = r.b.unwrap_or(r.a);
+    let ((c0, _), (f0, _), (c1, _), (f1, _)) = (r.a.col?, r.a.row?, b.col?, b.row?);
+    let sheet = r.sheet.filter(|h| end == s.trim().len() && !h.contains('['))?;
+    Some((sheet, (f0.min(f1), c0.min(c1), f0.max(f1), c0.max(c1))))
+}
 /// Excel reference with a sheet (`Sheet1!$A$1:$B$2`) to an ODF address (`$Hoja1.$A$1:.$B$2`).
 pub fn address_to_odf(s: &str) -> Option<String> {
     match read_ref_excel(s.trim(), 0) {
