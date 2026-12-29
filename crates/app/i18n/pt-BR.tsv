@@ -2628,3 +2628,12 @@ Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre
 Si no se vuelve a abrir solo al terminar, ábrelo tú.	Se ele não abrir de novo sozinho no fim, abra-o você.
 La versión anterior queda en {} hasta que se abra la nueva	A versão anterior fica em {} até que a nova seja aberta
 ¿Leer los datos de este archivo?	Ler os dados deste arquivo?
+El archivo está cortado: le falta el final, y lo que hay no basta para enseñar nada. Vuelve a descargarlo o a copiarlo.	O arquivo está cortado: falta o final, e o que há não basta para mostrar nada. Baixe-o ou copie-o de novo.
+El archivo está dañado: dentro solo hay ceros. Suele pasar cuando se interrumpe una copia. Vuelve a copiarlo del original.	O arquivo está danificado: dentro só há zeros. Costuma acontecer quando uma cópia é interrompida. Copie-o de novo do original.
+El archivo está vacío: no tiene nada dentro. Si lo has copiado o descargado, prueba a hacerlo otra vez.	O arquivo está vazio: não tem nada dentro. Se você o copiou ou baixou, tente fazer isso de novo.
+El archivo ya no está en su sitio. Puede que lo hayan borrado, movido o cambiado de nombre.	O arquivo não está mais no lugar. Talvez tenha sido excluído, movido ou renomeado.
+Es de un programa de Microsoft que RustyOffice no abre, o está dañado. Pide que lo guarden como DOCX, XLSX, PPTX o PDF.	É de um programa da Microsoft que o RustyOffice não abre, ou está danificado. Peça que o salvem como DOCX, XLSX, PPTX ou PDF.
+Es una carpeta, no un archivo. Ábrela y elige dentro el documento.	É uma pasta, não um arquivo. Abra-a e escolha o documento dentro dela.
+La carpeta de este archivo ya no está. Si es de un disco externo o de la red, comprueba que esté conectado.	A pasta deste arquivo não está mais lá. Se for de um disco externo ou da rede, verifique se está conectado.
+No es un archivo que se pueda abrir.	Não é um arquivo que possa ser aberto.
+No se reconoce lo que tiene dentro: o está dañado, o es de otro programa. Si lo has descargado o te lo han enviado, consíguelo otra vez.	Não se reconhece o que há dentro: ou está danificado, ou é de outro programa. Se você o baixou ou alguém o enviou, obtenha-o de novo.

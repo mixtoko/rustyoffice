@@ -186,7 +186,10 @@ impl App {
                 let mark = |v: Option<&mut WordView>| v.and_then(|v| v.editor()).map_or(0, |e| e.step_mark());
                 let from = mark(self.vw_layout());
                 self.edit_word(|e, s| if a == Am::Chapter(up) { e.move_chapter(s, t.p, d) } else { e.shift_chapter(s, t.p, d) });
-                if mark(self.vw_layout()) != from {
+                let moved = mark(self.vw_layout()) != from;
+                // With tracking, the one that has moved is another paragraph.
+                let t = self.vw_layout().and_then(|v| v.cursor_pos()).filter(|_| moved && a == Am::Chapter(up)).unwrap_or(t);
+                if moved {
                     // «See clause 2» is no longer true; undoing takes both back.
                     self.edit_with_pages(|e, s, page| e.update_references(s, page));
                     if let Some(e) = self.vw_layout().and_then(|v| v.editor_mut()) {

@@ -6684,3 +6684,12 @@ RustyOffice {} está listo para instalar	RustyOffice {} est prêt à être insta
 Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	RustyOffice se ferme, en demandant d’abord quoi faire de ce qui n’est pas enregistré, et l’installateur s’ouvre.
 Si no se vuelve a abrir solo al terminar, ábrelo tú.	S’il ne se rouvre pas tout seul à la fin, ouvrez-le vous-même.
 La versión anterior queda en {} hasta que se abra la nueva	La version précédente reste dans {} jusqu’à l’ouverture de la nouvelle
+El archivo está cortado: le falta el final, y lo que hay no basta para enseñar nada. Vuelve a descargarlo o a copiarlo.	Le fichier est tronqué : il lui manque la fin, et ce qu'il y a ne suffit pas pour afficher quoi que ce soit. Téléchargez-le ou copiez-le à nouveau.
+El archivo está dañado: dentro solo hay ceros. Suele pasar cuando se interrumpe una copia. Vuelve a copiarlo del original.	Le fichier est endommagé : il ne contient que des zéros. Cela arrive souvent quand une copie est interrompue. Copiez-le à nouveau depuis l'original.
+El archivo está vacío: no tiene nada dentro. Si lo has copiado o descargado, prueba a hacerlo otra vez.	Le fichier est vide : il ne contient rien. Si vous l'avez copié ou téléchargé, essayez de recommencer.
+El archivo ya no está en su sitio. Puede que lo hayan borrado, movido o cambiado de nombre.	Le fichier n'est plus à sa place. Il a peut-être été supprimé, déplacé ou renommé.
+Es de un programa de Microsoft que RustyOffice no abre, o está dañado. Pide que lo guarden como DOCX, XLSX, PPTX o PDF.	Il vient d'un programme de Microsoft que RustyOffice n'ouvre pas, ou il est endommagé. Demandez qu'on l'enregistre en DOCX, XLSX, PPTX ou PDF.
+Es una carpeta, no un archivo. Ábrela y elige dentro el documento.	C'est un dossier, pas un fichier. Ouvrez-le et choisissez le document à l'intérieur.
+La carpeta de este archivo ya no está. Si es de un disco externo o de la red, comprueba que esté conectado.	Le dossier de ce fichier n'est plus là. S'il est sur un disque externe ou sur le réseau, vérifiez qu'il est connecté.
+No es un archivo que se pueda abrir.	Ce n'est pas un fichier que l'on peut ouvrir.
+No se reconoce lo que tiene dentro: o está dañado, o es de otro programa. Si lo has descargado o te lo han enviado, consíguelo otra vez.	Le contenu n'est pas reconnu : soit il est endommagé, soit il vient d'un autre programme. Si vous l'avez téléchargé ou si on vous l'a envoyé, procurez-vous-le à nouveau.

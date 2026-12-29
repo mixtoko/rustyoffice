@@ -35,6 +35,25 @@ fn sales() -> (Workbook, Editor) {
     (l, e)
 }
 
+/// The means of a class, under its marks, had a mark and a place that nobody asked for.
+#[test]
+fn what_sums_up_a_list_is_not_one_more_row() {
+    let class = || book(&[&["Alumno", "Final", "Nota", "Puesto"], &["a", "9", "=IF(B2>=5,\"sí\",\"no\")", "=RANK(B2,B$2:B$5)"], &["b", "4", "=IF(B3>=5,\"sí\",\"no\")", "=RANK(B3,B$2:B$5)"], &["c", "7", "=IF(B4>=5,\"sí\",\"no\")", "=RANK(B4,B$2:B$5)"], &["d", "6", "=IF(B5>=5,\"sí\",\"no\")", "=RANK(B5,B$2:B$5)"]]);
+    for (at, what) in [("B7", "=AVERAGE(B2:B5)"), ("B7", "6.5"), ("B6", "=SUM(B2:B5)")] {
+        let (mut l, mut e) = class();
+        put(&mut l, &mut e, at, what);
+        let f = &at[1..];
+        assert_eq!((shown(&l, &format!("C{f}")), shown(&l, &format!("D{f}"))), ("".into(), "".into()), "{at} {what}");
+    }
+    // A figure worked out where it is typed is still one of the list, and so is a balance.
+    let (mut l, mut e) = class();
+    put(&mut l, &mut e, "B6", "=3+5");
+    assert_eq!(shown(&l, "C6"), "sí");
+    let (mut l, mut e) = book(&[&["Mov", "Saldo", "Signo"], &["1", "1", "=B2>0"], &["2", "=B2+A3", "=B3>0"], &["3", "=B3+A4", "=B4>0"], &["4", "=B4+A5", "=B5>0"]]);
+    put(&mut l, &mut e, "B6", "=B5+A6");
+    assert_eq!(formula(&l, "C6"), "B6>0");
+}
+
 #[test]
 fn a_new_row_goes_on_with_its_list_in_one_step() {
     let (mut l, mut e) = sales();
@@ -167,4 +186,17 @@ fn the_totals_side_by_side_count_the_same_rows() {
     assert_eq!((shown(&l, "C4"), formula(&l, "C5"), shown(&l, "C5")), ("8".into(), "SUM(C1:C4)".into(), "20".into()));
     e.undo(&mut l, false).unwrap();
     assert_eq!((shown(&l, "C4"), formula(&l, "C5"), shown(&l, "C5")), ("".into(), "SUM(C1:C3)".into(), "12".into()));
+}
+/// The mean beside a sum stayed with the rows that there were.
+#[test]
+fn a_mean_counts_the_same_rows_as_the_sum() {
+    let rows: &[&[&str]] = &[&["1", "1", "1", "1", "1", "1"], &["2", "2", "2", "2", "2", "2"], &["3", "3", "3", "3", "3", "3"], &["=SUM(A1:A3)", "=AVERAGE(B1:B3)", "=COUNT(C1:C3)", "=MAX(D1:D3)", "=MIN(E1:E3)", "=PRODUCT(F1:F3)"]];
+    let mut rows = rows.to_vec();
+    rows.insert(3, &[]);
+    let (mut l, mut e) = book(&rows);
+    for (c, t) in ["A4", "B4", "C4", "D4", "E4", "F4"].iter().zip(["6", "6", "6", "6", "0", "6"]) {
+        put(&mut l, &mut e, c, t);
+    }
+    assert_eq!(["A5", "B5", "C5", "D5", "E5", "F5"].map(|a| shown(&l, a)), ["12", "3", "4", "6", "0", "6"]);
+    assert_eq!((formula(&l, "B5"), formula(&l, "F5")), ("AVERAGE(B1:B4)".into(), "PRODUCT(F1:F3)".into()));
 }

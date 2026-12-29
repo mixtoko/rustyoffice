@@ -1470,7 +1470,8 @@ impl Editor {
             return Err("No cabe en la hoja".into());
         }
         let dest = Range { f0: en.f0, c0: en.c0, f1: end.0 as u32, c1: end.1 as u32 };
-        let plain = plain.filter(|_| self.in_bulk(l, i, dest, true));
+        let unseen = Self::unseen(&l.sheets[i], dest, what, al);
+        let plain = plain.filter(|_| unseen.is_empty() && self.in_bulk(l, i, dest, true));
         if total > MAX_CELLS && plain.is_none() {
             return Err("Son demasiadas celdas de una vez".into());
         }
@@ -1478,7 +1479,7 @@ impl Editor {
         let cells = if cells.is_empty() && plain.is_none() { what.all_cells() } else { cells };
         let de: HashMap<(u32, u32), (u16, &Content, &Value)> = cells.iter().map(|c| ((c.0, c.1), (c.2, &c.3, &c.4))).collect();
         let mut v = Vec::with_capacity(cells.len());
-        for f in (dest.f0..=dest.f1).filter(|_| plain.is_none()) {
+        for f in (dest.f0..=dest.f1).filter(|f| plain.is_none() && !unseen.contains(f)) {
             for c in dest.c0..=dest.c1 {
                 let k = ((f - dest.f0) % al, (c - dest.c0) % an);
                 let (e, mut x, value) = match de.get(&k) {
@@ -1503,7 +1504,7 @@ impl Editor {
         let brings: Vec<Range> = if values || self.is_csv() {
             vec![]
         } else {
-            (0..vf).flat_map(|a| (0..vc).map(move |b| (dest.f0 + a * al, dest.c0 + b * an))).flat_map(|(f, c)| what.merged.iter().map(move |m| Range { f0: m.f0 + f, f1: m.f1 + f, c0: m.c0 + c, c1: m.c1 + c })).filter(|m| crate::areas::inside(*m, dest)).collect()
+            (0..vf).flat_map(|a| (0..vc).map(move |b| (dest.f0 + a * al, dest.c0 + b * an))).flat_map(|(f, c)| what.merged.iter().map(move |m| Range { f0: m.f0 + f, f1: m.f1 + f, c0: m.c0 + c, c1: m.c1 + c })).filter(|m| crate::areas::inside(*m, dest) && !unseen.contains(&m.f0)).collect()
         };
         if !what.cut {
             let notes = !values && !self.is_csv() && !what.notes.is_empty();
@@ -1639,6 +1640,14 @@ impl Editor {
         self.k[i].merged = true;
         Ok(())
     }
+    /// The rows of the target that a filter hides, when a single row is repeated in all of them: they
+    /// stay as they are, as in Excel and in LibreOffice. `rows` is how many are pasted each time.
+    pub(crate) fn unseen(h: &Sheet, dest: Range, what: &Clipboard, rows: u32) -> std::collections::HashSet<u32> {
+        if what.cut || rows != 1 || dest.f0 == dest.f1 || !h.has_filtered(dest.f0, dest.f1) {
+            return Default::default();
+        }
+        (dest.f0..=dest.f1).filter(|f| h.filtered(*f)).collect()
+    }
     /// Text from another program: rows with tabs.
     pub fn paste_text(&mut self, l: &mut Workbook, i: usize, en: (u32, u32), t: &str) -> R<Range> {
         let rows = crate::csv::table(t, b'\t');
@@ -1697,23 +1706,21 @@ impl Editor {
         if (until.f1 - until.f0 + 1) as u64 * (until.c1 - until.c0 + 1) as u64 > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());
         }
-        let (a0, a1, b0, b1) = if vertical { (de.f0, de.f1, until.f0, until.f1) } else { (de.c0, de.c1, until.c0, until.c1) };
-        let n = (a1 - a0 + 1) as i64;
+        let way = crate::fill::Way::of(l, i, de, until);
         let mut v = vec![];
         let rules = if l.sheets[i].has_filtered(until.f0, until.f1) { Default::default() } else { self.filled_rules(l, i, &[crate::carried_rules::Spread { from: de, to: until, transpose: false }]) };
         for x in if vertical { de.c0..=de.c1 } else { de.f0..=de.f1 } {
             let pos = |k: u32| if vertical { (k, x) } else { (x, k) };
             let source = |f: u32, c: u32| Self::copied(l, i, Range::single(f, c), f, c);
-            let origin: Vec<(Content, u16)> = (a0..=a1).map(|k| (source(pos(k).0, pos(k).1), l.sheets[i].style(pos(k).0, pos(k).1))).collect();
-            let line = crate::fill::Line::of(l, &origin);
-            for k in (b0..a0).chain(a1 + 1..=b1) {
-                let d = k as i64 - a0 as i64;
-                let o = &origin[d.rem_euclid(n) as usize];
+            let origin: Vec<(Content, u16)> = way.sources.iter().map(|k| (source(pos(*k).0, pos(*k).1), l.sheets[i].style(pos(*k).0, pos(*k).1))).collect();
+            let line = if way.filtered { crate::fill::Line::Again } else { crate::fill::Line::of(l, &origin) };
+            for &(k, d) in &way.targets {
+                let s = way.source(d);
+                let o = &origin[s];
                 let c = line.at(d).map(Content::from_value).unwrap_or_else(|| {
                     let mut c = o.0.clone();
                     if let Some(t) = &c.formula {
-                        let m = d - d.rem_euclid(n);
-                        c.formula = Some(if vertical { functions::shift(t, m, 0) } else { functions::shift(t, 0, m) });
+                        c.formula = Some(way.moved(t, s, k));
                     }
                     c
                 });

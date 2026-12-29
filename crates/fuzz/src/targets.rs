@@ -612,9 +612,14 @@ fn embedded(b: &[u8]) -> bool {
             if e.set_embedded((s, s), *id, b"PK-new".to_vec(), &new, png.clone(), Some((90., 40.))).is_ok() {
                 assert_eq!(e.embedded_data(*id).as_deref(), Some(&b"PK-new"[..]));
             }
-            let saved = e.bytes().expect("an edited document is saved");
-            whole("a DOCX with another object", Some(b), &saved);
-            document::edit::Editor::new(saved).expect("an edited document is read again");
+            match e.bytes() {
+                Ok(saved) => {
+                    whole("a DOCX with another object", Some(b), &saved);
+                    document::edit::Editor::new(saved).expect("an edited document is read again");
+                }
+                // The object that is changed may be broken inside: the rest is not written over.
+                Err(x) => assert!(!sound(b), "an edited document is saved: {x:?}"),
+            }
         }
     }
     if let Ok(mut e) = presentation::edit::Editor::new(b.to_vec()) {

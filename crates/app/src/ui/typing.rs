@@ -345,7 +345,9 @@ impl Typist {
 /// after the text, are told as one, without spaces and without what a number is made of.
 fn notes_alone(mut v: Vec<String>) -> Vec<String> {
     let of_number = |c: char| c.is_ascii_digit() || "ivxlc".contains(c);
-    let is_note = |s: &String| s.strip_prefix('[').and_then(|r| r.split_once("] ")).is_some_and(|(n, _)| !n.is_empty() && n.chars().all(of_number));
+    // A note may be an item of a list.
+    let item = |s: &str| s.split_once(". ").filter(|x| !x.0.is_empty() && x.0.bytes().all(|c| c.is_ascii_digit())).map_or(0, |x| x.0.len() + 2);
+    let is_note = |s: &String| s[item(s)..].strip_prefix('[').and_then(|r| r.split_once("] ")).is_some_and(|(n, _)| !n.is_empty() && n.chars().all(of_number));
     if let Some(i) = v.iter().position(is_note) {
         let notes: String = v.drain(i..).collect();
         v.push(notes.chars().filter(|c| !c.is_whitespace() && !of_number(*c)).collect());

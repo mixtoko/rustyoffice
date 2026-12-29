@@ -6620,3 +6620,12 @@ RustyOffice {} está listo para instalar	RustyOffice {} is klaar om te installer
 Se cierra RustyOffice, preguntando antes por lo que no esté guardado, y se abre el instalador.	RustyOffice wordt gesloten, nadat is gevraagd naar wat niet is opgeslagen, en het installatieprogramma wordt geopend.
 Si no se vuelve a abrir solo al terminar, ábrelo tú.	Als het daarna niet vanzelf weer opent, open het dan zelf.
 La versión anterior queda en {} hasta que se abra la nueva	De vorige versie blijft in {} totdat de nieuwe wordt geopend
+El archivo está cortado: le falta el final, y lo que hay no basta para enseñar nada. Vuelve a descargarlo o a copiarlo.	Het bestand is afgekapt: het einde ontbreekt, en wat er is, is niet genoeg om iets te tonen. Download of kopieer het opnieuw.
+El archivo está dañado: dentro solo hay ceros. Suele pasar cuando se interrumpe una copia. Vuelve a copiarlo del original.	Het bestand is beschadigd: er staan alleen nullen in. Dat gebeurt meestal als het kopiëren wordt onderbroken. Kopieer het opnieuw vanaf het origineel.
+El archivo está vacío: no tiene nada dentro. Si lo has copiado o descargado, prueba a hacerlo otra vez.	Het bestand is leeg: er zit niets in. Als je het hebt gekopieerd of gedownload, probeer dat dan opnieuw.
+El archivo ya no está en su sitio. Puede que lo hayan borrado, movido o cambiado de nombre.	Het bestand staat niet meer op zijn plaats. Misschien is het verwijderd, verplaatst of hernoemd.
+Es de un programa de Microsoft que RustyOffice no abre, o está dañado. Pide que lo guarden como DOCX, XLSX, PPTX o PDF.	Het is van een Microsoft-programma dat RustyOffice niet opent, of het is beschadigd. Vraag of het als DOCX, XLSX, PPTX of PDF kan worden opgeslagen.
+Es una carpeta, no un archivo. Ábrela y elige dentro el documento.	Dit is een map, geen bestand. Open de map en kies daarin het document.
+La carpeta de este archivo ya no está. Si es de un disco externo o de la red, comprueba que esté conectado.	De map van dit bestand is er niet meer. Als die op een externe schijf of op het netwerk staat, controleer dan of die verbonden is.
+No es un archivo que se pueda abrir.	Dit is geen bestand dat kan worden geopend.
+No se reconoce lo que tiene dentro: o está dañado, o es de otro programa. Si lo has descargado o te lo han enviado, consíguelo otra vez.	De inhoud wordt niet herkend: het bestand is beschadigd of is van een ander programma. Als je het hebt gedownload of toegestuurd gekregen, vraag het dan opnieuw op.

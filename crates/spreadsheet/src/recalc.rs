@@ -587,6 +587,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
                 let mut x = Ctx::new(l, &l.sheets[p.0], (p.1, p.2), n.base);
                 (x.pending_items, x.without_result) = (Some(&pending), Some(&bad));
                 x.cache = Some(&cache);
+                x.count.here.set(true);
                 x.is_array.set(n.matrix.is_some());
                 res = if dynamic {
                     x.own = Some(g);
@@ -705,6 +706,7 @@ fn array_of_names(l: &Workbook, p: Pos, own: Range, n: &Node, bad: &Maps) -> Opt
     let mut x = Ctx::new(l, h, (p.1, p.2), n.base);
     x.without_result = Some(bad);
     x.count.only_names.set(true);
+    x.count.here.set(true);
     x.is_array.set(true);
     x.own = Some(own);
     let (f, c, v) = x.compute_spill(e)?;

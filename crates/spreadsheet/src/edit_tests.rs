@@ -467,6 +467,72 @@ fn filter_hidden_rows_are_untouched() {
     e.fill_in(&mut l, 0, r("B2"), r("B2:B5")).unwrap();
     assert_eq!(column(&l, "B", 5), ["n", "3", "2", "3", "3"]);
 }
+/// The handle counted the rows that the filter hides: B9, B10, B12.
+#[test]
+fn filling_a_filtered_list_copies() {
+    use crate::fill::{can_go_on, Filled};
+    let make = |v: &[(&str, &str)]| {
+        let (mut l, mut e) = empty();
+        put(&mut e, &mut l, &[("A1", "tipo"), ("B1", "sitio"), ("C1", "n"), ("A2", "x"), ("A3", "no"), ("A4", "x"), ("A5", "no"), ("A6", "x"), ("A7", "x")]);
+        put(&mut e, &mut l, v);
+        e.filter_values(&mut l, 0, Some(r("A1:C7"))).unwrap();
+        e.filter_column(&mut l, 0, 0, Some(vec!["x".into()])).unwrap();
+        (l, e)
+    };
+    let (mut l, mut e) = make(&[("B2", "B9"), ("C2", "=ROW()*2+A1")]);
+    e.fill_in(&mut l, 0, r("B2:C2"), r("B2:C7")).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "B9", "", "B9", "", "B9", "B9"]);
+    assert_eq!((f(&l, 0, "C4"), f(&l, 0, "C7")), ("ROW()*2+A3".into(), "ROW()*2+A6".into()));
+    assert_eq!(can_go_on(&l, 0, r("B2"), r("B2:B7")), Some((false, true)));
+    // Asked for, the series goes along what is seen.
+    e.fill_as(&mut l, 0, r("B2"), r("B2:B7"), Filled::Series, true).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "B9", "", "B10", "", "B11", "B12"]);
+    // What is hidden among the cells it starts from does not count either, up or down.
+    let (mut l, mut e) = make(&[("B2", "1"), ("B3", "50"), ("B4", "2")]);
+    e.fill_in(&mut l, 0, r("B2:B4"), r("B2:B7")).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "1", "50", "2", "", "1", "2"]);
+    let (mut l, mut e) = make(&[("B6", "a"), ("B7", "b")]);
+    e.fill_in(&mut l, 0, r("B6:B7"), r("B2:B7")).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "a", "", "b", "", "a", "b"]);
+    let (mut l, mut e) = make(&[("B2", "5")]);
+    e.fill_copy(&mut l, 0, r("B2"), r("B2:B7")).unwrap();
+    assert_eq!(column(&l, "B", 7), ["sitio", "5", "", "6", "", "7", "8"]);
+}
+/// One cell pasted over a filtered column went into the rows that are not seen too.
+#[test]
+fn pasting_a_row_in_a_filtered_list_leaves_what_is_hidden() {
+    use crate::paste::{Paste, Special};
+    let make = || {
+        let (mut l, mut e) = empty();
+        put(&mut e, &mut l, &[("A1", "tipo"), ("B1", "n"), ("C1", "m"), ("A2", "x"), ("A3", "no"), ("A4", "x"), ("A5", "no"), ("A6", "x"), ("B3", "50"), ("B5", "=A5"), ("E1", "7"), ("F1", "=E1*2")]);
+        e.style(&mut l, 0, r("E1"), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        e.filter_values(&mut l, 0, Some(r("A1:C6"))).unwrap();
+        e.filter_column(&mut l, 0, 0, Some(vec!["x".into()])).unwrap();
+        (l, e)
+    };
+    let bold = |l: &Workbook| (1..6).map(|f| l.styles.font(l.styles.style(l.sheets[0].style(f, 1))).bold).collect::<Vec<_>>();
+    let (mut l, mut e) = make();
+    let c = Editor::copy(&l, 0, r("E1:F1"), String::new(), false);
+    e.paste(&mut l, 0, r("B2:C6"), &c, false).unwrap();
+    assert_eq!((column(&l, "B", 6), column(&l, "C", 6)), (["n", "7", "50", "7", "no", "7"].map(String::from).to_vec(), ["m", "14", "", "14", "", "14"].map(String::from).to_vec()));
+    assert_eq!((bold(&l), f(&l, 0, "C6"), f(&l, 0, "B5")), (vec![true, false, true, false, true], "B6*2".into(), "A5".into()));
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(column(&l, "B", 6), ["n", "", "50", "", "no", ""]);
+    let c = Editor::copy(&l, 0, r("E1"), String::new(), false);
+    e.paste(&mut l, 0, r("B2:B6"), &c, true).unwrap();
+    assert_eq!((column(&l, "B", 6), bold(&l)), (["n", "7", "50", "7", "no", "7"].map(String::from).to_vec(), vec![false; 5]));
+    for what in [Paste::All, Paste::Values, Paste::Formulas, Paste::Formats] {
+        let (mut l, mut e) = make();
+        e.paste_special(&mut l, 0, r("B2:B6"), &c, Special { what, ..Default::default() }).unwrap();
+        assert_eq!((ve(&l, 0, "B3"), ve(&l, 0, "B5"), f(&l, 0, "B5")), ("50".into(), "no".into(), "A5".into()), "{what:?}");
+        assert_eq!((bold(&l)[1], bold(&l)[3]), (false, false), "{what:?}");
+        assert_eq!(ve(&l, 0, "B6"), if what == Paste::Formats { "" } else { "7" }, "{what:?}");
+    }
+    // Several rows, or a single cell, go where they are told.
+    let (mut l, mut e) = make();
+    e.paste(&mut l, 0, r("B3"), &c, false).unwrap();
+    assert_eq!(ve(&l, 0, "B3"), "7");
+}
 /// A total goes on reading as many rows above as it did, also when some that are not seen stay.
 #[test]
 fn formulas_of_rows_that_were_not_together() {

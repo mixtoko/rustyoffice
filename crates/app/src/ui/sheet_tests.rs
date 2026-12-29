@@ -1055,3 +1055,27 @@ fn a_sum_at_the_end_of_the_sheet_does_not_take_long() {
     assert_eq!((b.value("XFC2"), b.value("XFC1048570"), b.value("XFC3")), ("4".into(), "8".into(), "".into()));
     assert!(t.elapsed().as_secs() < 5);
 }
+
+/// A sheet that changes places took the cursor, the scroll and the zoom of the one that was there.
+#[test]
+fn a_moved_sheet_keeps_its_cursor() {
+    let mut b = Bench::with_data();
+    b.app.edit(|e, v| e.add_sheet(&mut v.workbook, 0)).unwrap();
+    let names = b.sheet().names();
+    b.go_to("B3");
+    b.app.sheet_view().unwrap().go_to_sheet(1);
+    b.go_to("D7");
+    dialog::data::place_sheet(&mut b.app, 1, 0, false).unwrap();
+    let at = |b: &mut Bench| (b.sheet().names()[b.sheet().idx].clone(), b.app.active().unwrap().2);
+    assert_eq!(at(&mut b), (names[1].clone(), (6, 3)));
+    b.app.sheet_view().unwrap().go_to_sheet(1);
+    assert_eq!(at(&mut b), (names[0].clone(), (2, 1)));
+    // Undoing goes to the sheet that is moved back.
+    b.action(Action::Undo);
+    assert_eq!(at(&mut b), (names[1].clone(), (6, 3)));
+    b.app.sheet_view().unwrap().go_to_sheet(0);
+    assert_eq!(at(&mut b), (names[0].clone(), (2, 1)));
+    // A new name changes nothing.
+    b.app.edit(|e, v| e.rename(&mut v.workbook, 0, "Otro")).unwrap();
+    assert_eq!(at(&mut b), ("Otro".into(), (2, 1)));
+}

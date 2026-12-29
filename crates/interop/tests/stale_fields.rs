@@ -61,6 +61,21 @@ fn seen(e: &Editor) -> Vec<String> {
     e.doc.notes.iter().for_each(|n| paragraphs(&n.blocks, &mut one));
     v
 }
+/// The same without the empty paragraphs that are only there to end a section: they are not drawn, and in
+/// ODT, where they would be one more line, they are left out.
+fn drawn(e: &Editor) -> Vec<String> {
+    let (mut v, mut n, mut out) = (seen(e), 0, vec![]);
+    for (i, s) in e.doc.sections.iter().enumerate() {
+        paragraphs(&s.blocks, &mut |_| n += 1);
+        if let (true, [.., Block::Paragraph(_), Block::Paragraph(p)]) = (i + 1 < e.doc.sections.len(), &s.blocks[..]) {
+            if p.chunks.is_empty() && p.mark.is_none() {
+                out.push(n - 1);
+            }
+        }
+    }
+    out.into_iter().rev().for_each(|i| drop(v.remove(i)));
+    v
+}
 /// With the marks of the notes.
 fn said(e: &Editor, p: &Paragraph) -> String {
     p.chunks.iter().map(|c| match &c.content {
@@ -537,7 +552,7 @@ fn wrong_after(bytes: &[u8], name: &str, edits: &[&Edit]) -> Vec<String> {
         if !track {
             untrue(&e, &was, true).into_iter().for_each(|x| say(format!("at once, {x}")));
         }
-        let after = seen(&e);
+        let (after, after_drawn) = (seen(&e), drawn(&e));
         let mut f = reopened(&mut e);
         first_difference(&seen(&f), &after).into_iter().for_each(|x| say(format!("opened again, {x}")));
         let odt = |e: &mut Editor| {
@@ -545,23 +560,23 @@ fn wrong_after(bytes: &[u8], name: &str, edits: &[&Edit]) -> Vec<String> {
             Editor::new(odf::text::to_docx(&o.bytes).unwrap().bytes).unwrap()
         };
         let mut g = odt(&mut e);
-        same_as_odt(track, &seen(&g), &after).into_iter().for_each(|x| say(format!("as ODT, {x}")));
+        same_as_odt(track, &drawn(&g), &after_drawn).into_iter().for_each(|x| say(format!("as ODT, {x}")));
         update(&mut e);
-        let done = seen(&e);
+        let (done, done_drawn) = (seen(&e), drawn(&e));
         if !track {
             untrue(&e, &was, false).into_iter().for_each(|x| say(format!("up to date, {x}")));
         }
         update(&mut f);
         first_difference(&seen(&f), &done).into_iter().for_each(|x| say(format!("opened again and up to date, {x}")));
         update(&mut g);
-        Some(&g).filter(|_| !track).and_then(|g| first_difference(&seen(g), &done)).into_iter().for_each(|x| say(format!("as ODT and up to date, {x}")));
+        Some(&g).filter(|_| !track).and_then(|g| first_difference(&drawn(g), &done_drawn)).into_iter().for_each(|x| say(format!("as ODT and up to date, {x}")));
         let again = update(&mut e);
         if again.fields > 0 {
             say(format!("up to date twice, {} fields changed", again.fields));
         }
         first_difference(&seen(&e), &done).into_iter().for_each(|x| say(format!("up to date twice, {x}")));
         let g = odt(&mut e);
-        same_as_odt(track, &seen(&g), &done).into_iter().for_each(|x| say(format!("up to date and as ODT, {x}")));
+        same_as_odt(track, &drawn(&g), &done_drawn).into_iter().for_each(|x| say(format!("up to date and as ODT, {x}")));
         let last = part(&mut e);
         let mut n = 0;
         while e.undo(false).is_some() {

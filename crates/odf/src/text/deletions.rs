@@ -42,8 +42,9 @@ impl Paragraph {
         let mut after = Paragraph { before: None, ..now.clone() };
         after.list.iter_mut().for_each(|l| l.restart = None);
         (after.pp.page_break_before, after.pp.drop_cap) = (None, None);
-        // What starts a page is the text that stays.
-        let moved = first.was.is_some() || first.bare;
+        // What starts a page is the text that stays: after them, if there is none before.
+        let last = self.ins.iter().rposition(|i| matches!(i, Ins::DeletedBreak(_))).unwrap_or(0);
+        let moved = first.was.is_some() || first.bare || !stays(&self.ins[..last]);
         if let Some(l) = &first.was {
             now = l.clone().paragraph(vec![]);
         }
@@ -192,7 +193,7 @@ fn deletes(i: &Ins) -> bool {
     matches!(i, Ins::ChangeStart { kind: ChangeKind::Deleted, .. })
 }
 /// If something of it is not deleted.
-fn stays(ins: &[Ins]) -> bool {
+pub fn stays(ins: &[Ins]) -> bool {
     outside(ins, ChangeKind::Deleted)
 }
 /// Who inserted or deleted a whole row: LibreOffice does not say it apart from its text.
