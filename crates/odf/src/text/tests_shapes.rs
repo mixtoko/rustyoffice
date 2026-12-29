@@ -401,6 +401,21 @@ fn a_shape_just_drawn_in_writer_has_its_fill() {
     }
 }
 
+/// The text drawn in Writer is a frame with the line of a shape, and a shape with a text box has the
+/// style of the frames, which LibreOffice does not look at: one lost its line and the other its fill.
+#[test]
+fn a_drawn_text_keeps_its_line_and_a_shape_with_a_text_its_fill() {
+    let common = r##"<style:default-style style:family="graphic"><style:graphic-properties svg:stroke-color="#3465a4" draw:fill-color="#729fcf"/></style:default-style><style:style style:name="Frame" style:family="graphic"><style:graphic-properties draw:fill="none" fo:border="0.06pt solid #000000"/></style:style>"##;
+    let autos = r##"<style:style style:name="g1" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-width="0.1cm" draw:fill="solid" draw:fill-color="#ffff99"/></style:style><style:style style:name="g2" style:family="graphic" style:parent-style-name="Frame"><style:graphic-properties style:wrap="run-through"/></style:style>"##;
+    let at = r#"text:anchor-type="paragraph" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="1cm""#;
+    let body = format!(r#"<text:p>a<draw:frame {at} draw:style-name="g1"><draw:text-box><text:p>b</text:p></draw:text-box></draw:frame><draw:custom-shape {at} draw:style-name="g2"><text:p>c</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="rectangle" draw:enhanced-path="M 0 0 L 21600 0 21600 21600 0 21600 0 0 Z N"/></draw:custom-shape></text:p>"#);
+    let word = to_docx(&odt(common, autos, &body, "")).unwrap().bytes;
+    let mut p = ooxml::Package::from_bytes(from_docx(&word).unwrap().bytes).unwrap();
+    let x = String::from_utf8(p.part("content.xml").unwrap().to_vec()).unwrap().to_ascii_lowercase();
+    assert!(x.contains("fo:border=\"2.") && x.contains("pt solid #3465a4\""), "{x}");
+    assert!(x.contains("draw:fill=\"solid\" draw:fill-color=\"#729fcf\""), "{x}");
+}
+
 /// But a frame of the text has neither, if nobody says so. In a group it is one more shape: that is how
 /// LibreOffice Writer shows them.
 #[test]

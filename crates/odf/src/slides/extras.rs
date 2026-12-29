@@ -121,7 +121,7 @@ pub fn layers_ext(layers: &[Layer], scale: Scale) -> String {
     if layers.is_empty() && !kept {
         return String::new();
     }
-    let v: String = layers.iter().map(|l| format!("<ro:layer name=\"{}\" visible=\"{}\" printable=\"{}\" locked=\"{}\"/>", xml_escape(&l.name), l.visible as u8, l.printable as u8, l.locked as u8)).collect();
+    let v: String = layers.iter().map(|l| format!("<ro:layer name=\"{}\" visible=\"{}\" printable=\"{}\" locked=\"{}\"{}/>", xml_escape(&l.name), l.visible as u8, l.printable as u8, l.locked as u8, [" title", " desc"].iter().zip(&l.says).filter(|x| !x.1.is_empty()).map(|(k, v)| format!("{k}=\"{}\"", xml_escape(v))).collect::<String>())).collect();
     let scale = if kept { format!(" scale=\"{}\"", scale.written()) } else { String::new() };
     format!("<p:extLst><p:ext uri=\"{URI}\"><ro:layers xmlns:ro=\"{URI}\"{scale}>{v}</ro:layers></p:ext></p:extLst>")
 }
@@ -179,7 +179,7 @@ pub fn read_scale(pres: &Node) -> Scale {
 pub fn read_layers(pres: &Node) -> Vec<Layer> {
     let Some(e) = own_ext(pres) else { return vec![] };
     let on = |l: &Node, k: &str| l.attr(k) != Some("0");
-    e.all_items("layer").take(MAX_LAYERS).filter_map(|l| Some(Layer { name: l.attr("name").filter(|n| !n.is_empty())?.chars().take(200).collect(), visible: on(l, "visible"), printable: on(l, "printable"), locked: l.attr("locked") == Some("1") })).collect()
+    e.all_items("layer").take(MAX_LAYERS).filter_map(|l| Some(Layer { name: l.attr("name").filter(|n| !n.is_empty())?.chars().take(200).collect(), visible: on(l, "visible"), printable: on(l, "printable"), locked: l.attr("locked") == Some("1"), says: ["title", "desc"].map(|k| l.attr(k).unwrap_or_default().chars().take(1000).collect()) })).collect()
 }
 
 /// The layer set of an ODF drawing (`office:master-styles/draw:layer-set`). Standard layers with
@@ -190,8 +190,8 @@ pub fn read_layer_set(styles: &El) -> Vec<Layer> {
     for l in set.all_items("draw:layer").take(MAX_LAYERS) {
         let Some(name) = l.attr("draw:name").filter(|n| !n.is_empty()) else { continue };
         let display = l.attr("draw:display").unwrap_or("always");
-        let layer = Layer { name: name.chars().take(200).collect(), visible: matches!(display, "always" | "screen"), printable: matches!(display, "always" | "printer"), locked: l.attr("draw:protected") == Some("true") };
-        if STANDARD_LAYERS.contains(&name) && layer.visible && layer.printable && !layer.locked {
+        let layer = Layer { name: name.chars().take(200).collect(), visible: matches!(display, "always" | "screen"), printable: matches!(display, "always" | "printer"), locked: l.attr("draw:protected") == Some("true"), says: ["svg:title", "svg:desc"].map(|k| l.child(k).map(|x| x.text().chars().take(1000).collect()).unwrap_or_default()) };
+        if STANDARD_LAYERS.contains(&name) && layer.visible && layer.printable && !layer.locked && layer.says.iter().all(String::is_empty) {
             continue;
         }
         if !v.iter().any(|x: &Layer| x.name == layer.name) {
@@ -212,10 +212,12 @@ pub fn layer_set_xml(layers: &[Layer]) -> String {
             (false, false) => " draw:display=\"none\"",
         };
         let locked = if l.locked { " draw:protected=\"true\"" } else { "" };
-        s.push_str(&format!("<draw:layer draw:name=\"{}\"{display}{locked}/>", xml_escape(&l.name)));
+        let says: String = ["title", "desc"].iter().zip(&l.says).filter(|x| !x.1.is_empty()).map(|(k, v)| format!("<svg:{k}>{}</svg:{k}>", xml_escape(v))).collect();
+        let end = if says.is_empty() { "/>".into() } else { format!(">{says}</draw:layer>") };
+        s.push_str(&format!("<draw:layer draw:name=\"{}\"{display}{locked}{end}", xml_escape(&l.name)));
     };
     for n in STANDARD_LAYERS {
-        let l = layers.iter().find(|l| l.name == n).cloned().unwrap_or(Layer { name: n.into(), visible: true, printable: true, locked: false });
+        let l = layers.iter().find(|l| l.name == n).cloned().unwrap_or(Layer { name: n.into(), visible: true, printable: true, locked: false, says: Default::default() });
         one(&mut s, &l);
     }
     for l in layers.iter().filter(|l| !STANDARD_LAYERS.contains(&l.name.as_str())) {
@@ -236,12 +238,12 @@ mod tests {
         assert_eq!(read_shape(&nv), extras);
         assert_eq!(get(&extras, "hatch"), Some("45 0.1cm 2"));
         assert!(shape_ext(&[]).is_empty());
-        let layers = vec![Layer { name: "Capa 1".into(), visible: false, printable: true, locked: true }, Layer { name: "layout".into(), visible: true, printable: false, locked: false }];
+        let layers = vec![Layer { name: "Capa 1".into(), visible: false, printable: true, locked: true, says: ["Cotas & \"más\"".into(), "De obra\ny reforma".into()] }, Layer { name: "layout".into(), visible: true, printable: false, locked: false, says: Default::default() }];
         let p = Node::read(format!("<p:presentation xmlns:p=\"p\"><p:sldSz cx=\"1\" cy=\"1\"/>{}</p:presentation>", layers_ext(&layers, Scale::default())).as_bytes()).unwrap();
         assert_eq!(read_layers(&p), layers);
         let set = layer_set_xml(&layers);
         assert!(set.starts_with("<draw:layer-set><draw:layer draw:name=\"layout\" draw:display=\"screen\"/>"), "{set}");
-        assert!(set.contains("<draw:layer draw:name=\"Capa 1\" draw:display=\"printer\" draw:protected=\"true\"/>"));
+        assert!(set.contains("<draw:layer draw:name=\"Capa 1\" draw:display=\"printer\" draw:protected=\"true\"><svg:title>"));
         let styles = super::super::dom::read(format!("<office:document-styles><office:master-styles>{set}</office:master-styles></office:document-styles>").as_bytes()).unwrap();
         let mut back = read_layer_set(&styles);
         back.sort_by(|a, b| a.name.cmp(&b.name));

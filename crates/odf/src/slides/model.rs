@@ -956,6 +956,8 @@ pub struct Layer {
     pub visible: bool,
     pub printable: bool,
     pub locked: bool,
+    /// Its title and its description, which only LibreOffice Draw shows.
+    pub says: [String; 2],
 }
 impl Pres {
     /// Index of the media item, without repeating it.
