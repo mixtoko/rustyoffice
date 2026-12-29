@@ -140,6 +140,9 @@ pub struct Dxf {
 #[derive(Clone, Debug, Default)]
 pub struct Styles {
     pub theme: Theme,
+    /// Pixels of a digit of the usual letter, in which the widths are said. As when the workbook was
+    /// opened: with another letter in Normal, what is kept is how many digits there are.
+    digit: f64,
     pub fonts: Vec<Font>,
     pub borders: Vec<Border>,
     formats: Vec<Format>,
@@ -173,6 +176,13 @@ const PALETTE: [Color; 64] = [
 impl Styles {
     pub fn basic(theme: Theme) -> Styles {
         Styles { theme, indexed: PALETTE.to_vec(), ..Default::default() }
+    }
+    pub fn digit(&self) -> f64 {
+        if self.digit > 0. { self.digit } else { 7. }
+    }
+    /// The widest that a column can be, in pixels.
+    pub fn widest(&self) -> f32 {
+        ooxml::digits::widest(self.digit()) as f32
     }
     pub fn style(&self, i: u16) -> &Style {
         self.styles.get(i as usize).unwrap_or(&self.empty)
@@ -311,7 +321,7 @@ impl Styles {
     }
     /// Those of the same book, that have changed.
     pub(crate) fn again(&self, n: &Node) -> Styles {
-        Styles::read_with(n, self.theme.clone(), self.checks.clone())
+        Styles { digit: self.digit, ..Styles::read_with(n, self.theme.clone(), self.checks.clone()) }
     }
     /// The background, if it is not of one colour.
     fn fancy(&self, n: &Node) -> Option<Fancy> {
@@ -340,6 +350,7 @@ impl Styles {
     pub(crate) fn read_with(n: &Node, theme: Theme, checks: Arc<[bool]>) -> Styles {
         let mut e = Styles::basic(theme);
         e.checks = checks;
+        e.digit = ooxml::digits::of_styles(n);
         if let Some(c) = n.path(&["colors", "indexedColors"]) {
             for (i, x) in c.all_items("rgbColor").enumerate().take(64) {
                 if let Some(h) = x.attr("rgb").and_then(hex) {

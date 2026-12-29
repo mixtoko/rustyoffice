@@ -170,16 +170,27 @@ impl Reader<'_> {
         if listed {
             let _ = write!(o, "<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"{}\"/></w:numPr>", p.level.min(8), p.num);
         }
-        if p.borders != base.borders {
+        if (p.borders, p.between, p.flags & BOX_SHADOW) != (base.borders, base.between, base.flags & BOX_SHADOW) {
             o.push_str("<w:pBdr>");
             for (k, tag) in ["top", "left", "bottom", "right"].iter().enumerate() {
                 match (&p.borders[k], &base.borders[k]) {
-                    (Some(b), _) => border(o, &self.colors, tag, b),
+                    (Some(b), _) => {
+                        border(o, &self.colors, tag, b);
+                        if p.flags & BOX_SHADOW != 0 && b.kind != "nil" {
+                            o.truncate(o.len() - 2);
+                            o.push_str(" w:shadow=\"1\"/>");
+                        }
+                    }
                     (None, Some(_)) => {
                         let _ = write!(o, "<w:{tag} w:val=\"nil\"/>");
                     }
                     _ => {}
                 }
+            }
+            match (&p.between, &base.between) {
+                (Some(b), _) => border(o, &self.colors, "between", b),
+                (None, Some(_)) => o.push_str("<w:between w:val=\"nil\"/>"),
+                _ => {}
             }
             o.push_str("</w:pBdr>");
         }
@@ -225,6 +236,9 @@ impl Reader<'_> {
         };
         if align(p) != align(base) {
             let _ = write!(o, "<w:jc w:val=\"{}\"/>", align(p));
+        }
+        if p.font_align != base.font_align {
+            let _ = write!(o, "<w:textAlignment w:val=\"{}\"/>", if p.font_align.is_empty() { "auto" } else { p.font_align });
         }
         if p.outline != base.outline && p.outline != NOT_SAID {
             let _ = write!(o, "<w:outlineLvl w:val=\"{}\"/>", p.outline.min(9));
@@ -444,6 +458,12 @@ impl Reader<'_> {
             for (i, n) in l.levels.iter().enumerate().take(9) {
                 let format = odf::text::rtf_number(n.format);
                 let _ = write!(o, "<w:lvl w:ilvl=\"{i}\"><w:start w:val=\"{}\"/><w:numFmt w:val=\"{format}\"/>", n.start.clamp(0, 32_767));
+                if n.goes_on {
+                    o.push_str("<w:lvlRestart w:val=\"0\"/>");
+                }
+                if n.legal {
+                    o.push_str("<w:isLgl/>");
+                }
                 match n.follow {
                     1 => o.push_str("<w:suff w:val=\"space\"/>"),
                     2 => o.push_str("<w:suff w:val=\"nothing\"/>"),

@@ -207,7 +207,10 @@ struct Para {
     /// It goes on inside an item of a list of this depth (1 is the outermost); 0 is outside.
     inside: u8,
     item: Option<Item>,
+    /// From where it begins, as in a document.
     align: Align,
+    /// It goes from right to left.
+    rtl: bool,
     /// The colour behind it.
     fill: Option<u32>,
     runs: Vec<Run>,
@@ -217,6 +220,7 @@ struct Cell {
     runs: Vec<Run>,
     header: bool,
     align: Align,
+    rtl: bool,
     cols: usize,
     rows: usize,
     fill: Option<u32>,
@@ -232,6 +236,8 @@ enum Node {
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Lines {
     drawn: bool,
+    /// Its columns go from right to left.
+    rtl: bool,
     /// They are not those that it was opened with.
     other: bool,
     /// What the page it came from said (`Told`).
@@ -484,6 +490,9 @@ impl Docx {
         if let Some(c) = p.fill {
             let _ = write!(x, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{c:06X}\"/>");
         }
+        if p.rtl {
+            x.push_str("<w:bidi/>");
+        }
         // The depth of quotes and lists is told by the indents, on the right and on the left.
         let (quote, inside) = (p.quote.min(MAX_LEVEL) as u32 * 360, p.inside.min(MAX_LEVEL + 1) as u32 * 720);
         if quote > 0 || inside > 0 {
@@ -502,7 +511,7 @@ impl Docx {
         self.runs(&p.runs, false, &Letters::usual(&p.kind, style == "Quote"));
         self.body.push_str("</w:p>");
     }
-    fn table(&mut self, rows: &[Vec<Cell>], quote: u8, float: Option<crate::html::HtmlFloat>, web: Option<&str>) {
+    fn table(&mut self, rows: &[Vec<Cell>], quote: u8, float: Option<crate::html::HtmlFloat>, rtl: bool, web: Option<&str>) {
         // Cells that go on from the row above: column → rows left and columns it takes.
         let mut open: BTreeMap<usize, (usize, usize)> = BTreeMap::new();
         // First, where each one starts, to know how many columns there are.
@@ -553,6 +562,7 @@ impl Docx {
             format!(" xmlns:ro=\"{}\" ro:html=\"{o}\"", ooxml::chart::ODF_URI)
         });
         let _ = write!(self.body, "<w:tbl><w:tblPr{told}>");
+        let columns_way = if rtl { "<w:bidiVisual/>" } else { "" };
         if let Some(f) = float {
             let mut longest = vec![0; columns];
             for (k, c, _) in grid.iter().flatten().filter(|c| c.2 == 1) {
@@ -561,9 +571,9 @@ impl Docx {
                 }
             }
             width = ((f.wide(480., longest.into_iter()) * 20.) as usize / columns).max(1);
-            let _ = write!(self.body, "{}<w:tblW w:w=\"{}\" w:type=\"dxa\"/>", f.place(), width * columns);
+            let _ = write!(self.body, "{}{columns_way}<w:tblW w:w=\"{}\" w:type=\"dxa\"/>", f.place(), width * columns);
         } else {
-            self.body.push_str("<w:tblW w:w=\"5000\" w:type=\"pct\"/>");
+            let _ = write!(self.body, "{columns_way}<w:tblW w:w=\"5000\" w:type=\"pct\"/>");
         }
         if web.is_none_or(|w| Told::of(w).drawn) {
             self.body.push_str("<w:tblBorders>");
@@ -596,7 +606,9 @@ impl Docx {
                 if let Some(c) = c.and_then(|c| c.fill) {
                     let _ = write!(self.body, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{c:06X}\"/>");
                 }
-                self.body.push_str("</w:tcPr><w:p><w:pPr><w:spacing w:after=\"0\"/>");
+                self.body.push_str("</w:tcPr><w:p><w:pPr>");
+                self.body.push_str(if c.is_some_and(|c| c.rtl) { "<w:bidi/>" } else { "" });
+                self.body.push_str("<w:spacing w:after=\"0\"/>");
                 if quote > 0 {
                     let _ = write!(self.body, "<w:ind w:right=\"{}\"/>", quote.min(MAX_LEVEL) as u32 * 360);
                 }
@@ -615,7 +627,7 @@ impl Docx {
     }
 }
 const MAX_COLS: usize = 63;
-static EMPTY: Cell = Cell { runs: vec![], header: false, align: Align::Left, cols: 1, rows: 1, fill: None };
+static EMPTY: Cell = Cell { runs: vec![], header: false, align: Align::Left, rtl: false, cols: 1, rows: 1, fill: None };
 
 fn jc(a: Align) -> Option<&'static str> {
     match a {
@@ -739,7 +751,7 @@ pub fn to_docx(b: &[u8], f: Format) -> Result<(Vec<u8>, Vec<String>), String> {
             for n in &nodes {
                 match n {
                     Node::Para(p) => d.para(p),
-                    Node::Table(t, quote, float, lines) => d.table(t, *quote, *float, lines.web.as_deref()),
+                    Node::Table(t, quote, float, lines) => d.table(t, *quote, *float, lines.rtl, lines.web.as_deref()),
                 }
             }
             defaults("Calibri", 22, "<w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/>")
@@ -916,7 +928,7 @@ impl Reader<'_> {
         // What a quote is seen with is that of its style, that lists, headings and cells do not have.
         let runs = self.runs(p, &kind, quote > 0 && inside == 0 && item.is_none() && self.cells == 0);
         let fill = p.prop.background.map(|c| c & 0xFF_FFFF).filter(|_| self.f == Format::Html && !matches!(kind, Kind::Code(_) | Kind::Raw | Kind::Rule(_)));
-        Para { kind, quote, inside, item, align: p.prop.align, fill, runs }
+        Para { kind, quote, inside, item, align: p.prop.align, rtl: p.prop.rtl && self.f == Format::Html, fill, runs }
     }
     fn blocks(&mut self, b: &[Block], o: &mut Vec<Node>) {
         for b in b.iter().filter(|b| !b.is_deleted()) {
@@ -981,7 +993,7 @@ impl Reader<'_> {
                     match n {
                         Node::Para(p) => {
                             if k == 0 {
-                                (x.align, quote) = (p.align, p.quote);
+                                (x.align, x.rtl, quote) = (p.align, p.rtl, p.quote);
                                 // There are no paragraphs in a cell of a page: it is behind all of it.
                                 x.fill = x.fill.or(p.fill);
                             }
@@ -1007,7 +1019,7 @@ impl Reader<'_> {
             out.push(line);
         }
         self.lost.format |= t.float.is_some() && self.f != Format::Html;
-        Node::Table(out, quote, t.float.as_ref().and_then(|f| f.side(t.grid.iter().sum())), Lines { drawn: crate::unsaid::has_lines(t), other: self.d.of_page && crate::unsaid::has_other_lines(t), web: t.web.clone().filter(|_| self.f == Format::Html) })
+        Node::Table(out, quote, t.float.as_ref().and_then(|f| f.side(t.grid.iter().sum())), Lines { drawn: crate::unsaid::has_lines(t), rtl: t.rows.iter().any(|r| r.rtl) && self.f == Format::Html, other: self.d.of_page && crate::unsaid::has_other_lines(t), web: t.web.clone().filter(|_| self.f == Format::Html) })
     }
 }
 

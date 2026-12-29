@@ -107,6 +107,43 @@ pub(super) fn units_part(p: Option<&Node>) -> String {
     let Some(by) = by.filter(|_| a("display-units") != Some("false")) else { return String::new() };
     extras::units_part(&Units { by, shown: a("ro:display-units-label") != Some("false"), text: a("ro:display-units-text").map(String::from) })
 }
+/// What ODF does not say of an axis: which of its texts are seen, how far they are and the base of its logarithms.
+const AXIS: [(&str, &str); 6] = [("lblAlgn", "ctr"), ("lblOffset", "100"), ("tickLblSkip", ""), ("tickMarkSkip", ""), ("noMultiLvlLbl", "0"), ("logBase", "10")];
+/// One of them, if it is what it may be.
+fn said_of_axis<'a>(k: &str, v: &'a str) -> Option<&'a str> {
+    let within = |a: f64, b: f64| v.parse::<f64>().is_ok_and(|n| (a..=b).contains(&n) && (k == "logBase" || v.bytes().all(|b| b.is_ascii_digit())));
+    match k {
+        "lblAlgn" => matches!(v, "l" | "r"),
+        "lblOffset" => within(0., 1000.),
+        "tickLblSkip" | "tickMarkSkip" => within(1., 32_767.),
+        "noMultiLvlLbl" => v == "1",
+        _ => within(2., 1000.),
+    }
+    .then_some(v)
+}
+pub(super) fn axis(n: &Node) -> String {
+    let of = |k: &str| if k == "logBase" { n.child("scaling").and_then(|s| s.child(k)) } else { n.child(k) }.and_then(|x| x.attr("val"));
+    let v: Vec<String> = AXIS.iter().filter_map(|(k, usual)| Some(format!("{k}={}", said_of_axis(k, of(k).filter(|v| v != usual).map(|v| if v == "true" { "1" } else { v.trim_end_matches('%') })?)?))).collect();
+    if v.is_empty() { String::new() } else { format!(" ro:axis=\"{}\"", v.join(";")) }
+}
+/// What it said of it, or what is usual.
+pub(super) fn of_axis<'a>(p: Option<&'a Node>, k: &str) -> Option<&'a str> {
+    let said = p.and_then(|p| p.attr("ro:axis")).and_then(|x| x.split(';').filter_map(|x| x.split_once('=')).find(|x| x.0 == k)).and_then(|x| said_of_axis(k, x.1));
+    said.or_else(|| AXIS.iter().find(|x| x.0 == k).map(|x| x.1).filter(|v| !v.is_empty()))
+}
+/// The size of the bubbles, whether those below nothing are seen and what of them says the value.
+pub(super) fn bubbles(g: &Node) -> String {
+    let v = |k: &str| g.child(k).and_then(|x| x.attr("val"));
+    let scale = v("bubbleScale").and_then(|s| s.trim_end_matches('%').parse::<u32>().ok()).filter(|s| *s <= 300).unwrap_or(100);
+    let (negative, wide) = (matches!(v("showNegBubbles"), Some("1" | "true")), v("sizeRepresents") == Some("w"));
+    if (scale, negative, wide) == (100, false, false) { String::new() } else { format!(" ro:bubbles=\"{scale};{};{}\"", negative as u8, wide as u8) }
+}
+pub(super) fn bubbles_part(plot: Option<&Node>) -> String {
+    let Some(x) = plot.and_then(|p| p.attr("ro:bubbles")) else { return String::new() };
+    let mut v = x.split(';').map(|x| x.parse::<u32>().ok());
+    let (Some(scale), negative, wide) = (v.next().flatten().filter(|s| *s <= 300), v.next().flatten() == Some(1), v.next().flatten() == Some(1)) else { return String::new() };
+    format!("<c:bubbleScale val=\"{scale}\"/><c:showNegBubbles val=\"{}\"/><c:sizeRepresents val=\"{}\"/>", negative as u8, if wide { "w" } else { "area" })
+}
 /// What joins the points of a category, in a group of lines or areas.
 pub(super) fn between_part(plot: Option<&Node>, lines: bool) -> String {
     let on = |k: &str| plot.and_then(|p| p.attr(k)) == Some("true");

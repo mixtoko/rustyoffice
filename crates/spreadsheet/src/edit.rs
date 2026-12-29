@@ -1969,7 +1969,7 @@ impl Editor {
     /// Column width, in pixels, that the program gives. Zero hides them.
     pub fn width(&mut self, l: &mut Workbook, i: usize, c0: u32, c1: u32, w: f32) -> R<()> {
         let r = Range { f0: 0, c0, f1: MAX_ROWS - 1, c1 };
-        let w = w.clamp(0., 1790.);
+        let w = w.clamp(0., l.styles.widest());
         if self.csv.is_some() {
             let h = Arc::make_mut(&mut l.sheets[i]);
             h.width.set(c0, c1, w);

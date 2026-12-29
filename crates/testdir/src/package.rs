@@ -391,8 +391,17 @@ fn ooxml(v: &[(String, Vec<u8>)], bad: &mut Vec<String>) {
     for (n, d) in v {
         if n == "[Content_Types].xml" {
             let mut twice = vec![];
+            let mut lists = 0;
             each_tag(n, d, bad, &mut |t| {
                 let (k, map) = match t.name {
+                    // One inside another: what it says counts for nobody.
+                    "Types" => {
+                        lists += 1;
+                        if lists == 2 {
+                            twice.push("[Content_Types].xml: more than one list of types".into());
+                        }
+                        return;
+                    }
                     "Default" => (t.get("Extension"), &mut defaults),
                     "Override" => (t.get("PartName"), &mut overrides),
                     _ => return,
@@ -699,6 +708,8 @@ mod tests {
         let rels = "<Relationships><Relationships><Relationship Id=\"r1\" Type=\"t\" Target=\"a.xml\"/></Relationships></Relationships>";
         let v = problems(&zipped(&[("[Content_Types].xml", types), ("_rels/.rels", rels), ("a.xml", "<a/>")]));
         assert!(v.len() == 1 && v[0].contains("inside another"), "{v:?}");
+        let v = problems(&zipped(&[("[Content_Types].xml", &format!("<Types>{types}</Types>")), ("a.xml", "<a/>")]));
+        assert!(v.len() == 1 && v[0].contains("more than one list"), "{v:?}");
         let untyped = types.replace("ContentType=\"t\"", "ContencType=\"t\"");
         let v = problems(&zipped(&[("[Content_Types].xml", &untyped), ("_rels/.rels", "<R><Relationship Id=\"r1\" Type=\"t\" Target=\"a.xml\"/></R>"), ("a.xml", "<a/>")]));
         assert!(v.len() == 1 && v[0].contains("is empty"), "{v:?}");

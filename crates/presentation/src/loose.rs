@@ -52,7 +52,7 @@ impl LooseText<'_> {
         let usual = Node::read(usual.as_bytes()).unwrap_or_default();
         let own = self.body.child("lstStyle");
         let lists: Vec<&Node> = own.into_iter().chain([&usual]).collect();
-        let inherits = Inheritance { lists, bodies: self.body.child("bodyPr").into_iter().collect(), color: self.color.map(|c| (own.is_some() as usize, c)), bold: None };
+        let inherits = Inheritance { lists, bodies: self.body.child("bodyPr").into_iter().collect(), color: self.color.map(|c| (own.is_some() as usize, c)), bold: None, over: false };
         let rels = Arc::new(self.links.iter().map(|(id, to)| (id.clone(), Relationship { kind: "hyperlink".into(), target: to.to_string(), external: true })).collect());
         let mut s = Slide {
             m: &mut m,

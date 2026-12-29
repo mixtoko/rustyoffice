@@ -32,7 +32,7 @@ const LOST: [&str; 25] = [
     "La tinta se guarda en ODT como una imagen: allí ya no se puede cambiar.",
 ];
 /// What is said of an RTF, that has no place for what an ODT keeps.
-const IN_RTF: [(usize, &str); 12] = [
+const IN_RTF: [(usize, &str); 11] = [
     (EFFECTS, "Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en RTF."),
     (ANIMATED, "Las animaciones de las letras no se guardan en RTF."),
     (FITTED, "El texto ajustado a un ancho se guarda en RTF con su ancho normal."),
@@ -41,14 +41,14 @@ const IN_RTF: [(usize, &str); 12] = [
     (DIAGONAL, "Las diagonales de las celdas no se guardan en RTF."),
     (HIDDEN, "Las filas ocultas de las tablas se ven en RTF."),
     (TRAY, "La bandeja del papel no se guarda en RTF."),
-    (LEGAL, "La numeración que pasa a cifras los niveles de encima no se guarda en RTF: cada nivel se ve a su manera."),
     (NUMBERS, "La numeración con un formato que RTF no tiene se guarda con cifras."),
     (UNSEEN, "Las imágenes y los cuadros de texto ocultos se ven en RTF."),
     (BOXED, "Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña."),
 ];
-/// What is said of an RTF instead of something that is said of an ODT. It has words for the borders that an ODT has not.
+/// What is said of an RTF instead of something that is said of an ODT. It has words for the borders that an ODT has not, and
+/// for the numbering all in figures.
 pub(super) fn in_rtf(said: &str) -> Option<String> {
-    if said == LOST[BORDERS] {
+    if said == LOST[BORDERS] || said == LOST[LEGAL] {
         return None;
     }
     let own = IN_RTF.iter().find(|x| LOST[x.0] == said).map(|x| x.1);

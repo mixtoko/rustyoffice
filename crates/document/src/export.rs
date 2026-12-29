@@ -310,6 +310,7 @@ fn own_look(c: &crate::PropC, usual: &crate::PropC, link: bool, page: bool) -> S
 fn align(p: &Paragraph) -> String {
     let mut o = match p.prop.align {
         Align::Center => "text-align:center".to_string(),
+        Align::Right if p.prop.rtl => "text-align:left".into(),
         Align::Right => "text-align:right".into(),
         Align::Justified | Align::JustifiedAll | Align::JustifiedCenter => "text-align:justify".into(),
         Align::Left => String::new(),
@@ -321,7 +322,8 @@ fn align(p: &Paragraph) -> String {
             o += &format!(";background-image:{}", g.css());
         }
     }
-    if o.is_empty() { o } else { format!(" style=\"{o}\"") }
+    let dir = if p.prop.rtl { " dir=\"rtl\"" } else { "" };
+    if o.is_empty() { dir.into() } else { format!("{dir} style=\"{o}\"") }
 }
 /// Levels of a list inside of another in HTML.
 const LIST_LEVELS: usize = 9;
@@ -421,8 +423,10 @@ fn table_html(t: &Table, w: &mut Whole, o: &mut String) {
         Some(s)
     }).collect()).collect();
     let continues = |r: usize, col: usize| rows.get(r).and_then(|f| starts[r].iter().position(|s| *s == col).map(|i| f.cells[i].union == UnionV::Continue)).unwrap_or(false);
+    // Its columns; the text of each cell says its own way.
+    let rtl = rows.iter().any(|r| r.rtl);
     let place = t.float.as_ref().map_or(String::new(), |f| format!(";{}", f.css(t.grid.iter().sum())));
-    o.push_str(&format!("<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\" style=\"border-collapse:collapse{place}\">\n"));
+    o.push_str(&format!("<table{} border=\"1\" cellspacing=\"0\" cellpadding=\"4\" style=\"border-collapse:collapse{place}\">\n", if rtl { " dir=\"rtl\"" } else { "" }));
     for (r, f) in rows.iter().enumerate() {
         o.push_str("<tr>");
         for (i, c) in f.cells.iter().enumerate() {
@@ -446,7 +450,7 @@ fn table_html(t: &Table, w: &mut Whole, o: &mut String) {
             let was = std::mem::replace(&mut w.in_cell, true);
             blocks_html(&c.blocks, w, &mut s);
             w.in_cell = was;
-            o.push_str(&format!("<td{a}>{}</td>", s.trim_end()));
+            o.push_str(&format!("<td{}{a}>{}</td>", if rtl { " dir=\"ltr\"" } else { "" }, s.trim_end()));
         }
         o.push_str("</tr>\n");
     }

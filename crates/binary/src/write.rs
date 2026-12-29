@@ -18,6 +18,16 @@ pub fn xml_escape(o: &mut String, t: &str) {
     }
 }
 
+/// The same for the texts where `_x0041_` stands for a letter: one that is written like that stays.
+pub fn xml_escape_text(o: &mut String, t: &str) {
+    if !t.contains("_x") {
+        return xml_escape(o, t);
+    }
+    // The control characters are left out as in the others, not kept as `_x0001_`.
+    let clean: String = t.chars().filter(|c| *c >= ' ' || matches!(c, '\t' | '\n')).collect();
+    xml_escape(o, &ooxml::escape_x(&clean));
+}
+
 /// Number in the shortest form that round-trips to the same value, without hundreds of zeros.
 pub fn num(o: &mut String, v: f64) {
     if !v.is_finite() {

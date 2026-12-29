@@ -734,7 +734,7 @@ impl OdtWriter<'_> {
         p.kept.put(super::kept::PARAGRAPH, &mut a);
         a.push_str(&p.word.attr());
         let c = paragraph_children(p);
-        let c = self.with_names(c, CAP_STYLE, StyleKind::Character) + &self.behind(&mut a, Some(p.background.as_deref()));
+        let c = self.with_names(c, CAP_STYLE, StyleKind::Character) + &self.behind(&mut a, Some(p.background.as_deref().filter(|c| *c != "transparent")));
         (a, c)
     }
 
@@ -748,6 +748,7 @@ impl OdtWriter<'_> {
         match (&p.gradient, &p.background) {
             (Some(g), Some(_)) => format!("<loext:graphic-properties{}/>", crate::slides::write_odp::in_text::shade(g, &mut self.drawings.definitions)),
             // That of its style is no longer seen.
+            (None, Some(f)) if self.shaded && f == "transparent" => "<loext:graphic-properties draw:fill=\"none\"/>".into(),
             (None, Some(f)) if self.shaded => format!("<loext:graphic-properties draw:fill=\"solid\" draw:fill-color=\"#{f}\"/>"),
             _ => String::new(),
         }
@@ -920,7 +921,7 @@ impl OdtWriter<'_> {
             let dashed = n.format == NumFormat::Other("numberInDash");
             let (pre, suf) = if dashed { (format!("{pre}{}", DASHES.0), format!("{}{suf}", DASHES.1)) } else { (pre.to_string(), suf.to_string()) };
             let tag = if outline { "text:outline-level-style" } else { "text:list-level-style-number" };
-            let _ = write!(o, "<{tag} text:level=\"{level}\"{style}{word} style:num-prefix=\"{}\" style:num-suffix=\"{}\"{}", xml_escape(&pre), xml_escape(&suf), super::looks::odf_number_attr(n.format.word()));
+            let _ = write!(o, "<{tag} text:level=\"{level}\"{style}{word} style:num-prefix=\"{}\" style:num-suffix=\"{}\"{}", xml_escape(&pre), xml_escape(&suf), super::looks::odf_number_attr(if t.contains('%') { n.format.word() } else { "none" }));
             // ODF only knows points between the numbers.
             if show > 1 {
                 let _ = write!(o, " loext:num-list-format=\"{}\"", xml_escape(&super::looks::list_format(t)));
@@ -2558,6 +2559,7 @@ pub(super) fn letter_attrs(c: &PropC) -> String {
         Some(Vert::Super) => o.push_str(" style:text-position=\"super 58%\""),
         Some(Vert::Sub) => o.push_str(" style:text-position=\"sub 58%\""),
         Some(Vert::Normal) => o.push_str(" style:text-position=\"0% 100%\""),
+        None if c.raise.is_some() => o.push_str(" style:text-position=\"0% 100%\""),
         None => {}
     }
     match c.color.as_deref() {
@@ -2596,8 +2598,12 @@ pub(super) fn letter_attrs(c: &PropC) -> String {
     if let Some(l) = &c.lang {
         let l = if l == "x-none" { NOT_CHECKED } else { l };
         let (a, b) = l.split_once('-').unwrap_or((l, if l == NOT_CHECKED { "none" } else { "" }));
-        let _ = write!(o, " fo:language=\"{}\"", xml_escape(a));
-        if !b.is_empty() {
+        if let Some(l) = crate::slides::language::Lang::new(l).filter(|_| b.contains('-')) {
+            o.push_str(&l.odf());
+        } else {
+            let _ = write!(o, " fo:language=\"{}\"", xml_escape(a));
+        }
+        if !b.is_empty() && !b.contains('-') {
             let _ = write!(o, " fo:country=\"{}\"", xml_escape(b));
         }
     }
@@ -2672,7 +2678,7 @@ pub(super) fn paragraph_attrs(p: &PropP, page_num: Option<u32>, no_shrink: bool)
         let _ = write!(o, " fo:break-before=\"{}\"", if v { "page" } else { "auto" });
     }
     if let Some(f) = &p.background {
-        let _ = write!(o, " fo:background-color=\"#{f}\"");
+        let _ = write!(o, " fo:background-color=\"{}{f}\"", if f == "transparent" { "" } else { "#" });
     }
     if let Some(v) = p.box_shadow {
         o.push_str(if v { " style:shadow=\"#808080 3pt 3pt\"" } else { " style:shadow=\"none\"" });

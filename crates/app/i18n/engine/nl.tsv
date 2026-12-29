@@ -1519,3 +1519,4 @@ Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña.
 Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como un marco entero.	Doorhalingen en onvolledige kaders in vergelijkingen worden in ODT als een heel kader opgeslagen.
 Las listas de validación con comas en sus valores se parten por ellas en Excel	Validatielijsten met komma's in hun waarden worden in Excel op die komma's gesplitst
 Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	De berichten van de validaties worden afgekapt: Excel staat er hooguit 255 letters in toe, en 32 in de titels
+Algún filtro no se traduce: las filas que oculta siguen ocultas	Een filter wordt niet omgezet: de rijen die het verbergt blijven verborgen

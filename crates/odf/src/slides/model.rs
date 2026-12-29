@@ -489,6 +489,10 @@ pub struct Body {
 }
 
 impl Body {
+    /// Whether its lines are columns of upright letters, from right to left.
+    pub fn in_columns(&self) -> bool {
+        self.vertical && matches!(self.way, Some("eaVert" | "mongolianVert"))
+    }
     /// Whether it says how to place what is typed later in a shape without text, and not only what
     /// every new shape does: in the middle, with the margins of PowerPoint or those of LibreOffice.
     pub fn places(&self) -> bool {
@@ -703,6 +707,10 @@ pub struct Paragraph {
     pub rtl: Option<bool>,
     /// Where its tabs stop, from the edge of the text.
     pub tabs: Option<Vec<(Emu, TabKind)>>,
+    /// How far the next one is, after those: if it is not as in the whole presentation.
+    pub tab: Option<Emu>,
+    /// Two letters for each one, or spaces: what fills it, and what a decimal one is aligned at. Only ODF has them.
+    pub fills: Option<Box<str>>,
     pub runs: Vec<Run>,
     /// Font at the end of the paragraph (gives empty paragraphs their height).
     pub end: Char,
@@ -725,7 +733,10 @@ impl Paragraph {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
         }
-        c!(align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs, own);
+        c!(align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tab, own);
+        if self.tabs.is_none() {
+            (self.tabs, self.fills) = (o.tabs.clone(), o.fills.clone());
+        }
         self.end.overlay(&o.end);
     }
 }
@@ -880,6 +891,8 @@ pub struct Pres {
     /// Margins of the pages, that only programs which print them look at: left, top, right and bottom.
     pub margins: [Emu; 4],
     pub guides: Vec<Guide>,
+    /// How far a tab goes when nothing says where it stops.
+    pub tab: Option<Emu>,
     /// The sections without slides, each one with the slide that it goes before.
     pub empty_sections: Vec<(usize, String)>,
     /// Scale of a drawing and unit of its dimension lines.

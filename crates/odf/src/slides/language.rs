@@ -47,6 +47,20 @@ impl Lang {
         format!("{whole} fo:language=\"{l}\" fo:country=\"{c}\"")
     }
 }
+/// The whole tag of a language of ODF. The writing and the variants may be in one of its own
+/// (`style:rfc-language-tag`), and the writing also in another attribute (`fo:script`).
+pub fn whole_tag(language: &str, script: Option<&str>, country: Option<&str>, tag: Option<&str>) -> String {
+    let said = |v: &Option<&str>| v.is_some_and(|v| !v.is_empty() && v != "none");
+    if let Some(t) = tag.filter(|t| said(&Some(t)) && Lang::new(t).is_some()) {
+        return t.to_string();
+    }
+    let mut o = language.to_string();
+    for p in [script, country].into_iter().filter(said).flatten() {
+        o.push('-');
+        o.push_str(p);
+    }
+    o
+}
 impl std::fmt::Debug for Lang {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         f.write_str(self.as_str())
