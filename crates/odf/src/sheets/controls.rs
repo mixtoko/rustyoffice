@@ -101,6 +101,24 @@ pub fn vml(v: &[Control], first: usize) -> String {
     v.iter().enumerate().map(|(i, c)| shape(c, &format!("_x0000_s{}", first + i), i + 1)).collect()
 }
 
+/// What is said of the lists that have their own lines, when they go to a file of Office.
+pub const OWN_LINES: &str = "Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.";
+/// Whether a workbook has a list with lines that are not of its cells.
+pub fn own_lines(b: &[u8]) -> bool {
+    let Ok(mut q) = ooxml::Package::from_bytes(b.to_vec()) else { return false };
+    let parts: Vec<String> = q.names().filter(|n| n.starts_with("xl/") && n.ends_with(".vml")).map(String::from).collect();
+    parts.iter().any(|n| {
+        let Ok(b) = q.part(n) else { return false };
+        // Its elements are in an attribute, escaped.
+        memchr::memmem::find_iter(&b, b"ro:form=\"").any(|i| {
+            let kept = &b[i + 9..];
+            let kept = &kept[..memchr::memchr(b'"', kept).unwrap_or(kept.len())];
+            let has = |t: &[u8]| memchr::memmem::find(kept, t).is_some();
+            has(b"form:listbox") && has(b"form:option") && !has(b"form:source-cell-range")
+        })
+    })
+}
+
 type Says = Vec<(String, String)>;
 /// The element of a control, its implementation and its attributes.
 fn says(c: &Control, address: &dyn Fn(&str) -> Option<String>) -> Option<(&'static str, &'static str, Says)> {

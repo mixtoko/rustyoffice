@@ -1463,3 +1463,4 @@ Algún control de formulario se guarda en ODT como una imagen, que no se puede r
 Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	Inprimakiko kontrolek egiten dutena (makroak, helbideak eta gertaerak) ez da gordetzen.
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Inprimakiko kontrolak irudi gisa geratzen dira DOCX batean: beste programetan ezin dira bete.
 Los controles de formulario se guardan en RTF como una imagen.	Inprimakiko kontrolak irudi gisa gordetzen dira RTFn.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Bere lerroak dituen inprimaki-zerrenda hutsik geratzen da Excel-en: han gelaxketatik bakarrik datoz.

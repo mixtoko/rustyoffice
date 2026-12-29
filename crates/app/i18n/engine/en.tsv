@@ -1484,3 +1484,4 @@ Algún control de formulario se guarda en ODT como una imagen, que no se puede r
 Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	What the form controls do (macros, addresses and events) is not kept.
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	The form controls are left as a picture in a DOCX: they cannot be filled in with other programs.
 Los controles de formulario se guardan en RTF como una imagen.	The form controls are saved in RTF as a picture.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	A form list with its own lines is empty in Excel: there they only come from cells.

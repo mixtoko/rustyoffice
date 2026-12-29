@@ -3027,7 +3027,7 @@ impl Ods {
             let href = of_style("fill-image-name").and_then(|n| find("fill-image", &n, "", "")).filter(|_| r.xml.contains(cell_fill::PICTURE));
             match href {
                 Some(href) => {
-                    let said = FILLING.iter().filter_map(|k| Some((*k, of_style(k)?))).collect();
+                    let said = FILLING.iter().filter_map(|k| Some((*k, of_style(k).filter(|v| v.len() < 100)?))).collect();
                     let e = |v: f64| (v.clamp(-1e7, 1e7) * 12_700.).round() as i64;
                     let area = crate::slides::model::Rect { x: 0, y: 0, w: e(r.size.0), h: e(r.size.1), rot: r.turn, fh: false, fv: false };
                     let target = self.media_target(href.trim_start_matches("./").to_string());

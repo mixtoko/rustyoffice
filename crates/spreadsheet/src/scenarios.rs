@@ -17,12 +17,16 @@ pub struct Scenario {
     pub user: String,
     pub locked: bool,
     pub hidden: bool,
+    /// What one of an ODS has and Excel does not, as the file has it.
+    pub odf: String,
     /// The cells and what goes in them, as the file has it: numbers with a point.
     pub cells: Vec<((u32, u32), String)>,
 }
 /// Cells of a scenario, as in Excel, and scenarios of a sheet.
 const MAX_CELLS: usize = 32;
 const MAX: usize = 250;
+const ACTIVE: &str = "is-active=true";
+const RESTING: &str = "is-active=false";
 
 pub(crate) fn read(n: &Node) -> Vec<Scenario> {
     let on = |x: &Node, k: &str| x.attr(k).is_some_and(|v| v == "1" || v == "true");
@@ -34,6 +38,7 @@ pub(crate) fn read(n: &Node) -> Vec<Scenario> {
             user: s.attr("user").unwrap_or("").into(),
             locked: on(s, "locked"),
             hidden: on(s, "hidden"),
+            odf: s.plain_attr("ro:odf").filter(|t| t.len() < 300).unwrap_or("").into(),
             cells: s.all_items("inputCells").take(1000).filter(|c| !on(c, "deleted")).filter_map(|c| Some((cell_ref(c.attr("r")?)?, c.attr("val").unwrap_or("").to_string()))).collect(),
         })
         .collect()
@@ -55,6 +60,9 @@ impl Editor {
     /// Replaces the scenarios of a sheet.
     fn write_scenarios(&mut self, l: &mut Workbook, i: usize, v: Vec<Scenario>) -> R<()> {
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::Scenarios)?;
+        self.put_scenarios(l, i, v)
+    }
+    fn put_scenarios(&mut self, l: &mut Workbook, i: usize, v: Vec<Scenario>) -> R<()> {
         self.tail(l, i, |a, pre| {
             a.root.remove("scenarios");
             if v.is_empty() {
@@ -64,7 +72,7 @@ impl Editor {
             for s in &v {
                 let flag = |on: bool, k: &str| if on { format!(" {k}=\"1\"") } else { String::new() };
                 let text = |t: &str, k: &str| if t.is_empty() { String::new() } else { format!(" {k}=\"{}\"", escape(t)) };
-                let _ = write!(o, "<{pre}scenario name=\"{}\"{}{} count=\"{}\"{}{}>", escape(&s.name), flag(s.locked, "locked"), flag(s.hidden, "hidden"), s.cells.len(), text(&s.user, "user"), text(&s.comment, "comment"));
+                let _ = write!(o, "<{pre}scenario name=\"{}\"{}{} count=\"{}\"{}{}{}>", escape(&s.name), flag(s.locked, "locked"), flag(s.hidden, "hidden"), s.cells.len(), text(&s.user, "user"), text(&s.comment, "comment"), text(&s.odf, "ro:odf"));
                 for (p, t) in &s.cells {
                     let _ = write!(o, "<{pre}inputCells r=\"{}\" val=\"{}\"/>", name_of(*p), escape(t));
                 }
@@ -105,7 +113,7 @@ impl Editor {
         let mut v = h.scenarios.clone();
         let full = v.len() >= MAX;
         match v.iter_mut().find(|x| x.name.eq_ignore_ascii_case(name)) {
-            Some(x) => *x = Scenario { user: std::mem::take(&mut x.user), ..s },
+            Some(x) => *x = Scenario { user: std::mem::take(&mut x.user), odf: std::mem::take(&mut x.odf), ..s },
             None if full => return Err("Ya hay demasiados escenarios".into()),
             None => v.push(s),
         }
@@ -124,7 +132,23 @@ impl Editor {
         let s = l.sheets.get(i).and_then(|h| h.scenarios.get(k)).ok_or("No existe ese escenario")?.clone();
         let first = s.cells.first().ok_or("El escenario está vacío")?.0;
         let v = s.cells.iter().map(|(p, t)| (p.0, p.1, Some(Content::from_value(value(t))), None)).collect();
-        self.change(l, i, v, Range::single(first.0, first.1))
+        // LibreOffice puts what the cells have in the one that is active when it goes to another.
+        let mut all = l.sheets[i].scenarios.clone();
+        for (n, x) in all.iter_mut().enumerate() {
+            let on = x.odf.contains(ACTIVE);
+            if n == k && !on && x.odf.contains(RESTING) {
+                x.odf = x.odf.replace(RESTING, ACTIVE);
+            } else if n != k && on && x.cells.iter().any(|c| s.cells.iter().any(|d| c.0 == d.0)) {
+                x.odf = x.odf.replace(ACTIVE, RESTING);
+            }
+        }
+        if all == l.sheets[i].scenarios {
+            return self.change(l, i, v, Range::single(first.0, first.1));
+        }
+        self.whole(l, (i, Range::single(first.0, first.1)), |e, l| {
+            e.change(l, i, v, Range::single(first.0, first.1))?;
+            e.put_scenarios(l, i, all)
+        })
     }
     /// A new sheet with the values of every scenario and what the cells of `results` give with
     /// each one. Returns the new sheet.
@@ -236,5 +260,29 @@ mod tests {
         assert_eq!(l.sheets[0].scenarios[0].cells.len(), 1);
         e.remove_scenario(&mut l, 0, 0).unwrap();
         assert_eq!(l.sheets[0].scenarios.len(), 1);
+    }
+    /// The one that is shown is the active one of an ODS, and another one with the same cells is not any more.
+    #[test]
+    fn the_one_shown_is_the_active_one() {
+        let (mut l, mut e) = workbook(&["2;3"]);
+        let r = |s| Range::read(s).unwrap();
+        for (n, a) in [("One", "A1"), ("Two", "A1"), ("Other", "B1")] {
+            e.save_scenario(&mut l, 0, n, "", &[r(a)]).unwrap();
+        }
+        let mut v = l.sheets[0].scenarios.clone();
+        for (s, on) in v.iter_mut().zip([true, false, true]) {
+            s.odf = format!("is-active={on};border-color=#ff0000");
+        }
+        e.write_scenarios(&mut l, 0, v.clone()).unwrap();
+        let on = |l: &Workbook| l.sheets[0].scenarios.iter().map(|s| s.odf.contains("is-active=true")).collect::<Vec<_>>();
+        e.show_scenario(&mut l, 0, 1).unwrap();
+        assert_eq!(on(&l), [false, true, true]);
+        let b = Workbook::from_package(&mut ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap(), &mut |_| {}).unwrap();
+        assert_eq!(b.sheets[0].scenarios, l.sheets[0].scenarios);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(l.sheets[0].scenarios, v);
+        // Saved again with other values it keeps its border.
+        e.save_scenario(&mut l, 0, "Two", "", &[r("A1:B1")]).unwrap();
+        assert!(l.sheets[0].scenarios[1].odf.ends_with("#ff0000"));
     }
 }

@@ -1483,3 +1483,4 @@ Algún control de formulario se guarda en ODT como una imagen, que no se puede r
 Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	El que fan els controls de formulari (macros, adreces i esdeveniments) no es conserva.
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Els controls de formulari queden en un DOCX com una imatge: en altres programes no es poden emplenar.
 Los controles de formulario se guardan en RTF como una imagen.	Els controls de formulari es desen en RTF com una imatge.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Una llista de formulari amb línies pròpies queda buida a l'Excel: allà només surten de cel·les.

@@ -165,6 +165,20 @@ fn a_shape_filled_with_a_picture_keeps_it() {
     assert!(q.part(at).unwrap() == png);
 }
 
+/// Which scenario is active, the colour of its border and what is copied with it. What is no colour is not kept.
+#[test]
+fn a_scenario_is_as_it_was() {
+    let table = |name: &str, more: &str| format!(r#"<table:table table:name="{name}"><table:scenario table:scenario-ranges="S.A1:S.A1" table:protected="true" {more}/><table:table-column/><table:table-row><table:table-cell office:value-type="float" office:value="9"/></table:table-row></table:table>"#);
+    let after = table("Low", r##"table:is-active="true" table:border-color="#ff0000" table:copy-back="false" table:copy-styles="false""##) + &table("High", r#"table:is-active="false" table:border-color="red;is-active=true""#);
+    let content = part(&ods("", "", "", "", "", &[]), "content.xml").replacen("</office:spreadsheet>", &(after + "</office:spreadsheet>"), 1);
+    let mut q = ooxml::Package::from_bytes(ods("", "", "", "", "", &[])).unwrap();
+    q.set("content.xml", content.into_bytes());
+    let x = back(&to_xlsx(&q.write().unwrap()).unwrap().bytes);
+    let said: Vec<&str> = x.split("<table:scenario ").skip(1).map(|s| s.split("/>").next().unwrap()).collect();
+    all_in(said[0], &[r#"table:is-active="true""#, r##"table:border-color="#ff0000""##, r#"table:copy-back="false""#, r#"table:copy-styles="false""#]);
+    assert!(said[1].contains(r#"table:is-active="false""#) && !said[1].contains("border-color"), "{}", said[1]);
+}
+
 /// What has no place here is said.
 #[test]
 fn what_is_lost_is_said() {
