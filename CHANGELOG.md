@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- AI agents can add text, tables, pictures and charts at the end of a document that has notes, a header or a footer without saying after which paragraph. It was refused.
 - RustyImpress: a slide that is duplicated, pasted or brought from another presentation keeps what is drawn in its notes: pictures, shapes and links. Only the text came.
 - RustyImpress: the sections of a PowerPoint presentation that have no slides stay when it is saved. Adding, moving or deleting any slide deleted them.
 - RustyImpress: a button of a slide master that leads to a slide keeps its link when both come from another presentation.
