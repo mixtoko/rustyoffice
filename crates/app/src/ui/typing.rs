@@ -348,9 +348,12 @@ fn notes_alone(mut v: Vec<String>) -> Vec<String> {
     // A note may be an item of a list.
     let item = |s: &str| s.split_once(". ").filter(|x| !x.0.is_empty() && x.0.bytes().all(|c| c.is_ascii_digit())).map_or(0, |x| x.0.len() + 2);
     let is_note = |s: &String| s[item(s)..].strip_prefix('[').and_then(|r| r.split_once("] ")).is_some_and(|(n, _)| !n.is_empty() && n.chars().all(of_number));
-    if let Some(i) = v.iter().position(is_note) {
+    // One that begins with a table does not say its number: it is after the last text that calls a note.
+    let calls = |s: &String| s.split('[').skip(1).any(|r| r.split_once(']').is_some_and(|(n, _)| !n.is_empty() && n.chars().all(of_number)));
+    let table = |v: &[String]| v.iter().rposition(calls).map(|i| i + 1).filter(|i| v.get(*i).is_some_and(|l| l.contains('\t')));
+    if let Some(i) = v.iter().position(is_note).or_else(|| table(&v)) {
         let notes: String = v.drain(i..).collect();
-        v.push(notes.chars().filter(|c| !c.is_whitespace() && !of_number(*c)).collect());
+        v.push(notes.chars().filter(|c| !c.is_whitespace() && !of_number(*c) && !matches!(c, '[' | ']')).collect());
     }
     v
 }
