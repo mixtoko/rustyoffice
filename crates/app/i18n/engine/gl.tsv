@@ -1464,3 +1464,7 @@ Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se c
 Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Os controis de formulario quedan nun DOCX como unha imaxe: noutros programas non se poden cubrir.
 Los controles de formulario se guardan en RTF como una imagen.	Os controis de formulario gárdanse en RTF como unha imaxe.
 Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Unha lista de formulario con liñas propias queda baleira en Excel: alí só saen de celas.
+Los controles de contenido que tienen una imagen, o filas o celdas de una tabla, se guardan en ODT como lo que tienen dentro.	Os controis de contido que teñen unha imaxe, ou filas ou celas dunha táboa, gárdanse en ODT como o que teñen dentro.
+Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.	Os controis ActiveX gárdanse en ODT como unha imaxe: alí xa non se poden usar.
+Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.	Os vídeos de internet gárdanse en ODT como a súa imaxe, sen o vídeo.
+Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.	Os documentos que un documento mestre de Word ten noutros ficheiros non se gardan en ODT.

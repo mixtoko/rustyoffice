@@ -1917,6 +1917,10 @@ impl L<'_, '_> {
             self.number = frame.child("wp:docPr").and_then(|d| d.attr("id")?.parse().ok());
             return framed(self.figure(g, (width, height), anchor, name, description), kept);
         }
+        if let Some(c) = gd.child("wpc:wpc") {
+            self.number = frame.child("wp:docPr").and_then(|d| d.attr("id")?.parse().ok());
+            return framed(self.figure(&shapes::canvas(c, (width, height)), (width, height), anchor, name, description), kept);
+        }
         if gd.find("c:chart").is_some() || gd.attr("uri").is_some_and(|u| u.contains("chart")) {
             if self.paint.is_some() {
                 let middle = self.painted_chart(gd, (width, height));
@@ -2004,6 +2008,8 @@ impl L<'_, '_> {
     fn vml(&mut self, p: &E) -> Option<Ins> {
         // The shape, not the type it is made from (`v:shapetype` goes before it).
         let shape = p.elems().find(|x| x.n.starts_with("v:") && x.n != "v:shapetype")?;
+        let rule = shape.attr("o:hr").is_some_and(|v| matches!(v, "t" | "true")).then(|| vml::rule(shape, self.text_width));
+        let shape = rule.as_ref().unwrap_or(shape);
         let style = shape.attr("style").unwrap_or("");
         let datum = |k: &str| style.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k)).and_then(|x| length(x.1.trim()));
         self.learn_vml(p);
@@ -2357,7 +2363,7 @@ fn after_mark(body: &mut [Block]) {
 }
 /// The branch of `mc:AlternateContent` that we understand; `chart` says if a chart of Office 2016 can be drawn.
 fn choose(x: &E, chart: impl FnOnce(&E) -> bool) -> Option<&E> {
-    let choice = x.children("mc:Choice").find(|c| c.attr("Requires").is_some_and(|r| r.split_whitespace().all(|p| matches!(p, "wps" | "wpg" | "w14" | "w15" | "wp14" | "a14" | "cx1" | "cx2" | "cx3" | "cx4" | "cx5" | "cx6" | "cx7" | "cx8"))));
+    let choice = x.children("mc:Choice").find(|c| c.attr("Requires").is_some_and(|r| r.split_whitespace().all(|p| matches!(p, "wps" | "wpg" | "wpc" | "w14" | "w15" | "wp14" | "a14" | "cx1" | "cx2" | "cx3" | "cx4" | "cx5" | "cx6" | "cx7" | "cx8"))));
     let choice = choice.filter(|c| c.find("cx:chart").is_none_or(chart) || x.child("mc:Fallback").is_none());
     choice.or(x.child("mc:Fallback"))
 }

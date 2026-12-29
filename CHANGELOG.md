@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: a freeform shape made in Word keeps its line when it is cut and pasted, or when the changes beside it are accepted or rejected. Its first point was deleted, and the shape could not be drawn any more.
+- RustyWriter: a drawing canvas of Word is saved in an ODT with all its shapes, texts and pictures. It was left empty without a word.
+- RustyWriter: a horizontal line of Word has its width in an ODT. It was so narrow that it was not seen.
+- RustyWriter: a check box of Word with signs of its own keeps them in an ODT and back.
+- RustyWriter: saving a DOCX as ODT says when ActiveX controls, online videos, the parts of a master document, or the content controls around pictures, rows and cells do not get there. It was not said.
 - RustyCalc: a shape filled with a picture is seen and printed with it, and keeps it when an ODS is saved, in tiles, stretched or once, and also from ODS to XLSX and back. It became a plain colour in an ODS, and in an XLSX it was not seen.
 - RustyCalc: the scenarios of an ODS keep the colour of their border, what is copied with them and which one is active when it is saved.
 - RustyCalc: saving an ODS as XLSX says when a form list has its own lines, which are empty in Excel. It was not said.

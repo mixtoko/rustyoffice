@@ -4,7 +4,7 @@ use super::dom::E;
 use super::model::Doc;
 use std::collections::{HashMap, HashSet};
 
-const LOST: [&str; 13] = [
+const LOST: [&str; 17] = [
     "Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.",
     "Las animaciones de las letras se guardan en ODT, pero otros programas las enseñan como un parpadeo.",
     "El texto ajustado a un ancho se guarda en ODT, pero otros programas lo enseñan con su ancho normal.",
@@ -18,6 +18,10 @@ const LOST: [&str; 13] = [
     "La numeración con un formato que ODT no tiene se guarda, pero otros programas la enseñan con cifras.",
     "Los estilos de tabla se guardan en ODT como el formato de cada celda.",
     "Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.",
+    "Los controles de contenido que tienen una imagen, o filas o celdas de una tabla, se guardan en ODT como lo que tienen dentro.",
+    "Los controles ActiveX se guardan en ODT como una imagen: allí ya no se pueden usar.",
+    "Los vídeos de internet se guardan en ODT como su imagen, sin el vídeo.",
+    "Los documentos que un documento maestro de Word tiene en otros archivos no se guardan en ODT.",
 ];
 const EFFECTS: usize = 0;
 const ANIMATED: usize = 1;
@@ -32,13 +36,17 @@ const LEGAL: usize = 9;
 const NUMBERS: usize = 10;
 const TABLES: usize = 11;
 const UNSEEN: usize = 12;
+const HELD: usize = 13;
+const ACTIVE: usize = 14;
+const VIDEO: usize = 15;
+const CHAPTERS: usize = 16;
 
 #[derive(Default)]
 pub(super) struct Unsaid {
-    lost: u16,
+    lost: u32,
     /// The styles and the lists that the text uses, and what is lost with each one.
     used: [HashSet<String>; 2],
-    of: [HashMap<String, u16>; 2],
+    of: [HashMap<String, u32>; 2],
 }
 
 fn on(x: &E) -> bool {
@@ -54,6 +62,7 @@ fn of(x: &E, within: &str) -> Option<usize> {
             "w14:textOutline" if something(x) => EFFECTS,
             "w14:textFill" if x.child("w14:gradFill").is_some() => EFFECTS,
             "wp:anchor" if veiled(x) => UNSEEN,
+            "wp15:webVideoPr" => VIDEO,
             _ => return None,
         },
         Some(n) => match n {
@@ -64,6 +73,11 @@ fn of(x: &E, within: &str) -> Option<usize> {
             "mirrorIndents" if on(x) => MIRRORED,
             "tl2br" | "tr2bl" if on(x) => DIAGONAL,
             "hidden" if within == "w:trPr" && on(x) => HIDDEN,
+            "picture" if within == "w:sdtPr" => HELD,
+            // Only a table and a row have them loose.
+            "tr" | "tc" if within == "w:sdtContent" => HELD,
+            "control" if within == "w:object" || within == "w:pict" => ACTIVE,
+            "subDoc" => CHAPTERS,
             // Word says always the usual one of the printer: only another for the first page counts.
             "paperSrc" if x.attr("w:first") != x.attr("w:other") => TRAY,
             "pgNumType" if x.attr("w:fmt").is_some_and(in_figures) => NUMBERS,
@@ -99,7 +113,7 @@ fn each<'e>(e: &'e E, f: &mut dyn FnMut(&'e E, &'e str)) {
         }
     }
 }
-fn all(e: &E) -> u16 {
+fn all(e: &E) -> u32 {
     let mut v = 0;
     each(e, &mut |x, within| v |= of(x, within).map_or(0, |i| 1 << i));
     v
@@ -135,7 +149,7 @@ impl Unsaid {
     }
     pub(super) fn numbering(&mut self, e: &E) {
         let level = |l: &E| l.attr("w:ilvl").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
-        let mut lists: HashMap<&str, u16> = HashMap::new();
+        let mut lists: HashMap<&str, u32> = HashMap::new();
         for a in e.children("w:abstractNum") {
             // The levels above one that is all in figures, if they are not.
             let figures = |l: &E| matches!(l.child("w:numFmt").and_then(|f| f.attr("w:val")), None | Some("decimal"));
