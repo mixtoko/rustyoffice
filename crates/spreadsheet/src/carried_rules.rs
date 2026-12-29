@@ -438,6 +438,10 @@ impl Editor {
     pub(crate) fn pasted_rules(&self, l: &Workbook, i: usize, what: &Clipboard, dest: Range, transpose: bool) -> Carried {
         let o = what.range;
         // Whole columns and rows are pasted as far as they are used.
+        // As when filling, a list with a filter keeps its own.
+        if !Self::unseen(&l.sheets[i], dest, what, Self::one_target(dest, what, transpose).0).is_empty() {
+            return Carried::default();
+        }
         let (rows, cols) = if transpose { (dest.c1 - dest.c0, dest.f1 - dest.f0) } else { (dest.f1 - dest.f0, dest.c1 - dest.c0) };
         let from = Range { f1: if o.f1 - o.f0 == MAX_ROWS - 1 { o.f0 + rows } else { o.f1 }, c1: if o.c1 - o.c0 == MAX_COLS - 1 { o.c0 + cols } else { o.c1 }, ..o };
         self.spread(l, i, &[Spread { from, to: dest, transpose }], &what.carries)
