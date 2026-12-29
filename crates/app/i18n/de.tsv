@@ -4746,6 +4746,7 @@ Copiar la ruta	Pfad kopieren
 Guardar como imagen…	Als Bild speichern…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Einige bedingte Formate oder Gültigkeitsregeln bestehen aus zu vielen Teilen: Sie wurden nicht mit den Zellen übernommen.
 {} con fórmula	{} mit Formel
+{} sin tocar, en filas que oculta el filtro	{} unverändert, in Zeilen, die der Filter ausblendet
 menú::Sección	Abschnitt
 Añadir una sección…	Abschnitt hinzufügen…
 Sección nueva	Neuer Abschnitt
