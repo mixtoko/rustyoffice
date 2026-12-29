@@ -1475,3 +1475,5 @@ el servidor no admite más descargas por ahora: inténtalo más tarde	por agora 
 la descarga lleva a un servidor que no es de GitHub	a transferência leva a um servidor que não é do GitHub
 La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	A lista tem totais entre as suas colunas, que deixariam de somar as delas: retire-os primeiro ou selecione só as colunas de um grupo
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	A lista tem totais entre as suas linhas, que deixariam de somar as deles: retire-os primeiro ou selecione só as linhas de um grupo
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	Os subtotais automáticos de um intervalo com botões de filtro não são guardados: ficam os resultados.
+La imagen que rellena una forma no se guarda: queda un color.	A imagem que preenche uma forma não é guardada: fica uma cor.

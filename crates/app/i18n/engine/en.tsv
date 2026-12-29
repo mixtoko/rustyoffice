@@ -1476,3 +1476,5 @@ el servidor no admite más descargas por ahora: inténtalo más tarde	the server
 la descarga lleva a un servidor que no es de GitHub	the download leads to a server that is not GitHub's
 La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	The list has totals among its columns, which would no longer add up their own: remove them first, or select only the columns of one group
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	The list has totals among its rows, which would no longer add up their own: remove them first, or select only the rows of one group
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	The automatic subtotals of a range with filter buttons are not saved: their results stay.
+La imagen que rellena una forma no se guarda: queda un color.	The picture that fills a shape is not saved: a colour stays.

@@ -805,3 +805,5 @@ el campo de firma exige un sello de tiempo, y RustyOffice no sabe ponerlo	o camp
 ese campo de firma ya no está o ya está firmado	esse campo de assinatura não está mais lá ou já está assinado
 el servidor no admite más descargas por ahora: inténtalo más tarde	por enquanto o servidor não aceita mais downloads: tente mais tarde
 la descarga lleva a un servidor que no es de GitHub	o download leva a um servidor que não é do GitHub
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	Os subtotais automáticos de um intervalo com botões de filtro não são salvos: ficam os resultados.
+La imagen que rellena una forma no se guarda: queda un color.	A imagem que preenche uma forma não é salva: fica uma cor.
