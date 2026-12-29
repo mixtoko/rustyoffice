@@ -234,6 +234,8 @@ struct Xlsx {
     /// The data styles of those that a code does not say.
     whole: HashMap<u32, String>,
     fonts: Vec<Font>,
+    /// Pixels of a digit of the usual letter.
+    digit: f64,
     fills: Vec<Option<Color>>,
     /// Those that are not of one colour, as an attribute.
     paints: Vec<Box<str>>,
@@ -739,6 +741,7 @@ impl Xlsx {
             self.xfs.push(Xf::default());
         }
         if self.fonts.is_empty() {
+            self.digit = 7.;
             self.fonts.push(Font { name: Some("Calibri".into()), size: Some(11.), ..Default::default() });
         }
         self.used = vec![false; self.xfs.len()];
@@ -904,6 +907,7 @@ impl Xlsx {
                 }
             }
         }
+        self.digit = ooxml::digits::of_styles(n);
         for f in n.child("fonts").iter().flat_map(|x| x.all_items("font")) {
             self.fonts.push(self.font(f));
         }
@@ -1688,9 +1692,9 @@ impl Xlsx {
         let default_row = if default_fixed || self.row_default.is_none_or(|h| (h - default_height).abs() > SAME_HEIGHT) { Some(self.row_style(default_height, default_fixed)) } else { None };
         let default_width_pt = format
             .and_then(|f| f.num::<f64>("defaultColWidth"))
-            .map(|w| w * 7.)
-            .or_else(|| format.and_then(|f| f.num::<f64>("baseColWidth")).map(|b| ((b * 7. + 5.) / 8.).ceil() * 8.))
-            .unwrap_or(64.)
+            .map(|w| w * self.digit)
+            .or_else(|| format.and_then(|f| f.num::<f64>("baseColWidth")).map(|b| ooxml::digits::usual(b, self.digit)))
+            .unwrap_or(ooxml::digits::usual(8., self.digit))
             * 0.75;
         let mut cols: Vec<(u32, u32, f64, bool, usize)> = vec![];
         // Those with a width given by hand.
@@ -1700,7 +1704,7 @@ impl Xlsx {
             if a == 0 || z < a || a > MAX_COLS {
                 continue;
             }
-            let width = c.num::<f64>("width").filter(|w| w.is_finite() && *w >= 0.).map_or(default_width_pt, |w| w * 7. * 0.75);
+            let width = c.num::<f64>("width").filter(|w| w.is_finite() && *w >= 0.).map_or(default_width_pt, |w| w * self.digit * 0.75);
             let says = |k| c.attr(k).is_some_and(|x| x == "1" || x == "true");
             if says("customWidth") && !says("bestFit") {
                 held.push((a - 1, z));

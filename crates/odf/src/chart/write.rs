@@ -380,6 +380,7 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         let _ = write!(p, " chart:interpolation=\"{s}\"");
     }
     p += &extras::between(groups.iter().map(|g| g.1));
+    p += &groups.iter().find(|g| g.1.is("bubbleChart")).map(|g| extras::bubbles(g.1)).unwrap_or_default();
     if base.is_round() {
         let turned = if first.is("pie3DChart") { ch.path(&["view3D", "rotY"]) } else { first.child("firstSliceAng") };
         let a = turned.and_then(|a| a.num::<f64>("val")).filter(|a| a.is_finite()).unwrap_or(0.);
@@ -661,6 +662,7 @@ impl W<'_> {
             let _ = write!(p, " chart:gap-width=\"{}\" chart:overlap=\"{}\"", num("gapWidth").unwrap_or(150).clamp(0, 500), num("overlap").unwrap_or(0).clamp(-100, 100));
         }
         p += &n.map(extras::units).unwrap_or_default();
+        p += &n.map(extras::axis).unwrap_or_default();
         let format = n.and_then(|n| n.child("numFmt"));
         // The cells of a chart with its own data say no format, and LibreOffice would follow them.
         let own = matches!(self.data, Data::Own) && format.and_then(|f| f.attr("formatCode")).is_some_and(|c| c != "General");
@@ -853,7 +855,12 @@ impl W<'_> {
 
     fn data_points<'n>(&mut self, x: &mut String, s: &Series<'n>, single: bool) {
         let n = s.n;
-        let count = self.table.last().map_or(0, |c| c.cells.len()).min(MAX_ROWS);
+        let mut count = self.table.last().map_or(0, |c| c.cells.len());
+        if let (0, Data::Sheets(h)) = (count, self.data) {
+            // Other programs do not write the values, which are in the cells.
+            count = n.child("val").or(n.child("yVal")).and_then(formula).and_then(|f| address(f, h)).map_or(0, |r| super::read::cells_of(&r));
+        }
+        let count = count.min(MAX_ROWS);
         // Each slice has its colour, and so do the columns of a chart that varies them.
         let varied = s.kind.is_round() || single && s.kind == Kind::Bar && flag(s.group, "varyColors").unwrap_or(false);
         let labels = n.child("dLbls");
@@ -950,7 +957,8 @@ impl W<'_> {
         let mut p = match val(e, "errValType").unwrap_or("fixedVal") {
             "fixedVal" => format!(" chart:error-category=\"constant\" chart:error-lower-limit=\"{0}\" chart:error-upper-limit=\"{0}\"", number(v)),
             "percentage" => format!(" chart:error-category=\"percentage\" chart:error-percentage=\"{}\"", number(v)),
-            "stdDev" => " chart:error-category=\"standard-deviation\"".into(),
+            // ODF has only one of them on each side.
+            "stdDev" => format!(" chart:error-category=\"standard-deviation\"{}", if v == 1. { String::new() } else { format!(" ro:error-times=\"{}\"", number(v)) }),
             "stdErr" => " chart:error-category=\"standard-error\"".into(),
             _ => {
                 let mut p = " chart:error-category=\"cell-range\"".to_string();
@@ -964,6 +972,9 @@ impl W<'_> {
         };
         let bars = val(e, "errBarType").unwrap_or("both");
         let _ = write!(p, " chart:error-upper-indicator=\"{}\" chart:error-lower-indicator=\"{}\"", bars != "minus", bars != "plus");
+        if flag(e, "noEndCap").unwrap_or(false) {
+            p += " ro:error-caps=\"false\"";
+        }
         let line = self.line(e.child("spPr"), Some(0x59_5959));
         let style = self.st.name(&p, &line, "", None);
         let _ = write!(x, "<chart:error-indicator chart:style-name=\"{style}\" chart:dimension=\"{}\"/>", if val(e, "errDir") == Some("x") { "x" } else { "y" });

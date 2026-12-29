@@ -1184,6 +1184,23 @@ fn the_usual_width_is_not_by_hand() {
     }
 }
 
+/// An inch is 96 pixels: 12 digits of the letter of the default style, if they take 8, or 13.7143 of 7.
+#[test]
+fn the_widths_go_by_the_letter_of_the_default_style() {
+    let auto = "<style:style style:name=\"co1\" style:family=\"table-column\"><style:table-column-properties style:column-width=\"1in\"/></style:style>";
+    let body = "<table:table table:name=\"H\"><table:table-column table:style-name=\"co1\"/><table:table-row><table:table-cell office:value-type=\"string\"><text:p>a</text:p></table:table-cell></table:table-row></table:table>";
+    for (font, size, digits) in [("Liberation Serif", 12, " width=\"12\""), ("Liberation Sans", 10, " width=\"13.7143\""), ("Verdana", 10, " width=\"12\"")] {
+        let look = format!("<style:style style:name=\"Default\" style:family=\"table-cell\"><style:text-properties fo:font-family=\"{font}\" fo:font-size=\"{size}pt\"/></style:style>");
+        let x = to_xlsx(&ods(auto, body, &look, "")).unwrap().bytes;
+        let s = String::from_utf8(Package::from_bytes(x.clone()).unwrap().part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        assert!(s.contains(digits), "{font}: {s}");
+        assert_eq!(workbook(&x).sheets[0].width.size(0), 96., "{font}");
+        // As it is measured in the file, and not only here.
+        let o = Package::from_bytes(from_xlsx(&x).unwrap().bytes).unwrap().part("content.xml").unwrap().to_vec();
+        assert!(String::from_utf8(o).unwrap().contains("column-width=\"2.54cm\""), "{font}");
+    }
+}
+
 /// The one that is given to all the columns without one of their own.
 #[test]
 fn another_usual_width_round_trip() {

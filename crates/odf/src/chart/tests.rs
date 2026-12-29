@@ -72,6 +72,39 @@ fn columns_keep_everything() {
     }
 }
 
+/// What ODF has no word for goes with it and comes back, if it is still what it may be.
+#[test]
+fn what_odf_does_not_say_of_axes_bubbles_and_errors() {
+    let more = |p: Node| {
+        let o = there(&p, SHEET);
+        let x = to_ooxml(&o, SHEET).unwrap().xml;
+        x
+    };
+    let axis = |more: &str, scaling: &str| format!("<c:catAx><c:axId val=\"1\"/><c:scaling/><c:crossAx val=\"2\"/>{more}</c:catAx><c:valAx><c:axId val=\"2\"/><c:scaling>{scaling}</c:scaling><c:crossAx val=\"1\"/></c:valAx>");
+    let bars = |s: &str, a: String| part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{s}{AX}</c:barChart>{a}</c:plotArea>"));
+    let said = "<c:auto val=\"0\"/><c:lblAlgn val=\"l\"/><c:lblOffset val=\"250\"/><c:tickLblSkip val=\"2\"/><c:tickMarkSkip val=\"3\"/><c:noMultiLvlLbl val=\"1\"/>";
+    let x = more(bars(&ser(0, ""), axis(said, "<c:logBase val=\"2\"/>")));
+    assert!(x.contains(said) && x.contains("<c:logBase val=\"2\"/>"), "{x}");
+    // And what cannot be is what is usual.
+    let x = more(bars(&ser(0, ""), axis("<c:lblAlgn val=\"x\"/><c:lblOffset val=\"1e2\"/><c:tickLblSkip val=\"0\"/>", "<c:logBase val=\"1\"/>")));
+    assert!(x.contains("<c:auto val=\"1\"/><c:lblAlgn val=\"ctr\"/><c:lblOffset val=\"100\"/><c:noMultiLvlLbl val=\"0\"/>") && x.contains("<c:logBase val=\"10\"/>"), "{x}");
+    let errors = "<c:errBars><c:errBarType val=\"both\"/><c:errValType val=\"stdDev\"/><c:noEndCap val=\"1\"/><c:val val=\"1.5\"/></c:errBars>";
+    let x = more(bars(&ser(0, errors), axis("", "")));
+    assert!(x.contains("<c:noEndCap val=\"1\"/><c:val val=\"1.5\"/>"), "{x}");
+    let size = "<c:bubbleScale val=\"55\"/><c:showNegBubbles val=\"1\"/><c:sizeRepresents val=\"w\"/>";
+    let numbers = |k: &str, c: &str| format!("<c:{k}><c:numRef><c:f>H!${c}$2:${c}$3</c:f><c:numCache><c:ptCount val=\"2\"/><c:pt idx=\"0\"><c:v>1</c:v></c:pt><c:pt idx=\"1\"><c:v>2</c:v></c:pt></c:numCache></c:numRef></c:{k}>");
+    let x = more(part(&format!("<c:plotArea><c:bubbleChart><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>{}{}{}</c:ser>{size}{AX}</c:bubbleChart>{}</c:plotArea>", numbers("xVal", "A"), numbers("yVal", "B"), numbers("bubbleSize", "C"), axes(""))));
+    assert!(x.contains(size), "{x}");
+}
+/// Other programs, as those that make a workbook with a script, write only where the values are.
+#[test]
+fn the_points_of_a_chart_without_its_values() {
+    let own = "<c:dPt><c:idx val=\"1\"/><c:explosion val=\"30\"/></c:dPt><c:dLbls><c:dLbl><c:idx val=\"2\"/><c:showVal val=\"1\"/></c:dLbl><c:showVal val=\"0\"/></c:dLbls>";
+    let p = part(&format!("<c:plotArea><c:pieChart><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>{own}<c:val><c:numRef><c:f>H!$B$2:$B$5</c:f></c:numRef></c:val></c:ser></c:pieChart></c:plotArea>"));
+    let x = to_ooxml(&there(&p, SHEET), SHEET).unwrap().xml;
+    assert!(x.contains("<c:explosion val=\"30\"/>") && x.contains("<c:dLbl><c:idx val=\"2\"/>"), "{x}");
+}
+
 #[test]
 fn kinds_and_stacking() {
     for (kind, grouping, t, s) in [

@@ -586,10 +586,11 @@ impl Editor {
     fn widths_held(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)], held: bool) -> R<()> {
         let (Some(first), Some(end)) = (v.first(), v.last()) else { return Ok(()) };
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatColumns)?;
+        let widest = l.styles.widest();
         if self.is_csv() {
             let h = Arc::make_mut(&mut l.sheets[i]);
             for x in v {
-                h.width.set(x.0, x.1, x.2.clamp(0., 1790.));
+                h.width.set(x.0, x.1, x.2.clamp(0., widest));
                 h.hold_widths(x.0, x.1, held);
             }
             return Ok(());
@@ -597,7 +598,7 @@ impl Editor {
         self.whole(l, (i, Range { f0: 0, c0: first.0, f1: MAX_ROWS - 1, c1: end.1 }), |s, l| {
             let h = Arc::make_mut(&mut l.sheets[i]);
             for (a, b, w) in v {
-                let w = w.clamp(0., 1790.);
+                let w = w.clamp(0., widest);
                 h.width.set(*a, *b, w);
                 h.hold_widths(*a, *b, held);
                 s.k[i].column((*a, *b, Some(w), None));
@@ -612,6 +613,7 @@ impl Editor {
         if !(1. ..=1790.).contains(&px) {
             return Err("El ancho tiene que estar entre 1 y 1790 píxeles".into());
         }
+        let px = px.min(l.styles.widest());
         let csv = self.is_csv();
         let apply = |s: &mut Editor, l: &mut Workbook| {
             let h = Arc::make_mut(&mut l.sheets[i]);
@@ -634,7 +636,8 @@ impl Editor {
     }
     /// Widths that follow from the last change: undone with it, without a step of their own.
     pub fn grow_widths(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> R<()> {
-        let v: Vec<(u32, u32, f32)> = v.iter().map(|(a, b, w)| (*a, *b, w.clamp(0., 1790.))).collect();
+        let widest = l.styles.widest();
+        let v: Vec<(u32, u32, f32)> = v.iter().map(|(a, b, w)| (*a, *b, w.clamp(0., widest))).collect();
         self.widths_after(l, i, &v);
         Ok(())
     }
@@ -922,6 +925,37 @@ mod tests {
             let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
             assert_eq!(widths(&Workbook::from_package(&mut q, &mut |_| {}).unwrap()), was);
         }
+    }
+    /// The widths are said in digits of the letter of Normal, which in Times New Roman 12 take 8 pixels.
+    #[test]
+    fn the_widths_go_by_the_letter_of_normal() {
+        let (l, mut e) = workbook(&[("A1", "x")], "");
+        let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        let cols = "<cols><col min=\"2\" max=\"2\" width=\"20\" customWidth=\"1\"/><col min=\"3\" max=\"3\" width=\"255\" customWidth=\"1\"/></cols>";
+        let bare = &s[s.find("<sheetFormatPr").unwrap()..s.find("<sheetData").unwrap()];
+        q.set("xl/worksheets/sheet1.xml", s.replace(bare, &format!("<sheetFormatPr defaultRowHeight=\"15\"/>{cols}")).into_bytes());
+        let s = String::from_utf8(q.part("xl/styles.xml").unwrap().to_vec()).unwrap();
+        let (i, j) = (s.find("<fonts").unwrap(), s.find("</fonts>").unwrap());
+        q.set("xl/styles.xml", format!("{}<fonts count=\"1\"><font><sz val=\"12\"/><name val=\"Times New Roman\"/></font>{}", &s[..i], &s[j..]).into_bytes());
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let widths = |l: &Workbook| [0, 1, 2, 3].map(|c| l.sheets[0].width.size(c));
+        assert_eq!(widths(&l), [72., 160., 2040., 72.]);
+        e.widths_of(&mut l, 0, &[(3, 3, 100.), (4, 4, 9999.)]).unwrap();
+        assert_eq!((l.sheets[0].width.size(3), l.sheets[0].width.size(4)), (100., 2045.));
+        let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        assert!(s.contains(" width=\"12.5\"") && s.contains(" width=\"20\""), "{s}");
+        assert_eq!(widths(&Workbook::from_package(&mut q, &mut |_| {}).unwrap()), [72., 160., 2040., 100.]);
+        // Another letter in Normal: as many digits as there were.
+        e.style(&mut l, 0, r("A1"), &|_, _| vec![crate::stylize::Restyle::Font("Verdana".into())]).unwrap();
+        e.update_cell_style(&mut l, 0, r("A1")).unwrap();
+        e.widths_of(&mut l, 0, &[(5, 5, 80.)]).unwrap();
+        let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        assert!(s.contains(" width=\"12.5\"") && s.contains(" width=\"10\""), "{s}");
+        assert_eq!(widths(&Workbook::from_package(&mut q, &mut |_| {}).unwrap()), [88., 200., 2550., 125.]);
     }
     fn formula(l: &Workbook, a: &str) -> String {
         l.sheets[0].formula(r(a).f0, r(a).c0).unwrap_or_default()
