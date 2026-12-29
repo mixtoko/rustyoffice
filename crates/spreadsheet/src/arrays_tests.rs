@@ -981,3 +981,31 @@ fn whole_columns_and_whole_rows_cross() {
         }
     });
 }
+/// An array of a function that is not known here has no value once what it reads changes. Who read the cells that it
+/// had gave a number as if they were empty.
+#[test]
+fn who_reads_an_array_that_is_not_known_has_no_value_either() {
+    let sheet = "<row r=\"1\"><c r=\"A1\"><v>3</v></c><c r=\"D1\" cm=\"1\"><f t=\"array\" ref=\"D1:E2\">_xlfn.GROUPBY(A1:A2,A1:A2,_xleta.SUM,0,0)</f><v>1</v></c><c r=\"E1\"><v>1</v></c><c r=\"G1\"><f>SUM(E1:E2)</f><v>4</v></c></row><row r=\"2\"><c r=\"A2\"><v>1</v></c><c r=\"D2\"><v>3</v></c><c r=\"E2\"><v>3</v></c></row>";
+    let mut q = crate::blank::template("H");
+    let part = "xl/worksheets/sheet1.xml";
+    let s = String::from_utf8(q.part(part).unwrap()).unwrap();
+    let rows = if s.contains("<sheetData/>") { "<sheetData/>" } else { "<sheetData></sheetData>" };
+    assert!(s.contains(rows), "{s}");
+    q.set(part, s.replace(rows, &format!("<sheetData>{sheet}</sheetData>")).into_bytes());
+    let meta = "<metadata xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:xda=\"http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray\"><metadataTypes count=\"1\"><metadataType name=\"XLDAPR\" minSupportedVersion=\"120000\" cellMeta=\"1\"/></metadataTypes><futureMetadata name=\"XLDAPR\" count=\"1\"><bk><extLst><ext uri=\"{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}\"><xda:dynamicArrayProperties fDynamic=\"1\" fCollapsed=\"0\"/></ext></extLst></bk></futureMetadata><cellMetadata count=\"1\"><bk><rc t=\"1\" v=\"0\"/></bk></cellMetadata></metadata>";
+    q.set("xl/metadata.xml", meta.as_bytes().to_vec());
+    let rels = "xl/_rels/workbook.xml.rels";
+    let s = String::from_utf8(q.part(rels).unwrap()).unwrap();
+    q.set(rels, s.replace("</Relationships>", "<Relationship Id=\"meta\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata\" Target=\"metadata.xml\"/></Relationships>").into_bytes());
+    let b = q.write().unwrap();
+    let mut l = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::new(b, false).unwrap();
+    assert_eq!(l.visible(&l.sheets[0], 0, 6), "4");
+    e.write(&mut l, 0, vec![(0, 0, "5".into())]).unwrap();
+    // It shows what it is, and so does who reads its cells.
+    assert!(l.visible(&l.sheets[0], 0, 3).starts_with('=') && l.visible(&l.sheets[0], 0, 6).starts_with('='), "{}", l.visible(&l.sheets[0], 0, 6));
+    let s = String::from_utf8(ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap().part(part).unwrap()).unwrap();
+    assert!(s.contains("ref=\"D1:E2\"") && !s.contains("SUM(E1:E2)</f><v>"), "{s}");
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(["D1", "E2", "G1"].map(|c| crate::Range::read(c).map(|r| l.visible(&l.sheets[0], r.f0, r.c0)).unwrap()), ["1", "3", "4"]);
+}

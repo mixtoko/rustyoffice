@@ -1622,14 +1622,14 @@ impl SheetView {
             }
             Content::Chart(g) => self.chart(i, 0, g, b, z, f, o),
             Content::Shape(_) if self.draw_writing(i, 0, b, z, f, o) => {}
-            Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, self.marking.then(|| (&self.spell, InShape { sheet: self.idx, object: i, ..Default::default() })), &self.workbook.styles.theme, f, o),
+            Content::Shape(s) => shapes::draw(self.workbook.with_its_cell(self.idx, s).as_ref().unwrap_or(s), b, z, &mut self.letters, self.marking.then(|| (&self.spell, InShape { sheet: self.idx, object: i, ..Default::default() })), &self.workbook.styles.theme, f, o),
             Content::Group(v) => {
                 let here = self.writing.as_ref().filter(|w| w.object == i).map(|w| w.member);
                 for (k, (b, c)) in v.placed(b).enumerate() {
                     match &*c {
                         Content::Shape(_) if here == Some(k) && self.draw_writing(i, k, b, z, f, o) => {}
                         // Its own shape, and not the one of the group with that place.
-                        Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, self.marking.then(|| (&self.spell, InShape { sheet: self.idx, object: i, member: k, ..Default::default() })), &self.workbook.styles.theme, f, o),
+                        Content::Shape(s) => shapes::draw(self.workbook.with_its_cell(self.idx, s).as_ref().unwrap_or(s), b, z, &mut self.letters, self.marking.then(|| (&self.spell, InShape { sheet: self.idx, object: i, member: k, ..Default::default() })), &self.workbook.styles.theme, f, o),
                         Content::Chart(g) => self.chart(i, k + 1, g, b, z, f, o),
                         c => self.object(i, c, b, z, f, o),
                     }

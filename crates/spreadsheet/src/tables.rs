@@ -195,7 +195,7 @@ pub(crate) fn write(a: &mut Tree, t: &Table) {
     if let Some((e, _)) = filter {
         insert(&mut a.root, e, ORDER);
     }
-    if a.root.child("sortState").and_then(|s| s.attr("ref")).and_then(|s| Range::read(&s)).is_some_and(|s| !crate::areas::inside(t.range, s)) {
+    if a.root.child("sortState").and_then(|s| s.attr("ref")).and_then(|s| Range::read(&s)).is_some_and(|s| !crate::areas::inside(s, t.range)) {
         a.root.remove("sortState");
     }
     // The columns: those that were there, by their id, keep what is not understood here.

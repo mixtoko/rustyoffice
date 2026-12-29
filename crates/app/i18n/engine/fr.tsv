@@ -1420,6 +1420,9 @@ las líneas dobles o triples se guardan, pero otros programas las enseñan senci
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	les lignes et les lettres en dégradé ou à motif sont enregistrées, mais d’autres programmes les affichent d’une seule couleur
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	les paragraphes distribués d’un bord à l’autre sont enregistrés, mais d’autres programmes les affichent justifiés
 Las guías fonéticas de las celdas no se guardan en ODS.	Les guides phonétiques des cellules ne sont pas enregistrés en ODS.
+La imagen de fondo de una hoja no se guarda en ODS.	L’image d’arrière-plan d’une feuille n’est pas enregistrée en ODS.
+Lo que hay dibujado encima de un gráfico no se guarda en ODS.	Ce qui est dessiné sur un graphique n’est pas enregistré en ODS.
+Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.	Les affichages de feuille de chaque personne et les mappages XML d’Excel ne sont pas enregistrés en ODS.
 Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	Les motifs et les dégradés des cellules sont enregistrés, mais d’autres programmes les affichent comme une couleur unie.
 Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	Les styles de tableau propres au classeur sont enregistrés, mais d’autres programmes affichent le tableau sans style.
 Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	Les icônes choisies une à une dans une mise en forme conditionnelle sont enregistrées, mais d’autres programmes affichent celles de leur jeu.

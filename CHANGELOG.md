@@ -5,6 +5,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: the copy of a sheet called as a column could be, such as `Jan`, has its own print area and titles. In a workbook of Excel they were of the other sheet, so the copy printed all of it.
+- RustyCalc: a shape linked to a cell shows what the cell says now, on the screen, on paper and in the file. It went on showing what it said when Excel saved the workbook. What is typed in one of them stays: Excel put the text of the cell back.
+- RustyCalc: changing a cell that gives its label to a point of a chart saves an XLSX that Excel can read.
+- RustyCalc: a formula that reads the cells of an array that is not calculated here, as that of `GROUPBY`, has no value either when its data change. It took them as empty, and a sum gave 0.
+- RustyCalc: the filters that each person has in a shared workbook, and the cells of an XML map, follow their rows and columns.
+- RustyCalc: saving as ODS says that the queries and connections, what is drawn on a chart, the background picture of a sheet, the sheet views of each person and the XML maps do not go.
+- RustyCalc: a table that is changed, as when a header is renamed, keeps how it was sorted; and filtering a list or a table leaves without a button the columns that did not show it.
 - RustyWriter: the signs that Word inserts from the Symbol and Wingdings fonts are the ones that they are: the micro of 10 μm was read as an m, and replacing the m took it away. LibreOffice shows those of Wingdings in an ODT too.
 - RustyWriter: the white letters that the shapes of Word have by their style go on being white in an ODT. They became black.
 - RustyWriter: a DOCX with a content control at the beginning of a paragraph, before a space, can be saved as ODT. It was refused.

@@ -772,6 +772,9 @@ impl Xlsx {
         if self.sources.lost {
             self.warning("Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.");
         }
+        if q.names().any(|n| n.starts_with("xl/namedsheetviews/") || n == "xl/xmlmaps.xml") {
+            self.warning("Las vistas de hoja de cada persona y los mapas XML de Excel no se guardan en ODS.");
+        }
         self.changes = super::changes::Written::read(q);
         self.custom_views.workbook(&w);
         self.table_columns = super::tables_kept::MAX_COLUMNS;
@@ -1610,6 +1613,9 @@ impl Xlsx {
         let color = pr.and_then(|p| p.child("tabColor")).and_then(|c| self.color(c));
         let view = w.path(&["sheetViews", "sheetView"]);
         let rtl = view.is_some_and(|v| v.attr("rightToLeft").is_some_and(|x| x == "1" || x == "true"));
+        if w.child("picture").is_some() {
+            self.warning("La imagen de fondo de una hoja no se guarda en ODS.");
+        }
         let found = w.child("legacyDrawingHF").and_then(|e| e.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external).map(|r| self.logos.0.read(q, &r.target)).unwrap_or_default();
         let master_page = self.page(&w, &found);
         let kt = format!("{hidden}{color:?}{rtl}{master_page}");
@@ -3179,6 +3185,9 @@ impl Xlsx {
                         self.warning("Algún gráfico no se pudo guardar en ODS.");
                         continue;
                     };
+                    if chart.is_some_and(|r| q.relationships(&r.target).values().any(|r| r.kind == "chartUserShapes")) {
+                        self.warning("Lo que hay dibujado encima de un gráfico no se guarda en ODS.");
+                    }
                     if c.lessened {
                         self.warning("Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.");
                     }

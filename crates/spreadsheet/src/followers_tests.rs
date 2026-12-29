@@ -222,3 +222,63 @@ fn a_rule_that_is_cut_goes_on_looking_at_the_same() {
     assert_eq!(inside(&sheet(&l, &mut e, 1), "formula")[0].replace("&lt;", "<"), "AND(E8>'Uno'!$C$1,E8<'Uno'!B3)");
     assert_eq!(l.sheets[1].conditional[0].ranges, [r("E8:E9")]);
 }
+/// The filters that each person has of a shared book, and the cells of an XML map, stayed where they were.
+#[test]
+fn filters_of_each_person_and_cells_of_a_map_follow_their_cells() {
+    let views = "<namedSheetViews xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2019/namedsheetviews\" xmlns:x=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><namedSheetView name=\"Mine\" id=\"{0}\"><nsvFilter filterId=\"{1}\" ref=\"A1:C6\" tableId=\"0\"><columnFilter colId=\"0\"/><columnFilter colId=\"2\"/><sortRules><sortRule colId=\"1\"><sortCondition ref=\"B1:B6\"/></sortRule></sortRules></nsvFilter></namedSheetView></namedSheetViews>";
+    let map = "<singleXmlCells xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><singleXmlCell id=\"1\" r=\"B8\" connectionId=\"0\"/><singleXmlCell id=\"2\" r=\"C9\" connectionId=\"0\"/></singleXmlCells>";
+    let kind = "http://schemas.microsoft.com/office/2019/04/relationships/namedSheetView";
+    let (mut l, mut e) = book(["", ""], &[(kind, "xl/namedSheetViews/namedSheetView1.xml", views.into()), ("tableSingleCells", "xl/tables/tableSingleCells1.xml", map.into())]);
+    e.insert(&mut l, 0, Axis2::Rows, 0, 2).unwrap();
+    e.insert(&mut l, 1, Axis2::Rows, 0, 5).unwrap();
+    // The first column of the filter goes away, and one of the cells.
+    e.insert(&mut l, 0, Axis2::Columns, 0, -1).unwrap();
+    e.insert(&mut l, 0, Axis2::Rows, 10, -1).unwrap();
+    let s = part(&l, &mut e, "xl/namedSheetViews/namedSheetView1.xml");
+    assert_eq!((said(&s, "ref"), said(&s, "colId")), (vec!["A3:B8".to_string(), "A3:A8".into()], vec!["1".to_string(), "0".into()]));
+    assert_eq!(said(&part(&l, &mut e, "xl/tables/tableSingleCells1.xml"), "r"), ["A10"]);
+}
+/// A table that is changed keeps how it was sorted, the columns without a button and what is not known of its filter.
+#[test]
+fn the_sort_and_the_hidden_buttons_of_a_table_outlive_its_changes() {
+    let table = "<table xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" id=\"1\" name=\"T\" displayName=\"T\" ref=\"A1:C6\"><autoFilter ref=\"A1:C6\"><filterColumn colId=\"0\" hiddenButton=\"1\"/><filterColumn colId=\"1\" hiddenButton=\"1\"><customFilters><customFilter operator=\"greaterThan\" val=\"0\"/></customFilters></filterColumn><filterColumn colId=\"2\"><iconFilter iconSet=\"3Arrows\" iconId=\"1\"/></filterColumn></autoFilter><sortState ref=\"A2:C6\"><sortCondition descending=\"1\" ref=\"C2:C6\"/></sortState><tableColumns count=\"3\"><tableColumn id=\"1\" name=\"0\"/><tableColumn id=\"2\" name=\"1\"/><tableColumn id=\"3\" name=\"2\"/></tableColumns></table>";
+    let new = |icon: bool| book(["<tableParts count=\"1\"><tablePart r:id=\"p0\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"/></tableParts>", ""], &[("table", "xl/tables/table1.xml", if icon { table.into() } else { table.replace("<filterColumn colId=\"2\"><iconFilter iconSet=\"3Arrows\" iconId=\"1\"/></filterColumn>", "") })]);
+    let saved = |l: &Workbook, e: &mut Editor| part(l, e, "xl/tables/table1.xml");
+    let icon = "<iconFilter iconSet=\"3Arrows\" iconId=\"1\"/>";
+
+    let (mut l, mut e) = new(true);
+    e.write(&mut l, 0, vec![(0, 2, "Total".into())]).unwrap();
+    let x = saved(&l, &mut e);
+    assert_eq!(said(&x, "name"), ["T", "0", "1", "Total"], "{x}");
+    assert!(x.contains("<sortState ref=\"A2:C6\"><sortCondition descending=\"1\" ref=\"C2:C6\"/></sortState>"), "{x}");
+    assert_eq!((said(&x, "colId"), said(&x, "hiddenButton").len()), (vec!["0".into(), "1".into(), "2".into()], 2), "{x}");
+    assert!(x.contains(icon), "{x}");
+
+    // Without its first column.
+    let (mut l, mut e) = new(false);
+    e.insert(&mut l, 0, Axis2::Columns, 0, -1).unwrap();
+    let x = saved(&l, &mut e);
+    assert!(x.contains("<filterColumn colId=\"0\" hiddenButton=\"1\"><customFilters>"), "{x}");
+    assert_eq!(said(&x, "colId").len(), 1, "{x}");
+
+    // With one more.
+    let (mut l, mut e) = new(false);
+    e.insert(&mut l, 0, Axis2::Columns, 1, 1).unwrap();
+    let x = saved(&l, &mut e);
+    assert_eq!((said(&x, "colId"), said(&x, "hiddenButton").len()), (vec!["0".into(), "2".into()], 2), "{x}");
+    assert!(x.contains("<sortState ref=\"A2:D6\">"), "{x}");
+}
+/// `Jan` could be a column: here it goes between quotes, and Excel writes it without them.
+#[test]
+fn the_pages_of_a_copied_sheet_are_its_own() {
+    let mut q = crate::blank::template("Jan");
+    let x = String::from_utf8(q.part("xl/workbook.xml").unwrap()).unwrap();
+    let names = "<definedNames><definedName name=\"_xlnm.Print_Area\" localSheetId=\"0\">Jan!$A$1:$B$5,'Jan'!$D$1:$E$4</definedName><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">Jan!$A:$A,Jan!$1:$2</definedName></definedNames>";
+    q.set("xl/workbook.xml", x.replace("</sheets>", &format!("</sheets>{names}")).into_bytes());
+    let (mut l, mut e) = open(q.write().unwrap());
+    e.copy_sheet(&mut l, 0).unwrap();
+    let x = part(&l, &mut e, "xl/workbook.xml").replace("&apos;", "'");
+    let (_, copy) = x.split_once("localSheetId=\"1\"").unwrap();
+    assert!(copy.contains("'Jan (2)'!$A$1:$B$5,'Jan (2)'!$D$1:$E$4<") && copy.contains("'Jan (2)'!$A:$A,'Jan (2)'!$1:$2<"), "{x}");
+    assert!(!copy.contains("Jan!"), "{x}");
+}
