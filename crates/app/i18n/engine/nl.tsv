@@ -1455,3 +1455,5 @@ el servidor no admite más descargas por ahora: inténtalo más tarde	de server 
 la descarga lleva a un servidor que no es de GitHub	de download leidt naar een server die niet van GitHub is
 La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	De lijst heeft totalen tussen de kolommen, die niet meer zouden kloppen: verwijder ze eerst, of selecteer alleen de kolommen van één groep
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	De lijst heeft totalen tussen de rijen, die niet meer zouden kloppen: verwijder ze eerst, of selecteer alleen de rijen van één groep
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	De automatische subtotalen van een bereik met filterknoppen worden niet opgeslagen: de resultaten blijven.
+La imagen que rellena una forma no se guarda: queda un color.	De afbeelding die een vorm vult, wordt niet opgeslagen: er blijft een kleur.

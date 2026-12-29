@@ -1455,3 +1455,5 @@ el servidor no admite más descargas por ahora: inténtalo más tarde	serwer nie
 la descarga lleva a un servidor que no es de GitHub	pobieranie prowadzi do serwera, który nie należy do GitHuba
 La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	Lista ma sumy między kolumnami, które przestałyby się zgadzać: najpierw je usuń albo zaznacz tylko kolumny jednej grupy
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	Lista ma sumy między wierszami, które przestałyby się zgadzać: najpierw je usuń albo zaznacz tylko wiersze jednej grupy
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	Automatyczne sumy częściowe zakresu z przyciskami filtra nie są zapisywane: pozostają ich wyniki.
+La imagen que rellena una forma no se guarda: queda un color.	Obraz wypełniający kształt nie jest zapisywany: pozostaje kolor.

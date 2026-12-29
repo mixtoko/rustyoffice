@@ -123,3 +123,14 @@ fn a_stock_chart_with_empty_series_is_one() {
     all_in(&x, &["<c:stockChart>"]);
     assert_eq!(x.matches("<c:ser>").count(), 3);
 }
+
+/// What has no place here is said.
+#[test]
+fn what_is_lost_is_said() {
+    let autos = r#"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:fill="bitmap" draw:fill-image-name="x"/></style:style>"#;
+    let shape = r#"<table:shapes><draw:rect draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"/></table:shapes>"#;
+    let range = r#"<table:database-ranges><table:database-range table:name="Sales" table:target-range-address="S.A1:S.C4" table:display-filter-buttons="true"><table:subtotal-rules><table:subtotal-rule table:group-by-field-number="0"/></table:subtotal-rules></table:database-range></table:database-ranges>"#;
+    let said = to_xlsx(&ods(autos, shape, "", range, "", &[])).unwrap().warnings;
+    assert!(said.iter().any(|w| w.contains("imagen que rellena")), "{said:?}");
+    assert!(said.iter().any(|w| w.contains("subtotales")), "{said:?}");
+}

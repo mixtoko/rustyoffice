@@ -3003,6 +3003,10 @@ impl Ods {
         let Some(r) = super::shapes::xlsx(m, &find) else {
             return self.warning("Algún dibujo de LibreOffice no se ve.");
         };
+        let filled = !m.is("line") && !m.is("connector") && !m.is("measure");
+        if filled && m.attr("style-name").and_then(|n| find("graphic", n, "graphic-properties", "fill")).as_deref() == Some("bitmap") {
+            self.warning("La imagen que rellena una forma no se guarda: queda un color.");
+        }
         self.shape_links.extend(r.links.iter().cloned());
         let sized = m.attr("end-cell-address").is_some();
         // A turned shape or a line ends where its box says, not in the cell of the file.
@@ -3466,6 +3470,9 @@ impl Ods {
     }
 
     fn database_ranges(&mut self) {
+        if self.bases.iter().any(|b| b.attr("display-filter-buttons") == Some("true") && b.child("subtotal-rules").is_some()) {
+            self.warning("Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.");
+        }
         let mut columns_left = super::tables_kept::MAX_COLUMNS;
         // What the conditions that Excel does not have may take in the book.
         let (mut filters_left, mut cut) = (16 << 20, false);
