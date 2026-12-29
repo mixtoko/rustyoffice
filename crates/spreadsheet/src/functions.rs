@@ -646,6 +646,36 @@ pub fn shift(f: &str, df: i64, dc: i64) -> String {
     });
     quick.filter(|_| !lost).unwrap_or_else(|| shift_tokens(f, df, dc))
 }
+/// The same when its whole row or column goes to another place, as when sorting: what it reads
+/// around it goes with it, but not what it reads in another sheet than `own`, that has not moved.
+pub(crate) fn carried(f: &str, df: i64, dc: i64, own: &str) -> String {
+    if !f.contains('!') {
+        return shift(f, df, dc);
+    }
+    let v = tokens(f);
+    let mut at = Vec::with_capacity(v.len() + 1);
+    at.push(0);
+    for x in &v {
+        at.push(at[at.len() - 1] + x.text().len());
+    }
+    let (mut o, mut done, mut i) = (String::with_capacity(f.len() + 8), 0, 0);
+    while i < v.len() {
+        let after = match (crate::sheet_span::span(&v, i), &v[i]) {
+            (Some((_, _, n)), _) => i + n,
+            (None, Token::Ident(t)) if t.ends_with('!') && crate::parse::sheet_name(t).to_lowercase() != own.to_lowercase() => i + 1,
+            _ => {
+                i += 1;
+                continue;
+            }
+        };
+        let end = after + crate::parse::read_ref(&v, after).map_or(0, |r| r.2);
+        o.push_str(&shift(&f[at[done]..at[i]], df, dc));
+        o.push_str(&f[at[i]..at[end]]);
+        (i, done) = (end, end);
+    }
+    o.push_str(&shift(&f[at[done]..], df, dc));
+    o
+}
 /// The same for any formula.
 pub(crate) fn shift_tokens(f: &str, df: i64, dc: i64) -> String {
     let v = tokens(f);

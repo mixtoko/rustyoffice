@@ -1370,6 +1370,10 @@ impl Editor {
     /// The same for a cell copied with the rest of `r`: what an array leaves out are its values.
     pub(crate) fn copied(l: &Workbook, i: usize, r: Range, f: u32, c: u32) -> Content {
         let mut x = Self::content(l, i, f, c);
+        // Data tables stay where they are: of them go the results.
+        if x.array != Fills::One && x.formula.is_none() || x.covered && l.sheets[i].data_tables.iter().any(|t| t.range.contains(f, c)) {
+            return Content::from_value(crate::eval::cell_value(l, &l.sheets[i], f, c));
+        }
         if x.covered && !l.sheets[i].array(f, c).is_some_and(|a| r.contains(a.range.f0, a.range.c0)) {
             return Content::from_value(crate::eval::cell_value(l, &l.sheets[i], f, c));
         }

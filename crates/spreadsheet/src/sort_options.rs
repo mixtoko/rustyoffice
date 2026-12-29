@@ -268,7 +268,7 @@ impl Editor {
                     continue;
                 }
                 let mut x = Self::content(l, i, f, from);
-                x.formula = x.formula.map(|t| functions::shift(&t, 0, to as i64 - from as i64));
+                x.formula = x.formula.map(|t| functions::carried(&t, 0, to as i64 - from as i64, &h.name));
                 v.push((f, to, Some(if h.cell(f, from).is_some() { x } else { Content::empty() }), Some(h.style(f, from))));
             }
         }

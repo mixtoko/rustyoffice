@@ -160,7 +160,7 @@ mod tests {
     use super::*;
 
     fn layer(name: &str, visible: bool, printable: bool) -> Layer {
-        Layer { name: name.into(), visible, printable, locked: false }
+        Layer { name: name.into(), visible, printable, locked: false, says: Default::default() }
     }
 
     #[test]

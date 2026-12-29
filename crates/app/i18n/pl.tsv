@@ -4682,6 +4682,7 @@ Copiar la ruta	Kopiuj ścieżkę
 Guardar como imagen…	Zapisz jako obraz…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Niektóre formaty warunkowe lub reguły sprawdzania poprawności są w zbyt wielu częściach: nie przeszły razem z komórkami.
 {} con fórmula	z formułą: {}
+{} sin tocar, en filas que oculta el filtro	bez zmian, w wierszach ukrytych przez filtr: {}
 menú::Sección	Sekcja
 Añadir una sección…	Dodaj sekcję…
 Sección nueva	Nowa sekcja

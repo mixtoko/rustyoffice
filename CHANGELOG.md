@@ -11,6 +11,22 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyOffice can look for new versions once a week, if you say so: the launcher asks the first time, and without a yes nothing is asked of anybody. It only asks GitHub which versions there are, and sends nothing of yours. It says what is new in the one it finds, and when it corrects lost data or wrong results. In Preferences it is turned on and off, and Help > Check for Updates does it at any time. Installed with a package of the system, nothing is asked, and it says the command that installs the new one.
 
 ### Fixed
+- RustyCalc: the cells of a name typed without their sheet, as in `=LAMBDA(x;x*$B$1)`, are of the sheet that is seen, as in Excel. They did not move when a row was inserted above, and the formulas with that name read another cell.
+- RustyCalc: sorting a list, or removing its duplicates, keeps what its formulas read in other sheets. `=Sheet2!B5` moved with its row and showed the data of another one, or `#REF!`.
+- RustyCalc: *Replace > All* leaves the rows that a filter hides, and says how many there were. It changed them without a word.
+- RustyCalc: an advanced filter copied again to the same titles leaves nothing of the copy before. With fewer rows now, the last ones of then stayed below as if they passed.
+- RustyCalc: dates copied between a workbook that counts them from 1900 and one from 1904 are pasted as the same dates. They came as numbers, four years away.
+- RustyCalc: a duplicated sheet has its own names for its cells, as in Excel and LibreOffice. The totals of the copy that used them went on adding up the first sheet, and the names that were only of that sheet gave `#NAME?`.
+- RustyCalc: a group of columns inside another one, or beside hidden columns, is still there when the file is opened again. Being of the same width, they were saved as one.
+- RustyCalc: copying a data table brings all its results. Only the first one was pasted, and the others were empty.
+- PDF forms: a list filled in with another program that does not say how it is drawn is shown with all its options and the chosen ones marked, also when several are chosen, which left it empty.
+- RustyWriter: a shape with a text box, made in LibreOffice Writer, has its fill in an ODT, and a text drawn there has its line. Saving the document took them away.
+- RustyDraw: the layers of an ODG keep the title and the description given to them in LibreOffice.
+- RustyWriter: a paragraph with a border and an indent, in an ODT of LibreOffice, stays where it is. It moved a bit to the left each time that the file was saved.
+- RustyWriter: a rectangle, an ellipse, a line or any other shape just drawn in an ODT with LibreOffice Writer is seen, with its blue fill and its line. It was not there, and saving the document wiped it for LibreOffice too.
+- RustyWriter: rejecting a tracked format put on plain text with LibreOffice takes it away. The change disappeared from the list and the bold, or the underline, stayed for good.
+- RustyWriter: the table of contents of an ODT made with LibreOffice has its page numbers at the right, after the dots. They were just after each title.
+- RustyCalc: sorting the columns of a list from left to right leaves the one with the totals of each row at the end, too.
 - RustyWriter: a damaged Word file that can be opened can be saved too. With a quote out of place in what declares its parts, it was refused, though nothing had been touched.
 - RustyImpress: a slide that is cut, or copied, and pasted in its presentation keeps its links to the other slides, and a slide cut and pasted elsewhere is still where the others lead. The links disappeared without a word, also between the pages of a drawing in RustyDraw.
 - RustyWriter: a form control that has not been filled in goes on so where it is copied or cut and pasted. Its hint (*Choose an option*) became the answer.

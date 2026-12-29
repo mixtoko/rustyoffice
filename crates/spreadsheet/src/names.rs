@@ -182,6 +182,30 @@ pub(crate) fn users_of_changed(l: &Workbook, before: &Names) -> Vec<Pos> {
     users(l, &all)
 }
 
+/// The cells of a name are of a sheet, as Excel writes them: without it they do not move with what is
+/// inserted, and each sheet reads its own.
+fn with_sheet(formula: &str, sheet: &str) -> String {
+    let v = tokens(formula);
+    let (mut i, mut o, mut said) = (0, String::with_capacity(formula.len() + 16), false);
+    while i < v.len() {
+        // Several sheets, that may be called as a cell: `Q1:Q3!A1`.
+        if let Some((_, _, n)) = crate::sheet_span::span(&v, i) {
+            v[i..i + n].iter().for_each(|t| o.push_str(t.text()));
+            (i, said) = (i + n, true);
+            continue;
+        }
+        let n = crate::parse::read_ref(&v, i).filter(|_| v.get(i + 1) != Some(&Token::Op("("))).map_or(0, |r| r.2);
+        if n > 0 && !said {
+            o.push_str(sheet);
+            o.push('!');
+        }
+        said = matches!(&v[i], Token::Ident(t) if t.ends_with('!'));
+        v[i..i + n.max(1)].iter().for_each(|t| o.push_str(t.text()));
+        i += n.max(1);
+    }
+    o
+}
+
 impl Editor {
     /// Defines a name, or changes `before` (name and scope) into it. `cell_ref` is what the
     /// user wrote, in Spanish, with or without `=`.
@@ -202,6 +226,7 @@ impl Editor {
         }
         // Its own name too: a LAMBDA may call itself.
         let formula = crate::functions::from_local_with(r, &|n| n.to_lowercase() == name.to_lowercase() || l.defined(n))?;
+        let formula = with_sheet(&formula, &quote_sheet(&l.sheets[sheet.unwrap_or(l.active).min(l.sheets.len() - 1)].name));
         let same = |n: &Name, (x, h): (&str, Option<usize>)| n.sheet == h && n.name.to_lowercase() == x.to_lowercase();
         if l.names.iter().any(|n| same(n, (name, sheet)) && before.is_none_or(|a| !same(n, a))) {
             return Err("Ya hay un nombre así en ese ámbito".into());
@@ -338,6 +363,28 @@ mod tests {
     use super::*;
     use crate::edit::Editor;
 
+    /// Without its sheet, `$B$1` was another cell as soon as a row was inserted above, and in each sheet.
+    #[test]
+    fn the_cells_of_a_name_are_of_the_sheet_where_it_is_defined() {
+        let (mut l, mut e) = crate::pivot::tests::workbook(&["E;200", "10;0"]);
+        for (n, is) in [("Bend", "=LAMBDA(f;f*$B$1/2)"), ("Top", "=SUMA($A$1:$B$2;\"B1\";0)"), ("Whole", "=SUMA($B:$B)"), ("Twice", "=2*Bend(1)")] {
+            e.define_name(&mut l, None, n, None, is).unwrap();
+        }
+        let s = quote_sheet(&l.sheets[0].name);
+        let said = |l: &Workbook, n: &str| l.name(n, 0).unwrap().formula.clone();
+        assert_eq!(said(&l, "Top"), format!("SUM({s}!$A$1:$B$2,\"B1\",0)"));
+        assert_eq!(said(&l, "Whole"), format!("SUM({s}!$B:$B)"));
+        assert_eq!(with_sheet("SUM(Q1:Q3!A1,LOG10(B2),Z!C3:D4,E5:F6)", "S"), "SUM(Q1:Q3!A1,LOG10(S!B2),Z!C3:D4,S!E5:F6)");
+        e.write(&mut l, 0, vec![(1, 2, "=Bend(3)".into()), (1, 3, "=Twice".into())]).unwrap();
+        e.insert(&mut l, 0, crate::edit::Axis2::Rows, 0, 1).unwrap();
+        e.insert(&mut l, 0, crate::edit::Axis2::Columns, 0, 1).unwrap();
+        e.recalculate_all(&mut l).unwrap();
+        assert_eq!([3, 4].map(|c| l.visible(&l.sheets[0], 2, c)), ["300", "200"]);
+        // From another sheet it is the same cell.
+        e.add_sheet(&mut l, 0).unwrap();
+        e.write(&mut l, 1, vec![(0, 0, "=Bend(1)".into())]).unwrap();
+        assert_eq!(l.visible(&l.sheets[1], 0, 0), "100");
+    }
     /// The formula was there before the sheet that it looks for, which goes at the end or between others.
     #[test]
     fn a_sheet_that_a_formula_was_waiting_for() {

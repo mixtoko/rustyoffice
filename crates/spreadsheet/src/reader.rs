@@ -841,7 +841,10 @@ impl ReadState<'_> {
                                     }
                                     v.push((a - 1, b, if hidden { 0. } else { w.clamp(0., 1790.) }));
                                     if let Some(s) = c.num::<u16>("style").filter(|s| *s > 0) {
-                                        h.col_styles.push((a - 1, b - 1, s));
+                                        match h.col_styles.last_mut() {
+                                            Some(u) if u.1 + 1 == a - 1 && u.2 == s => u.1 = b - 1,
+                                            _ => h.col_styles.push((a - 1, b - 1, s)),
+                                        }
                                     }
                                     h.outline.columns.add(a - 1, b, c.num::<u8>("outlineLevel").unwrap_or(0));
                                     if c.attr("collapsed").is_some_and(|x| x == "1" || x == "true") {

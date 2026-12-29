@@ -430,6 +430,20 @@ impl Kept {
     pub fn attr(&self, name: &str) -> String {
         self.word().map(|w| format!(" ro:{name}=\"{w}\"")).unwrap_or_default()
     }
+    /// What border and padding took at that side (`-left`), if it is still the border `b`: what comes back
+    /// from Word is rounded, and what is written is this.
+    pub fn taken(&self, side: &str, b: &super::model::Border) -> Option<f32> {
+        let g = self.0.as_ref()?.iter().find(|g| g.n == BOX)?;
+        let of = |a: &Attrs, k: &str| a.iter().find(|x| x.0.strip_prefix(k) == Some(side)).map(|x| x.1.clone());
+        let pad = |a: &Attrs| of(a, "fo:padding").and_then(|v| length(&v));
+        let line = |a: &Attrs| of(a, "fo:border").and_then(|v| v.split_whitespace().find_map(length)).filter(|w| *w > 0.);
+        if (pad(&g.seen)? - b.space).abs() > 0.06 {
+            return None;
+        }
+        // Lines of several parts take more than what is said.
+        let wider = line(&g.was).zip(line(&g.seen)).map_or(1., |(was, seen)| was / seen);
+        Some(pad(&g.was)? + b.whole() * if (0.8..1.25).contains(&wider) { wider } else { 1. })
+    }
     /// Without that group.
     pub fn without(&mut self, n: u8) {
         if let Some(g) = self.0.as_ref().filter(|g| g.iter().any(|g| g.n == n)) {

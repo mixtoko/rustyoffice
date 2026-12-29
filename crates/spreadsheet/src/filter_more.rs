@@ -6,7 +6,7 @@ use crate::eval::{cell_value, Ctx, Value};
 use crate::filter::{Comparison, Condition, Criterion, Filter};
 use ooxml::theme::Color;
 use crate::edit::Clipboard;
-use crate::{Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
+use crate::{Kind, Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
 use std::collections::HashSet;
 
 /// Most colours offered for a column.
@@ -229,6 +229,7 @@ impl Editor {
         let title = |i: usize, f: u32, c: u32| cell_value(l, &l.sheets[i], f, c).txt().trim().to_lowercase();
         // Titles already there say which columns, and in what order.
         let there: Vec<u32> = (c0..MAX_COLS).map(|c| title(j, f0, c)).take_while(|t| !t.is_empty()).map_while(|t| (data.c0..=data.c1).find(|c| title(i, data.f0, *c) == t)).collect();
+        let again = !there.is_empty();
         let cols: Vec<u32> = if there.is_empty() { (data.c0..=data.c1).collect() } else { there };
         if f0 as usize + n >= MAX_ROWS as usize || c0 as usize + cols.len() > MAX_COLS as usize {
             return Err("No cabe en la hoja a partir de esa celda".into());
@@ -244,6 +245,23 @@ impl Editor {
                 // Values, as Excel does: a formula would point somewhere else.
                 let x = Content::from_value(cell_value(l, h, *f, *c));
                 v.push((f0 + k as u32, c0 + m as u32, Some(x), Some(h.style(*f, *c))));
+            }
+        }
+        // With its titles there, what follows is what was left the last time: more rows than now would be
+        // taken for results.
+        if again {
+            let to = &l.sheets[j];
+            // Whatever starts under them is something else.
+            let others = to.merged.iter().chain(&to.pivots).chain(to.tables.iter().map(|t| &t.range)).chain(to.data_tables.iter().map(|t| &t.range)).chain(to.arrays.iter().map(|a| &a.range));
+            let other = others.filter(|r| r.f0 > f0 && r.c0 <= dest.c1 && dest.c0 <= r.c1).map(|r| r.f0).min().unwrap_or(MAX_ROWS);
+            let last = to.used.0.min(other).min(if i == j && data.c0 <= dest.c1 && dest.c0 <= data.c1 && data.f0 > f0 { data.f0 } else { MAX_ROWS });
+            for f in dest.f1 + 1..last {
+                let row = Range { f0: f, f1: f, ..dest };
+                let old: Vec<u32> = to.in_range(row).filter(|x| x.1.kind != Kind::Blank || x.1.formula).map(|x| x.1.col as u32).collect();
+                if old.is_empty() || (v.len() + old.len()) as u64 > MAX_CELLS as u64 {
+                    break;
+                }
+                v.extend(old.into_iter().map(|c| (f, c, Some(Content::empty()), None)));
             }
         }
         // The links of what is copied. The rows are in order, and arrive one after another.
@@ -394,6 +412,47 @@ mod tests {
         assert_eq!(shown(&l), [2, 3]);
         write(&mut e, &mut l, &[("G1", "nada"), ("G2", "3")]);
         assert!(e.advanced_filter(&mut l, 0, DATA, Some((0, Range::read("G1:G2").unwrap())), Destination::InPlace, false).is_err());
+    }
+
+    /// With stricter criteria, the last rows of the copy before stayed under the new ones, as if they passed.
+    #[test]
+    fn a_copy_that_is_made_again_has_only_what_passes() {
+        let (mut l, mut e) = book();
+        write(&mut e, &mut l, &[("D1", "Ventas"), ("D2", ">=5"), ("I9", "apart"), ("J4", "beside")]);
+        let c = Some((0, Range::read("D1:D2").unwrap()));
+        let to = Destination::Copy(0, 0, 7);
+        let see = |l: &Workbook| (0..9).map(|f| l.visible(&l.sheets[0], f, 8)).collect::<Vec<_>>();
+        let n = e.advanced_filter(&mut l, 0, DATA, c, to, false).unwrap();
+        let first = see(&l);
+        write(&mut e, &mut l, &[("D2", ">=30")]);
+        let m = e.advanced_filter(&mut l, 0, DATA, c, to, false).unwrap();
+        assert!(m > 0 && m < n, "{m} {n}");
+        let v = see(&l);
+        assert_eq!(v[..=m], first[..=0].iter().cloned().chain(first[1..=n].iter().filter(|x| x.parse::<f64>().unwrap() >= 30.).cloned()).collect::<Vec<_>>());
+        assert_eq!(v[m + 1..], [vec![String::new(); 7 - m], vec!["apart".into()]].concat());
+        assert_eq!(l.visible(&l.sheets[0], 3, 9), "beside");
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(see(&l), first);
+        // What starts under them is not theirs, although nothing separates it.
+        let under = n as u32 + 1;
+        for kind in 0..3 {
+            let (mut l, mut e) = book();
+            write(&mut e, &mut l, &[("D1", "Ventas"), ("D2", ">=5")]);
+            e.advanced_filter(&mut l, 0, DATA, c, to, false).unwrap();
+            let r = Range { f0: under, c0: 7, f1: under + 1, c1: 8 };
+            write(&mut e, &mut l, &[(&format!("H{}", under + 1), "Team"), (&format!("I{}", under + 1), "Sum"), (&format!("H{}", under + 2), "a"), (&format!("I{}", under + 2), "7")]);
+            match kind {
+                0 => e.create_table(&mut l, 0, r, true, None).map(|_| ()).unwrap(),
+                1 => e.write_array(&mut l, 0, Range { c0: 8, ..r }, "=B2:B3").map(|_| ()).unwrap(),
+                _ => {}
+            }
+            let before: Vec<_> = (under..under + 2).map(|f| l.visible(&l.sheets[0], f, 8)).collect();
+            write(&mut e, &mut l, &[("D2", ">=30")]);
+            e.advanced_filter(&mut l, 0, DATA, c, to, false).unwrap();
+            let after: Vec<_> = (under..under + 2).map(|f| l.visible(&l.sheets[0], f, 8)).collect();
+            assert_eq!(l.visible(&l.sheets[0], under - 1, 8), "", "{kind}");
+            assert_eq!(after, if kind < 2 { before } else { vec![String::new(); 2] }, "{kind}");
+        }
     }
 
     /// A condition that reads a circular formula, which shows itself, lets nothing through.

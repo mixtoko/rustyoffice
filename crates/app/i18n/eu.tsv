@@ -4682,6 +4682,7 @@ Copiar la ruta	Kopiatu bidea
 Guardar como imagen…	Gorde irudi gisa…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Baldintzapeko formatu edo balidazio batzuk zati gehiegitan daude: ez dira gelaxkekin joan.
 {} con fórmula	{} formularekin
+{} sin tocar, en filas que oculta el filtro	{} ukitu gabe, iragazkiak ezkutatutako errenkadetan
 menú::Sección	Atala
 Añadir una sección…	Gehitu atala…
 Sección nueva	Atal berria
