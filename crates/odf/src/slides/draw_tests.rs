@@ -110,7 +110,9 @@ fn editor_changes_reach_the_odg() {
     e.poner_capa(0, &ids[..1], Some("Cotas")).unwrap();
     e.poner_estilo_relleno(0, &ids[1..2], FillStyle::Hatch("cross")).unwrap();
     e.poner_estilo_relleno(0, &ids[2..], FillStyle::Transparency(50)).unwrap();
-    let back = from_pptx_drawing(&e.bytes().unwrap()).unwrap().bytes;
+    let saved = e.bytes().unwrap();
+    assert_eq!(Editor::new(saved.clone()).unwrap().layers(), e.layers());
+    let back = from_pptx_drawing(&saved).unwrap().bytes;
     let (content, styles) = (part(&back, "content.xml"), part(&back, "styles.xml"));
     assert!(styles.contains("fo:page-width=\"21cm\"") || styles.contains("fo:page-width=\"21.0"), "{styles}");
     assert!(content.contains("draw:name=\"Planta\""), "{content}");
