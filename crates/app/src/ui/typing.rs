@@ -216,8 +216,9 @@ impl Typist {
             // `8007-` typed is a text, and in a file it is a negative, as other programs export them;
             // `8007 -` too, as in the statements of some banks.
             let after_it = |s: &str| s.trim().strip_suffix('-').filter(|x| x.starts_with(|c: char| c.is_ascii_digit()))?.trim_end().parse::<f64>().ok().map(|x| -x);
-            // And `20€-`, an amount: it comes back as `-20€`.
-            let owed = |s: &str| amount(s).then(|| s.trim().strip_suffix('-').map(|x| format!("-{}", x.trim()))).flatten();
+            // And `20€-`, an amount, or `1.234,56-`: they come back as `-20€` and `-1.234,56`.
+            let grouped = |s: &str| s.starts_with(|c: char| c.is_ascii_digit()) && s.chars().all(|c| c.is_ascii_digit() || " \u{a0}\u{202f}.,'-".contains(c));
+            let owed = |s: &str| (amount(s) || grouped(s.trim())).then(|| s.trim().strip_suffix('-').map(|x| format!("-{}", x.trim()))).flatten();
             let round = |s: &str| s.trim().parse::<f64>().ok().or_else(|| after_it(s)).or_else(|| fraction(s)).filter(|x| x.is_finite()).map_or_else(|| owed(s).unwrap_or_else(|| text(s)), |x| format!("{x:.8e}"));
             let plain = |v: Vec<String>| v.iter().map(|s| s.replace(',', ".").split('\t').map(round).collect::<Vec<_>>().join("\t")).collect::<Vec<_>>();
             // The cell shows as many figures as fit in it: `0.00041132` for 10/12/2026 divided.
