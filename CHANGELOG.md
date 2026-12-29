@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: the validations that Excel keeps apart, as those with a list in another sheet, are there: their list is shown and what is typed is checked. They were not read, so another one could be set over them, and they stayed behind when their cells were cut or copied.
+- RustyCalc: the text of a shape linked to a cell, the ranges to consolidate, the parameters of a query and the sparklines follow the cells that they name when rows, columns or cells are moved, or a sheet gets another name. They went on naming the old place. The sparklines and the linked shapes of a copied sheet show the cells of the copy.
+- RustyCalc: cutting the source of a pivot table, or cells named in a calculated column of a table, is followed by them also when no formula uses those cells.
+- RustyCalc: a conditional format or a validation that is cut to another sheet goes on looking at the cells that were not cut. It looked at those of the new sheet.
+- RustyCalc: deleting rows with sparklines or notes leaves nothing of them in the XLSX. What was left could not be read by Excel.
 - RustyCalc: a shape filled with a picture is seen and printed with it, and keeps it when an ODS is saved, in tiles, stretched or once, and also from ODS to XLSX and back. It became a plain colour in an ODS, and in an XLSX it was not seen.
 - RustyCalc: the scenarios of an ODS keep the colour of their border, what is copied with them and which one is active when it is saved.
 - RustyCalc: saving an ODS as XLSX says when a form list has its own lines, which are empty in Excel. It was not said.

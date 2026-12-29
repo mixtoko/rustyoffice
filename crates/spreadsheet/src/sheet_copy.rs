@@ -225,6 +225,13 @@ impl Copier<'_> {
             let mut a = Tree::read(&b)?;
             if drawing {
                 self.lost |= without_slicers(&mut a.root);
+                // And its shapes, the texts of its cells.
+                let op = Op::Rename(self.names.1.into());
+                a.root.walk_mut(&mut |e| {
+                    if let Some(n) = e.attr("textlink").filter(|t| !t.is_empty()).and_then(|t| fix(&t, false, self.names.0, &op)) {
+                        e.set_attr("textlink", &n);
+                    }
+                });
             } else {
                 // The chart of the copy shows the data of the copy.
                 let _ = fix_tree(&mut a.root, false, self.names.0, &Op::Rename(self.names.1.into()));
