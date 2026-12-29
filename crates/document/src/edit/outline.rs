@@ -222,7 +222,8 @@ impl Editor {
                 (y..z).rev().find(|j| block(&body.children[*j]) && !gone(&body.children[*j])).map_or(z, |j| j + 1)
             };
             if goes_on(to - 1) || d > 0 && goes_on(place - 1) || (0..if d < 0 { place } else { from }).rev().find(|j| block(&body.children[*j]) && !gone(&body.children[*j])).is_some_and(goes_on) {
-                return Err("el capítulo empieza o acaba en un párrafo cuyo final está tachado".into());
+                // It is one line with what is beside it.
+                return Err("eso no es un título".into());
             }
             let moved: Vec<Elem> = body.children[from..to].iter().filter(|h| block(h) && !gone(h)).filter_map(|h| if let Child::E(x) = h { Some(x.clone()) } else { None }).collect();
             return self.step(sel, false, |e| {
