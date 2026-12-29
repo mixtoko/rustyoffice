@@ -157,7 +157,7 @@ impl L<'_, '_> {
         }
     }
     /// The text takes only what neither its style nor itself says.
-    fn dress_text(&mut self, pp: &PropP, pc: &PropC, blocks: &mut [Block]) {
+    pub(super) fn dress_text(&mut self, pp: &PropP, pc: &PropC, blocks: &mut [Block]) {
         for b in blocks {
             let Block::P(p) = b else { continue };
             let style = p.style.clone().or_else(|| self.default_style.clone()).unwrap_or_default();

@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: the signs that Word inserts from the Symbol and Wingdings fonts are the ones that they are: the micro of 10 μm was read as an m, and replacing the m took it away. LibreOffice shows those of Wingdings in an ODT too.
+- RustyWriter: the white letters that the shapes of Word have by their style go on being white in an ODT. They became black.
+- RustyWriter: a WordArt of Word that says no colour is seen in an ODT. It was painted with nothing.
+- RustyWriter: a DOCX with a content control at the beginning of a paragraph, before a space, can be saved as ODT. It was refused.
+- Equations: in an ODT, the lines of Word aligned at a sign no longer have an ∧ and a question mark in LibreOffice, and what goes between the parts of a parenthesis is kept. It became a vertical line. An & of LibreOffice is its ∧.
 - RustyWriter: a freeform shape made in Word keeps its line when it is cut and pasted, or when the changes beside it are accepted or rejected. Its first point was deleted, and the shape could not be drawn any more.
 - RustyWriter: a drawing canvas of Word is saved in an ODT with all its shapes, texts and pictures. It was left empty without a word.
 - RustyWriter: a horizontal line of Word has its width in an ODT. It was so narrow that it was not seen.

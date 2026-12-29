@@ -42,7 +42,7 @@ pub(super) fn is_text_box(w: &E) -> bool {
 }
 
 /// The shape with the names of a slide; the text of each one is left apart, numbered.
-fn slide<'e>(e: &'e E, texts: &mut Vec<(u32, &'e E)>, own: &mut Vec<(u32, u32)>, n: &mut u32, lost: &mut bool, depth: usize) -> Option<E> {
+fn slide<'e>(e: &'e E, texts: &mut Vec<(u32, &'e E, &'e E)>, own: &mut Vec<(u32, u32)>, n: &mut u32, lost: &mut bool, depth: usize) -> Option<E> {
     *n += 1;
     let number = *n;
     if *n as usize > MAX_IN_GROUP || depth > MAX_DEPTH {
@@ -74,7 +74,7 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<(u32, &'e E)>, own: &mut Vec<(u32, u32)>,
             let line = e.child("wps:cNvCnPr").is_some();
             let text = e.path(&["wps:txbx", "w:txbxContent"]);
             if let Some(t) = text {
-                texts.push((number, t));
+                texts.push((number, t, e));
             }
             let mut r = new(if line && text.is_none() { "p:cxnSp" } else { "p:sp" }, vec![H::E(new("p:nvSpPr", vec![id(e.child("wps:cNvPr"))]))]);
             // What it is glued to, as the file calls it.
@@ -94,7 +94,13 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<(u32, &'e E)>, own: &mut Vec<(u32, u32)>,
                 // A WordArt is painted as its letters are: the first that say how.
                 let warp = body.child("a:prstTxWarp").is_some();
                 let rpr = text.into_iter().flat_map(|t| t.children("w:p")).flat_map(|p| p.children("w:r")).filter_map(|r| r.child("w:rPr")).find(|r| r.child("w14:textFill").is_some() || r.child("w:color").is_some());
-                let paint = rpr.filter(|_| warp).map(crate::slides::fontwork::dml_of_word).unwrap_or_default();
+                let mut paint = rpr.filter(|_| warp).map(crate::slides::fontwork::dml_of_word).unwrap_or_default();
+                // Letters that say no colour are black, and not hollow.
+                if warp && !paint.iter().any(|h| matches!(h, H::E(f) if f.n.ends_with("Fill"))) {
+                    let black = E { n: "a:srgbClr".into(), a: vec![("val".into(), "000000".into())], h: vec![] };
+                    let after = paint.iter().take_while(|h| matches!(h, H::E(l) if l.is("a:ln"))).count();
+                    paint.insert(after, H::E(new("a:solidFill", vec![H::E(black)])));
+                }
                 let sign = new("a:p", vec![H::E(new("a:r", vec![H::E(new("a:rPr", paint)), H::E(new("a:t", vec![H::T("x".into())]))]))]);
                 r.h.push(H::E(new("p:txBody", vec![H::E(body), H::E(sign)])));
             }
@@ -240,6 +246,15 @@ impl L<'_, '_> {
         s.fill = Some(Fill::Image { middle, tile: None, alpha: 1. });
         s.extras.push((crate::slides::extras::PICTURE.into(), "1".into()));
     }
+    /// The colour that the style of a shape gives to its letters, on those that say none.
+    pub(super) fn letters_of(&mut self, w: &E, blocks: &mut [Block]) {
+        let Some(f) = w.path(&["wps:style", "a:fontRef"]) else { return };
+        let own = f.child("a:srgbClr").and_then(|c| c.attr("val")).filter(|v| v.len() == 6 && v.bytes().all(|b| b.is_ascii_hexdigit())).map(|v| v.to_ascii_uppercase());
+        // Black is what they are without it.
+        if let Some(c) = own.or_else(|| self.theme_color(f)).filter(|c| c != "000000") {
+            self.dress_text(&PropP::default(), &PropC { color: Some(c), ..Default::default() }, blocks);
+        }
+    }
     /// A shape or group: `e` is `wps:wsp` or `wpg:wgp`.
     pub(super) fn figure(&mut self, e: &E, size: (f32, f32), anchor: Option<Anchor>, name: &str, description: String) -> Option<Ins> {
         let (mut texts, mut names, mut n, mut lost) = (vec![], vec![], 0, false);
@@ -322,7 +337,15 @@ impl L<'_, '_> {
         });
         self.joined |= joined;
         let fields = std::mem::take(&mut self.fields);
-        let texts = with_text.into_iter().filter_map(|i| Some((before + i, self.blocks(texts[texts.binary_search_by_key(&i, |t| t.0).ok()?].1)))).collect();
+        let texts = with_text
+            .into_iter()
+            .filter_map(|i| {
+                let (_, t, of) = texts[texts.binary_search_by_key(&i, |t| t.0).ok()?];
+                let mut b = self.blocks(t);
+                self.letters_of(of, &mut b);
+                Some((before + i, b))
+            })
+            .collect();
         self.fields = fields;
         let mut room = empty_room(e, &shape.bbox);
         let mut anchor = anchor;

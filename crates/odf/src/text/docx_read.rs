@@ -1891,7 +1891,8 @@ impl L<'_, '_> {
             let link = super::linked::of_word(w);
             if (text.is_some() || link.is_some_and(|l| l.seq > 0)) && shapes::is_text_box(w) {
                 let fields = std::mem::take(&mut self.fields);
-                let blocks = text.map(|t| self.blocks(t)).unwrap_or_default();
+                let mut blocks = text.map(|t| self.blocks(t)).unwrap_or_default();
+                self.letters_of(w, &mut blocks);
                 self.fields = fields;
                 let sp = w.child("wps:spPr");
                 let fill = sp.and_then(|s| s.child("a:solidFill"));

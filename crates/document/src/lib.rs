@@ -1378,7 +1378,7 @@ impl Document {
 }
 
 pub use reader::{Images, Parts};
-pub use numbering::{number, symbol, Numbering};
+pub use numbering::{number, symbol, symbol_of, Numbering};
 
 /// Walks all the paragraphs of the document: body, notes, headers and footers.
 pub fn all_paragraphs<'a>(d: &'a Document, f: &mut dyn FnMut(&'a Paragraph)) {

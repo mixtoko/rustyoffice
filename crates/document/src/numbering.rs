@@ -147,6 +147,10 @@ pub fn symbol(c: char) -> char {
     }
 }
 
+/// The same as `symbol`, of a font whose table may be known: an alpha of Symbol is not an `a`.
+pub fn symbol_of(font: &str, c: char) -> char {
+    ooxml::symbol_fonts::known(font, c).unwrap_or_else(|| symbol(c))
+}
 /// How far each list has counted.
 type Count = (HashMap<i64, [Option<i64>; 9]>, HashSet<(i64, usize)>);
 
@@ -308,5 +312,8 @@ mod tests {
         number(0, "chicago");
         number(i64::MAX, "lowerLetter");
         assert_eq!(symbol('\u{F0B7}'), '•');
+        let all = |f: &str, t: &str| t.chars().map(|c| symbol_of(f, c)).collect::<String>();
+        assert_eq!(all("Symbol", "\u{F061}\u{F06D}\u{F057}\u{F0A3}\u{F0B1} a"), "αμΩ≤± a");
+        assert_eq!(all("Wingdings", "\u{F04A}\u{F0E0}\u{F0FC}\u{F081}"), "☺→✓①");
     }
 }
