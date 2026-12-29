@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- Windows: the first document after installing opens without waiting for all the fonts of the system to be read, which took seconds. It waits only for those it uses, and the rest are read meanwhile.
 - AI agents can add text, tables, pictures and charts at the end of a document that has notes, a header or a footer without saying after which paragraph. It was refused.
 - RustyImpress: a slide that is duplicated, pasted or brought from another presentation keeps what is drawn in its notes: pictures, shapes and links. Only the text came.
 - RustyImpress: the sections of a PowerPoint presentation that have no slides stay when it is saved. Adding, moving or deleting any slide deleted them.
@@ -142,6 +143,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: `=SUM(A:A 3:3)`, what a column and a row share, can be typed in that order too, and is worked out in the files that have it.
 
 ### Added
+- A new version can be installed from RustyOffice itself: one button downloads it and checks it, and your documents stay open meanwhile. On Linux (the AppImage, or the `.tar.gz` with its `install.sh`) and on macOS it takes the place of the old one; on Windows its installer starts when you close the program, after asking about anything not saved. It is only offered for versions signed by the project, and never for an older one. This version is the first that can do it, so the next one is the first that is installed this way.
 - Whoever opens documents without going through the launcher sees a small sign in the status bar when there is a new version. It never appears while you write nor in a slide show.
 - RustyOffice can look for new versions once a week, if you say so: the launcher asks the first time, and without a yes nothing is asked of anybody. It only asks GitHub which versions there are, and sends nothing of yours. It says what is new in the one it finds, and when it corrects lost data or wrong results. In Preferences it is turned on and off, and Help > Check for Updates does it at any time. Installed with a package of the system, nothing is asked, and it says the command that installs the new one.
 

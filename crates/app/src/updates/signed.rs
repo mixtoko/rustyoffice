@@ -13,7 +13,7 @@ pub const LONGEST_SIGNATURE: u64 = 256;
 
 /// Whoever may sign a version: public keys (SubjectPublicKeyInfo, base64). More than one, to be able to
 /// change them. Without any, nothing is installed from here, and the page is offered.
-pub const KEYS: &[&str] = &[];
+pub const KEYS: &[&str] = &["MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEZ8hnof0aaPyKneGD6XJ87ErdJhx8eobJGVnNGcSRfzF3fQ+AnIysfH3mORMAdXdQjBkIfb77G3VuOXgiexIa4A=="];
 
 /// Whether one of the keys signed exactly this.
 fn is_signed(list: &[u8], signature: &[u8], keys: &[&str]) -> bool {
