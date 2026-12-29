@@ -834,7 +834,7 @@ fn ignorable(root: &mut Elem, prefix: &str, uri: &str) {
         root.set_attr("mc:Ignorable", format!("{v} {prefix}").trim());
     }
 }
-const PPR_ORDER: &[&str] = &[
+pub(crate) const PPR_ORDER: &[&str] = &[
     "pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "widowControl", "numPr", "suppressLineNumbers", "pBdr", "shd", "tabs", "suppressAutoHyphens", "kinsoku",
     "wordWrap", "overflowPunct", "topLinePunct", "autoSpaceDE", "autoSpaceDN", "bidi", "adjustRightInd", "snapToGrid", "spacing", "ind", "contextualSpacing", "mirrorIndents",
     "suppressOverlap", "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "spaces", "rPr", "sectPr", "pPrChange",
@@ -3287,10 +3287,11 @@ impl Editor {
         if pa == pb {
             drop_marks(&mut ea, &fa, (a.i, len(&fa)), Taken::First, true);
             delete_in(&mut ea, &fa, a.i, len(&fa));
+            // Those of the last paragraph too, as they were before its text goes.
+            empty.extend(anchors::empty_anchors(&eb));
             drop_marks(&mut eb, &fb, (0, b.i), Taken::Last, true);
             delete_in(&mut eb, &fb, 0, b.i);
             let (allowed, vb) = (a.i == 0, b.i >= len(&fb));
-            empty.extend(anchors::empty_anchors(&eb));
             ea.children.extend(self.root(pa).find(pa).map(|x| anchors::half_anchors(&x.children[ia + 1..ib])).unwrap_or_default());
             self.join_at(&mut ea, &mut eb, allowed, vb);
             anchors::drop_emptied(&mut ea, &empty);
