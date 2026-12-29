@@ -90,6 +90,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a check box of Word with signs of its own keeps them in an ODT and back.
 - RustyWriter: saving a DOCX as ODT says when ActiveX controls, online videos, the parts of a master document, or the content controls around pictures, rows and cells do not get there. It was not said.
 - RustyCalc: opening a flat ODS (`.fods`), or one that has lost its pictures, says when the one that fills a shape is not kept. It became a colour without a word.
+- RustyCalc: a column wider than the paper, or a row taller than it, goes on in the next pages when printing and in the PDF. What did not fit in the first one was lost. Fitting the sheet in a number of pages counts them.
+- RustyCalc: titles that take the whole page are no longer repeated in the ones after it, where they left the rows that came next out of the paper.
+- RustyCalc: printed at a small scale, the first column of a page no longer leaves its text in the PDF of the page before, where it was found and copied twice.
+- RustyWriter: a table row of an exact height taller than the page goes on in the next one. The rest of its text was lost.
+- RustyWriter and RustyImpress: a row grows until the turned text of its cells fits, instead of writing it over the next cell.
+- RustyWriter: a footnote in the heading of a table that is repeated in each page is at the foot of the first one only.
+- Numbers written with Arabic or Persian digits are read from left to right. They came out backwards, `321` for `123`, on the screen and on paper.
+- PDF: text in Hindi, Thai and other scripts of India and south-east Asia, or with accents that are added to a letter, is copied and found as it was written. Vowels and marks were missing or were others.
+- A space after an emoji is as wide as the others.
 
 ## [0.14.2-beta] - 2026-12-29
 

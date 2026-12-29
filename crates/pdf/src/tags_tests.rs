@@ -353,6 +353,28 @@ fn a_right_to_left_letter_made_of_shared_glyphs_says_which_it_is() {
     assert!(spans == 0 || s.contains("ActualText <FEFF>"), "{s}");
 }
 
+/// A letter that was already in the text without its accent still says it: `x̄` was copied as `x`.
+#[test]
+fn a_letter_with_a_mark_of_its_own_says_both() {
+    let mut f = render::Fonts::default();
+    let c = f.find("DejaVu Sans", false, false);
+    let written = |f: &mut render::Fonts, text: &str| {
+        let shape = f.shape_line(&c, text, None);
+        let several = shape.glyphs.windows(2).any(|w| w[0].byte == w[1].byte);
+        let mut p = Page { width: 300., height: 200., ..Default::default() };
+        p.commands.push(Command::Text { x: 10., y: 30., size: 12., color: 0, shape, rotation: 0. });
+        let (_, streams) = read(&create_with(&[p], &Options::default(), &AtomicBool::new(false)).unwrap());
+        (several, streams.into_iter().find(|s| s.contains("BT")).unwrap())
+    };
+    let (several, s) = written(&mut f, "x x\u{304}");
+    if several {
+        assert!(s.contains("/ActualText <FEFF00780304>"), "{s}");
+        assert_eq!((s.matches("BDC").count(), s.matches("EMC").count()), (1, 1), "{s}");
+    }
+    // What is written with one glyph for each letter goes as always.
+    assert!(!written(&mut f, "señal óptima").1.contains("ActualText"));
+}
+
 /// The kids of an object of the tree, and its role.
 fn kids(t: &str, id: usize) -> (String, Vec<usize>) {
     let o = t.split(&format!("\n{id} 0 obj")).nth(1).unwrap().split("endobj").next().unwrap();

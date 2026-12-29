@@ -36,6 +36,11 @@ pub fn starts_rtl(s: &str) -> bool {
     }) == Some(true)
 }
 
+/// Whether it goes from right to left by itself: a letter, not a digit.
+pub fn is_rtl_letter(c: char) -> bool {
+    matches!(c.bidi_class(), R | AL)
+}
+
 /// The class used by the algorithm.
 pub fn class(c: char) -> BidiClass {
     c.bidi_class()

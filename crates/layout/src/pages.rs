@@ -224,6 +224,14 @@ struct Query {
     prints: Option<Arc<rows::Prints>>,
     last_row: Option<usize>,
 }
+/// Whether a row is one of the heading that is repeated in each page, and drawn once more.
+#[derive(Clone, Copy, PartialEq)]
+enum HeadRow {
+    No,
+    First,
+    Again,
+}
+
 /// Whether a block (with its section) is far enough after another for nothing of it to matter:
 /// the previous and the next block affect spacing and borders.
 fn past(at: (usize, usize), touched: (usize, usize)) -> bool {
@@ -590,6 +598,10 @@ impl<'a> Engine<'a> {
         self.limit.map_or(b, |l| b.min(l))
     }
 
+    /// The room for the text from the top to the bottom of the page.
+    pub(crate) fn text_height(&self) -> f32 {
+        self.floor - self.ceiling
+    }
     fn note_gap(&self) -> f32 {
         self.doc.note_gap.unwrap_or(NOTES_SEPARATOR)
     }
@@ -1743,7 +1755,7 @@ impl<'a> Engine<'a> {
                 return from;
             }
             for k in (0..header).filter(|_| repeat_header) {
-                self.row(&mut t, x, k, &mut borders, true);
+                self.row(&mut t, x, k, &mut borders, HeadRow::Again);
             }
             if !repeat_header && parted.is_none() {
                 self.measure_rows(&mut t, &mut how.measuring, i);
@@ -1788,7 +1800,7 @@ impl<'a> Engine<'a> {
                     }
                     if repeat_header && i >= header {
                         for k in 0..header {
-                            self.row(&mut t, x, k, &mut borders, true);
+                            self.row(&mut t, x, k, &mut borders, HeadRow::Again);
                         }
                         self.is_blank = true;
                     } else if parted != Some(i) {
@@ -1805,7 +1817,7 @@ impl<'a> Engine<'a> {
                 if i >= header {
                     Engine::split_merges(&mut t, i, stub);
                 }
-                self.row(&mut t, x, i, &mut borders, i < header && repeat_header);
+                self.row(&mut t, x, i, &mut borders, if i < header && repeat_header { HeadRow::First } else { HeadRow::No });
                 i += 1;
                 continue;
             }
@@ -1813,12 +1825,12 @@ impl<'a> Engine<'a> {
             if i >= header || forced {
                 if let Some(part) = Engine::split_row(&mut t.rows[i], stub, forced) {
                     t.rows.insert(i, part);
-                    self.row(&mut t, x, i, &mut borders, false);
+                    self.row(&mut t, x, i, &mut borders, HeadRow::No);
                     t.rows.remove(i);
                     Engine::fit_merges(&mut t, i);
                     parted = Some(i);
                 } else if forced {
-                    self.row(&mut t, x, i, &mut borders, i < header && repeat_header);
+                    self.row(&mut t, x, i, &mut borders, if i < header && repeat_header { HeadRow::First } else { HeadRow::No });
                     i += 1;
                     if i >= t.rows.len() {
                         break;
@@ -1836,7 +1848,7 @@ impl<'a> Engine<'a> {
             }
             if repeat_header && i >= header {
                 for k in 0..header {
-                    self.row(&mut t, x, k, &mut borders, true);
+                    self.row(&mut t, x, k, &mut borders, HeadRow::Again);
                 }
                 self.is_blank = true;
             } else if parted != Some(i) {
@@ -1858,19 +1870,20 @@ impl<'a> Engine<'a> {
         }
         self.record_row(t, how, i, split)
     }
-    fn row(&mut self, t: &mut crate::table::LaidTable, x: f32, i: usize, borders: &mut Vec<Command>, repeat: bool) {
+    fn row(&mut self, t: &mut crate::table::LaidTable, x: f32, i: usize, borders: &mut Vec<Command>, heading: HeadRow) {
         let mut d = DrawList::default();
         let (mut b, mut notes) = (vec![], vec![]);
-        Engine::paint_row(t, i, &mut d, &mut b, &mut notes, 0., repeat);
+        Engine::paint_row(t, i, &mut d, &mut b, &mut notes, 0., heading != HeadRow::No);
         d.tables.extend(t.on_page(i, 0.));
         let y = self.y;
         b.iter_mut().for_each(|o| crate::translate(o, x, y));
         borders.append(&mut b);
         self.page_idx().body.put(d, x, y);
-        if !notes.is_empty() {
+        // The notes of a heading are at the foot of the first page only.
+        if !notes.is_empty() && heading != HeadRow::Again {
             let v = self.measure_notes(&notes);
             self.set_notes(v);
-            if self.marks.is_some() && !repeat {
+            if self.marks.is_some() && heading == HeadRow::No {
                 self.page_idx().refs.append(&mut notes);
             }
         }

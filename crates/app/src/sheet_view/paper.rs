@@ -16,7 +16,7 @@ fn cuts(e: &Axis, a: u32, b: u32, paper: f64, titles: Option<(u32, u32)>, breaks
     while begin <= b && v.len() < most {
         // Hidden rows or columns do not start a page.
         let p = e.pos(begin);
-        let fits = (paper - titles.filter(|t| t.1 < begin).map_or(0., |t| e.pos(t.1 + 1) - e.pos(t.0))).max(20.);
+        let fits = (paper - titles.filter(|t| repeats(e, paper, *t, begin)).map_or(0., |t| e.pos(t.1 + 1) - e.pos(t.0))).max(20.);
         let mut end = if e.pos(b + 1) - p <= fits + 0.5 { b + 1 } else { e.index(p + fits + 0.5, b + 1).max(begin + 1).min(b + 1) };
         if let Some(s) = breaks.get(breaks.partition_point(|s| *s <= begin)).filter(|s| **s < end) {
             end = *s;
@@ -27,6 +27,19 @@ fn cuts(e: &Axis, a: u32, b: u32, paper: f64, titles: Option<(u32, u32)>, breaks
         begin = end;
     }
     v
+}
+
+/// Whether some titles go on the page that starts at `begin`: they are above it, and leave room for
+/// what comes first there.
+fn repeats(e: &Axis, paper: f64, titles: (u32, u32), begin: u32) -> bool {
+    titles.1 < begin && paper - (e.pos(titles.1 + 1) - e.pos(titles.0)) >= (e.pos(begin + 1) - e.pos(begin)).max(20.) - 0.5
+}
+/// The parts of a page with a single row, or column, that is larger than the paper: how far each one
+/// starts in it.
+fn parts(e: &Axis, (a, b): (u32, u32), paper: f64) -> Vec<f64> {
+    let size = e.pos(b + 1) - e.pos(a);
+    let n = if size > paper + 0.5 { ((size - 0.5) / paper).ceil().min(100.) as usize } else { 1 };
+    (0..n).map(|i| i as f64 * paper).collect()
 }
 
 impl SheetView {
@@ -54,12 +67,33 @@ impl SheetView {
     }
     /// Some rows, or columns, by pages, at that scale and with the columns that much wider.
     pub(super) fn cut_axis(&self, h: &Sheet, rows: bool, of: (u32, u32), titles: Option<(u32, u32)>, (k, wider): (f32, f64), most: usize) -> Vec<(u32, u32)> {
+        let room = Self::room(h, (k, wider));
+        if rows {
+            cuts(&h.height, of.0, of.1, room.1, titles, &h.print.breaks.0, most)
+        } else {
+            cuts(&h.width, of.0, of.1, room.0, titles, &h.print.breaks.1, most)
+        }
+    }
+    /// What fits in a page across and down, in pixels of the sheet.
+    fn room(h: &Sheet, (k, wider): (f32, f64)) -> (f64, f64) {
         let (im, z) = (&h.print, k as f64 * 0.75);
         let room = if im.headings { HEADINGS } else { (0., 0.) };
-        if rows {
-            cuts(&h.height, of.0, of.1, (im.paper.1 - im.margin[2] - im.margin[3]).max(50.) as f64 / z - room.1, titles, &im.breaks.0, most)
+        (((im.paper.0 - im.margin[0] - im.margin[1]).max(50.) as f64 / z - room.0) / wider, (im.paper.1 - im.margin[2] - im.margin[3]).max(50.) as f64 / z - room.1)
+    }
+    /// The titles, rows and columns, that are repeated on a page.
+    pub(super) fn titles_on(h: &Sheet, r: Range, (rows, columns): (Option<(u32, u32)>, Option<(u32, u32)>), scale: (f32, f64)) -> (Option<(u32, u32)>, Option<(u32, u32)>) {
+        let room = Self::room(h, scale);
+        (rows.filter(|t| repeats(&h.height, room.1, *t, r.f0)), columns.filter(|t| repeats(&h.width, room.0, *t, r.c0)))
+    }
+    /// The pages that a range takes when it is a row or a column larger than the paper: where each one
+    /// starts in it, across and down. Nearly always a single one, at the beginning.
+    pub(super) fn parts_of(h: &Sheet, r: Range, scale: (f32, f64)) -> Vec<(f64, f64)> {
+        let room = Self::room(h, scale);
+        let (across, down) = (parts(&h.width, (r.c0, r.c1), room.0), parts(&h.height, (r.f0, r.f1), room.1));
+        if h.print.across {
+            down.iter().flat_map(|y| across.iter().map(|x| (*x, *y))).collect()
         } else {
-            cuts(&h.width, of.0, of.1, ((im.paper.0 - im.margin[0] - im.margin[1]).max(50.) as f64 / z - room.0) / wider, titles, &im.breaks.1, most)
+            across.iter().flat_map(|x| down.iter().map(|y| (*x, *y))).collect()
         }
     }
     /// The pages of a sheet. `only` replaces the print area; `wider` is what [`SheetView::on_print`] says.
@@ -97,7 +131,10 @@ impl SheetView {
             let most = |n: u32| if n == 0 { 0 } else { n as usize + 1 };
             let fits = |k: f32| areas.iter().all(|r| {
                 let (f, c) = dispatch(r, k, (most(al), most(an)));
-                (an == 0 || c.len() <= an as usize) && (al == 0 || f.len() <= al as usize)
+                // One larger than the paper would go on in another page.
+                let room = Self::room(h, (k, wider));
+                let count = |e: &Axis, v: &[(u32, u32)], room: f64| v.iter().map(|p| parts(e, *p, room).len()).sum::<usize>();
+                (an == 0 || count(&h.width, &c, room.0) <= an as usize) && (al == 0 || count(&h.height, &f, room.1) <= al as usize)
             });
             k = 1.;
             while k > 0.1 && !fits(k) {
@@ -191,12 +228,19 @@ impl SheetView {
         self.on_that_paper(h, &h.print, r, titles, z, f)
     }
     /// The same on another paper than that of the sheet.
-    pub(super) fn on_that_paper(&mut self, h: &Arc<Sheet>, im: &spreadsheet::Print, r: Range, (titles, title_cols): (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, f: &mut Fonts) -> Page {
+    pub(super) fn on_that_paper(&mut self, h: &Arc<Sheet>, im: &spreadsheet::Print, r: Range, titles: (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, f: &mut Fonts) -> Page {
+        self.on_paper_from(h, im, r, titles, z, None, f)
+    }
+    /// The same from a place of its first row and column on, across and down, and only what fits.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn on_paper_from(&mut self, h: &Arc<Sheet>, im: &spreadsheet::Print, r: Range, (titles, title_cols): (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, part: Option<(f64, f64)>, f: &mut Fonts) -> Page {
+        let skip = part.unwrap_or_default();
+        let most = part.map_or((f64::MAX, f64::MAX), |_| Self::room(h, (z / 0.75, self.wider)));
         self.forget_charts();
         let mut p = Page { width: im.paper.0, height: im.paper.1, ..Default::default() };
         let (zd, zw) = (z as f64, z as f64 * self.wider);
-        let (px, py) = (h.width.pos(r.c0), h.height.pos(r.f0));
-        let (w, a) = ((h.width.pos(r.c1 + 1) - px) * zw, (h.height.pos(r.f1 + 1) - py) * zd);
+        let (px, py) = (h.width.pos(r.c0) + skip.0, h.height.pos(r.f0) + skip.1);
+        let (w, a) = ((h.width.pos(r.c1 + 1) - px).min(most.0) * zw, (h.height.pos(r.f1 + 1) - py).min(most.1) * zd);
         let at = titles.map_or(0., |t| (h.height.pos(t.1 + 1) - h.height.pos(t.0)) * zd);
         let wt = title_cols.map_or(0., |t| (h.width.pos(t.1 + 1) - h.width.pos(t.0)) * zw);
         let (hw, hh) = if im.headings { (HEADINGS.0 * zd, HEADINGS.1 * zd) } else { (0., 0.) };
@@ -204,19 +248,19 @@ impl SheetView {
         let x0 = free(im.paper.0, im.margin[0], im.margin[1], w + wt + hw, im.centered.0) + hw;
         let y0 = free(im.paper.1, im.margin[2], im.margin[3], a + at + hh, im.centered.1) + hh;
         let columns: Vec<(u32, f64, f64, Vec<_>)> = title_cols
-            .map(|t| (t.0, t.1, x0))
+            .map(|t| (t.0, t.1, x0, 0.))
             .into_iter()
-            .chain([(r.c0, r.c1, x0 + wt)])
-            .map(|(c0, c1, x)| {
-                let (q0, q1) = (h.width.pos(c0), h.width.pos(c1 + 1));
-                (c0, q0, x, visible(&h.width, q0, q1 - q0, c1 + 1))
+            .chain([(r.c0, r.c1, x0 + wt, skip.0)])
+            .map(|(c0, c1, x, skip)| {
+                let (q0, q1) = (h.width.pos(c0) + skip, h.width.pos(c1 + 1));
+                (c0, q0, x, visible(&h.width, q0, (q1 - q0).min(most.0), c1 + 1))
             })
             .collect();
         for (_, qx, x, vc) in &columns {
-            let (px, x0, w) = (*qx, *x, vc.last().map_or(0., |u| (u.1 + u.2 - *qx) * zw));
-            for (from, until, y) in titles.map(|t| (t.0, t.1, y0)).into_iter().chain([(r.f0, r.f1, y0 + at)]) {
-                let p0 = h.height.pos(from);
-                let p1 = h.height.pos(until + 1);
+            let (px, x0, w) = (*qx, *x, vc.last().map_or(0., |u| (u.1 + u.2 - *qx).min(most.0) * zw));
+            for (from, until, y, skip) in titles.map(|t| (t.0, t.1, y0, 0.)).into_iter().chain([(r.f0, r.f1, y0 + at, skip.1)]) {
+                let p0 = h.height.pos(from) + skip;
+                let p1 = h.height.pos(until + 1).min(p0 + most.1);
                 let mut row = from;
                 // Thousands of very short rows fit: `visible` gives at most 5000 at a time.
                 // Goes on by rows: adding heights up, the end might never be reached.
@@ -229,13 +273,34 @@ impl SheetView {
                     }
                     let o = &mut p.commands;
                     let (cx, cw) = (x0 as f32 - 1., w as f32 + 2.);
-                    o.push(Command::Clip { x: cx, y: (y + (begin - p0) * zd) as f32 - 1., w: cw, h: ((u.1 + u.2 - begin) * zd) as f32 + 2. });
+                    let (top, bottom) = (begin.max(p0), (u.1 + u.2).min(p1));
+                    o.push(Command::Clip { x: cx, y: (y + (top - p0) * zd) as f32 - 1., w: cw, h: ((bottom - top) * zd) as f32 + 2. });
                     let start = o.len();
                     self.area(h, &vf, &vc, &|q| (x0 + (q - px) * zw) as f32, &|q| (y + (q - p0) * zd) as f32, z, f, o, &crate::LIGHT);
                     // Texts of the cells beside the page are cut away: in the PDF they would
-                    // still be found and copied.
+                    // still be found and copied. Inside their margins, that at a small scale are
+                    // less than what the clip has to spare for the lines.
                     let mut drawn = o.split_off(start);
-                    drawn.retain(|c| !matches!(c, Command::Text { x, size, shape, rotation, .. } if *rotation == 0. && (*x >= cx + cw || *x + shape.width * *size <= cx)));
+                    let (left, right) = (x0 as f32 + 0.01, (x0 + w) as f32 - 0.01);
+                    let (above, below) = if part.is_some() { (y as f32, (y + (p1 - p0) * zd) as f32) } else { (f32::MIN, f32::MAX) };
+                    // What each one is cut by, that may be out of the page too.
+                    let mut cuts: Vec<(f32, f32)> = vec![];
+                    drawn.retain(|c| match c {
+                        Command::Clip { x, w, .. } => {
+                            let (a, b) = cuts.last().copied().unwrap_or((left, right));
+                            cuts.push((a.max(*x), b.min(x + w)));
+                            true
+                        }
+                        Command::EndClip => {
+                            cuts.pop();
+                            true
+                        }
+                        Command::Text { x, y, size, shape, rotation, .. } if *rotation == 0. => {
+                            let (a, b) = cuts.last().copied().unwrap_or((left, right));
+                            a < b && *x < b && *x + shape.width * *size > a && *y > above && *y - *size < below
+                        }
+                        _ => true,
+                    });
                     o.extend(drawn);
                     o.push(Command::EndClip);
                     row = u.0.max(row) + 1;
@@ -466,6 +531,60 @@ mod tests {
         assert_eq!(p.len(), 1);
     }
 
+    /// A column wider than the paper goes on in the next pages, and a row taller than it. When it has to
+    /// fit in one page, the scale is that of all of it.
+    #[test]
+    fn what_is_larger_than_the_paper_goes_on() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, vec![(0, 0, "first".into()), (0, 1, "words ".repeat(36) + "end"), (0, 2, "last".into())]).unwrap();
+        e.width(&mut l, 0, 1, 1, 1500.).unwrap();
+        let pages = |l: &Workbook| SheetView::pages_with(l.clone(), true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None).0;
+        // How far each page shows of the long text, from its beginning.
+        let shown = |p: &Page, m: [f32; 6]| p.commands.iter().find_map(|c| match c {
+            Command::Text { x, shape, size, .. } if shape.text.starts_with("words") => Some((m[0] - x, p.width - m[1] - x, shape.width * size)),
+            _ => None,
+        });
+        let m = l.sheets[0].print.margin;
+        let v: Vec<_> = pages(&l).iter().map(|p| shown(p, m)).collect();
+        assert!(v.len() >= 5 && v[0].is_none() && v[v.len() - 1].is_none(), "{v:?}");
+        let long: Vec<_> = v.into_iter().flatten().collect();
+        assert!(long.windows(2).all(|w| (w[1].0 - w[0].1).abs() < 0.5), "each one goes on from the one before: {long:?}");
+        assert!(long[0].0 <= 0. && long[long.len() - 1].1 >= long[0].2, "{long:?}");
+        Arc::make_mut(&mut l.sheets[0]).print.fit = Some((1, 0));
+        let v = pages(&l);
+        let one = shown(&v[0], m).unwrap();
+        assert!(v.len() == 1 && one.1 >= one.2, "{one:?}");
+        // The same with a row of 409 points at twice its size, with the text at its bottom.
+        Arc::make_mut(&mut l.sheets[0]).print.fit = None;
+        e.width(&mut l, 0, 1, 1, 60.).unwrap();
+        e.write(&mut l, 0, vec![(0, 1, String::new())]).unwrap();
+        let h = Arc::make_mut(&mut l.sheets[0]);
+        (h.print.scale, h.height) = (2., Axis::new(20., vec![(0, 0, 545.)]));
+        let y = |l: &Workbook| pages(l).iter().map(|p| p.commands.iter().find_map(|c| if let Command::Text { y, .. } = c { Some(*y) } else { None })).collect::<Vec<_>>();
+        let v = y(&l);
+        assert!(v.len() == 1 && v[0].is_some_and(|y| y < 700.), "the part where the text is, and not the blank one: {v:?}");
+    }
+
+    /// Titles that leave no room for the rest are only where they are: with them in every page, what
+    /// came after fell out of the paper.
+    #[test]
+    fn titles_as_tall_as_the_page_are_not_repeated() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..140).map(|r| (r, 0, format!("row{r}"))).collect()).unwrap();
+        e.print_titles(&mut l, 0, Some((0, 69)), None).unwrap();
+        let (p, _, _) = SheetView::pages_with(l.clone(), true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+        for r in 0..140 {
+            let t = format!("row{r}");
+            let n = p.iter().flat_map(|p| p.commands.iter().filter(|c| matches!(c, Command::Text { y, shape, .. } if *shape.text == *t && *y < p.height))).count();
+            assert_eq!(n, 1, "{t}");
+        }
+        assert!(p.len() < 6);
+    }
+
     /// A cell is printed only on the page of its column, not cut away at the edge of the next.
     #[test]
     fn each_cell_on_one_page() {
@@ -474,12 +593,16 @@ mod tests {
         let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
         e.write(&mut l, 0, (0..6).map(|c| (0, c, format!("dato{c}"))).collect()).unwrap();
         e.width(&mut l, 0, 0, 5, 300.).unwrap();
-        let (p, _, _) = SheetView::pages_with(l, true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
-        assert!(p.len() >= 3, "{}", p.len());
-        for c in 0..6 {
-            let t = format!("dato{c}");
-            let n = p.iter().filter(|pg| pg.commands.iter().any(|o| matches!(o, Command::Text { shape, .. } if *shape.text == *t))).count();
-            assert_eq!(n, 1, "{t}");
+        // Also when it is so small that the margin of a cell is less than the line around it.
+        for (scale, least) in [(1., 3), (0.5, 2)] {
+            Arc::make_mut(&mut l.sheets[0]).print.scale = scale;
+            let (p, _, _) = SheetView::pages_with(l.clone(), true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+            assert!(p.len() >= least, "{}", p.len());
+            for c in 0..6 {
+                let t = format!("dato{c}");
+                let n = p.iter().filter(|pg| pg.commands.iter().any(|o| matches!(o, Command::Text { shape, .. } if *shape.text == *t))).count();
+                assert_eq!(n, 1, "{t} {scale}");
+            }
         }
     }
     /// LibreOffice prints a page of a workbook where every sheet is empty, and none of an empty
