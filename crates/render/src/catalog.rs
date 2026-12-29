@@ -90,7 +90,7 @@ const OF_WINDOWS: &str = " arial arialbd arialbi ariali ariblk bahnschrift calib
     cambriai cambriaz candara candarab candarai candaral candarali candaraz comic comicbd comici comicz consola consolab consolai consolaz constan \
     constanb constani constanz corbel corbelb corbeli corbell corbelli corbelz cour courbd courbi couri ebrima ebrimabd framd framdit gabriola \
     gadugi gadugib georgia georgiab georgiai georgiaz himalaya holomdl2 impact inkfree javatext l_10646 leelauib leelawui leeluisl lucon malgun \
-    malgunbd malgunsl marlett micross mingliub mmrtext mmrtextb monbaiti msgothic msjh msjhbd msjhl msyh msyhbd msyhl msyi mvboli nirmala \
+    malgunbd malgunsl marlett micross mmrtext mmrtextb monbaiti msgothic msjh msjhbd msjhl msyh msyhbd msyhl msyi mvboli nirmala \
     nirmalab nirmalas ntailu ntailub pala palab palabi palai phagspa phagspab segmdl2 segoeicons segoepr segoeprb segoesc segoescb segoeui \
     segoeuib segoeuii segoeuil segoeuisl segoeuiz seguibl seguibli seguiemj seguihis seguili seguisb seguisbi seguisli seguisym seguivar simsun \
     simsunb simsunextg sitka sitkab sitkai sitkavf sitkaz sylfaen symbol tahoma tahomabd taile taileb times timesbd timesbi timesi trebuc \

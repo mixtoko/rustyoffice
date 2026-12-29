@@ -115,7 +115,7 @@ pub(crate) fn for_office(b: &Arc<Vec<u8>>) -> Option<crate::Converted> {
     if !book.contains(MARK) {
         return None;
     }
-    q.set("xl/workbook.xml", book.replacen(MARK, "", 1).into_bytes());
+    q.set("xl/workbook.xml", book.replace(MARK, "").into_bytes());
     let sheets: Vec<String> = q.names().filter(|n| n.starts_with("xl/worksheets/") && n.ends_with(".xml")).map(String::from).collect();
     let mut lost = [false; 2];
     for n in sheets {
@@ -181,5 +181,18 @@ mod tests {
         // Those that fit are left alone.
         let x = to_xlsx(&sample("&quot;a&quot;", &"t".repeat(32), &"x".repeat(255))).unwrap().bytes;
         assert!(crate::objects::for_office(&Arc::new(x)).is_none());
+    }
+    #[test]
+    fn marks_inside_marks() {
+        let x = Arc::new(to_xlsx(&sample("&quot;a,b&quot;", "", "")).unwrap().bytes);
+        let mut q = Package::from_shared(x).unwrap();
+        let book = String::from_utf8(q.part("xl/workbook.xml").unwrap().to_vec()).unwrap();
+        // Taking one out leaves another: it is done once, not once for each.
+        let (a, z) = MARK.split_at(5);
+        let nested = format!("<!--{}{MARK}{}-->", a.repeat(20_000), z.repeat(20_000));
+        q.set("xl/workbook.xml", book.replacen("<workbookPr", &format!("{nested}<workbookPr"), 1).into_bytes());
+        let c = crate::objects::for_office(&Arc::new(q.write().unwrap())).unwrap();
+        assert_eq!(c.warnings, [COMMAS]);
+        assert_eq!(workbook(&c.bytes).sheets.len(), 1);
     }
 }
