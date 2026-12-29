@@ -1473,3 +1473,5 @@ el campo de firma tiene varios recuadros, y RustyOffice no sabe firmarlo	o campo
 ese campo de firma ya no está o ya está firmado	esse campo de assinatura já não está ou já está assinado
 el servidor no admite más descargas por ahora: inténtalo más tarde	por agora o servidor não aceita mais transferências: tente mais tarde
 la descarga lleva a un servidor que no es de GitHub	a transferência leva a um servidor que não é do GitHub
+La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	A lista tem totais entre as suas colunas, que deixariam de somar as delas: retire-os primeiro ou selecione só as colunas de um grupo
+La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	A lista tem totais entre as suas linhas, que deixariam de somar as deles: retire-os primeiro ou selecione só as linhas de um grupo

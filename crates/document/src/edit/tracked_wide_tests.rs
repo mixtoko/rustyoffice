@@ -456,12 +456,14 @@ pub(super) fn edits() -> Vec<Edit> {
     add("paste a word", Any, |e, s| e.paste_text(s, "mn"));
     add("paste lines", Any, |e, s| e.paste_text(s, "m\n\nn"));
     add("paste a paragraph", Any, |e, s| {
-        let c = Clip(vec![e.root(e.ids[0]).find(e.ids[0]).ok_or("")?.clone()], e.part_at(e.ids[0]), false);
+        let c = Clip(vec![e.root(e.ids[0]).find(e.ids[0]).ok_or("")?.clone()], e.part_at(e.ids[0]), false, vec![]);
         e.paste(s, &c)
     });
     add("paste it all", Any, |e, s| {
         let all = places(e);
-        let c = e.copy(e.spread((all[0], all[all.len() - 1]))).ok_or("nothing")?;
+        let mut c = e.copy(e.spread((all[0], all[all.len() - 1]))).ok_or("nothing")?;
+        // Without tracking, its page sections go too.
+        c.3.clear();
         e.paste(s, &c)
     });
     add("paste html", Any, |e, s| e.paste_html(s, "<h1>T</h1><p>a <b>b</b></p><ul><li>c</li></ul>"));

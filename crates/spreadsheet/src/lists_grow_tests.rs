@@ -200,3 +200,14 @@ fn a_mean_counts_the_same_rows_as_the_sum() {
     assert_eq!(["A5", "B5", "C5", "D5", "E5", "F5"].map(|a| shown(&l, a)), ["12", "3", "4", "6", "0", "6"]);
     assert_eq!((formula(&l, "B5"), formula(&l, "F5")), ("AVERAGE(B1:B4)".into(), "PRODUCT(F1:F3)".into()));
 }
+/// The subtotal of a chapter left out the line put at its end, that the grand total had.
+#[test]
+fn a_subtotal_counts_the_new_row_too() {
+    let rows: &[&[&str]] = &[&["a", "1", "1"], &["b", "2", "2"], &["c", "3", "3"], &[], &["=SUBTOTAL(3,A1:A3)", "=SUBTOTAL(9,B1:B3)", "=SUBTOTAL(101,C1:C3)"]];
+    let (mut l, mut e) = book(rows);
+    for (a, t) in [("A4", "d"), ("B4", "4"), ("C4", "6")] {
+        put(&mut l, &mut e, a, t);
+    }
+    assert_eq!(["A5", "B5", "C5"].map(|a| shown(&l, a)), ["4", "10", "3"]);
+    assert_eq!(formula(&l, "C5"), "SUBTOTAL(101,C1:C4)");
+}

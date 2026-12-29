@@ -78,11 +78,15 @@ impl Editor {
         let Some(s) = s else { return false };
         let pre = self.pre.clone();
         let before = s.clone();
-        s.remove("type");
-        if let Some(t) = first.child("type") {
-            insert(s, self.tree.copy(t), SECTPR_ORDER);
+        // One that has gone with all its text leaves the next one as it was, but for its headers.
+        let whole = self.section_went == Some(true);
+        if !whole {
+            s.remove("type");
+            if let Some(t) = first.child("type") {
+                insert(s, self.tree.copy(t), SECTPR_ORDER);
+            }
         }
-        if let (None, Some(t)) = (s.child("titlePg"), first.child("titlePg")) {
+        if let (None, Some(t), false) = (s.child("titlePg"), first.child("titlePg"), whole) {
             insert(s, self.tree.copy(t), SECTPR_ORDER);
             if first.attr("xmlns:ro").is_some_and(|_| OF_FIRST.iter().any(|k| first.attr(k).is_some())) {
                 s.set_attr("xmlns:ro", ooxml::chart::ODF_URI);

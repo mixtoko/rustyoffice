@@ -65,6 +65,7 @@ mod curves;
 mod typefaces;
 mod usual;
 mod designs;
+mod same_slides;
 mod holders;
 pub use holders::Holder;
 mod strip;
@@ -365,6 +366,8 @@ pub struct Editor {
     out_of_order: Arc<std::sync::OnceLock<Vec<String>>>,
     /// Some embedded font did not come with its slides, as its owner does not let it.
     fonts_left: bool,
+    /// The slides last copied here.
+    copy: Option<same_slides::Copy>,
     /// It is only for the clipboard: nothing is left out until it is pasted.
     in_between: bool,
     next_master: u32,
@@ -647,6 +650,7 @@ impl Editor {
             leads_nowhere: false,
             out_of_order: Default::default(),
             fonts_left: false,
+            copy: None,
             in_between: false,
             next_master: 0,
             sync_state: Default::default(),
@@ -2038,6 +2042,7 @@ impl Editor {
             leads_nowhere: self.leads_nowhere,
             out_of_order: self.out_of_order.clone(),
             fonts_left: self.fonts_left,
+            copy: None,
             in_between: self.in_between,
             next_master: self.next_master,
             sync_state: self.sync_state.clone(),

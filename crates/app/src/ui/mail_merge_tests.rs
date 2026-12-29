@@ -298,3 +298,40 @@ fn find_a_recipient_and_shade_the_fields() {
     b.action(c(Oc::Shade));
     assert!(!vw(&b).shades_merge());
 }
+
+/// The preview fills in the notes, the headers and the footers too, and goes back to the fields.
+#[test]
+fn the_preview_has_the_data_in_headers_and_notes() {
+    let dir = temporal("beside");
+    let data = dir.join("gente.csv");
+    std::fs::write(&data, "Nombre;Ciudad\nAna;Vigo\nLuis;Soria\n").unwrap();
+    let mut e = document::edit::Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.insert_merge_field(s, "Nombre").unwrap();
+    e.set_header_text(s, false, &document::edit::HeaderText { zones: ["Head:".into(), String::new(), String::new()], ..Default::default() }).unwrap();
+    let mut heads = vec![];
+    document::all_paragraphs(&e.doc, &mut |p| if p.text() == "Head:" { heads.push((p.id, p.logical().len() as u32)) });
+    let (p, i) = heads[0];
+    let at = document::edit::TextPos { p, i };
+    e.insert_merge_field((at, at), "Ciudad").unwrap();
+    let n = e.insert_note(s, false).unwrap();
+    e.insert_merge_field(n, "Ciudad").unwrap();
+    let doc = dir.join("carta.docx");
+    std::fs::write(&doc, e.bytes().unwrap()).unwrap();
+    let mut b = Bench::new();
+    b.app.open(doc);
+    b.wait();
+    b.click(300., 300.);
+    b.action(c(Oc::Open));
+    let id = b.app.tabs[0].id;
+    b.action(c(Oc::Choose));
+    b.app.handle_event(Event::Merge(Message::Selected(id, What::Data, data)));
+    b.wait();
+    b.action(c(Oc::Preview));
+    let count = |b: &Bench, t: &str| seen(b).matches(t).count();
+    assert_eq!((count(&b, "Ana"), count(&b, "Head:Vigo"), count(&b, "Vigo"), count(&b, "«")), (1, 1, 2, 0), "{}", seen(&b));
+    b.action(c(Oc::Record(1)));
+    assert_eq!((count(&b, "Luis"), count(&b, "Head:Soria"), count(&b, "Soria"), count(&b, "Vigo")), (1, 1, 2, 0), "{}", seen(&b));
+    b.action(c(Oc::Preview));
+    assert_eq!((count(&b, "«Nombre»"), count(&b, "«Ciudad»")), (1, 2), "{}", seen(&b));
+}

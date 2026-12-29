@@ -64,12 +64,14 @@ const EDITS: [Edit; 12] = [
     ("paste text", |e, s| e.paste_text(s, "m\nn")),
     ("paste a paragraph", |e, s| {
         let n = e.ids[0];
-        let c = Clip(vec![e.root(n).find(n).unwrap().clone()], e.part_at(n), false);
+        let c = Clip(vec![e.root(n).find(n).unwrap().clone()], e.part_at(n), false, vec![]);
         e.paste(s, &c)
     }),
     ("paste it all", |e, s| {
         let all = places(e);
-        let c = e.copy(e.spread((all[0], all[all.len() - 1]))).ok_or("nothing")?;
+        let mut c = e.copy(e.spread((all[0], all[all.len() - 1]))).ok_or("nothing")?;
+        // Without tracking, its page sections go too.
+        c.3.clear();
         e.paste(s, &c)
     }),
     ("enter", |e, s| e.split(s)),

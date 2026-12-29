@@ -228,7 +228,9 @@ impl Editor {
             return Err("No se puede ordenar con celdas combinadas".into());
         }
         let r = h.in_use(r);
-        let rows: Vec<u32> = (r.f0 + header as u32..=r.f1).filter(|f| !h.filtered(*f)).collect();
+        let first = r.f0 + header as u32;
+        let end = crate::list_totals::end_of_data(h, r, first, r.f1)?;
+        let rows: Vec<u32> = (first..end).filter(|f| !h.filtered(*f)).collect();
         let mut order = rows.clone();
         let mut z = Random(seed);
         for k in (1..order.len()).rev() {

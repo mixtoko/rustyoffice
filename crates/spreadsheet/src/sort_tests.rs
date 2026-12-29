@@ -304,12 +304,12 @@ fn links_over_the_same_cells_do_not_multiply() {
     assert!((3000..=65_530).contains(&l.sheets[0].links.len()), "{}", l.sheets[0].links.len());
     assert_eq!(links(&again(&l, &mut e).0), links(&l));
 }
-/// A total that goes up with the rows it adds has no rows left, and says so to those that use it.
+/// Sorting leaves it where it is, but a total that goes up with the rows it adds has no rows left, and says so to those that use it.
 #[test]
 fn a_total_sorted_with_its_rows() {
     let (mut l, mut e) = crate::pivot::tests::workbook(&["a;1", "b;2", "t;=SUM(B1:B2)", "", ";=MAX(B1:B3)"]);
     let see = |l: &Workbook, a: &str| crate::cell_ref(a).map(|p| l.visible(&l.sheets[0], p.0, p.1)).unwrap();
-    e.sort_by(&mut l, 0, Range::read("A1:B3").unwrap(), &[(1, true)], false).unwrap();
+    e.put_back(&mut l, 0, Range::read("A1:B3").unwrap(), &[0, 1, 2], &[2, 1, 0]).unwrap();
     assert_eq!(l.sheets[0].formula(0, 1).as_deref(), Some("SUM(#REF!)"));
     assert_eq!((see(&l, "A1"), see(&l, "B1"), see(&l, "B5")), ("t".into(), "#¡REF!".into(), "#¡REF!".into()));
     e.undo(&mut l, false).unwrap();

@@ -57,6 +57,8 @@ mod overline_tests;
 #[cfg(test)]
 mod sections_tests;
 #[cfg(test)]
+mod section_moves_tests;
+#[cfg(test)]
 mod named_sections_tests;
 #[cfg(test)]
 mod inside_shapes_tests;

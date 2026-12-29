@@ -429,6 +429,32 @@ fn bookmarks_go_with_what_is_moved() {
     }
 }
 
+/// Cut from one paragraph to the end of another, without the mark of the last one: its bookmark goes
+/// with its text, and does not stay on the empty paragraph.
+#[test]
+fn the_bookmark_of_the_last_paragraph_cut_goes_with_its_text() {
+    let of = |id: u32, name: &str, t: &str| format!("<w:p><w:bookmarkStart w:id=\"{id}\" w:name=\"{name}\"/><w:r><w:t>{t}</w:t></w:r><w:bookmarkEnd w:id=\"{id}\"/></w:p>");
+    let text = format!("<w:p><w:r><w:t>zero</w:t></w:r></w:p>{}{}<w:p><w:r><w:t>three</w:t></w:r></w:p>", of(5, "First", "one"), of(6, "Second", "two"));
+    for tracks in [false, true] {
+        let mut e = open(&bytes_of(&text));
+        e.doc.track_changes = tracks;
+        let (a, b, z) = (e.ids[1], e.ids[2], e.ids[3]);
+        let s = (TextPos { p: a, i: 0 }, TextPos { p: b, i: e.len(b) });
+        let c = e.copy(s).unwrap();
+        e.delete(s).unwrap();
+        e.paste((TextPos { p: z, i: 0 }, TextPos { p: z, i: 0 }), &c).unwrap();
+        let s = (e.start(), e.start());
+        e.resolve_all_changes(s, true).unwrap();
+        let saved = e.bytes().unwrap();
+        for e in [e, open(&saved)] {
+            assert_eq!(e.bookmarks().len(), 2, "{tracks}");
+            for (name, t) in [("First", "one"), ("Second", "two")] {
+                assert!(e.logical(e.go_to_bookmark(name).unwrap().p).starts_with(t), "{tracks} {name}");
+            }
+        }
+    }
+}
+
 /// The same when what they are on becomes a link, and when they end in a paragraph that goes away.
 #[test]
 fn comments_and_bookmarks_go_on_in_links_and_before_what_goes() {
