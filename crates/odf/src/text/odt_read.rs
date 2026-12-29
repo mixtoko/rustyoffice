@@ -1646,7 +1646,11 @@ impl<'a> Reader<'a> {
         if self.formatted.is_some() {
             return;
         }
-        let before = d.attr("loext:style-name").map(|n| self.ctx_span(ctx, Some(n))).map(|c| (c.style, c.pc));
+        // LibreOffice only leaves out the style of the letters that had no format of their own.
+        let before = match d.attr("loext:style-name") {
+            Some(n) => Some(self.ctx_span(ctx, Some(n))).map(|c| (c.style, c.pc)),
+            None => Some((None, self.para_style(self.here.as_ref().and_then(|h| h.0)).2)),
+        };
         let f = Box::new(FormatChange { author, date, before });
         o.push(Ins::FormatStart(f.clone()));
         self.formatted = Some((id.to_string(), f));
@@ -1674,7 +1678,12 @@ impl<'a> Reader<'a> {
         let mut spacing = true;
         let was = self.before.take();
         // A change may go over several paragraphs.
-        ins.extend(self.formatted.as_ref().map(|f| Ins::FormatStart(f.1.clone())));
+        if let Some((id, f)) = &mut self.formatted {
+            if self.changes.get(id.as_str()).and_then(|r| r.child("text:format-change")).is_some_and(|d| d.attr("loext:style-name").is_none()) {
+                f.before = Some((None, ctx.pc.clone()));
+            }
+            ins.push(Ins::FormatStart(f.clone()));
+        }
         let around = self.here.replace((e.attr("text:style-name"), list.clone()));
         let open: Vec<(usize, Mark)> = self.insertion().zip(self.open.last()).map(|(m, o)| (o.1, *m)).into_iter().collect();
         self.inline(e, &ctx, &mut ins, &mut spacing);

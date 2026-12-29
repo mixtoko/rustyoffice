@@ -413,13 +413,16 @@ impl Styles {
                     }
                 }
                 "tabs" => {
-                    for t in x.all_items("tab") {
+                    // What is cleared is what was there, and not a stop of this same list almost in
+                    // the same place, wherever it is said.
+                    let clears = |t: &Node| matches!(t.attr("val"), Some("clear" | "bar"));
+                    for pos in x.all_items("tab").filter(|t| clears(t)).filter_map(|t| twips(t, "pos")) {
+                        p.tabs.retain(|y| (y.pos - pos).abs() > 0.5);
+                    }
+                    for t in x.all_items("tab").filter(|t| !clears(t)) {
                         let Some(pos) = twips(t, "pos") else { continue };
                         p.tabs.retain(|y| (y.pos - pos).abs() > 0.5);
                         let kind = t.attr("val").unwrap_or("left");
-                        if kind == "clear" || kind == "bar" {
-                            continue;
-                        }
                         p.tabs.push(TabStop {
                             pos,
                             kind: align(kind),

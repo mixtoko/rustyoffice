@@ -18,7 +18,8 @@ pub struct Found {
 /// Reads the shapes under each job (with whether it comes from `styles.xml`). In every shape of the
 /// trees, `id` is the number that its `draw:id` says.
 pub fn read(content: &El, styles: &El, jobs: &[(El, bool)], z: &mut Zip) -> Found {
-    let o = open(content, styles, z);
+    let mut o = open(content, styles, z);
+    o.in_text = true;
     let mut p = Pres::default();
     let mut shapes = vec![];
     for (e, in_styles) in jobs {

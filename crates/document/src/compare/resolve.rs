@@ -105,7 +105,8 @@ fn properties(e: &mut Elem, accept: bool) {
     let name = e.local().to_string();
     let change = format!("{name}Change");
     if let Some(c) = e.child(&change) {
-        let old = c.child(&name).cloned();
+        // LibreOffice writes nothing inside when the letters had no format of their own.
+        let old = c.child(&name).map(|x| x.children.clone()).or_else(|| (name == "rPr").then(Vec::new));
         e.remove(&change);
         if let Some(old) = old.filter(|_| !accept) {
             // What the change does not record stays.
@@ -123,7 +124,7 @@ fn properties(e: &mut Elem, accept: bool) {
                     _ => {}
                 }
             }
-            first.extend(old.children);
+            first.extend(old);
             first.append(&mut last);
             e.children = first;
         }

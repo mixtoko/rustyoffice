@@ -294,3 +294,24 @@ fn indents_measured_to_the_text() {
     // And written again, it is seen in the same place.
     assert_eq!(in_odf(&from_docx(&d).unwrap().bytes), (20., 30.));
 }
+
+/// Word has the padding in whole points and the one of LibreOffice is in centimetres. Each time that
+/// the file was saved, the paragraph moved a bit further to the left.
+#[test]
+fn an_odd_padding_does_not_move_the_paragraph() {
+    let pp = r##"<style:paragraph-properties fo:margin-left="1cm" fo:margin-right="1cm" fo:padding-left="0.199cm" fo:padding-right="0.31cm" fo:border-left="1.39pt solid #e0a800" fo:border-right="0.71pt solid #e0a800"/>"##;
+    let named = format!(r#"<style:style style:name="Note" style:family="paragraph">{pp}</style:style>"#);
+    let auto = format!(r#"<style:style style:name="P1" style:family="paragraph">{pp}</style:style>"#);
+    let mut b = odt(&named, &auto, r#"<text:p text:style-name="Note">a</text:p><text:p text:style-name="P1">b</text:p>"#, "");
+    for _ in 0..3 {
+        b = from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes;
+    }
+    let mut p = Package::from_bytes(b).unwrap();
+    for part in ["styles.xml", "content.xml"] {
+        let x = String::from_utf8(p.part(part).unwrap().to_vec()).unwrap();
+        for side in ["left", "right"] {
+            let v: f32 = x.split_once(&format!("fo:margin-{side}=\"")).and_then(|v| v.1.split_once("pt")).and_then(|v| v.0.parse().ok()).unwrap();
+            assert!((v - 28.35).abs() < 0.06, "{part} {side} {v}");
+        }
+    }
+}

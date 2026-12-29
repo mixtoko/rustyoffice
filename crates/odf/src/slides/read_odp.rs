@@ -49,6 +49,8 @@ struct Odp<'a, 'b> {
     sounds: HashMap<&'a str, usize>,
     /// Whether some style says something that only PowerPoint does.
     kept: bool,
+    /// They are the shapes of a text.
+    in_text: bool,
     /// What only PowerPoint says, already read.
     owns: RefCell<HashMap<&'a str, Own>>,
     /// The name of each page, for the links to them.
@@ -129,7 +131,7 @@ pub(super) fn settle_theme(root: &mut El, themes: &[[u32; 12]]) {
 
 /// The styles and definitions that the shapes use.
 fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), objects_inside: Default::default(), formulas: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), sounds: HashMap::new(), kept: false, owns: Default::default(), pages: vec![], unit: Default::default(), exact_borders: false, ours: false };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), objects_inside: Default::default(), formulas: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), sounds: HashMap::new(), kept: false, in_text: false, owns: Default::default(), pages: vec![], unit: Default::default(), exact_borders: false, ours: false };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -1129,10 +1131,11 @@ impl<'a, 'b> Odp<'a, 'b> {
             f.extras.extend(string.iter().find(|x| self.named(family, x)).and_then(|x| super::object_styles::of_shape(x)));
         }
         // Unless a style says that it has none, a shape with a named style has a fill and a line.
-        // Pictures, tables and other objects are left without them.
+        // Pictures, tables and other objects are left without them. In a text no style has a name:
+        // LibreOffice Writer writes so what is drawn there, with the blue fill of every new shape.
         let drawn = family == "graphic" && placeholder.is_none() && (&*e.n != "draw:frame" || e.child("draw:text-box").is_some());
         let look = if drawn { self.based(family, &custom).0 } else { custom.clone() };
-        let unsaid = (drawn && look.iter().any(|e| self.named(family, e))).then_some("solid");
+        let unsaid = (drawn && (self.in_text || look.iter().any(|e| self.named(family, e)))).then_some("solid");
         f.fill = self.fill_or(&look, "style:graphic-properties", p, unsaid);
         if let Some(Fill::Trama(h)) = &f.fill {
             f.extras.push(("hatch".into(), super::hatch::spec(h)));

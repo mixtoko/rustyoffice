@@ -384,6 +384,38 @@ fn a_rectangle_nobody_has_written_in_is_still_a_shape() {
     assert!(content(&back).contains("<draw:text-box"));
 }
 
+/// LibreOffice Writer leaves out what is as in every new shape: a blue fill and a line. They were not
+/// seen, and saving the document wiped them.
+#[test]
+fn a_shape_just_drawn_in_writer_has_its_fill() {
+    let common = r##"<style:default-style style:family="graphic"><style:graphic-properties svg:stroke-color="#3465a4" draw:fill-color="#729fcf" fo:wrap-option="no-wrap"/></style:default-style>"##;
+    let look = |more: &str| format!(r#"<style:graphic-properties {more} draw:textarea-vertical-align="middle" style:run-through="foreground" style:wrap="run-through"/>"#);
+    let autos = format!(r##"<style:style style:name="g1" style:family="graphic">{}</style:style><style:style style:name="g2" style:family="graphic">{}</style:style>"##, look(""), look("draw:fill-color=\"#90ee90\""));
+    let one = |style: &str| format!(r#"<draw:rect text:anchor-type="paragraph" draw:style-name="{style}" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="1cm"/>"#);
+    let b = odt(common, &autos, &format!("<text:p>a{}{}</text:p>", one("g1"), one("g2")), "");
+    let content = |b: &[u8]| String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part("content.xml").unwrap()).unwrap();
+    let word = to_docx(&b).unwrap().bytes;
+    let x = content(&from_docx(&word).unwrap().bytes).to_ascii_lowercase();
+    for (color, times) in [("draw:fill=\"solid\" draw:fill-color=\"#729fcf\"", 1), ("draw:fill=\"solid\" draw:fill-color=\"#90ee90\"", 1), ("svg:stroke-color=\"#3465a4\"", 2)] {
+        assert_eq!(x.matches(color).count(), times, "{color}: {x}");
+    }
+}
+
+/// But a frame of the text has neither, if nobody says so. In a group it is one more shape: that is how
+/// LibreOffice Writer shows them.
+#[test]
+fn a_frame_of_the_text_has_no_fill_of_its_own() {
+    let common = r##"<style:default-style style:family="graphic"><style:graphic-properties svg:stroke-color="#3465a4" draw:fill-color="#729fcf"/></style:default-style><style:style style:name="Frame" style:family="graphic"><style:graphic-properties text:anchor-type="paragraph"/></style:style>"##;
+    let autos = r#"<style:style style:name="fr1" style:family="graphic" style:parent-style-name="Frame"><style:graphic-properties style:wrap="parallel"/></style:style><style:style style:name="fr2" style:family="graphic"><style:graphic-properties style:wrap="parallel"/></style:style>"#;
+    let frame = |style: &str| format!(r#"<draw:frame text:anchor-type="paragraph" {style} svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="1cm"><draw:text-box><text:p>b</text:p></draw:text-box></draw:frame>"#);
+    let group = |x: &str| format!(r#"<draw:g text:anchor-type="paragraph">{x}<draw:rect draw:style-name="fr2" svg:x="4cm" svg:y="1cm" svg:width="2cm" svg:height="1cm"/></draw:g>"#);
+    for (x, fills) in [(frame("draw:style-name=\"fr1\""), 0), (group(&frame("draw:style-name=\"fr2\"")), 2)] {
+        let word = to_docx(&odt(common, autos, &format!("<text:p>a{x}</text:p>"), "")).unwrap().bytes;
+        let d = String::from_utf8(ooxml::Package::from_bytes(word).unwrap().part("word/document.xml").unwrap()).unwrap().to_ascii_lowercase();
+        assert_eq!(d.matches("729fcf").count(), fills, "{d}");
+    }
+}
+
 #[test]
 fn the_old_drawings_go_as_shapes() {
     let content = |x: &str| {
