@@ -23,6 +23,9 @@ fn the_date_is_shown_only_if_there_is_one() {
     assert!(!slide(field, "", "").contains("type=\"dt\""));
     let x = slide(field, r#"<presentation:date-time-decl presentation:name="d1" presentation:source="current-date"/>"#, quoted);
     assert!(x.contains("type=\"dt\"") && x.contains("datetime1"), "{x}");
+    // With the date of today, which is all that LibreOffice shows.
+    let date = x.split("type=\"datetime1\"").nth(1).and_then(|x| x.split("<a:t>").nth(1)).and_then(|x| x.split('<').next()).unwrap();
+    assert!(date.starts_with(|c: char| c.is_ascii_digit()), "{date:?}");
     let x = slide(field, r#"<presentation:date-time-decl presentation:name="d1" presentation:source="fixed">Mayo</presentation:date-time-decl>"#, quoted);
     assert!(x.contains("Mayo") && x.contains("algn=\"r\"") && !x.contains("datetime1"), "{x}");
     // The master's own text, which is not a field.

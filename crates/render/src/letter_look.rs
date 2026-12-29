@@ -8,6 +8,8 @@ pub struct LetterLook {
     /// How wide each letter is, 1 as in its font. The places and advances of the glyphs count it.
     pub stretch: f32,
     pub outline: bool,
+    /// A line around letters that keep their colour: its own and how thick it is, in ems.
+    pub rim: Option<(Color, f32)>,
     pub shadow: bool,
     /// 1 raised, -1 sunken.
     pub relief: i8,
@@ -16,7 +18,7 @@ pub struct LetterLook {
 }
 impl Default for LetterLook {
     fn default() -> Self {
-        LetterLook { stretch: 1., outline: false, shadow: false, relief: 0, opacity: 100 }
+        LetterLook { stretch: 1., outline: false, rim: None, shadow: false, relief: 0, opacity: 100 }
     }
 }
 /// How far a shadow falls, in ems.
@@ -30,7 +32,7 @@ fn luma(c: Color) -> u32 {
 impl LetterLook {
     /// Only what changes how they are painted, not where.
     pub fn is_painted_plain(&self) -> bool {
-        !self.outline && !self.shadow && self.relief == 0 && self.opacity >= 100
+        !self.outline && self.rim.is_none() && !self.shadow && self.relief == 0 && self.opacity >= 100
     }
     /// What is painted under the letters: how far to the right and down in ems, and its colour.
     pub fn under(&self, color: Color) -> Option<(f32, Color)> {
@@ -46,7 +48,7 @@ impl LetterLook {
     }
     /// The colour of the line around them and its thickness in ems.
     pub fn contour(&self, color: Color) -> Option<(Color, f32)> {
-        self.outline.then_some((color, 0.03))
+        if self.outline { Some((color, 0.03)) } else { self.rim }
     }
 }
 

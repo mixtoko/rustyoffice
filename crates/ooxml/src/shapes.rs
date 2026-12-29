@@ -262,6 +262,15 @@ pub fn preset(t: u16) -> &'static str {
     }
 }
 
+/// How thick a line of an Office shape is seen, in points. One of no width at all, which is what LibreOffice
+/// gives to its shapes, is as thin as can be seen.
+pub fn seen_width(w: f32, least: f32, most: f32) -> f32 {
+    if w <= 0. { HAIRLINE } else { w.clamp(least, most) }
+}
+const HAIRLINE: f32 = 0.5;
+/// The heads of a line thinner than this, in points, are as big as those of one so thick.
+pub const LEAST_HEADED: f32 = 25_200. / 12_700.;
+
 #[cfg(test)]
 mod sites_tests {
     use super::*;

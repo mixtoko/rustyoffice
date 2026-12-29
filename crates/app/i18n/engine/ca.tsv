@@ -1085,6 +1085,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	les columnes no van dins d'una taula: selecciona també text de fora
 la tabla es demasiado grande	la taula és massa gran
 las formas dibujadas en las páginas de notas se pierden	les formes dibuixades a les pàgines de notes es perden
+las formas dibujadas en los patrones de notas y de documentos se pierden	les formes dibuixades als patrons de notes i de documents es perden
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Els estils de taula propis del llibre no es desen en ODS: la taula torna sense estil.
 el cuadro donde sigue el texto tiene que estar vacío	el quadre on continua el text ha d'estar buit
 el documento ya tiene demasiados cuadros enlazados	el document ja té massa quadres enllaçats

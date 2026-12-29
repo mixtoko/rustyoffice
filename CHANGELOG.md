@@ -20,6 +20,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a formula among words, in an ODT saved as DOCX, stays in its line. Word showed it centred on a line of its own.
 - RustyWriter: the author of an ODT field, the fixed title and subject, the next record on a condition, the placeholders for a table, a picture or a frame, and the references to the chapter of a mark are kept. They became the author of the document, plain text, or an error.
 - RustyWriter: the second key of an index entry, and the ISBN, the chapter, the note and the own fields of a source of the bibliography, are still there after saving an ODT.
+- RustyImpress and RustyDraw: a gradient over the gradient of a named style of LibreOffice stays when an ODP or ODG is saved. It was there in the file, but LibreOffice showed the one of the parent style, so whole backgrounds of its own templates turned grey.
+- RustyImpress and RustyDraw: the picture of a page background that is seen only once, in its place and with its size, is seen so and saved so. It filled the whole page.
+- RustyImpress and RustyDraw: the hatch of a page background is seen and saved with its own angle and distance. It was much denser.
+- RustyImpress and RustyDraw: a circular gradient in the background of a master of an ODP or ODG has its size.
+- RustyImpress: subtitle boxes of an ODP have the fill and the line that their style gives them. They were seen without either.
+- RustyImpress: the automatic date of the footer of an ODP is written in the PPTX with today's date. Other programs showed nothing until it was updated.
+- RustyImpress: it says that what is drawn on the notes and handout masters of an ODP is lost.
+- Charts in ODF: the second and later series of a bubble chart of LibreOffice keep their places and sizes, and a wall without a line has no line.
+- Charts: the lines across the names go through the points when these begin on the axis. They were between them.
+- Charts: see-through lines of the grid let what is behind be seen. Over something dark they were almost white.
+- Shadows: a dark shadow with a narrow soft edge is soft. It looked hard and wider.
 - RustyCalc: the cells of a name typed without their sheet, as in `=LAMBDA(x;x*$B$1)`, are of the sheet that is seen, as in Excel. They did not move when a row was inserted above, and the formulas with that name read another cell.
 - RustyCalc: sorting a list, or removing its duplicates, keeps what its formulas read in other sheets. `=Sheet2!B5` moved with its row and showed the data of another one, or `#REF!`.
 - RustyCalc: *Replace > All* leaves the rows that a filter hides, and says how many there were. It changed them without a word.
@@ -84,6 +95,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - OpenDocument: a small file with a chart that says to repeat its rows, in a hundred series, takes less than half the memory.
 - RustyCalc: a function that does not exist and is given a range, `=IFERROR(SUMM(A1:A2),7)`, gives the same in every workbook. In one without names or filters the whole formula was `#NAME?`, and it could be something else when the file was opened again. What such a function is given is no longer looked at: `=SUMM(1/0)` is `#NAME?`.
 - RustyCalc: `=SUM(A:A 3:3)`, what a column and a row share, can be typed in that order too, and is worked out in the files that have it.
+- RustyImpress: the hollow letters of a presentation saved as PPTX by LibreOffice are seen. They were white on white.
+- RustyImpress: the line around the letters of a PowerPoint presentation is seen, with its colour and its width. White letters with a black line could not be read on a light slide.
+- RustyImpress and RustyDraw: a text typed on a picture, in an ODP or an ODG of LibreOffice, is seen and stays there. It did not show, and saving the file deleted it without a word.
+- RustyImpress and RustyDraw: the glue points of LibreOffice that are measured from a corner or a side of their shape are where they were put, and keep the way in which their lines leave. They went to another place, and saving moved them for LibreOffice too.
+- RustyImpress and RustyDraw: a picture repeated as the fill of a shape has the size that its file says. The bricks and tiles of LibreOffice were bigger or smaller than there.
+- RustyOffice: the thinnest lines of LibreOffice, those that its shapes have when just drawn, are seen in DOCX, XLSX and PPTX, with arrowheads of the size that they have there. The outlines were hardly there and the arrows were tiny.
+- RustyWriter: a table of LibreOffice that goes on in another page has its line at the top there too. It began without one.
 
 ### Added
 - Whoever opens documents without going through the launcher sees a small sign in the status bar when there is a new version. It never appears while you write nor in a slide show.

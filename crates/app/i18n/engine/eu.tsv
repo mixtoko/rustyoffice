@@ -1065,6 +1065,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	zutabeak ez doaz taula baten barruan: hautatu kanpoko testua ere
 la tabla es demasiado grande	taula handiegia da
 las formas dibujadas en las páginas de notas se pierden	oharren orrietan marraztutako formak galtzen dira
+las formas dibujadas en los patrones de notas y de documentos se pierden	ohar-maisuan eta dokumentuen maisuan marraztutako formak galtzen dira
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Liburuaren taula-estilo propioak ez dira ODSn gordetzen: taula estilorik gabe itzultzen da.
 el cuadro donde sigue el texto tiene que estar vacío	testuak jarraitzen duen koadroak hutsik egon behar du
 el documento ya tiene demasiados cuadros enlazados	dokumentuak lotutako koadro gehiegi ditu dagoeneko
