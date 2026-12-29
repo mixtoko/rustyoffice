@@ -2489,8 +2489,15 @@ impl<'a> Reader<'a> {
             // What the frame does not say is in the style of LibreOffice for all of them, which has a border.
             let chain = self.graphic(f);
             let ga = |k: &str| chain.iter().find_map(|s| s.child("style:graphic-properties")?.attr(k));
-            let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { ga("draw:fill-color").and_then(hex) } else { None });
-            let border = ga("fo:border").and_then(border);
+            // A text that is drawn has the fill and the line of a shape, with the colours of all of them.
+            let every = || self.styles.child("office:styles")?.children("style:default-style").find(|d| d.attr("style:family") == Some("graphic"))?.child("style:graphic-properties");
+            let look = |k: &str| ga(k).or_else(|| every()?.attr(k));
+            let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { look("draw:fill-color").and_then(hex) } else { None });
+            let line = ga("draw:stroke").filter(|s| matches!(*s, "solid" | "dash")).map(|s| {
+                let width = look("svg:stroke-width").and_then(length).unwrap_or(0.).max(0.5);
+                format!("{width}pt {} {}", if s == "dash" { "dashed" } else { "solid" }, look("svg:stroke-color").unwrap_or("#000000"))
+            });
+            let border = ga("fo:border").or(line.as_deref()).and_then(border);
             let padding = ["top", "right", "bottom", "left"].map(|side| self.padding_of(g, side));
             let name = if link.is_some() { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
             let fill = if self.has_rich_fill(f) { self.shape_of(f).filter(|s| s.fill.is_some()).map(Box::new) } else { None };

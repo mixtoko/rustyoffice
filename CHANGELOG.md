@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: a shape with a text box, made in LibreOffice Writer, has its fill in an ODT, and a text drawn there has its line. Saving the document took them away.
 - RustyDraw: the layers of an ODG keep the title and the description given to them in LibreOffice.
 - RustyWriter: a paragraph with a border and an indent, in an ODT of LibreOffice, stays where it is. It moved a bit to the left each time that the file was saved.
 - RustyWriter: a rectangle, an ellipse, a line or any other shape just drawn in an ODT with LibreOffice Writer is seen, with its blue fill and its line. It was not there, and saving the document wiped it for LibreOffice too.

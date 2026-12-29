@@ -1134,7 +1134,12 @@ impl<'a, 'b> Odp<'a, 'b> {
         // Pictures, tables and other objects are left without them. In a text no style has a name:
         // LibreOffice Writer writes so what is drawn there, with the blue fill of every new shape.
         let drawn = family == "graphic" && placeholder.is_none() && (&*e.n != "draw:frame" || e.child("draw:text-box").is_some());
-        let look = if drawn { self.based(family, &custom).0 } else { custom.clone() };
+        let mut look = if drawn { self.based(family, &custom).0 } else { custom.clone() };
+        if self.in_text && drawn && &*e.n != "draw:frame" {
+            // Those of a text are for its frames. With "Add text box" the shape gets the one of them,
+            // which has no fill, and LibreOffice does not look at it.
+            look.retain(|e| !self.named(family, e));
+        }
         let unsaid = (drawn && (self.in_text || look.iter().any(|e| self.named(family, e)))).then_some("solid");
         f.fill = self.fill_or(&look, "style:graphic-properties", p, unsaid);
         if let Some(Fill::Trama(h)) = &f.fill {
