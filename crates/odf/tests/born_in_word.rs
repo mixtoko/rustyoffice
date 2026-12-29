@@ -161,15 +161,17 @@ fn the_letters_of_a_shape_have_the_colour_of_its_style() {
         assert!(x.contains("negra") && !x.contains("fo:color=\"#000000\"") && !x.contains("fo:color=\"#ffffff\""), "{x}");
     }
 }
-/// Letters bent by Word that say no colour are black: they were painted with nothing.
+/// Letters bent by Word that say no colour have the one of the style of the shape, or are black.
 #[test]
-fn a_word_art_without_a_colour_is_seen() {
+fn a_word_art_without_a_colour_has_the_one_of_its_style() {
     let bent = "<a:prstTxWarp prst=\"textWave1\"><a:avLst/></a:prstTxWarp>";
-    let of = |rpr: &str| part(&from_docx(&docx(&p(&shape(" txBox=\"1\"", "", bent, &format!("<w:p><w:r>{rpr}<w:t>onda</w:t></w:r></w:p>"))))).unwrap().bytes, "content.xml").to_lowercase();
+    let of = |style: &str, rpr: &str| part(&from_docx(&with_theme(docx(&p(&shape("", style, bent, &format!("<w:p><w:r>{rpr}<w:t>onda</w:t></w:r></w:p>")))))).unwrap().bytes, "content.xml").to_lowercase();
+    let style = |c: &str| format!("<wps:style><a:lnRef idx=\"0\"/><a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"0\"/><a:fontRef idx=\"minor\">{c}</a:fontRef></wps:style>");
     for rpr in ["", "<w:rPr><w:color w:val=\"auto\"/></w:rPr>", "<w:rPr><w:sz w:val=\"40\"/></w:rPr>"] {
-        all_in(&of(rpr), &["onda", "draw:fill=\"solid\"", "draw:fill-color=\"#000000\""]);
+        all_in(&of("", rpr), &["onda", "draw:fill=\"solid\"", "draw:fill-color=\"#000000\""]);
+        all_in(&of(&style("<a:schemeClr val=\"lt1\"/>"), rpr), &["draw:fill=\"solid\"", "draw:fill-color=\"#ffffff\""]);
     }
-    all_in(&of("<w:rPr><w:color w:val=\"C00000\"/></w:rPr>"), &["draw:fill-color=\"#c00000\""]);
+    all_in(&of(&style("<a:schemeClr val=\"lt1\"/>"), "<w:rPr><w:color w:val=\"C00000\"/></w:rPr>"), &["draw:fill-color=\"#c00000\""]);
 }
 /// Lines aligned at a sign, and what goes between the parts of a parenthesis.
 #[test]

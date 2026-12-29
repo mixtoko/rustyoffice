@@ -94,13 +94,7 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<(u32, &'e E, &'e E)>, own: &mut Vec<(u32,
                 // A WordArt is painted as its letters are: the first that say how.
                 let warp = body.child("a:prstTxWarp").is_some();
                 let rpr = text.into_iter().flat_map(|t| t.children("w:p")).flat_map(|p| p.children("w:r")).filter_map(|r| r.child("w:rPr")).find(|r| r.child("w14:textFill").is_some() || r.child("w:color").is_some());
-                let mut paint = rpr.filter(|_| warp).map(crate::slides::fontwork::dml_of_word).unwrap_or_default();
-                // Letters that say no colour are black, and not hollow.
-                if warp && !paint.iter().any(|h| matches!(h, H::E(f) if f.n.ends_with("Fill"))) {
-                    let black = E { n: "a:srgbClr".into(), a: vec![("val".into(), "000000".into())], h: vec![] };
-                    let after = paint.iter().take_while(|h| matches!(h, H::E(l) if l.is("a:ln"))).count();
-                    paint.insert(after, H::E(new("a:solidFill", vec![H::E(black)])));
-                }
+                let paint = rpr.filter(|_| warp).map(crate::slides::fontwork::dml_of_word).unwrap_or_default();
                 let sign = new("a:p", vec![H::E(new("a:r", vec![H::E(new("a:rPr", paint)), H::E(new("a:t", vec![H::T("x".into())]))]))]);
                 r.h.push(H::E(new("p:txBody", vec![H::E(body), H::E(sign)])));
             }
