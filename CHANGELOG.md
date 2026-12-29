@@ -4,6 +4,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+- Windows: the first document after installing opens without waiting for all the fonts of the system to be read, which took seconds. It waits only for those it uses, and the rest are read meanwhile.
+
 ## [0.14.2-beta] - 2026-12-29
 
 ### Added
@@ -12,7 +15,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyOffice can look for new versions once a week, if you say so: the launcher asks the first time, and without a yes nothing is asked of anybody. It only asks GitHub which versions there are, and sends nothing of yours. It says what is new in the one it finds, and when it corrects lost data or wrong results. In Preferences it is turned on and off, and Help > Check for Updates does it at any time. Installed with a package of the system, nothing is asked, and it says the command that installs the new one.
 
 ### Fixed
-- Windows: the first document after installing opens without waiting for all the fonts of the system to be read, which took seconds. It waits only for those it uses, and the rest are read meanwhile.
 - AI agents can add text, tables, pictures and charts at the end of a document that has notes, a header or a footer without saying after which paragraph. It was refused.
 - RustyImpress: a slide that is duplicated, pasted or brought from another presentation keeps what is drawn in its notes: pictures, shapes and links. Only the text came.
 - RustyImpress: the sections of a PowerPoint presentation that have no slides stay when it is saved. Adding, moving or deleting any slide deleted them.
