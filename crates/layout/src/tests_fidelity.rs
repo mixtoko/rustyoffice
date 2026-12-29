@@ -524,6 +524,24 @@ fn rows_of_inner_tables_are_split_too() {
 }
 
 #[test]
+fn a_table_that_goes_on_in_another_page_begins_with_a_line() {
+    // As LibreOffice writes them: each cell only has the line below, but in the first row.
+    let line = Some(Side { thickness: 0.5, color: 0xFF, style: BorderStyle::Simple, space: 0. });
+    let row = |i: usize, cant_split| {
+        let mut c = cell(vec![Block::Paragraph(para("x"))]);
+        c.borders = [line.filter(|_| i == 0), None, line, None];
+        Row { cells: vec![c.clone(), c], cant_split, ..Default::default() }
+    };
+    let p = build(&doc(vec![Block::Table(crate::tests::table((0..90).map(|i| row(i, i % 2 == 0)).collect()))]));
+    assert!(p.len() > 2);
+    for p in &p {
+        let top = p.texts.iter().map(|t| t.y).fold(f32::MAX, f32::min);
+        let above = p.commands.iter().filter(|c| matches!(c, Command::Line { y0, y1, color: 0xFF, .. } if y0 == y1 && *y0 <= top + 1.)).count();
+        assert_eq!(above, 2);
+    }
+}
+
+#[test]
 fn a_box_grows_with_its_text() {
     let boxed = |grows: bool| {
         let bbox = Drawing::Rect { blocks: vec![Block::Paragraph(para(&"word ".repeat(40)))], background: Some(0xFF), border: None, margin: [2.; 4], vertical: Vertical::Top, ellipse: false, linked: None };

@@ -8,7 +8,7 @@ use std::fmt::Write;
 const MAX: usize = 16 << 10;
 
 /// The elements, and whether the text inside is not what is seen.
-const ELEMENTS: [(&str, bool); 46] = [
+const ELEMENTS: [(&str, bool); 50] = [
     ("text:date", false),
     ("text:time", false),
     ("text:page-number", false),
@@ -39,6 +39,10 @@ const ELEMENTS: [(&str, bool); 46] = [
     ("text:page-continuation", false),
     ("text:database-name", false),
     ("text:database-row-number", false),
+    ("text:database-row-select", true),
+    ("text:placeholder", false),
+    ("text:title", false),
+    ("text:subject", false),
     ("text:bookmark-ref", false),
     // Those of the user of LibreOffice, which are not the ones of whoever wrote the file: without
     // them it shows nothing.
@@ -58,11 +62,11 @@ const ELEMENTS: [(&str, bool); 46] = [
     ("text:sender-fax", true),
     ("text:sender-state-or-province", true),
 ];
-const ATTRIBUTES: [&str; 38] = [
+const ATTRIBUTES: [&str; 40] = [
     "text:date-value", "text:time-value", "text:date-adjust", "text:time-adjust", "text:fixed", "text:select-page", "text:page-adjust", "style:num-format", "style:num-letter-sync", "text:display",
     "text:outline-level", "text:condition", "text:string-value", "text:is-hidden", "text:description", "text:name", "text:help", "text:hint", "text:formula", "office:value-type", "office:value",
     "office:string-value", "office:date-value", "office:time-value", "office:boolean-value", "office:currency", "text:reference-format", "text:ref-name", "text:table-name", "text:table-type",
-    "text:database-name", "text:value", "text:active", "script:language", FORMAT, PICTURE, INSIDE, LABEL,
+    "text:database-name", "text:value", "text:active", "text:row-number", "text:placeholder-type", "script:language", FORMAT, PICTURE, INSIDE, LABEL,
 ];
 /// The code of its number format, and the picture of its date.
 pub const FORMAT: &str = "ro:format";
@@ -85,7 +89,11 @@ impl OdfField {
             "text:date" | "text:time" => is("text:fixed", "true") || e.attr("text:date-adjust").or(e.attr("text:time-adjust")).is_some(),
             "text:page-number" => e.attr("text:page-adjust").is_some_and(|a| a != "0") || e.attr("text:select-page").is_some_and(|p| p != "current"),
             "text:page-count" => e.attr("style:num-format").is_some_and(|f| !matches!(f, "" | "1" | "I" | "i" | "A" | "a")),
-            "text:author-name" => is("text:fixed", "true"),
+            // It is the name of whoever uses LibreOffice, not the one of who made the document.
+            "text:author-name" => is("text:fixed", "true") || !e.text().is_empty(),
+            "text:title" | "text:subject" => is("text:fixed", "true"),
+            // The one for a text is a field of Word.
+            "text:placeholder" => e.attr("text:placeholder-type").is_some_and(|t| t != "text"),
             "text:file-name" => !is("text:display", "name-and-extension") && !e.text().is_empty(),
             "text:chapter" => !is("text:display", "name"),
             "text:bookmark-ref" | "text:reference-ref" => e.attr("text:reference-format").is_some_and(|f| matches!(f, "chapter" | "category-and-value" | "caption" | "value")),

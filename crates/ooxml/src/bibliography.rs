@@ -34,6 +34,45 @@ pub struct Source {
     pub pages: String,
     pub edition: String,
     pub url: String,
+    /// What LibreOffice has besides, with its names (`isbn`, `custom1`…): see `MORE`.
+    pub more: Vec<(&'static str, String)>,
+}
+/// What a source of LibreOffice says and is not in one of the fields, and Word's element for it. Those
+/// without one go in the comments, which come first, as `[custom1] text`.
+const MORE: [(&str, &str); 19] = [
+    ("isbn", "StandardNumber"),
+    ("chapter", "ChapterNumber"),
+    ("note", "Comments"),
+    ("annote", ""),
+    ("editor", ""),
+    ("booktitle", ""),
+    ("howpublished", ""),
+    ("institution", ""),
+    ("organizations", ""),
+    ("report-type", ""),
+    ("school", ""),
+    ("series", ""),
+    ("custom1", ""),
+    ("custom2", ""),
+    ("custom3", ""),
+    ("custom4", ""),
+    ("custom5", ""),
+    ("local-url", ""),
+    ("bibliography-type", ""),
+];
+/// The comments of a source as those of LibreOffice.
+fn from_comments(c: &str) -> Vec<(&'static str, String)> {
+    let mut marks: Vec<(usize, usize, &'static str)> = MORE.iter().filter(|m| m.1.is_empty()).filter_map(|m| {
+        let mark = format!("[{}] ", m.0);
+        c.find(&mark).map(|i| (i, i + mark.len(), m.0))
+    }).collect();
+    marks.sort_unstable();
+    let mut v = vec![("note", c[..marks.first().map_or(c.len(), |m| m.0)].trim().to_string())];
+    for (k, m) in marks.iter().enumerate() {
+        v.push((m.2, c[m.1..marks.get(k + 1).map_or(c.len(), |n| n.0)].trim().to_string()));
+    }
+    v.retain(|x| !x.1.is_empty());
+    v
 }
 
 /// The kinds offered: Word's name, LibreOffice's and Word's element for the container.
@@ -158,6 +197,7 @@ pub fn read(root: &Node) -> Vec<Source> {
                 pages: t("Pages"),
                 edition: t("Edition"),
                 url: t("URL"),
+                more: [("isbn", t("StandardNumber")), ("chapter", t("ChapterNumber"))].into_iter().filter(|x| !x.1.is_empty()).chain(from_comments(&t("Comments"))).collect(),
             }
         })
         .filter(|s| !s.tag.is_empty())
@@ -194,6 +234,12 @@ pub fn to_xml(s: &Source, pre: &str) -> String {
     for (k, x) in v {
         set(k, x);
     }
+    for (_, k) in MORE.iter().filter(|m| !m.1.is_empty() && m.1 != "Comments") {
+        s.more.iter().filter(|x| MORE.contains(&(x.0, k))).for_each(|x| set(k, &x.1));
+    }
+    let note = s.more.iter().filter(|x| x.0 == "note").map(|x| x.1.clone());
+    let rest = s.more.iter().filter(|x| MORE.contains(&(x.0, ""))).map(|x| format!("[{}] {}", x.0, x.1));
+    set("Comments", &note.chain(rest).collect::<Vec<_>>().join(" "));
     if !who.is_empty() {
         o += &format!("<{pre}Author><{pre}Author>{who}</{pre}Author></{pre}Author>");
     }
@@ -250,6 +296,8 @@ pub fn to_odf(s: &Source) -> Vec<(&'static str, String)> {
         "techreport" => "institution",
         _ => "booktitle",
     };
+    // Unless it was said to be something else.
+    let container = s.more.iter().find(|x| x.1 == s.container && matches!(x.0, "booktitle" | "institution" | "school" | "organizations")).map_or(container, |x| x.0);
     let mut v = vec![("identifier", s.tag.clone()), ("bibliography-type", kind.to_string())];
     let month = if s.day.is_empty() { s.month.clone() } else { format!("{} {}", s.day, s.month) };
     v.extend(
@@ -257,7 +305,19 @@ pub fn to_odf(s: &Source) -> Vec<(&'static str, String)> {
             .into_iter()
             .filter(|x| !x.1.is_empty()),
     );
+    for (k, x) in &s.more {
+        match v.iter_mut().find(|y| y.0 == *k) {
+            // The kind it had, if it is still the one that Word has for it.
+            Some(y) if *k == "bibliography-type" && kind_of(x) == s.kind => y.1.clone_from(x),
+            Some(_) => {}
+            None => v.push((k, x.clone())),
+        }
+    }
     v
+}
+/// Word's name for a kind of LibreOffice.
+fn kind_of(kind: &str) -> &'static str {
+    KINDS.iter().find(|k| k.1 == kind).map_or(match kind { "inbook" => "BookSection", "conference" | "proceedings" => "ConferenceProceedings", "booklet" | "manual" => "Book", _ => "Misc" }, |k| k.0)
 }
 pub fn from_odf(get: &dyn Fn(&str) -> Option<String>) -> Option<Source> {
     let g = |k: &str| get(k).map_or(String::new(), |x| short(&x));
@@ -270,7 +330,7 @@ pub fn from_odf(get: &dyn Fn(&str) -> Option<String>) -> Option<Source> {
     };
     let mut s = Source {
         tag: g("identifier"),
-        kind: KINDS.iter().find(|k| k.1 == kind).map_or(match kind.as_str() { "inbook" => "BookSection", "conference" | "proceedings" => "ConferenceProceedings", "booklet" | "manual" => "Book", _ => "Misc" }, |k| k.0).into(),
+        kind: kind_of(&kind).into(),
         title: g("title"),
         container: first(&["journal", "booktitle", "institution", "school", "organizations"]),
         year: g("year"),
@@ -289,6 +349,8 @@ pub fn from_odf(get: &dyn Fn(&str) -> Option<String>) -> Option<Source> {
     if !who.is_empty() {
         set_authors(&mut s, &who);
     }
+    let said = to_odf(&s);
+    s.more = MORE.iter().map(|m| (m.0, g(m.0))).filter(|(k, x)| !x.is_empty() && !said.iter().any(|y| y.0 == *k && y.1 == *x)).collect();
     (!s.tag.is_empty()).then_some(s)
 }
 

@@ -231,19 +231,23 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     // Masters.
     let master_pages: Vec<&El> = styles.path(&["office:master-styles"]).into_iter().flat_map(|m| m.all_items("style:master-page")).collect();
     let places = super::page_sizes::masters(styles, &master_pages);
+    // As LibreOffice: A4 for a drawing.
+    let usual = if pres_el.is("office:drawing") { (21 * CM as Emu, 297 * CM as Emu / 10) } else { (10_080_000, 5_670_000) };
+    let (page_places, clamped) = places.of_pages(pres_el.all_items("draw:page").take(5000).map(|pg| pg.attr("draw:master-page-name")), usual);
+    // Their backgrounds depend on it.
+    (p.width, p.height) = page_places.document;
     for (m, _) in master_pages.iter().zip(&places.list).filter(|x| !x.1.repeated) {
         let master_def = o.master(m, &mut p);
         p.masters.push(master_def);
+    }
+    if styles.path(&["office:master-styles"]).is_some_and(|m| m.all_items("style:handout-master").chain(master_pages.iter().filter_map(|m| m.child("presentation:notes"))).any(|n| n.elems().any(is_drawn))) {
+        p.warnings.insert("las formas dibujadas en los patrones de notas y de documentos se pierden".into());
     }
     if p.masters.is_empty() {
         let master_def = o.master(&El::new("style:master-page"), &mut p);
         p.masters.push(Master { name: ooxml::word("Predeterminado").into(), ..master_def });
     }
-    // As LibreOffice: A4 for a drawing.
-    let usual = if pres_el.is("office:drawing") { (21 * CM as Emu, 297 * CM as Emu / 10) } else { (10_080_000, 5_670_000) };
     p.margins = super::page_sizes::margins(styles, master_pages.first().copied());
-    let (page_places, clamped) = places.of_pages(pres_el.all_items("draw:page").take(5000).map(|pg| pg.attr("draw:master-page-name")), usual);
-    (p.width, p.height) = page_places.document;
     if clamped {
         p.warnings.insert("el tamaño de la página no cabe en el motor y se ha ajustado".into());
     }
@@ -288,10 +292,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             l.hidden = matches!(a("presentation:visibility"), Some("hidden"));
             l.show_master_shapes = !matches!(a("presentation:background-objects-visible"), Some("false"));
             if a("presentation:background-visible") != Some("false") {
-                l.background = o.fill(&[e], "style:drawing-page-properties", &mut p).filter(|f| *f != Fill::Nothing);
-                if let Some(Fill::Gradient(g)) = &mut l.background {
-                    g.circle_from_odf(p.width, p.height);
-                }
+                l.background = o.page_fill(&[e], "style:drawing-page-properties", &mut p).filter(|f| *f != Fill::Nothing);
             }
             l.transition = transition_from_smil(a("smil:type"), a("smil:subtype"), a("smil:direction"), a("smil:fadeColor"));
             if let Some(t) = &mut l.transition {
@@ -419,7 +420,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         l.shapes = shapes;
         l.comments = super::comments::from_odf(pg);
         if let Some(n) = pg.child("presentation:notes") {
-            if n.elems().any(|e| (e.n.starts_with("draw:") || e.n.starts_with("dr3d:")) && &*e.n != "draw:page-thumbnail" && e.attr("presentation:class").is_none()) {
+            if n.elems().any(is_drawn) {
                 p.warnings.insert("las formas dibujadas en las páginas de notas se pierden".into());
             }
             for fr in n.all_items("draw:frame").filter(|f| f.attr("presentation:class") == Some("notes")) {
@@ -749,6 +750,16 @@ impl<'a, 'b> Odp<'a, 'b> {
     fn fill(&self, c: &[&El], kind: &str, p: &mut Pres) -> Option<Fill> {
         self.fill_or(c, kind, p, None)
     }
+    /// That of the background of a page, which has its size.
+    fn page_fill(&self, c: &[&El], kind: &str, p: &mut Pres) -> Option<Fill> {
+        let mut f = self.fill(c, kind, p)?;
+        match &mut f {
+            Fill::Gradient(g) => g.circle_from_odf(p.width, p.height),
+            Fill::Image { tile: Some(t), .. } => _ = super::pictures::parts(t, &Rect { w: p.width, h: p.height, ..Default::default() }, |k| prop(c, kind, k)),
+            _ => {}
+        }
+        Some(f)
+    }
     /// The same, with the kind of fill if nobody says it.
     fn fill_or(&self, c: &[&El], kind: &str, p: &mut Pres, unsaid: Option<&str>) -> Option<Fill> {
         let alpha = prop(c, kind, "draw:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
@@ -886,16 +897,13 @@ impl<'a, 'b> Odp<'a, 'b> {
         let visible = m.attr("style:display-name").map(String::from).unwrap_or_else(|| decode(name));
         let mut master_def = Master { name: visible, own: ppt_kept::from_odf(&ppt_kept::MASTER, m.attr("ro:ppt")), ..Default::default() };
         if let Some(e) = m.attr("draw:style-name").and_then(|n| self.style("drawing-page", n, Scope::Styles)) {
-            master_def.background = self.fill(&[e], "style:drawing-page-properties", p);
+            master_def.background = self.page_fill(&[e], "style:drawing-page-properties", p);
         }
         // Old-style background, in the "-background" presentation style: LibreOffice shows it
         // whatever the page says.
         let c = self.string("presentation", Some(&format!("{name}-background")), Scope::Styles, true);
-        if let Some(f) = self.fill(&c, "style:graphic-properties", p).filter(|f| master_def.background.is_none() || *f != Fill::Nothing) {
+        if let Some(f) = self.page_fill(&c, "style:graphic-properties", p).filter(|f| master_def.background.is_none() || *f != Fill::Nothing) {
             master_def.background = Some(f);
-        }
-        if let Some(Fill::Gradient(g)) = &mut master_def.background {
-            g.circle_from_odf(p.width, p.height);
         }
         let level = |suffix: &str| -> Level {
             let c = self.string("presentation", Some(&format!("{name}-{suffix}")), Scope::Styles, true);
@@ -1052,6 +1060,15 @@ impl<'a, 'b> Odp<'a, 'b> {
                 "dr3d:scene" => {
                     p.warnings.insert("los objetos 3D no se convierten".into());
                 }
+                "draw:control" if self.in_text => {
+                    // Who reads the text knows what it is.
+                    let mut f = Shape::fresh(Kind::Image { middle: usize::MAX, clip: [0.; 4] });
+                    f.name = e.attr("draw:name").unwrap_or("").into();
+                    f.id = id_odf(e).map(|i| self.id(i));
+                    labels(e, &mut f);
+                    f.bbox = odf_box(e);
+                    o.push(f);
+                }
                 "draw:control" => {
                     p.warnings.insert("los controles no se convierten".into());
                 }
@@ -1119,7 +1136,6 @@ impl<'a, 'b> Odp<'a, 'b> {
             f.extras.push(("layer".into(), l.chars().take(200).collect()));
         }
         f.id = id_odf(e).map(|i| self.id(i));
-        f.glue = super::glue::read(e);
         self.paragraph_ids(e, &mut f);
         f.placeholder = placeholder;
         f.hidden = is_hidden(e);
@@ -1134,7 +1150,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         // Pictures, tables and other objects are left without them. In a text no style has a name:
         // LibreOffice Writer writes so what is drawn there, with the blue fill of every new shape.
         let drawn = family == "graphic" && placeholder.is_none() && (&*e.n != "draw:frame" || e.child("draw:text-box").is_some());
-        let mut look = if drawn { self.based(family, &custom).0 } else { custom.clone() };
+        // The subtitle has no place in the master to take its look from: its style has it.
+        let styled = class == Some(Class::Subtitle) && style_scope == Scope::Content;
+        let mut look = if drawn { self.based(family, &custom).0 } else if styled { string.clone() } else { custom.clone() };
         if self.in_text && drawn && &*e.n != "draw:frame" {
             // Those of a text are for its frames. With "Add text box" the shape gets the one of them,
             // which has no fill, and LibreOffice does not look at it.
@@ -1157,6 +1175,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             f.extras.extend(t.map(|t| (super::extras::TIPS.into(), t)));
         }
         f.bbox = odf_box(e);
+        super::glue::read(e, &mut f);
         if let Some(Fill::Image { tile: Some(t), .. }) = &mut f.fill {
             f.extras.extend(super::pictures::parts(t, &f.bbox, |k| prop(&look, "style:graphic-properties", k)).map(|v| (super::extras::TILE.into(), v)));
         }
@@ -1197,7 +1216,12 @@ impl<'a, 'b> Odp<'a, 'b> {
         let with_text = |f: &mut Shape, content: &El| {
             let pars = self.paragraphs(content, &base);
             let mut cu = body_props(&custom);
-            let (whole, usual) = self.based(family, &string);
+            let (mut whole, mut usual) = self.based(family, &string);
+            if self.in_text && &*e.n != "draw:frame" {
+                // LibreOffice Writer leaves no room round the letters of a shape, unless it says so.
+                whole.retain(|e| !self.named(family, e));
+                usual = [0; 4];
+            }
             // The subtitle has no place in the master to take it from.
             if class == Some(Class::Subtitle) && cu.anchor.is_none() {
                 cu.anchor = body_props(&string).anchor;
@@ -1206,6 +1230,8 @@ impl<'a, 'b> Odp<'a, 'b> {
             cu.paragraphs = pars;
             f.text = Some(Box::new(cu));
         };
+        // The text written over a picture.
+        let mut over = None;
         match &*e.n {
             "draw:frame" => {
                 let inside = e.child("draw:object").or_else(|| e.child("draw:object-ole")).and_then(|x| x.attr("xlink:href"));
@@ -1288,6 +1314,16 @@ impl<'a, 'b> Odp<'a, 'b> {
                     if placeholder.is_none() {
                         f.fill = f.fill.filter(|r| *r != Fill::Nothing);
                         f.line = f.line.filter(|l| l.color.is_some());
+                        if img.all_items("text:p").any(|p| !p.text().trim().is_empty()) {
+                            let mut w = Shape::fresh(Kind::Geom { prst: "rect".into(), aj: vec![] });
+                            (w.fill, w.bbox) = (Some(Fill::Nothing), Rect { fh: false, fv: false, ..f.bbox });
+                            with_text(&mut w, img);
+                            // As in the oldest shapes, it is not wrapped.
+                            if let Some(t) = &mut w.text {
+                                unwrapped(t, prop(&custom, "style:graphic-properties", "draw:textarea-horizontal-align"));
+                            }
+                            over = Some(w);
+                        }
                     }
                 } else if let Some(o) = object {
                     let k = o.key((f.bbox.w as f32 / 12_700., f.bbox.h as f32 / 12_700.));
@@ -1533,6 +1569,9 @@ impl<'a, 'b> Odp<'a, 'b> {
             if f.text.is_some() && !e.is("draw:custom-shape") {
                 f.extras.extend(super::curved::from_odf(&look).map(|v| (super::extras::CURVED.into(), v)));
             }
+        }
+        if let Some(w) = over {
+            return Some(written_over(f, w));
         }
         Some(f)
     }
@@ -1919,7 +1958,7 @@ fn internal_part(h: &str, names: &[String]) -> Option<String> {
     names.iter().find(|n| n.as_str() == h).cloned()
 }
 
-fn move_to(c: &mut Path, dx: f64, dy: f64) {
+pub(super) fn move_to(c: &mut Path, dx: f64, dy: f64) {
     if dx == 0. && dy == 0. {
         return;
     }
@@ -1958,6 +1997,20 @@ pub(crate) fn rise(s: &str) -> i32 {
         x => pct(x).unwrap_or(0.) as i32,
     }
 }
+/// A picture with a text of its own, which OOXML does not have: both in a group, that has what is said of
+/// the whole.
+fn written_over(mut f: Shape, text: Shape) -> Shape {
+    let (id, name) = (f.id.take(), std::mem::take(&mut f.name));
+    let (glue, click, hidden) = (std::mem::take(&mut f.glue), f.click.take(), std::mem::take(&mut f.hidden));
+    let extras: Vec<_> = f.extras.extract_if(.., |e| e.0 == "layer" || e.0 == super::extras::WAYS).collect();
+    let children = vec![f, text];
+    let mut g = Shape::fresh(Kind::Group(vec![]));
+    g.bbox = box_of(&children);
+    (g.id, g.name, g.glue, g.click, g.hidden) = (id, name, glue, click, hidden);
+    g.extras.extend(extras);
+    g.kind = Kind::Group(children);
+    g
+}
 /// The alternative text and the title of a shape or group.
 fn labels(e: &El, f: &mut Shape) {
     let label = |k: &str| e.child(k).map(|d| d.text()).filter(|d| !d.is_empty());
@@ -1985,6 +2038,10 @@ pub(super) fn emu(v: f64) -> Emu {
     v.clamp(-1e12, 1e12) as Emu
 }
 
+/// Something drawn by hand in a page of notes or handouts, which has no place in it.
+fn is_drawn(e: &El) -> bool {
+    (e.n.starts_with("draw:") || e.n.starts_with("dr3d:")) && &*e.n != "draw:page-thumbnail" && e.attr("presentation:class").is_none()
+}
 /// In ODF the text is made to fit as the master says; in PPTX only if the shape says so itself.
 fn inherit_fit(f: &mut Shape, m: &Master) {
     let (Some(b), Some(t)) = (f.placeholder, &mut f.text) else { return };
@@ -2500,7 +2557,7 @@ pub(crate) fn see_through(g: &El, rgb: u32) -> Gradient {
 }
 
 /// Whether every part of a path ends where it began.
-fn closed(cmds: &[Cmd]) -> bool {
+pub(super) fn closed(cmds: &[Cmd]) -> bool {
     let (mut begin, mut at) = ((0., 0.), (0., 0.));
     let mut open = false;
     for c in cmds {

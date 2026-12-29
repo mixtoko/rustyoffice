@@ -96,6 +96,10 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, numbers: &HashMap<u32, 
         }
         Kind::Image { middle, clip } => {
             let Some(r) = h.image(*middle) else { return };
+            let nv = |tag: &str| match super::super::extras::get(&f.extras, super::super::extras::CONTROL) {
+                Some(c) => nv(tag).replacen(" id=", &format!(" ro:control=\"{}\" id=", super::super::dom::xml_escape(c)), 1),
+                None => nv(tag),
+            };
             let _ = write!(x.0, "<pic:pic><pic:nvPicPr>{}<pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{r}\">{}</a:blip>", nv("pic:cNvPr"), f.look.seen.xml());
             if clip.iter().any(|v| *v != 0.) {
                 let v = |i: usize| (clip[i] * 100_000.).round() as i64;

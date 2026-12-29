@@ -1085,6 +1085,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	les colonnes ne vont pas dans un tableau : sélectionnez aussi du texte en dehors
 la tabla es demasiado grande	le tableau est trop grand
 las formas dibujadas en las páginas de notas se pierden	les formes dessinées sur les pages de commentaires sont perdues
+las formas dibujadas en los patrones de notas y de documentos se pierden	les formes dessinées sur les masques des notes et du document sont perdues
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Les styles de tableau propres au classeur ne sont pas enregistrés en ODS : le tableau revient sans style.
 el cuadro donde sigue el texto tiene que estar vacío	la zone où le texte continue doit être vide
 el documento ya tiene demasiados cuadros enlazados	le document a déjà trop de zones liées
@@ -1428,7 +1429,7 @@ Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Les filtre
 Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Les filtres par mois ou par trimestre de n’importe quelle année sont enregistrés, mais d’autres programmes ne les affichent pas : les lignes restent masquées.
 Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Les filtres comme « ce mois-ci » ou « au-dessus de la moyenne » sont enregistrés, mais d’autres programmes les affichent avec les dates ou la moyenne du moment.
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	Les liens de feuilles entières vers un autre fichier et les liens DDE ne sont pas enregistrés : leurs dernières valeurs restent.
-La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	La consolidation, les sous-totaux automatiques et les plages d’étiquettes ne sont pas enregistrés : leurs résultats restent.
+La consolidación y los rangos de etiquetas no se guardan: quedan sus resultados.	La consolidation et les plages d’étiquettes ne sont pas enregistrées : leurs résultats restent.
 El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	Le document répète trop de fois ce que seul son format d’origine connaît : une partie n’est pas enregistrée.
 la diapositiva no tiene diseño	la diapositive n’a pas de disposition
 ese estilo no existe	ce style n’existe pas
@@ -1475,3 +1476,11 @@ el servidor no admite más descargas por ahora: inténtalo más tarde	le serveur
 la descarga lleva a un servidor que no es de GitHub	le téléchargement mène à un serveur qui n’est pas de GitHub
 La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	La liste contient des totaux parmi ses colonnes, qui n’additionneraient plus les leurs : supprimez-les d’abord, ou sélectionnez seulement les colonnes d’un groupe
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	La liste contient des totaux parmi ses lignes, qui n’additionneraient plus les leurs : supprimez-les d’abord, ou sélectionnez seulement les lignes d’un groupe
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	Les sous-totaux automatiques d’une plage avec boutons de filtre ne sont pas enregistrés : leurs résultats restent.
+La imagen que rellena una forma no se guarda: queda un color.	L’image qui remplit une forme n’est pas enregistrée : il reste une couleur.
+Algún control de formulario no se ha podido leer, y no se conserva.	Un contrôle de formulaire n'a pas pu être lu et n'est pas conservé.
+Algún control de formulario se guarda en ODT como una imagen, que no se puede rellenar.	Un contrôle de formulaire est enregistré en ODT comme une image, qui ne peut pas être remplie.
+Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	Ce que font les contrôles de formulaire (macros, adresses et événements) n'est pas conservé.
+Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	Les contrôles de formulaire deviennent une image dans un DOCX : ils ne peuvent pas être remplis dans d'autres programmes.
+Los controles de formulario se guardan en RTF como una imagen.	Les contrôles de formulaire sont enregistrés en RTF comme une image.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Une liste de formulaire avec ses propres lignes est vide dans Excel : là, elles ne viennent que de cellules.

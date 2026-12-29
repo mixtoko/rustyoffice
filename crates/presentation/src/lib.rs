@@ -909,7 +909,7 @@ impl Slide<'_, '_> {
         };
         let (color, alpha) = layers.iter().find_map(|n| paints(n, None)).or_else(|| base.and_then(|(n, c)| paints(n, c)))??;
         let all_items = || layers.iter().copied().chain(base.map(|b| b.0));
-        let thickness = all_items().find_map(|n| n.attr("w").map(|_| emu(n, "w"))).unwrap_or(0.75).clamp(0.1, 500.);
+        let thickness = all_items().find_map(|n| n.attr("w").map(|_| emu(n, "w"))).map_or(0.75, |w| ooxml::shapes::seen_width(w, 0.1, 500.));
         let dash = all_items().find_map(|n| ooxml::dash::own(n).map(|(a, b)| Dash::Own(a, b)).or_else(|| ooxml::dash::of(n).map(Dash::preset))).unwrap_or(Dash::Solid);
         let cap = match all_items().find_map(|n| n.attr("cap")) {
             Some("rnd") => LineCap::Round,
@@ -1860,7 +1860,10 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
         }
         // Repeated over the page, or with the lines of a hatch, as in a shape.
         let page = vec![(vec![(0., 0.), (page_idx.width, 0.), (page_idx.width, page_idx.height), (0., page_idx.height)], true)];
-        let hatch = b.child("bgPr").and_then(|b| b.child("pattFill")).and_then(|f| hatch::of_pattern(f.attr("prst")?, l.theme.color_alpha(f.child("fgClr")?, None)?.0, b));
+        let hatch = b.child("bgPr").and_then(|b| {
+            let f = b.child("pattFill")?;
+            hatch::exactly(f.attr("prst")?, l.theme.color_alpha(f.child("fgClr")?, None)?.0, layers::own_ext(b))
+        });
         if let Some(h) = hatch {
             hatch::lines(&page, &h, &mut o.cmds);
         } else if let Some(v) = b.child("bgPr").and_then(|b| l.tiled(&[b], painted.as_ref(), None, bbox)) {
@@ -1900,18 +1903,22 @@ mod tile_tests {
 
     #[test]
     fn a_pattern_covers_the_background_too() {
-        let commands = |prst: &str| {
+        let with = |prst: &str, more: &str| {
             let mut q = template::fresh();
             let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
-            let bg = format!("<p:cSld><p:bg><p:bgPr><a:pattFill prst=\"{prst}\"><a:fgClr><a:srgbClr val=\"FF0000\"/></a:fgClr><a:bgClr><a:srgbClr val=\"FFFFFF\"/></a:bgClr></a:pattFill><a:effectLst/></p:bgPr></p:bg>");
+            let bg = format!("<p:cSld><p:bg><p:bgPr><a:pattFill prst=\"{prst}\"><a:fgClr><a:srgbClr val=\"FF0000\"/></a:fgClr><a:bgClr><a:srgbClr val=\"FFFFFF\"/></a:bgClr></a:pattFill><a:effectLst/>{more}</p:bgPr></p:bg>");
             assert!(x.contains("<p:cSld>"), "{x}");
             q.set("ppt/slides/slide1.xml", x.replacen("<p:cSld>", &bg, 1).into_bytes());
             let mut e = edit::Editor::from_package(q).unwrap();
             e.draw(0, &mut Fonts::default()).unwrap().0.commands
         };
+        let commands = |prst: &str| with(prst, "");
         let tiles: Vec<usize> = commands("lgCheck").iter().filter_map(|c| if let Command::Figure(f) = c { if let Some(Paint::Tiled(t)) = &f.fill { Some(t.places().count()) } else { None } } else { None }).collect();
         assert!(tiles.len() == 1 && tiles[0] > 100, "{tiles:?}");
         assert!(commands("ltUpDiag").len() > commands("solid").len());
+        // With the lines of ODF as far apart as they say, which are fewer.
+        let (usual, exact) = (commands("ltUpDiag").len(), with("ltUpDiag", "<p:extLst><p:ext uri=\"urn:rustyoffice:odf\"><ro:odf xmlns:ro=\"urn:rustyoffice:odf\" hatch=\"30 360000 1\"/></p:ext></p:extLst>").len());
+        assert!(exact * 3 < usual && exact > commands("solid").len(), "{exact} {usual}");
     }
     /// The page is paper: through its colour what is seen is white, and so is a shape filled with it.
     #[test]

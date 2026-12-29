@@ -368,6 +368,18 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         let (a, b) = if values { (p.at(0., k * up), p.at(along, k * up)) } else { (p.at(k * along, 0.), p.at(k * along, up)) };
         d.line(a.0, a.1, b.0, b.1, 1., color);
     };
+    // The main lines, which may let what is behind be seen. The veil is only that of the colour that was read.
+    let main = |d: &mut D, k: f32, values: bool, x: &Axis| {
+        let color = x.grid_color.unwrap_or(GRID_COLOR);
+        let veil = x.grid_veil.filter(|v| mix(0xFFFFFF, v.0, v.1 as f64) == color);
+        rule(d, k, values, veil.map_or(color, |v| v.0));
+        if let (Some((color, alpha)), Some(Command::Line { x0, y0, x1, y1, thickness, .. })) = (veil, d.o.last()) {
+            let contours = vec![(vec![(*x0, *y0), (*x1, *y1)], false)];
+            let stroke = Some(crate::Stroke { thickness: *thickness, color, alpha, dash: Dash::Solid, cap: Default::default(), join: Default::default() });
+            d.o.pop();
+            d.o.push(Command::Figure(Box::new(Figure { contours, fill: None, stroke })));
+        }
+    };
     for k in [1, 0].into_iter().filter(|k| *k == 0 || second) {
         let (s, x) = (&scales[k], axis(k));
         let from = d.o.len();
@@ -376,7 +388,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         }
         let marks = s.marks();
         if x.grid {
-            marks.iter().for_each(|v| rule(d, s.at(*v), true, x.grid_color.unwrap_or(GRID_COLOR)));
+            marks.iter().for_each(|v| main(d, s.at(*v), true, x));
         }
         d.tag(from, Part::Grid(k + 1));
         let from = d.o.len();
@@ -451,7 +463,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         for (v, s) in x.marks().iter().zip(texts) {
             let from = d.o.len();
             if g.x.grid {
-                rule(d, x.at(*v), false, g.x.grid_color.unwrap_or(GRID_COLOR));
+                main(d, x.at(*v), false, &g.x);
                 d.tag(from, Part::Grid(0));
             }
             if shown(&g.x) {
@@ -465,7 +477,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         for (at, s) in own.marks(own.step((need / band) as f64)) {
             let from = d.o.len();
             if g.x.grid {
-                rule(d, if edge { middle(at) } else { flip(begins(at)) } / along, false, g.x.grid_color.unwrap_or(GRID_COLOR));
+                main(d, if edge { middle(at) } else { flip(begins(at)) } / along, false, &g.x);
                 d.tag(from, Part::Grid(0));
             }
             // With the step of the file they may not fit.
@@ -486,7 +498,9 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     } else {
         if g.x.grid {
             let every = (n / MAX_MARKS).max(1);
-            (0..=n).step_by(every).for_each(|i| rule(d, i as f32 / n as f32, false, g.x.grid_color.unwrap_or(GRID_COLOR)));
+            // Between the names, or on them if they are on the marks.
+            let steps = if edge { (n - 1).max(1) } else { n };
+            (0..=steps).step_by(every).for_each(|i| main(d, i as f32 / steps as f32, false, &g.x));
             d.tag(below, Part::Grid(0));
         }
         let from = d.o.len();

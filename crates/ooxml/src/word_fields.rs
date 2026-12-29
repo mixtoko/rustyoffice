@@ -13,6 +13,11 @@ pub fn button_text(instr: &str) -> Option<String> {
 }
 /// Main entry and sub-entry of an `XE` instruction (`XE "Fruit:Apple"`); `\:` is a literal colon.
 pub fn parse_xe(instr: &str) -> Option<(String, String)> {
+    let v = xe_levels(instr)?;
+    Some((v[0].clone(), clean(&v[1..].join(", "))))
+}
+/// The levels of the entry an `XE` marks, the first one always with something.
+pub fn xe_levels(instr: &str) -> Option<Vec<String>> {
     let t = instr.trim_start();
     let (name, rest) = t.split_at(t.find(char::is_whitespace).unwrap_or(t.len()));
     if !name.eq_ignore_ascii_case("XE") {
@@ -55,20 +60,23 @@ pub fn parse_xe(instr: &str) -> Option<(String, String)> {
             levels.last_mut()?.push(c);
         }
     }
-    let main = clean(&levels[0]);
-    if main.is_empty() {
+    let mut levels: Vec<String> = levels.iter().map(|l| clean(l)).collect();
+    if levels[0].is_empty() {
         return None;
     }
-    let sub = clean(&levels[1..].join(", "));
-    Some((main, sub))
+    levels.retain(|l| !l.is_empty());
+    Some(levels)
 }
 pub fn clean(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ").chars().filter(|c| !c.is_control()).take(250).collect()
 }
 /// The `XE` instruction of an entry.
 pub fn xe_instruction(main: &str, sub: &str) -> String {
-    let esc = |s: &str| clean(s).replace('"', "").replace(':', "\\:");
-    if clean(sub).is_empty() { format!("XE \"{}\"", esc(main)) } else { format!("XE \"{}:{}\"", esc(main), esc(sub)) }
+    xe_of(&[main, sub])
+}
+pub fn xe_of(levels: &[&str]) -> String {
+    let esc = |s: &&str| clean(s).replace('"', "").replace(':', "\\:");
+    format!("XE \"{}\"", levels.iter().map(esc).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(":"))
 }
 
 /// Whether an `XE` marks the main place of its entry, which Word has in bold.

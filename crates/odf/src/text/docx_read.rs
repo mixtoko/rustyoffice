@@ -1845,6 +1845,10 @@ impl L<'_, '_> {
                 Some(d) => self.medium_at(d)?,
                 None => self.blip(b, look.clear)?,
             };
+            // Another picture in its place is only that.
+            if !self.doc.media.get(middle).is_some_and(|m| super::controls::is_picture(&m.1)) {
+                kept.control = None;
+            }
             let washout = look.washed();
             let map = crate::image_map::of_word(frame.child("wp:docPr"));
             // Cropped, turned or with a border, it is more than a picture.
@@ -2212,6 +2216,10 @@ impl L<'_, '_> {
                 cell.borders = b;
                 cell.blocks = self.blocks(c);
                 self.dress(layer, &mut cell, pr.is_some_and(|p| p.child("w:shd").is_some()));
+                if cell.background == r.background {
+                    // It is seen through it.
+                    cell.background = None;
+                }
                 if cell.blocks.is_empty() {
                     cell.blocks.push(Block::P(Paragraph::default()));
                 }
@@ -2483,8 +2491,7 @@ fn field_kind(instr: &str) -> Option<Field> {
         "SEQ" => Field::Sequence(Sequence::from_word(instr)?),
         "REF" | "PAGEREF" | "NOTEREF" | "CITATION" => super::references::word_field(instr)?,
         "XE" => {
-            let (main, sub) = ooxml::word_fields::parse_xe(instr)?;
-            Field::IndexEntry { main, sub, strong: ooxml::word_fields::xe_is_main(instr) }
+            Field::IndexEntry { levels: ooxml::word_fields::xe_levels(instr)?, strong: ooxml::word_fields::xe_is_main(instr) }
         }
         "TC" => {
             let (text, level, index) = ooxml::word_fields::parse_tc(instr)?;

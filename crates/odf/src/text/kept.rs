@@ -146,6 +146,9 @@ pub static BREAKS: &[Row] = &[
 /// Of `style:drop-cap`.
 pub static CAP: &[Row] = &[("style:length", 1, ""), ("style:style-name", 2, "")];
 
+/// The border and the background, among what `GRAPHIC` keeps.
+pub const LINE: u8 = 4;
+pub const PAPER: u8 = 5;
 /// How a picture is flipped, among what `GRAPHIC` keeps.
 pub const MIRROR: u8 = 20;
 /// Of a frame or a picture, with what it takes from its styles.
@@ -168,7 +171,7 @@ pub static GRAPHIC: &[Row] = &[
     ("style:border-line-width-left", 4, ""),
     ("style:border-line-width-right", 4, ""),
     ("fo:background-color", 5, "transparent"),
-    ("style:background-transparency", 5, "0%"),
+    ("style:background-transparency", 5, ""),
     ("draw:fill", 5, "none"),
     ("draw:fill-color", 5, ""),
     ("draw:opacity", 5, "100%"),
@@ -199,7 +202,32 @@ pub static GRAPHIC: &[Row] = &[
     ("fo:margin-left", 19, "0cm"),
     ("fo:margin-right", 19, "0cm"),
     ("style:mirror", MIRROR, "none"),
+    (COLUMNS, 21, ""),
 ];
+/// The columns of a frame, which ODF has in an element: see `columns_told`.
+pub const COLUMNS: &str = "ro:columns";
+/// Of the columns: how many and what is between them, the line if there is one, and each of them if
+/// they are not all the same.
+const COLUMN_PARTS: [&[&str]; 3] = [&["fo:column-count", "fo:column-gap"], &["style:width", "style:color", "style:height", "style:vertical-align", "style:style"], &["style:rel-width", "fo:start-indent", "fo:end-indent"]];
+/// `style:columns` in one line, or nothing if there is only one or it says something strange.
+pub fn columns_told(e: &E) -> Option<String> {
+    let n: usize = e.attr("fo:column-count")?.parse().ok().filter(|n| (2..=20).contains(n))?;
+    let good = |v: &str| v.len() < 24 && v.bytes().all(|b| b.is_ascii_alphanumeric() || b"#.*%-".contains(&b));
+    let part = |e: &E, k: usize| COLUMN_PARTS[k].iter().map(|a| e.attr(a).filter(|v| good(v)).unwrap_or("")).collect::<Vec<_>>().join(",");
+    let each: Vec<String> = e.children("style:column").take(n).map(|c| part(c, 2)).collect();
+    let line = e.child("style:column-sep").map_or(String::new(), |s| part(s, 1));
+    Some([vec![part(e, 0), line], each].concat().join(";"))
+}
+/// The element that says what `columns_told` told.
+pub fn columns_back(told: &str) -> String {
+    let good = |v: &str| v.bytes().all(|b| b.is_ascii_alphanumeric() || b"#.*%-".contains(&b));
+    let part = |v: &str, k: usize| v.split(',').zip(COLUMN_PARTS[k]).filter(|(v, _)| !v.is_empty() && good(v)).map(|(v, a)| format!(" {a}=\"{v}\"")).collect::<String>();
+    let mut v = told.split(';');
+    let all = part(v.next().unwrap_or(""), 0);
+    let line = v.next().filter(|l| !l.is_empty()).map_or(String::new(), |l| format!("<style:column-sep{}/>", part(l, 1)));
+    let each: String = v.take(20).map(|c| format!("<style:column{}/>", part(c, 2))).collect();
+    format!("<style:columns{all}>{line}{each}</style:columns>")
+}
 /// Of `draw:frame`, and what is said of it with words.
 pub static FRAME: &[Row] = &[
     ("svg:width", 1, ""),
@@ -240,6 +268,8 @@ pub static CELL: &[Row] = &[
     ("style:cell-protect", 2, "none"),
     ("style:shadow", 3, "none"),
     ("style:writing-mode", 4, "page"),
+    // Of the cell, and not of its style.
+    ("table:protected", 5, "false"),
 ];
 /// The value of a cell of a table and its format, while its text is the one it had.
 pub static VALUE: &[Row] = &[
@@ -248,6 +278,7 @@ pub static VALUE: &[Row] = &[
     ("office:date-value", 1, ""),
     ("office:time-value", 1, ""),
     ("office:boolean-value", 1, ""),
+    ("table:formula", 1, ""),
     ("ro:format", 1, ""),
     ("ro:text", 1, ""),
 ];
@@ -263,7 +294,7 @@ struct Group {
 pub struct Kept(Option<Arc<Vec<Group>>>);
 
 /// Longest value that is kept, and how many attributes.
-const MAX_VALUE: usize = 400;
+const MAX_VALUE: usize = 1000;
 /// What is known of a longer one. Its group is not kept: no change in it could be seen.
 const TOO_LONG: &str = "\u{1}";
 const MAX_ATTRS: usize = 200;
@@ -382,14 +413,16 @@ pub struct FrameKept {
     pub frame: Kept,
     /// What a DOCX says of it and is not in the others.
     pub word: super::word_kept::WordKept,
+    /// If it is the picture of a control of a form, what that is: see `controls`.
+    pub control: Option<Arc<str>>,
 }
 impl FrameKept {
     pub fn word(&self) -> String {
-        self.look.attr("look") + &self.frame.attr("frame")
+        self.look.attr("look") + &self.frame.attr("frame") + &super::controls::attr(&self.control)
     }
     pub fn from_word(pr: Option<&E>) -> FrameKept {
         let of = |t, n| pr.and_then(|p| p.attr(n)).map(|v| Kept::from_word(t, v)).unwrap_or_default();
-        FrameKept { look: of(GRAPHIC, "ro:look"), frame: of(FRAME, "ro:frame"), word: Default::default() }
+        FrameKept { look: of(GRAPHIC, "ro:look"), frame: of(FRAME, "ro:frame"), word: Default::default(), control: pr.and_then(|p| p.attr("ro:control")).map(Into::into) }
     }
 }
 

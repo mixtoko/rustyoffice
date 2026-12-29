@@ -1085,6 +1085,7 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	le colonne non vanno dentro una tabella: seleziona anche del testo fuori
 la tabla es demasiado grande	la tabella è troppo grande
 las formas dibujadas en las páginas de notas se pierden	le forme disegnate nelle pagine delle note vanno perse
+las formas dibujadas en los patrones de notas y de documentos se pierden	le forme disegnate negli schemi di note e stampati vanno perse
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Gli stili di tabella propri della cartella non vengono salvati in ODS: la tabella torna senza stile.
 el cuadro donde sigue el texto tiene que estar vacío	la casella dove continua il testo deve essere vuota
 el documento ya tiene demasiados cuadros enlazados	il documento ha già troppe caselle collegate
@@ -1428,7 +1429,7 @@ Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	I filtri p
 Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	I filtri per un mese o un trimestre di qualsiasi anno vengono salvati, ma altri programmi non li mostrano: le righe restano nascoste.
 Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	I filtri come «questo mese» o «sopra la media» vengono salvati, ma altri programmi li mostrano con le date o la media di adesso.
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	I collegamenti di fogli interi con un altro file e i collegamenti DDE non vengono salvati: restano gli ultimi valori.
-La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	Il consolidamento, i subtotali automatici e gli intervalli di etichette non vengono salvati: restano i risultati.
+La consolidación y los rangos de etiquetas no se guardan: quedan sus resultados.	Il consolidamento e gli intervalli di etichette non vengono salvati: restano i risultati.
 El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	Il documento ripete troppe volte ciò che solo il suo formato originale conosce: una parte non viene salvata.
 la diapositiva no tiene diseño	la diapositiva non ha un layout
 ese estilo no existe	questo stile non esiste
@@ -1475,3 +1476,11 @@ el servidor no admite más descargas por ahora: inténtalo más tarde	per ora il
 la descarga lleva a un servidor que no es de GitHub	lo scaricamento porta a un server che non è di GitHub
 La lista tiene totales entre sus columnas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las columnas de un grupo	L’elenco contiene totali tra le sue colonne, che non sommerebbero più le proprie: rimuovili prima, oppure seleziona solo le colonne di un gruppo
 La lista tiene totales entre sus filas, que dejarían de sumar lo suyo: quítalos antes, o elige solo las filas de un grupo	L’elenco contiene totali tra le sue righe, che non sommerebbero più le proprie: rimuovili prima, oppure seleziona solo le righe di un gruppo
+Los subtotales automáticos de un rango con botones de filtro no se guardan: quedan sus resultados.	I subtotali automatici di un intervallo con pulsanti di filtro non vengono salvati: restano i risultati.
+La imagen que rellena una forma no se guarda: queda un color.	L’immagine che riempie una forma non viene salvata: resta un colore.
+Algún control de formulario no se ha podido leer, y no se conserva.	Un controllo di modulo non è stato letto e non viene conservato.
+Algún control de formulario se guarda en ODT como una imagen, que no se puede rellenar.	Un controllo di modulo viene salvato in ODT come immagine, che non si può compilare.
+Lo que hacen los controles de formulario (macros, direcciones y sucesos) no se conserva.	Ciò che fanno i controlli di modulo (macro, indirizzi ed eventi) non viene conservato.
+Los controles de formulario quedan en un DOCX como una imagen: en otros programas no se pueden rellenar.	I controlli di modulo restano in un DOCX come immagine: in altri programmi non si possono compilare.
+Los controles de formulario se guardan en RTF como una imagen.	I controlli di modulo vengono salvati in RTF come immagine.
+Una lista de formulario con líneas propias queda vacía en Excel: allí solo salen de celdas.	Un elenco di modulo con righe proprie resta vuoto in Excel: lì provengono solo dalle celle.

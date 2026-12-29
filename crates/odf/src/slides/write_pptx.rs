@@ -370,15 +370,21 @@ fn tree_start(x: &mut Xml) {
     x.raw("<p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>");
 }
 
-fn background(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
+fn background(x: &mut Xml, f: &Fill, ctx: &mut Ctx, p: &Pres) {
     x.raw("<p:bg><p:bgPr>");
+    ctx.area = Some([p.width, p.height]);
     fill(x, f, ctx);
-    x.raw("<a:effectLst/></p:bgPr></p:bg>");
+    ctx.area = None;
+    x.raw("<a:effectLst/>");
+    if let Fill::Trama(h) = f {
+        x.raw(&super::extras::ext(&format!(" hatch=\"{}\"", super::hatch::spec(h))));
+    }
+    x.raw("</p:bgPr></p:bg>");
 }
 
 fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
     let mut x = Xml(format!("{HEADER}<p:sldMaster {NS}><p:cSld name=\"{}\">", super::dom::xml_escape(&master_def.name)), p.lang, None);
-    background(&mut x, master_def.background.as_ref().filter(|f| **f != Fill::Nothing).unwrap_or(&Fill::Solid(Color::from_rgb(0xFFFFFF))), ctx);
+    background(&mut x, master_def.background.as_ref().filter(|f| **f != Fill::Nothing).unwrap_or(&Fill::Solid(Color::from_rgb(0xFFFFFF))), ctx, p);
     tree_start(&mut x);
     // PowerPoint needs a title and a body in the master.
     let mut shapes = master_def.shapes.clone();
@@ -538,7 +544,7 @@ fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> Stri
 fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
     let mut x = Xml(format!("{HEADER}<p:sld {NS}{}{}><p:cSld{}>", if l.hidden { " show=\"0\"" } else { "" }, if l.show_master_shapes { "" } else { " showMasterSp=\"0\"" }, l.name.as_ref().map(|n| format!(" name=\"{}\"", super::dom::xml_escape(n))).unwrap_or_default()), p.lang, None);
     if let Some(f) = &l.background {
-        background(&mut x, f, ctx);
+        background(&mut x, f, ctx, p);
     }
     tree_start(&mut x);
     ctx.reserve(&l.shapes);
@@ -726,7 +732,7 @@ fn srgb(x: &mut Xml, c: &Color) {
 }
 
 /// A picture as a fill; `area` is the size of what it fills.
-fn blip_fill(rid: &str, tile: Option<&Tile>, alpha: f32, area: Option<[Emu; 2]>) -> String {
+pub(super) fn blip_fill(rid: &str, tile: Option<&Tile>, alpha: f32, area: Option<[Emu; 2]>) -> String {
     let see = if alpha < 0.999 { format!("<a:alphaModFix amt=\"{}\"/>", (alpha.max(0.) * 100_000.).round()) } else { String::new() };
     format!("<a:blipFill rotWithShape=\"0\"><a:blip r:embed=\"{rid}\">{see}</a:blip>{}</a:blipFill>", super::pictures::to_pptx(tile, area))
 }
@@ -1526,7 +1532,12 @@ fn paragraph(x: &mut Xml, p: &Paragraph, ctx: &mut Ctx) {
                 let _ = write!(x.0, "<a:fld id=\"{id}\" type=\"{kind}\">");
                 rpr(x, "a:rPr", l, None);
                 x.raw("<a:t>");
-                x.text(if s.is_empty() && *c == Field::Number { "‹#›" } else { s });
+                match c {
+                    Field::Number if s.is_empty() => x.text("‹#›"),
+                    // LibreOffice shows what is written in that of a footer, and nothing if there is nothing.
+                    Field::Date(_) | Field::Hour(_) if s.is_empty() => x.text(&ooxml::shown_dates::shown(kind, &[l.lang.as_ref().map(|l| l.as_str())]).unwrap_or_default()),
+                    _ => x.text(s),
+                }
                 x.raw("</a:t></a:fld>");
             }
         }

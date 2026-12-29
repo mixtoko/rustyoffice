@@ -207,6 +207,37 @@ fn points_and_bubbles() {
     }
 }
 
+/// LibreOffice does not repeat in each series of bubbles the places that are those of the first.
+#[test]
+fn bubbles_share_their_places() {
+    let one = |i: usize| format!("<c:ser><c:idx val=\"{i}\"/><c:order val=\"{i}\"/>{}{}{}</c:ser>", numbers("xVal", "'Datos 1'!$B$2:$B$4", &[1.5, 2.5, 4.]), numbers("yVal", "'Datos 1'!$C$2:$C$4", &[7., 8., 9.]), numbers("bubbleSize", "'Datos 1'!$D$2:$D$4", &[10., 20., 30.]));
+    let p = part(&format!("<c:plotArea><c:bubbleChart>{}{}{AX}</c:bubbleChart>{}</c:plotArea>", one(0), one(1), axes("")));
+    let mut x = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+    // First without the horizontal ones, which go last, and then without any.
+    for _ in 0..2 {
+        let at = x.rfind("<chart:domain").unwrap();
+        x.replace_range(at..at + x[at..].find("/>").unwrap() + 2, "");
+        let g = engine(&Node::read(to_ooxml(&Node::read(x.as_bytes()).unwrap(), SHEET).unwrap().xml.as_bytes()).unwrap(), &Theme::default());
+        let s = &g.groups[0].series;
+        assert_eq!((s.len(), &s[1].xs[..], &s[1].values[..]), (2, &[1.5, 2.5, 4.][..], &[Some(7.), Some(8.), Some(9.)][..]));
+    }
+}
+
+/// LibreOffice writes the colour of the line that a wall does not have, and only `draw:stroke` if it has one.
+#[test]
+fn a_wall_has_a_line_only_if_it_says_so() {
+    let p = part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{}{AX}</c:barChart>{}</c:plotArea>", ser(0, ""), axes("")));
+    let x = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+    let at = x.find("<chart:wall").unwrap();
+    let end = at + x[at..].find("/>").unwrap() + 2;
+    for (says, lined) in [("", false), (" draw:stroke=\"solid\"", true)] {
+        let x = format!("{}<chart:wall chart:style-name=\"W\"/>{}", &x[..at], &x[end..]).replacen("</office:automatic-styles>", &format!("<style:style style:name=\"W\" style:family=\"chart\"><style:graphic-properties{says} svg:stroke-color=\"#b3b3b3\" draw:fill=\"none\"/></style:style></office:automatic-styles>"), 1);
+        let o = to_ooxml(&Node::read(x.as_bytes()).unwrap(), SHEET).unwrap().xml;
+        let look = &o[o.rfind("</c:valAx>").unwrap()..o.find("</c:plotArea>").unwrap()];
+        assert_eq!((look.contains("B3B3B3"), look.contains("<a:ln><a:noFill/></a:ln>")), (lined, !lined), "{look}");
+    }
+}
+
 #[test]
 fn own_data_carries_a_workbook() {
     let p = part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{}{}{AX}</c:barChart>{}</c:plotArea>", ser(0, ""), ser(1, ""), axes("")));

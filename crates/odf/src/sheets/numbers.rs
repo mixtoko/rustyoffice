@@ -429,6 +429,11 @@ fn section(n: &Node) -> Option<String> {
             found_any = true;
         }
     }
+    // Of a day it only says its quarter, its week or its era: without anything of Excel, it would not be seen.
+    let of_a_day = |h: &Node| matches!(&*h.name, "quarter" | "week-of-year" | "era");
+    if kind == "date-style" && n.children.iter().any(of_a_day) && n.children.iter().all(|h| of_a_day(h) || matches!(&*h.name, "text" | "text-properties")) {
+        return Some("yyyy\\-mm\\-dd".into());
+    }
     if !found_any {
         // Only text: the number is not shown, as in ODF. An empty one says that nothing is.
         if o.is_empty() && n.child("text").is_none() {

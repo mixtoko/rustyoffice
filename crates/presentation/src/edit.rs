@@ -132,7 +132,6 @@ mod cells;
 pub use cells::{Border, CellChange, CellRange, TableLook, LEAST_LINE, MOST_LINE};
 pub use page::{Layer, MEASURE_AWAY};
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
-pub(crate) use footer::civil;
 pub use footer::{date_shown, today_date, FooterDate, Footer};
 pub use stroke::{ConnectorKind, Leg, FillStyle, Union, ARROWHEADS, DASHES, HATCHES, HEAD_SIZES, LINE_CAPS, LINE_JOINS};
 

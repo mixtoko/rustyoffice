@@ -547,7 +547,11 @@ impl<'z, 'b> Reader<'z, 'b> {
     fn background(&mut self, part: &Part, c: &Layers) -> Option<Fill> {
         let b = part.node.path(&["cSld", "bg"])?;
         if let Some(pr) = b.child("bgPr") {
-            return self.fill(pr, c, &part.rels, None);
+            self.hatch_actual = super::extras::cell_hatch(pr);
+            self.area = Some(Rect { w: self.p.width, h: self.p.height, ..Default::default() });
+            let f = self.fill(pr, c, &part.rels, None);
+            (self.hatch_actual, self.area) = (None, None);
+            return f;
         }
         let r = b.child("bgRef")?;
         let ph = color(&c.theme, r, None).map(|x| x.rgb);
@@ -920,6 +924,9 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let v = |k: &str| num::<f64>(r, k).unwrap_or(0.) / 100_000.;
                 f.map = cnv.and_then(ooxml::image_map::ImageMap::read).map(Box::new);
                 f.kind = Kind::Image { middle: m, clip: [v("l"), v("t"), v("r"), v("b")] };
+                if let Some(c) = cnv.and_then(|c| c.attr("ro:control")).filter(|_| self.of_text) {
+                    f.extras.push((super::extras::CONTROL.into(), c.into()));
+                }
                 if let Some((ids, video)) = nv.child("nvPr").and_then(super::media::pptx_ids) {
                     f.clip = ids.iter().find_map(|i| self.middle(&part.rels, i)).map(|middle| Box::new(super::media::Clip { middle, video, play: Default::default(), more: None }));
                     if let (Some(c), Some(n)) = (&mut f.clip, nv.child("nvPr")) {
@@ -1520,8 +1527,9 @@ impl<'z, 'b> Reader<'z, 'b> {
     fn letter(&self, r: Option<&Node>, c: &Layers, link: Option<String>) -> Char {
         let Some(r) = r else { return Char { link, ..Default::default() } };
         let on = |k: &str| r.attr(k).map(|v| matches!(v, "1" | "true"));
-        let outline = r.child("noFill").is_some() && r.child("ln").is_some_and(|l| l.child("noFill").is_none());
-        let paint = r.child("solidFill").or_else(|| r.path(&["gradFill", "gsLst", "gs"])).or_else(|| r.path(&["ln", "solidFill"]).filter(|_| outline));
+        let ink = ooxml::letter_fx::hollow_ink(r);
+        let outline = ink.is_some() || r.child("noFill").is_some() && r.child("ln").is_some_and(|l| l.child("noFill").is_none());
+        let paint = ink.or_else(|| r.child("solidFill")).or_else(|| r.path(&["gradFill", "gsLst", "gs"]));
         let latin = r.child("latin").and_then(|l| l.attr("typeface")).filter(|f| !f.is_empty());
         // Those of the theme are often left blank: then it is the main one.
         let other = |k: &str| r.child(k).and_then(|l| l.attr("typeface")).filter(|f| !f.is_empty() && !f.starts_with('+') && Some(*f) != latin).map(|f| self.font(f, c));
