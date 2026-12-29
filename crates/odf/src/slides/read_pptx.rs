@@ -547,7 +547,11 @@ impl<'z, 'b> Reader<'z, 'b> {
     fn background(&mut self, part: &Part, c: &Layers) -> Option<Fill> {
         let b = part.node.path(&["cSld", "bg"])?;
         if let Some(pr) = b.child("bgPr") {
-            return self.fill(pr, c, &part.rels, None);
+            self.hatch_actual = super::extras::cell_hatch(pr);
+            self.area = Some(Rect { w: self.p.width, h: self.p.height, ..Default::default() });
+            let f = self.fill(pr, c, &part.rels, None);
+            (self.hatch_actual, self.area) = (None, None);
+            return f;
         }
         let r = b.child("bgRef")?;
         let ph = color(&c.theme, r, None).map(|x| x.rgb);
@@ -1523,8 +1527,9 @@ impl<'z, 'b> Reader<'z, 'b> {
     fn letter(&self, r: Option<&Node>, c: &Layers, link: Option<String>) -> Char {
         let Some(r) = r else { return Char { link, ..Default::default() } };
         let on = |k: &str| r.attr(k).map(|v| matches!(v, "1" | "true"));
-        let outline = r.child("noFill").is_some() && r.child("ln").is_some_and(|l| l.child("noFill").is_none());
-        let paint = r.child("solidFill").or_else(|| r.path(&["gradFill", "gsLst", "gs"])).or_else(|| r.path(&["ln", "solidFill"]).filter(|_| outline));
+        let ink = ooxml::letter_fx::hollow_ink(r);
+        let outline = ink.is_some() || r.child("noFill").is_some() && r.child("ln").is_some_and(|l| l.child("noFill").is_none());
+        let paint = ink.or_else(|| r.child("solidFill")).or_else(|| r.path(&["gradFill", "gsLst", "gs"]));
         let latin = r.child("latin").and_then(|l| l.attr("typeface")).filter(|f| !f.is_empty());
         // Those of the theme are often left blank: then it is the main one.
         let other = |k: &str| r.child(k).and_then(|l| l.attr("typeface")).filter(|f| !f.is_empty() && !f.starts_with('+') && Some(*f) != latin).map(|f| self.font(f, c));

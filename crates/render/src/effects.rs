@@ -188,9 +188,11 @@ impl Shadow {
             }
         }
         let n = if self.blur < 0.5 { 1 } else { ((self.blur / 0.7).ceil() as usize).clamp(2, LAYERS) };
-        // Layers on top of each other add up to the opacity in the middle.
-        let alpha = 1. - (1. - self.opacity.min(0.999)).powf(1. / n as f32);
+        // Layers on top of each other, from the widest, add up to the opacity in the middle, in even steps:
+        // with the same for all, a dark shadow would be dark from its edge.
+        let reached = |k: usize| self.opacity.min(0.999) * k as f32 / n as f32;
         for k in 0..n {
+            let alpha = 1. - (1. - reached(k + 1)) / (1. - reached(k));
             let soft = if n == 1 { 0. } else { self.blur * (0.5 - k as f32 / (n - 1) as f32) };
             // The border of a filled shape makes its shadow wider too.
             let grow = soft + if filled { stroke.as_ref().map_or(0., |s| s.thickness / 2.) } else { 0. };
@@ -547,6 +549,18 @@ mod tests {
     fn logo(disc: bool) -> Arc<Vec<u8>> {
         let px: Vec<u8> = (0..100 * 100).flat_map(|i| [200, 30, 30, if !disc || (i % 100 - 50i32).pow(2) + (i / 100 - 50i32).pow(2) < 900 { 255 } else { 0 }]).collect();
         Arc::new(crate::image_write::fast_png(&px, 100, 100).unwrap())
+    }
+    #[test]
+    fn a_dark_shadow_is_soft_too() {
+        let v = [GeomPath { contours: vec![(vec![(0., 0.), (100., 0.), (100., 100.), (0., 100.)], true)], curves: vec![], fill: true, line: true, shade: 0. }];
+        let mut o = vec![];
+        Shadow { color: 0, opacity: 1., blur: 4., distance: 0., angle: 0. }.draw(&v, true, None, 0., &mut Made::default(), &mut o);
+        let alphas: Vec<f32> = o.iter().filter_map(|c| if let Command::Figure(f) = c { f.fill.as_ref() } else { None }).filter_map(|p| if let Paint::Solid(_, a) = p { Some(*a) } else { None }).collect();
+        // How dark it is after each layer.
+        let mut seen = 1.;
+        let steps: Vec<f32> = alphas.iter().map(|a| { seen *= 1. - a; 1. - seen }).collect();
+        assert_eq!(steps.len(), 6);
+        assert!(steps.iter().enumerate().all(|(k, s)| (s - (k + 1) as f32 / 6.).abs() < 0.01), "{steps:?}");
     }
     #[test]
     fn the_shadow_of_a_picture_is_that_of_what_is_seen_of_it() {

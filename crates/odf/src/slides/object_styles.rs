@@ -159,6 +159,12 @@ fn over(v: &Attrs, style: &Attrs, usual: &Attrs) -> Attrs {
         let none = usual.iter().find(|u| u.0 == *k).map(|u| u.1.as_str()).or_else(|| without(k));
         o.extend(none.filter(|n| n != x).map(|n| (k.clone(), n.to_string())));
     }
+    // LibreOffice takes no gradient, picture, hatch or dashes from here if what uses it is only in the parent.
+    for (k, uses) in [("draw:fill", &["draw:fill-gradient-name", "draw:fill-image-name", "draw:fill-hatch-name"][..]), ("draw:stroke", &["draw:stroke-dash"])] {
+        if o.iter().any(|a| uses.contains(&a.0.as_str())) && !o.iter().any(|a| a.0 == k) {
+            o.extend(v.iter().find(|a| a.0 == k).cloned());
+        }
+    }
     // The colour of the letters is one thing said in two ways.
     let [of_v, of_style, of_usual] = [v, style, usual].map(|x| x.iter().find(|a| [COLOR, BLACK].contains(&a.0.as_str())));
     if of_style.is_some() && of_v.or(of_usual) != of_style {

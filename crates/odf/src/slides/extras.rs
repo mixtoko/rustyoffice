@@ -12,7 +12,7 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
-pub const KEYS: [&str; 30] = [EVEN, STYLE, super::equations::KEY, FIGURES, ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+pub const KEYS: [&str; 31] = [WAYS, EVEN, STYLE, super::equations::KEY, FIGURES, ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
 /// What only PowerPoint says of a shape (`ppt_kept`): not one of `KEYS`, in a PPTX it goes in its place.
 pub(super) const OWN: &str = "ppt";
 /// The name of its style (`object_styles`).
@@ -65,6 +65,8 @@ pub(super) const DISPLAY: &str = "display";
 pub(super) const SKEWS: &str = "skews";
 /// A connector of lines (`draw:type="lines"`): straight, but for a bit at each end.
 pub(super) const STUBS: &str = "lines";
+/// Which way connectors leave each of its own glue points, with commas.
+pub(super) const WAYS: &str = "ways";
 /// How far from its shapes a connector bends: across and down, at its start and at its end.
 pub(super) const SPACING: &str = "spacing";
 pub(super) const SPACINGS: [&str; 4] = ["draw:start-line-spacing-horizontal", "draw:start-line-spacing-vertical", "draw:end-line-spacing-horizontal", "draw:end-line-spacing-vertical"];
@@ -96,7 +98,7 @@ pub fn ext(attrs: &str) -> String {
 pub fn cell_ext(hatch: &str) -> String {
     ext(&format!(" hatch=\"{}\"", xml_escape(hatch))).replace("p:ext", "a:ext")
 }
-/// That hatch, from `a:tcPr`.
+/// That hatch, from `a:tcPr`, or that of a background, from `p:bgPr`.
 pub fn cell_hatch(pr: &Node) -> Option<String> {
     let e = pr.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some(URI))?.child("odf")?;
     Some(e.attr("hatch")?.chars().take(1000).collect())
