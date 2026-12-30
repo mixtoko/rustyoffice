@@ -242,7 +242,7 @@ impl Dialog {
     /// writes nothing, since what it shows may be less than what there is.
     fn is_untouched(&self) -> bool {
         use Target::*;
-        let shows = matches!(self.para, Page(_) | PageBorders(_) | FramePosition(_) | TableProps | Size(..) | Clip(..) | Border(..) | Fill(_) | AltText(_) | ObjectLink(_) | Columns(..));
+        let shows = matches!(self.para, Page(_) | PageBorders(_) | FramePosition(_) | TableProps | Size(..) | Clip(..) | Border(..) | Fill(_) | AltText(_) | ObjectLink(_) | Columns(..) | CellMargins);
         shows && !self.new && (0..self.fields.len()).all(|i| self.is_same(i))
     }
     /// What is typed in it, for the recovery copy of a tab.

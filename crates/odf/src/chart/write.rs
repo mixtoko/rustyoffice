@@ -286,9 +286,15 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         }
     }
     // If a series does not say where its values are, or does it with a name, the whole chart
-    // carries its data: ODF does not mix both things.
+    // carries its data: ODF does not mix both things. Nor when it says the places of its points or the size of
+    // its bubbles with cells that are gone.
+    let gone = |s: &Series, h| {
+        let places = s.n.child("xVal").filter(|x| !only_texts(x));
+        let sizes = s.n.child("bubbleSize").filter(|z| s.kind == Kind::Bubble && formula(z).is_some());
+        [places, sizes].into_iter().flatten().any(|n| formula(n).is_none_or(|f| address(f, h).is_none()) && !values_of(n).is_empty())
+    };
     let data = match data {
-        Data::Sheets(h) if series.iter().all(|s| s.n.child("val").or(s.n.child("yVal")).and_then(formula).is_some_and(|f| address(f, h).is_some())) && !series.is_empty() => data,
+        Data::Sheets(h) if !series.iter().any(|s| gone(s, h)) && series.iter().all(|s| s.n.child("val").or(s.n.child("yVal")).and_then(formula).is_some_and(|f| address(f, h).is_some())) && !series.is_empty() => data,
         _ => Data::Own,
     };
     let mut w = W { theme, st: Styles::default(), data, table: vec![], ranges: vec![], names_apart: None, levels: vec![], texts: ooxml::chart::extras::MAX_TEXTS, fields: std::rc::Rc::new(extras::FIELDS_TEXT.into()), text: part.child("txPr") };

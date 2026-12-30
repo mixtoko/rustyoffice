@@ -93,7 +93,11 @@ impl App {
         let empty = d.text(1).trim().is_empty();
         let h = if empty { None } else { Some((measure(1)?, d.is_checked(2))) };
         let all = d.is_checked(3);
-        let same = empty && height.is_empty() && !all;
+        // The rows chosen may have others: that of the one shown does not go to them unless it is touched.
+        let same = empty && height.is_empty() && !all || (1..4).all(|i| d.is_same(i));
+        if empty && d.is_checked(2) && !d.is_same(2) {
+            return Err(crate::lang::tr("Escribe el alto de la fila").into());
+        }
         let Some((_, widths, _)) = self.table_measures() else { return Ok(()) };
         self.edit_word(|e, s| {
             e.as_one(|e| {

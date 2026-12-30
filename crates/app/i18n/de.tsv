@@ -6698,3 +6698,6 @@ Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diag
 Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado	Ein Link führte zu einer Folie oder einer individuellen Präsentation, die nicht übernommen wurde: Er wurde entfernt
 El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	Der bisherige Master hatte Bilder, Texte oder Zeichnungen, die das neue Design nicht hat: Auf den Folien sind sie nicht mehr zu sehen
 Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian	Dieses Feld bezog seinen Wert aus den Daten des Dokuments: Jetzt behält es, was Sie eingeben, und diese Daten ändern sich nicht
+Los decimales van de 0 a 15	Dezimalstellen gehen von 0 bis 15
+Las cifras enteras van de 0 a 15	Ganze Stellen gehen von 0 bis 15
+Escribe el alto de la fila	Geben Sie die Zeilenhöhe ein

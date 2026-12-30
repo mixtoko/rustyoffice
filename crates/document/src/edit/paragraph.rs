@@ -7,6 +7,8 @@ use super::*;
 pub struct ParaChange {
     pub align: Option<Align>,
     pub left: Option<f32>,
+    /// Where the first line of a hanging paragraph starts, instead of `left`: here, or where each one has it.
+    pub start: Option<Option<f32>>,
     pub right: Option<f32>,
     /// Negative if it is hanging.
     pub first_line: Option<f32>,
@@ -24,12 +26,16 @@ pub struct ParaChange {
     pub no_hyphenation: Option<bool>,
     pub outline: Option<Option<u8>>,
     pub borders: Option<Borders>,
+    /// Those that were changed into `borders`: only what is not the same is, in each paragraph.
+    pub borders_were: Option<Borders>,
     pub border_between: Option<Option<Side>>,
     pub border_shadow: Option<bool>,
     pub background: Option<Option<Color>>,
     /// The gradient over that colour, which is then the mean of its own.
     pub gradient: Option<Option<Arc<ooxml::shade::Gradient>>>,
     pub tabs: Option<Vec<TabStop>>,
+    /// Those that were changed into `tabs`, as with the borders.
+    pub tabs_were: Option<Vec<TabStop>>,
     /// Right to left (`w:bidi`).
     pub rtl: Option<bool>,
 }
@@ -43,6 +49,7 @@ impl ParaChange {
         ParaChange {
             align: d(&a.align, &b.align),
             left: d(&a.left, &b.left),
+            start: None,
             right: d(&a.right, &b.right),
             first_line: d(&a.first_line, &b.first_line),
             before: d(&a.before, &b.before),
@@ -58,16 +65,51 @@ impl ParaChange {
             no_hyphenation: d(&a.no_hyphenation, &b.no_hyphenation),
             outline: d(&a.outline, &b.outline),
             borders: d(&a.borders, &b.borders),
+            borders_were: (a.borders != b.borders).then_some(a.borders),
             border_between: d(&a.border_between, &b.border_between),
             border_shadow: d(&a.border_shadow, &b.border_shadow),
             background: d(&a.background, &b.background),
             gradient: d(&a.gradient, &b.gradient),
             tabs: d(&a.tabs, &b.tabs),
+            tabs_were: (a.tabs != b.tabs).then(|| a.tabs.clone()),
             rtl: d(&a.rtl, &b.rtl),
         }
     }
     pub fn is_empty(&self) -> bool {
         *self == ParaChange::default()
+    }
+    /// The left indent of a paragraph that is seen as `now`.
+    fn left_of(&self, now: &PropP) -> Option<f32> {
+        let hanging = |first: f32| -first.min(0.);
+        let Some(start) = self.start else { return self.left };
+        let start = start.unwrap_or(now.left - hanging(now.first_line));
+        Some(start + hanging(self.first_line.unwrap_or(now.first_line))).filter(|v| *v != now.left)
+    }
+    /// The borders it leaves in a paragraph that has those.
+    fn borders_of(&self, now: &Borders) -> Borders {
+        let Some(to) = self.borders else { return *now };
+        let Some(were) = self.borders_were else { return to };
+        std::array::from_fn(|i| match (were[i], to[i], now[i]) {
+            (a, b, n) if a == b => n,
+            // A line that was there and is another one: only in those that have it, and only what changed.
+            (Some(a), Some(b), n) => n.map(|n| Side {
+                thickness: if a.thickness == b.thickness { n.thickness } else { b.thickness },
+                color: if a.color == b.color { n.color } else { b.color },
+                style: if a.style == b.style { n.style } else { b.style },
+                space: if a.space == b.space { n.space } else { b.space },
+            }),
+            (_, b, _) => b,
+        })
+    }
+    /// The tab stops it leaves in a paragraph that has those. With none left, they are taken away from all.
+    fn tabs_of(&self, now: &[TabStop]) -> Option<Vec<TabStop>> {
+        let to = self.tabs.as_ref()?;
+        let Some(were) = self.tabs_were.as_ref().filter(|_| !to.is_empty()) else { return Some(to.clone()) };
+        let at = |v: &[TabStop], t: &TabStop| v.iter().any(|x| (x.pos - t.pos).abs() < 0.5);
+        let new: Vec<TabStop> = to.iter().filter(|t| !were.iter().any(|w| same_tab(w, t))).copied().collect();
+        let mut v: Vec<TabStop> = now.iter().filter(|t| !at(&new, t) && (at(to, t) || !at(were, t))).copied().collect();
+        v.extend(new);
+        Some(v)
     }
 }
 
@@ -162,14 +204,15 @@ impl Editor {
     pub(super) fn change_ppr(&mut self, q: &mut Elem, d: &ParaChange, now: &PropP) {
         let pre = self.pre.clone();
         let a = |n: &str| format!("{pre}:{n}");
-        if d.left.is_some() || d.right.is_some() || d.first_line.is_some() {
+        let left = d.left_of(now);
+        if left.is_some() || d.right.is_some() || d.first_line.is_some() {
             let mut x = self.taken(q, "ind");
             // Measures in characters would win over these.
             let set = |x: &mut Elem, names: &[&str], n: &str, v: f32| {
                 names.iter().for_each(|n| x.remove_attr(n));
                 x.set_attr(&a(n), &tw(v.clamp(-1500., 1500.)));
             };
-            if let Some(v) = d.left {
+            if let Some(v) = left {
                 set(&mut x, &["start", "leftChars", "startChars"], "left", v);
             }
             if let Some(v) = d.right {
@@ -249,7 +292,7 @@ impl Editor {
             insert(q, x, PPR_ORDER);
         }
         if d.borders.is_some() || d.border_between.is_some() || d.border_shadow.is_some() {
-            let v = d.borders.unwrap_or(now.borders);
+            let v = d.borders_of(&now.borders);
             let between = d.border_between.unwrap_or(now.border_between);
             let shadow = d.border_shadow.unwrap_or(now.border_shadow);
             let mut b = self.taken(q, "pBdr");
@@ -285,8 +328,8 @@ impl Editor {
             }
             insert(q, x, PPR_ORDER);
         }
-        if let Some(v) = &d.tabs {
-            self.change_tabs(q, v, &now.tabs);
+        if let Some(v) = d.tabs_of(&now.tabs) {
+            self.change_tabs(q, &v, &now.tabs);
         }
         if let Some(v) = d.rtl {
             q.remove("bidi");

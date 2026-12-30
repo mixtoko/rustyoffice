@@ -683,6 +683,14 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
     let mut x: Vec<Restyle> = vec![];
     let field = |id: u8| d.text(id).trim().to_string();
     let is_modified = |id: u8| f.fields0.iter().find(|c| c.0 == id).is_none_or(|c| c.1.trim() != field(id));
+    // What is not a number is not taken for a zero.
+    let places = |id: u8| !is_modified(id) || number(&field(id)).is_some_and(|n| n.fract() == 0. && (0. ..=15.).contains(&n));
+    if matches!(v.category, 1 | 2 | 3 | 6 | 8) && !places(DECIMALS) {
+        return Err("Los decimales van de 0 a 15".into());
+    }
+    if v.category == 1 && !places(LEADING) {
+        return Err("Las cifras enteras van de 0 a 15".into());
+    }
     let code = f.code(&d.fields);
     if v.category == 10 && code.trim().is_empty() {
         return Err("Escribe un código de formato".into());
@@ -846,6 +854,14 @@ mod tests {
         let before = look(&mut b);
         act(&mut b, Act::Open(Open::Format));
         act(&mut b, Act::Choose(10, 1));
+        // What is not a number is said, and not taken for a zero.
+        for (id, bad) in [(DECIMALS, "abc"), (DECIMALS, ""), (DECIMALS, "1,5"), (LEADING, "2 cm"), (LEADING, "99")] {
+            let was = b.app.dialog.as_ref().unwrap().text(id).to_string();
+            b.app.dialog.as_mut().unwrap().set(id, bad);
+            act(&mut b, Act::Accept);
+            assert!(b.app.dialog.is_some(), "{id} {bad}");
+            b.app.dialog.as_mut().unwrap().set(id, &was);
+        }
         b.app.dialog.as_mut().unwrap().set(LEADING, "5");
         b.app.dialog.as_mut().unwrap().set(DECIMALS, "0");
         act(&mut b, Act::Toggle(11));

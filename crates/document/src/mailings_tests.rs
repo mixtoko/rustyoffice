@@ -135,11 +135,10 @@ fn first_label_to_the_rest() {
     assert!(!e.labels_pending());
     assert_eq!(e.merge_fields().len(), 14 * 2 + 13);
     assert_eq!(e.merge_fields().last().unwrap().ahead, 13);
-    // Again gives the same, and it is a single undo step.
+    // Again gives the same, and that is nothing to undo.
     let a = e.start();
     e.copy_first_label((a, a)).unwrap();
     assert_eq!(e.merge_fields().len(), 14 * 2 + 13);
-    e.undo(false);
     e.undo(false);
     assert!(e.labels_pending());
     e.undo(true);

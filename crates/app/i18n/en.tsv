@@ -6700,3 +6700,6 @@ Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diag
 Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado	A link led to a slide or a custom show that was not brought: it was removed
 El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	The previous master had pictures, texts or drawings that the new design does not have: they are no longer seen on the slides
 Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian	This field took its value from the data of the document: now it keeps what you type, and those data do not change
+Los decimales van de 0 a 15	Decimals go from 0 to 15
+Las cifras enteras van de 0 a 15	Integer digits go from 0 to 15
+Escribe el alto de la fila	Type the row height

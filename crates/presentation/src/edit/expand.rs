@@ -24,7 +24,7 @@ fn put_letters(a: &mut Tree, p: &mut Elem, model: &Elem, title: bool) {
 impl Editor {
     /// After slide `i`, one for each paragraph of the first level of its text, which is its title;
     /// the paragraphs under it are its text, one level up. Returns how many.
-    pub fn expand_slide(&mut self, i: usize) -> R<usize> {
+    pub fn expand_slide(&mut self, i: usize, f: &mut Fonts) -> R<usize> {
         let body = self.outline(i).body.unwrap_or_default();
         let mut topics: Vec<(String, Vec<(u8, String)>)> = vec![];
         let rels = self.rels(i)?;
@@ -50,6 +50,7 @@ impl Editor {
                 let body = (!body.is_empty()).then_some(body);
                 e.set_outline(at, &OutlineSlide { title: Some(title), body }, false)?;
                 e.letters_of(at, &models, &pa, &rels)?;
+                e.refit_placeholders(at, f)?;
             }
             Ok(n)
         })
@@ -97,12 +98,12 @@ mod tests {
         let mut e = Editor::blank();
         let k = e.layout_with(&["title", "obj"]);
         let i = e.new_slide(Some(0), k).unwrap();
-        assert!(e.expand_slide(i).is_err());
+        assert!(e.expand_slide(i, &mut Fonts::default()).is_err());
         let line = |l: u8, t: &str| (l, t.to_string());
         let o = OutlineSlide { title: Some("All".into()), body: Some(vec![line(0, "One"), line(1, "a"), line(2, "b"), line(0, "Two"), line(0, "Three"), line(1, "c")]) };
         e.set_outline(i, &o, false).unwrap();
         e.new_slide(Some(i), k).unwrap();
-        assert_eq!((e.expand_slide(i).unwrap(), e.num()), (3, 6));
+        assert_eq!((e.expand_slide(i, &mut Fonts::default()).unwrap(), e.num()), (3, 6));
         assert_eq!(e.outline(i), o);
         assert_eq!((1..4).map(|j| e.title(i + j)).collect::<Vec<_>>(), ["One", "Two", "Three"]);
         assert_eq!(e.outline(i + 1).body.unwrap(), [line(0, "a"), line(1, "b")]);
@@ -126,7 +127,7 @@ mod tests {
         e.format_value(i, shape, body, at(1, 2), at(1, 6), &TextFormat::Bold(true)).unwrap();
         e.format_value(i, shape, body, at(0, 0), at(0, 3), &TextFormat::Color(Some(0xFF0000))).unwrap();
         e.format_value(i, shape, body, at(0, 0), at(0, 7), &TextFormat::Size(12.)).unwrap();
-        assert_eq!(e.expand_slide(i).unwrap(), 2);
+        assert_eq!(e.expand_slide(i, f).unwrap(), 2);
         let views = e.draw(i + 1, f).unwrap().1;
         let looks = |s: u32| views.iter().find(|v| v.id == s).unwrap().text.as_ref().unwrap().checkpoints.iter().map(|h| (h.log.trim().to_string(), h.letter.bold, h.letter.color, h.letter.size)).collect::<Vec<_>>();
         let (t, b) = e.outline_shapes(i + 1);
@@ -135,5 +136,18 @@ mod tests {
         let b = looks(b.unwrap());
         assert_eq!(b.iter().filter(|h| h.1).map(|h| h.0.as_str()).collect::<Vec<_>>(), ["bold"]);
         assert_eq!(e.title(i + 2), "Three");
+    }
+
+    /// A topic is longer than the titles usually are: its letters are as small as it takes, as when it is typed.
+    #[test]
+    fn a_long_topic_fits_as_a_title() {
+        let mut e = Editor::blank();
+        let k = e.layout_with(&["title", "obj"]);
+        let i = e.new_slide(Some(0), k).unwrap();
+        let o = OutlineSlide { title: Some("All".into()), body: Some(vec![(0, "What was agreed in the meeting of the neighbours, with all that was left for another day ".repeat(3))]) };
+        e.set_outline(i, &o, false).unwrap();
+        e.expand_slide(i, &mut Fonts::default()).unwrap();
+        let x = String::from_utf8(e.xml(i + 1).unwrap().0.write()).unwrap();
+        assert!(x.contains("fontScale"), "{x}");
     }
 }

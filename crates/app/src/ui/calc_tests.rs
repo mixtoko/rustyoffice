@@ -181,6 +181,11 @@ fn standard_filter() {
     }
     bbox(&mut b, "a2");
     let before = sheet(&b).width.size(0);
+    // The line offered for a column is not a condition until something is said in it.
+    open(&mut b, Open::Standard(u32::MAX));
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()) && sheet(&b).filter.is_none());
+    b.key(Key::Esc, false);
     // Without a filter, the data around the cursor gets one.
     open(&mut b, Open::Standard(u32::MAX));
     write(&mut b, "b");

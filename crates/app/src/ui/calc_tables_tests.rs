@@ -122,6 +122,30 @@ fn header_row_and_colors() {
     }
     assert_eq!(seen(&mut b, "A1"), "Region");
 }
+/// As it opens, Table design is nothing to undo; nor is taking away a validation that is not there.
+#[test]
+fn accepted_as_it_is() {
+    let mut b = Bench::table();
+    table_key(&mut b);
+    act(&mut b, Act::Accept);
+    let l = b.app.sheet_view().unwrap().workbook.clone();
+    let file = b.app.tabs[0].editor.as_mut().unwrap().bytes(&l).unwrap();
+    for design in [true, false] {
+        let mut b = Bench::new();
+        b.open("t.xlsx", &file);
+        b.app.sheet_view().unwrap().choose(Range::read("B3").unwrap());
+        b.paint();
+        if design {
+            b.app.open_table_design();
+        } else {
+            b.app.make(Action::Dialog(Act::Open(dialog::Open::Validation)));
+        }
+        b.paint();
+        assert!(b.app.dialog.is_some());
+        act(&mut b, Act::Accept);
+        assert!(b.app.dialog.is_none() && b.app.appearance().is_some_and(|a| !a.can.0), "{design}");
+    }
+}
 fn sheet_range(s: &str) -> Range {
     Range::read(s).unwrap()
 }

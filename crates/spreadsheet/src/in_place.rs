@@ -46,6 +46,7 @@ impl Sheet {
         (self.rows, self.cells, self.texts, self.shell) = (old.rows, old.cells, old.texts, old.shell);
         (self.formulas, self.bases, self.no_value) = (old.formulas, old.bases, old.no_value);
         (self.arrays, self.data_tables) = (old.arrays, old.data_tables);
+        self.bare = old.bare;
         (self.fixed_heights, self.previous_heights) = (old.fixed_heights, old.previous_heights);
         (self.outline.rows, self.outline.collapsed_rows) = (old.outline.rows, old.outline.collapsed_rows);
     }
@@ -424,6 +425,7 @@ pub(crate) fn check(a: &Workbook, b: &Workbook, results: bool) {
         (h.rows, h.cells, h.texts, h.formulas, h.bases) = Default::default();
         (h.arrays, h.height, h.no_value, h.previous_heights) = (Default::default(), Axis::new(h.height.default, vec![]), Default::default(), Default::default());
         h.warnings.clear();
+        h.bare = Default::default();
         h.shell = None;
         // What an array without a result had is still in the file.
         if unknown {

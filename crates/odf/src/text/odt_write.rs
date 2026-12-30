@@ -931,17 +931,16 @@ impl OdtWriter<'_> {
             }
             // `%1.%2.` → prefix, displayed levels and suffix.
             let t = &n.text;
-            let (pre, suf, show) = match (t.find('%'), t.rfind('%')) {
-                (Some(a), Some(b)) => {
-                    let end = b + 1 + t[b + 1..].chars().take_while(|c| c.is_ascii_digit()).map(|c| c.len_utf8()).sum::<usize>();
-                    (&t[..a], &t[end..], t.matches('%').count().max(1))
-                }
+            // Any other `%`, or a digit after that of the level, is text.
+            let levels: Vec<usize> = t.match_indices('%').map(|x| x.0).filter(|i| matches!(t.as_bytes().get(i + 1), Some(b'1'..=b'9'))).collect();
+            let (pre, suf, show) = match levels[..] {
+                [a, ..] => (&t[..a], &t[levels[levels.len() - 1] + 2..], levels.len()),
                 _ => (t.as_str(), "", 1),
             };
             let dashed = n.format == NumFormat::Other("numberInDash");
             let (pre, suf) = if dashed { (format!("{pre}{}", DASHES.0), format!("{}{suf}", DASHES.1)) } else { (pre.to_string(), suf.to_string()) };
             let tag = if outline { "text:outline-level-style" } else { "text:list-level-style-number" };
-            let _ = write!(o, "<{tag} text:level=\"{level}\"{style}{word} style:num-prefix=\"{}\" style:num-suffix=\"{}\"{}", xml_escape(&pre), xml_escape(&suf), super::looks::odf_number_attr(if t.contains('%') { n.format.word() } else { "none" }));
+            let _ = write!(o, "<{tag} text:level=\"{level}\"{style}{word} style:num-prefix=\"{}\" style:num-suffix=\"{}\"{}", xml_escape(&pre), xml_escape(&suf), super::looks::odf_number_attr(if !levels.is_empty() { n.format.word() } else { "none" }));
             // ODF only knows points between the numbers.
             if show > 1 {
                 let _ = write!(o, " loext:num-list-format=\"{}\"", xml_escape(&super::looks::list_format(t)));
@@ -1304,7 +1303,7 @@ impl OdtWriter<'_> {
         // A style that is not there (that of our comments, in a document without one) is the normal one, as in Word.
         let style = p.style.as_deref().and_then(|s| self.name_of(s, true)).unwrap_or_else(|| "Standard".into());
         let master_page = self.master_page.take();
-        let empty = !ins.iter().any(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Field { .. }));
+        let empty = !ins.iter().any(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Field { .. } | Ins::Note { .. }));
         // A column break takes the place of the page break: the attribute can only appear once.
         let mut pp = pp.clone();
         if column {
@@ -1319,12 +1318,17 @@ impl OdtWriter<'_> {
         }
         let tp = if empty { self.text_props(&p.pc) } else { String::new() } + &super::typography::odt_hyphens(pp);
         let off = p.list.as_ref().is_some_and(|l| l.list == NO_LIST) && p.style.as_ref().is_some_and(|s| self.in_lists.contains(s));
-        let name = if a.is_empty() && h.is_empty() && tp.is_empty() && master_page.is_none() && !off {
+        let outline = pp.outline.or_else(|| p.style.as_ref().and_then(|s| self.outlines.get(s)).copied()).filter(|n| (1..=10).contains(n));
+        // LibreOffice does not number a heading in a list if its format does not say which list it is.
+        let own = p.list.as_ref().filter(|l| outline.is_some() && !l.unnumbered && l.list != NO_LIST && Some(l.list) != self.outline).and_then(|l| self.lists.get(l.list));
+        let name = if a.is_empty() && h.is_empty() && tp.is_empty() && master_page.is_none() && !off && own.is_none() {
             style.clone()
         } else {
             let mut mp = master_page.as_ref().map(|m| format!(" style:master-page-name=\"{}\"", xml_escape(&m.0))).unwrap_or_default();
             if off {
                 mp.push_str(" style:list-style-name=\"\"");
+            } else if let Some(l) = own {
+                let _ = write!(mp, " style:list-style-name=\"{}\"", xml_escape(l));
             }
             let mut c = self.shade(pp);
             if !a.is_empty() || !h.is_empty() {
@@ -1336,7 +1340,6 @@ impl OdtWriter<'_> {
             self.pool().set("paragraph", "P", Some(&style), &mp, &c)
         };
         let marker = self.marker(p, ins).map(|m| format!(" loext:marker-style-name=\"{m}\"")).unwrap_or_default();
-        let outline = pp.outline.or_else(|| p.style.as_ref().and_then(|s| self.outlines.get(s)).copied()).filter(|n| (1..=10).contains(n));
         match outline {
             Some(n) => {
                 // With chapters numbered, LibreOffice numbers every heading, also a paragraph that only

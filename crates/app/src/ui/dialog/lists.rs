@@ -52,12 +52,16 @@ fn parts(l: &ListLevel, i: usize) -> (String, usize, String) {
         let v = numbers(n, i);
         if let Some(k) = l.text.find(&v) {
             let (a, b) = (&l.text[..k], &l.text[k + v.len()..]);
-            if !a.contains('%') && !b.contains('%') {
+            if !shows_level(a) && !shows_level(b) {
                 return (a.into(), n, b.into());
             }
         }
     }
     (l.text.clone(), 0, String::new())
+}
+/// Whether a text has the number of a level in it: any other `%` is only a sign.
+fn shows_level(s: &str) -> bool {
+    s.as_bytes().windows(2).any(|w| w[0] == b'%' && matches!(w[1], b'1'..=b'9'))
 }
 /// The numbers of the last `n` levels up to the `i`-th one.
 fn numbers(n: usize, i: usize) -> String {
