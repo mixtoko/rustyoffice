@@ -302,7 +302,8 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         }
         parts.extend(fonts.into_iter().map(|(n, b)| (format!("word/{n}"), b)));
     }
-    if e.n_footnotes > 0 || d.separators.any(false) {
+    // The line above them is of the document, though it has no notes yet.
+    if e.n_footnotes > 0 || d.separators.any(false) || d.note_line.is_some() {
         rels.set("footnotes", "footnotes.xml", false);
         let line = super::references::docx_separator(d);
         let x = format!("{X}<w:footnotes {NAMESPACES}>{}{}</w:footnotes>", d.separators.docx(false, &line, e.n_footnotes + 1), e.notes);

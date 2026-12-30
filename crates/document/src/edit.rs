@@ -2873,6 +2873,11 @@ impl Editor {
                 if self.in_progress.is_empty() {
                     return Ok(d);
                 }
+                // Something was put in the place of the same thing: there is nothing to undo.
+                if !typed && !self.unrecorded && self.nothing_changed() {
+                    self.leave_undone()?;
+                    return Ok(if self.exists(d.0) && self.exists(d.1) { d } else { sel });
+                }
                 let within = self.follow_within(vec![]);
                 let changes = std::mem::take(&mut self.in_progress);
                 let touched = std::mem::take(&mut self.touched.fresh);
@@ -2900,16 +2905,27 @@ impl Editor {
                 self.forget_old_steps(MAX_WEIGHT);
                 Ok(d)
             }
-            Err(e) => {
-                self.undo_in_progress();
-                for id in std::mem::take(&mut self.touched.fresh) {
-                    self.touched.ids.remove(&id);
-                }
-                self.forget_moved();
-                self.reread()?;
-                Err(e)
-            }
+            Err(e) => self.leave_undone().and(Err(e)),
         }
+    }
+    /// Leaves everything as it was before the operation in progress.
+    fn leave_undone(&mut self) -> R<()> {
+        self.undo_in_progress();
+        for id in std::mem::take(&mut self.touched.fresh) {
+            self.touched.ids.remove(&id);
+        }
+        self.forget_moved();
+        self.reread().map(drop)
+    }
+    /// What the operation in progress took away is what there is now, in each of its places.
+    fn nothing_changed(&self) -> bool {
+        self.in_progress.iter().all(|s| {
+            let Some(p) = self.path(s.parent).and_then(|v| self.root(s.parent).at_path(&v)) else { return false };
+            match &s.new_ones[..] {
+                [Child::E(e)] if e.id == s.parent => p.same_head(e),
+                v => p.children.get(s.i..s.i + s.n).is_some_and(|now| now.len() == v.len() && now.iter().zip(v).all(|(a, b)| a.is_like(b))),
+            }
+        })
     }
     /// Only so many steps can be undone, and so many bytes of them. In the middle of an operation
     /// all are kept: it may have to be undone.
@@ -4327,22 +4343,29 @@ impl Editor {
         }
     }
     fn apply_format(&mut self, s: Selection, v: &[CharFormat]) -> R<()> {
-        if !v.iter().any(|f| matches!(f, CharFormat::Grow(_))) {
+        // Letters that do not say their colour are faded in the one they are seen in, not in that of the first ones.
+        let faded = |f: &CharFormat| matches!(f, CharFormat::Opacity(..)) && !v.iter().any(|f| matches!(f, CharFormat::Color(_)));
+        if !v.iter().any(|f| matches!(f, CharFormat::Grow(_)) || faded(f)) {
             return self.each_format(s, &mut |e, k, _| e.character(k, v));
         }
         // How far each size of the paragraph goes, and that of its mark.
-        let mut sizes: (u32, Vec<(u32, f32)>, f32) = (0, vec![], 11.);
+        type Look = (f32, Option<u32>);
+        let mut sizes: (u32, Vec<(u32, Look)>, Look) = (0, vec![], (11., None));
         self.each_format(s, &mut |e, k, (p, at)| {
             if sizes.0 != p {
                 let Some(x) = e.paragraph(p) else { return };
                 let ends = x.chunks.iter().scan(0, |end, c| {
                     *end += c.content.len() as u32;
-                    Some((*end, c.prop.size))
+                    Some((*end, (c.prop.size, c.prop.color)))
                 });
-                sizes = (p, ends.collect(), x.end.size);
+                sizes = (p, ends.collect(), (x.end.size, x.end.color));
             }
             let now = at.and_then(|at| sizes.1.get(sizes.1.partition_point(|c| c.0 <= at))).map_or(sizes.2, |c| c.1);
-            let own: Vec<CharFormat> = v.iter().map(|f| if let CharFormat::Grow(d) = f { CharFormat::Size(ooxml::letter_sizes::step(now, *d)) } else { f.clone() }).collect();
+            let own: Vec<CharFormat> = v.iter().map(|f| match f {
+                CharFormat::Grow(d) => CharFormat::Size(ooxml::letter_sizes::step(now.0, *d)),
+                CharFormat::Opacity(o, _) if faded(f) => CharFormat::Opacity(*o, now.1),
+                _ => f.clone(),
+            }).collect();
             e.character(k, &own);
         })
     }

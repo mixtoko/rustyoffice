@@ -399,6 +399,11 @@ impl Editor {
         if others.len() > MAX_PIECES {
             return Err(TOO_MANY.into());
         }
+        // Where there is none, there is nothing to remove nor to undo.
+        let touched = |g: &Range| std::iter::once(&r).chain(others).any(|o| subtract(*g, *o) != [*g]);
+        if v.is_none() && !l.sheets[i].validations.iter().flat_map(|x| &x.ranges).any(touched) {
+            return Ok(());
+        }
         let mut list: Vec<Validation> = vec![];
         for x in &l.sheets[i].validations {
             let mut ranges: Vec<Range> = x.ranges.iter().flat_map(|g| subtract(*g, r)).collect();

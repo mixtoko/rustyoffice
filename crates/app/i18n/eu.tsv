@@ -6634,3 +6634,6 @@ Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diag
 Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado	Estekaren batek ekarri ez den diapositiba edo aurkezpen pertsonalizatu batera eramaten zuen: kendu egin da
 El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	Lehengo maisuak diseinu berriak ez dituen irudiak, testuak edo marrazkiak zituen: jada ez dira diapositibetan ikusten
 Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian	Eremu honek dokumentuaren datuetatik hartzen zuen balioa: orain idazten duzuna gordetzen du, eta datu horiek ez dira aldatzen
+Los decimales van de 0 a 15	Hamartarrak 0 eta 15 artekoak dira
+Las cifras enteras van de 0 a 15	Zifra osoak 0 eta 15 artekoak dira
+Escribe el alto de la fila	Idatzi errenkadaren altuera

@@ -931,17 +931,16 @@ impl OdtWriter<'_> {
             }
             // `%1.%2.` → prefix, displayed levels and suffix.
             let t = &n.text;
-            let (pre, suf, show) = match (t.find('%'), t.rfind('%')) {
-                (Some(a), Some(b)) => {
-                    let end = b + 1 + t[b + 1..].chars().take_while(|c| c.is_ascii_digit()).map(|c| c.len_utf8()).sum::<usize>();
-                    (&t[..a], &t[end..], t.matches('%').count().max(1))
-                }
+            // Any other `%`, or a digit after that of the level, is text.
+            let levels: Vec<usize> = t.match_indices('%').map(|x| x.0).filter(|i| matches!(t.as_bytes().get(i + 1), Some(b'1'..=b'9'))).collect();
+            let (pre, suf, show) = match levels[..] {
+                [a, ..] => (&t[..a], &t[levels[levels.len() - 1] + 2..], levels.len()),
                 _ => (t.as_str(), "", 1),
             };
             let dashed = n.format == NumFormat::Other("numberInDash");
             let (pre, suf) = if dashed { (format!("{pre}{}", DASHES.0), format!("{}{suf}", DASHES.1)) } else { (pre.to_string(), suf.to_string()) };
             let tag = if outline { "text:outline-level-style" } else { "text:list-level-style-number" };
-            let _ = write!(o, "<{tag} text:level=\"{level}\"{style}{word} style:num-prefix=\"{}\" style:num-suffix=\"{}\"{}", xml_escape(&pre), xml_escape(&suf), super::looks::odf_number_attr(if t.contains('%') { n.format.word() } else { "none" }));
+            let _ = write!(o, "<{tag} text:level=\"{level}\"{style}{word} style:num-prefix=\"{}\" style:num-suffix=\"{}\"{}", xml_escape(&pre), xml_escape(&suf), super::looks::odf_number_attr(if !levels.is_empty() { n.format.word() } else { "none" }));
             // ODF only knows points between the numbers.
             if show > 1 {
                 let _ = write!(o, " loext:num-list-format=\"{}\"", xml_escape(&super::looks::list_format(t)));

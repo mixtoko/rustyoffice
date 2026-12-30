@@ -586,3 +586,42 @@ fn tables_of_contents_of_a_chapter_with_their_own_entries() {
     assert!(c.contains(&format!("<text:index-entry-link-start/>{second}<text:index-entry-link-end/>")) && c.contains("style:type=\"left\" style:position=\"42.5pt\""), "{c}");
     assert_eq!(Editor::new(to_docx(&odt).unwrap().bytes).unwrap().toc_options_of(1).unwrap(), o);
 }
+
+/// The line above the notes is of the document: it is kept though there are none yet.
+#[test]
+fn the_line_of_the_notes_before_there_are_any() {
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let line = document::NoteLine { width: 0.5, thickness: 2., color: 0xFF0000, side: 0 };
+    e.set_note_line(s, Some(line)).unwrap();
+    let b = to_docx(&from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes;
+    let l = Editor::new(b).unwrap().doc.note_line.unwrap();
+    assert!((l.width - 0.5).abs() < 0.01 && l.thickness == 2. && l.color == 0xFF0000 && l.side == 0, "{l:?}");
+}
+
+/// A digit or a sign beside the number of a list is text of it, not part of its level.
+#[test]
+fn a_list_with_a_digit_or_a_percent_beside_its_number() {
+    for text in ["%13", "50%%1.", "%1%", "%1.%29"] {
+        let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+        let (types, rels) = ("[Content_Types].xml", "word/_rels/document.xml.rels");
+        let add = |q: &mut ooxml::Package, n: &str, end: &str, x: &str| {
+            let t = String::from_utf8(q.part(n).unwrap().to_vec()).unwrap();
+            q.set(n, t.replace(end, &format!("{x}{end}")).into_bytes());
+        };
+        if q.part("word/numbering.xml").is_err() {
+            add(&mut q, types, "</Types>", r#"<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>"#);
+            add(&mut q, rels, "</Relationships>", r#"<Relationship Id="rIdN" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>"#);
+        }
+        let level = if text.contains("%2") { 1 } else { 0 };
+        let lv = |i: usize, t: &str| format!(r#"<w:lvl w:ilvl="{i}"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="{t}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl>"#);
+        let levels = if level == 1 { lv(0, "%1.") + &lv(1, text) } else { lv(0, text) };
+        q.set("word/numbering.xml", format!(r#"<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0">{levels}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>"#).into_bytes());
+        let t = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+        let k = t.find("<w:body>").unwrap() + 8;
+        q.set("word/document.xml", format!(r#"{}<w:p><w:pPr><w:numPr><w:ilvl w:val="{level}"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>x</w:t></w:r></w:p>{}"#, &t[..k], &t[k..]).into_bytes());
+        let b = to_docx(&from_docx(&q.write().unwrap()).unwrap().bytes).unwrap().bytes;
+        let x = part(&b, "word/numbering.xml");
+        assert!(x.contains(&format!("w:lvlText w:val=\"{text}\"")), "{text}: {x}");
+    }
+}

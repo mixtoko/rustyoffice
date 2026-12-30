@@ -549,3 +549,6 @@ fn a_few_orders_are_kept() {
     let bad: Vec<&str> = said.lines().filter(|l| l.starts_with("@@")).collect();
     assert!(o.status.success() && bad.is_empty() && said.matches("== [").count() == PLACES.len(), "{}\n{bad:#?}\n{}", o.status, said.lines().rev().take(5).collect::<Vec<_>>().join("\n"));
 }
+
+#[path = "every_option_tests.rs"]
+mod every_option;

@@ -6698,3 +6698,6 @@ Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diag
 Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado	Un lien menait à une diapo ou à un diaporama personnalisé qui n'a pas été repris : il a été supprimé
 El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	L'ancien masque avait des images, des textes ou des dessins que le nouveau thème n'a pas : ils ne sont plus visibles sur les diapos
 Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian	Ce champ prenait sa valeur dans les données du document : il garde maintenant ce que vous tapez, et ces données ne changent pas
+Los decimales van de 0 a 15	Les décimales vont de 0 à 15
+Las cifras enteras van de 0 a 15	Les chiffres entiers vont de 0 à 15
+Escribe el alto de la fila	Saisissez la hauteur de la ligne

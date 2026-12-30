@@ -6,7 +6,6 @@ use super::*;
 
 /// Widest margin of a cell, in points: what the readers take.
 pub const MAX_CELL_MARGIN: f32 = 200.;
-const SIDES: [&str; 4] = ["top", "left", "bottom", "right"];
 
 /// How the text of a cell is: its margins (top, right, bottom and left, in points) and whether
 /// it is turned to read upwards (-1) or downwards (1).
@@ -35,48 +34,59 @@ impl Editor {
     }
     /// The margins (top, right, bottom and left, in points) of the chosen cells, or of the whole table.
     pub fn set_cell_margins(&mut self, sel: Selection, margin: [f32; 4], whole: bool) -> R<Selection> {
-        if margin.iter().any(|m| !(0. ..=MAX_CELL_MARGIN).contains(m)) {
+        self.change_cell_margins(sel, margin.map(Some), whole)
+    }
+    /// The same, only of some of the sides: the others stay in each cell as they are.
+    pub fn change_cell_margins(&mut self, sel: Selection, margin: [Option<f32>; 4], whole: bool) -> R<Selection> {
+        if margin.iter().flatten().any(|m| !(0. ..=MAX_CELL_MARGIN).contains(m)) {
             return Err("anchos no válidos".into());
         }
         let c = self.chosen(sel)?;
-        let [top, right, bottom, left] = margin.map(|m| ((m * 20.).round() as i64).to_string());
+        let [top, right, bottom, left] = margin.map(|m| m.map(|m| ((m * 20.).round() as i64).to_string()));
+        let sides: Vec<(&str, &str, String)> = [("top", "top", top), ("left", "start", left), ("bottom", "bottom", bottom), ("right", "end", right)].into_iter().filter_map(|(n, o, w)| Some((n, o, w?))).collect();
         self.step(sel, false, |e| {
             let InTable { parent, i, mut table, .. } = c.t;
             let was = table.clone();
-            let mut fresh = |n: &str| {
-                let mut x = e.e(n, &[]);
-                for (side, w) in SIDES.iter().zip([&top, &left, &bottom, &right]) {
-                    x.children.push(Child::E(e.e(side, &[("w", w), ("type", "dxa")])));
+            // Those sides go from an element, and it too if nothing is left in it.
+            let bare = |pr: &mut Elem, n: &str| {
+                let Some(x) = pr.child_mut(n) else { return };
+                for (n, other, _) in &sides {
+                    x.remove(n);
+                    x.remove(other);
                 }
-                x
+                if x.elems().next().is_none() {
+                    pr.remove(n);
+                }
+            };
+            let put = |e: &mut Editor, pr: &mut Elem, n: &str, order: &[&str]| {
+                bare(pr, n);
+                let mut x = pr.child(n).cloned().unwrap_or_else(|| e.e(n, &[]));
+                pr.remove(n);
+                for (n, _, w) in &sides {
+                    let m = e.e(n, &[("w", w), ("type", "dxa")]);
+                    insert(&mut x, m, &["top", "left", "start", "bottom", "right", "end"]);
+                }
+                insert(pr, x, order);
             };
             if whole {
-                let m = fresh("tblCellMar");
                 if table.child("tblPr").is_none() {
                     let x = e.e("tblPr", &[]);
                     table.children.insert(0, Child::E(x));
                 }
-                let pr = table.child_mut("tblPr").expect("recién puesto");
-                pr.remove("tblCellMar");
-                insert(pr, m, TBLPR_ORDER);
+                put(e, table.child_mut("tblPr").expect("recién puesto"), "tblCellMar", TBLPR_ORDER);
                 // The cells or rows with their own would stay as they were.
                 for f in table.elems_mut().filter(|x| x.is("tr")) {
                     if let Some(x) = f.child_mut("tblPrEx") {
-                        x.remove("tblCellMar");
+                        bare(x, "tblCellMar");
                     }
                     for x in f.elems_mut().filter(|x| x.is("tc")) {
                         if let Some(p) = x.child_mut("tcPr") {
-                            p.remove("tcMar");
+                            bare(p, "tcMar");
                         }
                     }
                 }
             } else {
-                let m = fresh("tcMar");
-                e.each_cell(&mut table, &c.rows, (c.from, c.to), |e, pr| {
-                    pr.remove("tcMar");
-                    let m = e.tree.copy(&m);
-                    insert(pr, m, TCPR_ORDER);
-                });
+                e.each_cell(&mut table, &c.rows, (c.from, c.to), |e, pr| put(e, pr, "tcMar", TCPR_ORDER));
             }
             e.note_table(&was, &mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);

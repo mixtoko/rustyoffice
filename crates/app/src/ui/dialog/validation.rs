@@ -74,10 +74,10 @@ pub(super) fn show(f: &str, c: Class, f1904: bool, at: (u32, u32)) -> String {
     if f.is_empty() {
         return String::new();
     }
-    match f.trim().parse::<f64>() {
-        Ok(n) if matches!(c, Class::Date | Class::Hour) => Code::parse(&code_of(c, n)).number(n, f1904).text,
-        Ok(n) => crate::regional::decimal(n.to_string()),
-        Err(_) => r1c1::shown(format!("={}", to_spanish(f)), at),
+    match f.trim().parse::<f64>().ok().filter(|n| n.is_finite()) {
+        Some(n) if matches!(c, Class::Date | Class::Hour) => Code::parse(&code_of(c, n)).number(n, f1904).text,
+        Some(n) => crate::regional::decimal(n.to_string()),
+        None => r1c1::shown(format!("={}", to_spanish(f)), at),
     }
 }
 fn read_limit(s: &str, f1904: bool, at: (u32, u32)) -> Result<String, String> {
@@ -555,6 +555,8 @@ mod tests {
     }
     #[test]
     fn source_and_limits() {
+        // A name that reads as a number that is not one is a name.
+        assert_eq!((show("nan", Class::Own, false, (0, 0)).as_str(), show("inf", Class::Whole, false, (0, 0)).as_str()), ("=nan", "=inf"));
         let read_source = |s: &str| read_source(s, &|t| t == "Meses", (0, 0));
         assert_eq!(read_source("sí; no ;quizá").unwrap(), "\"sí,no,quizá\"");
         assert_eq!(show_source("\"sí,no,quizá\"", (0, 0)), "sí;no;quizá");
