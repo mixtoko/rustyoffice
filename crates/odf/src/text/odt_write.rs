@@ -2385,7 +2385,9 @@ impl OdtWriter<'_> {
                 self.in_cell -= 1;
                 // The next cell does not begin with the break that ends this one, which stays here.
                 if self.brk.take() == Some(Break::Page) {
-                    if let Some(k) = b.rfind(" ro:ends=\"page\"") {
+                    // If it is of the last paragraph: the others are said by the one after them.
+                    let last = |k: &usize| !b[*k..].contains("<text:p") && !b[*k..].contains("<text:h ");
+                    if let Some(k) = b.rfind(" ro:ends=\"page\"").filter(last) {
                         b.replace_range(k..k + 15, " ro:ends=\"cell\"");
                     }
                 }
