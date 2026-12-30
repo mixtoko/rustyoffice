@@ -143,6 +143,8 @@ struct OdtWriter<'a> {
     outlines: HashMap<String, u8>,
     /// What each paragraph style numbers, apart from the outline.
     style_lists: HashMap<String, ListRef>,
+    /// How many cells it is in, one inside another.
+    in_cell: usize,
     names: HashMap<String, String>,
     fonts: BTreeSet<String>,
     /// Sequences used (captions), declared at the start of the text.
@@ -328,6 +330,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         page_after: None,
         master_page: None,
         brk: None,
+        in_cell: 0,
         master_pages: vec![],
         open_comments: HashMap::new(),
         label_styles: String::new(),
@@ -1259,7 +1262,9 @@ impl OdtWriter<'_> {
         for (k, (before, ins, after)) in chunks.into_iter().enumerate() {
             let p = rest.as_ref().filter(|_| k > 0).unwrap_or(p);
             let mut pp = p.pp.clone();
-            let before = before.or(self.brk.take());
+            // Before the first paragraph of a cell it would be of the table, and there it does nothing.
+            let starts = self.in_cell > 0 && k == 0 && before == Some(Break::Page);
+            let before = before.filter(|_| !starts).or(self.brk.take());
             if before == Some(Break::Page) {
                 pp.page_break_before = Some(true);
             }
@@ -1269,8 +1274,12 @@ impl OdtWriter<'_> {
             self.single_para(p, &pp, ins, o, before == Some(Break::Column));
             // The break that the next one will say was at the end of this one: there it takes less room
             // than an empty line.
+            let tag = |o: &str| o[from..].find(" text:style-name=").filter(|_| o[from..].starts_with("<text:p ") || o[from..].starts_with("<text:h "));
+            if let Some(k) = tag(o).filter(|_| starts) {
+                o.insert_str(from + k, " ro:starts=\"page\"");
+            }
             if last && after == Some(Break::Page) && p.mark.is_none() && !p.ins.iter().any(|i| matches!(i, Ins::ChangeStart { .. })) {
-                if let Some(k) = o[from..].find(" text:style-name=").filter(|_| o[from..].starts_with("<text:p ") || o[from..].starts_with("<text:h ")) {
+                if let Some(k) = tag(o) {
                     o.insert_str(from + k, " ro:ends=\"page\"");
                 }
             }
@@ -2357,7 +2366,15 @@ impl OdtWriter<'_> {
                 };
                 let _ = write!(o, "<table:table-cell table:style-name=\"{st}\"{value}{locked}{a}>");
                 let mut b = String::new();
+                self.in_cell += 1;
                 self.blocks(&c.blocks, &mut b);
+                self.in_cell -= 1;
+                // The next cell does not begin with the break that ends this one, which stays here.
+                if self.brk.take() == Some(Break::Page) {
+                    if let Some(k) = b.rfind(" ro:ends=\"page\"") {
+                        b.replace_range(k..k + 15, " ro:ends=\"cell\"");
+                    }
+                }
                 if b.is_empty() {
                     b.push_str("<text:p/>");
                 }

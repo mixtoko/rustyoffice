@@ -1834,6 +1834,13 @@ impl<'a> Reader<'a> {
         if e.attr("ro:ends") == Some("page") && !self.in_styles && !matches!(ins.last(), Some(Ins::Break(Break::Page, _))) {
             ins.push(Ins::Break(Break::Page, Some(Box::new((None, pc.clone())))));
         }
+        // At the end of a cell nothing after it says the break.
+        if e.attr("ro:ends") == Some("cell") && self.in_cell > 0 {
+            ins.push(Ins::Break(Break::Page, None));
+        }
+        if e.attr("ro:starts") == Some("page") && self.in_cell > 0 {
+            ins.insert(0, Ins::Break(Break::Page, Some(Box::new((None, pc.clone())))));
+        }
         if auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-before")) == Some("column") {
             ins.insert(0, Ins::Break(Break::Column, Some(Box::new((None, pc.clone())))));
         }

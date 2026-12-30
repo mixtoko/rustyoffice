@@ -642,6 +642,12 @@ fn said(t: &str) -> String {
 }
 const PAGE: &str = "<w:r><w:br w:type=\"page\"/></w:r>";
 
+/// A table of a column, with a row for each of these.
+fn cells(v: &[String]) -> String {
+    let rows: String = v.iter().map(|c| format!("<w:tr><w:tc><w:tcPr/>{c}</w:tc></w:tr>")).collect();
+    format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid>{rows}</w:tbl>")
+}
+
 /// Page breaks one after another, or where a page begins: each one leaves its page, and one with only a mark
 /// after it no line.
 #[test]
@@ -655,6 +661,10 @@ fn every_page_break_is_still_one() {
         (format!("<w:p><w:pPr><w:pageBreakBefore/></w:pPr>{PAGE}{y}</w:p>"), 3),
         (format!("<w:p>{PAGE}{mark}</w:p>"), 2),
         (format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p>{PAGE}</w:p>{}</w:tc></w:tr></w:tbl>", said("c")), 1),
+        // In the first cell of a table they were of the table; and in the last paragraph, of the next cell.
+        (cells(&[format!("<w:p>{PAGE}{PAGE}</w:p>"), said("c")]), 1),
+        (cells(&[format!("<w:p>{PAGE}{y}</w:p>"), said("c")]), 1),
+        (cells(&[format!("<w:p>{x}{PAGE}</w:p>"), format!("<w:p>{PAGE}</w:p>")]), 1),
     ] {
         let [a, b] = before_and_after(super::tests_roundtrip::docx(&(said("a") + &p + &said("b")), "", "", "", ""));
         assert_eq!(a, b, "{p}");
