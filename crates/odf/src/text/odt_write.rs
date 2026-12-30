@@ -421,7 +421,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
                 e.hidden.pop();
             }
             None => {
-                // A break at the end leaves an empty page, or column: nothing comes that could carry it.
+                // A break at the end leaves an empty page: nothing comes that could carry it.
                 let (alone, one_more) = d.breaks_at_end(i);
                 let (others, alone) = s.blocks.split_at(s.blocks.len() - alone);
                 e.blocks(others, &mut b);

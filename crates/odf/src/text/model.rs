@@ -982,6 +982,10 @@ impl Paragraph {
         if begin < self.ins.len() {
             v.push((before.take(), &self.ins[begin..], None));
         }
+        if before == Some(Break::Column) {
+            // The end of the paragraph goes with what comes after it: an empty line in the next column.
+            v.push((before.take(), &[], None));
+        }
         if let Some(s) = before {
             match v.last_mut() {
                 Some(u) => u.2 = Some(s),
@@ -1525,7 +1529,7 @@ impl Doc {
         }
         v
     }
-    /// When section `i` ends in page or column breaks, and another page or nothing follows: in ODT each needs a
+    /// When section `i` ends in page breaks, and another page or nothing follows: in ODT each needs a
     /// paragraph after it. How many of the last ones are only a break, and take it before them; and whether
     /// one more paragraph is needed.
     pub fn breaks_at_end(&self, i: usize) -> (usize, bool) {

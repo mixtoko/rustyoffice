@@ -572,3 +572,16 @@ fn a_break_at_the_end_stays() {
         assert_eq!(of(&format!("<w:p><w:r><w:t>b</w:t><w:br w:type=\"{kind}\"/></w:r></w:p><w:p><w:pPr><w:sectPr>{page}</w:sectPr></w:pPr><w:r><w:br w:type=\"{kind}\"/></w:r></w:p>")), 5, "{kind}");
     }
 }
+
+/// After a column break that ends its paragraph there is an empty line, which was lost.
+#[test]
+fn a_column_break_by_itself_leaves_its_line() {
+    let docx = super::tests_roundtrip::docx("<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:r><w:br w:type=\"column\"/></w:r></w:p><w:p><w:r><w:t>b</w:t></w:r></w:p>", "", "", "", "");
+    let place = |b: Vec<u8>| {
+        let mut e = Editor::new(b).unwrap();
+        let v = layout::layout(&mut e.doc, &mut render::Fonts::default());
+        v[1].commands.iter().find_map(|c| if let render::Command::Text { y, .. } = c { Some(*y) } else { None }).unwrap()
+    };
+    let odt = from_docx(&docx).unwrap().bytes;
+    assert_eq!(place(to_docx(&odt).unwrap().bytes), place(docx));
+}
