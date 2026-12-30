@@ -65,6 +65,24 @@ fn an_undeclared_text_is_split_in_its_language() {
     assert!(hyphens(&lay(&d)) > 0);
 }
 
+/// It went by the mark of the end of the paragraph, which an ODT does not keep: it was other when opened again.
+#[test]
+fn a_drop_cap_is_as_tall_as_the_lines_beside_it() {
+    let mut frame = par_in("L", 0);
+    frame.prop.drop_cap = Some(DropCap { lines: 3, distance: 4., margin: false });
+    let mut body = par_in(&"orem ipsum dolor sit amet consectetur ".repeat(12), 0);
+    let mut size = |end: f32| {
+        body.end = Arc::new(PropC { size: end, ..(*body.end).clone() });
+        let p = lay(&doc(vec![Block::Paragraph(frame.clone()), Block::Paragraph(body.clone())]));
+        p[0].commands.iter().find_map(|o| match o {
+            render::Command::Text { size, shape, .. } if &*shape.text == "L" => Some(*size),
+            _ => None,
+        })
+    };
+    let own = size(12.).unwrap();
+    assert_eq!([size(8.), size(30.)], [Some(own); 2]);
+}
+
 #[test]
 fn drop_cap_pushes_the_first_lines() {
     let mut frame = par_in("L", 0);
