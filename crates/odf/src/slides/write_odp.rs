@@ -1434,7 +1434,7 @@ fn own_letters(f: &Shape, m: &Shape) -> bool {
     let mut of_master = model.runs.first().map(letter).unwrap_or_default();
     of_master.overlay(&model.end);
     let runs = a.paragraphs.iter().flat_map(|p| &p.runs).any(|r| other!(letter(r), of_master, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, outline, shadow));
-    runs || a.paragraphs.iter().any(|p| other!(p, model, align, margin_left, indent, margin_right, line_spacing, before, after, rtl)) || other!(a, b, anchor, margins, columns) || (a.turn, a.vertical) != (b.turn, b.vertical)
+    runs || a.paragraphs.iter().any(|p| p.level != model.level || other!(p, model, bullet, align, margin_left, indent, margin_right, line_spacing, before, after, rtl)) || other!(a, b, anchor, margins, columns) || (a.turn, a.vertical) != (b.turn, b.vertical)
 }
 /// Whether one of them has something that the one of the master cannot say for it: other words, another
 /// place, other letters, a fill or a line, or an effect; or there is none in the master, that would show nothing. It goes as

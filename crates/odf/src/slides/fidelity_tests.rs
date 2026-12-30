@@ -338,7 +338,7 @@ fn the_footer_of_one_slide_keeps_its_own_look() {
         (v, foot)
     };
     let name = "ppt/slides/slide2.xml";
-    for (p, r) in [("", "b=\"1\""), ("", "sz=\"2400\""), ("", "u=\"dbl\""), ("", "cap=\"all\""), ("algn=\"r\"", ""), ("lvl=\"0\" marL=\"900000\"", ""), ("", "")] {
+    for (p, r) in [("", "b=\"1\""), ("", "sz=\"2400\""), ("", "u=\"dbl\""), ("", "cap=\"all\""), ("algn=\"r\"", ""), ("lvl=\"0\" marL=\"900000\"", ""), ("lvl=\"1\"", ""), ("", "")] {
         let own = super::tests::relayout(&b, &|f, x| {
             if f != name {
                 return x;
