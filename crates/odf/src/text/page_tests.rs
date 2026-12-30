@@ -523,3 +523,40 @@ fn the_headers_of_a_section_that_goes_on_in_the_page() {
         assert_eq!(seen(&Editor::new(to_docx(&from_docx(&back).unwrap().bytes).unwrap().bytes).unwrap()), was, "{first} {second}");
     }
 }
+/// Only the first block of a section says which headers it has: one that is said in each of thousands of
+/// paragraphs is not read each time.
+#[test]
+fn the_headers_said_in_every_paragraph_are_read_once() {
+    let page = r#"<w:pgSz w:w="8000" w:h="6000"/><w:pgMar w:top="900" w:right="600" w:bottom="600" w:left="600" w:header="300" w:footer="300" w:gutter="0"/>"#;
+    let p = |t: &str| format!("<w:p><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let body = format!(r#"<w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="rId7"/>{page}</w:sectPr></w:pPr><w:r><w:t>one</w:t></w:r></w:p>{}<w:sectPr><w:type w:val="continuous"/>{page}<w:titlePg/></w:sectPr>"#, p("b"));
+    let odt = from_docx(&super::tests_breaks::with_header(&body)).unwrap().bytes;
+    let (c, s) = (part(&odt, "content.xml"), part(&odt, "styles.xml"));
+    let said = c.split(" ro:heads=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    // Another page, with a header of thousands of paragraphs.
+    let master = s.split("<style:master-page ").nth(1).unwrap().split("</style:master-page>").next().unwrap();
+    let layout = master.split("style:page-layout-name=\"").nth(1).unwrap().split('"').next().unwrap();
+    let big = format!("<style:master-page style:name=\"Big\" style:page-layout-name=\"{layout}\"><style:header>{}</style:header></style:master-page></office:master-styles>", "<text:p>other</text:p>".repeat(4000));
+    let s = s.replace("</office:master-styles>", &big);
+    let end = c.rfind("</office:text>").unwrap();
+    let with = |attr: &str| {
+        let more = format!("<text:p{attr}>c</text:p><text:list><text:list-item><text:p{attr}>d</text:p></text:list-item></text:list>").repeat(1000);
+        let mut q = ooxml::Package::from_bytes(odt.clone()).unwrap();
+        q.set("content.xml", format!("{}{more}{}", &c[..end], &c[end..]).into_bytes());
+        q.set("styles.xml", s.clone().into_bytes());
+        q.write().unwrap()
+    };
+    let read = |b: &[u8]| {
+        let t = testdir::CpuTimer::start();
+        let o = to_docx(b).unwrap().bytes;
+        (t.elapsed(), o)
+    };
+    let (_, plain) = read(&with(""));
+    let (spent, all) = read(&with(" ro:heads=\"Big\""));
+    assert_ne!(said, "Big");
+    assert!(part(&all, "word/document.xml") == part(&plain, "word/document.xml"));
+    let mut q = ooxml::Package::from_bytes(all).unwrap();
+    let names: Vec<String> = q.names().filter(|n| n.starts_with("word/header")).map(String::from).collect();
+    assert!(!names.is_empty() && names.iter().all(|n| !String::from_utf8_lossy(&q.part(n).unwrap()).contains("other")));
+    assert!(spent.as_secs() < 3, "{spent:?}");
+}
