@@ -1,6 +1,7 @@
 //! What ODF says of a dimension line and is not drawn here: it goes along with the shape while its look is
 //! the one that was read.
-use super::extras::{FIGURES, MEASURED};
+use super::dom::{El, Node};
+use super::extras::{BESIDE, FIGURES, MEASURED};
 use super::letters::{put, valid_value};
 use super::model::{Char, Color, Shape, Under};
 use ooxml::drawing_scale::{MeasureLetters, Unit};
@@ -89,6 +90,50 @@ pub(super) fn letters(f: &Shape) -> Char {
         ..Default::default()
     }
 }
+
+/// What is written beside the length, with it said as `LENGTH`; or instead of it, without.
+pub(super) fn words_from_odf(e: &El) -> Option<String> {
+    fn walk(e: &El, o: &mut String) {
+        for n in &e.h {
+            match n {
+                Node::T(t) => t.chars().for_each(|c| match c {
+                    LENGTH | PARAGRAPH => {}
+                    ' ' | '\t' | '\n' | '\r' if o.ends_with([' ', PARAGRAPH]) || o.is_empty() => {}
+                    ' ' | '\t' | '\n' | '\r' => o.push(' '),
+                    c => o.push(c),
+                }),
+                Node::E(x) if x.is("text:measure") => o.push(LENGTH),
+                Node::E(x) if x.is("text:s") => o.extend(std::iter::repeat_n(' ', x.attr("text:c").and_then(|c| c.parse().ok()).unwrap_or(1).min(100))),
+                Node::E(x) if x.is("text:tab") || x.is("text:line-break") => o.push(' '),
+                Node::E(x) => walk(x, o),
+            }
+        }
+    }
+    let mut o = String::new();
+    for (k, p) in e.h.iter().filter_map(|n| if let Node::E(p) = n { Some(p) } else { None }).filter(|p| p.is("text:p")).enumerate() {
+        if k > 0 {
+            o.push(PARAGRAPH);
+        }
+        walk(p, &mut o);
+        if o.len() > MOST_WORDS {
+            return None;
+        }
+    }
+    // The number and its unit are two fields, with a blank between them: they are said again.
+    if let (Some(a), Some(b)) = (o.find(LENGTH), o.rfind(LENGTH)) {
+        let between = o[a..b].replace(LENGTH, "");
+        o.replace_range(a..b + LENGTH.len_utf8(), &(LENGTH.to_string() + between.trim()));
+    }
+    (!o.replace(LENGTH, "").trim().is_empty()).then_some(o)
+}
+/// The paragraphs of the length: `field` is how it is said.
+pub(super) fn words_to_odf(f: &Shape, field: &str) -> String {
+    let words = super::extras::get(&f.extras, BESIDE).unwrap_or("\u{2063}");
+    words.split(PARAGRAPH).map(|p| format!("<text:p>{}</text:p>", p.split(LENGTH).enumerate().map(|(k, t)| super::write_odp::odf_text(t, &mut (k == 0))).collect::<Vec<_>>().join(field))).collect()
+}
+const LENGTH: char = ooxml::drawing_scale::LENGTH;
+const PARAGRAPH: char = '\u{2029}';
+const MOST_WORDS: usize = 1000;
 
 /// Whether the line goes on the other side of the points it measures.
 pub(super) fn is_below<'a>(prop: impl Fn(&str) -> Option<&'a str>) -> bool {

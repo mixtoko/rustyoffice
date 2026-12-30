@@ -194,5 +194,13 @@ fn the_gap_of_the_columns_that_are_not_there() {
     }
     assert!(!body(&format!("{words}{}", page(720))).1.contains("w:cols"));
     let x = body(&format!("<w:p><w:pPr>{}</w:pPr></w:p>{words}{}", page(1300), page(400))).1;
-    assert!(!x.contains("w:cols"), "{x}");
+    let all: Vec<&str> = x.split("<w:cols w:space=\"").skip(1).map(|x| x.split('"').next().unwrap()).collect();
+    assert_eq!(all, ["1300", "400"], "{x}");
+    // One that goes on in the same page, or begins with a table or a list, says it too; and one with the usual one.
+    let next = page(1300);
+    let on = page(400).replace("<w:pgSz", "<w:type w:val=\"continuous\"/><w:pgSz");
+    let table = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+    let (odt, x, _) = body(&format!("<w:p><w:pPr>{next}</w:pPr><w:r><w:t>a</w:t></w:r></w:p>{table}<w:p><w:pPr>{on}</w:pPr><w:r><w:t>b</w:t></w:r></w:p>{table}<w:p><w:pPr>{}</w:pPr></w:p>{words}{}", page(720), page(200)));
+    let all: Vec<&str> = x.split("<w:sectPr").skip(1).map(|x| x.split("<w:cols w:space=\"").nth(1).map_or("", |x| x.split('"').next().unwrap())).collect();
+    assert_eq!(all, ["1300", "400", "", "200"], "{x} {odt}");
 }

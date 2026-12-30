@@ -1227,12 +1227,12 @@ impl L<'_, '_> {
                         continue;
                     }
                     let known = self.kind(instr).is_some();
-                    let other = if known && !says_more(instr) { None } else { self.other_field(instr) };
+                    let other = if known && !says_more(instr) && !is_locked(x.attr("w:fldLock")) { None } else { self.around(x.attr("w:instr").unwrap_or(""), x.attr("w:fldLock")) };
                     self.warn_field(instr, known || other.is_some());
                     let other = other.map(|f| super::forms::locked(f, x.attr("w:fldLock")));
                     let is = other.is_some();
                     o.extend(other.map(|f| Ins::FormStart(Box::new(f))));
-                    match self.kind(instr).filter(|k| !self.in_index(k)) {
+                    match self.kind(instr).filter(|k| !self.in_index(k) && !(is && stays(k, x.attr("w:fldLock")))) {
                         Some(mut c) => {
                             if let Field::Property(_, f) | Field::Variable(_, f) = &mut c {
                                 *f = x.attr("ro:format").filter(|f| f.len() <= 1000).map(String::from);
@@ -1498,6 +1498,7 @@ impl L<'_, '_> {
                         if let Some(c) = self.fields.last_mut() {
                             c.result = true;
                             c.from = o.len();
+                            let (said, lock) = (c.instr.clone(), c.locked.clone());
                             c.instr = as_locked(&c.instr, c.locked.as_deref()).into_owned();
                             let instr = c.instr.clone();
                             let kind = self.kind(&instr).filter(|k| !self.in_index(k));
@@ -1505,10 +1506,13 @@ impl L<'_, '_> {
                             let known = kind.is_some() || c.form.is_some();
                             c.kind = kind;
                             let link = if known { None } else { field_link(&instr) };
-                            let other = if known && !says_more(&instr) || link.is_some() { None } else { self.other_field(&instr) };
+                            let other = if known && !says_more(&instr) && !is_locked(lock.as_deref()) || link.is_some() { None } else { self.around(&said, lock.as_deref()) };
                             self.warn_field(&instr, known || other.is_some());
                             let Some(c) = self.fields.last_mut() else { continue };
                             let other = other.map(|f| super::forms::locked(f, c.locked.as_deref()));
+                            if other.is_some() && c.kind.as_ref().is_some_and(|k| stays(k, lock.as_deref())) {
+                                c.kind = None;
+                            }
                             if c.kind.is_some() {
                                 c.more = other;
                             } else if c.form.is_none() {
@@ -1699,6 +1703,12 @@ impl L<'_, '_> {
         if !known && !self.in_instr() && !apart(instr) && field_link(instr).is_none() {
             self.doc.warn(FIELDS);
         }
+    }
+    /// What goes around a field that says more, or a reference that is locked: ODF has it, but not that.
+    fn around(&self, instr: &str, lock: Option<&str>) -> Option<Form> {
+        let name = instr.split_whitespace().next().unwrap_or("");
+        let refers = is_locked(lock) && ["REF", "PAGEREF"].iter().any(|n| n.eq_ignore_ascii_case(name)) && !self.in_instr_above() && !self.fields.iter().any(|f| super::references::word_index(&f.instr).is_some());
+        if refers { super::forms::other(instr) } else { self.other_field(instr) }
     }
     /// A field that is not one here, or that says more, with all its instruction.
     fn other_field(&self, instr: &str) -> Option<Form> {
@@ -2440,6 +2450,12 @@ pub(super) fn with_path(field: &str) -> bool {
     let mut w = field.split_whitespace();
     w.next().is_some_and(|n| n.eq_ignore_ascii_case("FILENAME")) && w.any(|x| x.eq_ignore_ascii_case("\\p"))
 }
+use super::forms::is_locked;
+/// If it goes as the text that it shows, inside what says which one it is: LibreOffice would count it
+/// again. The numbers of the captions are still counted, for those that come next and the indexes.
+fn stays(f: &Field, lock: Option<&str>) -> bool {
+    is_locked(lock) && !matches!(f, Field::Sequence(_))
+}
 /// The instruction of a field; that of a date that is locked, as the fixed one that OpenDocument has.
 fn as_locked<'a>(instr: &'a str, lock: Option<&str>) -> std::borrow::Cow<'a, str> {
     let name = instr.split_whitespace().next().unwrap_or("").to_ascii_uppercase();
@@ -2448,7 +2464,7 @@ fn as_locked<'a>(instr: &'a str, lock: Option<&str>) -> std::borrow::Cow<'a, str
         "TIME" => "text:time",
         _ => return instr.into(),
     };
-    if lock.is_none_or(|l| matches!(l, "0" | "false" | "off")) {
+    if !is_locked(lock) {
         return instr.into();
     }
     ooxml::word_fields::odf_field(element, std::iter::once(("text:fixed".into(), "true".into()))).into()

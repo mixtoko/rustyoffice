@@ -1137,7 +1137,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 f.empty = true;
             }
             if f.placeholder.is_none() && cu.paragraphs.iter().all(|p| p.runs.is_empty()) {
-                if matches!(f.kind, Kind::Geom { .. } | Kind::Custom(_)) {
+                if matches!(f.kind, Kind::Geom { .. } | Kind::Custom(_) | Kind::Connector(_)) {
                     cu.waiting = cu.paragraphs.first().filter(|p| p.align != Some(Align::Center) || tx.child("p").is_some_and(says_letters)).map(super::model::to_come);
                 }
                 cu.paragraphs.clear();
@@ -1176,7 +1176,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     f.look.shadow = Some(d);
                 }
             }
-            if !cu.paragraphs.is_empty() || f.placeholder.is_some() || matches!(f.kind, Kind::Geom { .. } | Kind::Custom(_)) && (cu.centered || cu.waiting.is_some() || cu.places()) {
+            if !cu.paragraphs.is_empty() || f.placeholder.is_some() || matches!(f.kind, Kind::Geom { .. } | Kind::Custom(_)) && (cu.centered || cu.places()) || cu.waiting.is_some() {
                 f.text = Some(Box::new(cu));
             }
         } else if f.placeholder.is_some() {

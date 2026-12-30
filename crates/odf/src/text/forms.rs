@@ -11,6 +11,8 @@ const MAX_ITEMS: usize = 2000;
 /// Any other field, and where LibreOffice has its instruction.
 const OTHER: &str = "UNHANDLED";
 const CODE: &str = "vnd.oasis.opendocument.field.code";
+/// That one is locked, which LibreOffice does not know: it lets it go.
+const LOCKED: &str = "ro:locked";
 const TYPE: &str = "vnd.oasis.opendocument.field.";
 
 fn on(e: Option<&E>, k: &str) -> bool {
@@ -51,6 +53,10 @@ pub fn from_sdt(x: &E) -> Option<Form> {
 pub fn as_other(ins: &mut Vec<Ins>, i: usize, instr: String) {
     let Some(Ins::Field { text, pc, .. }) = ins.get(i) else { return };
     let shown = Ins::Text { t: text.as_str().into(), style: None, pc: pc.clone() };
+    if whole_field(ins, i) {
+        ins[i] = shown;
+        return;
+    }
     let form = Form { kind: FormKind::Field(instr), old: true, ..Default::default() };
     ins.splice(i..=i, [Ins::FormStart(Box::new(form)), shown, Ins::FormEnd]);
 }
@@ -80,7 +86,10 @@ pub fn other(instr: &str) -> Option<Form> {
 }
 /// One that stays as it is, if `w:fldLock` says so.
 pub fn locked(f: Form, lock: Option<&str>) -> Form {
-    if lock.is_none_or(|l| matches!(l, "0" | "false" | "off")) { f } else { Form { lock: "field".into(), ..f } }
+    if is_locked(lock) { Form { lock: "field".into(), ..f } } else { f }
+}
+pub fn is_locked(lock: Option<&str>) -> bool {
+    lock.is_some_and(|l| !matches!(l, "0" | "false" | "off"))
 }
 /// Puts in the fields of each section what `say` gives for them, but in those that are locked.
 pub fn say_in_sections(d: &mut Doc, say: super::InSection) {
@@ -122,7 +131,8 @@ pub fn whole_field(ins: &[Ins], at: usize) -> bool {
 /// What goes before the content, and after it.
 pub fn docx(f: &Form) -> (String, &'static str) {
     if let FormKind::Field(i) = &f.kind {
-        let begin = format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> {} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>", xml_escape(i));
+        let lock = if f.lock == "field" { " w:fldLock=\"1\"" } else { "" };
+        let begin = format!("<w:r><w:fldChar w:fldCharType=\"begin\"{lock}/></w:r><w:r><w:instrText xml:space=\"preserve\"> {} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>", xml_escape(i));
         return (begin, "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
     }
     if f.old {
@@ -233,7 +243,7 @@ pub fn from_mark(x: &E) -> Option<Form> {
     let params = || x.children("field:param").filter_map(|p| Some((p.attr("field:name")?, p.attr("field:value").unwrap_or(""))));
     let one = |k: &str| params().find(|p| p.0 == k).map(|p| p.1);
     let kind = match x.attr("field:type")?.strip_prefix(TYPE)? {
-        OTHER => return other(one(CODE)?),
+        OTHER => return other(one(CODE)?).map(|f| locked(f, one(LOCKED))),
         "FORMTEXT" => FormKind::Text,
         "FORMCHECKBOX" => FormKind::Check(one("Checkbox_Checked") == Some("true")),
         "FORMDROPDOWN" => FormKind::List {
@@ -276,7 +286,7 @@ pub fn odt(f: &Form) -> (String, &'static str) {
                 v.extend(&more);
                 mark("FORMDROPDOWN", &v)
             }
-            FormKind::Field(i) => (format!("<field:fieldmark-start text:name=\"{name}\" field:type=\"{TYPE}{OTHER}\"><field:param field:name=\"{CODE}\" field:value=\"{}\"/></field:fieldmark-start><field:fieldmark-separator/>", xml_escape(i)), "<field:fieldmark-end/>"),
+            FormKind::Field(i) => (format!("<field:fieldmark-start text:name=\"{name}\" field:type=\"{TYPE}{OTHER}\"><field:param field:name=\"{CODE}\" field:value=\"{}\"/>{}</field:fieldmark-start><field:fieldmark-separator/>", xml_escape(i), if f.lock == "field" { format!("<field:param field:name=\"{LOCKED}\" field:value=\"true\"/>") } else { String::new() }), "<field:fieldmark-end/>"),
             _ => {
                 let p: String = more.iter().map(|(n, v)| format!("<field:param field:name=\"{n}\" field:value=\"{}\"/>", xml_escape(v))).collect();
                 (format!("<field:fieldmark-start text:name=\"{name}\" field:type=\"{TYPE}FORMTEXT\">{p}</field:fieldmark-start><field:fieldmark-separator/>"), "<field:fieldmark-end/>")

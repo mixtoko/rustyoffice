@@ -396,6 +396,9 @@ impl<'a> RtfWriter<'a> {
         }
         if let Some(Some(x)) = &c.border {
             o.push_str("\\chbrdr");
+            if ["bottom", "left", "right"].iter().any(|s| c.kept.was(&format!("loext:border-{s}")) != c.kept.was("loext:border-top")) {
+                self.warn(super::looks::SOME_SIDES);
+            }
             self.border(&mut o, x);
         } else if matches!(c.border, Some(None)) {
             // Over that of the paragraph or of a style of letters.
@@ -1148,7 +1151,8 @@ impl<'a> RtfWriter<'a> {
         if let FormKind::Field(i) = &f.kind {
             let mut t = String::new();
             escape(i, &mut t);
-            return format!("{{\\field{{\\*\\fldinst{{{change} {t} }}}}{{\\fldrslt ");
+            let lock = if f.lock == "field" { "\\fldlock" } else { "" };
+            return format!("{{\\field{lock}{{\\*\\fldinst{{{change} {t} }}}}{{\\fldrslt ");
         }
         if !f.old {
             self.warn("Los controles de contenido se guardan en RTF como campos de formulario.");

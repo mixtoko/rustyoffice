@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: in an ODT, a page or column break in the middle of a paragraph no longer makes two of it when it is opened again.
+- RustyWriter: a field that is locked (Ctrl+F11 in Word) stays locked, and with its format, in ODT and RTF. LibreOffice changed the date of a letter to that of today.
+- RustyWriter: opening an ODT with letters that have a border on some sides only says that in DOCX and RTF it becomes a box.
+- RustyImpress and RustyDraw: a line or a connector with no words yet keeps the letter format given to it in ODP and ODG.
+- RustyDraw: what is written beside the length of a dimension line, or instead of it, is seen and is kept in ODG.
+- RustyWriter: in an ODT, sections of a single column keep the space for when they have more also when each has its own.
+- RustyCalc: the notes of an ODS keep the letters that all of the note has, and when it was written. Changing a few words of a note leaves the rest with its letters.
+- RustyCalc: a note of more than 4,000 characters is no longer cut when it is changed.
 - RustyWriter: in an ODT, a page break inside a table cell, or before a mark of an index, stays where it was when it is opened again. The table, or what came next, went lower.
 - RustyWriter: a drop cap keeps its height and goes with its paragraph when a list, a style or more space is put over several paragraphs, and an ODT keeps the size given to it.
 - RustyImpress: in an ODP, the footer, the date or the number of one slide keep the shape they are changed to. They were a box again.

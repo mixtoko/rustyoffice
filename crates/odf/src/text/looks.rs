@@ -95,6 +95,36 @@ pub fn emphasis_rtf(v: &str) -> &'static str {
 }
 
 /// Emphasis, relief and border of the letters.
+pub const SOME_SIDES: &str = "Los bordes de letra que no son iguales en los cuatro lados se guardan en ODT, pero en DOCX y RTF quedan como un recuadro.";
+/// What some letters say, with their border as LibreOffice says it now, and the sides that are not there.
+pub fn of_letters(t: &E) -> Vec<(&str, &str)> {
+    const OLD: [(&str, &str); 10] = [
+        ("fo:border", "loext:border"),
+        ("fo:border-top", "loext:border-top"),
+        ("fo:border-bottom", "loext:border-bottom"),
+        ("fo:border-left", "loext:border-left"),
+        ("fo:border-right", "loext:border-right"),
+        ("fo:padding", "loext:padding"),
+        ("fo:padding-top", "loext:padding-top"),
+        ("fo:padding-bottom", "loext:padding-bottom"),
+        ("fo:padding-left", "loext:padding-left"),
+        ("fo:padding-right", "loext:padding-right"),
+    ];
+    let mut v: Vec<(&str, &str)> = t.a.iter().map(|(n, x)| (OLD.iter().find(|o| o.0 == n.as_str() && t.attr(o.1).is_none()).map_or(n.as_str(), |o| o.1), x.as_str())).collect();
+    if some_sides(t) && !v.iter().any(|x| x.0 == "loext:border") {
+        for (_, n) in &OLD[1..5] {
+            if !v.iter().any(|x| x.0 == *n) {
+                v.push((n, "none"));
+            }
+        }
+    }
+    v
+}
+/// If some letters do not have the same border on their four sides. Only an ODT can say it.
+pub fn some_sides(t: &E) -> bool {
+    let line = |s: &str| ["loext", "fo"].iter().find_map(|x| t.attr(&format!("{x}:border-{s}")).or_else(|| t.attr(&format!("{x}:border")))).unwrap_or("none");
+    t.n == "style:text-properties" && ["bottom", "left", "right"].iter().any(|s| line(s) != line("top"))
+}
 pub fn from_odf(t: &E, c: &mut PropC) {
     c.emphasis = t.attr("style:text-emphasize").and_then(odf_emphasis);
     c.relief = t.attr("style:font-relief").map(|v| match v {
@@ -104,7 +134,9 @@ pub fn from_odf(t: &E, c: &mut PropC) {
     });
     // LibreOffice says it in its own space; it has one for each side, and Word one for them all.
     let side = |k: &str| ["loext", "fo"].iter().find_map(|s| ["", "-top", "-bottom", "-left", "-right"].iter().find_map(|x| t.attr(&format!("{s}:{k}{x}"))));
-    c.border = side("border").map(|v| super::odt_read::border(v).map(|mut b| {
+    // The first one that is drawn: a side with none does not take the others away.
+    let drawn = ["loext", "fo"].iter().flat_map(|s| ["", "-top", "-bottom", "-left", "-right"].map(|x| format!("{s}:border{x}"))).filter_map(|k| t.attr(&k)).find(|v| super::odt_read::border(v).is_some());
+    c.border = drawn.or_else(|| side("border")).map(|v| super::odt_read::border(v).map(|mut b| {
         super::borders::read(t.attr("ro:border"), &mut b);
         Border { space: side("padding").and_then(length).unwrap_or(0.).clamp(0., 31.), ..b }
     }));

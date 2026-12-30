@@ -499,6 +499,9 @@ impl<'a> Reader<'a> {
         for root in [styles.child("office:styles"), styles.child("office:automatic-styles"), content.child("office:automatic-styles")].into_iter().flatten() {
             for p in root.elems().filter(|e| matches!(e.attr("style:family"), Some("paragraph" | "text"))).flat_map(E::elems) {
                 super::kept::telling(&tables, &mut l.telling, p);
+                if super::looks::some_sides(p) {
+                    l.doc.warn(super::looks::SOME_SIDES);
+                }
             }
         }
         if let Some(m) = styles.child("office:master-styles") {
@@ -860,7 +863,7 @@ impl<'a> Reader<'a> {
             });
         }
         c.word = self.word_of(t, word_kept::letters_from_odf);
-        c.kept = self.kept.borrow_mut().entry(t as *const E as usize).or_insert_with(|| Kept::new(super::kept::LETTERS, t, &self.telling, || super::odt_write::letter_attrs(&super::kept::word_letters(&c)))).clone();
+        c.kept = self.kept.borrow_mut().entry(t as *const E as usize).or_insert_with(|| Kept::from_attrs(super::kept::LETTERS, super::looks::of_letters(t).into_iter(), &self.telling, || super::odt_write::letter_attrs(&super::kept::word_letters(&c)))).clone();
         c
     }
 
@@ -1424,6 +1427,15 @@ impl<'a> Reader<'a> {
             let p = self.in_columns(p);
             self.cut(p, false);
         }
+        self.own_gap(c);
+    }
+    /// The first block of a section says how far its columns would be, if it is not as in the others.
+    fn own_gap(&mut self, c: &E) {
+        if let Some(v) = c.attr("ro:column-gap").and_then(length).filter(|v| (0. ..1584.).contains(v)) {
+            if let Some(s) = self.sections.last_mut().filter(|s| s.page.columns <= 1) {
+                s.page.column_gap = v;
+            }
+        }
     }
     /// A page with the columns of the section of the text that is being read.
     fn in_columns(&self, mut p: Page) -> Page {
@@ -1453,7 +1465,7 @@ impl<'a> Reader<'a> {
             "text:p" | "text:h" | "table:table" => {
                 self.new_page(c);
                 let b = self.block(c);
-                self.set(b);
+                put_after(&mut self.sections.last_mut().unwrap().blocks, c, b);
             }
             "text:section" => {
                 let (props, cols) = self.section_columns(c);
@@ -1538,7 +1550,8 @@ impl<'a> Reader<'a> {
     fn blocks(&mut self, e: &'a E) -> Vec<Block> {
         let mut v = vec![];
         for c in e.elems() {
-            v.extend(self.block(c));
+            let b = self.block(c);
+            put_after(&mut v, c, b);
         }
         if !self.loose.is_empty() {
             // A frame at the end of a container needs a paragraph. That of a header has nowhere else to go.
@@ -1706,8 +1719,11 @@ impl<'a> Reader<'a> {
                             let before = std::mem::take(v);
                             self.set(before);
                             self.new_page(x);
+                        } else if flow {
+                            self.own_gap(x);
                         }
-                        v.extend(self.with_tables(x, Some(en)));
+                        let b = self.with_tables(x, Some(en));
+                        put_after(v, x, b);
                     }
                     "text:list" => {
                         first = false;
@@ -3323,6 +3339,23 @@ pub fn hex(s: &str) -> Option<String> {
 }
 
 /// `0.06pt solid #000000`.
+/// Adds the blocks of an element. What is after a break in the middle of a paragraph is still the same one.
+fn put_after(v: &mut Vec<Block>, e: &E, mut b: Vec<Block>) {
+    if e.attr("ro:goes-on") == Some("true") {
+        if let (Some(Block::P(p)), Some(Block::P(next))) = (v.last_mut(), b.first_mut()) {
+            let breaks = matches!(next.ins.first(), Some(Ins::Break(Break::Page | Break::Column, _)));
+            if p.mark.is_none() && next.before.is_none() && (breaks || next.pp.page_break_before == Some(true)) {
+                if !breaks {
+                    p.ins.push(Ins::Break(Break::Page, None));
+                }
+                p.ins.append(&mut next.ins);
+                p.mark = next.mark.take();
+                b.remove(0);
+            }
+        }
+    }
+    v.append(&mut b);
+}
 pub fn border(s: &str) -> Option<Border> {
     if s.trim() == "none" || s.trim().is_empty() {
         return None;

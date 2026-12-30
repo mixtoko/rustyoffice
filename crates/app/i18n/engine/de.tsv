@@ -1540,3 +1540,4 @@ Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como u
 Las listas de validación con comas en sus valores se parten por ellas en Excel	Gültigkeitslisten mit Kommas in ihren Werten werden in Excel an diesen getrennt
 Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	Die Meldungen der Gültigkeitsprüfungen werden gekürzt: Excel erlaubt höchstens 255 Zeichen und 32 in ihren Titeln
 Algún filtro no se traduce: las filas que oculta siguen ocultas	Ein Filter wird nicht übernommen: Die von ihm ausgeblendeten Zeilen bleiben ausgeblendet
+Los bordes de letra que no son iguales en los cuatro lados se guardan en ODT, pero en DOCX y RTF quedan como un recuadro.	Zeichenrahmen, die nicht auf allen vier Seiten gleich sind, bleiben in ODT erhalten, werden in DOCX und RTF aber zu einem ganzen Rahmen.

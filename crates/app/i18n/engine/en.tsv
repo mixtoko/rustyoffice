@@ -1541,3 +1541,4 @@ Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como u
 Las listas de validación con comas en sus valores se parten por ellas en Excel	Validation lists with commas in their values are split at them in Excel
 Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	Validation messages are cut: Excel takes 255 letters at most, and 32 in their titles
 Algún filtro no se traduce: las filas que oculta siguen ocultas	Some filter is not converted: the rows it hides stay hidden
+Los bordes de letra que no son iguales en los cuatro lados se guardan en ODT, pero en DOCX y RTF quedan como un recuadro.	Borders of letters that are not the same on all four sides are kept in ODT, but in DOCX and RTF they become a box.

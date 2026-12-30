@@ -508,6 +508,8 @@ struct Reader<'a> {
     stories: Vec<Story>,
     /// Open fields: the letters of their instruction, once their beginning was written.
     fields: Vec<Option<Chars>>,
+    /// The places of those that are locked.
+    locked_fields: Vec<usize>,
     instruction_chars: Chars,
     instruction: String,
     picture: Picture,
@@ -617,6 +619,7 @@ impl<'a> Reader<'a> {
             old: OldNumbering::default(),
             stories: vec![Story::new(StoryKind::Body)],
             fields: vec![],
+            locked_fields: vec![],
             instruction_chars: Chars::default(),
             instruction: String::new(),
             picture: Picture::default(),
@@ -1160,7 +1163,9 @@ impl<'a> Reader<'a> {
         match self.state.opened {
             Opened::Nothing => {}
             Opened::Field => {
-                if let Some(Some(c)) = self.fields.pop() {
+                let open = self.fields.pop();
+                self.locked_fields.retain(|k| *k < self.fields.len());
+                if let Some(Some(c)) = open {
                     self.as_changed(c);
                     self.element("<w:fldChar w:fldCharType=\"end\"/>");
                 }
@@ -1183,14 +1188,15 @@ impl<'a> Reader<'a> {
                     self.state.chars = own;
                 } else if let Some(f) = self.fields.last_mut().filter(|f| f.is_none() && !i.trim().is_empty()) {
                     *f = Some(self.instruction_chars);
+                    let lock = if self.locked_fields.last() == Some(&(self.fields.len() - 1)) { " w:fldLock=\"1\"" } else { "" };
                     self.as_changed(self.instruction_chars);
                     let mut x = String::from("<w:instrText xml:space=\"preserve\">");
                     xml_escape(&mut x, &i);
                     x.push_str("</w:instrText>");
                     if form.is_empty() {
-                        self.element("<w:fldChar w:fldCharType=\"begin\"/>");
+                        self.element(&format!("<w:fldChar w:fldCharType=\"begin\"{lock}/>"));
                     } else {
-                        self.element(&format!("<w:fldChar w:fldCharType=\"begin\">{form}</w:fldChar>"));
+                        self.element(&format!("<w:fldChar w:fldCharType=\"begin\"{lock}>{form}</w:fldChar>"));
                     }
                     self.element(&x);
                     self.element("<w:fldChar w:fldCharType=\"separate\"/>");
@@ -2070,6 +2076,12 @@ impl<'a> Reader<'a> {
             "field" if text => {
                 self.fields.push(None);
                 self.state.opened = Opened::Field;
+            }
+            "fldlock" if self.state.opened == Opened::Field => {
+                let at = self.fields.len().saturating_sub(1);
+                if self.locked_fields.last() != Some(&at) {
+                    self.locked_fields.push(at);
+                }
             }
             "formfield" if self.state.dest == Dest::Instruction => self.state.dest = Dest::Form,
             "mmath" if text => self.start_math(),

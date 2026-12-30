@@ -782,6 +782,30 @@ fn lines_have_their_least_height_and_what_is_added() {
     }
 }
 
+/// What is written beside the length of a dimension line, or instead of it, is seen and stays.
+#[test]
+fn the_words_of_a_dimension_line() {
+    let field = "<text:measure text:kind=\"value\">8</text:measure><text:s/><text:measure text:kind=\"unit\">cm</text:measure>";
+    for (words, seen, kept) in [
+        (format!("<text:p>Width: {field} &amp; more</text:p>"), "Width: 8 cm & more", format!("<text:p>Width: {field} &amp; more</text:p>")),
+        (format!("<text:p><text:span>{field}</text:span> net</text:p>"), "8 cm net", format!("<text:p>{field} net</text:p>")),
+        ("<text:p>about</text:p><text:p>five</text:p>".into(), "about five", "<text:p>about</text:p><text:p>five</text:p>".into()),
+        (format!("<text:p>{field}</text:p>"), "8 cm", format!("<text:p>{field}</text:p>")),
+        ("<text:p/>".into(), "8 cm", format!("<text:p>{field}</text:p>")),
+    ] {
+        let auto = "<style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"solid\" draw:show-unit=\"true\"/></style:style>";
+        let mut b = super::to_pptx(&odg("", "", auto, &format!("<draw:measure draw:style-name=\"g\" svg:x1=\"1cm\" svg:y1=\"3cm\" svg:x2=\"9cm\" svg:y2=\"3cm\">{words}</draw:measure>"))).unwrap().bytes;
+        for _ in 0..2 {
+            let t = drawn(b.clone()).into_iter().find_map(|c| if let render::Command::Text { shape, .. } = c { Some(shape.text.to_string()) } else { None });
+            assert_eq!(t.as_deref(), Some(seen), "{words}");
+            let o = super::from_pptx_drawing(&b).unwrap().bytes;
+            let c = part(&o, "content.xml");
+            assert!(c.contains(&kept), "{kept}: {c}");
+            b = super::to_pptx(&o).unwrap().bytes;
+        }
+    }
+}
+
 /// A dimension line has the letters LibreOffice gave it, and the unit it chooses by itself.
 #[test]
 fn the_length_of_a_dimension_line_has_its_letters() {
