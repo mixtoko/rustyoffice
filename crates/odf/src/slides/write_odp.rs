@@ -668,7 +668,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
             let _ = write!(common, "<style:style style:name=\"{n}-outline{0}\" style:display-name=\"{shown}-outline{0}\" style:family=\"presentation\"{parent}>{graphic}{1}</style:style>", k + 1, level_props(&without_margin, &mut ctx, true));
         }
         let _ = write!(common, "<style:style style:name=\"{n}-notes\" style:display-name=\"{shown}-notes\" style:family=\"presentation\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/><style:paragraph-properties fo:margin-left=\"0cm\" fo:text-indent=\"0cm\"/><style:text-properties fo:font-size=\"{}pt\"{}/></style:style>", p.notes_master.as_ref().map_or(12., |m| m.letters as f32 / 100.), p.notes_master.as_ref().and_then(|m| m.font.as_ref()).map(|f| format!(" fo:font-family=\"{}\"", xml_escape(&quotes(f)))).unwrap_or_default());
-        let _ = write!(common, "<style:style style:name=\"{n}-background\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"/></style:style><style:style style:name=\"{n}-backgroundobjects\" style:family=\"presentation\"/>");
+        let _ = write!(common, "<style:style style:name=\"{n}-background\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"/></style:style><style:style style:name=\"{n}-backgroundobjects\" style:family=\"presentation\"><style:graphic-properties fo:padding-top=\"0.127cm\" fo:padding-bottom=\"0.127cm\" fo:padding-left=\"0.254cm\" fo:padding-right=\"0.254cm\"/></style:style>");
     }
     let standard = standard_letters(p, &mut ctx);
     let own = super::object_styles::to_odf(&p.object_styles, &ctx.named.all, &ctx.named.usual);

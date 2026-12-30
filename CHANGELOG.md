@@ -23,6 +23,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in an ODT, a section break that goes on in the same page is still one when RustyWriter opens it again. The borders and the space of what was before and after it were joined.
 - RustyWriter: in an ODT, different headers for odd and even pages go on being so when there are none yet, or only that of the even pages. Asking for them no longer puts empty headers where there are none, which took an envelope to two pages.
 - RustyImpress: the footer, the date or the number of one slide with letters, size, colour, alignment or level of its own keeps them in an ODP. They became those of the master.
+- RustyImpress: the date and the number of the slides stay in their place in an ODP. They moved 7 points towards the edge.
 - RustyCalc: a shape turned about a quarter is, when the workbook is opened again, as it was on the screen after changing the widths or heights of its cells or putting rows before it, in XLSX and ODS. It came back wider, or shorter.
 - RustyCalc: something over the cells that begins or ends in a column that was made narrower, or below the last row in use, has the same place and size in an ODS.
 - RustyCalc: a turned shape or picture over hidden rows or columns goes on hidden with them in an ODS, and is what it was when they are shown again. Hiding rows, or a filter, left it in sight once the file was opened again.

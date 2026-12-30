@@ -332,7 +332,7 @@ fn the_footer_of_one_slide_keeps_its_own_look() {
     let seen = |b: &[u8]| {
         let mut e = Editor::new(b.to_vec()).unwrap();
         let page = e.page(1, &mut render::Fonts::default()).unwrap();
-        let mut v: Vec<_> = page.texts.iter().map(|t| format!("{} {:?}", t.shape.text, t.shape)).collect();
+        let mut v: Vec<_> = page.texts.iter().map(|t| format!("{} {:.0} {:.0} {:?}", t.shape.text, t.x, t.y, t.shape)).collect();
         v.sort();
         let foot = e.footer(1);
         (v, foot)
