@@ -18,6 +18,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: typing in a shape with a numbered list does not change its numbers.
 - RustyWriter: in an ODT, a list that goes on at its second level keeps its numbers, an underlined tab goes on being underlined, and a page or column break at the end of a paragraph keeps its line.
 - RustyWriter: in an ODT, the first pages without header or footer do not get an empty one, and the margin under a tall header is the same when it is opened again.
+- RustyWriter: in an ODT, two page breaks in a row, or one where a page begins, leave their empty page; one of them was lost. A paragraph with only a page break takes no more room than on the screen: under a full page it made another one, and with a mark after it, a line in the next page.
+- RustyWriter: in an ODT, a section break that goes on in the same page is still one when RustyWriter opens it again. The borders and the space of what was before and after it were joined.
+- RustyWriter: in an ODT, different headers for odd and even pages go on being so when there are none yet, or only that of the even pages. Asking for them no longer puts empty headers where there are none, which took an envelope to two pages.
+- RustyImpress: the footer, the date or the number of one slide with letters, size, colour or alignment of its own keeps them in an ODP. They became those of the master.
+- RustyCalc: a shape turned about a quarter is, when the workbook is opened again, as it was on the screen after changing the widths or heights of its cells or putting rows before it, in XLSX and ODS. It came back wider, or shorter.
+- RustyCalc: something over the cells that begins or ends in a column that was made narrower, or below the last row in use, has the same place and size in an ODS.
 
 ## [0.14.3-beta] - 2026-12-30
 
