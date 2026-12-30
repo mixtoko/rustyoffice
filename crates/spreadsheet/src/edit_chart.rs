@@ -593,6 +593,15 @@ mod tests {
         }
         e.style(&mut l, 0, Range::read("B2:C5").unwrap(), &|_, _| vec![crate::Restyle::Format("0%".into())]).unwrap();
         assert_eq!(codes(&mut e, &l), ["0%"; 3]);
+        // Also with nothing in the first cell, and once undone.
+        let (mut l, mut e) = book();
+        e.write(&mut l, 0, vec![(1, 1, String::new())]).unwrap();
+        e.insert_chart(&mut l, 0, Range::read("A1:B5").unwrap(), 2).unwrap();
+        assert_eq!(codes(&mut e, &l), ["General"]);
+        e.style(&mut l, 0, Range::read("B2:B2").unwrap(), &|_, _| vec![crate::Restyle::Format("0%".into())]).unwrap();
+        assert_eq!(codes(&mut e, &l), ["0%"]);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(codes(&mut e, &l), ["General"]);
     }
     /// The cells of the chart have formulas, and what changes is what they ask for: opened again, so
     /// that nothing is known to be of this session.

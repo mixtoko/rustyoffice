@@ -177,7 +177,7 @@ fn written(e: &mut Elem, parent: &str, l: &Workbook, mine: bool) -> bool {
     if !e.is("numRef") || !matches!(parent, "val" | "yVal" | "xVal" | "bubbleSize") {
         return false;
     }
-    let now = placed(e, l, &mut u64::MAX.clone(), MOST).and_then(|(h, r, _)| h.cell(r.f0, r.c0)).map(|c| l.styles.format(c.style).code().to_string());
+    let now = placed(e, l, &mut u64::MAX.clone(), MOST).map(|(h, r, _)| h.cell(r.f0, r.c0).map_or("General".into(), |c| l.styles.format(c.style).code().to_string()));
     let Some(was) = e.child_mut("numCache").and_then(|c| c.child_mut("formatCode")) else { return false };
     let now = now.map(|c| if c == "@" { "General".into() } else { c }).filter(|c| *c != was.text() && (mine || was.text() == "General"));
     now.is_some_and(|c| {
