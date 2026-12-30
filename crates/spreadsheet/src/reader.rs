@@ -535,6 +535,9 @@ impl ReadState<'_> {
                                 }
                                 // One without a style where its row or its column has one says so.
                                 if kind == Kind::Blank && style == 0 && !with_formula && h.style_in(h.rows.last(), c) == 0 {
+                                    if h.bare.len() < MAX_BARE {
+                                        Arc::make_mut(&mut h.bare).push((n, c as u16));
+                                    }
                                     continue;
                                 }
                                 cells += 1;
@@ -1009,6 +1012,9 @@ impl ReadState<'_> {
         Ok(())
     }
 }
+
+/// How many empty cells without a style are remembered in each sheet.
+const MAX_BARE: usize = 50_000;
 
 /// Approximate height of a row for that cell to fit. Zero if the usual one is enough.
 pub(crate) fn auto_height(styles: &Styles, texts: &SharedStrings, h: &Sheet, c: &Cell, width: f64) -> f32 {

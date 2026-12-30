@@ -1236,6 +1236,26 @@ fn a_whole_column_takes_its_empty_cells() {
         assert_eq!(l.sheets[0].style(19, 4), l.sheets[0].style(if cut { 19 } else { 0 }, if cut { 4 } else { 2 }));
     }
 }
+/// Empty cells of the file that say no style, as those of an ODS: they are not left out of what their
+/// column or their row takes.
+#[test]
+fn the_empty_cells_of_the_file_take_the_style_of_their_column() {
+    use crate::{MAX_COLS, MAX_ROWS};
+    let mut q = crate::blank::template("Hoja1");
+    let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    let rows = "<sheetData><row r=\"2\"><c r=\"A2\"><v>1</v></c><c r=\"B2\"/></row><row r=\"4\"><c r=\"A4\"/><c r=\"B4\"/><c r=\"C4\"><v>2</v></c></row></sheetData>";
+    q.set("xl/worksheets/sheet1.xml", s.replace("<sheetData/>", rows).into_bytes());
+    let b = q.write().unwrap();
+    for (range, seen) in [(Range { f0: 0, c0: 1, f1: MAX_ROWS - 1, c1: 1 }, [(1, 1), (2, 1), (3, 1)]), (Range { f0: 3, c0: 0, f1: 3, c1: MAX_COLS - 1 }, [(3, 0), (3, 1), (3, 3)])] {
+        let (mut l, mut e) = open(&b);
+        e.style(&mut l, 0, range, &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        let bold = |l: &Workbook| seen.map(|p| l.styles.font(l.styles.style(l.sheets[0].style(p.0, p.1))).bold);
+        assert_eq!(bold(&l), [true; 3]);
+        assert_eq!(bold(&open(&e.bytes(&l).unwrap()).0), [true; 3], "{range:?}");
+        assert!(e.undo(&mut l, false).is_some());
+        assert_eq!(bold(&open(&e.bytes(&l).unwrap()).0), [false; 3]);
+    }
+}
 /// One with a look of its own, whose last cell in the sheet has another: what is between is not filled with a cell
 /// in each row.
 #[test]

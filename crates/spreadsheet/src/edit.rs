@@ -1877,6 +1877,9 @@ impl Editor {
             let ends = ends.fold((r.f0, r.c0), |a, b| (a.0.max(b.0), a.1.max(b.1)));
             let there = Range { f1: ends.0.min(r.f1), c1: ends.1.min(r.c1), ..r };
             let mut taller: std::collections::BTreeSet<u32> = Default::default();
+            for (f, c) in h.bare.iter().map(|x| (x.0, x.1 as u32)).filter(|x| r.contains(x.0, x.1) && (rows || !h.filtered(x.0)) && h.cell(x.0, x.1).is_none()) {
+                v.push((f, c, None, Some(new(s, l, h.style(f, c), f, c)?)));
+            }
             if rows && s.in_bulk(l, i, there, false) {
                 s.lay_styles_in_columns(l, i, there, new)?;
                 taller.extend(h.in_range(Range { f1: there.f1.min(4999), ..there }).map(|x| x.0));
