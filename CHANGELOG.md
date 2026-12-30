@@ -8,7 +8,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: the number of the page written in the text is that of the page where it is seen. In a paragraph, a table row, a footnote, a frame or a text box that went to the next page, whole or in part, it was that of the page before, and in repeated table headings always that of the first one.
 - RustyWriter: a `STYLEREF` field in the text shows the heading it is under. It showed the first one of its page.
 - RustyWriter: the table of contents and the references to a page say the right one for a heading that begins with a page break. They said the page before.
-- RustyWriter: the number of the page written in the text is the right one on the page where columns end at the same height. It could be that of the next page.
 - RustyImpress: mirroring the title or another text that is in the place of its layout does it. Nothing happened.
 - RustyImpress: after changing the layout of a slide, putting it back as it was, joining several texts or changing the outline of a shape, the text that was made smaller to fit does so again. It went out of its box, or changed its size when the file was opened.
 - RustyImpress: a title with a field that says the title of the slide does not grow each time the presentation is opened.

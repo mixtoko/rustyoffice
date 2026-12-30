@@ -67,7 +67,7 @@ impl<'a> Engine<'a> {
         Paper::of(s, left, w, top)
     }
     /// The table drawn in one piece, at the corner.
-    fn whole_table(t: &mut LaidTable) -> (DrawList, Vec<usize>, f32) {
+    pub(super) fn whole_table(t: &mut LaidTable) -> (DrawList, Vec<usize>, f32) {
         let (mut d, mut borders, mut notes, mut y) = (DrawList::default(), vec![], vec![], 0.);
         for i in 0..t.rows.len() {
             Engine::paint_row(t, i, &mut d, &mut borders, &mut notes, y, false);
@@ -87,7 +87,11 @@ impl<'a> Engine<'a> {
         if beside.len() >= MAX_BESIDE || paper.is_none() && f.v.0 != RelativeTo::Text {
             return false;
         }
+        let source = t;
+        let before = std::mem::take(&mut self.says_page);
         let mut t = self.measure_table(t, w);
+        let says = std::mem::replace(&mut self.says_page, before);
+        self.says_page |= says;
         t.x = 0.;
         let (wide, high) = (t.borders.last().copied().unwrap_or(0.), t.rows.iter().map(|r| r.height).sum::<f32>());
         let start = used + spaces(q, ant, None, self.doc.add_spacing).0;
@@ -115,6 +119,9 @@ impl<'a> Engine<'a> {
         // Nothing of it goes to another page than the text it hangs from.
         let mut z = Piece { notes, floating: true, tied: true, ..Default::default() };
         z.d.put(d, x, y - used);
+        if says {
+            self.keep_around(source, w, (x, y - used), &mut z);
+        }
         v.push(z);
         true
     }

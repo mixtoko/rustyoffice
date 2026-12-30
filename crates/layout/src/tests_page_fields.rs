@@ -39,10 +39,11 @@ fn boxed(id: u32, float: bool) -> RunContent {
     let drawing = Drawing::Rect { blocks: vec![Block::Paragraph(numbered(id, 1, 1))], background: None, border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None };
     RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing, width: 80., height: 30., anchor }))
 }
-const KINDS: usize = 12;
+const KINDS: usize = 15;
 /// What has the numbers: 0 the text, 1 one that stays with the next, 2 one that stays whole, 3 with page
 /// breaks inside, 4 cells of many rows, 5 long cells, 6 a heading that is repeated and joined cells,
-/// 7 a table in a cell, 8 turned cells, 9 boxes in the text and in cells, 10 notes, 11 frames.
+/// 7 a table in a cell, 8 turned cells, 9 boxes in the text and in cells, 10 notes, 11 frames, 12 tables in
+/// notes, 13 tables with the text around, 14 a text that goes on from box to box.
 fn doc(kind: usize) -> Document {
     let mut d = Document { default_tab: 36., ..Default::default() };
     let mut dice = Dice(kind as u64 + 3);
@@ -53,6 +54,11 @@ fn doc(kind: usize) -> Document {
         let id = i * 10;
         let mut p = numbered(id, 1 + dice.throw(40), 3);
         let prop = p.end.clone();
+        let around = |k: u32, words| {
+            let mut t = table(vec![vec![cell(vec![block(id + k, words)])], vec![cell(vec![block(id + k + 1, 1)])]], vec![70.]);
+            t.float = Some(Box::new(typography::TableFloat { h: (RelativeTo::Margin, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(0.)), distance: [2.; 4], overlap: true }));
+            Block::Table(t)
+        };
         match kind {
             1 if i % 3 == 0 => (p.prop.keep_next, p.chunks) = (true, numbered(id, 2, 1).chunks),
             2 => p.prop.keep_lines = true,
@@ -83,13 +89,35 @@ fn doc(kind: usize) -> Document {
                 d.notes.push(Note { mark: "1".into(), blocks: vec![block(id + 1, [3, 9, 70][dice.throw(3)])], final_: i % 10 == 0, id: i.to_string() });
                 p.chunks.push(Run { prop, content: RunContent::Note(d.notes.len() - 1) });
             }
+            12 if i % 2 == 0 => {
+                let inner = (0..3).map(|k| vec![cell(vec![block(id + k + 1, 1 + dice.throw(14))]), cell(vec![long(&mut dice, id + k + 5)])]).collect();
+                d.notes.push(Note { mark: "1".into(), blocks: vec![block(id + 8, 9), Block::Table(table(inner, vec![120., 150.])), around(300, 2), block(id + 9, 24)], final_: false, id: i.to_string() });
+                p.chunks.push(Run { prop, content: RunContent::Note(d.notes.len() - 1) });
+            }
+            13 => {
+                if i % 7 == 0 {
+                    b.push(around(1, 3));
+                    b.push(block(id + 3, 30));
+                }
+                rows.push(vec![cell(vec![around(4, 2), block(id + 6, 1 + dice.throw(20))]), cell(vec![long(&mut dice, id + 7)])]);
+            }
+            14 if i % 5 == 0 => {
+                let text = if i == 5 { (0..14).map(|k| if k % 4 == 3 { Block::Table(table(vec![vec![cell(vec![block(700 + k, 4)]), cell(vec![block(720 + k, 9)])]], vec![90., 90.])) } else { block(740 + k, 20) }).collect() } else { vec![] };
+                let mut o = boxed(1, false);
+                if let RunContent::Object(o) = &mut o {
+                    let o = Arc::get_mut(o).unwrap();
+                    (o.width, o.height) = (200., 90.);
+                    o.drawing = Drawing::Rect { blocks: text, background: None, border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: Some(BoxLink { id: 1, seq: i / 5 - 1 }) };
+                }
+                p.chunks.push(Run { prop, content: o });
+            }
             11 if i % 4 == 0 => {
                 p.chunks = numbered(id, 2, 1).chunks;
                 p.prop.frame = Some(Arc::new(typography::Frame { h: (RelativeTo::Margin, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(0.)), width: Some(80.), height: 0., exact: false, distance: [2.; 2], fitting: Wrap::Square }));
             }
             _ => {}
         }
-        if rows.is_empty() || kind == 9 {
+        if rows.is_empty() || matches!(kind, 9 | 13) {
             b.push(Block::Paragraph(p));
         }
     }
@@ -99,6 +127,7 @@ fn doc(kind: usize) -> Document {
         b.push(Block::Table(t));
         b.push(block(9000, 30));
     }
+    d.linked_boxes = kind == 14;
     d.sections.push(Section { width: 340., height: 200., margin: [20.; 4], blocks: b, ..Default::default() });
     d
 }
@@ -226,4 +255,137 @@ fn the_heading_a_field_is_under() {
         let said: Vec<_> = v.iter().filter(|x| x.0.parse::<u32>().is_err()).collect();
 assert!(said.iter().enumerate().all(|(k, x)| x.0 == if k < 3 { "Uno" } else { "Dos" }) && said.last().unwrap().1 > 1, "{in_cell}: {said:?}");
     }
+}
+
+/// What writing the numbers again takes, for each atom there is: atoms gone through, pieces of paragraphs
+/// looked at and rows measured.
+fn work(d: &Document) -> ([usize; 3], Vec<Page>) {
+    let count = || [pages::page_fields::WRITTEN.get(), pages::page_fields::LOOKED.get(), table::MEASURED.get()];
+    let before = count();
+    let p = layout(d, &mut Fonts::default());
+    let after = count();
+    ([0, 1, 2].map(|k| after[k] - before[k]), p)
+}
+fn small_pages(blocks: Vec<Block>, notes: Vec<Note>) -> Document {
+    Document { notes, sections: vec![Section { width: 340., height: 140., margin: [20.; 4], blocks, ..Default::default() }], ..Default::default() }
+}
+/// However many pages a paragraph takes, what it says is written again once or twice, and its fields are looked
+/// for once: in the text, in a cell, in a box and in a note.
+#[test]
+fn a_paragraph_of_many_fields_and_pages_is_gone_through_once() {
+    let words = 9000;
+    let long = || numbered(4, words, 1);
+    let pieces = long().chunks.len();
+    let mut last = numbered(4, 0, 1);
+    last.chunks = [RunContent::Text("palabra ".repeat(words * 3)), RunContent::Text("[".into()), RunContent::PageNum, RunContent::Text("]".into())].map(|content| Run { prop: last.end.clone(), content }).into();
+    let mut with = numbered(5, 2, 1);
+    let prop = with.end.clone();
+    with.chunks.push(Run { prop: prop.clone(), content: RunContent::Note(0) });
+    let mut inside = numbered(6, 2, 1);
+    let mut o = boxed(7, false);
+    if let RunContent::Object(o) = &mut o {
+        let o = Arc::get_mut(o).unwrap();
+        (o.width, o.drawing) = (300., Drawing::Rect { blocks: vec![Block::Paragraph(long())], background: None, border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None });
+    }
+    inside.chunks.push(Run { prop, content: o });
+    let note = Note { mark: "1".into(), blocks: vec![Block::Paragraph(long())], final_: false, id: "1".into() };
+    let cases = [
+        ("text", vec![block(1, 30), Block::Paragraph(long())], vec![]),
+        ("one at the end", vec![block(1, 30), Block::Paragraph(last)], vec![]),
+        ("cell", vec![block(1, 30), Block::Table(table(vec![vec![cell(vec![Block::Paragraph(long())])]], vec![300.]))], vec![]),
+        ("note", vec![block(1, 30), Block::Paragraph(with)], vec![note]),
+        ("box", vec![block(1, 120), Block::Paragraph(inside)], vec![]),
+    ];
+    for (what, blocks, notes) in cases {
+        let ([written, looked, _], p) = work(&small_pages(blocks, notes));
+        assert!(p.len() > if what == "box" { 3 } else { 100 }, "{what}: {} pages", p.len());
+        check(&p, what);
+        // Text, space, bracket, number and bracket for each word.
+        assert!(written > 0 && written < 3 * 7 * words && looked < 4 * pieces, "{what}: {written} atoms, {looked} of {pieces} pieces");
+    }
+}
+/// The notes that wait for their page are only written again in it.
+#[test]
+fn many_notes_that_do_not_fit_are_written_once() {
+    let n = 600;
+    let notes = (0..n).map(|i| Note { mark: "1".into(), blocks: vec![block(100 + i, 12)], final_: false, id: i.to_string() }).collect();
+    let mut p = numbered(1, 1, 1);
+    let prop = p.end.clone();
+    p.chunks.extend((0..n as usize).map(|i| Run { prop: prop.clone(), content: RunContent::Note(i) }));
+    let ([written, ..], p) = work(&small_pages(vec![Block::Paragraph(p)], notes));
+    check(&p, "notes");
+    assert!(p.len() > 80 && written < 100 * n as usize, "{written} atoms in {} pages", p.len());
+}
+/// A row of a table inside a cell is measured again alone, and without the text of those it is joined to.
+#[test]
+fn a_row_inside_a_cell_is_measured_again_alone() {
+    for joined in [false, true] {
+        let rows = |k: u32| (0..40).map(move |i| {
+            let mut first = cell(vec![block(k * 1000 + i * 2, 1)]);
+            if joined {
+                first.union = if i == 0 { UnionV::Start } else { UnionV::Continue };
+            }
+            let cells = vec![first, cell(vec![block(k * 1000 + i * 2 + 1, 9)])];
+            Row { cells, cant_split: true, ..Default::default() }
+        });
+        let inner = |k| {
+            let mut t = super::tests::table(rows(k).collect());
+            t.grid = vec![100., 180.];
+            Block::Table(t)
+        };
+        let outer = table((1..9).map(|k| vec![cell(vec![inner(k), block(k * 1000 + 999, 1)])]).collect(), vec![300.]);
+        let ([written, looked, measured], p) = work(&small_pages(vec![block(1, 30), Block::Table(outer)], vec![]));
+        check(&p, "rows");
+        // The rows without text that go with a joined one are counted too, but not gone through.
+        let n = 8 * 40;
+        let most = if joined { n * 45 } else { n * 5 };
+        assert!(p.len() > 40 && measured < most && written < n * 90 && looked < n * 24 * 5, "joined {joined}: {measured} rows, {written} atoms, {looked} pieces in {} pages", p.len());
+    }
+}
+/// Numbers in words are more or fewer words in each page: those that come after are the same.
+#[test]
+fn numbers_in_words_leave_the_rest_as_it_was() {
+    pages::page_fields::IN_WORDS.set(true);
+    for (first, objects) in [(1, false), (18, true), (95, false)] {
+        let mut p = numbered(4, 5000, 2);
+        // Not its own number.
+        p.chunks.remove(0);
+        let mut k = 0;
+        for r in &mut p.chunks {
+            match &mut r.content {
+                RunContent::PageNum | RunContent::Field(_) => r.content = RunContent::PageNum,
+                RunContent::Text(t) if t.starts_with("palabra") => {
+                    k += 1;
+                    *t = format!("p{k} ");
+                }
+                _ => {}
+            }
+        }
+        let prop = p.end.clone();
+        if objects {
+            p.chunks.insert(0, Run { prop, content: boxed(9, true) });
+        }
+        let mut d = small_pages(vec![block(1, 30), Block::Paragraph(p)], vec![]);
+        d.sections[0].page_num_start = Some(first);
+        let pages = layout(&d, &mut Fonts::default());
+        assert!(pages.len() > 60);
+        let mut words = 0;
+        let mut open = false;
+        for (i, g) in pages.iter().enumerate().skip(1) {
+            let t: String = g.texts.iter().filter(|t| t.source.p == 4 * 583 + 1).map(|t| &*t.shape.text).collect();
+            let n = first as usize + i;
+            let right = vec![n.to_string(); 1 + n * 3 % 7].join(" ");
+            for (n, part) in t.split('[').enumerate() {
+                let (said, after) = part.split_once(']').unwrap_or(if n == 0 && !open { ("", part) } else { (part, "") });
+                assert!(n == 0 || !part.contains(']') || said.trim() == right, "page {i}: {said:?} is not {right:?}");
+                for w in after.split_whitespace() {
+                    words += 1;
+                    assert_eq!(w, format!("p{words}"), "page {i}");
+                }
+            }
+            open = t.rfind('[') > t.rfind(']');
+        }
+        assert!(words > 4800, "{words}");
+    }
+    pages::page_fields::IN_WORDS.set(false);
 }

@@ -3,6 +3,7 @@ use crate::pages::{Engine, Piece};
 use crate::DrawList;
 use render::{Command, Dash};
 use std::collections::VecDeque;
+use std::sync::Arc;
 use document::*;
 
 #[derive(Clone, Debug)]
@@ -239,6 +240,56 @@ impl Measuring<'_> {
         }
         self.to = self.to.max(row);
         self.step = STEP;
+    }
+}
+
+/// The rows that are joined to row `i`, that one included.
+pub(crate) fn joined(shown: &[&Row], i: usize) -> std::ops::Range<usize> {
+    let goes_on = |i: usize| shown.get(i).is_some_and(|f| f.cells.iter().any(|c| c.union == UnionV::Continue));
+    let (mut a, mut b) = (i, i + 1);
+    while a > 0 && goes_on(a) {
+        a -= 1;
+    }
+    while goes_on(b) {
+        b += 1;
+    }
+    a..b
+}
+/// Some rows of a table that are joined, with those above and below them, but without their text: what
+/// measuring one of them again looks at.
+#[derive(Debug)]
+pub(crate) struct Around {
+    rows: Vec<Row>,
+    /// How high they are, and which of `rows` the first one is.
+    heights: Vec<f32>,
+    first: usize,
+    widths: Arc<[f32]>,
+    x: f32,
+    rtl: bool,
+}
+impl Around {
+    pub(crate) fn new(shown: &[&Row], joined: std::ops::Range<usize>, laid: &LaidTable, widths: Arc<[f32]>) -> Self {
+        let bare = |r: &&Row| Row {
+            before: r.before,
+            cells: r.cells.iter().map(|c| Cell { columns: c.columns, union: c.union, blocks: vec![], background: c.background, borders: c.borders, margin: c.margin, vertical: c.vertical, turn: 0, width: c.width }).collect(),
+            height: r.height,
+            exact: r.exact,
+            rtl: r.rtl,
+            ..Default::default()
+        };
+        let first = joined.start.min(1);
+        let heights = laid.rows[joined.clone()].iter().map(|r| r.height).collect();
+        Self { rows: shown[joined.start - first..(joined.end + 1).min(shown.len())].iter().map(bare).collect(), heights, first, widths, x: laid.x, rtl: laid.rtl }
+    }
+    /// The table with row `i` of them measured, and its place in it.
+    pub(crate) fn measure(&self, e: &mut Engine, row: &Row, i: usize) -> (LaidTable, usize) {
+        let mut shown: Vec<&Row> = self.rows.iter().collect();
+        shown[self.first + i] = row;
+        let m = Measuring { shown, an: self.widths.to_vec(), total: self.widths.iter().sum(), to: 0, step: STEP, varies: false, careful: false };
+        let mut rows = vec![LaidRow::default(); self.first];
+        rows.append(&mut e.rows_between(&m, self.first, self.first + self.heights.len()));
+        rows[self.first..].iter_mut().zip(&self.heights).for_each(|(r, h)| r.height = *h);
+        (LaidTable { x: self.x, rows, borders: vec![], p: 0, rtl: self.rtl }, self.first + i)
     }
 }
 
