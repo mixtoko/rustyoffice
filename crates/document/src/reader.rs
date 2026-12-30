@@ -171,6 +171,8 @@ struct DocReader<'a> {
     spans: Spans,
     last_span: Option<Arc<Span>>,
     alone: bool,
+    /// In a cell that another one covers.
+    covered: bool,
     /// Those that end in the paragraph being read, and those of a point that wait for its text.
     closed: std::collections::HashSet<String>,
     waiting: Vec<String>,
@@ -479,7 +481,7 @@ impl DocReader<'_> {
             }
             self.e.apply_char(&mut end, r);
         }
-        let mark = p.num.and_then(|(id, l)| {
+        let mark = p.num.filter(|_| !self.covered).and_then(|(id, l)| {
             let (text, number) = self.n.next_mark(id, l, crate::lang::name(end.lang).as_deref().unwrap_or_default())?;
             let nv = self.n.level(id, l)?.clone();
             let mut c = end.clone();
@@ -1586,7 +1588,11 @@ impl DocReader<'_> {
                     Some(_) => UnionV::Continue,
                 };
                 let outer = std::mem::replace(&mut self.form, form);
+                // What another cell covers is not seen: its paragraphs do not take a number either.
+                let hidden = self.covered;
+                self.covered |= union == UnionV::Continue;
                 let blocks = self.blocks(tc, &layers);
+                self.covered = hidden;
                 self.form = outer;
                 let turn = match tcp.child("textDirection").and_then(|t| t.attr("val")) {
                     Some("btLr" | "lr") => -1,
@@ -2044,6 +2050,7 @@ impl Document {
             has_changes: false,
             open: vec![],
             alone: spans.is_some(),
+            covered: false,
             spans: spans.unwrap_or_default(),
             last_span: None,
             closed: Default::default(),
