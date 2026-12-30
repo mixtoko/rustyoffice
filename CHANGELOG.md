@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- On Linux, the library that talks to the screen readers (zbus and zvariant) is up to date: another program of the same session could close that connection or use up memory (RUSTSEC-2026-0740 and RUSTSEC-2026-0741).
 - RustyCalc: Escape with the button of the mouse still down leaves everything as it was when what is dragged is a range, the fill, the width of a column, the height of a row, the tab of a sheet, the bar of a split window, a page break, a box around objects, a timeline or a control. It was dropped all the same on letting the button go.
 - RustyWriter: Escape also gives up the drag of the border of a table column and of the selected text.
 - RustyImpress and RustyDraw: Escape also gives up the drag of a guide, of one of the shapes of a group (it left the group, and the shape moved), of the size, turn or slant of several, and of the other handles.
