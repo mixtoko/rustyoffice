@@ -2475,8 +2475,24 @@ impl Editor {
         }
         b
     }
+    /// A sheet seen by pages, or no longer, says so even with nothing else to save.
+    fn sync_page_view(&mut self, l: &Workbook) {
+        for (i, h) in l.sheets.iter().enumerate().take(self.parts.len()) {
+            let Some(place) = l.place_of(h).filter(|_| self.k[i].empty()) else { continue };
+            // It is said before the cells.
+            let head = self.package.with_part(&self.parts[i], |r| {
+                let mut b = vec![];
+                let _ = std::io::Read::read_to_end(&mut std::io::Read::take(r, 16 << 10), &mut b);
+                Ok(b)
+            });
+            let Ok(head) = head else { continue };
+            let was = memchr::memmem::find(&head, b"sheetView ").is_some_and(|a| head[a..].split(|c| *c == b'>').next().is_some_and(|t| memchr::memmem::find(t, b"pageLayout").is_some()));
+            self.k[i].view |= was != place.paged;
+        }
+    }
     fn file_with(&mut self, l: &Workbook, apart: &mut Vec<Apart>) -> R<Arc<Vec<u8>>> {
         self.prepare_dump(l)?;
+        self.sync_page_view(l);
         for i in 0..self.parts.len() {
             match self.write_apart(l, i)? {
                 Some(x) => apart.push(x),
