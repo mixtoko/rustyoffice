@@ -153,3 +153,40 @@ fn its_shortcut_and_no_changes_by_looking() {
         assert_eq!(b.app.has_object_pane(), on);
     }
 }
+/// A long text that was made smaller to fit does so again in another outline, and with another text before it.
+#[test]
+fn what_is_joined_or_has_another_outline_fits_again() {
+    for change in [true, false] {
+        let mut b = Bench::new();
+        b.open("t.pptx", &presentation::edit::Editor::blank().bytes().unwrap());
+        b.app.prepare_slides().unwrap();
+        b.paint();
+        let ids = seen(&mut b);
+        b.app.with_slides(|v, f| {
+            for (id, text) in ids.iter().zip(["The title".to_string(), vec!["Several words for a line of the text"; if change { 5 } else { 20 }].join("\n")]) {
+                let s = v.shapes().iter().find(|s| s.id == *id).unwrap().text.as_ref().unwrap().body;
+                let e = v.editor.as_mut().unwrap();
+                e.write(0, *id, s, Default::default(), Default::default(), &text, &[])?;
+                e.refit(0, *id, f)?;
+            }
+            Ok(())
+        });
+        b.paint();
+        if change {
+            choose(&mut b, &ids[1..]);
+            run(&mut b, ObjectCmd::ChangeShape);
+            b.app.dialog.as_mut().unwrap().set(shape_search::SEARCH, crate::lang::tr("Elipse"));
+            b.paint();
+            b.app.dialog_action(crate::ui::dialog::Act::Accept);
+        } else {
+            choose(&mut b, &ids);
+            run(&mut b, ObjectCmd::JoinTexts);
+        }
+        b.paint();
+        let t = b.app.slides().unwrap().shapes().last().unwrap().text.clone().unwrap();
+        assert!(t.height <= t.bbox[3] + 0.5 && t.scale < 1., "{change}: {} {:?} {}", t.height, t.bbox, t.scale);
+        b.app.make(Action::Undo);
+        b.paint();
+        assert_eq!(seen(&mut b), ids);
+    }
+}
