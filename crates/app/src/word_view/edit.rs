@@ -312,18 +312,30 @@ impl WordView {
             e.ed.settle_boxes(&v);
         }
     }
-    pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
+    /// How many pages each section has. Nothing if they are not seen as they are printed.
+    pub fn section_pages(&self) -> Vec<u32> {
+        self.editing.as_ref().map(|e| &e.ed.doc).filter(|d| d.screen.is_none() && d.straight == 0).map_or(vec![], |d| layout::section_pages(d, &self.pages))
+    }
+    /// What only the pages say, for what is saved.
+    fn before_saving(&mut self) {
         self.settle_boxes();
+        let v = self.section_pages();
+        if let Some(e) = &mut self.editing {
+            e.ed.lend_section_pages(v);
+        }
+    }
+    pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
+        self.before_saving();
         self.editing.as_mut().ok_or("sin cambios")?.ed.bytes()
     }
     /// See `Editor::held`.
     pub fn held(&mut self) -> Option<document::edit::Held> {
-        self.settle_boxes();
+        self.before_saving();
         self.editing.as_mut()?.ed.held()
     }
     /// See `Editor::held_bytes`.
     pub fn held_bytes(&mut self) -> Result<Vec<u8>, String> {
-        self.settle_boxes();
+        self.before_saving();
         self.editing.as_mut().ok_or("sin cambios")?.ed.held_bytes()
     }
     /// The first paragraph styles to choose, without making a list of all.

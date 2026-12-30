@@ -20,6 +20,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Numbers written with Arabic or Persian digits are read from left to right. They came out backwards, `321` for `123`, on the screen and on paper.
 - PDF: text in Hindi, Thai and other scripts of India and south-east Asia, or with accents that are added to a letter, is copied and found as it was written. Vowels and marks were missing or were others.
 - A space after an emoji is as wide as the others.
+- RustyWriter: the field that says how many pages a section has (`SECTIONPAGES`) says those of its section, in the text, in headers and footers, on the screen, in the PDF and in what is saved. It said those of the whole document. In an ODT, which does not have it, and in an RTF, each section gets its own number, although they share the header.
+- RustyWriter: saving a DOCX brings up to date the title and the file name written in a paragraph that also has a locked field. All of them stayed as they were.
 
 ## [0.14.3-beta] - 2026-12-30
 

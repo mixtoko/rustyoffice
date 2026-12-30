@@ -1225,6 +1225,7 @@ impl L<'_, '_> {
                     let known = self.kind(instr).is_some();
                     let other = if known && !says_more(instr) { None } else { self.other_field(instr) };
                     self.warn_field(instr, known || other.is_some());
+                    let other = other.map(|f| super::forms::locked(f, x.attr("w:fldLock")));
                     let is = other.is_some();
                     o.extend(other.map(|f| Ins::FormStart(Box::new(f))));
                     match self.kind(instr).filter(|k| !self.in_index(k)) {
@@ -1503,6 +1504,7 @@ impl L<'_, '_> {
                             let other = if known && !says_more(&instr) || link.is_some() { None } else { self.other_field(&instr) };
                             self.warn_field(&instr, known || other.is_some());
                             let Some(c) = self.fields.last_mut() else { continue };
+                            let other = other.map(|f| super::forms::locked(f, c.locked.as_deref()));
                             if c.kind.is_some() {
                                 c.more = other;
                             } else if c.form.is_none() {

@@ -62,7 +62,7 @@ const FORMATS: [Again; 2] = [
         Ok((odf::text::to_docx(&o.bytes)?.bytes, o.warnings))
     }),
     ("rtf", |b| {
-        let o = odf::text::to_rtf_checked(b, &mut |_, _| None, Some(|b| binary::rtf::to_docx(b).ok().map(|x| x.bytes)))?;
+        let o = odf::text::to_rtf_checked(b, &mut |_, _| None, Some(|b| binary::rtf::to_docx(b).ok().map(|x| x.bytes)), None)?;
         Ok((binary::rtf::to_docx(&o.bytes)?.bytes, o.warnings))
     }),
 ];

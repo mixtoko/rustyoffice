@@ -110,18 +110,19 @@ impl App {
             v.as_printed(fonts);
             v.finish_layout();
             let mut out = None;
-            let mut pages = (v.paragraph_pages(), v.page_labels());
+            let mut pages = (v.paragraph_pages(), v.page_labels(), v.section_pages());
             let from = v.editor().map_or(0, |e| e.step_mark());
             for _ in 0..2 {
                 v.edit(fonts, |e, s| {
                     e.lend_page_labels(pages.1.clone());
+                    e.lend_section_pages(pages.2.clone());
                     let (s, x) = f(e, s, &|p| pages.0.get(&p).copied())?;
                     out.get_or_insert(x);
                     Ok(s)
                 })?;
                 // In a long one the pages below come later: they were still the ones of before.
                 v.finish_layout();
-                let now = (v.paragraph_pages(), v.page_labels());
+                let now = (v.paragraph_pages(), v.page_labels(), v.section_pages());
                 if now == pages {
                     break;
                 }
