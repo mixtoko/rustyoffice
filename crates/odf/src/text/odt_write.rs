@@ -1304,7 +1304,7 @@ impl OdtWriter<'_> {
         // A style that is not there (that of our comments, in a document without one) is the normal one, as in Word.
         let style = p.style.as_deref().and_then(|s| self.name_of(s, true)).unwrap_or_else(|| "Standard".into());
         let master_page = self.master_page.take();
-        let empty = !ins.iter().any(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Field { .. }));
+        let empty = !ins.iter().any(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Field { .. } | Ins::Note { .. }));
         // A column break takes the place of the page break: the attribute can only appear once.
         let mut pp = pp.clone();
         if column {
