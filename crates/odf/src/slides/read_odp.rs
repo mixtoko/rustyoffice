@@ -1451,6 +1451,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     let look = self.measure_look(&custom).written();
                     f.extras.extend(super::measured::from_odf(|k| prop(&custom, "style:graphic-properties", k), &look).map(|v| (super::extras::MEASURED.into(), v)));
                     f.extras.push(("measure".into(), look));
+                    f.extras.extend(super::measured::words_from_odf(e).map(|v| (super::extras::BESIDE.into(), v)));
                     let said = self.paragraphs(e, &base);
                     let line = f.line.as_ref().and_then(|l| l.color.as_ref()).map_or(0, |c| c.rgb & 0xFF_FFFF);
                     f.extras.extend(said.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, c) = r { Some(c) } else { None }).and_then(|c| super::measured::letters_from_odf(c, line)).map(|v| (super::extras::FIGURES.into(), v)));
@@ -1472,7 +1473,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                     f.extras.extend(super::curved::from_odf(&custom).map(|v| (super::extras::CURVED.into(), v)));
                 }
                 // The text of a line goes along it, from its beginning; that of a connector is level.
-                if e.is("draw:line") && f.text.as_ref().is_some_and(|t| t.paragraphs.iter().any(|p| !p.runs.is_empty())) {
+                let waits = e.find("text:p").is_some_and(|p| p.attr("ro:waiting") == Some("true"));
+                if e.is("draw:line") && f.text.as_ref().is_some_and(|t| waits || t.paragraphs.iter().any(|p| !p.runs.is_empty())) {
                     let (dx, dy) = ((x2 - x1) as f64, (y2 - y1) as f64);
                     let long = emu(dx.hypot(dy));
                     f.bbox = Rect { x: emu((x1 as f64 + x2 as f64 - long as f64) / 2.), y: emu((y1 as f64 + y2 as f64) / 2.), w: long, h: 0, rot: dy.atan2(dx).to_degrees().rem_euclid(360.), fh: false, fv: false };
@@ -1586,7 +1588,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 if e.is("draw:custom-shape") && (asked || t.places()) {
                 } else if t.waiting.is_some() {
                     // The oldest shapes say the rest without anybody having asked for it.
-                    if !e.is("draw:custom-shape") {
+                    if !matches!(&*e.n, "draw:custom-shape" | "draw:line" | "draw:connector") {
                         **t = Body { waiting: t.waiting.take(), anchor: t.anchor, ..Default::default() };
                     }
                 } else {

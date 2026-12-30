@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 const NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const VML: &str = "xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"";
-const MAX_TEXT: usize = 30_000;
+pub(crate) const MAX_TEXT: usize = 32_767;
 
 /// Cells with the note always visible, according to their VML drawing.
 pub fn visible(vml: &Node) -> BTreeSet<(u32, u32)> {
@@ -58,6 +58,54 @@ fn show_shape(e: &mut Elem, show: bool, mark: Elem) {
     }
 }
 
+/// Changes a text of several kinds of letters from `old` to `new`: what stays keeps its own, and what is new has
+/// those of what it is written after. Not if it is not that text, or there is only one kind.
+fn said_again(x: &mut Elem, old: &str, new: &str) -> bool {
+    if x.child("t").is_some() || !x.elems().any(|r| r.is("r") && r.child("rPr").is_some()) {
+        return false;
+    }
+    let said = |r: &Elem| r.child("t").map_or(String::new(), |t| {
+        let mut t = t.text();
+        ooxml::unescape(&mut t);
+        t
+    });
+    let mut runs: Vec<String> = x.elems().filter(|r| r.is("r")).map(said).collect();
+    // It is seen without the blanks around it, and after its author.
+    let whole = runs.concat();
+    let text = whole.trim();
+    let lead = whole.len() - whole.trim_start().len();
+    let Some(author) = old.strip_suffix(text).filter(|a| !text.is_empty() && (a.is_empty() || a.ends_with(":\n"))) else { return false };
+    let Some(new) = new.strip_prefix(author).filter(|n| !n.trim().is_empty()) else { return false };
+    let old = text;
+    let same = |a: &mut dyn Iterator<Item = (char, char)>| a.take_while(|(a, b)| a == b).map(|c| c.0.len_utf8()).sum::<usize>();
+    let before = same(&mut old.chars().zip(new.chars()));
+    let after = same(&mut old[before..].chars().rev().zip(new[before..].chars().rev()));
+    let (from, to) = (lead + before, lead + old.len() - after);
+    let (mut at, mut put) = (0, false);
+    let last = runs.len() - 1;
+    for (k, r) in runs.iter_mut().enumerate() {
+        let (a, b) = (at, at + r.len());
+        at = b;
+        let mut t = r[..from.clamp(a, b) - a].to_string();
+        // At the edge of two, in the one before.
+        if !put && (from <= b && (from > a || k == 0 || to > from && b > from) || k == last) {
+            t += &new[before..new.len() - after];
+            put = true;
+        }
+        t += &r[to.clamp(a, b) - a..];
+        *r = t;
+    }
+    let mut runs = runs.into_iter();
+    for r in x.elems_mut().filter(|r| r.is("r")) {
+        if let (Some(t), Some(s)) = (r.child_mut("t"), runs.next()) {
+            t.set_text(&ooxml::escape_x(&s));
+            t.set_attr("xml:space", "preserve");
+        }
+    }
+    x.children.retain(|h| !matches!(h, Child::E(r) if r.is("r") && r.child("t").is_none_or(|t| t.text().is_empty())));
+    true
+}
+
 impl Editor {
     fn part_of(&mut self, i: usize, kind: &str) -> Option<(String, String)> {
         self.package.relationships(&self.parts[i]).iter().find(|r| r.1.kind == kind && !r.1.external).map(|(id, r)| (id.clone(), r.target.clone()))
@@ -97,6 +145,7 @@ impl Editor {
             return Ok(());
         }
         let cell = format!("{}{}", letters(c), f + 1);
+        let old = h.comments.get(&(f, c)).cloned();
         let remove = matches!(text, Some(None));
         if remove && !h.comments.contains_key(&(f, c)) {
             return Ok(());
@@ -150,8 +199,12 @@ impl Editor {
                 match (present, new) {
                     (Some(k), Some(x)) => {
                         if let Some(Child::E(e)) = l2.children.get_mut(k) {
-                            e.remove("text");
-                            e.children.insert(0, Child::E(x));
+                            if !e.child_mut("text").is_some_and(|x| said_again(x, old.as_deref().unwrap_or_default(), t.as_deref().unwrap_or_default())) {
+                                e.remove("text");
+                                e.children.insert(0, Child::E(x));
+                            }
+                            // It was when the text before was written.
+                            e.remove_attr("date");
                             if thread.is_some() || e.attr("authorId").and_then(|k| k.parse::<usize>().ok()).is_some_and(|k| of_threads.contains(&k)) {
                                 e.set_attr("authorId", &author.to_string());
                             }
@@ -295,6 +348,36 @@ mod tests {
         assert!(r.sheets[0].visible_notes.is_empty());
         e.undo(&mut l, false).unwrap();
         assert_eq!(l.sheets[0].comments.len(), 2);
+    }
+
+    #[test]
+    fn what_stays_keeps_its_letters() {
+        let r = |b: &str, t: &str| format!("<r>{b}<t xml:space=\"preserve\">{t}</t></r>");
+        for (old, new, runs) in [
+            ("Ana:\nOne two", "Ana:\nOne two three", ["Ana:", "\nOne ", "two three"]),
+            ("Ana:\nOne two", "Ana:\nTwo", ["Ana:", "\nT", "wo"]),
+            ("Ana:\nOne two", "Bea and Ana:\nOne two", ["Bea and Ana:", "\nOne ", "two"]),
+            ("Ana:\nOne two", "Ana:\nOne, two", ["Ana:", "\nOne, ", "two"]),
+            ("Ana:\nOne two", "Ana:\nO _x0041_ two", ["Ana:", "\nO _x0041_ ", "two"]),
+        ] {
+            let mut a = Tree::read(format!("<text xmlns=\"{NS}\">{}{}{}</text>", r("<rPr><b/></rPr>", "Ana:"), r("", "\nOne "), r("<rPr><i/></rPr>", "two")).as_bytes()).unwrap();
+            assert!(said_again(&mut a.root, old, new), "{new}");
+            let v: Vec<String> = a.root.elems().map(|r| r.child("t").map(|t| { let mut t = t.text(); ooxml::unescape(&mut t); t }).unwrap()).collect();
+            assert_eq!(v, runs, "{new}");
+            assert_eq!(v.concat(), new);
+        }
+        // With its author before, which is not in it.
+        let mut a = Tree::read(format!("<text xmlns=\"{NS}\">{}</text>", r("<rPr><b/></rPr>", " all ")).as_bytes()).unwrap();
+        assert!(said_again(&mut a.root, "Ana:\nall", "Ana:\nall of it"));
+        assert_eq!(a.root.child("r").unwrap().child("t").unwrap().text(), " all of it ");
+        assert!(!said_again(&mut a.root, "Ana:\nother", "Ana:\nall"));
+        // One that is longer than what fits in a label is read whole.
+        let long = "word ".repeat(2000);
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.set_comment(&mut l, 0, (1, 1), Some(long.clone())).unwrap();
+        assert_eq!(reread(&mut e, &l).sheets[0].comments[&(1, 1)], long.trim());
     }
 
     #[test]

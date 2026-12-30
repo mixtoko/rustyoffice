@@ -845,6 +845,33 @@ fn a_shape_without_words_says_how_they_will_be() {
     }
 }
 
+/// And of a line or a connector, which are asked for them in the same way.
+#[test]
+fn a_line_without_words_says_how_they_will_be() {
+    use presentation::edit::{ConnectorKind, Editor};
+    let words = "<a:pPr algn=\"r\"/><a:endParaRPr lang=\"es-ES\" sz=\"3300\" b=\"1\"/>";
+    for prst in ["line", "straightConnector1", "bentConnector3", "curvedConnector3"] {
+        let pr = format!("<a:prstGeom prst=\"{prst}\"><a:avLst/></a:prstGeom><a:ln w=\"12700\"><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></a:ln>");
+        let label = " wrap=\"none\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"ctr\"";
+        for (k, x) in returned(&shape("", &pr, label, words)).into_iter().enumerate() {
+            for w in ["algn=\"r\"", " sz=\"3300\"", " b=\"1\"", " lIns=\"0\"", "wrap=\"none\"", "anchor=\"ctr\"", prst] {
+                assert!(x.contains(w), "{prst} {k} {w}: {x}");
+            }
+            assert!(!x.contains("<a:r>"), "{prst} {k}: {x}");
+        }
+    }
+    // As the program does it, and what is typed after opening it again.
+    for kind in [ConnectorKind::Standard, ConnectorKind::Straight, ConnectorKind::Curved] {
+        let mut e = Editor::blank();
+        let c = e.insertar_conector(0, (150., 90.), (250., 250.), ["none", "triangle"], [None, None], kind).unwrap();
+        e.format_value(0, c, 0, Default::default(), Default::default(), &presentation::edit::TextFormat::Bold(true)).unwrap();
+        for o in [super::from_pptx(&e.bytes().unwrap()), super::from_pptx_drawing(&e.bytes().unwrap())] {
+            let x = part(&super::to_pptx(&o.unwrap().bytes).unwrap().bytes, "ppt/slides/slide1.xml");
+            assert!(x.contains(" b=\"1\"") && x.contains("onnector"), "{kind:?}: {x}");
+        }
+    }
+}
+
 /// Just appearing lasts a millisecond: a part of that between one letter and the next is not nothing.
 #[test]
 fn the_wait_between_letters_of_what_just_appears() {

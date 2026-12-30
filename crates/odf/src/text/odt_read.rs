@@ -1424,6 +1424,15 @@ impl<'a> Reader<'a> {
             let p = self.in_columns(p);
             self.cut(p, false);
         }
+        self.own_gap(c);
+    }
+    /// The first block of a section says how far its columns would be, if it is not as in the others.
+    fn own_gap(&mut self, c: &E) {
+        if let Some(v) = c.attr("ro:column-gap").and_then(length).filter(|v| (0. ..1584.).contains(v)) {
+            if let Some(s) = self.sections.last_mut().filter(|s| s.page.columns <= 1) {
+                s.page.column_gap = v;
+            }
+        }
     }
     /// A page with the columns of the section of the text that is being read.
     fn in_columns(&self, mut p: Page) -> Page {
@@ -1706,6 +1715,8 @@ impl<'a> Reader<'a> {
                             let before = std::mem::take(v);
                             self.set(before);
                             self.new_page(x);
+                        } else if flow {
+                            self.own_gap(x);
                         }
                         v.extend(self.with_tables(x, Some(en)));
                     }
