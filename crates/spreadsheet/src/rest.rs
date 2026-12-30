@@ -145,6 +145,19 @@ mod tests {
     }
     const END: u32 = MAX_ROWS - 1;
 
+    /// A row that is hidden with the rest is still hidden when it gets something in it.
+    #[test]
+    fn what_is_written_in_a_hidden_row() {
+        let (mut l, mut e) = book();
+        e.show_rows(&mut l, 0, true, &[(10, END)], false).unwrap();
+        let b = e.bytes(&l).unwrap();
+        let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        let mut e = Editor::new(b, false).unwrap();
+        // An array that reaches them, and one written there.
+        e.write(&mut l, 0, vec![(8, 3, "=SEQUENCE(6)".into()), (20, 0, "b".into())]).unwrap();
+        assert_eq!(l.visible(&l.sheets[0], 13, 3), "6");
+        assert_eq!(seen(&l, &mut e), [(10, END)]);
+    }
     #[test]
     fn only_the_table_is_seen() {
         let (mut l, mut e) = book();

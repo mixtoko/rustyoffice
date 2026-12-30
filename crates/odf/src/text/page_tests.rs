@@ -478,3 +478,85 @@ fn the_gradient_of_a_paragraph_round_trips() {
     let last = part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml");
     assert!(last.contains("fo:background-color=\"#00FF00\"") && last.contains("draw:fill=\"solid\" draw:fill-color=\"#00FF00\""), "{last}");
 }
+
+/// With no margin above, the header pushes the text and the margin is still none: a watermark, that goes
+/// in the middle of the margins, came back lower.
+#[test]
+fn a_watermark_with_no_margin_above_stays() {
+    let mut e = Editor::new(super::tests_roundtrip::docx(r#"<w:p><w:r><w:t>One</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="8000" w:h="6000"/><w:pgMar w:top="0" w:right="600" w:bottom="0" w:left="600" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>"#, "", "", "", "")).unwrap();
+    let s = (e.start(), e.start());
+    e.watermark(s, Some(&Watermark { text: "BORRADOR".into(), font: "Carlito".into(), color: 0xC0C0C0, opacity: 0.5, diagonal: true })).unwrap();
+    let docx = e.bytes().unwrap();
+    let back = to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes;
+    let place = |b: Vec<u8>| {
+        let mut e = Editor::new(b).unwrap();
+        let pages = layout::layout(&mut e.doc, &mut render::Fonts::default());
+        let s = &e.doc.sections[0];
+        (s.margin, s.header_dist, format!("{:?}", pages[0].objects.iter().map(|o| o.bbox.map(|v| v.round())).collect::<Vec<_>>()))
+    };
+    assert_eq!(place(back), place(docx));
+}
+
+/// A section that goes on in the same page says its headers beside it: its next page has them, also the
+/// one that is different only in the first.
+#[test]
+fn the_headers_of_a_section_that_goes_on_in_the_page() {
+    use document::edit::{header_text::Pages, TextPos};
+    let seen = |e: &Editor| {
+        let of = |k: usize, p: Pages| e.story_start(k, false, p).map(|p| e.text_before(TextPos { i: e.len(p.p), ..p }));
+        e.doc.sections.iter().enumerate().map(|(k, s)| (s.start, s.title_page, s.columns, s.title_page.then(|| of(k, Pages::First).unwrap_or_default()), of(k, Pages::Usual))).collect::<Vec<_>>()
+    };
+    for (first, second) in [("", "<w:titlePg/>"), ("<w:titlePg/>", ""), ("", r#"<w:cols w:num="2" w:space="400"/><w:titlePg/>"#), (r#"<w:cols w:num="2" w:space="400"/>"#, "<w:titlePg/>"), ("", "")] {
+        let page = r#"<w:pgSz w:w="8000" w:h="6000"/><w:pgMar w:top="900" w:right="600" w:bottom="600" w:left="600" w:header="300" w:footer="300" w:gutter="0"/>"#;
+        let p = |t: &str| format!("<w:p><w:r><w:t>{t}</w:t></w:r></w:p>");
+        let body = format!(r#"{}<w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="rId7"/>{page}{first}</w:sectPr></w:pPr><w:r><w:t>one</w:t></w:r></w:p>{}<w:sectPr><w:type w:val="continuous"/>{page}{second}</w:sectPr>"#, p("a"), p("b").repeat(40));
+        let docx = super::tests_breaks::with_header(&body);
+        let was = seen(&Editor::new(docx.clone()).unwrap());
+        assert_eq!(was.len(), 2);
+        let odt = from_docx(&docx).unwrap();
+        let back = to_docx(&odt.bytes).unwrap().bytes;
+        assert_eq!(seen(&Editor::new(back.clone()).unwrap()), was, "{first} {second}");
+        // It is only said where others show another thing.
+        assert_eq!(odt.warnings.iter().filter(|w| *w == unsaid::OTHER_HEADS).count(), usize::from(second.contains("titlePg")), "{first} {second}: {:?}", odt.warnings);
+        assert_eq!(part(&odt.bytes, "content.xml").contains(" ro:heads="), first != second, "{first} {second}");
+        // And once more.
+        assert_eq!(seen(&Editor::new(to_docx(&from_docx(&back).unwrap().bytes).unwrap().bytes).unwrap()), was, "{first} {second}");
+    }
+}
+/// Only the first block of a section says which headers it has: one that is said in each of thousands of
+/// paragraphs is not read each time.
+#[test]
+fn the_headers_said_in_every_paragraph_are_read_once() {
+    let page = r#"<w:pgSz w:w="8000" w:h="6000"/><w:pgMar w:top="900" w:right="600" w:bottom="600" w:left="600" w:header="300" w:footer="300" w:gutter="0"/>"#;
+    let p = |t: &str| format!("<w:p><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let body = format!(r#"<w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="rId7"/>{page}</w:sectPr></w:pPr><w:r><w:t>one</w:t></w:r></w:p>{}<w:sectPr><w:type w:val="continuous"/>{page}<w:titlePg/></w:sectPr>"#, p("b"));
+    let odt = from_docx(&super::tests_breaks::with_header(&body)).unwrap().bytes;
+    let (c, s) = (part(&odt, "content.xml"), part(&odt, "styles.xml"));
+    let said = c.split(" ro:heads=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    // Another page, with a header of thousands of paragraphs.
+    let master = s.split("<style:master-page ").nth(1).unwrap().split("</style:master-page>").next().unwrap();
+    let layout = master.split("style:page-layout-name=\"").nth(1).unwrap().split('"').next().unwrap();
+    let big = format!("<style:master-page style:name=\"Big\" style:page-layout-name=\"{layout}\"><style:header>{}</style:header></style:master-page></office:master-styles>", "<text:p>other</text:p>".repeat(4000));
+    let s = s.replace("</office:master-styles>", &big);
+    let end = c.rfind("</office:text>").unwrap();
+    let with = |attr: &str| {
+        let more = format!("<text:p{attr}>c</text:p><text:list><text:list-item><text:p{attr}>d</text:p></text:list-item></text:list>").repeat(1000);
+        let mut q = ooxml::Package::from_bytes(odt.clone()).unwrap();
+        q.set("content.xml", format!("{}{more}{}", &c[..end], &c[end..]).into_bytes());
+        q.set("styles.xml", s.clone().into_bytes());
+        q.write().unwrap()
+    };
+    let read = |b: &[u8]| {
+        let t = testdir::CpuTimer::start();
+        let o = to_docx(b).unwrap().bytes;
+        (t.elapsed(), o)
+    };
+    let (_, plain) = read(&with(""));
+    let (spent, all) = read(&with(" ro:heads=\"Big\""));
+    assert_ne!(said, "Big");
+    assert!(part(&all, "word/document.xml") == part(&plain, "word/document.xml"));
+    let mut q = ooxml::Package::from_bytes(all).unwrap();
+    let names: Vec<String> = q.names().filter(|n| n.starts_with("word/header")).map(String::from).collect();
+    assert!(!names.is_empty() && names.iter().all(|n| !String::from_utf8_lossy(&q.part(n).unwrap()).contains("other")));
+    assert!(spent.as_secs() < 3, "{spent:?}");
+}

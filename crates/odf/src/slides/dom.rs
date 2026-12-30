@@ -208,6 +208,9 @@ pub fn read_whole(b: &[u8]) -> Result<(El, bool), String> {
             }
             drop_endless(&e.n, &mut e.a);
             if is_blank {
+                if e.is("loext:gradient-stop") {
+                    join_stop(&mut e);
+                }
                 match stack.last_mut() {
                     Some(p) => put(p, Node::E(e)),
                     None => return Ok((e, ooxml::tree::goes_on(&s[i..]))),
@@ -220,6 +223,13 @@ pub fn read_whole(b: &[u8]) -> Result<(El, bool), String> {
     Err(bad())
 }
 
+/// The same for a stop of a gradient, that has it in an attribute.
+fn join_stop(e: &mut El) {
+    let of = e.attr(crate::theme_color::BESIDE).and_then(|v| v.parse::<u8>().ok()).map(|k| format!("@{k}"));
+    if let (Some(s), Some(c)) = (of, e.a.iter_mut().find(|a| &*a.0 == "loext:color-value")) {
+        c.1.push_str(&s);
+    }
+}
 /// A colour that says beside it that it is of the theme says it after itself.
 pub fn join_theme(e: &mut El) {
     let v: Vec<_> = e.elems().filter_map(|x| crate::theme_color::joined(&x.n, &|k| x.attr(k), x.elems().filter_map(|t| Some((t.attr("loext:type")?, t.attr("loext:value")?))))).collect();

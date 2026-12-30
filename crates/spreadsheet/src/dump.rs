@@ -203,6 +203,10 @@ fn row(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, k: &Changes, 
     if k.outline || before.is_none() {
         v.extend(crate::outline::row_attrs(&h.outline, f));
     }
+    // With the others hidden all at once, one that the file did not have would be seen for being in it.
+    if before.is_none() && h.rest_is_hidden() && h.height.size(f) == 0. && !v.iter().any(|x| x.0 == "hidden") {
+        v.push(("hidden", Some("1".into())));
+    }
     let a = match before {
         Some(t) => with_attrs(t.attrs, &v),
         None => with_attrs(&format!(" r=\"{}\"", f + 1), &v),

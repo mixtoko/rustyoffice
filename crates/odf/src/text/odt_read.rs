@@ -1301,7 +1301,7 @@ impl<'a> Reader<'a> {
             let Some(t) = tall(l, h) else { return (own, own, None) };
             let (height, sep) = area(pl, kind);
             // With no gap to keep, one that grows pushes the text by itself: its margin stays as it was.
-            let grown = if sep == 0. && next.is_none() && own + height > 0. { 0. } else { t.max(tall(l, even).unwrap_or(0.)) + sep };
+            let grown = if sep == 0. && next.is_none() { 0. } else { t.max(tall(l, even).unwrap_or(0.)) + sep };
             (own, own + height.max(grown), Some(t))
         };
         let next_layout = next.and_then(|s| s.attr("style:page-layout-name")).and_then(|l| self.layout(l));
@@ -1435,8 +1435,19 @@ impl<'a> Reader<'a> {
         }
         self.own_gap(c);
     }
-    /// The first block of a section says how far its columns would be, if it is not as in the others.
+    /// The first block of a section says how far its columns would be, if it is not as in the others, and
+    /// which headers it has if it goes on in the page of another one.
     fn own_gap(&mut self, c: &E) {
+        // Only there: each one that says its headers has them read again.
+        if self.sections.last().is_some_and(|s| s.blocks.iter().any(|b| !matches!(b, Block::Open(_)))) {
+            return;
+        }
+        if let Some(n) = c.attr("ro:heads").filter(|n| self.master_page(n).is_some()) {
+            let p = self.page_of(n);
+            for x in [Some(&mut self.page), self.sections.last_mut().filter(|s| s.continuous).map(|s| &mut s.page)].into_iter().flatten() {
+                (x.header, x.footer) = (p.header.clone(), p.footer.clone());
+            }
+        }
         if let Some(v) = c.attr("ro:column-gap").and_then(length).filter(|v| (0. ..1584.).contains(v)) {
             if let Some(s) = self.sections.last_mut().filter(|s| s.page.columns <= 1) {
                 s.page.column_gap = v;
@@ -1742,7 +1753,7 @@ impl<'a> Reader<'a> {
                             let before = std::mem::take(v);
                             self.set(before);
                             self.new_page(x);
-                        } else if flow {
+                        } else if flow && v.is_empty() {
                             self.own_gap(x);
                         }
                         let b = self.with_tables(x, Some(en));

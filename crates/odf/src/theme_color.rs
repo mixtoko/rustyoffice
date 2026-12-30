@@ -18,6 +18,11 @@ const SAID: &str = " \u{1}";
 pub fn said(what: &str, c: u32) -> String {
     if of_theme(c).is_some() { format!("{SAID}{what}=\"{}\"", c >> 24) } else { String::new() }
 }
+/// The same for what has no place for that element: an attribute for this program (`dom::join_stop`).
+pub fn beside(c: u32) -> String {
+    if of_theme(c).is_some() { format!(" {BESIDE}=\"{}\"", c >> 24) } else { String::new() }
+}
+pub const BESIDE: &str = "ro:theme";
 /// The attribute that has the colour of which one of those speaks.
 pub fn colour_of(said: &str) -> Option<&'static str> {
     let what = said.strip_prefix('\u{1}')?;

@@ -305,7 +305,8 @@ fn play(seed: u64) {
             same(before.last().unwrap(), &new, &format!("seed {seed}, {what}"));
         }
     }
-    saved(&mut e, &l);
+    let b = saved(&mut e, &l);
+    crate::in_place::check(&l, &Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap(), true);
     for x in before.iter().rev().skip(1) {
         e.undo(&mut l, false);
         same(x, &seen(&l), &format!("undone, seed {seed}"));
@@ -320,11 +321,81 @@ fn play(seed: u64) {
 #[test]
 fn as_reading_it_again() {
     let of = |n: &str, usual| std::env::var(n).map_or(usual, |n| n.parse().unwrap());
-    for seed in of("FROM", 0)..of("UNTIL", 200) {
+    // In the last one, rows go from what a fixed array reads, which has an error of a dynamic one.
+    for seed in (of("FROM", 0)..of("UNTIL", 200)).chain([1535]) {
         play(seed);
     }
 }
+/// An array that does not fit goes to the file with another error: the ones that read it have its own when
+/// it is opened again, in all the cells of an array too, and lose it with the rows they read.
+#[test]
+fn an_array_that_reads_one_that_does_not_fit() {
+    let (mut l, mut e) = with("<row r=\"2\"><c r=\"A2\"><v>1</v></c></row><row r=\"3\"><c r=\"B3\"><v>7</v></c></row>", "");
+    e.write(&mut l, 0, vec![(1, 1, "=A2:A4*2".into())]).unwrap();
+    e.write_array(&mut l, 0, Range { f0: 5, c0: 4, f1: 5, c1: 5 }, "=A2:B2*2").unwrap();
+    let show = |l: &Workbook| [(1, 1), (5, 4), (5, 5), (4, 4), (4, 5)].map(|(f, c)| l.visible(&l.sheets[0], f, c)).join(" ");
+    let again = |e: &mut Editor, l: &Workbook| {
+        let b = Workbook::from_package(&mut Package::from_bytes(e.bytes(l).unwrap()).unwrap(), &mut |_| {}).unwrap();
+        crate::in_place::check(l, &b, true);
+        show(&b)
+    };
+    assert_eq!(show(&l), "#¡DESBORDAMIENTO! 2 #¡DESBORDAMIENTO!  ");
+    assert_eq!(again(&mut e, &l), show(&l));
+    e.insert(&mut l, 0, Axis2::Rows, 1, -1).unwrap();
+    assert_eq!(show(&l), "7   #¡REF! #¡REF!");
+    assert_eq!(again(&mut e, &l), show(&l));
+}
 
+/// A relationship: its name, its kind, where it goes and whether that is outside.
+type Went = (String, String, String, bool);
+/// Every relationship goes to a part that there is, no two have the same name, each one that a part uses
+/// is its own, and all the parts are reached from the first. Returns where those of each part go.
+fn well_related(q: &mut Package, names: &[String]) -> std::collections::BTreeMap<String, Vec<(String, String)>> {
+    let mut all = std::collections::BTreeMap::new();
+    for n in std::iter::once("").chain(names.iter().map(String::as_str)).filter(|n| !n.ends_with(".rels")) {
+        // As they are written: reading them would hide one that is twice.
+        let written = q.part(&ooxml::parts::rels_path(n)).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+        let list: Vec<Went> = written.split("<Relationship ").skip(1).map(|x| {
+            let of = |k: &str| crate::chunks::attributes(x.split('>').next().unwrap().trim_end_matches('/')).find(|a| a.0 == k).map(|a| a.1.to_string());
+            let (to, external) = (of("Target").unwrap(), of("TargetMode").is_some_and(|m| m == "External"));
+            let to = if external || to.starts_with('#') { to } else { ooxml::resolve(n.rsplit_once('/').map_or("", |x| x.0), &to) };
+            (of("Id").unwrap(), of("Type").unwrap().rsplit('/').next().unwrap().to_string(), to, external)
+        }).collect();
+        let mut ids: Vec<&String> = list.iter().map(|r| &r.0).collect();
+        ids.sort();
+        assert!(ids.windows(2).all(|w| w[0] != w[1]), "{n} has one twice: {ids:?}");
+        for (id, _, to, _) in list.iter().filter(|r| !r.3 && !r.2.starts_with('#')) {
+            assert!(names.iter().any(|x| x.eq_ignore_ascii_case(to)), "{n}: {id} goes to {to}, that is not there");
+        }
+        if !n.is_empty() && !n.ends_with(".bin") {
+            let s = String::from_utf8_lossy(&q.part(n).unwrap()).into_owned();
+            for x in [" r:id=\"", " r:embed=\"", " r:link=\"", " r:pict=\""].iter().flat_map(|a| s.split(a).skip(1)) {
+                let id = x.split('"').next().unwrap();
+                assert!(id.is_empty() || list.iter().any(|r| r.0 == id), "{n} uses {id}, that it does not have: {list:?}");
+            }
+            // The kind of a sheet is that of its part.
+            if n == "xl/workbook.xml" {
+                for x in s.split("<sheet ").skip(1) {
+                    let id = x.split(" r:id=\"").nth(1).and_then(|x| x.split('"').next()).unwrap();
+                    assert!(list.iter().any(|r| r.0 == id && r.1 == "worksheet"), "{id}: {list:?}");
+                }
+            }
+        }
+        all.insert(n.to_string(), list.into_iter().map(|(id, kind, to, _)| (id, format!("{kind} {to}"))).collect::<Vec<_>>());
+    }
+    let (mut seen, mut next) = (std::collections::BTreeSet::new(), vec![String::new()]);
+    while let Some(n) = next.pop() {
+        for (_, to) in all.get(&n).into_iter().flatten() {
+            let to = to.split_once(' ').unwrap().1;
+            if let Some(x) = names.iter().find(|x| x.eq_ignore_ascii_case(to)).filter(|x| seen.insert(x.to_string())) {
+                next.push(x.clone());
+            }
+        }
+    }
+    let lost: Vec<_> = names.iter().filter(|n| !n.ends_with(".rels") && !n.eq_ignore_ascii_case("[content_types].xml") && !seen.contains(*n)).collect();
+    assert!(lost.is_empty(), "nothing goes to {lost:?}");
+    all
+}
 /// The parts of a file, with an element in each line. The results of the formulas are apart: saving
 /// has compared the ones there are with the workbook, and the ones that are not there are computed
 /// when it is opened.
@@ -351,10 +422,20 @@ fn parts_of(e: &mut Editor, l: &Workbook) -> std::collections::BTreeMap<String, 
     };
     let mut names: Vec<String> = q.names().map(String::from).collect();
     names.sort();
+    let places = well_related(&mut q, &names);
     for n in names {
         let b = q.part(&n).unwrap();
         // An empty row may be written in two ways.
         let mut s = String::from_utf8_lossy(&b).replace("\"></row>", "\"/>").replace("><", ">\n<");
+        // The number of a relationship depends on when it is made: what counts is where it goes.
+        for (id, to) in places.get(&n).into_iter().flatten() {
+            s = s.replace(&format!("=\"{id}\""), &format!("=\"-> {to}\""));
+        }
+        if n.to_lowercase().ends_with(".rels") {
+            let mut v: Vec<String> = s.lines().map(|x| x.split(' ').filter(|x| !x.starts_with("Id=")).collect::<Vec<_>>().join(" ")).collect();
+            v.sort();
+            s = v.join("\n");
+        }
         // Nor does the order of what a row or a cell says matter, and `spans` is
         // only a hint that goes when the row is written again.
         let sorted = |x: &str| {
@@ -410,7 +491,8 @@ fn as_writing_the_rows_each_time() {
     use crate::later::{AT_ONCE, LATER};
     let of = |n: &str, usual: u64| std::env::var(n).map_or(usual, |n| n.parse().unwrap());
     let before = LATER.get();
-    for seed in of("FROM", 0)..of("UNTIL", 120) {
+    // In the last ones, a copied sheet gets another number, and a height is undone with rows waiting.
+    for seed in (of("FROM", 0)..of("UNTIL", 120)).chain([230, 9103]) {
         println!("seed {seed}");
         let mut d = Dice(seed.wrapping_mul(104_729) + 11);
         let b = book(&mut d, seed as usize);
@@ -589,5 +671,51 @@ fn what_an_array_had_is_not_left_loose() {
         e.insert(&mut l, 0, Axis2::Rows, 2, -1).unwrap();
         e.write(&mut l, 0, vec![(0, 0, "5".into())]).unwrap();
         e.bytes(&l).unwrap();
+    }
+}
+/// Undoing what made a row taller leaves the file as it was: the height of its text is said only if it was.
+#[test]
+fn a_row_that_grows_and_is_undone() {
+    let text = "uno dos tres cuatro cinco seis siete ocho";
+    let cell = |c: &str, t: &str| format!("<c r=\"{c}\" s=\"2\" t=\"inlineStr\"><is><t>{t}</t></is></c>");
+    let wide = format!("<row r=\"5\">{}</row>", cell("A5", &[text; 3].join(" ")));
+    for (row, said) in [
+        ("<row r=\"2\"><c r=\"A2\"><v>1</v></c></row>".to_string(), None),
+        ("<row r=\"2\" ht=\"15\"><c r=\"A2\"><v>1</v></c></row>".into(), Some("15")),
+        (format!("<row r=\"2\">{}</row>", cell("A2", text)), None),
+        (format!("<row r=\"2\" ht=\"33\">{}</row>", cell("A2", text)), Some("33")),
+    ] {
+        let (_, mut e) = with(&format!("{row}{wide}"), "");
+        let name = e.parts[0].clone();
+        // The usual height is a little less than that of a line, as in many files.
+        let s = String::from_utf8(e.package.part(&name).unwrap()).unwrap();
+        let at = s.find("<sheetData").unwrap();
+        let before = s[..at].split("<sheetFormatPr").next().unwrap();
+        e.package.set(&name, format!("{before}<sheetFormatPr defaultRowHeight=\"14.4\"/>{}", &s[at..]).into_bytes());
+        let z = String::from_utf8(e.package.part("xl/styles.xml").unwrap()).unwrap();
+        e.package.set("xl/styles.xml", z.replace("</cellXfs>", "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><alignment wrapText=\"1\"/></xf></cellXfs>").into_bytes());
+        let b = e.package.write().unwrap();
+        let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        let mut e = Editor::new(b, false).unwrap();
+        let ht = |e: &mut Editor, l: &Workbook| {
+            let mut q = Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+            let s = String::from_utf8(q.part(&name).unwrap()).unwrap();
+            let t = s.split("<row r=\"2\"").nth(1).unwrap().split('>').next().unwrap();
+            t.split("ht=\"").nth(1).map(|x| x.split('"').next().unwrap().to_string())
+        };
+        let was = l.sheets[0].height.size(1);
+        for save in [false, true] {
+            e.drag_cells(&mut l, 0, Range::single(4, 0), Range::single(1, 1), true).unwrap();
+            let grown = l.sheets[0].height.size(1);
+            assert!(grown > was + 1., "{row}");
+            if save {
+                assert!(ht(&mut e, &l).is_some());
+            }
+            e.undo(&mut l, false);
+            assert_eq!((l.sheets[0].height.size(1), ht(&mut e, &l).as_deref()), (was, said), "{row} {save}");
+            e.undo(&mut l, true);
+            assert_eq!((l.sheets[0].height.size(1), ht(&mut e, &l).is_some()), (grown, true));
+            e.undo(&mut l, false);
+        }
     }
 }
