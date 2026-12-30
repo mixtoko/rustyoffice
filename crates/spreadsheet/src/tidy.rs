@@ -91,7 +91,7 @@ fn empty_rows(h: &Sheet, a: u32, b: u32) -> (Vec<u32>, usize) {
     h.comments.keys().chain(h.threads.keys()).for_each(|p| fill(&mut over, p.0, p.0));
     h.sparklines.iter().for_each(|s| fill(&mut over, s.cell.0, s.cell.0));
     for o in &h.objects {
-        if let Anchor::TwoCell(p, _) | Anchor::OneCell(p, ..) = &o.anchor {
+        if let Anchor::TwoCell(p, _) | Anchor::OneCell(p, ..) | Anchor::OnSide(p, _) | Anchor::OneCellOnSide(p, ..) = &o.anchor {
             fill(&mut over, p.row, crate::objects::end(h, &o.anchor).0 - 1);
         }
     }

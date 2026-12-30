@@ -70,14 +70,17 @@ pub fn bbox(h: &Sheet, a: &Anchor) -> [f64; 4] {
             [a.0, a.1, *w, *al]
         }
         Anchor::Absolute(x, y, w, al) => [*x, *y, *w, *al],
+        Anchor::OnSide(a, b) => crate::objects_many::on_its_side(bbox(h, &Anchor::TwoCell(*a, *b))),
+        Anchor::OneCellOnSide(a, w, al) => crate::objects_many::on_its_side(bbox(h, &Anchor::OneCell(*a, *al, *w))),
     }
 }
 /// How many rows and columns there are up to the end of something over the cells.
 pub(crate) fn end(h: &Sheet, a: &Anchor) -> (u32, u32) {
     let (p, q) = match a {
-        Anchor::TwoCell(p, q) => (*p, *q),
+        Anchor::TwoCell(p, q) | Anchor::OnSide(p, q) => (*p, *q),
         a => {
-            let [x, y, w, al] = bbox(h, a);
+            let seen = if let Anchor::OneCellOnSide(p, w, al) = a { Anchor::OneCell(*p, *al, *w) } else { *a };
+            let [x, y, w, al] = bbox(h, &seen);
             (point(h, x, y), point(h, x + w, y + al))
         }
     };
@@ -785,7 +788,8 @@ mod image_tests {
         // Smaller cells make smaller what follows them, and it is not taken for something cut.
         e.turn_shape(&mut l, 0, 2, 90.).unwrap();
         e.height(&mut l, 0, 0, 1, 5.).unwrap();
-        assert!(at(&saved(&mut e, &l).1)[2].0[2] < 140.);
+        assert!(at(&l)[2].0[3] < 60.);
+        assert_eq!(at(&saved(&mut e, &l).1)[2], at(&l)[2]);
     }
     #[test]
     fn crop_look_and_replace() {

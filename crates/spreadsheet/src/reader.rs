@@ -1261,14 +1261,19 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         })
     };
     let length = |k: &str, x: &str| a.child(k).and_then(|e| e.num::<f64>(x)).unwrap_or(0.).clamp(0., 1e9) / EMU;
+    let drawn = a.children.iter().map(|x| ooxml::math_run::in_pair_node(x).unwrap_or(x)).find(|e| ["sp", "cxnSp", "pic", "grpSp"].iter().any(|n| e.is(n)));
+    let frame = drawn.and_then(|x| x.child("spPr").or(x.child("grpSpPr"))?.child("xfrm"));
+    let turn = frame.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).unwrap_or(0.) / 60_000.;
+    // Whether a size is that of the cells of something that lies on its side, and not its own.
+    let lies = |seen: (f64, f64)| {
+        let own = frame.and_then(|f| f.child("ext")).and_then(|e| Some((e.num::<f64>("cx")? / EMU, e.num::<f64>("cy")? / EMU)));
+        ooxml::on_its_side(turn) && !own.is_some_and(|own| ooxml::as_not_turned(seen, own))
+    };
     let anchor = match &*a.name {
         "twoCellAnchor" => match (point("from"), point("to")) {
             (Some(x), Some(y)) => {
                 let mut both = Anchor::TwoCell(x, y);
                 let mut seen = crate::objects::bbox(h, &both);
-                let drawn = a.children.iter().find(|e| ["sp", "cxnSp", "pic", "grpSp"].iter().any(|n| e.is(n)));
-                let frame = drawn.and_then(|x| x.child("spPr").or(x.child("grpSpPr"))?.child("xfrm"));
-                let turn = frame.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).unwrap_or(0.) / 60_000.;
                 let cut = seen;
                 if let Some((off, ext)) = frame.filter(|_| turn != 0.).and_then(|f| f.child("off").zip(f.child("ext"))) {
                     let v = |e: &ooxml::xml::Node, k: &str| e.num::<f64>(k).filter(|v| v.is_finite()).unwrap_or(0.) / EMU;
@@ -1276,8 +1281,8 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
                 }
                 // Our versions before 0.5.1 said the cells of the shape as if it was not turned: then
                 // they are of its size.
-                let as_it_is = frame.and_then(|f| f.child("ext")).and_then(|e| Some((e.num::<f64>("cx")? / EMU, e.num::<f64>("cy")? / EMU))).is_some_and(|own| ooxml::as_not_turned((seen[2], seen[3]), own));
-                let lies = ooxml::on_its_side(turn) && !as_it_is;
+                let lies = lies((seen[2], seen[3]));
+                let whole = seen == cut;
                 if lies || seen != cut {
                     if lies {
                         seen = crate::objects_many::on_its_side(seen);
@@ -1292,6 +1297,9 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
                 }
                 let [left, top, w, al] = seen;
                 match a.attr("editAs") {
+                    // As it was read, so that it goes on growing with those cells.
+                    None | Some("twoCell") if lies && whole => Anchor::OnSide(x, y),
+                    Some("oneCell") if lies && whole => Anchor::OneCellOnSide(x, w.max(0.), al.max(0.)),
                     Some("oneCell") => match both {
                         Anchor::TwoCell(x, _) => Anchor::OneCell(x, w.max(0.), al.max(0.)),
                         both => both,
@@ -1303,14 +1311,18 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
             _ => return,
         },
         "oneCellAnchor" => match point("from") {
-            Some(x) => Anchor::OneCell(x, length("ext", "cx"), length("ext", "cy")),
+            Some(x) => {
+                let (w, al) = (length("ext", "cx"), length("ext", "cy"));
+                if lies((w, al)) { Anchor::OneCellOnSide(x, al, w) } else { Anchor::OneCell(x, w, al) }
+            }
             None => return,
         },
         "absoluteAnchor" => {
-            // The box is that of before turning it, and that of what stands up may begin out of the sheet.
-            let turned = a.children.iter().map(|x| ooxml::math_run::in_pair_node(x).unwrap_or(x)).find_map(|x| x.child("spPr").or(x.child("grpSpPr"))?.child("xfrm")?.num::<f64>("rot")).is_some_and(|r| r.is_finite() && r != 0.);
-            let pos = |k: &str| a.child("pos").and_then(|e| e.num::<f64>(k)).filter(|v| v.is_finite()).unwrap_or(0.).clamp(if turned { -1e9 } else { 0. }, 1e9) / EMU;
-            Anchor::Absolute(pos("x"), pos("y"), length("ext", "cx"), length("ext", "cy"))
+            // That of what stands up may begin out of the sheet.
+            let pos = |k: &str| a.child("pos").and_then(|e| e.num::<f64>(k)).filter(|v| v.is_finite()).unwrap_or(0.).clamp(if turn != 0. { -1e9 } else { 0. }, 1e9) / EMU;
+            let seen = [pos("x"), pos("y"), length("ext", "cx"), length("ext", "cy")];
+            let [x, y, w, al] = if lies((seen[2], seen[3])) { crate::objects_many::on_its_side(seen) } else { seen };
+            Anchor::Absolute(x, y, w, al)
         }
         _ => return,
     };

@@ -414,7 +414,8 @@ fn anchor_for(h: &Sheet, s: &Spot, was: &Anchor) -> Anchor {
     let [x, y, w, t] = s.at;
     let edge = |v: f64| if v > -0.5 { v.max(0.) } else { v };
     let (x, y) = (edge(x), edge(y));
-    if x < 0. || y < 0. { Anchor::Absolute(x, y, w, t) } else { Anchor::like(was.hold(), h, [x, y, w, t]) }
+    let new = if x < 0. || y < 0. { Anchor::Absolute(x, y, w, t) } else { Anchor::like(was.hold(), h, [x, y, w, t]) };
+    new.lying(h, was.hold(), ooxml::on_its_side(s.turn.into()))
 }
 /// Says in the drawing and in the sheet what the ends of a line are glued to.
 fn glue(t: &mut Tree, h: &mut Sheet, k: usize, joins: [Option<(u32, u32)>; 2]) {

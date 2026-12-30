@@ -2020,6 +2020,8 @@ impl Ods {
                 Ev::Text => {}
             }
         }
+        // Those after the last one are as the sheet says, and not as that one.
+        h.heights.push((st.row, st.y, h.default_height.map_or(self.row_height, |a| a.0)));
         if h.outline.0.folded && st.row < MAX_ROWS {
             st.pending_items.push((st.row, 1, RowFormat { folded: true, ..Default::default() }));
         }

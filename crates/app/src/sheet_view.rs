@@ -2175,7 +2175,7 @@ fn range(s: &State) -> Range {
 /// Whether an object is a line that goes straight across or down, and not something whose cells are hidden.
 fn is_flat_line(o: &spreadsheet::Object, h: &Sheet) -> bool {
     matches!(&o.content, Content::Shape(s) if s.line) && match &o.anchor {
-        Anchor::TwoCell(p, q) => {
+        Anchor::TwoCell(p, q) | Anchor::OnSide(p, q) => {
             let seen = |x: &spreadsheet::Axis, a: u32, b: u32| if a == b { x.size(a) > 0. } else { x.pos(b) - x.pos(a) >= 1. };
             seen(&h.width, p.col, q.col) && seen(&h.height, p.row, q.row)
         }
@@ -2187,6 +2187,14 @@ fn is_flat_line(o: &spreadsheet::Object, h: &Sheet) -> bool {
 fn ends(a: Anchor, h: &Sheet, vertical: bool, wider: f64) -> (f64, f64) {
     let b = spreadsheet::objects::bbox(h, &a);
     let k = vertical as usize;
+    // Lying on its side, it is the box of its cells that grows, or that begins in the one it moves with.
+    if let (Anchor::OnSide(..) | Anchor::OneCellOnSide(..), false) = (a, wider == 1.) {
+        let ([x, y, w, t], grows) = (b, matches!(a, Anchor::OnSide(..)));
+        let across = if grows { t } else { t / wider };
+        let center = [x + (w - t) / 2. + across / 2., y + t / 2.][k];
+        let long = if vertical { if grows { t * wider } else { t } } else { w / wider };
+        return (center - long / 2., center + long / 2.);
+    }
     let grows = vertical || matches!(a, Anchor::TwoCell(..));
     (b[k], b[k] + b[k + 2] / if grows { 1. } else { wider })
 }
