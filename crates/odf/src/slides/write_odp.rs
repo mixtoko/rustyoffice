@@ -1628,7 +1628,12 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                     };
                     let levels: Vec<Option<Paragraph>> = (0..9).map(level).collect();
                     let from = o.len();
-                    let shown = if replaced(m.class, &t, ctx) { emptied(&t.paragraphs) } else { t.paragraphs.clone() };
+                    let mut shown = if replaced(m.class, &t, ctx) { emptied(&t.paragraphs) } else { t.paragraphs.clone() };
+                    // Its master says a side, and in ODF where it starts: from right to left that is the other one.
+                    for p in shown.iter_mut().filter(|p| p.rtl == Some(true) && p.align.is_none()) {
+                        let of = if m.class == Class::Title { ctx.p.masters.get(ctx.master).map(|x| x.title.clone()) } else { levels.get(p.level as usize).cloned().flatten() };
+                        p.align = of.filter(|l| l.rtl != Some(true)).and_then(|l| l.align).filter(|a| matches!(a, Align::Left | Align::Right));
+                    }
                     paragraphs(o, &shown, ctx, body, &levels);
                     if ctx.in_master && !ctx.drawing {
                         let letter = t.paragraphs.first().map(|p| font_attrs(&Char { link: None, ..p.end.clone() }, ctx)).filter(|a| !a.is_empty() && m.class == Class::Footer);

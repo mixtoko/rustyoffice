@@ -164,6 +164,10 @@ pub fn join_drop_caps(v: &mut Vec<Block>, styles: &[Style], usual: &PropC) {
     }
     for b in v {
         if let Block::Index(x) = b {
+            // The field of the index begins in its first entry, after the letter of it.
+            if x.title.last().is_some_and(|b| matches!(b, Block::P(p) if p.pp.drop_cap.is_some_and(|d| d.letters == 0))) {
+                x.blocks.splice(0..0, x.title.pop());
+            }
             join_drop_caps(&mut x.title, styles, usual);
             join_drop_caps(&mut x.blocks, styles, usual);
         }
@@ -283,6 +287,7 @@ pub fn split_drop_cap(p: &Paragraph) -> Option<(Paragraph, Paragraph)> {
         }
     }
     let frame = Paragraph {
+        only_page: false,
         style: p.style.clone(),
         pp: PropP { drop_cap: Some(DropCap { letters: 0, own: None, ..d }), before: Some(0.), after: Some(0.), line_spacing: Some(LineRule::Exact(tall)), ..Default::default() },
         pc: PropC::default(),

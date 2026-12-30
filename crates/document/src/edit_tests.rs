@@ -2285,6 +2285,26 @@ fn a_list_does_not_count_covered_cells() {
     }
 }
 
+/// Nor when the numbers come with the style, or with the file.
+#[test]
+fn the_paragraph_of_a_covered_cell_has_no_number() {
+    let n = |t: &str| p(t).replace("<w:p>", "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr>");
+    let row = |m: &str, a: &str, b: &str| format!("<w:tr><w:tc><w:tcPr>{m}</w:tcPr>{}</w:tc><w:tc>{}</w:tc></w:tr>", n(a), n(b));
+    let table = format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"2000\"/></w:tblGrid>{}{}{}</w:tbl>", row("<w:vMerge w:val=\"restart\"/>", "b", "c"), row("<w:vMerge/>", "", "d"), row("", "e", "f"));
+    let mut e = editor_with(&p("a"));
+    e.set_list((e.start(), e.start()), &crate::edit::number_library().remove(0)).unwrap();
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+    let at = x.find("<w:sectPr").unwrap();
+    q.set("word/document.xml", format!("{}{table}{}{}", &x[..at], n("g"), &x[at..]).into_bytes());
+    let e = Editor::new(q.write().unwrap()).unwrap();
+    let mut marks = vec![];
+    crate::paragraphs(&e.doc.sections[0].blocks, &mut |p| marks.push((p.text(), p.mark.as_ref().map(|m| m.text.clone()))));
+    assert_eq!(marks.len(), 8);
+    assert!(marks.iter().all(|m| m.1.is_none() == m.0.is_empty()), "{marks:?}");
+    assert!(marks[7].1.as_ref().is_some_and(|m| m.contains('7')), "{marks:?}");
+}
+
 /// The big letter that begins a paragraph is a paragraph of its own, which nobody sees as one: there was a number less.
 #[test]
 fn a_list_does_not_count_a_drop_cap() {

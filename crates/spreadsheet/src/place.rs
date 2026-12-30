@@ -103,6 +103,20 @@ mod tests {
     use crate::split::Panes;
     use crate::Workbook;
 
+    /// It is changed with nothing else to save, also after saving other things.
+    #[test]
+    fn seen_by_pages_or_not_as_it_was_left() {
+        let mut q = crate::blank::template("Hoja1");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, vec![(0, 0, "1".into())]).unwrap();
+        for paged in [false, true, true, false, true] {
+            l.places = vec![Place { paged, ..Default::default() }];
+            let b = e.bytes(&l).unwrap();
+            let n = Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+            assert_eq!((n.sheets[0].page_layout, n.visible(&n.sheets[0], 0, 0)), (paged, "1".into()));
+        }
+    }
     #[test]
     fn each_pane_opens_where_it_was_left() {
         let mut q = crate::blank::template("Hoja1");

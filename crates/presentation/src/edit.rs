@@ -741,6 +741,10 @@ impl Editor {
     pub fn set_says(&mut self, s: crate::Says) {
         self.read_says = s;
     }
+    /// Whether something drawn says what its slide is called: with another title it is no longer as it was.
+    pub fn title_is_said(&self) -> bool {
+        self.reader.says().title || self.read_says.title
+    }
     /// End of the text of a body.
     pub fn text_end(&mut self, i: usize, body: u32) -> BodyPos {
         let l = self.long(i, body);

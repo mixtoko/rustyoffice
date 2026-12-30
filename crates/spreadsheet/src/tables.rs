@@ -569,6 +569,13 @@ pub(crate) fn without_columns(formula: &str, t: &Table, here: bool, gone: &dyn F
     })
 }
 
+/// A formula after the tables that `gone` knows by their names go away: what named them is `#REF!`.
+pub(crate) fn without(formula: &str, gone: &dyn Fn(&str) -> bool) -> Option<String> {
+    let v = tokens(formula);
+    let lost = |k: usize| matches!(&v[k], Token::Ident(t) if split_ref(t).map_or_else(|| alone(&v, k) && gone(t), |x| !x.0.is_empty() && gone(x.0)));
+    (0..v.len()).any(lost).then(|| (0..v.len()).map(|k| if lost(k) { "#REF!" } else { v[k].text() }).collect())
+}
+
 /// A formula with each reference to the table replaced by its cells (`$B$2:$B$9`, or `B5` for
 /// the row of the cell), as seen from cell `at` of sheet `here`.
 pub(crate) fn to_a1(formula: &str, t: &Table, own_sheet: Option<&str>, at: (u32, u32), here: bool) -> Option<String> {

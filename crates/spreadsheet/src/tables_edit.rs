@@ -475,11 +475,11 @@ impl Editor {
         }
         self.put_rewritten(l, all)
     }
-    /// Rewrites with `f` what names the table `name` and is not in a cell: validations, conditional
+    /// Rewrites with `f` what names one of those tables and is not in a cell: validations, conditional
     /// formats, links, charts, and with `source` the pivot tables that take their data from it.
-    fn rewrite_parts(&mut self, l: &mut Workbook, name: &str, f: &dyn Fn(&str) -> Option<String>, source: &dyn Fn(&mut Elem)) -> R<()> {
+    fn rewrite_parts(&mut self, l: &mut Workbook, names: &[&str], f: &dyn Fn(&str) -> Option<String>, source: &dyn Fn(&mut Elem)) -> R<()> {
         // Letters with accents can be written as `&#241;`: when in doubt, look.
-        let mentions = |s: &str| tables::mentions(s, name) || s.contains("&#");
+        let mentions = |s: &str| s.contains("&#") || names.iter().any(|n| tables::mentions(s, n));
         let fix = |root: &mut Elem| {
             let mut changed = false;
             root.walk_mut(&mut |e| {
@@ -498,7 +498,7 @@ impl Editor {
                     e.set_attr(k, &n);
                     changed = true;
                 }
-                if e.is("worksheetSource") && e.attr("ref").is_none() && e.attr("name").is_some_and(|n| n.eq_ignore_ascii_case(name)) {
+                if e.is("worksheetSource") && e.attr("ref").is_none() && e.attr("name").is_some_and(|n| names.iter().any(|x| n.eq_ignore_ascii_case(x))) {
                     source(e);
                     changed = true;
                 }
@@ -605,7 +605,7 @@ impl Editor {
                 s.show_table_rows(l, i, k);
             }
             if name != t.name {
-                s.rewrite_parts(l, &t.name, &|f| tables::renamed(f, &t, false, &name, &[]), &|e| e.set_attr("name", &name))?;
+                s.rewrite_parts(l, &[&t.name], &|f| tables::renamed(f, &t, false, &name, &[]), &|e| e.set_attr("name", &name))?;
             }
             Ok(())
         })
@@ -850,12 +850,23 @@ impl Editor {
             v.remove(k);
             s.swap_tables(l, i, v);
             s.tidy_slicers(l)?;
-            s.rewrite_parts(l, &t.name, &|f| tables::to_a1(f, &t, Some(&sheet), (0, 0), false), &|e| {
+            s.rewrite_parts(l, &[&t.name], &|f| tables::to_a1(f, &t, Some(&sheet), (0, 0), false), &|e| {
                 e.remove_attr("name");
                 e.set_attr("ref", &t.range.a1());
                 e.set_attr("sheet", &sheet);
             })
         })
+    }
+    /// What names a table of the sheet `i`, which is going away, is `#REF!` in the others.
+    pub(crate) fn lose_tables(&mut self, l: &mut Workbook, i: usize) -> R<()> {
+        let names: Vec<String> = l.sheets[i].tables.iter().map(|t| t.name.clone()).collect();
+        if names.is_empty() {
+            return Ok(());
+        }
+        let low: crate::structure::Names = names.iter().map(|n| n.to_lowercase()).collect();
+        let gone = |f: &str| crate::structure::uses(f, &low).then(|| tables::without(f, &|n| low.contains(&n.to_lowercase()))).flatten();
+        self.rewrite_formulas(l, true, &|h, _, f| if h == i { None } else { gone(f) })?;
+        self.rewrite_parts(l, &names.iter().map(|n| &**n).collect::<Vec<_>>(), &gone, &|_| ())
     }
     /// Removes the part of a table and what points to it.
     fn drop_part(&mut self, l: &mut Workbook, i: usize, t: &Table) -> R<()> {
