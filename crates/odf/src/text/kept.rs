@@ -490,6 +490,10 @@ impl Kept {
         };
         Some(pad(&g.was).unwrap_or(0.) + whole)
     }
+    /// What that attribute was.
+    pub fn was(&self, n: &str) -> Option<&str> {
+        self.0.iter().flat_map(|g| g.iter()).flat_map(|g| &g.was).find(|x| x.0 == n).map(|x| x.1.as_str())
+    }
     /// Without that group.
     pub fn without(&mut self, n: u8) {
         if let Some(g) = self.0.as_ref().filter(|g| g.iter().any(|g| g.n == n)) {

@@ -161,6 +161,16 @@ pub(crate) fn runs_of(v: impl Iterator<Item = (u32, f32)>) -> Vec<Run> {
     o
 }
 
+impl crate::Sheet {
+    /// Whether the group of a summary is folded: it says so, or all of it is hidden and not by a filter, as in the
+    /// files that do not say it.
+    pub fn folded(&self, rows: bool, summary: u32) -> bool {
+        let e = &self.outline;
+        let axis = if rows { &self.height } else { &self.width };
+        e.collapsed(rows).contains(&summary) || e.from_summary(rows, summary).is_some_and(|(a, b)| axis.pos(b + 1) - axis.pos(a) == 0. && !(rows && (a..=b).any(|f| self.filtered(f))))
+    }
+}
+
 impl Editor {
     /// Shows or hides rows or columns `a..=b`, keeping the size they had.
     pub(crate) fn show(&mut self, l: &mut Workbook, i: usize, rows: bool, a: u32, b: u32, show: bool) {
@@ -281,8 +291,8 @@ impl Editor {
         let e = &l.sheets[i].outline;
         let Some(g) = e.from_summary(rows, summary) else { return Err("Aquí no hay ningún grupo".into()) };
         let n = e.axis(rows).level(summary) + 1;
-        let collapsed = e.collapsed(rows).contains(&summary);
-        self.fold(l, i, rows, g, n, !collapsed)
+        let folded = l.sheets[i].folded(rows, summary);
+        self.fold(l, i, rows, g, n, !folded)
     }
     fn fold(&mut self, l: &mut Workbook, i: usize, rows: bool, g: (u32, u32), n: u8, fold: bool) -> R<()> {
         let focus = if rows { Range { f0: g.0, c0: 0, f1: g.1, c1: MAX_COLS - 1 } } else { Range { f0: 0, c0: g.0, f1: MAX_ROWS - 1, c1: g.1 } };
@@ -379,8 +389,11 @@ pub(crate) fn dump(a: &mut Tree, pre: &str, e: &Outline, k: &Changes, order: &[&
         return;
     }
     // Columns: split the `col` entries at the edges of every stretch, then mark them.
-    let edges: Vec<_> = e.columns.runs().iter().map(|&(x, y, _)| (x, y - 1, None, None)).collect();
-    crate::dump::columns_apart(a, pre, 1., &edges, &|c| e.columns.level(c));
+    // The one that says whether a group is folded needs an entry too.
+    let mut edges: Vec<_> = e.columns.runs().iter().map(|&(x, y, _)| (x, y - 1, None, None)).collect();
+    edges.extend(e.collapsed_cols.iter().map(|&c| (c, c, None, None)));
+    edges.sort_by_key(|t| t.0);
+    crate::dump::columns_apart(a, pre, 1., &edges, &|c| e.columns.level(c) | u8::from(e.collapsed_cols.contains(&c)) << 7);
     if let Some(cols) = a.root.child_mut("cols") {
         for c in cols.elems_mut() {
             let Some(x) = c.attr("min").and_then(|m| m.parse::<u32>().ok()).and_then(|m| m.checked_sub(1)) else { continue };
@@ -622,6 +635,37 @@ mod tests {
             let levels = |l: &Workbook| (0..8).map(|c| (l.sheets[0].outline.columns.level(c), l.sheets[0].width.size(c) == 0.)).collect::<Vec<_>>();
             assert_eq!(levels(&n), levels(&l), "{fold}");
             assert_eq!(levels(&n).iter().map(|x| x.0).collect::<Vec<_>>(), [0, 0, 1, 2, 2, 1, 0, 0]);
+            assert_eq!(n.sheets[0].outline.collapsed_cols, l.sheets[0].outline.collapsed_cols, "{fold}");
+        }
+    }
+    /// The button of a folded group is over a column with nothing of its own: it was not saved, and the first click
+    /// on it after opening the file did nothing.
+    #[test]
+    fn a_folded_group_of_columns_opens_with_one_click() {
+        let (mut l, mut e) = workbook(&["a;b;c;d"]);
+        e.group(&mut l, 0, false, 1, 2, true).unwrap();
+        e.group_button(&mut l, 0, false, 3).unwrap();
+        let b = e.bytes(&l).unwrap();
+        let mut n = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        assert_eq!(n.sheets[0].width.size(1), 0.);
+        assert_eq!(n.sheets[0].outline.collapsed_cols, [3].into());
+        Editor::new(b, false).unwrap().group_button(&mut n, 0, false, 3).unwrap();
+        assert!(n.sheets[0].width.size(1) > 0. && n.sheets[0].width.size(3) > 0.);
+    }
+    /// Hidden without saying it is folded, as other programs may leave it.
+    #[test]
+    fn a_hidden_group_opens_with_one_click() {
+        for rows in [false, true] {
+            let (mut l, mut e) = workbook(&["a;b;c;d", "1;2;3;4", "5;6;7;8", "9;10;11;12"]);
+            e.group(&mut l, 0, rows, 1, 2, true).unwrap();
+            e.show_rows(&mut l, 0, rows, &[(1, 2)], false).unwrap();
+            assert!(l.sheets[0].outline.collapsed(rows).is_empty() && l.sheets[0].folded(rows, 3));
+            e.group_button(&mut l, 0, rows, 3).unwrap();
+            assert!(!l.sheets[0].folded(rows, 3));
+            let h = &l.sheets[0];
+            assert!(if rows { h.height.size(1) } else { h.width.size(1) } > 0.);
+            e.group_button(&mut l, 0, rows, 3).unwrap();
+            assert!(l.sheets[0].folded(rows, 3));
         }
     }
     #[test]

@@ -4845,6 +4845,12 @@ impl Editor {
             before = line.iter().all(|p| self.struck(*p, 0)) || cur.i == 0 && !self.seen_before(cur.p);
             cur.p = if before { *first } else { *last };
         }
+        // Nor between a drop cap and the rest of its paragraph.
+        if let Some((cap, rest)) = self.cap_and_rest(cur.p, true) {
+            empty = false;
+            before &= cur.p == cap;
+            cur.p = if before { cap } else { rest };
+        }
         self.step(sel, false, |e| {
             let width = e.text_width(cur.p).max(72.);
             let w = (width * 20. / cols as f32) as i32;
@@ -5022,6 +5028,7 @@ impl Editor {
     }
     /// The same, with the SVG it was made from.
     pub fn insert_picture(&mut self, sel: Selection, b: Vec<u8>, svg: Option<Vec<u8>>, ext: &str, w: u32, h: u32) -> R<Selection> {
+        let sel = self.out_of_cap(sel);
         let dir = self.part.rsplit_once('/').map_or("word", |d| d.0).to_string();
         let n = (1..).find(|n| ["png", "jpg", "jpeg", "gif", "bmp", "svg"].iter().all(|e| !self.q.exists(&format!("{dir}/media/imagen{n}.{e}")))).unwrap_or(1);
         let kind = if ext == "jpg" { "image/jpeg".into() } else { format!("image/{ext}") };

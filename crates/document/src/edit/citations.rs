@@ -10,6 +10,19 @@ fn is_bibliography(i: &str) -> bool {
     super::contents::first_word(i, "BIBLIOGRAPHY")
 }
 
+/// Inside the text of a citation, which is written again: where what is put goes after it, as an
+/// element and its place there, and the position in the text.
+pub(super) fn after_citation(x: &Elem, f: &[Font], i: u32) -> Option<(Vec<usize>, usize, u32)> {
+    let (c, until) = fields(x).into_iter().find_map(|c| super::references::result_span(f, &c).filter(|(a, b)| *a < i && i < *b).map(|r| (c, r.1)))?;
+    bib::parse_citation(&instruction(x, &c))?;
+    let mut at = x.path(if c.simple { c.begin? } else { c.end? })?;
+    if let Some(run) = (1..=at.len()).find(|n| x.at_path(&at[..*n]).is_some_and(|e| e.is("r") || e.child("sdtPr").is_some_and(|p| p.child("citation").is_some()))) {
+        at.truncate(run);
+    }
+    let (k, parent) = at.split_last()?;
+    Some((parent.to_vec(), k + 1, until))
+}
+
 impl Editor {
     /// The part with the sources, if the document has one.
     fn sources_part(&mut self) -> Option<usize> {

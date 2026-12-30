@@ -58,9 +58,11 @@ fn drop_cap_from_the_dialog() {
     assert_eq!(texts(&mut b), ["Erase una vez"]);
     // Out of range: the dialog stays with the reason.
     b.app.writer_layout_cmd(Am::DropCap);
-    set(&mut b, 1, "40");
-    b.app.writer_layout_cmd(Am::Accept);
-    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
+    for lines in ["40", "2,5"] {
+        set(&mut b, 1, lines);
+        b.app.writer_layout_cmd(Am::Accept);
+        assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()), "{lines}");
+    }
 }
 
 #[test]

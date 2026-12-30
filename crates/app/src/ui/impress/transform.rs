@@ -103,7 +103,7 @@ impl SlidesView {
         }
     }
     /// Where each shape goes with the gesture under way.
-    fn together_now(&self) -> Vec<(u32, [f32; 4], f32)> {
+    pub(super) fn together_now(&self) -> Vec<(u32, [f32; 4], f32)> {
         let mut v = self.together();
         match self.gesture {
             Gesture::SizeAll { box0, bbox, .. } => v.iter_mut().for_each(|f| f.1 = carried(f.1, f.2, box0, bbox)),

@@ -369,7 +369,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     // Neither do those of a section that took whole pages: the layout of the page never had them.
     let of_section: Vec<bool> = d.sections.iter().map(|s| s.page.columns > 1 && s.page.layout.as_ref().is_some_and(|l| l.columns() != s.page.columns && l.holds(d, &s.page))).collect();
     let part_of_page = |i: usize| d.sections[i].page.columns > 1 && (sections_only || of_section[i] || d.sections[i].continuous || d.sections.get(i + 1).is_some_and(|n| n.continuous));
-    // How far the columns of a page without them will be. One for all: it does not make pages of two kinds.
+    // How far the columns of a page without them will be. One for all: it does not make pages of two kinds. The first block of a section says another.
     let mut to_come = d.sections.iter().filter(|s| s.page.columns <= 1).map(|s| s.page.column_gap);
     let to_come = to_come.next().filter(|g| to_come.all(|x| x == *g)).unwrap_or(Page::default().column_gap);
     let page_of = |i: usize| {
@@ -465,6 +465,13 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         if i > 0 && s.continuous && !columns && !part_of_page(i - 1) {
             if let Some(k) = b.find([' ', '>', '/']).filter(|_| b.starts_with("<text:") || b.starts_with("<table:")) {
                 b.insert_str(k, if d.sections[i - 1].line { " ro:section=\"continuous\" ro:line=\"true\"" } else { " ro:section=\"continuous\"" });
+            }
+        }
+        // Of several with one column, each says how far others would be if that of all is another.
+        if s.page.columns <= 1 && (s.page.column_gap - to_come).abs() > 0.05 {
+            let first = ["<text:p", "<text:h", "<table:table"].iter().filter_map(|t| b.match_indices(t).map(|m| m.0 + t.len()).find(|k| b[*k..].starts_with([' ', '>', '/']))).min();
+            if let Some(k) = first {
+                b.insert_str(k, &format!(" ro:column-gap=\"{}\"", pt(s.page.column_gap)));
             }
         }
         if columns {
@@ -973,8 +980,11 @@ impl OdtWriter<'_> {
         let top = if header { p.header_dist.min(m[0]) } else { m[0] };
         let bottom = if footer { p.footer_dist.min(m[2]) } else { m[2] };
         // A border sits between the margin and the text: ODF's margin ends where it starts.
-        let stub = |k: usize| p.borders[k].as_ref().map_or(0., |b| b.space + b.whole());
-        let mg = [(top - stub(0)).max(0.), (bottom - stub(1)).max(0.), (m[3] + p.gutter - stub(2)).max(0.), (m[1] - stub(3)).max(0.)];
+        // One that would be out of the paper, which in Word takes no room from the text, comes closer to
+        // the text, or is only noted if it does not fit at all.
+        let room = [top, bottom, m[3] + p.gutter, m[1]];
+        let gap = |k: usize| p.borders[k].as_ref().map(|b| (room[k].max(0.) - b.whole()).min(b.space)).filter(|g| *g >= 0.);
+        let mg = [0, 1, 2, 3].map(|k| (room[k] - gap(k).zip(p.borders[k].as_ref()).map_or(0., |(g, b)| g + b.whole())).max(0.));
         let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}><style:page-layout-properties fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", pt(p.width), pt(p.height), if p.horizontal { "landscape" } else { "portrait" }, pt(mg[0]), pt(mg[1]), pt(mg[2]), pt(mg[3]));
         if let Some(f) = &p.background {
             let _ = write!(pages, " fo:background-color=\"#{f}\"");
@@ -1001,7 +1011,13 @@ impl OdtWriter<'_> {
         }
         for (k, side) in ["top", "bottom", "left", "right"].iter().enumerate() {
             if let Some(b) = &p.borders[k] {
-                let _ = write!(pages, " fo:border-{side}=\"{}\" fo:padding-{side}=\"{}\"{}", border(b), pt(b.space), super::borders::beside(b, &format!("-{side}"), "style"));
+                let _ = match gap(k) {
+                    Some(g) => write!(pages, " fo:border-{side}=\"{}\" fo:padding-{side}=\"{}\"{}", border(b), pt(g), super::borders::beside(b, &format!("-{side}"), "style")),
+                    None => write!(pages, " fo:border-{side}=\"none\" ro:outside-{side}=\"{}\"", border(b)),
+                };
+                if gap(k) != Some(b.space) {
+                    let _ = write!(pages, " ro:gap-{side}=\"{}\"", pt(b.space));
+                }
             }
         }
         pages.push('>');
@@ -1098,7 +1114,7 @@ impl OdtWriter<'_> {
             let empty = vec![Block::P(Paragraph::default())];
             let normal = c.normal.as_ref().unwrap_or(&empty);
             // One that is only there because the others need it.
-            let none = if c.normal.is_none() && c.even_pages.as_ref().is_some_and(|b| !b.is_empty()) { " ro:none=\"true\"" } else { "" };
+            let none = if c.normal.is_none() && [&c.even_pages, &c.first_line].into_iter().flatten().any(|b| !b.is_empty()) { " ro:none=\"true\"" } else { "" };
             let _ = write!(master_pages, "<style:{base}{none}>");
             self.blocks(normal, master_pages);
             let _ = write!(master_pages, "</style:{base}>");
@@ -1303,6 +1319,13 @@ impl OdtWriter<'_> {
             let tag = |o: &str| o[from..].find(" text:style-name=").filter(|_| o[from..].starts_with("<text:p ") || o[from..].starts_with("<text:h "));
             if let Some(k) = tag(o).filter(|_| starts || next_column) {
                 o.insert_str(from + k, if starts { " ro:starts=\"page\"" } else { " ro:starts=\"column\"" });
+            }
+            if let Some(k) = tag(o).filter(|_| p.only_page) {
+                o.insert_str(from + k, " ro:only-page=\"true\"");
+            }
+            // For others it is a paragraph more; here it is put together again.
+            if let Some(k) = tag(o).filter(|_| k > 0) {
+                o.insert_str(from + k, " ro:goes-on=\"true\"");
             }
             if last && after == Some(Break::Page) && p.mark.is_none() && !p.ins.iter().any(|i| matches!(i, Ins::ChangeStart { .. })) {
                 if let Some(k) = tag(o) {

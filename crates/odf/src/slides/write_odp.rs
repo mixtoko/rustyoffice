@@ -1628,7 +1628,12 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                     };
                     let levels: Vec<Option<Paragraph>> = (0..9).map(level).collect();
                     let from = o.len();
-                    let shown = if replaced(m.class, &t, ctx) { emptied(&t.paragraphs) } else { t.paragraphs.clone() };
+                    let mut shown = if replaced(m.class, &t, ctx) { emptied(&t.paragraphs) } else { t.paragraphs.clone() };
+                    // Its master says a side, and in ODF where it starts: from right to left that is the other one.
+                    for p in shown.iter_mut().filter(|p| p.rtl == Some(true) && p.align.is_none()) {
+                        let of = if m.class == Class::Title { ctx.p.masters.get(ctx.master).map(|x| x.title.clone()) } else { levels.get(p.level as usize).cloned().flatten() };
+                        p.align = of.filter(|l| l.rtl != Some(true)).and_then(|l| l.align).filter(|a| matches!(a, Align::Left | Align::Right));
+                    }
                     paragraphs(o, &shown, ctx, body, &levels);
                     if ctx.in_master && !ctx.drawing {
                         let letter = t.paragraphs.first().map(|p| font_attrs(&Char { link: None, ..p.end.clone() }, ctx)).filter(|a| !a.is_empty() && m.class == Class::Footer);
@@ -1752,12 +1757,13 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             }
             let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{kind}{refs} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">{listener}", p(x1), p(y1), p(x2), p(y2));
             match &f.text {
-                Some(t) if length.is_none() => paragraphs(o, &t.paragraphs, ctx, false, &[]),
+                Some(t) if length.is_none() => of_shape(o, t, ctx),
                 // The length goes in fields: LibreOffice shows nothing without them.
                 _ if length.is_some() => {
                     let m = length.unwrap_or_default();
                     let v = ctx.p.scale.figures(((x2 - x1).hypot(y2 - y1) / 12_700.) as f32, &m);
-                    let _ = write!(o, "<text:p><text:measure text:kind=\"value\">{v}</text:measure>{}<text:measure text:kind=\"unit\">{unit}</text:measure></text:p>", if m.show_unit { "<text:s/>" } else { "" }, unit = ctx.p.scale.of(&m).unit.name());
+                    let field = format!("<text:measure text:kind=\"value\">{v}</text:measure>{}<text:measure text:kind=\"unit\">{unit}</text:measure>", if m.show_unit { "<text:s/>" } else { "" }, unit = ctx.p.scale.of(&m).unit.name());
+                    o.push_str(&super::measured::words_to_odf(f, &field));
                 }
                 _ => o.push_str("<text:p/>"),
             }
@@ -2317,7 +2323,7 @@ fn runs(o: &mut String, v: &[Run], said: &[String], ctx: &mut Ctx) {
 }
 
 /// Text with the consecutive spaces, tabs and line breaks that ODF requires to be written separately.
-fn odf_text(s: &str, start: &mut bool) -> String {
+pub(super) fn odf_text(s: &str, start: &mut bool) -> String {
     let mut o = String::with_capacity(s.len());
     let mut spaces = 0usize;
     let release = |o: &mut String, n: &mut usize, start: &mut bool| {

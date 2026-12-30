@@ -42,6 +42,10 @@ fn read(t: &str) -> Option<i64> {
     }
     Some(crate::days_since_1970(y, m, d) * 86400 + s)
 }
+/// Whether it is a date as documents write them, with its hour.
+pub fn is_date(t: &str) -> bool {
+    t.len() >= 19 && t.is_ascii() && read(t).is_some()
+}
 /// A date in universal time, by the clock of the place. One that is not understood stays as it is.
 pub fn to_local(utc: &str) -> String {
     read(utc).map_or_else(|| utc.to_string(), |s| stamp(s + local_utc_offset(s)))

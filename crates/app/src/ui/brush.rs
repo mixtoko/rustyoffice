@@ -162,4 +162,73 @@ mod tests {
         b.key(Key::Esc, false);
         assert!(b.app.brush.is_none());
     }
+    /// Given up with the button still down, it does not paint what was being chosen, with a modifier held or without.
+    #[test]
+    fn given_up_half_way() {
+        for shift in [false, true] {
+            let mut b = Bench::new();
+            b.action(Action::NewDocument);
+            b.app.edit_word(|e, s| e.paste_text(s, "uno dos tres\ncuatro cinco seis"));
+            b.action(Action::Bold);
+            b.action(Action::Letters(letters::Op::Brush));
+            assert!(b.app.brush.is_some());
+            let was = recover::version(&b.app.tabs[0]);
+            let m = Mods { shift, ..Mods::default() };
+            let mut place = |i| {
+                let Some(View::Word(v)) = b.app.tabs.get_mut(0).map(|p| &mut p.view) else { panic!() };
+                let s = document::edit::TextPos { p: v.current_selection().unwrap().1.p, i };
+                v.go_to_pos((s, s));
+                b.paint();
+                let r = b.app.caret_area();
+                (r[0], r[1] + r[3] / 2.)
+            };
+            let (from, to) = (place(1), place(9));
+            assert!(to.0 > from.0 + 10.);
+            b.app.move_to(from.0, from.1);
+            b.app.press(from.0, from.1, m, 1);
+            b.app.move_to(to.0, to.1);
+            b.app.key(Key::Esc, m, None);
+            b.app.release(to.0, to.1);
+            assert_eq!(recover::version(&b.app.tabs[0]), was, "{shift}");
+            assert!(b.app.brush.is_none());
+        }
+    }
+    /// It paints what is chosen, not when something else is dragged on the way there: the bar at the side, the border
+    /// of a column or a shape.
+    #[test]
+    fn waits_for_what_is_chosen() {
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        b.app.edit(|e, v| {
+            e.write(&mut v.workbook, 0, vec![(0, 0, "a".into()), (4, 2, "b".into()), (400, 0, "c".into())])?;
+            e.insert_shape(&mut v.workbook, 0, [400., 200., 80., 40.], &::spreadsheet::shapes::Shape::new("rect"))
+        }).unwrap();
+        b.paint();
+        let cell = |b: &mut Bench, f: u32, c: u32| b.app.sheet_view().unwrap().bbox(::spreadsheet::Range::single(f, c));
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::single(0, 0));
+        b.action(Action::Bold);
+        b.action(Action::Letters(letters::Op::Brush));
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::single(4, 2));
+        b.paint();
+        let bold = |b: &mut Bench| b.app.sheet_view().unwrap().sheet().unwrap().style(4, 2) != 0;
+        let border = cell(&mut b, 0, 2);
+        let bar = b.app.areas.iter().find(|a| matches!(a.1, Action::Bar(true))).expect("no bar").0;
+        let (bar, z) = ((bar[0] + bar[2] / 2., bar[1] + 8.), b.app.sheet_view().unwrap().zoom());
+        let origin = cell(&mut b, 0, 0);
+        for (from, d) in [(bar, (0., 30.)), ((border[0] + border[2], origin[1] - 8.), (20., 0.)), ((origin[0] + 440. * z, origin[1] + 220. * z), (30., 30.))] {
+            b.app.move_to(from.0, from.1);
+            b.app.press(from.0, from.1, Mods::default(), 1);
+            assert!(!matches!(b.app.dnd, Drag::No | Drag::Selection), "{from:?}");
+            b.app.move_to(from.0 + d.0, from.1 + d.1);
+            b.app.release(from.0 + d.0, from.1 + d.1);
+            assert!(b.app.brush.is_some() && !bold(&mut b), "{from:?}");
+            b.app.sheet_view().unwrap().shift(-1e6, -1e6);
+            b.paint();
+        }
+        let at = cell(&mut b, 4, 2);
+        b.app.move_to(at[0] + 9., at[1] + 9.);
+        b.app.press(at[0] + 9., at[1] + 9., Mods::default(), 1);
+        b.app.release(at[0] + 9., at[1] + 9.);
+        assert!(b.app.brush.is_none() && bold(&mut b));
+    }
 }

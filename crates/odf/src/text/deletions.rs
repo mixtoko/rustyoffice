@@ -48,6 +48,11 @@ impl Paragraph {
         if let Some(l) = &first.was {
             now = l.clone().paragraph(vec![]);
         }
+        // With all of it deleted, what is seen of it if the changes are shown begins there.
+        let nothing = !first.bare && !stays(&self.ins);
+        if nothing {
+            now.pp.page_break_before = self.pp.page_break_before.or(now.pp.page_break_before);
+        }
         let mut v = vec![];
         for i in &self.ins {
             let Ins::DeletedBreak(b) = i else {
@@ -57,7 +62,7 @@ impl Paragraph {
             left -= 1;
             let next = match &b.next {
                 Some(l) => l.clone().paragraph(vec![]),
-                None if left == 0 && moved => Paragraph { ins: vec![], mark: None, before: None, ..self.clone() },
+                None if left == 0 && moved && !(nothing && self.pp.page_break_before == Some(true)) => Paragraph { ins: vec![], mark: None, before: None, ..self.clone() },
                 None => after.clone(),
             };
             let mut p = std::mem::replace(&mut now, next);

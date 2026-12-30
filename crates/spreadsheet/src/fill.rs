@@ -684,4 +684,50 @@ mod fill_tests {
         assert_eq!([shown(&l, "H2"), shown(&l, "H3"), shown(&l, "H12"), shown(&l, "I4"), shown(&l, "J4"), shown(&l, "L3")], ["11:00", "12:00", "21:00", "01/04/2026", "Factura 10", "mar-26"]);
         assert_eq!(crate::eval::cell_value(&l, &l.sheets[0], 2, 10), crate::eval::Value::Num(0.3));
     }
+    /// Up and to the left it goes on backwards, and what is filled is the same as in the other two sides.
+    #[test]
+    fn up_and_to_the_left() {
+        let b = crate::blank::template("Hoja1").write().unwrap();
+        let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        let mut e = Editor::new(b, false).unwrap();
+        // What there is, and what comes before it.
+        let cases: [(&[&str], [&str; 4]); 13] = [
+            (&["5"], ["5", "5", "5", "5"]),
+            (&["5", "7"], ["3", "1", "-1", "-3"]),
+            (&["0,1", "0,2"], ["0", "-0,1", "-0,2", "-0,3"]),
+            (&["1", "2", "4"], ["4", "2", "1", "4"]),
+            (&["Lunes"], ["Domingo", "Sábado", "Viernes", "Jueves"]),
+            (&["ene", "mar"], ["nov", "sep", "jul", "may"]),
+            (&["01/01/2026"], ["31/12/2025", "30/12/2025", "29/12/2025", "28/12/2025"]),
+            (&["31/03/2026", "30/04/2026"], ["28/02/2026", "31/01/2026", "31/12/2025", "30/11/2025"]),
+            (&["10:00"], ["9:00", "8:00", "7:00", "6:00"]),
+            (&["Factura 7", "Factura 8"], ["Factura 6", "Factura 5", "Factura 4", "Factura 3"]),
+            (&["a", "b"], ["b", "a", "b", "a"]),
+            (&["1", "a"], ["a", "1", "a", "1"]),
+            (&["VERDADERO", "x", "y"], ["y", "x", "VERDADERO", "y"]),
+        ];
+        let mut wrong = vec![];
+        for (k, (what, before)) in cases.iter().enumerate() {
+            for down in [true, false] {
+                let n = what.len() as u32;
+                // The rows of the first half go up, and the columns of the other to the left.
+                let k = k as u32 * 2 + 30;
+                let at = |i: u32| if down { (4 + i, k) } else { (k, 4 + i) };
+                e.write(&mut l, 0, (0..n).map(|i| (at(i).0, at(i).1, what[i as usize].to_string())).collect()).unwrap();
+                let (a, z, o) = (at(0), at(n - 1), if down { (0, k) } else { (k, 0) });
+                let de = Range { f0: a.0, c0: a.1, f1: z.0, c1: z.1 };
+                e.fill_in(&mut l, 0, de, Range { f0: o.0, c0: o.1, ..de }).unwrap();
+                let got: Vec<String> = (0..4).map(|i| if down { (3 - i, k) } else { (k, 3 - i) }).map(|(f, c)| l.visible(&l.sheets[0], f, c)).collect();
+                if got != before {
+                    wrong.push(format!("{what:?} {down}: {got:?}"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+        // Formulas name what is at the same distance, and there is nothing before the first row.
+        e.write(&mut l, 0, vec![(9, 9, "=J9+$A$1+A10".into())]).unwrap();
+        e.fill_in(&mut l, 0, Range::single(9, 9), Range { f0: 7, c0: 9, f1: 9, c1: 9 }).unwrap();
+        e.fill_in(&mut l, 0, Range::single(9, 9), Range { f0: 9, c0: 8, f1: 9, c1: 9 }).unwrap();
+        assert_eq!([(7, 9), (9, 8)].map(|(f, c)| l.sheets[0].formula(f, c).unwrap().to_string()), ["J7+$A$1+A8", "I9+$A$1+#REF!"]);
+    }
 }

@@ -266,8 +266,7 @@ impl App {
         Some(Range { f0, c0, f1, c1 })
     }
     pub(super) fn drag_cells(&mut self, from: Range, cell: (u32, u32), x: f32, y: f32) {
-        // Beyond the edge the sheet scrolls under it.
-        let r = self.cells_target(from, cell, x, y);
+        // Beyond the edge the sheet scrolls under it, and that is where it would be left.
         if let Some(v) = self.sheet_view() {
             let b = v.body();
             let beyond = |p: f32, a: f32, len: f32| if p < a { p - a } else if p > a + len { p - a - len } else { 0. };
@@ -275,6 +274,9 @@ impl App {
             if d != (0., 0.) {
                 v.shift(d.0 as f64 * 0.6, d.1 as f64 * 0.6);
             }
+        }
+        let r = self.cells_target(from, cell, x, y);
+        if let Some(v) = self.sheet_view() {
             v.fill = r;
         }
     }

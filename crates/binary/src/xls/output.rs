@@ -719,7 +719,7 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String,
     }
     let mut extra = vec![];
     if !h.notes.is_empty() {
-        let (c, v) = notes(h, n);
+        let (c, v) = notes(l, h, n);
         let _ = write!(rels, "<Relationship Id=\"rId{}\" Type=\"{REL}comments\" Target=\"../comments{n}.xml\"/>", nrel + 1);
         let _ = write!(rels, "<Relationship Id=\"rId{}\" Type=\"{REL}vmlDrawing\" Target=\"../drawings/vmlDrawing{n}.vml\"/>", nrel + 2);
         let _ = write!(o, "<legacyDrawing r:id=\"rId{}\"/>", nrel + 2);
@@ -752,7 +752,7 @@ fn write_cell(o: &mut String, buf: &mut String, l: &Workbook, c: &Cell, nxf: u16
 }
 
 /// Comments and their VML drawing (Excel does not show them without it).
-fn notes(h: &Sheet, n: usize) -> (String, String) {
+fn notes(l: &Workbook, h: &Sheet, n: usize) -> (String, String) {
     let mut authors: Vec<&str> = vec![];
     for (_, _, a, _) in &h.notes {
         if !authors.contains(&a.as_str()) {
@@ -772,7 +772,7 @@ fn notes(h: &Sheet, n: usize) -> (String, String) {
         c.push_str("<comment ref=\"");
         cell(&mut c, *f, *col_);
         let _ = write!(c, "\" authorId=\"{id}\"><text>");
-        t(&mut c, t_);
+        rich(&mut c, l, t_);
         c.push_str("</text></comment>");
         let _ = write!(v, "<v:shape id=\"_x0000_s{}\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:59.25pt;margin-top:1.5pt;width:108pt;height:59.25pt;z-index:{};visibility:hidden\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:shadow on=\"t\" color=\"black\" obscured=\"t\"/><v:path o:connecttype=\"none\"/><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>{}, 15, {}, 2, {}, 15, {}, 16</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>{f}</x:Row><x:Column>{col_}</x:Column></x:ClientData></v:shape>",
             n * 1024 + k + 1, k + 1, *col_ as u32 + 1, f, *col_ as u32 + 3, *f as u32 + 4);

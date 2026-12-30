@@ -199,3 +199,75 @@ fn margins_of_facing_pages() {
     let v = vw(&mut b);
     assert!(!v.document().unwrap().mirrored && v.section().unwrap().gutter == 0.);
 }
+/// Of several paragraphs, in the text or in the cells of a table, those that are chosen change, to where the marks were
+/// left, and no other; undone, each one has what it had.
+#[test]
+fn of_all_that_is_chosen() {
+    use document::edit::TextPos;
+    for cells in [false, true] {
+        let mut b = bench();
+        b.app.edit_word(|e, s| e.paste_text(s, "\nuno\ndos\ntres\ncuatro"));
+        if cells {
+            b.app.edit_word(|e, s| e.insert_table(s, 2, 2));
+            b.app.edit_word(|e, s| e.paste_text(s, "a\nb\nc"));
+        }
+        let every = |b: &mut Bench| -> Vec<(u32, [f32; 3], Vec<f32>)> {
+            vw(b).with_editor(|e| {
+                let (mut v, mut p) = (vec![], Some(e.start().p));
+                while let Some(q) = p {
+                    let x = &e.paragraph(q).unwrap().prop;
+                    v.push((q, [x.left, x.right, x.first_line], x.tabs.iter().map(|t| t.pos).collect()));
+                    p = e.neighbor(q, 1);
+                }
+                v
+            }).unwrap()
+        };
+        // Each one with its own.
+        let ids: Vec<u32> = every(&mut b).iter().map(|p| p.0).collect();
+        let here = vw(&mut b).cursor_pos().unwrap().p;
+        let k = ids.iter().position(|p| *p == here).unwrap();
+        let chosen = [ids[k - 2], ids[k - 1], ids[k]];
+        for (n, p) in chosen.iter().enumerate() {
+            let s = TextPos { p: *p, i: 0 };
+            let n = n as f32;
+            b.app.edit_word(|e, _| e.paragraph_format((s, s), &ParaChange { left: Some(30. + 6. * n), right: Some(12.), first_line: Some(-6. * n), ..Default::default() }, None));
+        }
+        vw(&mut b).go_to_pos((TextPos { p: chosen[0], i: 0 }, TextPos { p: chosen[2], i: 1 }));
+        b.paint();
+        for (grab, dx) in [("left", 24.), ("hanging", 18.), ("first line", 20.), ("right", -16.), ("tab", 25.), ("left", -300.), ("right", -900.)] {
+            let was = every(&mut b);
+            let top = b.app.content[1] - TALL;
+            let [first, left, right, tab] = b.app.ruler_marks();
+            let (x, y) = match grab {
+                "first line" => (first, 4.),
+                "hanging" => (left, 13.),
+                "right" => (right, 17.),
+                "tab" => (tab, 8.),
+                _ => (left, 17.),
+            };
+            drag(&mut b, (x, top + y), (x + dx, top + y));
+            let now = every(&mut b);
+            let of = |v: &[(u32, [f32; 3], Vec<f32>)], id: u32| { let p = v.iter().find(|p| p.0 == id).unwrap().clone(); (p.1, p.2) };
+            assert!(was != now, "{cells} {grab}");
+            let one = of(&now, chosen[2]);
+            for (w, n) in was.iter().zip(&now) {
+                if !chosen.contains(&w.0) {
+                    assert_eq!(w, n, "{cells} {grab}");
+                    continue;
+                }
+                let n = of(&now, n.0);
+                match grab {
+                    "tab" => assert_eq!((n.0, n.1.len()), (w.1, one.1.len()), "{cells} {grab}"),
+                    "right" => assert_eq!((n.0[0], n.0[1], n.0[2]), (w.1[0], one.0[1], w.1[2]), "{cells} {grab}"),
+                    "first line" => assert_eq!((n.0[0], n.0[1]), (w.1[0], w.1[1]), "{cells} {grab}"),
+                    _ => assert_eq!((n.0[0], n.0[1]), (one.0[0], w.1[1]), "{cells} {grab}"),
+                }
+            }
+            b.app.make(Action::Undo);
+            assert_eq!(every(&mut b), was, "{cells} {grab} undone");
+            b.app.make(Action::Redo);
+            assert_eq!(every(&mut b), now, "{cells} {grab} done again");
+            b.paint();
+        }
+    }
+}

@@ -226,7 +226,7 @@ fn page_breaks_between_paras() {
     assert_eq!(v.texts(), d.texts());
     // That of `q` is at its end, where it was.
     let breaks: Vec<_> = v.sections[0].blocks.iter().filter_map(|b| if let model::Block::P(p) = b { Some((p.pp.page_break_before == Some(true), matches!(p.ins[..], [model::Ins::Break(model::Break::Page, _)]))) } else { None }).collect();
-    assert_eq!(breaks, [(false, false), (true, false), (false, true), (false, false)]);
+    assert_eq!(breaks, [(false, false), (false, true), (false, false)]);
 }
 
 #[test]

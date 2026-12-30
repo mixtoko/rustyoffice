@@ -30,6 +30,30 @@ fn p(s: &str) -> String {
     format!("<w:p><w:r><w:rPr><w:sz w:val=\"24\"/></w:rPr><w:t xml:space=\"preserve\">{s}</w:t></w:r></w:p>")
 }
 
+/// After the letter of a drop cap, a picture, an equation or a field would be in its frame, where nobody sees them.
+#[test]
+fn what_is_put_after_a_drop_cap_goes_with_the_text() {
+    use crate::edit::NewField;
+    type Put = fn(&mut Editor, Selection);
+    let ways: [Put; 4] = [
+        |e, s| _ = e.insert_merge_field(s, "Name").unwrap(),
+        |e, s| _ = e.insert_picture(s, b"x".to_vec(), None, "png", 20, 10).unwrap(),
+        |e, s| _ = e.insert_equation(s, &vec![equations::Elem::Text("x".into(), Default::default())]).unwrap(),
+        |e, s| _ = e.insert_field(s, NewField::Pages, 1, 7).unwrap(),
+    ];
+    for (k, put) in ways.into_iter().enumerate() {
+        let mut e = with(&(p("Antes") + &p("Erase una vez")));
+        let s = nth(&e, 1);
+        e.set_drop_cap((s, s), Some(DropCapSettings { lines: 3, letters: 1, distance: 6. })).unwrap();
+        let end = TextPos { i: 1, ..nth(&e, 1) };
+        put(&mut e, (end, end));
+        let of = |e: &Editor, n: usize| e.paragraph(nth(e, n).p).unwrap().chunks.len();
+        assert_eq!((texts(&e)[1].as_str(), of(&e, 1), of(&e, 2)), ("E", 1, 2), "{k}");
+        e.undo(false).unwrap();
+        assert_eq!(texts(&e), ["Antes", "E", "rase una vez"], "{k}");
+    }
+}
+
 #[test]
 fn drop_cap_made_changed_and_removed() {
     let mut e = with(&(p("Antes") + &p("Erase una vez un rey") + &p("Después")));
@@ -60,6 +84,30 @@ fn drop_cap_made_changed_and_removed() {
     e.undo(false).unwrap();
     e.undo(false).unwrap();
     assert_eq!(texts(&e), ["Antes", "Erase una vez un rey", "Después"]);
+}
+
+/// A table or an index does not go between a drop cap and the rest of its paragraph, which is one for who reads it.
+#[test]
+fn nothing_goes_in_after_a_drop_cap() {
+    let mut e = with(&(p("Antes") + &p("Erase una vez un rey") + &p("Después")));
+    let s = nth(&e, 1);
+    e.set_drop_cap((s, s), Some(DropCapSettings { lines: 3, letters: 1, distance: 6. })).unwrap();
+    let (cap, rest) = (nth(&e, 1), nth(&e, 2));
+    for at in [cap, TextPos { i: 1, ..cap }, rest, TextPos { i: 4, ..rest }] {
+        for table in [true, false] {
+            let r = if table { e.insert_table((at, at), 1, 1) } else { e.insert_bibliography((at, at), "Fuentes") };
+            r.unwrap();
+            let v = texts(&e);
+            let k = v.iter().position(|t| t == "E").unwrap();
+            assert_eq!(v[k + 1], "rase una vez un rey", "{at:?} {v:?}");
+            // An index goes before the paragraph; a table, only at its start.
+            assert_eq!(k > 1, !table || at == cap, "{at:?} {v:?}");
+            assert_eq!(e.drop_cap_frame(rest.p), Some(cap.p));
+            while texts(&e).len() > 4 {
+                e.undo(false).unwrap();
+            }
+        }
+    }
 }
 
 #[test]

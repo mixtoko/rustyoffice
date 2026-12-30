@@ -1471,6 +1471,11 @@ impl Xlsx {
                 }
                 let author = c.num::<usize>("authorId").and_then(|i| authors.get(i)).cloned().unwrap_or_default();
                 d.comments.insert(p, (author, t));
+                if let Some(w) = c.attr("date").filter(|w| w.len() <= 40) {
+                    let mut w = w.to_string();
+                    ooxml::unescape(&mut w);
+                    d.dates.insert(p, w);
+                }
             }
         }
         // Those with answers: all that was said, in one note.
@@ -2626,10 +2631,12 @@ impl Xlsx {
                 xml_escape(t, author);
                 t.push_str("</dc:creator>");
             }
-            if let Some(w) = d.dates.get(&(f, col)).filter(|w| w.len() == 19) {
-                t.push_str("<dc:date>");
+            if let Some(w) = d.dates.get(&(f, col)) {
+                // The day as somebody typed it is not a date for the others.
+                let of = if ooxml::when::is_date(w) { "dc:date" } else { "meta:date-string" };
+                t.push_str(&format!("<{of}>"));
                 xml_escape(t, w);
-                t.push_str("</dc:date>");
+                t.push_str(&format!("</{of}>"));
             }
             t.push_str(d.threads.get(&(f, col)).map_or("", String::as_str));
             match d.rich_comments.get(&(f, col)) {
@@ -3399,7 +3406,7 @@ impl Xlsx {
         self.changes = c;
     }
     fn write(mut self) -> ConvResult {
-        const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:tableooo=\"http://openoffice.org/2009/table\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:css3t=\"http://www.w3.org/TR/css3-text/\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:drawooo=\"http://openoffice.org/2010/draw\"";
+        const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:tableooo=\"http://openoffice.org/2009/table\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:css3t=\"http://www.w3.org/TR/css3-text/\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:drawooo=\"http://openoffice.org/2010/draw\"";
         const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         self.write_changes();
         let cells = self.cell_styles_xml();

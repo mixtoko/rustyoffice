@@ -384,7 +384,10 @@ impl Editor {
             let ref_after = e.xml(&format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:{kind}Reference w:id=\"{id}\"/></w:r>"));
             let (pp, i, mut x) = e.place(a.p)?;
             let mut f = e.fonts(a.p);
-            match super::forms::beside_value(&x, &f, a.i).and_then(|(c, k, _)| Some((x.at_path_mut(&c)?, k))) {
+            let mut a = a;
+            let after = super::citations::after_citation(&x, &f, a.i);
+            a.i = after.as_ref().map_or(a.i, |c| c.2);
+            match after.or_else(|| super::forms::beside_value(&x, &f, a.i)).and_then(|(c, k, _)| Some((x.at_path_mut(&c)?, k))) {
                 Some((c, k)) => {
                     let ref_after = if e.doc.track_changes { e.as_inserted(vec![ref_after]) } else { ref_after };
                     c.children.insert(k, Child::E(ref_after));

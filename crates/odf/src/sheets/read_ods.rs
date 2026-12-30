@@ -592,6 +592,8 @@ struct Sheet {
     /// (row, column, author, text, visible, its box)
     comments: Vec<(u32, u32, String, String, bool, Option<super::notes::Rect>)>,
     note_looks: HashMap<(u32, u32), NoteLook>,
+    /// When each note was written, which XLSX has nowhere for.
+    note_dates: HashMap<(u32, u32), String>,
     /// What only Excel says of it: before the cells and after them.
     own: (Own, Own),
     /// The ones with answers of those, with the name of who wrote the note.
@@ -1847,7 +1849,7 @@ impl Ods {
         Some(font.replace("<font>", &format!("<font{kept}>")).replace("<font ", "<rPr ").replace("<font>", "<rPr>").replace("</font>", "</rPr>").replace("<name ", "<rFont "))
     }
 
-    /// The runs of a note, if its letters are of several kinds. They do not have anything of its cell.
+    /// The runs of a note, if its letters are not the usual ones. They do not have anything of its cell.
     fn note_letters(&self, n: &Node) -> Option<String> {
         fn walk(n: &Node, style: Option<&str>, o: &mut Vec<(String, Option<String>)>) {
             for h in &n.children {
@@ -1873,31 +1875,47 @@ impl Ods {
                 }
             }
         }
-        let mut runs = vec![];
+        // LibreOffice says the letters that all of it has, or most of it, in the style of its paragraphs.
+        let letters = |props: &mut Props, family: &str, name: &str| {
+            if let Some(s) = self.style(family, name) {
+                props.apply(&Node::from_parts(b"style", vec![], s.children.iter().filter(|c| c.is("text-properties")).cloned().collect(), String::new(), 0));
+            }
+        };
+        let usual = self.font_xml(&Props::default(), false);
+        let mut all: Vec<(String, Option<String>)> = vec![];
+        let mut count = 0;
         for (i, p) in n.children.iter().filter(|h| h.is("p") || h.is("h")).enumerate() {
+            let mut runs = vec![];
             if i > 0 {
-                match runs.last_mut() {
-                    Some((t, _)) => String::push(t, '\n'),
-                    None => runs.push(("\n".to_string(), None)),
+                match all.last_mut() {
+                    Some(l) => l.0.push('\n'),
+                    None => all.push(("\n".into(), None)),
                 }
             }
             walk(p, None, &mut runs);
+            let whole: Vec<&str> = [n.attr("text-style-name"), p.attr("style-name")].into_iter().flatten().collect();
+            count += runs.len();
+            if count > 1000 {
+                return None;
+            }
+            for (t, style) in runs {
+                let mut look = Props::default();
+                whole.iter().for_each(|s| letters(&mut look, "paragraph", s));
+                let of_all = look.p.is_empty() || self.font_xml(&look, false) == usual;
+                if let Some(s) = &style {
+                    letters(&mut look, "text", s);
+                }
+                let look = (!look.p.is_empty() && !(of_all && style.is_none())).then(|| self.font_xml(&look, false).replace("<font>", "<rPr>").replace("</font>", "</rPr>").replace("<name ", "<rFont "));
+                match all.last_mut() {
+                    Some(l) if l.1 == look => l.0.push_str(&t),
+                    _ => all.push((t, look)),
+                }
+            }
         }
-        if runs.len() > 1000 || runs.iter().all(|r| r.1.is_none()) {
+        if all.iter().all(|r| r.1.is_none()) {
             return None;
         }
-        let (mut o, mut some) = (String::new(), false);
-        for (t, style) in runs {
-            let look = style.and_then(|s| self.style("text", &s)).map(|n| {
-                let mut p = Props::default();
-                p.apply(n);
-                p
-            });
-            let look = look.filter(|p| !p.p.is_empty()).map(|p| self.font_xml(&p, false).replace("<font>", "<rPr>").replace("</font>", "</rPr>").replace("<name ", "<rFont "));
-            some |= look.is_some();
-            o.push_str(&format!("<r>{}<t xml:space=\"preserve\">{}</t></r>", look.unwrap_or_default(), escaped(&self.escape_x(&t))));
-        }
-        some.then_some(o)
+        Some(all.iter().map(|(t, look)| format!("<r>{}<t xml:space=\"preserve\">{}</t></r>", look.as_deref().unwrap_or_default(), escaped(&self.escape_x(t)))).collect())
     }
 
     // ---------- Sheets ----------
@@ -2197,6 +2215,11 @@ impl Ods {
                         let letters = if h.threads.contains_key(&(st.row, col)) { None } else { self.note_letters(&c) };
                         if paint.is_some() || !said.is_empty() || letters.is_some() {
                             h.note_looks.insert((st.row, col), NoteLook { letters, paint, said });
+                        }
+                        // That of one with answers is of its first one.
+                        let date = ["date", "date-string"].iter().filter_map(|k| Some(c.child(k)?.text.trim())).find(|d| !d.is_empty() && d.len() <= 40);
+                        if let Some(d) = date.filter(|_| !h.threads.contains_key(&(st.row, col))) {
+                            h.note_dates.insert((st.row, col), d.into());
                         }
                         h.comments.push((st.row, col, author, paragraphs(&c), visible, super::notes::of_odf(&c).filter(|_| !h.rtl)));
                     }
@@ -5279,9 +5302,10 @@ fn comments_xml(h: &Sheet, escape_x: impl Fn(&str) -> std::borrow::Cow<'_, str>)
         let mut r = String::new();
         cell(&mut r, *f, *c);
         let look = h.note_looks.get(&(*f, *c));
+        let date = h.note_dates.get(&(*f, *c)).map(|d| format!(" ro:date=\"{}\"", escaped(d))).unwrap_or_default();
         list.push_str(&match look.and_then(|l| l.letters.as_ref()) {
-            Some(x) => format!("<comment ref=\"{r}\" authorId=\"{a}\"><text>{x}</text></comment>"),
-            None => format!("<comment ref=\"{r}\" authorId=\"{a}\"><text><t xml:space=\"preserve\">{}</t></text></comment>", escaped(&escape_x(text))),
+            Some(x) => format!("<comment ref=\"{r}\" authorId=\"{a}\"{date}><text>{x}</text></comment>"),
+            None => format!("<comment ref=\"{r}\" authorId=\"{a}\"{date}><text><t xml:space=\"preserve\">{}</t></text></comment>", escaped(&escape_x(text))),
         });
         let paint = look.and_then(|l| l.paint.as_deref()).unwrap_or("ffffe1");
         let said = look.map_or("", |l| &l.said);
@@ -5294,7 +5318,8 @@ fn comments_xml(h: &Sheet, escape_x: impl Fn(&str) -> std::borrow::Cow<'_, str>)
         ));
     }
     vml.push_str("</xml>");
-    let mut o = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<comments xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><authors>");
+    let ours = if h.note_dates.is_empty() { "" } else { super::protection::NS_XLSX };
+    let mut o = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<comments xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"{ours}><authors>");
     for a in authors {
         o.push_str(&format!("<author>{}</author>", escaped(a)));
     }

@@ -171,6 +171,8 @@ struct DocReader<'a> {
     spans: Spans,
     last_span: Option<Arc<Span>>,
     alone: bool,
+    /// In a cell that another one covers.
+    covered: bool,
     /// Those that end in the paragraph being read, and those of a point that wait for its text.
     closed: std::collections::HashSet<String>,
     waiting: Vec<String>,
@@ -479,7 +481,7 @@ impl DocReader<'_> {
             }
             self.e.apply_char(&mut end, r);
         }
-        let mark = p.num.and_then(|(id, l)| {
+        let mark = p.num.filter(|_| !self.covered).and_then(|(id, l)| {
             let (text, number) = self.n.next_mark(id, l, crate::lang::name(end.lang).as_deref().unwrap_or_default())?;
             let nv = self.n.level(id, l)?.clone();
             let mut c = end.clone();
@@ -773,6 +775,12 @@ impl DocReader<'_> {
                     self.content(b, c, c.link.as_ref(), v);
                     self.ruby = outer;
                 }
+                "AlternateContent" if !c.hidden => {
+                    let o = x.child("Choice").filter(|o| o.find("drawing").is_some() && self.shows_charts(o)).or(x.child("Fallback")).or(x.child("Choice"));
+                    if let Some(o) = o {
+                        self.pieces(o, c, v);
+                    }
+                }
                 _ if c.hidden || self.deleted => {}
                 "t" => self.put(v, c, RunContent::Text(x.text.clone()), x.id, true),
                 "tab" | "ptab" => self.put(v, c, RunContent::Tab, x.id, false),
@@ -810,12 +818,6 @@ impl DocReader<'_> {
                             let own = self.link_of_drawing(a).map(|l| Arc::new(PropC { link: Some(l), ..PropC::clone(c) }));
                             self.put(v, own.as_ref().unwrap_or(c), RunContent::Object(o.into()), x.id, false);
                         }
-                    }
-                }
-                "AlternateContent" => {
-                    let o = x.child("Choice").filter(|o| o.find("drawing").is_some() && self.shows_charts(o)).or(x.child("Fallback")).or(x.child("Choice"));
-                    if let Some(o) = o {
-                        self.pieces(o, c, v);
                     }
                 }
                 "pict" | "object" => {
@@ -1586,7 +1588,11 @@ impl DocReader<'_> {
                     Some(_) => UnionV::Continue,
                 };
                 let outer = std::mem::replace(&mut self.form, form);
+                // What another cell covers is not seen: its paragraphs do not take a number either.
+                let hidden = self.covered;
+                self.covered |= union == UnionV::Continue;
                 let blocks = self.blocks(tc, &layers);
+                self.covered = hidden;
                 self.form = outer;
                 let turn = match tcp.child("textDirection").and_then(|t| t.attr("val")) {
                     Some("btLr" | "lr") => -1,
@@ -2044,6 +2050,7 @@ impl Document {
             has_changes: false,
             open: vec![],
             alone: spans.is_some(),
+            covered: false,
             spans: spans.unwrap_or_default(),
             last_span: None,
             closed: Default::default(),
@@ -2478,6 +2485,18 @@ mod tests {
         assert_eq!(t, ["", "caja"]);
         let RunContent::Object(o) = &para(&d, 0).chunks[0].content else { panic!() };
         assert_eq!((o.width, o.height, o.anchor.is_some()), (100., 50., true));
+    }
+    /// Word writes its shapes as an alternative: a deleted one was not seen, as those of a plain drawing are.
+    #[test]
+    fn a_deleted_alternate_is_seen() {
+        let drawing = "<w:drawing><wp:inline><wp:extent cx='1270000' cy='635000'/><a:graphic><a:graphicData><wps:wsp><wps:txbx><w:txbxContent><w:p><w:r><w:t>caja</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>";
+        let alternate = format!("<mc:AlternateContent><mc:Choice>{drawing}</mc:Choice><mc:Fallback><w:pict/></mc:Fallback></mc:AlternateContent>");
+        for inside in [drawing, &alternate] {
+            let d = doc(&format!("<w:p><w:del w:id='1' w:author='a'><w:r>{inside}</w:r></w:del></w:p>"), &[]);
+            let mut t = vec![];
+            paragraphs(&d.sections[0].blocks, &mut |p| t.push(p.text()));
+            assert_eq!((t.len(), para(&d, 0).chunks.len()), (2, 1), "{inside}");
+        }
     }
     /// A line that does not say its width has that of the theme, by the style of its shape.
     #[test]

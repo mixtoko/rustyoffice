@@ -551,6 +551,7 @@ impl Editor {
                 }
             }
         };
+        let shown = heights.iter().any(|x| h.height.size(x.0) == 0.);
         drop(h);
         if csv {
             apply(self, l);
@@ -558,6 +559,9 @@ impl Editor {
         }
         self.whole(l, (i, focus), |s, l| {
             apply(s, l);
+            if shown {
+                s.count_shown(l);
+            }
             Ok(())
         })
     }
@@ -898,6 +902,29 @@ mod tests {
     }
     fn show(l: &Workbook, a: &str) -> String {
         l.visible(&l.sheets[0], r(a).f0, r(a).c0)
+    }
+    /// Several ranges filled at once, with cells in common, out of order or the same one twice.
+    #[test]
+    fn filled_ranges_that_share_cells() {
+        for v in [&["B1:B4", "A5:A6"][..], &["A5:A6", "A5:A6"], &["A5:A6", "A6:A8"], &["A6:A8", "A5:A6", "B1:B6"], &["A2:B3", "A1:B4"]] {
+            for side in [Side::Down, Side::Up, Side::Left, Side::Right] {
+                let cells = [("A1", "Zona"), ("B1", "Fruta"), ("A2", "Norte"), ("B2", "Uva"), ("A3", "Sur"), ("B3", "=1+1"), ("A4", "4"), ("B4", "Pera"), ("A5", "Este"), ("B5", "Uva")];
+                let (mut l, mut e) = workbook(&cells, "");
+                let all = |l: &Workbook| (0..9).flat_map(|f| (0..3).map(move |c| (f, c))).map(|(f, c)| l.visible(&l.sheets[0], f, c)).collect::<Vec<_>>();
+                let was = all(&l);
+                e.fill_sides(&mut l, 0, &v.iter().map(|x| r(x)).collect::<Vec<_>>(), side).unwrap();
+                let now = all(&l);
+                let b = e.bytes(&l).unwrap_or_else(|x| panic!("{v:?} {side:?}: {x}"));
+                assert_eq!(all(&Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap()), now);
+                if now == was {
+                    continue;
+                }
+                e.undo(&mut l, false);
+                assert_eq!(all(&l), was, "{v:?} {side:?}");
+                e.undo(&mut l, true);
+                assert_eq!(all(&l), now, "{v:?} {side:?}");
+            }
+        }
     }
     /// Also in a sheet that has columns with a style and no width of their own.
     #[test]
@@ -1366,5 +1393,17 @@ mod tests {
         time("hide", || e.show_rows(&mut l, 0, true, &[(10, N - 10)], false)).unwrap();
         time("show", || e.show_rows(&mut l, 0, true, &[(0, MAX_ROWS - 1)], true)).unwrap();
         time("show formulas", || e.show_formulas(&mut l, 0, true)).unwrap();
+    }
+    /// Dragged by its border, a hidden row is seen again, and the subtotals that leave out the hidden ones count it.
+    #[test]
+    fn a_hidden_row_that_gets_a_height_is_counted() {
+        let (mut l, mut e) = workbook(&[("A1", "1"), ("A2", "2"), ("A3", "=SUBTOTAL(109,A1:A2)")], "");
+        let sum = |l: &Workbook| show(l, "A3");
+        e.show_rows(&mut l, 0, true, &[(1, 1)], false).unwrap();
+        assert_eq!(sum(&l), "1");
+        e.heights_of(&mut l, 0, &[(1, 1)], Size::Pixels(30.)).unwrap();
+        assert_eq!(sum(&l), "3");
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(sum(&l), "1");
     }
 }

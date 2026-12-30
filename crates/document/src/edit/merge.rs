@@ -25,6 +25,7 @@ impl Editor {
             return Err("el campo no tiene nombre".into());
         }
         let (text, instr) = (label(&name), instruction(&name));
+        let sel = self.out_of_cap(sel);
         self.step(sel, false, |e| {
             let a = e.delete_before(sel)?;
             e.reread()?;

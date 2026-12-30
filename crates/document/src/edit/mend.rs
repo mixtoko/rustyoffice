@@ -141,6 +141,15 @@ impl Editor {
         }
         Ok(Clip(v, to.into(), c.2, vec![]))
     }
+    /// The same with what is moved from the text of a paragraph to that of another, as from a header to the body.
+    pub(super) fn take_along(&mut self, x: &mut Elem, from: u32, to: u32) -> R<()> {
+        let [from, to] = [from, to].map(|p| self.part_of_id(p).map_or_else(|| self.part.clone(), |i| self.others[i].name.clone()));
+        if from != to {
+            let c = Clip(vec![x.clone()], from, Default::default(), vec![]);
+            *x = self.carried(&c, &to)?.0.remove(0);
+        }
+        Ok(())
+    }
     /// Copies relationships from a part to another one; the name of each there and here.
     fn give(&mut self, from: &str, to: &str, ids: &[String], same_name: bool) -> R<Vec<(String, String)>> {
         let path = ooxml::parts::rels_path;

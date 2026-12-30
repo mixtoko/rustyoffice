@@ -897,6 +897,7 @@ impl Editor {
     #[allow(clippy::type_complexity)]
     pub(crate) fn change_unrecorded(&mut self, l: &mut Workbook, all: Vec<(usize, Vec<(u32, u32, Option<Content>, Option<u16>)>)>) -> R<Vec<Snapshot>> {
         self.wait_graph(l);
+        let all: Vec<_> = all.into_iter().map(|(i, v)| (i, once(v))).collect();
         for (i, v) in &all {
             self.allowed(l, *i, v.iter().map(|x| (x.0, x.1, x.2.is_some())))?;
         }
@@ -2475,8 +2476,24 @@ impl Editor {
         }
         b
     }
+    /// A sheet seen by pages, or no longer, says so even with nothing else to save.
+    fn sync_page_view(&mut self, l: &Workbook) {
+        for (i, h) in l.sheets.iter().enumerate().take(self.parts.len()) {
+            let Some(place) = l.place_of(h).filter(|_| self.k[i].empty()) else { continue };
+            // It is said before the cells.
+            let head = self.package.with_part(&self.parts[i], |r| {
+                let mut b = vec![];
+                let _ = std::io::Read::read_to_end(&mut std::io::Read::take(r, 16 << 10), &mut b);
+                Ok(b)
+            });
+            let Ok(head) = head else { continue };
+            let was = memchr::memmem::find(&head, b"sheetView ").is_some_and(|a| head[a..].split(|c| *c == b'>').next().is_some_and(|t| memchr::memmem::find(t, b"pageLayout").is_some()));
+            self.k[i].view |= was != place.paged;
+        }
+    }
     fn file_with(&mut self, l: &Workbook, apart: &mut Vec<Apart>) -> R<Arc<Vec<u8>>> {
         self.prepare_dump(l)?;
+        self.sync_page_view(l);
         for i in 0..self.parts.len() {
             match self.write_apart(l, i)? {
                 Some(x) => apart.push(x),
@@ -2761,6 +2778,28 @@ fn arrays_astray(x: &Sheet, y: &Sheet) -> HashSet<(u32, u32)> {
 /// How many rows have something in the longest sheet, if there are arrays that want to know.
 fn rows_in_use(l: &Workbook, arrays: &[Pos]) -> Option<u32> {
     (!arrays.is_empty()).then(|| l.sheets.iter().map(|h| h.rows_in_use()).max().unwrap_or(0))
+}
+
+/// Each cell once, with the last thing said of it: ranges that are chosen may share some.
+fn once(v: Vec<crate::cells::Change>) -> Vec<crate::cells::Change> {
+    if v.windows(2).all(|w| (w[0].0, w[0].1) < (w[1].0, w[1].1)) || v.windows(2).all(|w| (w[0].1, w[0].0) < (w[1].1, w[1].0)) {
+        return v;
+    }
+    let mut at = std::collections::HashMap::with_capacity(v.len());
+    let mut o: Vec<crate::cells::Change> = Vec::with_capacity(v.len());
+    for x in v {
+        match at.entry((x.0, x.1)) {
+            std::collections::hash_map::Entry::Vacant(e) => {
+                e.insert(o.len());
+                o.push(x);
+            }
+            std::collections::hash_map::Entry::Occupied(e) => {
+                let k = &mut o[*e.get()];
+                (k.2, k.3) = (x.2.or(k.2.take()), x.3.or(k.3));
+            }
+        }
+    }
+    o
 }
 
 /// First difference between what is visible and what has been saved.

@@ -69,7 +69,8 @@ En ODT la numeración de líneas es la misma en todo el documento: la de cada se
 En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	In RTF steht der Dokumentschutz ohne sein Kennwort: Jeder kann ihn aufheben.
 En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	In ODT steht der Dokumentschutz ohne sein Kennwort: Mit anderen Programmen kann jeder ihn aufheben.
 En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	In ODT ist das Dokument nicht geschützt: Mit anderen Programmen kann jeder es ändern.
-Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Umrandungen nur auf der ersten Seite eines Abschnitts oder auf allen außer dieser werden in ODT auf allen Seiten gespeichert.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT, pero otros programas los enseñan en todas.	Umrandungen nur auf der ersten Seite eines Abschnitts oder auf allen außer dieser werden in ODT gespeichert, aber andere Programme zeigen sie auf allen Seiten.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en RTF en todas.	Umrandungen nur auf der ersten Seite eines Abschnitts oder auf allen außer dieser werden in RTF auf allen Seiten gespeichert.
 los sonidos al hacer clic se pierden	die Klänge beim Klicken gehen verloren
 los párrafos distribuidos de lado a lado quedan justificados	verteilt ausgerichtete Absätze werden zu Blocksatz
 los degradados que no salen del centro cambian un poco	Farbverläufe, die nicht von der Mitte ausgehen, ändern sich etwas
@@ -312,7 +313,7 @@ No es un documento de Word.	Kein Word-Dokument.
 XML dañado: {}	beschädigtes XML: {}
 instrucción sin cerrar	nicht geschlossene Anweisung
 cierre de más	überzähliges schließendes Tag
-La alineación vertical de la página no se guarda en ODT.	Die vertikale Seitenausrichtung wird nicht in ODT gespeichert.
+La alineación vertical de la página se guarda en ODT, pero otros programas ponen el texto arriba.	Die vertikale Seitenausrichtung wird in ODT gespeichert, aber andere Programme setzen den Text nach oben.
 Hay contenido incrustado de otro formato que no se ve.	Es gibt eingebetteten Inhalt eines anderen Formats, der nicht angezeigt wird.
 Las ecuaciones se convierten en texto sencillo.	Formeln werden in einfachen Text umgewandelt.
 Las formas de dibujo no se guardan en ODT.	Zeichenformen werden nicht in ODT gespeichert.
@@ -1540,3 +1541,7 @@ Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como u
 Las listas de validación con comas en sus valores se parten por ellas en Excel	Gültigkeitslisten mit Kommas in ihren Werten werden in Excel an diesen getrennt
 Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	Die Meldungen der Gültigkeitsprüfungen werden gekürzt: Excel erlaubt höchstens 255 Zeichen und 32 in ihren Titeln
 Algún filtro no se traduce: las filas que oculta siguen ocultas	Ein Filter wird nicht übernommen: Die von ihm ausgeblendeten Zeilen bleiben ausgeblendet
+Los bordes de letra que no son iguales en los cuatro lados se guardan en ODT, pero en DOCX y RTF quedan como un recuadro.	Zeichenrahmen, die nicht auf allen vier Seiten gleich sind, bleiben in ODT erhalten, werden in DOCX und RTF aber zu einem ganzen Rahmen.
+el borde de color de las letras se guarda, pero otros programas no lo enseñan	die farbige Kontur der Buchstaben wird gespeichert, aber andere Programme zeigen sie nicht
+en un PPTX la inclinación de las imágenes solo la enseña este programa: en los demás salen derechas	in einer PPTX zeigt nur dieses Programm die Neigung der Bilder: in anderen stehen sie gerade
+algunas formas inclinadas salen derechas	einige geneigte Formen erscheinen gerade

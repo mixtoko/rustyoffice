@@ -741,6 +741,10 @@ impl Editor {
     pub fn set_says(&mut self, s: crate::Says) {
         self.read_says = s;
     }
+    /// Whether something drawn says what its slide is called: with another title it is no longer as it was.
+    pub fn title_is_said(&self) -> bool {
+        self.reader.says().title || self.read_says.title
+    }
     /// End of the text of a body.
     pub fn text_end(&mut self, i: usize, body: u32) -> BodyPos {
         let l = self.long(i, body);
@@ -1456,7 +1460,14 @@ impl Editor {
     /// Sets the place of each shape, in points. Works for moving and for resizing.
     pub fn set_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
         self.free_for(i, bboxes)?;
-        self.put_boxes(i, bboxes)
+        let loose = self.let_go(i, bboxes);
+        if loose.is_empty() {
+            return self.put_boxes(i, bboxes);
+        }
+        self.at_once(|e| {
+            e.unglue(i, &loose)?;
+            e.put_boxes(i, bboxes)
+        })
     }
     /// The same, also for what is protected.
     fn put_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {

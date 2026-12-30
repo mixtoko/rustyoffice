@@ -1,6 +1,6 @@
 //! File > Export as Video…, or as Animated GIF or Pictures…: which slides, how large and how long each one lasts.
 //! `slides::export` makes it in another thread.
-use super::super::dialog::{number, Act, Content, Control, Dialog};
+use super::super::dialog::{number, whole, Act, Content, Control, Dialog};
 use super::super::slides::export::{self, As, Film, Lost, Made, MAX_HOLD, MAX_SIDE, RATES, VIDEO_RATES, VIDEO_WIDTHS, WIDTHS};
 use super::show_settings::{format_slides, parse_slides};
 use super::*;
@@ -95,13 +95,13 @@ impl FilmDialog {
         let within = |id: u8, lo: f64, hi: f64| number(d.text(id)).filter(|v| (lo..=hi).contains(v)).ok_or_else(|| no(id, lo, hi));
         let slides = parse_slides(d.text(SLIDES), self.n)?;
         let (lo, hi) = self.widths();
-        let width = within(WIDTH, lo as f64, hi as f64)?.round() as u32;
+        let width = whole(within(WIDTH, lo as f64, hi as f64)?)? as u32;
         let hold = if self.moves() { (within(HOLD, 0.1, MAX_HOLD)? * 1000.).round() as u32 } else { 0 };
         let to = match self.what {
             GIF => As::Gif { rate: RATES[self.rate], again: self.again },
             VIDEO.. => As::Video { rate: VIDEO_RATES[self.video_rate], voice: self.told && self.voice, webm: self.what > VIDEO },
             1 => As::Pictures { jpg: None },
-            _ => As::Pictures { jpg: Some(within(QUALITY, 1., 100.)? as u8) },
+            _ => As::Pictures { jpg: Some(whole(within(QUALITY, 1., 100.)?)? as u8) },
         };
         Ok(Film { to, slides, width, hold, timings: self.timings, transitions: self.transitions })
     }

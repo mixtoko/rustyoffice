@@ -1309,21 +1309,23 @@ impl Workbook {
     /// The format that the X, Y and second Y axes take from their cells, and the cell it is of:
     /// only for those that leave it to them.
     pub(crate) fn axis_formats(&self, g: &Chart, sheet: usize) -> [Option<((usize, u32, u32), String)>; 3] {
-        self.axis_formats_seen(g, sheet, &mut SheetsSeen::new())
+        self.axis_formats_seen(g, sheet, &mut SheetsSeen::new(), &|_, _, _| false)
     }
-    /// The same for many charts, that look for each sheet once.
-    pub(crate) fn axis_formats_seen(&self, g: &Chart, sheet: usize, seen: &mut SheetsSeen) -> [Option<((usize, u32, u32), String)>; 3] {
+    /// The same for many charts, that look for each sheet once. A cell that is no longer there and that
+    /// `restyled` knows is the one said, with the format of the next one.
+    pub(crate) fn axis_formats_seen(&self, g: &Chart, sheet: usize, seen: &mut SheetsSeen, restyled: &dyn Fn(usize, u32, u32) -> bool) -> [Option<((usize, u32, u32), String)>; 3] {
         let mut of = |axis: &ooxml::chart::Axis, groups: &dyn Fn(&ooxml::chart::Group) -> bool, k: usize| {
             let refs = g.groups.iter().filter(|q| groups(q)).flat_map(|q| &q.series).filter_map(|s| s.refs[k].as_deref());
-            is_linked(axis).then(|| self.source_format(refs, sheet, seen)).flatten()
+            is_linked(axis).then(|| self.source_format(refs, sheet, seen, restyled)).flatten()
         };
         let y = |second: bool| move |q: &ooxml::chart::Group| q.secondary == second && q.grouping != ooxml::chart::Grouping::Pct;
         // That of the dates goes with them.
         [of(&g.x, &|_| g.groups.iter().any(|q| q.kind.is_xy()), 1), of(&g.y, &y(false), 2), of(&g.y2, &y(true), 2)]
     }
     /// The first cell there is that begins one of those references, and its format.
-    fn source_format<'a>(&self, mut refs: impl Iterator<Item = &'a str>, sheet: usize, seen: &mut SheetsSeen) -> Option<((usize, u32, u32), String)> {
-        refs.find_map(|r| {
+    fn source_format<'a>(&self, mut refs: impl Iterator<Item = &'a str>, sheet: usize, seen: &mut SheetsSeen, restyled: &dyn Fn(usize, u32, u32) -> bool) -> Option<((usize, u32, u32), String)> {
+        let mut gone = None;
+        let there = refs.find_map(|r| {
             let h = match r.rsplit_once('!') {
                 None => sheet,
                 Some((n, _)) => match seen.get(n) {
@@ -1336,9 +1338,17 @@ impl Workbook {
                 },
             };
             let r = Range::read(r)?;
-            let code = self.sheets[h].cell(r.f0, r.c0).map(|c| self.styles.format(c.style).code().to_string())?;
+            let Some(c) = self.sheets[h].cell(r.f0, r.c0) else {
+                gone = gone.or(Some((h, r.f0, r.c0)).filter(|_| restyled(h, r.f0, r.c0)));
+                return None;
+            };
+            let code = self.styles.format(c.style).code().to_string();
             Some(((h, r.f0, r.c0), if code == "@" { "General".into() } else { code }))
-        })
+        });
+        match (gone, there) {
+            (Some(at), there) => Some((at, there.map_or("General".into(), |t| t.1))),
+            (None, there) => there,
+        }
     }
     /// The sheet of a reference of a chart: `sheet` if it names none, and its name if it is not there.
     fn sheet_of(&self, r: &str, sheet: usize) -> Result<usize, String> {

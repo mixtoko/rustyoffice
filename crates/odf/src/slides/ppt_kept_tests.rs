@@ -40,7 +40,7 @@ fn letters_and_paragraphs_keep_what_only_powerpoint_says() {
     let stops = "<a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"/></a:gs></a:gsLst>";
     let run = |a: &str, x: &str| format!("<a:r><a:rPr lang=\"es-ES\"{a}>{x}</a:rPr><a:t>uno</a:t></a:r>");
     let text = format!(
-        "<a:p><a:pPr algn=\"dist\" fontAlgn=\"ctr\" defTabSz=\"504000\"><a:buAutoNum type=\"hebrew2Minus\"/></a:pPr>{}{}{}<a:fld id=\"{{0C1E7B52-6D0A-4B7E-9C5B-3A0D6E2F9B14}}\" type=\"footer\"><a:rPr/><a:t>pie</a:t></a:fld></a:p>",
+        "<a:p><a:pPr algn=\"dist\" fontAlgn=\"ctr\" defTabSz=\"504000\"><a:buFont typeface=\"+mj-lt\"/><a:buAutoNum type=\"hebrew2Minus\"/></a:pPr>{}{}{}<a:fld id=\"{{0C1E7B52-6D0A-4B7E-9C5B-3A0D6E2F9B14}}\" type=\"footer\"><a:rPr/><a:t>pie</a:t></a:fld></a:p>",
         run(" kern=\"1200\" u=\"sng\"", "<a:uLn w=\"9525\"><a:solidFill><a:srgbClr val=\"00FF00\"/></a:solidFill></a:uLn><a:sym typeface=\"Wingdings\"/>"),
         run(" altLang=\"en-US\"", &format!("<a:gradFill>{stops}<a:lin ang=\"0\" scaled=\"0\"/></a:gradFill><a:ea typeface=\"MS Gothic\"/>")),
         run("", "<a:hlinkMouseOver r:id=\"\" action=\"ppaction://hlinkshowjump?jump=nextslide\"/>"),
@@ -48,7 +48,7 @@ fn letters_and_paragraphs_keep_what_only_powerpoint_says() {
     let (_, p) = both(&deck(&shape("", "", " vertOverflow=\"clip\" spcFirstLastPara=\"1\"", &text), "", |_, x| x));
     let s = part(&p, SLIDE);
     for k in [
-        "algn=\"dist\"", "fontAlgn=\"ctr\"", "defTabSz=\"504000\"", "<a:buAutoNum type=\"hebrew2Minus\"/>", " kern=\"1200\"", "<a:uLn w=\"9525\">", "<a:sym typeface=\"Wingdings\"/>", " altLang=\"en-US\"", "<a:gradFill><a:gsLst>", "<a:ea typeface=\"MS Gothic\"/>",
+        "algn=\"dist\"", "fontAlgn=\"ctr\"", "defTabSz=\"504000\"", "<a:buFont typeface=\"+mj-lt\"/><a:buAutoNum type=\"hebrew2Minus\"/>", " kern=\"1200\"", "<a:uLn w=\"9525\">", "<a:sym typeface=\"Wingdings\"/>", " altLang=\"en-US\"", "<a:gradFill><a:gsLst>", "<a:ea typeface=\"MS Gothic\"/>",
         "<a:hlinkMouseOver r:id=\"\" action=\"ppaction://hlinkshowjump?jump=nextslide\"/>", " type=\"footer\">", " vertOverflow=\"clip\"", " spcFirstLastPara=\"1\"",
     ] {
         assert!(s.contains(k), "{k}: {s}");

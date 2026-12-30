@@ -80,6 +80,9 @@ impl Scale {
     }
 }
 
+/// Where the length goes in what is written on its line.
+pub const LENGTH: char = '\u{2063}';
+
 impl Scale {
     /// The scale in the unit of a dimension line.
     pub fn of(self, look: &MeasureLook) -> Scale {

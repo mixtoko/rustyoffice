@@ -955,7 +955,7 @@ impl DocxWriter<'_> {
             Some(m) => (format!("<w:ins {}>", self.who(&m.author, &m.date)), "</w:ins>"),
             None => (String::new(), ""),
         };
-        self.prefix = Some(format!("{open}<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{close}", xml_escape(&instr)));
+        self.prefix = Some(format!("{open}<w:r><w:fldChar w:fldCharType=\"begin\"{}/></w:r><w:r><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{close}", if x.locked { " w:fldLock=\"1\"" } else { "" }, xml_escape(&instr)));
         let mut b = String::new();
         self.then = followed;
         self.blocks(&x.blocks, &mut b, rels);
@@ -1000,7 +1000,10 @@ impl DocxWriter<'_> {
             return;
         }
         if let Some((frame, rest)) = super::typography::split_drop_cap(p) {
+            // The field of an index begins in the text, not in its letter.
+            let prefix = self.prefix.take();
             self.paragraph(&frame, o, rels, None);
+            self.prefix = prefix;
             self.followed = followed;
             return self.paragraph(&rest, o, rels, sect);
         }
@@ -1807,17 +1810,19 @@ impl DocxWriter<'_> {
             if !any || none && !self.had_header[footer as usize] {
                 continue;
             }
-            self.had_header[footer as usize] = true;
+            let had = std::mem::replace(&mut self.had_header[footer as usize], true);
             let tag = if footer { "footerReference" } else { "headerReference" };
             let empty: Vec<Block> = vec![];
             let normal = c.normal.as_deref().unwrap_or(&empty);
             let mut refs = vec![];
             // Where there was none before, not saying it is enough: an empty one would push the text.
-            if c.normal.is_some() || c.even_pages.as_ref().is_none_or(Vec::is_empty) || self.had_usual[footer as usize] {
+            let only_some = [&c.even_pages, &c.first_line].into_iter().flatten().any(|b| !b.is_empty());
+            let usual = c.normal.is_some() || !only_some || self.had_usual[footer as usize];
+            if usual {
                 refs.push(("default", normal, 0));
                 self.had_usual[footer as usize] = true;
             }
-            if self.even_pages {
+            if self.even_pages && (usual || had || c.even_pages.is_some()) {
                 refs.push(("even", c.even_pages.as_deref().unwrap_or(normal), c.even_pages.is_some() as u8));
             }
             if let Some(x) = &c.first_line {

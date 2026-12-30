@@ -649,3 +649,98 @@ fn cells_are_not_formatted_with_an_object_chosen() {
     b.app.make(Action::Bold);
     assert!(bold(&mut b));
 }
+/// What was held goes away, or another sheet comes, and the one that takes its place is not moved.
+#[test]
+fn a_drag_does_not_go_on_with_another() {
+    let mut b = sheet();
+    let was = boxes(&mut b);
+    for (k, left) in [(Key::Delete, &was[1..]), (Key::Char('z'), &[])] {
+        let p = middle(&mut b, O(0));
+        b.app.move_to(p.0, p.1);
+        b.app.press(p.0, p.1, NO, 1);
+        b.app.move_to(p.0 + 40., p.1 + 30.);
+        b.paint();
+        key(&mut b, k, if k == Key::Delete { NO } else { CTRL });
+        b.app.move_to(p.0 + 80., p.1 + 60.);
+        b.app.release(p.0 + 80., p.1 + 60.);
+        b.paint();
+        assert_eq!(boxes(&mut b), left, "{k:?}");
+        key(&mut b, Key::Char(if k == Key::Delete { 'z' } else { 'y' }), CTRL);
+        assert_eq!(boxes(&mut b), was, "{k:?}");
+    }
+}
+/// A chart and shapes over hidden rows and columns, near and far, with a zoom and with frozen rows: each one is left where
+/// the drag shows it, also once saved and read, and undoing it leaves all as it was.
+#[test]
+fn left_where_the_drag_shows_among_hidden_rows() {
+    let mut seed = 11u64;
+    let mut dice = |n: usize| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) as usize % n
+    };
+    let mut moved = 0;
+    for zoom in [1., 0.7, 1.3] {
+        let mut b = sheet();
+        b.app.edit(|e, v| {
+            let l = &mut v.workbook;
+            e.write(l, 0, (0..5).flat_map(|f| [(f, 0, format!("k{f}")), (f, 1, format!("{f}"))]).collect())?;
+            e.insert_chart(l, 0, ::spreadsheet::Range::read("A1:B5").unwrap(), ooxml::chart::preset::COLUMNS)?;
+            e.show_rows(l, 0, true, &[(6, 9), (14, 14)], false)?;
+            e.show_rows(l, 0, false, &[(2, 3)], false)
+        }).unwrap();
+        view(&mut b).set_zoom(zoom);
+        b.paint();
+        for round in 0..60 {
+            let all = view(&mut b).all_items();
+            let i = all[dice(all.len().min(8))];
+            click(&mut b, i, NO);
+            if dice(3) == 0 {
+                click(&mut b, all[dice(all.len().min(8))], SHIFT);
+            }
+            let picks = view(&mut b).picks();
+            let Some(&i) = picks.first() else { continue };
+            let from = if dice(2) == 0 { middle(&mut b, i) } else {
+                let [x, y, w, h] = view(&mut b).box_of(&picks).unwrap();
+                let g = [(0., 0.), (0.5, 0.), (1., 0.), (1., 0.5), (1., 1.), (0.5, 1.), (0., 1.), (0., 0.5)][dice(8)];
+                at(&mut b, x + w * g.0, y + h * g.1)
+            };
+            let to = (from.0 + dice(300) as f32 - 140., from.1 + dice(300) as f32 - 140.);
+            let m = [NO, NO, NO, SHIFT, CTRL, ALT][dice(6)];
+            let was = boxes(&mut b);
+            b.app.move_to(from.0, from.1);
+            b.app.press(from.0, from.1, m, 1);
+            b.app.modifiers(m);
+            b.app.move_to((from.0 + to.0) / 2., (from.1 + to.1) / 2.);
+            b.app.move_to(to.0, to.1);
+            b.paint();
+            let shown: Vec<_> = view(&mut b).picked.ghosts.iter().map(|g| g.0).collect();
+            let held = matches!(b.app.dnd, Drag::Object { .. });
+            b.app.release(to.0, to.1);
+            b.app.modifiers(NO);
+            b.paint();
+            if !held || shown.is_empty() {
+                continue;
+            }
+            let say = format!("zoom {zoom} round {round}, {picks:?} from {from:?} to {to:?}, {m:?}");
+            let now = boxes(&mut b);
+            for g in &shown {
+                assert!(now.iter().any(|b| b.iter().zip(g).all(|(a, z)| (f64::from(*a) - z).abs() < 1.6)), "{say}: {g:?} is not in {now:?}");
+            }
+            let bytes = b.app.tabs[0].bytes().unwrap();
+            let l = ::spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(bytes).unwrap(), &mut |_| {}).unwrap();
+            let h = &l.sheets[0];
+            let read: Vec<[i32; 4]> = view(&mut b).all_items().into_iter().filter_map(|k| h.item_box(k)).map(|b| b.map(|x| x.round() as i32)).collect();
+            for (a, z) in now.iter().zip(&read) {
+                assert!(a.iter().zip(z).all(|(a, z)| (a - z).abs() <= 1), "{say}: {now:?}, and read {read:?}");
+            }
+            moved += 1;
+            if now != was {
+                b.app.make(Action::Undo);
+                assert_eq!(boxes(&mut b), was, "{say} undone");
+                b.app.make(Action::Redo);
+                assert_eq!(boxes(&mut b), now, "{say} done again");
+            }
+        }
+    }
+    assert!(moved > 60, "{moved}");
+}

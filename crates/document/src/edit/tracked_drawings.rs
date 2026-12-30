@@ -79,6 +79,7 @@ impl Editor {
             };
             let d = run.elems_mut().find(|x| x.id == id).ok_or("no se encuentra el objeto")?;
             e.change_drawing(d, fit)?;
+            e.take_along(&mut run, p, to.p)?;
             let to = e.outside_deletion(to);
             let mut f = e.fonts(to.p);
             let (pp, i, mut x) = e.place(to.p)?;

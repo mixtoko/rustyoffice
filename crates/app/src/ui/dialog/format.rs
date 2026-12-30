@@ -715,7 +715,7 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
     }
     if is_modified(INDENT) {
         let n = number(&field(INDENT)).filter(|n| (0. ..=250.).contains(n)).ok_or("La sangría va de 0 a 250")?;
-        x.push(Restyle::Indent(n as u32));
+        x.push(Restyle::Indent(whole(n)? as u32));
     }
     if v.wrap_text != a.wrap_text {
         x.push(Restyle::Fit(v.wrap_text));
@@ -725,7 +725,7 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
     }
     if v.grouping != a.grouping || is_modified(ROTATION) {
         let g = number(&field(ROTATION)).filter(|n| (-90. ..=90.).contains(n)).ok_or("El giro va de -90 a 90 grados")?;
-        x.push(Restyle::Rotation(if v.grouping { 255 } else { g.round() as i16 }));
+        x.push(Restyle::Rotation(if v.grouping { 255 } else { whole(g)? as i16 }));
     }
     if is_modified(FONT) && !field(FONT).is_empty() {
         x.push(Restyle::Font(field(FONT)));

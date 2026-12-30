@@ -56,6 +56,13 @@ impl Editor {
         let (b, k, _) = self.place(p).ok()?;
         (a == b && i + 1 == k).then_some(prev)
     }
+    /// Where to put what is not letters: of a drop cap only those are seen, so after it.
+    pub(super) fn out_of_cap(&self, sel: Selection) -> Selection {
+        if sel.0 != sel.1 || self.paragraph(sel.1.p).is_none_or(|p| p.prop.drop_cap.is_none()) {
+            return sel;
+        }
+        self.cap_and_rest(sel.1.p, false).map_or(sel, |(_, p)| (TextPos { p, i: 0 }, TextPos { p, i: 0 }))
+    }
     /// The two paragraphs that are one for who reads them, the one of the drop cap `p` and the one
     /// it goes with. With `either`, `p` may be the second one.
     pub(super) fn cap_and_rest(&self, p: u32, either: bool) -> Option<(u32, u32)> {

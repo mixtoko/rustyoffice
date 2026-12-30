@@ -575,3 +575,106 @@ fn a_page_as_a_picture_has_no_edge_of_the_background() {
     let m = Map::from_page(&p, 100, 100, 0xFFFFFF, &mut Painter::default());
     assert_eq!((m.px[50] & 0xFFFFFF, m.px[50 * 100 + 50] & 0xFFFFFF), (0xFFFFFF, 0x0B3C5D));
 }
+
+/// One that is dragged on its own goes with the mouse and lets go of what stays; with what it joins, it does not.
+#[test]
+fn a_connector_dragged_alone_lets_go() {
+    let mut b = drawing();
+    let r = draw_stroke(&mut b, 5, (100., 100.), (250., 200.));
+    let e = draw_stroke(&mut b, 6, (500., 100.), (650., 220.));
+    let c = draw_stroke(&mut b, 3, (200., 150.), (580., 160.));
+    let joins = |b: &mut Bench| vd(b).editor.as_mut().unwrap().joins(0, c).map(|u| u.map(|u| u.shape));
+    let was = ends(&shape(&mut b, c));
+    assert_eq!(joins(&mut b), [Some(r), Some(e)]);
+    let mid = (was[0].0 + 60., was[0].1);
+    for (sel, left) in [(vec![c, r], [Some(r), None]), (vec![c], [None, None])] {
+        vd(&mut b).sel = sel;
+        b.paint();
+        let (from, to) = (pant(&mut b, mid), pant(&mut b, (mid.0 + 20., mid.1 + 90.)));
+        drag(&mut b, from, to, 4);
+        let now = ends(&shape(&mut b, c));
+        assert!(near(now[1], (was[1].0 + 20., was[1].1 + 90.), 1.5), "{was:?} {now:?}");
+        assert_eq!(joins(&mut b), left);
+        b.app.make(Action::Undo);
+        assert_eq!(joins(&mut b), [Some(r), Some(e)]);
+        assert_eq!(ends(&shape(&mut b, c)), was);
+    }
+}
+/// What a connector joins is moved, sized and turned, on its own, with the other one or inside a group: its ends stay on
+/// their sites, those that are dragged go where the drag shows, and undoing it leaves all as it was.
+#[test]
+fn connectors_follow_every_drag() {
+    use presentation::edit::{ConnectorKind, Union};
+    let mut seed = 5u64;
+    let mut dice = |n: usize| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) as usize % n
+    };
+    for kind in [ConnectorKind::Straight, ConnectorKind::Standard, ConnectorKind::Curved] {
+        for grouped in [false, true] {
+            let mut b = drawing();
+            let r = draw_stroke(&mut b, 5, (150., 150.), (270., 230.));
+            let e = draw_stroke(&mut b, 6, (450., 250.), (560., 350.));
+            let (rv, ev) = (shape(&mut b, r), shape(&mut b, e));
+            let c = b.app.with_slides(|v, _| v.editor.as_mut().unwrap().insertar_conector(0, shape_pos(&rv, 3), shape_pos(&ev, 0), ["none", "triangle"], [Some(Union { shape: r, position: 3 }), Some(Union { shape: e, position: 0 })], kind)).unwrap();
+            b.paint();
+            if grouped {
+                let boxes = [r, e, c].map(|id| (id, shape(&mut b, id).bbox));
+                let g = b.app.with_slides(|v, _| v.editor.as_mut().unwrap().group_shapes(0, &boxes)).unwrap();
+                b.paint();
+                vd(&mut b).sel = vec![g];
+                b.app.make(Action::Impress(Op::Extra(OpX::Obj(OpO::EnterGroup))));
+                b.paint();
+            }
+            for round in 0..40 {
+                let together = round % 3 == 2;
+                let one = [r, e][dice(2)];
+                vd(&mut b).sel = if together { vec![r, e] } else { vec![one] };
+                b.paint();
+                let what = dice(3);
+                let v = vd(&mut b);
+                let f = v.shape(one).unwrap().clone();
+                let from = match what {
+                    0 => { let c = center(&f); v.to_screen(None, (c.0 + 15., c.1 + 12.)) }
+                    _ if together => {
+                        let find = |k: bool| (0..900i32).step_by(4).flat_map(|y| (0..1180i32).step_by(4).map(move |x| (x as f32, y as f32))).find(|p| v.together_grip(p.0, p.1).is_some_and(|g| matches!(g, Gesture::TurnAll { .. }) == k));
+                        let Some(p) = find(what == 2) else { continue };
+                        p
+                    }
+                    1 => v.handles(&f)[dice(8)],
+                    _ => v.rotation_handle(&f).unwrap(),
+                };
+                let to = (from.0 + dice(120) as f32 - 60., from.1 + dice(120) as f32 - 60.);
+                let boxes = |b: &mut Bench| [r, e, c].map(|id| { let f = shape(b, id); (f.bbox.map(|x| (x * 10.).round()), (f.rotation * 10.).round(), f.flip) });
+                let was = boxes(&mut b);
+                b.app.move_to(from.0, from.1);
+                b.app.press(from.0, from.1, Mods::default(), 1);
+                b.app.move_to((from.0 + to.0) / 2., (from.1 + to.1) / 2.);
+                b.app.move_to(to.0, to.1);
+                b.paint();
+                let goes = b.app.dragged_to();
+                b.app.release(to.0, to.1);
+                b.paint();
+                let say = format!("{kind:?} grouped {grouped} round {round}: {what} together {together}");
+                for (id, [x, y, w, h, g]) in goes {
+                    let f = shape(&mut b, id);
+                    assert!([x, y, w, h].iter().zip(f.bbox).all(|(a, b)| (a - b).abs() < 0.6) && ((g - f.rotation + 180.).rem_euclid(360.) - 180.).abs() < 0.6, "{say}: {:?} {}, and it was to go to {:?}", f.bbox, f.rotation, [x, y, w, h, g]);
+                }
+                let line = shape(&mut b, c);
+                let joins = vd(&mut b).editor.as_mut().unwrap().joins(0, c);
+                for (k, p) in ends(&line).into_iter().enumerate() {
+                    let j = joins[k].unwrap_or_else(|| panic!("{say}: end {k} is loose"));
+                    let site = shape_pos(&shape(&mut b, j.shape), j.position);
+                    assert!(near(p, site, 1.), "{say}: end {k} at {p:?}, its site at {site:?}");
+                }
+                let now = boxes(&mut b);
+                if now != was {
+                    b.app.make(Action::Undo);
+                    assert_eq!(boxes(&mut b), was, "{say} undone");
+                    b.app.make(Action::Redo);
+                    assert_eq!(boxes(&mut b), now, "{say} done again");
+                }
+            }
+        }
+    }
+}

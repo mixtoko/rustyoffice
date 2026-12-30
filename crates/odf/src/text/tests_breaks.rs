@@ -677,10 +677,15 @@ fn every_page_break_is_still_one() {
     let mark = "<w:bookmarkStart w:id=\"1\" w:name=\"m\"/><w:bookmarkEnd w:id=\"1\"/>";
     let entry = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> XE \"tree\" </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
     let (x, y) = ("<w:r><w:t>x</w:t></w:r>", "<w:r><w:t>y</w:t></w:r>");
+    // With only one column, the next page.
+    let column = "<w:r><w:br w:type=\"column\"/></w:r>";
     for (p, pages) in [
         (format!("<w:p>{PAGE}{PAGE}</w:p>"), 3),
         (format!("<w:p>{x}{PAGE}{PAGE}{PAGE}{y}</w:p>"), 4),
         (format!("<w:p>{x}{PAGE}</w:p><w:p>{PAGE}{y}</w:p>"), 3),
+        (format!("<w:p>{x}{PAGE}</w:p><w:p>{column}{y}</w:p>"), 3),
+        (format!("<w:p>{PAGE}</w:p><w:p>{column}</w:p>"), 3),
+        (format!("<w:p><w:pPr><w:pageBreakBefore/></w:pPr>{column}{y}</w:p>"), 3),
         (format!("<w:p><w:pPr><w:pageBreakBefore/></w:pPr>{PAGE}{y}</w:p>"), 3),
         (format!("<w:p>{PAGE}{mark}</w:p>"), 2),
         (format!("<w:p>{x}{PAGE}{entry}</w:p>"), 2),
@@ -695,8 +700,60 @@ fn every_page_break_is_still_one() {
         assert_eq!(a, b, "{p}");
         assert_eq!(a.lines().count(), pages, "{p}");
     }
-    let [a, b] = before_and_after(super::tests_roundtrip::docx(&format!("<w:p>{PAGE}{y}</w:p>"), "", "", "", ""));
+    for first in [PAGE, column] {
+        let [a, b] = before_and_after(super::tests_roundtrip::docx(&format!("<w:p>{first}{y}</w:p>"), "", "", "", ""));
+        assert_eq!((a.lines().count(), &a), (2, &b), "{first}");
+    }
+    // Nor does it make a paragraph more, which would have a number in its margin.
+    let before = "<w:p><w:pPr><w:pageBreakBefore/></w:pPr>";
+    for (p, pages) in [
+        (format!("<w:p>{PAGE}{y}</w:p>"), 2),
+        (format!("<w:p>{column}{y}</w:p>"), 2),
+        (format!("<w:p>{x}{PAGE}</w:p><w:p>{column}{y}</w:p>"), 3),
+        (format!("<w:p>{x}{PAGE}</w:p><w:p>{PAGE}{y}</w:p>"), 3),
+        (said("x") + before + column + y + "</w:p>", 3),
+        (said("x") + before + PAGE + y + "</w:p>", 3),
+    ] {
+        let numbered = super::tests_roundtrip::docx(&(p.clone() + &said("b") + "<w:sectPr><w:lnNumType w:countBy=\"1\"/></w:sectPr>"), "", "", "", "");
+        let back = to_docx(&from_docx(&numbered).unwrap().bytes).unwrap().bytes;
+        let paragraphs = |b: &[u8]| Editor::new(b.to_vec()).unwrap().doc.sections[0].blocks.len();
+        assert_eq!(paragraphs(&numbered), paragraphs(&back), "{p}");
+        let [a, b] = before_and_after(numbered);
+        assert_eq!((a.lines().count(), &a), (pages, &b), "{p}");
+    }
+    // With columns, the second one of the next page.
+    let [a, b] = before_and_after(super::tests_roundtrip::docx(&format!("<w:p>{x}{PAGE}</w:p><w:p>{column}{y}</w:p><w:sectPr><w:cols w:num=\"2\"/></w:sectPr>"), "", "", "", ""));
     assert_eq!((a.lines().count(), &a), (2, &b));
+}
+
+/// One in the middle of a paragraph does not make two of it: neither in a list, nor in a cell, nor in columns.
+#[test]
+fn a_break_in_the_middle_leaves_one_paragraph() {
+    let (x, y) = ("<w:r><w:t>x</w:t></w:r>", "<w:r><w:rPr><w:b/></w:rPr><w:t>y</w:t></w:r>");
+    let column = PAGE.replace("page", "column");
+    let numbering = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>";
+    let indent = "<w:pPr><w:spacing w:before=\"240\"/><w:ind w:firstLine=\"720\"/></w:pPr>";
+    let list = "<w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr>";
+    let two = "<w:sectPr><w:cols w:num=\"2\"/></w:sectPr>";
+    for (p, end, n) in [
+        (format!("<w:p>{indent}{x}{PAGE}{y}</w:p>"), "", 1),
+        (format!("<w:p>{indent}{x}{PAGE}{y}{PAGE}{x}</w:p>"), "", 2),
+        (format!("<w:p>{list}{x}{PAGE}{y}</w:p><w:p>{list}{x}</w:p>"), "", 1),
+        (cells(&[format!("<w:p>{x}{PAGE}{y}</w:p>"), said("c")]), "", 1),
+        (format!("<w:p>{indent}{x}{column}{y}</w:p>"), two, 1),
+        (format!("<w:p>{indent}{x}{column}{y}</w:p>"), "", 1),
+    ] {
+        let docx = super::tests_roundtrip::docx(&(said("a") + &p + &said("b") + end), "", "", numbering, "");
+        let odt = from_docx(&docx).unwrap().bytes;
+        assert!(part(&odt).matches(" ro:goes-on=\"true\"").count() == n, "{p}");
+        let xml = |b: Vec<u8>| String::from_utf8(Package::from_bytes(b).unwrap().part("word/document.xml").unwrap()).unwrap();
+        let back = xml(to_docx(&odt).unwrap().bytes);
+        assert_eq!(back.matches("<w:br w:type=").count(), n, "{back}");
+        assert_eq!(back.matches("</w:p>").count(), xml(docx.clone()).matches("</w:p>").count(), "{back}");
+        assert!(!back.contains("pageBreakBefore"), "{back}");
+        let [a, b] = before_and_after(docx);
+        assert_eq!(a, b, "{p}");
+    }
 }
 
 /// A paragraph with only a page break, under a page that is full: as an empty line it did not fit, and
@@ -729,6 +786,70 @@ fn a_page_break_alone_takes_no_line() {
     let back = to_docx(&q.write().unwrap()).unwrap().bytes;
     let xml = String::from_utf8(Package::from_bytes(back).unwrap().part("word/document.xml").unwrap()).unwrap();
     assert!(!xml.contains("w:type=\"page\"") && !xml.contains("pageBreakBefore"), "{xml}");
+}
+
+/// The page that begins with an index whose title is in a list, also with nothing in the one before it.
+#[test]
+fn an_index_with_its_title_in_a_list_begins_its_page() {
+    let page = |w: u32, h: u32| format!("<w:sectPr><w:pgSz w:w=\"{w}\" w:h=\"{h}\"/><w:pgMar w:top=\"1417\" w:right=\"1701\" w:bottom=\"1417\" w:left=\"1701\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr>");
+    let numbering = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>";
+    let list = "<w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr>";
+    let index = format!("<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Table of Contents\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent><w:p>{list}<w:r><w:t>Index</w:t></w:r></w:p><w:p>{list}<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> TOC \\o &quot;1-3&quot; </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>one</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p></w:sdtContent></w:sdt>");
+    for first in ["", "<w:r><w:t>x</w:t></w:r>"] {
+        let body = format!("<w:p><w:pPr>{}</w:pPr>{first}</w:p>{index}{}{}", page(11906, 16838), said("y"), page(16838, 11906));
+        let [a, b] = before_and_after(super::tests_roundtrip::docx(&body, "", "", numbering, ""));
+        assert_eq!((a.lines().count(), &a), (2, &b), "{first}");
+    }
+}
+
+/// The title of an index may begin with a drop cap, which was a paragraph above it.
+#[test]
+fn a_drop_cap_in_the_title_of_an_index() {
+    let cap = "<w:p><w:pPr><w:keepNext/><w:framePr w:dropCap=\"drop\" w:lines=\"3\" w:hSpace=\"0\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"800\" w:lineRule=\"exact\"/></w:pPr><w:r><w:rPr><w:sz w:val=\"96\"/></w:rPr><w:t>I</w:t></w:r></w:p>";
+    let index = format!("<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Bibliographies\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>{cap}{}<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> BIBLIOGRAPHY </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>one</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p></w:sdtContent></w:sdt>", said("ndex"));
+    let docx = super::tests_roundtrip::docx(&(said("x") + &index + &said("y")), "", "", "", "");
+    let odt = part(&from_docx(&docx).unwrap().bytes);
+    assert!(odt.contains("style:drop-cap") && odt.contains(">Index</text:index-title-template>"), "{odt}");
+    let back = String::from_utf8(Package::from_bytes(to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes).unwrap().part("word/document.xml").unwrap()).unwrap();
+    assert!(back.contains("w:dropCap=\"drop\"") && back.contains(">ndex</w:t>"), "{back}");
+}
+
+/// A page break before a text that is all deleted, in several paragraphs, is still there.
+#[test]
+fn a_page_break_before_what_is_all_deleted() {
+    let who = "w:author=\"A\" w:date=\"2026-01-02T03:04:05Z\"";
+    let gone = |id: u32, t: &str, end: bool| format!("<w:p>{}<w:del w:id=\"{id}\" {who}><w:r><w:delText>{t}</w:delText></w:r></w:del></w:p>", if end { format!("<w:pPr><w:rPr><w:del w:id=\"{}\" {who}/></w:rPr></w:pPr>", id + 10) } else { String::new() });
+    let inserted = format!("<w:p><w:pPr><w:rPr><w:ins w:id=\"30\" {who}/></w:rPr></w:pPr><w:ins w:id=\"31\" {who}>{PAGE}</w:ins></w:p>");
+    let docx = super::tests_roundtrip::docx(&(inserted + &gone(1, "one", true) + &gone(2, "two", true) + &gone(3, "three", false)), "", "", "", "");
+    let [a, b] = before_and_after(docx);
+    assert_eq!((a.lines().count(), &a), (2, &b));
+}
+
+/// And so may its first entry: the letter is a paragraph before the field, but not of the title.
+#[test]
+fn a_drop_cap_in_the_first_entry_of_an_index() {
+    let cap = "<w:p><w:pPr><w:framePr w:dropCap=\"drop\" w:lines=\"3\" w:hSpace=\"0\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"800\" w:lineRule=\"exact\"/></w:pPr><w:r><w:rPr><w:sz w:val=\"96\"/></w:rPr><w:t>O</w:t></w:r></w:p>";
+    let index = format!("<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Bibliographies\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>{}{cap}<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> BIBLIOGRAPHY </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>ne</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p></w:sdtContent></w:sdt>", said("Index"));
+    let docx = super::tests_roundtrip::docx(&(said("x") + &index + &said("y")), "", "", "", "");
+    let odt = from_docx(&docx).unwrap().bytes;
+    assert!(part(&odt).contains("style:drop-cap") && part(&odt).contains(">Index</text:index-title-template>"), "{}", part(&odt));
+    let back = String::from_utf8(Package::from_bytes(to_docx(&odt).unwrap().bytes).unwrap().part("word/document.xml").unwrap()).unwrap();
+    let at = ["w:dropCap=\"drop\"", ">O</w:t>", "\"begin\"", ">ne</w:t>"].map(|x| back.find(x).unwrap());
+    assert!(at.is_sorted(), "{back}");
+    let [a, b] = before_and_after(docx);
+    assert_eq!(a, b);
+}
+
+/// One that says so with paper of another size cannot: Word and the program leave it in the next page.
+#[test]
+fn a_section_with_another_paper_begins_a_page() {
+    let sect = |kind: &str, w: u32, h: u32, more: &str| format!("<w:sectPr>{kind}<w:pgSz w:w=\"{w}\" w:h=\"{h}\"/><w:pgMar w:top=\"1417\" w:right=\"1701\" w:bottom=\"1417\" w:left=\"1701\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/>{more}</w:sectPr>");
+    let goes_on = "<w:type w:val=\"continuous\"/>";
+    for columns in ["", "<w:cols w:num=\"3\"/>"] {
+        let body = format!("<w:p><w:pPr>{}</w:pPr><w:r><w:t>x</w:t></w:r></w:p>{}<w:p><w:pPr>{}</w:pPr></w:p>{}{}", sect("", 11906, 16838, ""), said("y"), sect(goes_on, 16838, 11906, columns), said("z"), sect(goes_on, 11906, 16838, ""));
+        let [a, b] = before_and_after(super::tests_roundtrip::docx(&body, "", "", "", ""));
+        assert_eq!((a.lines().count(), &a), (3, &b), "{columns}");
+    }
 }
 
 /// A section that goes on in the same page is nothing in ODF, but what it begins with does not join the
@@ -806,6 +927,10 @@ fn an_empty_header_of_the_first_page_stays() {
     assert!(back.doc.sections[0].title_page && back.doc.sections[0].headers[1].is_some());
     let [a, b] = before_and_after(docx);
     assert_eq!(a, b);
+    // The other pages have none: the empty line that ODF needs in them does not push their text, as tall as it is.
+    q.set("word/styles.xml", r#"<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:pPrDefault><w:pPr><w:spacing w:after="600"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>"#.into());
+    let [a, b] = before_and_after(q.write().unwrap());
+    assert_eq!(a, b);
     // Asked for in a document that had none at all.
     let none = Package::from_bytes(with_header(&(said("a").repeat(30) + "<w:sectPr>" + &page.replace("<w:titlePg/>", "") + "</w:sectPr>"))).unwrap().write().unwrap();
     let mut e = Editor::new(to_docx(&from_docx(&none).unwrap().bytes).unwrap().bytes).unwrap();
@@ -831,4 +956,53 @@ fn a_note_by_itself_keeps_its_letters() {
     let [a, b] = before_and_after(docx);
     assert!(a.contains("Below"), "{a}");
     assert_eq!(a, b);
+}
+
+/// A border of the page that does not fit in the margin does not take room from the text: it made it
+/// one page more. Its place comes back.
+#[test]
+fn a_border_out_of_the_paper_leaves_the_text_as_it_was() {
+    let borders = ["top", "left", "bottom", "right"].map(|s| format!("<w:{s} w:val=\"single\" w:sz=\"8\" w:space=\"12\" w:color=\"000000\"/>")).concat();
+    let body = format!("<w:p><w:r><w:t>a</w:t></w:r></w:p><w:sectPr><w:pgSz w:w=\"6000\" w:h=\"6000\"/><w:pgMar w:top=\"1000\" w:right=\"100\" w:bottom=\"0\" w:left=\"1000\" w:header=\"0\" w:footer=\"0\" w:gutter=\"0\"/><w:pgBorders w:offsetFrom=\"text\">{borders}</w:pgBorders></w:sectPr>");
+    let look = |b: &[u8]| {
+        let e = Editor::new(b.to_vec()).unwrap();
+        let s = &e.doc.sections[0];
+        (s.margin, format!("{:?}", s.borders))
+    };
+    let first = super::tests_roundtrip::docx(&body, "", "", "", "");
+    let odt = from_docx(&first).unwrap().bytes;
+    let x = String::from_utf8(Package::from_bytes(odt.clone()).unwrap().part("styles.xml").unwrap()).unwrap();
+    assert!(x.contains("fo:margin-right=\"0pt\"") && x.contains("fo:padding-right=\"4pt\"") && x.contains("fo:border-bottom=\"none\""), "{x}");
+    assert_eq!(look(&to_docx(&odt).unwrap().bytes), look(&first));
+}
+
+/// Several breaks at the end of what is written, in a cell or not, do not stop it from being saved.
+#[test]
+fn several_breaks_at_the_end_of_a_paragraph() {
+    let (x, y) = ("<w:r><w:t>x</w:t></w:r>", "<w:r><w:t>y</w:t></w:r>");
+    let mut wrong = vec![];
+    for (a, b, c, d) in [(x, 2, y, 0), (x, 2, "", 0), ("", 2, y, 0), (x, 3, y, 1), (x, 1, y, 2), ("", 1, "", 0), (x, 1, "", 0)] {
+        for after in ["", "<w:p/>", "<w:p><w:r><w:t>z</w:t></w:r></w:p>"] {
+            for first in [Some(true), Some(false), None] {
+                let p = format!("<w:p>{a}{}{c}{}</w:p>{after}", PAGE.repeat(b), PAGE.repeat(d));
+                let t = match first {
+                    Some(true) => cells(&[p, said("c")]),
+                    Some(false) => cells(&[said("c"), p]),
+                    None => p,
+                };
+                let docx = super::tests_roundtrip::docx(&(said("a") + &t + &said("b")), "", "", "", "");
+                let name = format!("{}|{b}|{}|{d}|{after}|{first:?}", !a.is_empty(), !c.is_empty());
+                match from_docx(&docx) {
+                    Err(e) => wrong.push(format!("{name}: {e}")),
+                    Ok(_) => {
+                        let [a, b] = before_and_after(docx);
+                        if a != b {
+                            wrong.push(format!("{name}: {a} / {b}"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

@@ -860,7 +860,7 @@ impl<'a> Reader<'a> {
             });
         }
         c.word = self.word_of(t, word_kept::letters_from_odf);
-        c.kept = self.kept.borrow_mut().entry(t as *const E as usize).or_insert_with(|| Kept::new(super::kept::LETTERS, t, &self.telling, || super::odt_write::letter_attrs(&super::kept::word_letters(&c)))).clone();
+        c.kept = self.kept.borrow_mut().entry(t as *const E as usize).or_insert_with(|| Kept::from_attrs(super::kept::LETTERS, super::looks::of_letters(t).into_iter(), &self.telling, || super::odt_write::letter_attrs(&super::kept::word_letters(&c)))).clone();
         c
     }
 
@@ -1241,9 +1241,14 @@ impl<'a> Reader<'a> {
             // Border and padding are inside the margin: Word counts them in it.
             if let Some(b) = borders_of(x) {
                 for (k, i) in [(0, 0), (1, 2), (2, 3), (3, 1)] {
+                    let side = ["top", "bottom", "left", "right"][k];
+                    // The gap it has, where it had to come closer to the text, or is out of the paper.
+                    let gap = x.attr(&format!("ro:gap-{side}")).and_then(length).filter(|g| (0. ..=1584.).contains(g));
                     if let Some(Some(l)) = &b[k] {
                         mg[i] += l.space + l.whole();
-                        p.borders[k] = Some(l.clone());
+                        p.borders[k] = Some(Border { space: gap.unwrap_or(l.space), ..l.clone() });
+                    } else if let Some(l) = x.attr(&format!("ro:outside-{side}")).and_then(border) {
+                        p.borders[k] = Some(Border { space: gap.unwrap_or(0.), ..l });
                     }
                 }
             }
@@ -1329,7 +1334,11 @@ impl<'a> Reader<'a> {
                 bands[i / 2] = [band(first, pl), band(rest, next_layout)];
                 (dist, margin, [pad(first), pad(rest)])
             } else {
-                let e = ends(self, pl, mg[i], kind, if set.normal.is_some() { &set.normal } else { &set.first_line }, &None);
+                let mut e = ends(self, pl, mg[i], kind, if set.normal.is_some() { &set.normal } else { &set.first_line }, &None);
+                // Nor does the line of one that is not there take any room.
+                if (if i == 0 { header } else { footer }).is_some_and(|e| e.attr("ro:none") == Some("true")) && empty(&set.normal) {
+                    e.1 = mg[i] + area(pl, kind).0;
+                }
                 // That of the even pages, if it is taller, only pushes the text of its pages: it takes the gap with it.
                 if let Some(t) = tall(self, &set.even_pages).filter(|_| set.normal.is_some()) {
                     even_gap = if e.0 + t > e.1 - area(pl, kind).1 { area(pl, kind).1 } else { 0. };
@@ -1424,6 +1433,15 @@ impl<'a> Reader<'a> {
             let p = self.in_columns(p);
             self.cut(p, false);
         }
+        self.own_gap(c);
+    }
+    /// The first block of a section says how far its columns would be, if it is not as in the others.
+    fn own_gap(&mut self, c: &E) {
+        if let Some(v) = c.attr("ro:column-gap").and_then(length).filter(|v| (0. ..1584.).contains(v)) {
+            if let Some(s) = self.sections.last_mut().filter(|s| s.page.columns <= 1) {
+                s.page.column_gap = v;
+            }
+        }
     }
     /// A page with the columns of the section of the text that is being read.
     fn in_columns(&self, mut p: Page) -> Page {
@@ -1452,8 +1470,20 @@ impl<'a> Reader<'a> {
         match c.n.as_str() {
             "text:p" | "text:h" | "table:table" => {
                 self.new_page(c);
-                let b = self.block(c);
-                self.set(b);
+                let mut b = self.block(c);
+                let v = &mut self.sections.last_mut().unwrap().blocks;
+                // The one before it was only there for its break to leave a page.
+                if let (Some(Block::P(was)), Some(Block::P(p))) = (v.last(), b.first_mut()) {
+                    let column = matches!(p.ins.first(), Some(Ins::Break(Break::Column, _)));
+                    if was.only_page && was.ins.is_empty() && (column || p.pp.page_break_before == Some(true)) {
+                        p.pp.page_break_before = was.pp.page_break_before;
+                        if !column {
+                            p.ins.insert(0, Ins::Break(Break::Page, None));
+                        }
+                        v.pop();
+                    }
+                }
+                put_after(v, c, b);
             }
             "text:section" => {
                 let (props, cols) = self.section_columns(c);
@@ -1486,8 +1516,12 @@ impl<'a> Reader<'a> {
                 self.set(v);
             }
             _ if super::references::odf_index(c).is_some() => {
-                let first = c.child("text:index-body").and_then(|b| b.elems().next());
-                if let Some(p) = first.and_then(|x| if x.is("text:index-title") { x.elems().next() } else { Some(x) }) {
+                // Its first paragraph may be in its title, and in a list.
+                let mut first = c.child("text:index-body").and_then(|b| b.elems().next());
+                while let Some(x) = first.filter(|x| ["text:index-title", "text:list", "text:list-item", "text:list-header"].iter().any(|n| x.is(n))) {
+                    first = x.elems().next();
+                }
+                if let Some(p) = first {
                     self.new_page(p);
                 }
                 let (props, cols) = self.section_columns(c);
@@ -1538,7 +1572,8 @@ impl<'a> Reader<'a> {
     fn blocks(&mut self, e: &'a E) -> Vec<Block> {
         let mut v = vec![];
         for c in e.elems() {
-            v.extend(self.block(c));
+            let b = self.block(c);
+            put_after(&mut v, c, b);
         }
         if !self.loose.is_empty() {
             // A frame at the end of a container needs a paragraph. That of a header has nowhere else to go.
@@ -1592,6 +1627,7 @@ impl<'a> Reader<'a> {
                     }
                 }
                 x.source = super::index_source::Source::read(c, &x);
+                x.locked = c.attr("ro:locked") == Some("true");
                 if matches!(x.kind, IndexKind::Other(_)) {
                     self.doc.warn("Los índices se ven como texto: no se actualizan.");
                 }
@@ -1706,8 +1742,11 @@ impl<'a> Reader<'a> {
                             let before = std::mem::take(v);
                             self.set(before);
                             self.new_page(x);
+                        } else if flow {
+                            self.own_gap(x);
                         }
-                        v.extend(self.with_tables(x, Some(en)));
+                        let b = self.with_tables(x, Some(en));
+                        put_after(v, x, b);
                     }
                     "text:list" => {
                         first = false;
@@ -1870,7 +1909,7 @@ impl<'a> Reader<'a> {
         }
         // An insertion that goes on in the next paragraph has also this end.
         let mark = self.insertion();
-        let mut p = Paragraph { style, pp, pc, list, counted: None, ins, before, mark };
+        let mut p = Paragraph { style, pp, pc, list, counted: None, ins, before, mark, only_page: e.attr("ro:only-page") == Some("true") };
         super::typography::odt_word_letters(&mut p);
         p
     }
@@ -3323,6 +3362,29 @@ pub fn hex(s: &str) -> Option<String> {
 }
 
 /// `0.06pt solid #000000`.
+/// Adds the blocks of an element. What is after a break in the middle of a paragraph is still the same one.
+fn put_after(v: &mut Vec<Block>, e: &E, mut b: Vec<Block>) {
+    if e.attr("ro:goes-on") == Some("true") {
+        if let (Some(Block::P(p)), Some(Block::P(next))) = (v.last_mut(), b.first_mut()) {
+            let breaks = matches!(next.ins.first(), Some(Ins::Break(Break::Page | Break::Column, _)));
+            // With nothing in it, the break it has is the one at its end.
+            let page = next.pp.page_break_before == Some(true);
+            if p.mark.is_none() && next.before.is_none() && (breaks || page) {
+                if page {
+                    // Two in a row at its start: the first one was also in it.
+                    if p.ins.is_empty() && !p.only_page && p.pp.page_break_before.take_if(|b| *b).is_some() {
+                        p.ins.push(Ins::Break(Break::Page, None));
+                    }
+                    p.ins.push(Ins::Break(Break::Page, None));
+                }
+                p.ins.append(&mut next.ins);
+                p.mark = next.mark.take();
+                b.remove(0);
+            }
+        }
+    }
+    v.append(&mut b);
+}
 pub fn border(s: &str) -> Option<Border> {
     if s.trim() == "none" || s.trim().is_empty() {
         return None;

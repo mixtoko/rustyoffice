@@ -402,6 +402,16 @@ impl Editor {
     /// Like `move_object`, to hang from the part of the paragraph where `to` is: after a page break in
     /// it, the object goes to the page that part is in.
     pub fn move_object_to(&mut self, sel: Selection, id: u32, x: f32, to: TextPos, y: f32) -> R<Selection> {
+        self.move_object_from(sel, id, x, to, y, "paragraph")
+    }
+    /// Like `move_object_to`, with `y` from the top of the page: what hangs from the text does not go below it.
+    pub fn move_object_on_page(&mut self, sel: Selection, id: u32, x: f32, to: TextPos, y: f32) -> R<Selection> {
+        if self.placed_from(to.p) != "page" {
+            return Err("los objetos en línea se mueven con el texto".into());
+        }
+        self.move_object_from(sel, id, x, to, y, "page")
+    }
+    fn move_object_from(&mut self, sel: Selection, id: u32, x: f32, to: TextPos, y: f32, from: &str) -> R<Selection> {
         let target = to.p;
         let (x, y) = (x.clamp(-2000., 4000.), y.clamp(-4000., 4000.));
         let current = {
@@ -419,7 +429,7 @@ impl Editor {
                 return Err("los objetos en línea se mueven con el texto".into());
             }
             let pre = m.prefix().to_string();
-            for (k, rel, v) in [("positionH", across, x), ("positionV", "paragraph", y)] {
+            for (k, rel, v) in [("positionH", across, x), ("positionV", from, y)] {
                 let mut n = m.child(k).cloned().ok_or("dibujo no válido")?;
                 n.set_attr("relativeFrom", rel);
                 n.children.retain(|h| !matches!(h, Child::E(e) if e.is("align") || e.is("posOffset")));
@@ -468,6 +478,7 @@ impl Editor {
             if part > 0 {
                 e.reread()?;
             }
+            e.take_along(&mut run, current, target)?;
             let (pb, ib, mut xb) = e.place(target)?;
             if part > 0 {
                 let i = if target == current && old.is_some_and(|i| i < part) { part - 1 } else { part };
@@ -905,6 +916,7 @@ impl Editor {
     }
     /// Writes a drawing at the cursor, in a run of its own.
     pub(super) fn insert_drawing(&mut self, sel: Selection, xml: &str) -> R<Selection> {
+        let sel = self.out_of_cap(sel);
         let xml = xml.to_string();
         self.step(sel, false, |e| {
             let a = e.delete_before(sel)?;
@@ -989,7 +1001,8 @@ impl Editor {
         self.step(sel, false, |e| {
             let (pp, i, mut x) = e.place(p)?;
             open_alternate(&mut x, id);
-            let d = Self::take_drawing(&mut x, id).ok_or("no se encuentra el objeto")?;
+            let mut d = Self::take_drawing(&mut x, id).ok_or("no se encuentra el objeto")?;
+            e.take_along(&mut d, p, target.p)?;
             e.set_paragraph(pp, i, x);
             e.reread()?;
             // What comes after the old place, in the same paragraph, has shifted by one.

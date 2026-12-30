@@ -29,6 +29,7 @@ impl App {
             || self.imp.dialog.is_some()
             || self.common.dialog.is_some()
             || self.writer.dialog.is_some()
+            || self.writer_layout.dialog.is_some()
             || self.equation.is_some()
             || self.data.opened()
             || self.herr.special_chars.is_some()
