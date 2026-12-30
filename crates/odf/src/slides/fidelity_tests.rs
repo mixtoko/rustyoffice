@@ -321,6 +321,46 @@ fn a_date_with_a_format_unlike_that_of_the_master() {
     }
 }
 
+/// The letters that the footer of one slide has of its own: ODF has only those of the master, and they were lost.
+#[test]
+fn the_footer_of_one_slide_keeps_its_own_look() {
+    use presentation::edit::*;
+    let mut e = Editor::blank();
+    e.new_slide(Some(0), 1).unwrap();
+    e.set_footer(&[0, 1], &Footer { text: Some("Helios".into()), number: true, date: Some(FooterDate::Fixed("May 3".into())) }, false).unwrap();
+    let b = e.bytes().unwrap();
+    let seen = |b: &[u8]| {
+        let mut e = Editor::new(b.to_vec()).unwrap();
+        let page = e.page(1, &mut render::Fonts::default()).unwrap();
+        let mut v: Vec<_> = page.texts.iter().map(|t| format!("{} {:?}", t.shape.text, t.shape)).collect();
+        v.sort();
+        let foot = e.footer(1);
+        (v, foot)
+    };
+    let name = "ppt/slides/slide2.xml";
+    for (p, r) in [("", "b=\"1\""), ("", "sz=\"2400\""), ("", "u=\"dbl\""), ("", "cap=\"all\""), ("algn=\"r\"", ""), ("lvl=\"0\" marL=\"900000\"", ""), ("", "")] {
+        let own = super::tests::relayout(&b, &|f, x| {
+            if f != name {
+                return x;
+            }
+            let i = x.find("type=\"ftr\"").unwrap();
+            let end = x[i..].find("</p:sp>").unwrap() + i;
+            let foot = &x[i..end];
+            let at = foot.find("<a:p>").unwrap() + 5;
+            let t = "<a:t>Helios</a:t>";
+            assert!(foot.contains(t), "{foot}");
+            format!("{}{}<a:pPr {p}/><a:r><a:rPr lang=\"es-ES\" {r}/>{t}</a:r></a:p></p:txBody>{}", &x[..i], &foot[..at], &x[end..])
+        });
+        let odp = super::from_pptx(&own).unwrap();
+        assert!(odp.warnings.is_empty(), "{:?}", odp.warnings);
+        // With nothing of its own it is still that of the page.
+        assert_eq!(part(&odp.bytes, "content.xml").contains("ro:place="), !(p.is_empty() && r.is_empty()), "{p} {r}");
+        let back = super::to_pptx(&odp.bytes).unwrap().bytes;
+        assert_eq!(seen(&back), seen(&own), "{p} {r}");
+        assert!(part(&back, name).contains("type=\"ftr\""), "{p} {r}");
+    }
+}
+
 /// LibreOffice shows the name of the page in the field of its title.
 #[test]
 fn the_field_of_the_title_shows_it_in_libreoffice() {
