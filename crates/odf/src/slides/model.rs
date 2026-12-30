@@ -463,6 +463,8 @@ pub const VERTICAL: [&str; 4] = ["eaVert", "wordArtVert", "wordArtVertRtl", "mon
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Body {
     pub paragraphs: Vec<Paragraph>,
+    /// How what is typed later in a shape without words will be: a paragraph with nothing in it.
+    pub waiting: Option<Box<Paragraph>>,
     pub anchor: Option<TextAnchor>,
     /// The text as a block goes in the middle, from side to side.
     pub centered: bool,
@@ -786,9 +788,13 @@ pub struct Master {
     pub other: Level,
     /// Colours of its theme, in the order of the files (`THEME`).
     pub colors: Option<[u32; 12]>,
+    /// How its theme calls its colours and its letters, and the fonts it gives to the headings and to the text.
+    pub theme: Option<[String; 4]>,
     /// What only PowerPoint says of it.
     pub own: Own,
 }
+/// Longest name of a theme that is taken from a file.
+pub const MAX_THEME_NAME: usize = 200;
 /// Names of the colours of a theme in PPTX and in ODF, and what they are if nobody says.
 pub const THEME: [(&str, &str, u32); 12] = [
     ("dk1", "dark1", 0x000000),
@@ -1025,6 +1031,12 @@ pub fn shrink(f: &mut Shape, master_def: &Master) {
             q!(l, n.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, outline, shadow, asian, complex);
         }
     }
+}
+
+/// What a shape says of its text to come, from its paragraph without words. A shape without text puts it in
+/// the middle by itself: here the side is always said.
+pub fn to_come(p: &Paragraph) -> Box<Paragraph> {
+    Box::new(Paragraph { end: Char { lang: None, link: None, ..p.end.clone() }, align: p.align.or(Some(Align::Left)), ..p.clone() })
 }
 
 /// How a placeholder without text says that what is written in it will be: as a paragraph without words.

@@ -2301,6 +2301,34 @@ fn a_list_does_not_count_a_drop_cap() {
     }
 }
 
+/// The drop cap of a paragraph that changes with others: its own space, its height and its size are those of its
+/// lines, and its style, that of the rest of its paragraph.
+#[test]
+fn a_drop_cap_goes_with_its_paragraph() {
+    let kept = "w:before=\"0\" w:after=\"0\" w:line=\"772\" w:lineRule=\"exact\"";
+    let letter = format!("<w:p><w:pPr><w:keepNext/><w:framePr w:dropCap=\"drop\" w:lines=\"3\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/><w:numPr><w:numId w:val=\"0\"/></w:numPr><w:spacing {kept}/></w:pPr><w:r><w:rPr><w:sz w:val=\"96\"/></w:rPr><w:t>O</w:t></w:r></w:p>");
+    let v = crate::edit::number_library().remove(0);
+    for k in 0..6 {
+        let mut e = editor_with(&(p("a") + &letter + &p("nce") + &p("b")));
+        let all = (pos_at(&e, 0, 0), pos_at(&e, 3, 1));
+        let style = e.styles().into_iter().find(|s| s.1 == "heading 1").map_or("Title".into(), |s| s.0);
+        match k {
+            0 => e.paragraphs_with(all, &ParaFormat::List(Some(true))),
+            1 => e.set_list(all, &v),
+            2 => e.paragraphs_with(all, &ParaFormat::Style(style)),
+            3 => e.more_spacing(all, true),
+            4 => e.paragraphs_with(all, &ParaFormat::LineSpacing(2.)),
+            _ => e.paragraphs_with(all, &ParaFormat::Change(Box::new(ParaChange { before: Some(20.), ..Default::default() }))),
+        }
+        .unwrap();
+        let mut seen = vec![];
+        crate::paragraphs(&e.doc.sections[0].blocks, &mut |p| seen.push(p.prop.style.clone()));
+        assert!(seen[1] == seen[2], "{k}: {seen:?}");
+        let x = xml(&mut e);
+        assert!(x.contains(kept) && x.contains("w:val=\"96\""), "{k}: {x}");
+    }
+}
+
 /// The paragraph that ends a section of an ODT document, that was not there and nobody sees, took a number.
 #[test]
 fn a_list_does_not_count_the_end_of_a_section() {

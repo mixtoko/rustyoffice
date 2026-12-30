@@ -326,6 +326,57 @@ mod tests {
         b.app.make(Action::Replace(true));
         assert_eq!((find(&mut b, "dos", slanted), find(&mut b, "uno", Format::default())), (1, 1));
     }
+    /// Every control of the dialog says what it says, and it is there when it is opened again.
+    #[test]
+    fn all_of_the_dialog() {
+        for new in [false, true] {
+            let mut b = Bench::new();
+            b.app.make(Action::NewDocument);
+            b.paint();
+            let open = |b: &mut Bench| if new { b.app.ask_new_format() } else { b.app.ask_find_format() };
+            let now = |b: &Bench| if new { b.app.shared.new_format.clone() } else { b.app.shared.format.clone() };
+            open(&mut b);
+            b.paint();
+            b.app.dialog_action(Act::Accept);
+            assert!(b.app.dialog.is_none() && now(&b).empty());
+            open(&mut b);
+            for (k, i) in [(MARKS, 1), (MARKS + 1, 2), (MARKS + 2, 1), (MARKS + 3, 2), (STYLE, 1)] {
+                b.app.dialog_action(Act::Choose(k, i));
+            }
+            b.app.dialog_action(Act::Color(COLOR, Some(0x123456)));
+            b.app.dialog.as_mut().unwrap().set(FONT, "Carlito");
+            for bad in ["x", "0", "1001", "inf", "NaN"] {
+                b.app.dialog.as_mut().unwrap().set(SIZE_FIELD, bad);
+                b.app.dialog_action(Act::Accept);
+                assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()), "{bad}");
+            }
+            b.app.dialog.as_mut().unwrap().set(SIZE_FIELD, "10,5");
+            b.app.dialog_action(Act::Accept);
+            assert!(b.app.dialog.is_none());
+            let f = now(&b);
+            assert_eq!((f.bold, f.italic, f.underline, f.strike), (Some(true), Some(false), Some(true), Some(false)));
+            assert!(f.style.is_some());
+            assert_eq!((f.color, f.font.as_deref(), f.size), (Some(0x123456), Some("Carlito"), Some(10.5)));
+            for end in [Act::Accept, Act::Cancel] {
+                open(&mut b);
+                b.paint();
+                if end == Act::Cancel {
+                    b.app.dialog_action(Act::Button(NOTHING));
+                }
+                b.app.dialog_action(end);
+                assert!(now(&b) == f, "{:?}", now(&b));
+            }
+            open(&mut b);
+            b.app.dialog_action(Act::Button(NOTHING));
+            b.app.dialog_action(Act::Accept);
+            assert!(now(&b).empty());
+            open(&mut b);
+            b.app.dialog_action(Act::Button(FROM_CURSOR));
+            b.app.dialog_action(Act::Accept);
+            let f = now(&b);
+            assert!(f.bold == Some(false) && f.font.is_some() && f.size.is_some() && f.style.is_some(), "{f:?}");
+        }
+    }
     #[test]
     fn in_slides_and_the_dialog() {
         let mut b = Bench::new();

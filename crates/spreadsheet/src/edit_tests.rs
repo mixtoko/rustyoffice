@@ -1256,6 +1256,45 @@ fn the_empty_cells_of_the_file_take_the_style_of_their_column() {
         assert_eq!(bold(&open(&e.bytes(&l).unwrap()).0), [false; 3]);
     }
 }
+/// They go with their rows and their columns.
+#[test]
+fn the_empty_cells_of_the_file_move_with_their_rows() {
+    use crate::MAX_ROWS;
+    let mut q = crate::blank::template("Hoja1");
+    let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    let rows = "<sheetData><row r=\"2\"><c r=\"A2\"><v>1</v></c><c r=\"B2\"/></row><row r=\"4\"><c r=\"A4\"/><c r=\"B4\"/><c r=\"C4\"><v>2</v></c></row><row r=\"6\"><c r=\"B6\"/></row></sheetData>";
+    q.set("xl/worksheets/sheet1.xml", s.replace("<sheetData/>", rows).into_bytes());
+    let plain = q.write().unwrap();
+    q.set("xl/worksheets/sheet1.xml", s.replace("<sheetData/>", rows).replace("</sheetData>", "</sheetData><mergeCells count=\"1\"><mergeCell ref=\"F1:G1\"/></mergeCells>").into_bytes());
+    let merged = q.write().unwrap();
+    for (b, how) in [&plain, &merged].into_iter().flat_map(|b| (0..8).map(move |k| (b, k))) {
+        let (mut l, mut e) = open(b);
+        match how {
+            0 => e.insert(&mut l, 0, Axis2::Rows, 1, 2),
+            1 => e.insert(&mut l, 0, Axis2::Rows, 0, -1),
+            2 => e.insert(&mut l, 0, Axis2::Columns, 0, 1),
+            3 => e.insert(&mut l, 0, Axis2::Columns, 0, -1),
+            4 => e.insert_cells(&mut l, 0, r("B1:C2"), Axis2::Rows),
+            5 => e.remove_cells(&mut l, 0, r("A1:B1"), Axis2::Rows),
+            6 => e.insert_cells(&mut l, 0, r("A1:A6"), Axis2::Columns),
+            _ => e.drag_cells(&mut l, 0, r("A1:B5"), r("B3:C7"), false).map(|_| ()),
+        }
+        .unwrap();
+        for undone in [false, true] {
+            if undone {
+                assert!(e.undo(&mut l, false).is_some(), "{how}");
+            }
+            for c in 0..4 {
+                e.style(&mut l, 0, Range { f0: 0, c0: c, f1: MAX_ROWS - 1, c1: c }, &|_, _| vec![Restyle::Bold(true)]).unwrap();
+                let seen = open(&e.bytes(&l).unwrap()).0;
+                for (f, c) in (0..12).map(|f| (f, c)) {
+                    assert!(seen.styles.font(seen.styles.style(seen.sheets[0].style(f, c))).bold, "{how} {undone}: {f} {c}");
+                }
+                e.undo(&mut l, false).unwrap();
+            }
+        }
+    }
+}
 /// One with a look of its own, whose last cell in the sheet has another: what is between is not filled with a cell
 /// in each row.
 #[test]

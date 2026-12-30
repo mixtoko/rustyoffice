@@ -110,6 +110,17 @@ impl App {
                 Ok(s)
             })
         });
+        // It is kept, but a table goes no further than the text of the page.
+        if let Some(w) = w {
+            let shown = self.vw_layout().and_then(|v| {
+                let p = v.current_selection()?.1.p;
+                let (g, n) = v.editor()?.grid_columns_of(p)?;
+                Some(v.table_measures(p)?.0.iter().skip(g).take(n).sum::<f32>())
+            });
+            if let Some(shown) = shown.filter(|x| *x < w - 1.) {
+                self.notify(trf!("La columna no cabe entera en la página: se ve de {} cm", cm(shown)));
+            }
+        }
         Ok(())
     }
     pub(super) fn accept_table_borders(&mut self, d: &Dialog) -> Result<(), String> {

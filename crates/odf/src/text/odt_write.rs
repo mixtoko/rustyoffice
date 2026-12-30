@@ -143,6 +143,10 @@ struct OdtWriter<'a> {
     outlines: HashMap<String, u8>,
     /// What each paragraph style numbers, apart from the outline.
     style_lists: HashMap<String, ListRef>,
+    /// How many cells it is in, one inside another.
+    in_cell: usize,
+    /// The text being written has a single column.
+    one_column: bool,
     names: HashMap<String, String>,
     fonts: BTreeSet<String>,
     /// Sequences used (captions), declared at the start of the text.
@@ -328,6 +332,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         page_after: None,
         master_page: None,
         brk: None,
+        in_cell: 0,
+        one_column: false,
         master_pages: vec![],
         open_comments: HashMap::new(),
         label_styles: String::new(),
@@ -363,13 +369,16 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     // Neither do those of a section that took whole pages: the layout of the page never had them.
     let of_section: Vec<bool> = d.sections.iter().map(|s| s.page.columns > 1 && s.page.layout.as_ref().is_some_and(|l| l.columns() != s.page.columns && l.holds(d, &s.page))).collect();
     let part_of_page = |i: usize| d.sections[i].page.columns > 1 && (sections_only || of_section[i] || d.sections[i].continuous || d.sections.get(i + 1).is_some_and(|n| n.continuous));
+    // How far the columns of a page without them will be. One for all: it does not make pages of two kinds.
+    let mut to_come = d.sections.iter().filter(|s| s.page.columns <= 1).map(|s| s.page.column_gap);
+    let to_come = to_come.next().filter(|g| to_come.all(|x| x == *g)).unwrap_or(Page::default().column_gap);
     let page_of = |i: usize| {
         let mut p = d.sections[i].page.clone();
         if part_of_page(i) {
             (p.columns, p.col_separator, p.col_widths) = (1, false, vec![]);
         }
         if p.columns <= 1 {
-            p.column_gap = Page::default().column_gap;
+            p.column_gap = to_come;
         }
         if of_section[i] {
             super::page_layout::seen_now(d, &mut p);
@@ -405,6 +414,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             e.master_page = Some((names[i].clone(), s.page.page_num_start));
         }
         let columns = part_of_page(i);
+        e.one_column = s.page.columns <= 1;
         // With columns it is a section of its own: a named one that crosses it is cut in two.
         let whole = super::named_sections::whole(&s.blocks).filter(|_| columns);
         let after = super::named_sections::left_open(&open, &s.blocks);
@@ -978,6 +988,9 @@ impl OdtWriter<'_> {
                 let _ = write!(pages, " ro:{name}=\"{}\"", pt(dist));
             }
         }
+        if p.columns <= 1 && (p.column_gap - Page::default().column_gap).abs() > 0.05 {
+            let _ = write!(pages, " ro:column-gap=\"{}\"", pt(p.column_gap));
+        }
         pages.push_str(if p.rtl { " style:writing-mode=\"rl-tb\"" } else { word_kept::page_to_odf(&p.word) });
         if p.grid > 0. {
             let rows = ((p.height - m[0] - m[2]) / p.grid).floor().max(1.);
@@ -1232,6 +1245,12 @@ impl OdtWriter<'_> {
     }
 
     fn paragraph(&mut self, p: &Paragraph, o: &mut String) {
+        // Not in what hangs from it.
+        let one_column = std::mem::take(&mut self.one_column);
+        self.pieces(p, one_column && self.in_cell == 0, o);
+        self.one_column = one_column;
+    }
+    fn pieces(&mut self, p: &Paragraph, one_column: bool, o: &mut String) {
         let followed = std::mem::take(&mut self.followed);
         let chunks = p.chunks();
         let n = chunks.len();
@@ -1264,7 +1283,14 @@ impl OdtWriter<'_> {
         for (k, (before, ins, after)) in chunks.into_iter().enumerate() {
             let p = rest.as_ref().filter(|_| k > 0).unwrap_or(p);
             let mut pp = p.pp.clone();
-            let before = before.or(self.brk.take());
+            // Before the first paragraph of a cell it would be of the table, and there it does nothing.
+            let starts = self.in_cell > 0 && k == 0 && before == Some(Break::Page);
+            let mut before = before.filter(|_| !starts).or(self.brk.take());
+            // In Word the next column of a text with only one is the next page, and in ODF it would be nothing.
+            let next_column = one_column && before == Some(Break::Column);
+            if next_column {
+                before = Some(Break::Page);
+            }
             if before == Some(Break::Page) {
                 pp.page_break_before = Some(true);
             }
@@ -1274,8 +1300,12 @@ impl OdtWriter<'_> {
             self.single_para(p, &pp, ins, o, before == Some(Break::Column));
             // The break that the next one will say was at the end of this one: there it takes less room
             // than an empty line.
+            let tag = |o: &str| o[from..].find(" text:style-name=").filter(|_| o[from..].starts_with("<text:p ") || o[from..].starts_with("<text:h "));
+            if let Some(k) = tag(o).filter(|_| starts || next_column) {
+                o.insert_str(from + k, if starts { " ro:starts=\"page\"" } else { " ro:starts=\"column\"" });
+            }
             if last && after == Some(Break::Page) && p.mark.is_none() && !p.ins.iter().any(|i| matches!(i, Ins::ChangeStart { .. })) {
-                if let Some(k) = o[from..].find(" text:style-name=").filter(|_| o[from..].starts_with("<text:p ") || o[from..].starts_with("<text:h ")) {
+                if let Some(k) = tag(o) {
                     o.insert_str(from + k, " ro:ends=\"page\"");
                 }
             }
@@ -2362,7 +2392,17 @@ impl OdtWriter<'_> {
                 };
                 let _ = write!(o, "<table:table-cell table:style-name=\"{st}\"{value}{locked}{a}>");
                 let mut b = String::new();
+                self.in_cell += 1;
                 self.blocks(&c.blocks, &mut b);
+                self.in_cell -= 1;
+                // The next cell does not begin with the break that ends this one, which stays here.
+                if self.brk.take() == Some(Break::Page) {
+                    // If it is of the last paragraph: the others are said by the one after them.
+                    let last = |k: &usize| !b[*k..].contains("<text:p") && !b[*k..].contains("<text:h ");
+                    if let Some(k) = b.rfind(" ro:ends=\"page\"").filter(last) {
+                        b.replace_range(k..k + 15, " ro:ends=\"cell\"");
+                    }
+                }
                 if b.is_empty() {
                     b.push_str("<text:p/>");
                 }

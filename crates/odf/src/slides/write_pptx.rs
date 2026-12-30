@@ -1205,10 +1205,10 @@ fn body(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool) {
 
 fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &str) {
     box_of(x, t, placeholder, bodypr);
-    if t.paragraphs.is_empty() {
+    if t.paragraphs.is_empty() && t.waiting.is_none() {
         empty_paragraph(x);
     }
-    for p in &t.paragraphs {
+    for p in t.paragraphs.iter().chain(t.waiting.as_deref().filter(|_| t.paragraphs.is_empty())) {
         paragraph(x, p, ctx);
     }
 }
@@ -1668,14 +1668,16 @@ fn table(x: &mut Xml, t: &Table, shadow: &str, ctx: &mut Ctx) {
 
 fn theme(master_def: &Master, p: &Pres) -> String {
     let defaults = p.new_shapes.map_or("<a:objectDefaults/>".into(), |n| n.to_pptx());
-    let major = super::dom::xml_escape(master_def.title.end.font.as_deref().unwrap_or("Calibri Light"));
-    let minor = super::dom::xml_escape(master_def.body.first().and_then(|c| c.end.font.as_deref()).or(master_def.other.end.font.as_deref()).unwrap_or("Calibri"));
+    let said = |k: usize| master_def.theme.as_ref().map(|t| &*t[k]).filter(|n| !n.is_empty());
+    let [color_set, letter_set] = [0, 1].map(|k| super::dom::xml_escape(said(k).unwrap_or("Office")));
+    let major = super::dom::xml_escape(said(2).or(master_def.title.end.font.as_deref()).unwrap_or("Calibri Light"));
+    let minor = super::dom::xml_escape(said(3).or(master_def.body.first().and_then(|c| c.end.font.as_deref()).or(master_def.other.end.font.as_deref())).unwrap_or("Calibri"));
     let own = master_def.colors.unwrap_or(THEME.map(|t| t.2));
     let c: String = THEME.iter().zip(own).map(|((k, ..), v)| format!("<a:{k}><a:srgbClr val=\"{:06X}\"/></a:{k}>", v & 0xFF_FFFF)).collect();
     let solid = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
     let ln = |w: u32| format!("<a:ln w=\"{w}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln>");
     format!(
-        "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"><a:themeElements><a:clrScheme name=\"Office\">{c}</a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"{major}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"{minor}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst>{solid}{solid}{solid}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{solid}{solid}{solid}</a:bgFillStyleLst></a:fmtScheme></a:themeElements>{defaults}<a:extraClrSchemeLst/></a:theme>",
+        "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"><a:themeElements><a:clrScheme name=\"{color_set}\">{c}</a:clrScheme><a:fontScheme name=\"{letter_set}\"><a:majorFont><a:latin typeface=\"{major}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"{minor}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst>{solid}{solid}{solid}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{solid}{solid}{solid}</a:bgFillStyleLst></a:fmtScheme></a:themeElements>{defaults}<a:extraClrSchemeLst/></a:theme>",
         ln(6350),
         ln(12700),
         ln(19050)

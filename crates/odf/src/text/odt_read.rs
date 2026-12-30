@@ -1225,6 +1225,9 @@ impl<'a> Reader<'a> {
                 let v = |k: &str| x.attr(k).and_then(length).unwrap_or(0.);
                 p.grid = Some(v("style:layout-grid-base-height") + v("style:layout-grid-ruby-height")).filter(|v| GRID.contains(v)).unwrap_or(0.);
             }
+            if let Some(v) = x.attr("ro:column-gap").and_then(length).filter(|v| (0. ..1584.).contains(v)) {
+                p.column_gap = v;
+            }
             if let Some(c) = x.child("style:columns") {
                 p.columns = c.attr("fo:column-count").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 16);
                 p.column_gap = c.attr("fo:column-gap").and_then(length).unwrap_or(p.column_gap);
@@ -1825,17 +1828,28 @@ impl<'a> Reader<'a> {
                 move_tabs(&mut b.pp, pad);
             }
         }
+        // There, a break of column does nothing.
+        let one_column = !self.in_styles && self.in_cell == 0 && self.sections.last().is_none_or(|s| s.page.columns <= 1);
         if let Some(s) = auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-after")) {
             match s {
                 "page" => ins.push(Ins::Break(Break::Page, None)),
-                "column" => ins.push(Ins::Break(Break::Column, None)),
+                "column" if !one_column => ins.push(Ins::Break(Break::Column, None)),
                 _ => {}
             }
         }
         if e.attr("ro:ends") == Some("page") && !self.in_styles && !matches!(ins.last(), Some(Ins::Break(Break::Page, _))) {
             ins.push(Ins::Break(Break::Page, Some(Box::new((None, pc.clone())))));
         }
-        if auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-before")) == Some("column") {
+        // At the end of a cell nothing after it says the break.
+        if e.attr("ro:ends") == Some("cell") && self.in_cell > 0 {
+            ins.push(Ins::Break(Break::Page, None));
+        }
+        if e.attr("ro:starts") == Some("page") && self.in_cell > 0 {
+            ins.insert(0, Ins::Break(Break::Page, Some(Box::new((None, pc.clone())))));
+        }
+        if auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-before")) == Some("column") && !one_column
+            || e.attr("ro:starts") == Some("column") && !self.in_styles && self.in_cell == 0 && pp.page_break_before.take_if(|b| *b).is_some()
+        {
             ins.insert(0, Ins::Break(Break::Column, Some(Box::new((None, pc.clone())))));
         }
         self.pointed.caption_marks(&mut ins);

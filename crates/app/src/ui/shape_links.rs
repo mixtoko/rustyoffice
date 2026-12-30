@@ -2,6 +2,7 @@
 use super::dialog::{Act, Content, Control, Dialog, Open};
 use super::*;
 use super::tools::Hr;
+use crate::file_link::seen;
 use ooxml::text_edit::BodyPos;
 
 const TEXT: u8 = 1;
@@ -52,7 +53,7 @@ impl App {
             _ => (from, until),
         };
         let there = now.is_some();
-        let (to, tip) = now.map_or_else(Default::default, |l| (l.0.to_string(), l.1));
+        let (to, tip) = now.map_or_else(Default::default, |l| (seen(&l.0), l.1));
         let focus = if from == until { TEXT } else { ADDRESS };
         self.open_dialog(Box::new(ShapeLink { from, until, there }), vec![(TEXT, String::new()), (ADDRESS, to), (TIP, tip)], focus);
     }
@@ -116,14 +117,17 @@ impl Content for ShapeLink {
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         // One to a file, that was already there, can stay.
         let to = d.text(ADDRESS).trim().to_string();
-        let same = self.there && app.sheet_view().and_then(|v| v.writing.as_ref()?.link()).is_some_and(|l| *l.0 == *to);
-        let to = if same { to } else { app.link_target(&to)? };
+        let now = app.sheet_view().and_then(|v| v.writing.as_ref()?.link()).filter(|_| self.there).map(|l| l.0.to_string());
+        let to = match now.filter(|l| seen(l).trim() == to) {
+            Some(now) => now,
+            None => app.link_target(&to)?,
+        };
         let tip: String = d.text(TIP).trim().chars().filter(|c| !c.is_control()).take(255).collect();
         let said: String = d.text(TEXT).chars().filter(|c| !c.is_control()).take(2000).collect();
         let (from, mut until) = (self.from, self.until);
         app.on_writing(|w| {
             if from == until {
-                let said = if said.trim().is_empty() { to.trim_start_matches("mailto:").to_string() } else { said };
+                let said = if said.trim().is_empty() { seen(to.trim_start_matches("mailto:")) } else { said };
                 w.write_over(from, from, &said);
                 until = w.cur;
             }

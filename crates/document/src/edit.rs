@@ -4572,15 +4572,17 @@ impl Editor {
     pub fn paragraphs_with(&mut self, sel: Selection, f: &ParaFormat) -> R<Selection> {
         let style = if let ParaFormat::Style(k) = f { Some(self.style_id(k)?) } else { None };
         let mut v = self.selected_paragraphs(sel);
-        if let ParaFormat::List(Some(_)) = f {
-            self.drop_covered(&mut v);
-        }
+        let caps = if let ParaFormat::List(Some(_)) = f { self.drop_covered(&mut v) } else { vec![] };
+        let several = v.len() > 1;
         let num = match f {
             ParaFormat::List(Some(n)) => Some(self.list(*n, v.first().copied())?),
             _ => None,
         };
         let of_lists = if let ParaFormat::List(n) = f { self.list_style(v.first().copied(), n.is_some())? } else { None };
         self.step(sel, false, |e| {
+            if num.is_some() {
+                e.dress_caps(caps, &of_lists)?;
+            }
             for p in v {
                 let level = e.paragraph(p).and_then(|x| x.prop.num).map(|n| n.1 as i32);
                 let from_style = e.paragraph(p).is_some_and(|x| x.prop.num.is_some());
@@ -4591,7 +4593,10 @@ impl Editor {
                     x.children.insert(0, Child::E(q));
                 }
                 let old = x.child("pPr").filter(|_| e.doc.track_changes && !e.is_new(&x)).cloned();
+                // With the rest of its paragraph, a drop cap goes on being as tall as its lines.
+                let cap = several && lists::is_drop_cap(&x);
                 let Some(q) = x.child_mut("pPr") else { continue };
+                let room = q.child("spacing").filter(|_| cap).cloned();
                 match f {
                     ParaFormat::Align(a) => {
                         q.remove("jc");
@@ -4642,6 +4647,10 @@ impl Editor {
                         k.set_attr(&format!("{}:lineRule", e.pre), "auto");
                         insert(q, k, PPR_ORDER);
                     }
+                }
+                if let Some((q, room)) = x.child_mut("pPr").zip(room) {
+                    q.remove("spacing");
+                    insert(q, room, PPR_ORDER);
                 }
                 if let Some((q, old)) = x.child_mut("pPr").zip(old) {
                     e.note_format(q, old);

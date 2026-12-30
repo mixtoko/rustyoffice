@@ -10,6 +10,7 @@ Escribir y editar documentos de texto	Write and edit text documents
 Hacer cuentas, tablas y gráficos	Calculations, tables and charts
 Hoja de cálculo	Spreadsheet
 Hojas de cálculo	Spreadsheets
+La columna no cabe entera en la página: se ve de {} cm	The column does not fit on the page: it is shown {} cm wide
 Nueva hoja	New Spreadsheet
 Nueva presentación	New Presentation
 Nuevo texto	New Document
@@ -19,6 +20,7 @@ Textos	Text Documents
 contenido::Textos	Text
 Abrir…	Open…
 Aquí saldrán los documentos que abras	Documents you open will show up here
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	There is room for at most {0} lists, each with {1} texts of {2} letters
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	That file is no longer there: remove it from the list with ×
 No está · {}	Missing · {}
 Recientes	Recent

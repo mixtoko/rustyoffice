@@ -8,6 +8,7 @@ Escribir y editar documentos de texto	Scrivi e modifica documenti di testo
 Hacer cuentas, tablas y gráficos	Calcoli, tabelle e grafici
 Hoja de cálculo	Foglio elettronico
 Hojas de cálculo	Fogli elettronici
+La columna no cabe entera en la página: se ve de {} cm	La colonna non entra intera nella pagina: si vede larga {} cm
 Nueva hoja	Nuovo foglio elettronico
 Nueva presentación	Nuova presentazione
 Nuevo texto	Nuovo documento
@@ -17,6 +18,7 @@ Textos	Documenti di testo
 contenido::Textos	Testi
 Abrir…	Apri…
 Aquí saldrán los documentos que abras	Qui compariranno i documenti che apri
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Al massimo {0} elenchi, ciascuno con {1} testi di {2} lettere
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Quel file non è più al suo posto: toglilo dall'elenco con ×
 No está · {}	Mancante · {}
 Recientes	Recenti

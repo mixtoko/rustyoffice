@@ -5,6 +5,22 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: in an ODT, a page break inside a table cell, or before a mark of an index, stays where it was when it is opened again. The table, or what came next, went lower.
+- RustyWriter: a drop cap keeps its height and goes with its paragraph when a list, a style or more space is put over several paragraphs, and an ODT keeps the size given to it.
+- RustyImpress: in an ODP, the footer, the date or the number of one slide keep the shape they are changed to. They were a box again.
+- RustyWriter: a column break in a text with a single column begins a page in what is saved as ODT, also in LibreOffice, and does nothing in an ODT that has one, as there.
+- RustyCalc: the empty cells that a file says one by one go on taking the style of their column or row after inserting, deleting or moving rows and columns.
+- RustyCalc: `KURT` and `SKEW` of a range without numbers give `#DIV/0!`, as Excel and LibreOffice do, and not `#NUM!`.
+- RustyWriter: a drop cap is as tall as the lines beside it, whatever the size of the mark at the end of the paragraph. In an ODT, which does not keep that size, it was another when opened again.
+- RustyCalc: a text that wraps in a hidden column no longer makes its row very tall when the workbook is opened.
+- RustyImpress and RustyDraw: ODP and ODG keep the letter and paragraph format given to a shape or a text box with no words yet, and the names of the sets of colours and fonts of the design. In ODG, its two fonts too.
+- RustyImpress: in an ODP, a letter by letter effect that just appears keeps its delay between letters. It came back as none.
+- RustyWriter: in an ODT, a text of one column keeps the space that is set for when it has more.
+- Transparencies with decimals are kept in ODS, ODP and ODG, also in charts. They were rounded to the whole percent.
+- Links to files are shown with their spaces when they are edited, and not with `%20`. Where they lead does not change.
+- RustyWriter: a column wider than what fits in the page says how much of it is seen, and the shadow of a paragraph with no borders puts them, as it is drawn around them.
+- RustyWriter and RustyImpress: accepting Image map with a polygon still open closes it and asks where it leads, instead of leaving it out.
+- RustyCalc: Lists to fill in says when there are more, or longer, than are kept. The rest was left out.
 - RustyWriter: an ODT keeps which parts of its style a table wears (header row, total row, banded columns…), that the numbers of the lines have no distance of their own, and how far from the edge a header or a footer that is still empty will be.
 - RustyCalc: in Format cells, another line or another colour is for the borders that there are. With several cells chosen, those without a border got one, and changing the colour also changed the line.
 - RustyCalc: an ODS keeps the icons that go from the lowest value, and the distances and the pages of a header that is still empty.

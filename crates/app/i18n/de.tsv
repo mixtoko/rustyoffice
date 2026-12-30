@@ -8,6 +8,7 @@ Escribir y editar documentos de texto	Textdokumente schreiben und bearbeiten
 Hacer cuentas, tablas y gráficos	Berechnungen, Tabellen und Diagramme
 Hoja de cálculo	Tabellendokument
 Hojas de cálculo	Tabellendokumente
+La columna no cabe entera en la página: se ve de {} cm	Die Spalte passt nicht ganz auf die Seite: Sie ist {} cm breit zu sehen
 Nueva hoja	Neues Tabellendokument
 Nueva presentación	Neue Präsentation
 Nuevo texto	Neues Dokument
@@ -17,6 +18,7 @@ Textos	Textdokumente
 contenido::Textos	Texte
 Abrir…	Öffnen…
 Aquí saldrán los documentos que abras	Hier erscheinen die Dokumente, die Sie öffnen
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Höchstens {0} Listen mit je {1} Texten zu {2} Buchstaben
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Diese Datei ist nicht mehr vorhanden: Entfernen Sie sie mit × aus der Liste
 No está · {}	Fehlt · {}
 Recientes	Zuletzt verwendet

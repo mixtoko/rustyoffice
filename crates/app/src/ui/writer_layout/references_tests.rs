@@ -192,6 +192,15 @@ fn table_size_borders_and_sharing_out() {
     let ((w, _), h) = measures(&mut b);
     assert!((w[0] - 3. * CM).abs() < 0.2 && (w[1] - w[0]).abs() > 10., "{w:?}");
     assert!((h.unwrap().0 - 2. * CM).abs() < 0.2);
+    // One that does not fit is kept, and it says how much of it is seen.
+    let note = |b: &Bench| b.app.tabs[b.app.current].note.clone().unwrap_or_default();
+    assert!(!note(&b).contains("cm"), "{}", note(&b));
+    b.app.writer_layout_cmd(Am::TableSize);
+    set(&mut b, 0, "40");
+    accept(&mut b);
+    let ((w, _), _) = measures(&mut b);
+    assert!(w[0] < 20. * CM && note(&b).contains(&cm(w[0])), "{w:?} {}", note(&b));
+    b.app.make(Action::Undo);
     b.app.make(Action::Undo);
     assert_eq!(measures(&mut b).1, None);
     b.app.make(Action::Redo);

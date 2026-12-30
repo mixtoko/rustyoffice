@@ -175,7 +175,7 @@ impl Content for LinkDialog {
             let t: String = d.text(1).chars().filter(|c| !c.is_control()).take(2000).collect();
             let t = if t.trim().is_empty() {
                 match &target {
-                    ClickAction::Web(u) | ClickAction::File(u) => u.clone(),
+                    ClickAction::Web(u) | ClickAction::File(u) => crate::file_link::seen(u),
                     ClickAction::Slide(k) => trf!("Diapositiva {}", k + 1),
                     ClickAction::Jump(k) => crate::lang::tr(presentation::JUMPS[*k].1).to_string(),
                 }

@@ -642,11 +642,40 @@ fn said(t: &str) -> String {
 }
 const PAGE: &str = "<w:r><w:br w:type=\"page\"/></w:r>";
 
+/// A table of a column, with a row for each of these.
+fn cells(v: &[String]) -> String {
+    let rows: String = v.iter().map(|c| format!("<w:tr><w:tc><w:tcPr/>{c}</w:tc></w:tr>")).collect();
+    format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid>{rows}</w:tbl>")
+}
+
 /// Page breaks one after another, or where a page begins: each one leaves its page, and one with only a mark
 /// after it no line.
+/// In a text of a single column, a break of column is one of page in Word and nothing in ODF.
+#[test]
+fn a_column_break_without_columns() {
+    let auto = r#"<style:style style:name="B" style:family="paragraph"><style:paragraph-properties fo:break-before="column"/></style:style><style:style style:name="A" style:family="paragraph"><style:paragraph-properties fo:break-after="column"/></style:style><style:style style:name="S" style:family="section"><style:section-properties><style:columns fo:column-count="2" fo:column-gap="0.5cm"/></style:section-properties></style:style>"#;
+    let body = r#"<text:p text:style-name="B">uno</text:p><text:p text:style-name="A">dos</text:p><text:section text:style-name="S" text:name="s"><text:p>tres</text:p><text:p text:style-name="B">cuatro</text:p></text:section><text:p text:style-name="B">cinco</text:p>"#;
+    let x = String::from_utf8(Package::from_bytes(to_docx(&odt("", auto, body, "")).unwrap().bytes).unwrap().part("word/document.xml").unwrap().to_vec()).unwrap();
+    let k = x.find("w:type=\"column\"").unwrap();
+    assert!(x.matches("w:type=\"column\"").count() == 1 && x.find("tres").unwrap() < k && k < x.find("cuatro").unwrap(), "{x}");
+    let column = "<w:p><w:r><w:t>x</w:t></w:r></w:p><w:p><w:r><w:br w:type=\"column\"/><w:t>y</w:t></w:r></w:p>";
+    // With one, the page is still another, and Word has the same as before.
+    let docx = super::tests_roundtrip::docx(column, "", "", "", "");
+    let back = Package::from_bytes(to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes).unwrap().part("word/document.xml").unwrap();
+    let back = String::from_utf8(back.to_vec()).unwrap();
+    assert!(back.contains("w:type=\"column\"") && !back.contains("pageBreakBefore"), "{back}");
+    let [a, b] = before_and_after(super::tests_roundtrip::docx(column, "", "", "", ""));
+    assert_eq!((a.lines().count(), &a), (2, &b));
+    for (columns, own, other) in [("", "page", "column"), ("<w:cols w:num=\"2\"/>", "column", "page")] {
+        let c = part(&from_docx(&super::tests_roundtrip::docx(&format!("{column}<w:p><w:pPr><w:sectPr>{columns}</w:sectPr></w:pPr></w:p>"), "", "", "", "")).unwrap().bytes);
+        assert!(c.contains(&format!("fo:break-before=\"{own}\"")) && !c.contains(&format!("fo:break-before=\"{other}\"")), "{c}");
+    }
+}
+
 #[test]
 fn every_page_break_is_still_one() {
     let mark = "<w:bookmarkStart w:id=\"1\" w:name=\"m\"/><w:bookmarkEnd w:id=\"1\"/>";
+    let entry = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> XE \"tree\" </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
     let (x, y) = ("<w:r><w:t>x</w:t></w:r>", "<w:r><w:t>y</w:t></w:r>");
     for (p, pages) in [
         (format!("<w:p>{PAGE}{PAGE}</w:p>"), 3),
@@ -654,7 +683,13 @@ fn every_page_break_is_still_one() {
         (format!("<w:p>{x}{PAGE}</w:p><w:p>{PAGE}{y}</w:p>"), 3),
         (format!("<w:p><w:pPr><w:pageBreakBefore/></w:pPr>{PAGE}{y}</w:p>"), 3),
         (format!("<w:p>{PAGE}{mark}</w:p>"), 2),
+        (format!("<w:p>{x}{PAGE}{entry}</w:p>"), 2),
+        (format!("<w:p><w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent>{x}{PAGE}</w:sdtContent></w:sdt></w:p>"), 2),
         (format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p>{PAGE}</w:p>{}</w:tc></w:tr></w:tbl>", said("c")), 1),
+        // In the first cell of a table they were of the table; and in the last paragraph, of the next cell.
+        (cells(&[format!("<w:p>{PAGE}{PAGE}</w:p>"), said("c")]), 1),
+        (cells(&[format!("<w:p>{PAGE}{y}</w:p>"), said("c")]), 1),
+        (cells(&[format!("<w:p>{x}{PAGE}</w:p>"), format!("<w:p>{PAGE}</w:p>")]), 1),
     ] {
         let [a, b] = before_and_after(super::tests_roundtrip::docx(&(said("a") + &p + &said("b")), "", "", "", ""));
         assert_eq!(a, b, "{p}");

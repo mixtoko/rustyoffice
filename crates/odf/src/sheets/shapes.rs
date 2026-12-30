@@ -94,13 +94,13 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, named: &mut BTreeMap<S
         None => (fill, border, width),
     };
     if let Some(s) = bent.as_ref().and_then(|w| w.shadow) {
-        let _ = write!(g, " draw:shadow=\"visible\" draw:shadow-offset-x=\"{}\" draw:shadow-offset-y=\"{}\" draw:shadow-color=\"{}\" draw:shadow-opacity=\"{}%\"", cm(s.offset.0 as f64 * 0.75), cm(s.offset.1 as f64 * 0.75), hex(s.color), (s.alpha * 100.).round());
+        let _ = write!(g, " draw:shadow=\"visible\" draw:shadow-offset-x=\"{}\" draw:shadow-offset-y=\"{}\" draw:shadow-color=\"{}\" draw:shadow-opacity=\"{}%\"", cm(s.offset.0 as f64 * 0.75), cm(s.offset.1 as f64 * 0.75), hex(s.color), crate::percent(s.alpha as f64));
     }
     let (effects, kept) = super::effects::odf(x, theme);
     if bent.is_none() {
         g += &effects;
     }
-    let seen = |c: Option<(Color, f64)>| c.map(|c| c.1).filter(|a| *a < 0.999 && bent.is_none()).map(|a| (a * 100.).round());
+    let seen = |c: Option<(Color, f64)>| c.map(|c| c.1).filter(|a| *a < 0.999 && bent.is_none()).map(crate::percent);
     match border {
         Some(c) => {
             let dash = ln.filter(|_| bent.is_none()).and_then(dash_of);

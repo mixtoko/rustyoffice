@@ -886,8 +886,8 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
                             "by-word" => false,
                             _ => return None,
                         };
-                        let gap = ef.attr("anim:iterate-interval").and_then(super::read_odp::duration_ms).unwrap_or(0).min(MAX_MS);
-                        Some(ByText { letters, gap_ms: gap as f64 })
+                        let gap = ef.attr("anim:iterate-interval").and_then(super::read_odp::duration).unwrap_or(0.).min(MAX_MS as f64);
+                        Some(ByText { letters, gap_ms: gap })
                     });
                     if v.len() < MAX {
                         if let Some(id) = ef.attr("xml:id").or(ef.attr("anim:id")) {
@@ -912,6 +912,11 @@ fn secs(ms: f64) -> String {
     let s = format!("{:.3}", ms / 1000.);
     let s = s.trim_end_matches('0').trim_end_matches('.');
     format!("{s}s")
+}
+/// The wait between letters is a part of how long the effect lasts, and just appearing lasts a millisecond.
+fn brief(ms: f64) -> String {
+    let s = format!("{:.7}", ms / 1000.);
+    format!("{}s", s.trim_end_matches('0').trim_end_matches('.'))
 }
 fn odp_timing(c: &Clock) -> String {
     let mut s = String::new();
@@ -1036,7 +1041,7 @@ fn odp_effect(a: &Anim, t: &str, own: Option<&str>, start: &str, media: &dyn Fn(
         let _ = write!(s, " presentation:preset-sub-type=\"{o}\"");
     }
     match a.text {
-        Some(x) => format!("<anim:iterate{s} smil:targetElement=\"{t}\" anim:iterate-type=\"{}\" anim:iterate-interval=\"{}\">{body}</anim:iterate>", if x.letters { "by-letter" } else { "by-word" }, secs(x.gap_ms)),
+        Some(x) => format!("<anim:iterate{s} smil:targetElement=\"{t}\" anim:iterate-type=\"{}\" anim:iterate-interval=\"{}\">{body}</anim:iterate>", if x.letters { "by-letter" } else { "by-word" }, brief(x.gap_ms)),
         None => format!("<anim:par{s}>{body}</anim:par>"),
     }
 }
