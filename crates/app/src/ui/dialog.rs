@@ -10,7 +10,7 @@ pub(super) mod docked;
 pub(super) use access::{Ctl, Info};
 pub(super) use numbers::way as number_way;
 #[cfg(test)]
-pub(super) use access::Value;
+pub(super) use access::{Is, Told, Value};
 mod cell;
 mod cells;
 mod conditional;
@@ -473,6 +473,9 @@ pub(super) struct Dialog {
     typed: Spelled,
     /// The fields that were typed in, but for passwords.
     written: Vec<u8>,
+    /// Its controls, as they were painted.
+    #[cfg(test)]
+    pub told: Vec<access::Told>,
 }
 
 /// The buttons at the bottom, among the controls that take the keyboard.
@@ -527,7 +530,7 @@ impl Dialog {
     }
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
-        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), followed: HashMap::new(), across: None, sights: HashMap::new(), scroll: 0., shown: None, note: None, good: None, order: vec![], bboxes: HashMap::new(), numbers: HashMap::new(), named: None, last_field: None, previous: None, next: None, close: false, returns: None, only_on_top: false, typed: Spelled::default(), by_key: false, written: vec![] };
+        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), followed: HashMap::new(), across: None, sights: HashMap::new(), scroll: 0., shown: None, note: None, good: None, order: vec![], bboxes: HashMap::new(), numbers: HashMap::new(), named: None, last_field: None, previous: None, next: None, close: false, returns: None, only_on_top: false, typed: Spelled::default(), by_key: false, written: vec![], #[cfg(test)] told: vec![] };
         if let Some(c) = d.fields.get_mut(&focus) {
             c.all();
         }
@@ -1287,6 +1290,8 @@ impl App {
     }
     /// The dialog with those rows, in the middle of the window.
     pub(super) fn dialog_box(&mut self, o: &mut Vec<Command>, d: &mut Dialog, mut rows: Vec<Vec<Control>>, aw: f32, ah: f32, t: &Theme) {
+        #[cfg(test)]
+        d.was_painted(&rows);
         let w = self.fit_rows(&mut rows, d.what.width(), aw - 8.);
         let body: f32 = rows.iter().map(Self::row_height).sum();
         let note = d.note.as_ref().map(|n| crate::lang::sentence(n)).map_or(vec![], |n| self.lines(&n, w - 32., SIZE, 3));

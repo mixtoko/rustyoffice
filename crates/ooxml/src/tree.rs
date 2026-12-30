@@ -27,6 +27,14 @@ impl Child {
             Child::T(t) => std::mem::size_of::<Child>() + t.len(),
         }
     }
+    /// The same, whatever identifiers there are in each.
+    pub fn is_like(&self, o: &Child) -> bool {
+        match (self, o) {
+            (Child::E(a), Child::E(b)) => a.same_head(b) && a.children.len() == b.children.len() && a.children.iter().zip(&b.children).all(|(a, b)| a.is_like(b)),
+            (Child::T(a), Child::T(b)) => a == b,
+            _ => false,
+        }
+    }
 }
 #[derive(Clone, Debug)]
 pub struct Tree {
@@ -136,6 +144,10 @@ impl Elem {
     /// Bytes of memory it takes, more or less, with all it has inside.
     pub fn weight(&self) -> usize {
         std::mem::size_of::<Child>() + self.name.len() + self.attrs.len() + self.children.iter().map(Child::weight).sum::<usize>()
+    }
+    /// Of the same name and with the same attributes.
+    pub fn same_head(&self, o: &Elem) -> bool {
+        self.name == o.name && self.attrs == o.attrs
     }
     /// Empty element. The caller answers for the identifier not being repeated.
     pub fn new(id: u32, name: &str) -> Elem {

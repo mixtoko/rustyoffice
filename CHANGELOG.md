@@ -4,6 +4,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+- RustyWriter: with several paragraphs chosen, what is changed in Paragraph is all that changes. One border, one tab stop or the left indent took the others of each paragraph with it; so did the border buttons of the ribbon and the tab stops of the ruler.
+- RustyWriter: Cell margins and Cell size change only what was typed in them. With several cells, one margin gave them all four, and the width gave all the rows the same height.
+- RustyWriter, RustyImpress and RustyDraw: making letters transparent, or outlining them in the slides, leaves each one its colour. They all took that of the first.
+- RustyWriter: an order that leaves everything as it was is no longer a step to undo.
+- RustyWriter: an ODT keeps the line over the footnotes when there are none yet, and a digit or a percent sign beside the number of a list.
+- RustyCalc: accepting Standard filter, Row height, Column width, Table design or Validation as they open changes nothing. The filter hid the rows with something in the column of the cursor, and the sizes were made all the same.
+- RustyCalc: the decimals of a number format that are not a number are refused, instead of being taken for zero, and a validation formula that is a name such as `nan` is not taken for a number.
+
 ## [0.14.4-beta] - 2026-12-30
 
 ### Fixed

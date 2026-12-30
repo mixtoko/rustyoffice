@@ -347,7 +347,7 @@ impl App {
                 return true;
             }
             Moved::Para(c) => c,
-            Moved::Tabs(v, _) => ParaChange { tabs: d.para.is_some_and(|p| p.tabs != v).then_some(v), ..Default::default() },
+            Moved::Tabs(v, _) => d.para.filter(|p| p.tabs != v).map_or_else(Default::default, |p| ParaChange { tabs: Some(v), tabs_were: Some(p.tabs), ..Default::default() }),
         };
         if !change.is_empty() {
             self.edit_word(|e, s| e.paragraph_format(s, &change, None));

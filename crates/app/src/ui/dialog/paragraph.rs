@@ -305,7 +305,14 @@ impl Form {
             self.page = page;
             e
         })?;
-        Ok(ParaChange::between(&self.before, &to))
+        let mut c = ParaChange::between(&self.before, &to);
+        // The others may hang more, or less: what was typed is where they start.
+        let (was, start) = hanging(&self.before);
+        let typed = hanging(&to).1;
+        if c.left.is_some() || hanging(&to).0 != was {
+            (c.left, c.start) = (None, Some(((typed - start).abs() > 0.001).then_some(typed)));
+        }
+        Ok(c)
     }
     fn result_cap(&self, d: &Dialog) -> Result<Option<Option<DropCapSettings>>, (usize, String)> {
         let cap = if self.cap {

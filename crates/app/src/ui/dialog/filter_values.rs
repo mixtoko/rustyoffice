@@ -126,6 +126,8 @@ struct Standard {
     too_much: bool,
     copy: bool,
     unique: bool,
+    /// The line offered for the column of the cursor, as it was: until something is said in it, it is not a condition.
+    offered: Option<(usize, usize)>,
 }
 impl Standard {
     /// Rows of the dialog: the ones in use and another.
@@ -137,6 +139,9 @@ impl Standard {
         for (k, x) in self.lines.iter().enumerate() {
             let Some((col, _)) = x.col.checked_sub(1).and_then(|c| self.columns.get(c)) else { continue };
             let t = d.text(VALUE + k as u8).trim();
+            if t.is_empty() && x.op == 0 && self.offered == Some((k, x.col)) {
+                continue;
+            }
             let what = if let Some(k) = x.op.checked_sub(CONDITIONS.len()) {
                 let n = ::spreadsheet::input::number(t, 0., false).map(|x| x.0).filter(|n| n.fract() == 0.).ok_or("Escribe cuántos, con un número entero")?;
                 Criterion::Top { top: k % 2 == 0, percent: k >= 2, n }
@@ -322,14 +327,16 @@ impl App {
         }
         // The one asked for is ready to be typed in.
         let line = now.iter().position(|x| x.col == col).unwrap_or(now.len().min(MAX_LINES - 1));
+        let mut offered = None;
         if line >= now.len() {
             lines[line].col = place(col).max(1);
+            offered = Some((line, lines[line].col));
         }
         if let Some(k) = asked.filter(|k| *k < CONDITIONS.len() + BEST.len()) {
             lines[line].op = k;
         }
         fields.extend((now.len()..MAX_LINES).map(|k| (VALUE + k as u8, String::new())));
-        let e = Standard { sheet, whose, columns, lines, kept, too_much, copy: false, unique: false };
+        let e = Standard { sheet, whose, columns, lines, kept, too_much, copy: false, unique: false, offered };
         self.open_dialog(Box::new(e), fields, VALUE + line as u8);
     }
 }

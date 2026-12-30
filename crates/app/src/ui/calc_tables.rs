@@ -232,6 +232,10 @@ impl Content for Design {
         let total = self.column.as_ref().filter(|c| c.2 != self.total).map(|(c, _, k)| (*c, total_at(*k)));
         let range = (r != self.range).then_some(r);
         let (i, k) = (self.sheet, self.table);
+        let same = |t: &::spreadsheet::Table| TableSettings::of(t) == s;
+        if total.is_none() && range.is_none() && app.sheet_view().and_then(|v| v.workbook.sheets.get(i)?.tables.get(k)).is_some_and(same) {
+            return Ok(());
+        }
         app.dialog_edit(|e, v| e.change_table(&mut v.workbook, i, k, &s, total, range))
     }
 }

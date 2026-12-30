@@ -1004,7 +1004,14 @@ impl App {
                         Some(t) => word.unwrap_or(t.range()),
                         None => (BodyPos::default(), e.text_end(i, body)),
                     };
-                    let c = e.format_values(i, *id, body, a, b, &xs)?;
+                    // Hollow or faded letters say their colour: each shape keeps its own.
+                    let own = f0.filter(|_| ids.len() > 1 && !xs.iter().any(|x| matches!(x, TextFormat::Color(_)))).and_then(|f| f.text.as_ref()).and_then(arrange::first_letter).map(|l| l.color);
+                    let xs = xs.iter().map(|x| match (x, own) {
+                        (TextFormat::Opacity(v, _), Some(c)) => TextFormat::Opacity(*v, c),
+                        (TextFormat::Outline(on, _), Some(c)) => TextFormat::Outline(*on, c),
+                        _ => x.clone(),
+                    });
+                    let c = e.format_values(i, *id, body, a, b, &xs.collect::<Vec<_>>())?;
                     changed.push((*id, c));
                 }
                 Ok(())

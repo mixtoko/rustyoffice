@@ -182,6 +182,16 @@ fn sizes_and_hidden_rows() {
     b.key(Key::Enter, false);
     let px = (2. * measures::unit().points() * 96. / 72.).round() as f64;
     assert_eq!([0, 1, 2, 3].map(|f| height(&mut b, f)), [px, px, usual, px]);
+    // As they are, they stay as they are: also if they are not all the same.
+    for rows in ["A1:A3", "A3", "A1:A10", "A1:A2"] {
+        select(&mut b, rows);
+        let steps = b.app.tabs[0].editor.as_ref().unwrap().version();
+        b.app.cells_op(CellsOp::Size(true));
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(1).is_empty(), rows.starts_with("A1:A") && rows != "A1:A2", "{rows}");
+        b.key(Key::Enter, false);
+        assert!(b.app.dialog.is_none() && b.app.tabs[0].editor.as_ref().unwrap().version() == steps, "{rows}");
+    }
+    view(&mut b).choose_many(&[r("A1:A2"), r("A4")]);
     b.app.make(Action::Hide(true, true));
     assert_eq!([0, 2, 3].map(|f| height(&mut b, f)), [0., usual, 0.]);
     // Showing them does not touch the ones in view.

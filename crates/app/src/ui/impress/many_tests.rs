@@ -94,3 +94,40 @@ fn one_in_the_place_of_its_layout_is_mirrored() {
         assert!((0..4).all(|k| (now[k] - place[k]).abs() < 0.1), "{now:?} {place:?}");
     }
 }
+
+/// Letters that are faded or hollow say their colour: each shape says its own.
+#[test]
+fn letters_of_several_shapes_are_faded_in_their_colours() {
+    use crate::ui::dialog::letters::SEEN_THROUGH;
+    // One of them is written on a colour, and neither says that of its letters.
+    let mut e = Editor::blank();
+    let v = [e.insert_text_box(0, [20., 20., 100., 30.]).unwrap(), e.insert_shape(0, 0, [140., 20., 100., 60.]).unwrap()];
+    for id in v {
+        e.write(0, id, 0, BodyPos::default(), BodyPos::default(), "words", &[]).unwrap();
+    }
+    let file = e.bytes().unwrap();
+    let make = |parts: &[&[usize]]| {
+        let mut b = Bench::new();
+        b.open("t.pptx", &file);
+        b.app.prepare_slides().unwrap();
+        b.paint();
+        let all: Vec<u32> = slides(&mut b).shapes().iter().filter(|s| s.placeholder.is_none()).map(|s| s.id).collect();
+        assert_eq!(all.len(), 2);
+        for part in parts {
+            slides(&mut b).sel = part.iter().map(|k| all[*k]).collect();
+            b.paint();
+            b.app.make(Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::Letters)));
+            b.paint();
+            assert!(b.app.dialog.is_some(), "{part:?} {all:?} {:?}", b.app.tabs[0].note);
+            b.app.dialog.as_mut().unwrap().set(SEEN_THROUGH, "40");
+            b.app.dialog_action(crate::ui::dialog::Act::Accept);
+            assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
+        }
+        let mut q = ooxml::Package::from_bytes(slides(&mut b).bytes().unwrap()).unwrap();
+        String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap().to_vec()).unwrap()
+    };
+    let one_by_one = make(&[&[0], &[1]]);
+    assert!(one_by_one.contains("<a:alpha val=\"60000\"/>"), "{one_by_one}");
+    assert_eq!(make(&[&[0, 1]]), one_by_one);
+    assert_eq!(make(&[&[1, 0]]), one_by_one);
+}
