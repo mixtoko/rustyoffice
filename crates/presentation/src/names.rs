@@ -29,13 +29,24 @@ pub(crate) fn of_file(path: &str, kind: &str) -> String {
     .into()
 }
 
+/// The text of a title without the fields that say it: with them it would be longer each time it is said.
+fn unnamed(b: &Node) -> std::borrow::Cow<'_, Node> {
+    let says = |x: &Node| x.is("fld") && x.attr("type") == Some("slidename");
+    if !b.all_items("p").any(|p| p.children.iter().any(says)) {
+        return std::borrow::Cow::Borrowed(b);
+    }
+    let mut b = b.clone();
+    b.children.iter_mut().for_each(|p| p.children.retain(|x| !says(x)));
+    std::borrow::Cow::Owned(b)
+}
+
 /// What a slide is called: its own name, or the text of its title.
 fn title(x: &Node) -> Option<String> {
     if let Some(n) = x.child("cSld").and_then(|c| c.attr("name")).filter(|n| !automatic(n)) {
         return Some(n.trim().into());
     }
     let shapes = x.path(&["cSld", "spTree"]).into_iter().flat_map(|t| t.all_items("sp"));
-    let t = shapes.filter(|s| placeholder(s).is_some_and(|p| family(p.0) == "title")).find_map(|s| s.child("txBody")).map(ooxml::chart::dml_text)?;
+    let t = shapes.filter(|s| placeholder(s).is_some_and(|p| family(p.0) == "title")).find_map(|s| s.child("txBody")).map(|b| ooxml::chart::dml_text(&unnamed(b)))?;
     let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
     (!t.is_empty()).then_some(t)
 }
@@ -79,6 +90,21 @@ mod tests {
 
     fn drawn(e: &mut Editor, i: usize) -> String {
         e.draw(i, &mut Fonts::default()).unwrap().0.text()
+    }
+
+    /// In the title itself, it says the rest of it: it grew each time the file was opened.
+    #[test]
+    fn a_title_that_says_itself_does_not_grow() {
+        let mut e = Editor::blank();
+        let s = e.draw(0, &mut Fonts::default()).unwrap().1.remove(0);
+        let (body, zero) = (s.text.unwrap().body, BodyPos::default());
+        e.write(0, s.id, body, zero, zero, "Hello", &[]).unwrap();
+        let end = BodyPos { p: 0, i: 5 };
+        e.insert_field(0, s.id, body, end, end, TextField::Title, &[]).unwrap();
+        for _ in 0..3 {
+            assert_eq!(drawn(&mut e, 0).matches("Hello").count(), 2, "{}", drawn(&mut e, 0));
+            e = Editor::new(e.bytes().unwrap()).unwrap();
+        }
     }
 
     #[test]
