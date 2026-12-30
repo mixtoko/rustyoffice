@@ -211,6 +211,48 @@ fn a_timeline_swept_with_the_mouse() {
     assert!(!warnings.iter().any(|w| w.contains("gráfico")), "{warnings:?}");
 }
 
+/// Its settings: accepted as they are or cancelled, nothing changes; and what is set is there in the file.
+#[test]
+fn settings_of_a_timeline() {
+    let mut b = timed();
+    let open = |b: &mut Bench| {
+        b.app.sheet_view().unwrap().selected = Some(0);
+        b.app.make(tool(Tool::SlicerSettings));
+        b.paint();
+        assert_eq!(b.app.dialog.as_ref().unwrap().title_text(), "Ajustes de la escala de tiempo");
+    };
+    let bytes = |b: &mut Bench| b.app.edit(|e, v| e.bytes(&v.workbook)).unwrap();
+    let was = bytes(&mut b);
+    open(&mut b);
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none() && bytes(&mut b) == was);
+    let title = "Año «1» & <b>";
+    for accept in [false, true] {
+        open(&mut b);
+        act(&mut b, Act::Toggle(SHOW));
+        act(&mut b, Act::Choose(STYLE, 7));
+        b.app.dialog.as_mut().unwrap().set(CAPTION, title);
+        act(&mut b, if accept { Act::Accept } else { Act::Cancel });
+        assert!(b.app.dialog.is_none());
+        assert_eq!(bytes(&mut b) == was, !accept);
+    }
+    let now = bytes(&mut b);
+    let mut c = Bench::new();
+    c.open("timeline.xlsx", &now);
+    let s = Settings::of(c.app.sheet_view().unwrap().workbook.slicer(0, 0).unwrap());
+    assert_eq!((s.caption.as_str(), s.show_caption, s.style.as_deref()), (title, false, Some("TimeSlicerStyleDark2")));
+    let same = |a: &[u8], b: &[u8]| {
+        let (a, b) = (testdir::package::parts(a).unwrap(), testdir::package::parts(b).unwrap());
+        // The workbook also says whether to work everything out again on opening.
+        let other: Vec<_> = a.iter().filter(|x| !b.contains(x)).chain(b.iter().filter(|x| !a.contains(x))).filter(|x| x.0 != "xl/workbook.xml").map(|x| (&x.0, String::from_utf8_lossy(&x.1))).collect();
+        assert!(other.is_empty(), "{other:?}");
+    };
+    b.app.make(Action::Undo);
+    same(&bytes(&mut b), &was);
+    b.app.make(Action::Redo);
+    same(&bytes(&mut b), &now);
+}
+
 #[test]
 fn a_new_style_from_a_colour() {
     let mut b = sliced();

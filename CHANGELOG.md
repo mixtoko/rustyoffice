@@ -12,7 +12,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: an ODT keeps the line over the footnotes when there are none yet, and a digit or a percent sign beside the number of a list.
 - RustyCalc: accepting Standard filter, Row height, Column width, Table design or Validation as they open changes nothing. The filter hid the rows with something in the column of the cursor, and the sizes were made all the same.
 - RustyCalc: the decimals of a number format that are not a number are refused, instead of being taken for zero, and a validation formula that is a name such as `nan` is not taken for a number.
-- RustyWriter: an ODT keeps which parts of its style a table wears (header row, total row, banded columns…), and that the numbers of the lines have no distance of their own.
+- RustyWriter: an ODT keeps which parts of its style a table wears (header row, total row, banded columns…), that the numbers of the lines have no distance of their own, and how far from the edge a header or a footer that is still empty will be.
 - RustyCalc: in Format cells, another line or another colour is for the borders that there are. With several cells chosen, those without a border got one, and changing the colour also changed the line.
 - RustyCalc: an ODS keeps the icons that go from the lowest value, and the distances and the pages of a header that is still empty.
 - RustyCalc: opening a CSV with a separator of your own, or changing it when saving, uses the one in the field; more than one character, or none, is refused, and so is a first row that is not a number.

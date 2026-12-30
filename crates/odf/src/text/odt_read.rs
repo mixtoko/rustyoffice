@@ -1350,7 +1350,8 @@ impl<'a> Reader<'a> {
             }
             let any = set.normal.is_some() || set.first_line.as_ref().is_some_and(|b| !b.is_empty());
             p.margin[i] = margin;
-            *(if i == 0 { &mut p.header_dist } else { &mut p.footer_dist }) = if any { dist } else { (mg[i] / 2.).min(35.4) };
+            let own = || props.and_then(|q| q.attr(if i == 0 { "ro:header" } else { "ro:footer" })).and_then(length).filter(|v| (0. ..1584.).contains(v));
+            *(if i == 0 { &mut p.header_dist } else { &mut p.footer_dist }) = if any { dist } else { own().unwrap_or(super::odt_write::usual_edge(mg[i])) };
             let said = if i == 0 { header } else { footer };
             if next.is_none() && said.is_some_and(|e| e.attr("ro:none") == Some("true")) && empty(&set.normal) {
                 set.normal = None;

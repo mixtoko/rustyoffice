@@ -172,3 +172,13 @@ fn the_numbers_of_the_lines_keep_a_distance_of_nothing() {
     assert!(!none.contains("w:distance=") || none.contains("w:distance=\"0\""), "{none}");
     assert!(some.contains("w:distance=\"400\"") || some.contains("w:distance=\"401\"") || some.contains("w:distance=\"399\""), "{some}");
 }
+/// Where a header or a footer will be is said before there is any.
+#[test]
+fn the_place_of_a_header_that_is_not_there() {
+    for (header, footer) in [(1276, 400), (708, 708), (0, 1000)] {
+        let s = format!("<w:p><w:r><w:t>a</w:t></w:r></w:p><w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1417\" w:right=\"1134\" w:bottom=\"1417\" w:left=\"1134\" w:header=\"{header}\" w:footer=\"{footer}\" w:gutter=\"0\"/></w:sectPr>");
+        let x = body(&s).1;
+        let of = |k: &str| x.split(k).nth(1).and_then(|r| r.split('"').next()).and_then(|v| v.parse::<i32>().ok()).unwrap_or_else(|| panic!("{x}"));
+        assert!((of("w:header=\"") - header).abs() < 2 && (of("w:footer=\"") - footer).abs() < 2 && (of("w:top=\"") - 1417).abs() < 2, "{x}");
+    }
+}

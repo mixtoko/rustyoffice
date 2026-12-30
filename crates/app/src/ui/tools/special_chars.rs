@@ -28,7 +28,7 @@ fn by_code(s: &str) -> Option<char> {
         return None;
     }
     // The last two have no place in a file.
-    u32::from_str_radix(h, 16).ok().and_then(char::from_u32).filter(|c| !c.is_control() && !matches!(c, '\u{fffe}' | '\u{ffff}'))
+    u32::from_str_radix(h, 16).ok().and_then(char::from_u32).filter(|c| !c.is_control() && !(0xFFFE..=0xFFFF).contains(&(*c as u32)))
 }
 /// What the grid shows for a search: recent first, then the table.
 fn list(query: &str, recent: &[char]) -> Vec<char> {
