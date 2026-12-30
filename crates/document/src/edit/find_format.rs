@@ -133,6 +133,8 @@ impl Editor {
     /// The paragraph style wins: out with whatever was covering it.
     pub(super) fn put_style(&mut self, x: &mut Elem, style: &str) {
         let tracks = self.doc.track_changes;
+        // How tall a drop cap is comes from its lines.
+        let cap = super::lists::is_drop_cap(x);
         let records = if tracks { self.not_own(x) } else { HashSet::new() };
         let old = if tracks && !self.is_new(x) { Some(x.child("pPr").cloned().unwrap_or_else(|| self.e("pPr", &[]))) } else { None };
         if x.child("pPr").is_none() {
@@ -141,7 +143,7 @@ impl Editor {
         }
         let k = self.e("pStyle", &[("val", style)]);
         if let Some(q) = x.child_mut("pPr") {
-            for n in ["pStyle", "numPr", "spacing", "ind", "jc", "outlineLvl"] {
+            for n in ["pStyle", "ind", "jc", "outlineLvl"].iter().chain(if cap { &[][..] } else { &["numPr", "spacing"] }) {
                 q.remove(n);
             }
             // The mark can be a change, that is not format.
@@ -160,7 +162,7 @@ impl Editor {
             let id = r.id;
             if let Some(k) = r.child_mut("rPr") {
                 let old = records.contains(&id).then(|| k.clone());
-                for n in ["rFonts", "sz", "szCs", "color", "b", "bCs"] {
+                for n in ["rFonts", "color", "b", "bCs"].iter().chain(if cap { &[][..] } else { &["sz", "szCs"] }) {
                     k.remove(n);
                 }
                 if let Some(old) = old {

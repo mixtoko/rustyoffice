@@ -50,6 +50,24 @@ fn word_features_survive_odt() {
     assert!(p[2].chunks.iter().any(|t| matches!(&t.content, RunContent::Field(f) if matches!(f.kind, document::fields::LiveField::Date { time: true, .. }))));
 }
 
+/// The size of a drop cap that is not that of its lines came back as that of them, and the text under it moved.
+#[test]
+fn a_drop_cap_keeps_a_size_of_its_own() {
+    let docx = |size: u32| {
+        let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+        let body = format!("<w:p><w:pPr><w:framePr w:dropCap=\"drop\" w:lines=\"3\" w:hSpace=\"80\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"772\" w:lineRule=\"exact\"/></w:pPr><w:r><w:rPr><w:sz w:val=\"{size}\"/></w:rPr><w:t>E</w:t></w:r></w:p><w:p><w:r><w:t>rase</w:t></w:r></w:p>");
+        q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
+        q.write().unwrap()
+    };
+    for (size, own) in [(96, false), (120, true)] {
+        let odt = from_docx(&docx(size)).unwrap().bytes;
+        let c = part(&odt, "content.xml");
+        assert!(c.contains("ro:size=\"60pt 38.6pt\"") == own, "{size}: {c}");
+        let back = part(&to_docx(&odt).unwrap().bytes, "word/document.xml");
+        assert!(back.contains(&format!("w:val=\"{size}\"")) && back.contains("w:line=\"772\""), "{size}: {back}");
+    }
+}
+
 #[test]
 fn libreoffice_features_reach_word() {
     let styles = "<text:linenumbering-configuration text:number-lines=\"true\" text:offset=\"0.5cm\" style:num-format=\"1\" text:number-position=\"left\" text:increment=\"1\" text:restart-on-page=\"true\"/>";
