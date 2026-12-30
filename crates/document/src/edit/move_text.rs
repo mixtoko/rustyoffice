@@ -55,6 +55,9 @@ impl Editor {
             // Onto itself.
             return Ok(sel);
         }
+        if !copies && self.is_inside((a, b), target) {
+            return Err("ahí no se puede soltar".into());
+        }
         let mut clip = self.copy((a, b)).filter(|_| self.cell_block(a.p, b.p).is_none()).ok_or("esa selección no se puede arrastrar: córtala y pégala")?;
         if !copies {
             self.without_floats((a, b), &mut clip);
@@ -92,6 +95,19 @@ impl Editor {
             // Chosen still, to go on with it.
             Ok((to, end))
         })
+    }
+    /// Whether a place is in the text of a box that is in the selection: it goes with it.
+    fn is_inside(&self, (a, b): Selection, place: TextPos) -> bool {
+        let mut p = place.p;
+        while let Some(q) = self.holder_of_box(p) {
+            let i = runs(&self.fonts(q)).find(|(_, r)| r.id > 0 && self.is_in(p, r.id)).map_or(0, |r| r.0);
+            let at = TextPos { p: q, i };
+            if at != b && self.normalized((a, at)).0 == a && self.normalized((at, b)).0 == at {
+                return true;
+            }
+            p = q;
+        }
+        false
     }
 
     // ---------- Whole words, with the spaces around them ----------

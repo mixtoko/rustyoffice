@@ -599,3 +599,120 @@ fn what_is_ordered_goes_to_all_that_is_chosen() {
     let off = |a: Am| m.iter().find(|c| c.order == Some(Action::WriterLayout(a))).unwrap().off;
     assert!(off(Am::Size) && off(Am::ShapeText) && off(Am::AltText) && !off(Am::WrapMenu) && !off(Am::Border) && !off(Am::Group));
 }
+/// The cursor may be far from what is dragged: the view stays where it is.
+#[test]
+fn letting_go_does_not_scroll() {
+    let mut b = bench("");
+    b.app.edit_word(|e, s| e.paste_text(s, &"line\n".repeat(120)));
+    put(&mut b, ShapeKind::Rectangle, [200., -200., 80., 40.], "");
+    let start = vw(&mut b).editor().unwrap().start();
+    let one = all(&mut b).pop().unwrap();
+    for (x, y, d) in [(0.5, 0.5, (30., 40.)), (1., 1., (30., 20.))] {
+        vw(&mut b).go_to_pos((start, start));
+        let v = vw(&mut b);
+        let y0 = v.to_screen(one.page_idx, one.bbox)[1] as f64 + v.scrolled() - 300.;
+        v.scroll_to(true, y0);
+        b.paint();
+        let (was, o) = (vw(&mut b).scrolled(), all(&mut b).pop().unwrap());
+        assert!(was > 100.);
+        let p = at(&mut b, o, x, y);
+        drag(&mut b, p, d, NO, false);
+        let now = all(&mut b).pop().unwrap();
+        assert!(now.bbox != o.bbox);
+        assert_eq!(vw(&mut b).scrolled(), was);
+    }
+}
+/// Placed from the page, the margins, the column, the paragraph or the line, or against one of their sides, and with the
+/// text around it in each way: moved, sized and turned it is left where the drag shows it, and undone, where it was.
+#[test]
+fn anchored_in_each_way() {
+    let text = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. ".repeat(3);
+    let base = {
+        let mut b = bench("");
+        b.app.edit_word(|e, s| e.paste_text(s, &vec![text.as_str(); 9].join("\n")));
+        let v = vw(&mut b);
+        let mut p = v.editor().unwrap().start();
+        for _ in 0..3 {
+            p.p = v.editor().unwrap().neighbor(p.p, 1).unwrap();
+        }
+        v.go_to_pos((p, p));
+        put(&mut b, ShapeKind::Rectangle, [200., 10., 90., 50.], "");
+        b.app.tabs[0].bytes().unwrap()
+    };
+    let across = ["page>120", "margin>60", "column>100", "character>20", "leftMargin>90", "rightMargin>-200", "margin=center", "page=right", "column=left", "margin=inside", "page=outside"];
+    let down = ["page>300", "margin>200", "paragraph>20", "line>10", "topMargin>250", "bottomMargin>-300", "margin=center", "page=center", "margin=top", "paragraph>-30", "margin=bottom"];
+    let around = [r#"<wp:wrapSquare wrapText="bothSides"/>"#, "<wp:wrapTopAndBottom/>", "<wp:wrapNone/>"];
+    let mut wrong = vec![];
+    for (i, h) in across.iter().enumerate() {
+        for (j, d) in down.iter().enumerate() {
+            let wrap = around[(i + j) % 3];
+            let mut q = ooxml::Package::from_bytes(base.clone()).unwrap();
+            let mut x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+            let mut change = |from: &str, to: &str, new: String| {
+                let a = x.find(from).unwrap();
+                let z = a + x[a..].find(to).unwrap() + to.len();
+                x.replace_range(a..z, &new);
+            };
+            for (k, at) in [("H", h), ("V", d)] {
+                let inner = match at.split_once('>') {
+                    Some((from, n)) => format!("relativeFrom=\"{from}\"><wp:posOffset>{}</wp:posOffset>", n.parse::<i32>().unwrap() * 12700),
+                    None => at.split_once('=').map(|(from, side)| format!("relativeFrom=\"{from}\"><wp:align>{side}</wp:align>")).unwrap(),
+                };
+                change(&format!("<wp:position{k}"), &format!("</wp:position{k}>"), format!("<wp:position{k} {inner}</wp:position{k}>"));
+            }
+            change("<wp:wrap", "/>", wrap.into());
+            q.set("word/document.xml", x.into_bytes());
+            let mut b = Bench::new();
+            b.app.tab_from_bytes("a".into(), "docx", q.write().unwrap()).unwrap();
+            b.paint();
+            for (what, (hx, hy), by) in [("move", (0.4, 0.5), (45., 35.)), ("move back", (0.4, 0.5), (-60., -50.)), ("size", (0., 0.), (-20., -15.)), ("size below", (1., 1.), (30., 25.)), ("turn", (-1., 0.), (40., 30.))] {
+                let was = all(&mut b);
+                let [o] = was[..] else { panic!("{h} {d}: {} there", was.len()) };
+                // In sight, with room around it.
+                let v = vw(&mut b);
+                let y = f64::from(v.to_screen(o.page_idx, o.bbox)[1]) + v.scrolled() - 250.;
+                v.scroll_to(true, y);
+                b.paint();
+                let mut p = at(&mut b, o, 0.4, 0.5);
+                b.app.move_to(p.0, p.1);
+                b.app.press(p.0, p.1, NO, 1);
+                b.app.release(p.0, p.1);
+                b.paint();
+                if hx < 0. {
+                    let c = vw(&mut b).to_screen(o.page_idx, o.bbox);
+                    p = (c[0] + c[2] / 2., c[1] - 22.);
+                } else {
+                    p = at(&mut b, o, hx, hy);
+                }
+                b.app.move_to(p.0, p.1);
+                b.app.press(p.0, p.1, NO, 1);
+                b.app.move_to(p.0 + by.0 / 2., p.1 + by.1 / 2.);
+                b.app.move_to(p.0 + by.0, p.1 + by.1);
+                b.paint();
+                let to = b.app.object_goes();
+                b.app.release(p.0 + by.0, p.1 + by.1);
+                b.paint();
+                let is = b.app.object_is();
+                match (to, is) {
+                    (Some(a), Some(z)) if a.1.iter().zip(z.1).all(|(a, z)| (a - z).abs() < 1.5) => {}
+                    // What the text goes round does not grow below its body: it goes up.
+                    _ if *d == "margin=bottom" && what == "size below" => {}
+                    _ => wrong.push(format!("{h} {d} {wrap} {what}: to {to:.1?}, and is {is:.1?}")),
+                }
+                let after = boxes(&mut b);
+                b.app.make(Action::Undo);
+                b.paint();
+                let back = all(&mut b);
+                if back.len() != 1 || (0..4).any(|k| (back[0].bbox[k] - o.bbox[k]).abs() > 0.1) {
+                    wrong.push(format!("{h} {d} {wrap} {what} undone: {:?} {:?}", o.bbox, back.iter().map(|o| o.bbox).collect::<Vec<_>>()));
+                }
+                b.app.make(Action::Redo);
+                b.paint();
+                if boxes(&mut b) != after {
+                    wrong.push(format!("{h} {d} {wrap} {what} done again"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}: {:#?}", wrong.len(), &wrong[..wrong.len().min(40)]);
+}

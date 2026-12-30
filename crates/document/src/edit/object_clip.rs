@@ -406,7 +406,7 @@ impl Editor {
         Ok((s, v))
     }
     /// The paragraph of the drawing whose text a paragraph is in, if it is in one.
-    fn holder_of_box(&self, p: u32) -> Option<u32> {
+    pub(super) fn holder_of_box(&self, p: u32) -> Option<u32> {
         let root = self.root(p);
         let c = root.path(p)?;
         let k = (0..c.len()).rev().find(|k| root.at_path(&c[..*k]).is_some_and(|x| x.is("txbxContent")))?;

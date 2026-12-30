@@ -218,6 +218,40 @@ fn pictures_and_links_of_headers_and_notes_are_theirs() {
     }
 }
 
+/// Taken from a header or a note to the text, or the other way, a picture is still that one: in the part where it goes,
+/// its name may be that of something else.
+#[test]
+fn a_picture_taken_to_another_part() {
+    for (note, name) in OTHERS {
+        for out in [true, false] {
+            for (inline, tracked) in [(true, false), (true, true), (false, false), (false, true)] {
+                let what = format!("{name} {out} {inline} {tracked}");
+                let (mut e, s) = elsewhere(note);
+                let text = (e.start(), e.start());
+                e.insert_picture(if out { s } else { text }, PNG.to_vec(), None, "png", 20, 10).unwrap();
+                let mut e = Editor::new(e.bytes().unwrap()).unwrap();
+                let (at, id) = e.ids.clone().into_iter().find_map(|p| Some((p, runs(&e.fonts(p)).find(|r| e.object_info(r.1.id).is_some())?.1.id))).unwrap();
+                assert_eq!(e.part_of_id(at).is_some(), out, "{what}");
+                let from = TextPos { p: at, i: 0 };
+                let to = if out { e.start() } else { let p = *e.ids.iter().find(|p| e.part_of_id(**p).is_some()).unwrap(); TextPos { p, i: 0 } };
+                let mut s = (from, from);
+                if !inline {
+                    s = e.wrap(s, id, Wrapper::Square).unwrap();
+                }
+                e.doc.track_changes = tracked;
+                if inline { e.move_inline(s, id, to) } else { e.move_object_to(s, id, 30., to, 20.) }.unwrap();
+                assert_eq!(e.part_of_id(id).is_some(), !out, "{what}");
+                assert!(e.image_data(id).is_some_and(|d| d.0 == PNG), "{what}");
+                let b = e.bytes().unwrap();
+                testdir::package::check(&what, &b);
+                e.undo(false);
+                assert_eq!(e.part_of_id(id).is_some(), out, "{what}");
+                assert!(e.image_data(id).is_some_and(|d| d.0 == PNG), "{what}, undone");
+            }
+        }
+    }
+}
+
 #[test]
 fn a_picture_left_without_its_file_gets_it_back() {
     for (note, name) in OTHERS {
