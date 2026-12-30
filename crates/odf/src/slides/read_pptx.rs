@@ -287,6 +287,28 @@ fn labels(c: Option<&Node>, f: &mut Shape) {
     }
 }
 
+/// The letters without a colour of their own take that of the styles `own`, where it is not that of `master`.
+fn own_colors(v: &mut [Shape], own: &Master, master: &Master) {
+    for f in v {
+        if let Kind::Group(g) = &mut f.kind {
+            own_colors(g, own, master);
+        }
+        let of = |m: &Master, level: usize| match f.placeholder.map(|p| p.class) {
+            Some(Class::Title | Class::CenteredTitle) => m.title.end.color,
+            Some(Class::Subtitle) => m.subtitle.end.color,
+            Some(Class::Body | Class::Object) => m.body.get(level)?.end.color,
+            _ => m.other.end.color,
+        };
+        for p in f.text.iter_mut().flat_map(|t| &mut t.paragraphs) {
+            let level = p.level as usize;
+            let Some(c) = of(own, level).filter(|c| of(master, level) != Some(*c)) else { continue };
+            let runs = p.runs.iter_mut().map(|(Run::Text(_, l) | Run::Field(_, _, l) | Run::Break(l) | Run::Equation(_, l))| l);
+            for l in runs.chain([&mut p.end]).filter(|l| l.link.is_none()) {
+                l.color.get_or_insert(c);
+            }
+        }
+    }
+}
 /// Theme with the colours in the order given by the master's colour map.
 fn with_map(t: &Theme, m: Option<&Node>) -> Theme {
     let mut r = t.clone();
@@ -677,7 +699,12 @@ impl<'z, 'b> Reader<'z, 'b> {
                 None => master_def.shapes.insert(0, f),
             }
         }
-        // Text styles: the master's ones, with what its placeholders and the layout's change.
+        self.text_levels(c, &mut master_def);
+        master_def
+    }
+
+    /// Text styles: the master's ones, with what its placeholders and the layout's change.
+    fn text_levels(&mut self, c: &Layers, master_def: &mut Master) {
         let styles = c.master.as_ref().and_then(|p| p.node.child("txStyles")).cloned();
         let lst = |p: Option<&Rc<Part>>, kind: &str| -> Option<Node> {
             first_body(&p?.node, kind)?.path(&["txBody", "lstStyle"]).cloned()
@@ -709,7 +736,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         let def = self.default.clone();
         master_def.other = levels(def.as_ref(), &[os.cloned()], 0, c, self);
         // What nobody says is that of PowerPoint, which other programs do not know.
-        let master = &mut master_def;
+        let master = master_def;
         for n in [&mut master.title, &mut master.subtitle, &mut master.other].into_iter().chain(&mut master.body) {
             n.end.font.get_or_insert_with(|| c.theme.minor.clone());
             n.tab = Some(n.tab.unwrap_or(super::tabs::OF_POWERPOINT)).filter(|t| Some(*t) != self.p.tab);
@@ -718,7 +745,6 @@ impl<'z, 'b> Reader<'z, 'b> {
                 n.end.color = c.theme.by_name("tx1").map(|rgb| Color { auto: self.p.from_odf && rgb == 0, ..Color::from_rgb(rgb) });
             }
         }
-        master_def
     }
 
     fn slide(&mut self, c: &Layers, master: usize) -> Slide {
@@ -733,6 +759,12 @@ impl<'z, 'b> Reader<'z, 'b> {
             super::glue::from_sites(&mut l.shapes);
         }
         let master_def = self.p.masters.get(master).cloned().unwrap_or_default();
+        // With other colours than its master (white letters over a dark background), it says those that it inherits.
+        if s.node.path(&["clrMapOvr", "overrideClrMapping"]).is_some() {
+            let mut own = Master::default();
+            self.text_levels(c, &mut own);
+            own_colors(&mut l.shapes, &own, &master_def);
+        }
         for f in &mut l.shapes {
             super::model::shrink(f, &master_def);
         }
@@ -1045,6 +1077,11 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
         let lns: Vec<&Node> = sppr.iter().filter_map(|p| p.0.child("ln")).collect();
         f.line = lns.iter().find_map(|l| self.line(l, c, None));
+        // One that says how wide it is, but not its paint: it is that of the layout, and without any it is not seen.
+        let paint = |x: &Node| ["noFill", "solidFill", "gradFill", "pattFill"].iter().any(|k| x.child(k).is_some());
+        if let Some(l) = f.line.as_mut().filter(|_| !paint(lns[0])) {
+            l.color = lns.iter().find(|x| paint(x)).and_then(|x| self.line(x, c, None)?.color);
+        }
         if let Some(r) = style("lnRef") {
             let ph = color(&c.theme, r, None).map(|x| x.rgb);
             let i = r.num::<usize>("idx").unwrap_or(0);

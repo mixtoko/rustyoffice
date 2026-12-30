@@ -451,3 +451,42 @@ fn a_fontwork_of_libreoffice_is_the_same_when_it_comes_back() {
     let (slide, back) = of(r#"draw:type="fontwork-arch-up-curve" draw:text-path-mode="path" draw:text-path-scale="shape" ro:own="true""#);
     assert!(!slide.contains(" warped=") && back.contains(" ro:own=\"true\""), "{slide} {back}");
 }
+
+/// Said by the slide and not by its letters: they came back dark over a dark background.
+#[test]
+fn letters_over_a_dark_background_stay_light() {
+    let mut e = presentation::edit::Editor::blank();
+    let v = e.draw(0, &mut render::Fonts::default()).unwrap().1;
+    for s in &v {
+        let zero = presentation::edit::BodyPos { p: 0, i: 0 };
+        e.write(0, s.id, s.text.as_ref().unwrap().body, zero, zero, "claro", &[]).unwrap();
+    }
+    let colors = |b: &[u8]| {
+        let mut e = presentation::edit::Editor::new(b.to_vec()).unwrap();
+        e.draw(0, &mut render::Fonts::default()).unwrap().0.commands.iter().filter_map(|c| if let render::Command::Text { color, .. } = c { Some(*color) } else { None }).collect::<Vec<_>>()
+    };
+    e.set_backgrounds(&[0], presentation::edit::Background::Color(0x101010)).unwrap();
+    let b = e.bytes().unwrap();
+    let was = colors(&b);
+    assert!(was.len() == 2 && was.iter().all(|c| c & 0xFFFFFF == 0xFFFFFF), "{was:x?}");
+    assert_eq!(colors(&crate::slides::to_pptx(&from_pptx(&b).unwrap().bytes).unwrap().bytes), was);
+}
+
+/// The width of a line that is not painted: it came back black.
+#[test]
+fn a_line_without_paint_is_not_seen() {
+    let mut e = presentation::edit::Editor::blank();
+    let id = e.draw(0, &mut render::Fonts::default()).unwrap().1[0].id;
+    e.set_line(0, &[id], Some(3.), None).unwrap();
+    let p = pptx_model(&e.bytes().unwrap());
+    assert!(p.slides[0].shapes[0].line.as_ref().is_none_or(|l| l.color.is_none()));
+    // That of its layout, if it has one.
+    let line = r#"<a:ln w="9525"><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill></a:ln>"#;
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let layout = q.names().find(|n| n.ends_with("slidelayout1.xml")).unwrap().to_string();
+    let x = String::from_utf8(q.part(&layout).unwrap()).unwrap();
+    let at = x.find("</p:spPr>").unwrap();
+    q.set(&layout, format!("{}{line}{}", &x[..at], &x[at..]).into_bytes());
+    let l = pptx_model(&q.write().unwrap()).slides[0].shapes[0].line.clone().unwrap();
+    assert_eq!((l.color.unwrap().rgb, l.width), (0x00FF00, 38_100));
+}
