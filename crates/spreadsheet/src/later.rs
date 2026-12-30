@@ -147,6 +147,8 @@ thread_local! {
 pub(crate) fn key(part: &str) -> String {
     part.trim_start_matches('/').to_ascii_lowercase()
 }
+/// Longest part of a sheet that is read for the height of a row.
+const LONG: usize = 8 << 20;
 /// Where row `f` was before `op`: nowhere if it is one that came with it.
 fn came_from(op: &Op, f: u32) -> Option<u32> {
     match op {
@@ -225,7 +227,15 @@ impl Editor {
             rows.retain(|f| m.ops.iter().rev().try_fold(*f, |f, op| came_from(op, f)).is_none_or(|f| !says_height(s, f)));
             return rows;
         }
-        let Ok(b) = self.package.shared(&self.parts[i]) else { return vec![] };
+        // A very long one is not read again only for this: undoing would take too long.
+        let part = &self.parts[i];
+        let b = match self.package.changed(part) {
+            Some(b) => b,
+            None => match self.package.start(part, LONG + 1) {
+                Some(b) if b.len() <= LONG => b.into(),
+                _ => return vec![],
+            },
+        };
         let Ok(s) = std::str::from_utf8(&b) else { return vec![] };
         rows.retain(|f| !says_height(s, *f));
         rows
