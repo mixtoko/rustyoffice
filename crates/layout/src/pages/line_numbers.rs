@@ -25,9 +25,10 @@ impl Engine<'_> {
         }
     }
 
-    /// Remembers the lines of a body paragraph just placed at column position `x`.
+    /// Remembers the lines of a body paragraph just placed at column position `x`. Those of the notes after
+    /// the text are not counted, as in Word.
     pub(super) fn number_lines(&mut self, p: &Paragraph, x: f32, baselines: &[f32]) {
-        let Some(l) = self.s().line_numbers.filter(|_| !p.prop.no_line_numbers && !self.in_cell) else { return };
+        let Some(l) = self.s().line_numbers.filter(|_| !p.prop.no_line_numbers && !self.in_cell && self.tail.is_none()) else { return };
         let sec = self.sec;
         let page = self.page_idx();
         let first = match page.lines.last() {
