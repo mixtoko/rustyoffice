@@ -74,14 +74,16 @@ pub fn bbox(h: &Sheet, a: &Anchor) -> [f64; 4] {
 }
 /// How many rows and columns there are up to the end of something over the cells.
 pub(crate) fn end(h: &Sheet, a: &Anchor) -> (u32, u32) {
-    let q = match a {
-        Anchor::TwoCell(_, b) => *b,
+    let (p, q) = match a {
+        Anchor::TwoCell(p, q) => (*p, *q),
         a => {
             let [x, y, w, al] = bbox(h, a);
-            point(h, x + w, y + al)
+            (point(h, x, y), point(h, x + w, y + al))
         }
     };
-    (q.row + 1, q.col + 1)
+    // What ends where a row begins does not reach it: with a hair more or less it was one row more or less.
+    let past = |from: u32, to: u32, far: f64| (to + (far > 0.1) as u32).max(from + 1);
+    (past(p.row, q.row, q.dy), past(p.col, q.col, q.dx))
 }
 
 fn picture_type(ext: &str) -> R<&'static str> {
@@ -589,6 +591,15 @@ mod tests {
     use super::*;
     use ooxml::chart::Kind as T;
     use ooxml::Package;
+
+    #[test]
+    fn what_ends_where_a_cell_begins_does_not_reach_it() {
+        let h = Sheet::default();
+        let at = |col, dx, row, dy| Point { col, dx, row, dy };
+        for (to, reach) in [(at(5, 0., 3, 0.), (3, 5)), (at(5, 0.05, 3, 0.), (3, 5)), (at(5, 9., 3, 4.), (4, 6)), (at(1, 0., 1, 0.), (2, 2))] {
+            assert_eq!(end(&h, &Anchor::TwoCell(at(1, 0., 1, 0.), to)), reach);
+        }
+    }
 
     #[test]
     fn create_move_and_remove() {
