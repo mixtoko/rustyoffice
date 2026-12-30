@@ -147,6 +147,20 @@ thread_local! {
 pub(crate) fn key(part: &str) -> String {
     part.trim_start_matches('/').to_ascii_lowercase()
 }
+/// Where row `f` was before `op`: nowhere if it is one that came with it.
+fn came_from(op: &Op, f: u32) -> Option<u32> {
+    match op {
+        Op::Shift { axis: Axis2::Rows, en, .. } if f < *en => Some(f),
+        Op::Shift { axis: Axis2::Rows, en, n } if *n > 0 => f.checked_sub(*n as u32).filter(|x| x >= en),
+        Op::Shift { axis: Axis2::Rows, n, .. } => Some(f.saturating_add(n.unsigned_abs() as u32)),
+        Op::Rows(v) => {
+            let before = v.iter().zip(0..).take_while(|(p, k)| **p + k <= f).count() as u32;
+            (before == 0 || v[before as usize - 1] + before - 1 != f).then(|| f - before)
+        }
+        Op::Gone(v) => Some(v.iter().fold(f, |f, p| if *p <= f { f + 1 } else { f })),
+        _ => Some(f),
+    }
+}
 /// Some formula of these rows has no result.
 fn any_without_result(b: &[u8]) -> bool {
     memchr::memmem::find(b, b"</f></c>").is_some() || memchr::memmem::find_iter(b, "/></c>").any(|k| memchr::memrchr(b'<', &b[..k]).is_some_and(|k| b[k + 1..].starts_with(b"f")))
@@ -200,6 +214,21 @@ impl Editor {
     /// The rows of the part of a sheet are going to be needed.
     pub(crate) fn bring_rows(&mut self, i: usize) -> Result<(), Error> {
         self.k[i].moved.as_mut().map_or(Ok(()), |m| m.bring(&mut self.package, &self.parts[i]))
+    }
+    /// Which of these rows have no height in the part of their sheet, or are not in it.
+    pub(crate) fn without_height(&mut self, i: usize, mut rows: Vec<u32>) -> Vec<u32> {
+        if self.bring_rows(i).is_err() {
+            return vec![];
+        }
+        if let Some(m) = &self.k[i].moved {
+            let Ok(s) = m.text() else { return vec![] };
+            rows.retain(|f| m.ops.iter().rev().try_fold(*f, |f, op| came_from(op, f)).is_none_or(|f| !says_height(s, f)));
+            return rows;
+        }
+        let Ok(b) = self.package.shared(&self.parts[i]) else { return vec![] };
+        let Ok(s) = std::str::from_utf8(&b) else { return vec![] };
+        rows.retain(|f| !says_height(s, *f));
+        rows
     }
     /// Leaves the part as it was if nothing has been done to the sheet since its rows were taken out.
     pub(crate) fn put_rows_back(&mut self, i: usize) -> bool {
@@ -408,6 +437,21 @@ mod tests {
     use crate::reader::tests::package;
     fn open(b: &[u8]) -> (Workbook, Editor) {
         (Workbook::from_package(&mut Package::from_bytes(b.to_vec()).unwrap(), &mut |_| {}).unwrap(), Editor::new(b.to_vec(), false).unwrap())
+    }
+    #[test]
+    fn where_a_row_came_from() {
+        let rows = |en, n| Op::Shift { axis: Axis2::Rows, en, n };
+        for op in [rows(3, 2), rows(3, -2), rows(0, 1), rows(0, -4), Op::Rows(vec![0, 3, 3, 7]), Op::Gone(vec![0, 3, 4, 9]), Op::Shift { axis: Axis2::Columns, en: 1, n: 2 }] {
+            let mut to: Vec<Option<u32>> = vec![None; 60];
+            for f in 0..40 {
+                if let Some((n, _)) = place(&op, f, 0) {
+                    to[n as usize] = Some(f);
+                }
+            }
+            for (f, was) in to.iter().enumerate().take(30) {
+                assert_eq!(came_from(&op, f as u32), *was, "{op:?} {f}");
+            }
+        }
     }
     /// More of them than were let through at once, with formulas on both sides.
     #[test]
