@@ -441,6 +441,23 @@ mod tests {
         assert_eq!(print(true, true), ["first", "even", "odd", "even"]);
     }
 
+    /// What does not fit across goes on below, instead of out of the paper by both sides.
+    #[test]
+    fn a_long_header_has_several_lines() {
+        let mut q = spreadsheet::blank::template("H");
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        let words: Vec<String> = (0..30).map(|i| format!("word{i}")).collect();
+        let s = s.replace("<sheetData/>", &format!("<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><headerFooter><oddHeader>&amp;C{}&amp;R{}</oddHeader></headerFooter>", words.join(" "), (0..9).map(|i| format!("r{i}\n")).collect::<String>()));
+        q.set("xl/worksheets/sheet1.xml", s.into_bytes());
+        let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let (p, _, _) = SheetView::pages_with(l, true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+        let inside: Vec<&str> = p[0].commands.iter().filter_map(|c| match c {
+            Command::Text { x, size, shape, .. } if *x >= 0. && x + shape.width * size <= p[0].width => Some(&*shape.text),
+            _ => None,
+        }).flat_map(|t| t.split(' ')).collect();
+        assert!(words.iter().all(|w| inside.contains(&w.as_str())) && inside.contains(&"r8"), "{inside:?}");
+    }
+
     /// As in Excel and in LibreOffice, unless the sheet says otherwise.
     #[test]
     fn headers_take_the_scale_of_the_page() {

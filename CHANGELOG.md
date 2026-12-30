@@ -99,6 +99,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Numbers written with Arabic or Persian digits are read from left to right. They came out backwards, `321` for `123`, on the screen and on paper.
 - PDF: text in Hindi, Thai and other scripts of India and south-east Asia, or with accents that are added to a letter, is copied and found as it was written. Vowels and marks were missing or were others.
 - A space after an emoji is as wide as the others.
+- RustyCalc: a header or footer longer than the paper is wide goes on in more lines, and all its lines are printed. It went out by both sides, and only six lines were.
+- RustyCalc: opening an XLS written by LibreOffice keeps its titles to repeat and its several print areas, and any XLS whether the letters of the columns and the numbers of the rows are printed.
+- RustyWriter: the frames of an ODT that are as wide as their text, as those LibreOffice makes from the headers of a DOCX, have a letter in each line no longer.
+- RustyWriter: opening a DOC keeps the numbers of the lines and the columns of different widths.
+- RustyWriter: a footnote with something taller than the page is seen from its beginning, and not from its end.
 
 ## [0.14.2-beta] - 2026-12-29
 
