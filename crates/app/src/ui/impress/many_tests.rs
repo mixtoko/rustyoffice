@@ -182,3 +182,23 @@ fn those_that_can_lean_do_it() {
     b.paint();
     assert_eq!(wide(&mut b, id), was.0);
 }
+
+/// Typing in the title is seen at once where the slide says what it is called.
+#[test]
+fn a_field_with_the_title_follows_what_is_typed() {
+    let mut e = Editor::blank();
+    let title = e.draw(0, &mut Fonts::default()).unwrap().1.remove(0);
+    let id = e.insert_text_box(0, [100., 400., 600., 50.]).unwrap();
+    let zero = BodyPos::default();
+    e.insert_field(0, id, 0, zero, zero, presentation::edit::TextField::Title, &[]).unwrap();
+    let mut b = Bench::new();
+    b.open("t.pptx", &e.bytes().unwrap());
+    b.app.prepare_slides().unwrap();
+    b.paint();
+    slides(&mut b).sel = vec![title.id];
+    for t in ["H", "ello"] {
+        b.type_text(t);
+        b.paint();
+    }
+    assert_eq!(slides(&mut b).sheet.as_ref().unwrap().page.text().matches("Hello").count(), 2);
+}

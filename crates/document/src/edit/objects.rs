@@ -905,6 +905,7 @@ impl Editor {
     }
     /// Writes a drawing at the cursor, in a run of its own.
     pub(super) fn insert_drawing(&mut self, sel: Selection, xml: &str) -> R<Selection> {
+        let sel = self.out_of_cap(sel);
         let xml = xml.to_string();
         self.step(sel, false, |e| {
             let a = e.delete_before(sel)?;

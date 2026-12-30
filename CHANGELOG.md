@@ -5,6 +5,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: deleting the sheet of a table leaves `#REF!` in the formulas that named it, and undoing it brings them back. They kept the name of a table that was not there.
+- RustyCalc: how a sheet is seen, by pages or not, is saved also when nothing else in it has changed.
+- RustyWriter: a note put with the cursor inside a citation goes after it. It was lost when the citations were updated, or in an ODT.
+- RustyWriter: a heading in a cell covered by one merged from above takes no number, as in Word: the ones after it changed when an ODT was opened again.
+- RustyWriter: in an ODT, borders of the page that do not fit in its margins leave the text where it was, instead of taking it to one page more.
+- RustyWriter: in an ODT, a page or column break that begins the text does not make an empty paragraph before it, with its own line number.
+- RustyWriter: in an ODT, a drop cap in the first entry of an index is still one when it is opened again.
+- RustyWriter: a picture, an object, an equation or a field put with the cursor after the letter of a drop cap goes with the text. It was in the frame of the letter, where it is not seen.
+- RustyImpress: in an ODP, a title from right to left whose master aligns it on the left is still on the left.
+- RustyWriter: in an ODT, a page break inserted with tracked changes before several paragraphs that are all deleted is still there when it is opened again.
+- RustyWriter: the lines of the endnotes are not numbered in the margin, as in Word: only those of the text.
+- RustyImpress: a field with the title of the slide follows it while it is typed.
 - RustyWriter: a shape made in Word that is deleted with tracked changes is seen struck out until the change is accepted, as any other. It vanished, and in an ODT so did all those of what was deleted, when it was opened again.
 - RustyWriter: with one of its windows open (Page, Table, Section, Drop cap…), the keys and the buttons behind it wait until it is closed.
 - RustyWriter: the numbers of the lines of a section that begins in the middle of a page are those of that section. It had none, or went on with those of the section before it.

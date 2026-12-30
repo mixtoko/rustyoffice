@@ -599,6 +599,7 @@ impl Editor {
     }
     /// The same for one made of any runs, which shows `res`.
     pub(super) fn put_field_runs(&mut self, sel: Selection, runs: impl FnOnce(&mut Self, Option<&Elem>) -> Vec<Elem>) -> R<Selection> {
+        let sel = self.out_of_cap(sel);
         let look = self.look_of(sel);
         let a = self.delete_before(sel)?;
         self.reread()?;

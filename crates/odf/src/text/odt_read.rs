@@ -1241,9 +1241,14 @@ impl<'a> Reader<'a> {
             // Border and padding are inside the margin: Word counts them in it.
             if let Some(b) = borders_of(x) {
                 for (k, i) in [(0, 0), (1, 2), (2, 3), (3, 1)] {
+                    let side = ["top", "bottom", "left", "right"][k];
+                    // The gap it has, where it had to come closer to the text, or is out of the paper.
+                    let gap = x.attr(&format!("ro:gap-{side}")).and_then(length).filter(|g| (0. ..=1584.).contains(g));
                     if let Some(Some(l)) = &b[k] {
                         mg[i] += l.space + l.whole();
-                        p.borders[k] = Some(l.clone());
+                        p.borders[k] = Some(Border { space: gap.unwrap_or(l.space), ..l.clone() });
+                    } else if let Some(l) = x.attr(&format!("ro:outside-{side}")).and_then(border) {
+                        p.borders[k] = Some(Border { space: gap.unwrap_or(0.), ..l });
                     }
                 }
             }
@@ -1465,8 +1470,20 @@ impl<'a> Reader<'a> {
         match c.n.as_str() {
             "text:p" | "text:h" | "table:table" => {
                 self.new_page(c);
-                let b = self.block(c);
-                put_after(&mut self.sections.last_mut().unwrap().blocks, c, b);
+                let mut b = self.block(c);
+                let v = &mut self.sections.last_mut().unwrap().blocks;
+                // The one before it was only there for its break to leave a page.
+                if let (Some(Block::P(was)), Some(Block::P(p))) = (v.last(), b.first_mut()) {
+                    let column = matches!(p.ins.first(), Some(Ins::Break(Break::Column, _)));
+                    if was.only_page && was.ins.is_empty() && (column || p.pp.page_break_before == Some(true)) {
+                        p.pp.page_break_before = was.pp.page_break_before;
+                        if !column {
+                            p.ins.insert(0, Ins::Break(Break::Page, None));
+                        }
+                        v.pop();
+                    }
+                }
+                put_after(v, c, b);
             }
             "text:section" => {
                 let (props, cols) = self.section_columns(c);
@@ -1892,7 +1909,7 @@ impl<'a> Reader<'a> {
         }
         // An insertion that goes on in the next paragraph has also this end.
         let mark = self.insertion();
-        let mut p = Paragraph { style, pp, pc, list, counted: None, ins, before, mark };
+        let mut p = Paragraph { style, pp, pc, list, counted: None, ins, before, mark, only_page: e.attr("ro:only-page") == Some("true") };
         super::typography::odt_word_letters(&mut p);
         p
     }

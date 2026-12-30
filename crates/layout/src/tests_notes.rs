@@ -81,6 +81,21 @@ fn endnotes_apart_start_a_page() {
     }
 }
 
+/// The lines of the text are numbered, not those of the notes after it.
+#[test]
+fn notes_after_the_text_have_no_line_numbers() {
+    let numbers = |notes: usize| {
+        let d = doc(3, |d| {
+            d.sections[0].line_numbers = Some(Default::default());
+            d.notes.truncate(notes);
+            d.notes.iter_mut().for_each(|n| n.final_ = true);
+        });
+        layout(&d, &mut Fonts::default())[0].commands.iter().filter(|c| matches!(c, render::Command::Text { x, .. } if *x < 20.)).count()
+    };
+    assert!(numbers(0) > 0);
+    assert_eq!(numbers(0), numbers(1));
+}
+
 /// The line above them as the document says, or none; and signs before a number that changes.
 #[test]
 fn line_and_signs() {

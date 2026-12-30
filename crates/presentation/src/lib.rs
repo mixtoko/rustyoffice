@@ -96,6 +96,8 @@ pub struct Says {
     pub number: bool,
     /// The name of the file or its author.
     pub names: bool,
+    /// What each one is called.
+    pub title: bool,
 }
 
 /// Top-level shape of a slide, as it was drawn. Only when editing.
@@ -575,7 +577,7 @@ impl<'a> Engine<'a> {
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts, c.effects, c.known) = (self.parts, self.images, self.charts, self.own_fonts, self.effects, self.known);
         let (a, b) = (&mut c.says, self.says);
-        *a = Says { total: a.total || b.total, number: a.number || b.number, names: a.names || b.names };
+        *a = Says { total: a.total || b.total, number: a.number || b.number, names: a.names || b.names, title: a.title || b.title };
         self.warnings
     }
 }
