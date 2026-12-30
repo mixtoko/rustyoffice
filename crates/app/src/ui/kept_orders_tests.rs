@@ -191,6 +191,17 @@ impl Walk {
                 self.typed(t);
                 continue;
             }
+            // Those slides chosen in the panel, the last one in front.
+            if let Some(v) = k.strip_prefix("Slides:") {
+                let v: Vec<usize> = v.split(',').map(|n| n.parse().unwrap()).collect();
+                if let Some(View::Slides(s)) = self.app.tabs.get_mut(0).map(|t| &mut t.view) {
+                    s.current = *v.last().unwrap();
+                    s.extra.picked = v;
+                }
+                self.settle();
+                assert!(self.app.slides().unwrap().picked().len() > 1);
+                continue;
+            }
             let name = k.trim_start_matches(['^', '+', '!']);
             let mods = Mods { ctrl: k[..k.len() - name.len()].contains('^'), shift: k[..k.len() - name.len()].contains('+'), alt: k[..k.len() - name.len()].contains('!'), ..Default::default() };
             let key = match name {
@@ -298,6 +309,8 @@ fn base_of(w: &mut Walk) -> Result<(Parts, Drawn), String> {
     Ok((said(&b), w.drawn()?))
 }
 struct Base {
+    /// Saved in its own format, if it is one of OpenDocument.
+    written: Parts,
     parts: Parts,
     drawn: Drawn,
     /// How far each format of the other family is without doing anything.
@@ -322,14 +335,77 @@ fn again(w: &mut Walk, ext: &str, d: &std::path::Path) -> Result<(Drawn, Vec<Str
     o.app.open(f.clone());
     o.settle();
     let r = o.drawn();
-    if std::env::var_os("KEEP").is_none() {
+    if std::env::var_os("KEEP").is_none() && std::env::var_os("KEPT_SAVED").is_none() {
         let _ = std::fs::remove_file(f);
     }
     Ok((r?, lost))
 }
+/// The parts of the document saved in its own format, for one of OpenDocument, which is written from what is in memory.
+fn written(w: &mut Walk, own: &str, d: &std::path::Path) -> Result<Parts, String> {
+    let _ = std::fs::create_dir_all(d.join("undone"));
+    let f = d.join("undone").join(w.app.tabs[0].path.file_name().unwrap()).with_extension(own);
+    let _ = std::fs::remove_file(&f);
+    w.app.convert_to(&f)?;
+    let mut p = said(&std::fs::read(&f).map_err(|e| e.to_string())?);
+    p.retain(|n, _| ["content.xml", "styles.xml", "META-INF/manifest.xml"].contains(&n.as_str()) || n.ends_with("/content.xml"));
+    for b in p.values_mut() {
+        // When it was saved.
+        let t = String::from_utf8_lossy(b).into_owned();
+        // That all is to be worked out again on opening it.
+        let t = t.replace("&lt;calcPr fullCalcOnLoad=&quot;1&quot;/&gt;", "").replace(" ro:excel=\"&lt;workbook&gt;&lt;/workbook&gt;\"", "");
+        *b = t.split_inclusive('<').filter(|t| !t.starts_with("dc:date") && !t.starts_with("text:date") && !t.starts_with("text:time")).collect::<String>().into_bytes();
+    }
+    Ok(p)
+}
+/// What is not the same once undone: a list that nothing uses any more may stay.
+fn written_again(a: &Parts, b: &Parts) -> Option<String> {
+    let mut b = b.clone();
+    if let (Some(x), Some(y)) = (a.get("styles.xml"), b.get_mut("styles.xml")) {
+        let (x, t) = (String::from_utf8_lossy(x), String::from_utf8_lossy(y).into_owned());
+        let mut o = String::new();
+        for (i, p) in t.split("<text:list-style ").enumerate() {
+            let (list, rest) = p.split_once("</text:list-style>").unwrap_or(("", p));
+            let list = format!("<text:list-style {list}</text:list-style>");
+            match i {
+                0 => o.push_str(p),
+                _ => o.push_str(&(if x.contains(&list) { list } else { String::new() } + rest)),
+            }
+        }
+        *y = o.into_bytes();
+    }
+    unlike(a, &b)
+}
+/// Whether an order is one of those whose files are left for LibreOffice: one of each `KEPT_SAMPLE`.
+fn sampled(name: &str) -> bool {
+    use std::hash::{Hash, Hasher};
+    let Some(n) = std::env::var("KEPT_SAMPLE").ok().and_then(|s| s.parse::<u64>().ok()) else { return false };
+    let mut h = std::hash::DefaultHasher::new();
+    name.hash(&mut h);
+    h.finish().is_multiple_of(n.max(1))
+}
+/// Leaves the file that was just saved, and the words seen in each page of it, in `KEPT_SAVED`.
+fn leave(place: &str, order: &str, ext: &str, d: &std::path::Path, seen: &Drawn, told: &[String]) {
+    use std::hash::{Hash, Hasher};
+    let Some(to) = std::env::var_os("KEPT_SAVED").map(PathBuf::from) else { return };
+    let mut h = std::hash::DefaultHasher::new();
+    (place, order).hash(&mut h);
+    let name = format!("{}{:016x}", if order.is_empty() { "base-" } else { "" }, h.finish());
+    let from = std::fs::read_dir(d.join("again")).into_iter().flatten().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == ext));
+    if let Some(from) = from {
+        let _ = std::fs::copy(&from, to.join(format!("{name}.{ext}")));
+        let pages: Vec<String> = seen.pages.iter().map(|p| Drawn { pages: vec![p.clone()] }.words().join(" ")).collect();
+        let _ = std::fs::write(to.join(format!("{name}.{ext}.txt")), format!("{place}\n{order}\n{}\n{}", told.join("; "), pages.join("\u{c}")));
+    }
+}
 /// What is wrong with an order.
-fn check(c: &Case, base: &Base, a: Action, how: &How, d: &std::path::Path) -> Vec<String> {
+fn check(c: &Case, base: &Base, a: Action, how: &How, d: &std::path::Path, place: &str, order: &str) -> Vec<String> {
     let mut wrong = vec![];
+    let own = c.file.extension().unwrap().to_string_lossy().into_owned();
+    let sample = sampled(&format!("{place}{order}"));
+    let only_leave = std::env::var_os("KEPT_LEAVE").is_some();
+    if only_leave && !sample {
+        return wrong;
+    }
     let mut w = c.open();
     if !give(&mut w, a, how) || w.app.tabs.len() != 1 {
         return wrong;
@@ -339,6 +415,16 @@ fn check(c: &Case, base: &Base, a: Action, how: &How, d: &std::path::Path) -> Ve
         Err(e) => return vec![format!("SAVE {e}")],
     };
     if unlike(&base.parts, &b1).is_none() {
+        return wrong;
+    }
+    if c.keys.starts_with("Slides:") {
+        let v: Vec<&String> = b1.iter().filter(|(n, b)| base.parts.get(*n) != Some(*b)).map(|x| x.0).chain(base.parts.keys().filter(|n| !b1.contains_key(*n))).collect();
+        eprintln!("%% [{place}] {order}: {v:?}");
+    }
+    if only_leave {
+        if let Ok((o, lost)) = again(&mut w, &own, d) {
+            leave(place, order, &own, d, &o, &lost);
+        }
         return wrong;
     }
     // Undone, before anything else is touched.
@@ -362,6 +448,16 @@ fn check(c: &Case, base: &Base, a: Action, how: &How, d: &std::path::Path) -> Ve
         wrong.push(format!("UNDO {l}"));
     } else if steps > 1 {
         wrong.push(format!("STEPS {steps}"));
+    }
+    if left.is_none() && !base.written.is_empty() {
+        match written(&mut w, &own, d) {
+            Ok(p) => {
+                if let Some(l) = written_again(&base.written, &p) {
+                    wrong.push(format!("WRITTEN {l}"));
+                }
+            }
+            Err(e) => wrong.push(format!("SAVE UNDONE {own} {e}")),
+        }
     }
     if left.is_none() {
         for _ in 0..steps {
@@ -417,13 +513,18 @@ fn check(c: &Case, base: &Base, a: Action, how: &How, d: &std::path::Path) -> Ve
         Ok(d) => d,
         Err(e) => return [wrong, vec![format!("PAGES {e}")]].concat(),
     };
-    let own = c.file.extension().unwrap().to_string_lossy().into_owned();
     for ext in others(&own) {
+        if std::env::var_os("KEPT_OWN").is_some() && *ext != own {
+            continue;
+        }
         let mut w = c.open();
         give(&mut w, a, how);
         match again(&mut w, ext, d) {
             Err(e) => wrong.push(format!("SAVE {ext} {e}")),
             Ok((o, lost)) => {
+                if sample {
+                    leave(place, order, ext, d, &o, &lost);
+                }
                 let told = if lost.is_empty() { String::new() } else { format!(" (told: {})", lost.join("; ")) };
                 let f = base.far.get(ext).cloned().unwrap_or_default();
                 let (far, n, words) = live.far(&o);
@@ -456,7 +557,9 @@ fn samples(kind: &str) -> Vec<interop::Sample> {
 
 /// `KEPT_DIR=` where to write, `KEPT_PLACES="writer/table/^Home Down;…"`, `KEPT_NAME=` part of the name of
 /// the order, `KEPT_ODF=1` with the document saved in the other family first, `KEPT_PRESS=n` buttons of each
-/// dialog pressed one by one, `KEPT_HOWS=n` only the first ways of answering them. Without places, those of `PLACES`.
+/// dialog pressed one by one, `KEPT_HOWS=n` only the first ways of answering them, `KEPT_OWN=1` saved only
+/// in its own format, `KEPT_SAMPLE=n` one file of each `n` left in `KEPT_SAVED=folder`, and with `KEPT_LEAVE=1`
+/// nothing but that. Without places, those of `PLACES`.
 #[test]
 #[ignore = "run apart, with an empty home"]
 fn kept_orders() {
@@ -478,11 +581,21 @@ fn kept_orders() {
         let b = alone.unwrap_or_else(|| samples(kind).into_iter().find(|s| s.name == sample).unwrap_or_else(|| panic!("no {sample}")).ooxml);
         let b = if own == "odg" { odf::slides::from_pptx_drawing(&b).unwrap().bytes } else { b };
         std::fs::write(&file, b).unwrap();
+        // Only the documents, for another program to save them.
+        if std::env::var_os("KEPT_ONLY_FILES").is_some() {
+            continue;
+        }
         if std::env::var_os("KEPT_ODF").is_some() && own != "odg" {
             let to = file.with_extension(others(own)[1]);
             let mut w = Case { file: file.clone(), keys: "" }.open();
             w.app.convert_to(&to).unwrap();
             file = to;
+        }
+        // The one that another program has saved: `KEPT_FILES=` its folder.
+        if let Some(from) = std::env::var_os("KEPT_FILES").map(PathBuf::from) {
+            let ext = others(&file.extension().unwrap().to_string_lossy()).last().unwrap().to_string();
+            file.set_extension(&ext);
+            std::fs::copy(from.join(file.file_name().unwrap()), &file).unwrap();
         }
         let c = Case { file, keys };
         let place = format!("{kind}/{sample}/{keys}");
@@ -491,9 +604,16 @@ fn kept_orders() {
         if let Some(l) = unlike(&p, &said(&c.open().file().unwrap())) {
             eprintln!("@@ [{place}] NOT TWICE THE SAME {l}");
         }
-        let mut base = Base { parts: p, drawn: v, far: HashMap::new() };
+        let own = c.file.extension().unwrap().to_string_lossy().into_owned();
+        let of_odf = own.starts_with("od");
+        let first = if of_odf { written(&mut c.open(), &own, &d).unwrap() } else { Parts::new() };
+        if let Some(l) = of_odf.then(|| unlike(&first, &written(&mut c.open(), &own, &d).unwrap())).flatten() {
+            eprintln!("@@ [{place}] NOT TWICE WRITTEN THE SAME {l}");
+        }
+        let mut base = Base { written: first, parts: p, drawn: v, far: HashMap::new() };
         for ext in others(&c.file.extension().unwrap().to_string_lossy()) {
-            let (o, _) = again(&mut c.open(), ext, &d).unwrap();
+            let (o, lost) = again(&mut c.open(), ext, &d).unwrap();
+            leave(&place, "", ext, &d, &o, &lost);
             let f = base.drawn.far(&o);
             eprintln!("[{place}] {ext}: {} {} {:?}", f.0, f.1, f.2);
             base.far.insert(ext, f);
@@ -516,7 +636,7 @@ fn kept_orders() {
             hows.truncate(std::env::var("KEPT_HOWS").ok().and_then(|s| s.parse().ok()).unwrap_or(if few { FEW } else { 99 }));
             for how in hows {
                 n += 1;
-                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(&c, &base, a, &how, &d)));
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(&c, &base, a, &how, &d, &place, &format!("{name} ({s}) {how:?}"))));
                 match r {
                     Ok(v) => {
                         bad += v.len();

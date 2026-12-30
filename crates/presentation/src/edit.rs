@@ -328,6 +328,9 @@ pub struct Editor {
     base: u64,
     /// Goes up with the file name or the author.
     names_version: u64,
+    /// How many slides were read, and what they say.
+    read: usize,
+    read_says: crate::Says,
     /// The file or the author are not those there were on opening it.
     names_changed: bool,
     saved: u64,
@@ -639,6 +642,8 @@ impl Editor {
             next: 1,
             base: 0,
             names_version: 0,
+            read: n as usize,
+            read_says: Default::default(),
             names_changed: false,
             saved: 0,
             next_version: n + 1,
@@ -720,14 +725,21 @@ impl Editor {
         self.state.slides.len()
     }
     pub fn version(&self, i: usize) -> u64 {
-        self.d(i).map_or(0, |d| self.version_of(d))
+        self.d(i).map_or(0, |d| self.version_of(d, i))
     }
-    fn version_of(&self, d: &Slide) -> u64 {
+    fn version_of(&self, d: &Slide, i: usize) -> u64 {
+        let (now, read) = (self.reader.says(), self.read_says);
         // Adding a slide changes those that say how many there are.
-        let total = if self.reader.counts() { (self.num() as u64) << 50 } else { 0 };
-        // And another file name or author, those that say it.
-        let names = if self.reader.names() { self.names_version << 44 } else { 0 };
-        (d.show + (self.state.generation << 32) + total).wrapping_add(names)
+        let total = if now.total || read.total && self.num() != self.read { (self.num() as u64) << 50 } else { 0 };
+        // Another file name or author, those that say it.
+        let names = if now.names || read.names && self.names_changed { self.names_version << 44 } else { 0 };
+        // And another place, those that say which one they are. Where it was read it is as it was read.
+        let place = if (now.number || read.number) && i < MASTER && i as u64 + 1 != d.show { (i as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15) } else { 0 };
+        (d.show + (self.state.generation << 32) + total).wrapping_add(names).wrapping_add(place)
+    }
+    /// What the pages that were read say, which are shown until something changes in them.
+    pub fn set_says(&mut self, s: crate::Says) {
+        self.read_says = s;
     }
     /// End of the text of a body.
     pub fn text_end(&mut self, i: usize, body: u32) -> BodyPos {
@@ -747,7 +759,8 @@ impl Editor {
         }
     }
     pub fn versions(&self) -> Vec<u64> {
-        self.state.slides.iter().chain(&self.state.masters).map(|d| self.version_of(d)).collect()
+        let masters = self.state.masters.iter().enumerate().map(|(k, d)| (MASTER + k, d));
+        self.state.slides.iter().enumerate().chain(masters).map(|(i, d)| self.version_of(d, i)).collect()
     }
     pub fn layouts(&self) -> Vec<String> {
         let several = self.layouts.windows(2).any(|p| p[0].master != p[1].master);
@@ -2038,6 +2051,8 @@ impl Editor {
             next: self.next,
             base: self.base,
             names_version: self.names_version,
+            read: self.read,
+            read_says: self.read_says,
             names_changed: self.names_changed,
             saved: self.saved,
             next_version: self.next_version,

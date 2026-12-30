@@ -1877,6 +1877,9 @@ impl Editor {
             let ends = ends.fold((r.f0, r.c0), |a, b| (a.0.max(b.0), a.1.max(b.1)));
             let there = Range { f1: ends.0.min(r.f1), c1: ends.1.min(r.c1), ..r };
             let mut taller: std::collections::BTreeSet<u32> = Default::default();
+            for (f, c) in h.bare.iter().map(|x| (x.0, x.1 as u32)).filter(|x| r.contains(x.0, x.1) && (rows || !h.filtered(x.0)) && h.cell(x.0, x.1).is_none()) {
+                v.push((f, c, None, Some(new(s, l, h.style(f, c), f, c)?)));
+            }
             if rows && s.in_bulk(l, i, there, false) {
                 s.lay_styles_in_columns(l, i, there, new)?;
                 taller.extend(h.in_range(Range { f1: there.f1.min(4999), ..there }).map(|x| x.0));
@@ -2037,7 +2040,16 @@ impl Editor {
         let mut was = vec![];
         rows.light_sort();
         rows.dedup();
+        // The merged ranges, from the last one to begin: those that each row meets are taken from the end.
+        let (first, last) = (rows.first().copied().unwrap_or(0), rows.last().copied().unwrap_or(0));
+        let mut coming: Vec<Range> = l.sheets[i].merged.iter().filter(|r| r.f0 <= last && r.f1 >= first).copied().collect();
+        coming.sort_unstable_by_key(|r| std::cmp::Reverse(r.f0));
+        let mut met: Vec<Range> = vec![];
         for f in rows {
+            while let Some(r) = coming.pop_if(|r| r.f0 <= f) {
+                met.push(r);
+            }
+            met.retain(|r| r.f1 >= f);
             let h = &l.sheets[i];
             let current = h.height.size(f) as f32;
             if current == 0. || h.fixed_heights.binary_search(&f).is_ok() {
@@ -2046,7 +2058,7 @@ impl Editor {
             let mut t = 0f32;
             for c in h.row(f).iter().filter(|c| c.kind != Kind::Blank) {
                 let col = c.col as u32;
-                match h.merged_at(f, col) {
+                match met.iter().find(|r| r.contains(f, col)) {
                     Some(r) if r.f1 > r.f0 => {}
                     Some(r) => t = t.max(crate::reader::auto_height(&l.styles, &l.texts, h, c, h.width.pos(r.c1 + 1) - h.width.pos(r.c0))),
                     None => t = t.max(crate::reader::auto_height(&l.styles, &l.texts, h, c, h.width.size(col))),
@@ -2086,6 +2098,23 @@ impl Editor {
     }
     /// What is merged inside `r` is now `v`, that does not overlap; nothing else is changed.
     pub(crate) fn put_merged(&mut self, l: &mut Workbook, i: usize, r: Range, v: Vec<Range>) -> R<()> {
+        let before = self.id;
+        self.put_merged_as_tall(l, i, r, v)?;
+        // A long text has now another width to fit in: the row is as tall as it will be when the file is opened.
+        let mut rows: Vec<u32> = vec![];
+        for (f, _) in l.sheets[i].in_range(r) {
+            if rows.last() != Some(&f) {
+                rows.push(f);
+            }
+            if rows.len() > 5000 {
+                break;
+            }
+        }
+        self.heights_since(l, i, rows.into_iter(), before);
+        Ok(())
+    }
+    /// The same, with the rows as tall as they are.
+    pub(crate) fn put_merged_as_tall(&mut self, l: &mut Workbook, i: usize, r: Range, v: Vec<Range>) -> R<()> {
         self.whole(l, (i, r), |s, l| {
             let h = Arc::make_mut(&mut l.sheets[i]);
             h.merged.retain(|m| !crate::areas::inside(*m, r));

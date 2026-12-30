@@ -1334,6 +1334,10 @@ fn format_at(p: &Elem, f: &[Font], mut i: u32) -> Option<Elem> {
             r.remove("vertAlign");
             r.remove("rStyle");
         }
+        // How low a picture hangs is not for the letters beside it, nor for those that take its place.
+        if p.at_path(&c).is_some_and(|e| matches!(e.local(), "drawing" | "pict" | "object" | "AlternateContent")) {
+            r.remove("position");
+        }
         return Some(r);
     }
     p.child("pPr")?.child("rPr").map(clean_rpr)

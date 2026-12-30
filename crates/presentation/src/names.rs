@@ -61,9 +61,11 @@ impl Engine<'_> {
     pub(crate) fn name_field(&mut self, kind: &str, number: i64) -> Option<String> {
         if kind == "slidename" {
             let p = self.slide.as_ref().filter(|p| p.node.is("sld"))?;
-            return Some(called(&p.node, number));
+            let of = title(&p.node);
+            self.says.number |= of.is_none();
+            return Some(of.unwrap_or_else(|| number.to_string()));
         }
-        self.named = true;
+        self.says.names = true;
         if kind == "author" {
             if self.q.author.is_none() {
                 self.q.author = Some(ooxml::properties::read(self.q).author);

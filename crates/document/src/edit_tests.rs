@@ -2300,3 +2300,18 @@ fn a_list_does_not_count_a_drop_cap() {
         assert!(e.undo(false).is_some());
     }
 }
+
+/// The paragraph that ends a section of an ODT document, that was not there and nobody sees, took a number.
+#[test]
+fn a_list_does_not_count_the_end_of_a_section() {
+    let end = "<w:p xmlns:ro=\"urn:rustyoffice:odf\" ro:end=\"1\"><w:pPr><w:spacing w:line=\"20\" w:lineRule=\"exact\"/><w:sectPr/></w:pPr></w:p>";
+    let v = crate::edit::number_library().remove(0);
+    for k in 0..2 {
+        let mut e = editor_with(&[&p("a"), end, &p("b")].concat());
+        let all = (pos_at(&e, 0, 0), pos_at(&e, 2, 1));
+        if k == 0 { e.paragraphs_with(all, &ParaFormat::List(Some(true))) } else { e.set_list(all, &v) }.unwrap();
+        let mut marks = vec![];
+        e.doc.sections.iter().for_each(|s| crate::paragraphs(&s.blocks, &mut |p| marks.extend(p.mark.as_ref().map(|m| m.text.to_string()))));
+        assert!(marks.len() == 2 && marks[1].contains('2'), "{marks:?}");
+    }
+}

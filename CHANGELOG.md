@@ -5,6 +5,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyImpress: moving, inserting, duplicating or deleting slides changes at once the number of each slide, and how many there are, in the panel, in the PDF, when printing and in the text that is saved for other programs. The slides that had not been edited kept the old ones.
+- RustyImpress: "Expand slide" makes the letters of a long title as small as it takes. They went out of the slide until the presentation was opened again.
+- RustyCalc: in an ODS, a merged range with a line around it keeps its right side and its bottom, also in LibreOffice. Only what its first cell said was left, as in most of the files that come from Excel.
+- RustyCalc: in an ODS, a scatter or bubble chart whose column of X values, or of sizes, is deleted keeps them. The points were put at 1, 2, 3…
+- RustyCalc: unmerging cells, or merging each row, makes the rows as tall as their text needs. It was cut until the workbook was opened again.
+- RustyWriter: what is typed, or a field that is inserted, beside or in place of a picture that hangs below its line is not as low as the picture. It happened next to any picture of an ODT written by LibreOffice.
+- RustyWriter: in an ODT, a first page with its own header and footer, still empty, goes on being so in a document that had none.
+- RustyWriter: in an ODT, a paragraph with only the number of a note keeps the size of that number.
+- RustyWriter: in an ODT with sections, a list put over several of them does not skip a number where one ends.
+- RustyWriter: a list put over all the text does not count the letters of a WordArt, which show no number.
+- RustyWriter: in an ODT, LibreOffice shows the number of a heading that was put in a list. It left it without one, and the next ones with another.
+- RustyCalc: a style given to a whole column or row also reaches the empty cells that an ODS says one by one. They lost it when the workbook was opened again.
+- RustyImpress and RustyDraw: the text of a line stays in its middle after aligning it and saving in ODP or ODG.
+- RustyImpress: in an ODP, the lines of a subtitle that are moved to a deeper level do not get bullets, which were gone when it was opened again.
+- RustyImpress and RustyDraw: a Fontwork that only has a field, such as the date, keeps its colours in ODP and ODG. It turned black.
 - RustyWriter: with several paragraphs chosen, what is changed in Paragraph is all that changes. One border, one tab stop or the left indent took the others of each paragraph with it; so did the border buttons of the ribbon and the tab stops of the ruler.
 - RustyWriter: Cell margins and Cell size change only what was typed in them. With several cells, one margin gave them all four, and the width gave all the rows the same height.
 - RustyWriter, RustyImpress and RustyDraw: making letters transparent, or outlining them in the slides, leaves each one its colour. They all took that of the first.

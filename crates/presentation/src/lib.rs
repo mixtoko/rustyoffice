@@ -84,6 +84,18 @@ pub struct Presentation {
     pub advances: Vec<Option<u32>>,
     /// The slides with placeholders that nobody has filled: what they say, and what may be over them.
     pub unfilled: Vec<(usize, Vec<ShapeView>)>,
+    pub says: Says,
+}
+/// What the slides that were drawn say of the presentation, and is not in them: with another number of
+/// slides, in another order or with another name they are no longer what they were.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Says {
+    /// How many slides there are.
+    pub total: bool,
+    /// Which one each is.
+    pub number: bool,
+    /// The name of the file or its author.
+    pub names: bool,
 }
 
 /// Top-level shape of a slide, as it was drawn. Only when editing.
@@ -502,10 +514,7 @@ pub struct Cache {
     font_lines: bool,
     /// Between two paragraphs there is the greatest of their spaces, and not both: it comes from ODF.
     greatest_gap: bool,
-    /// Some slide drawn says how many there are.
-    counted: bool,
-    /// Some slide says the name of the file or its author.
-    named: bool,
+    says: Says,
 }
 /// Charts already read, by their part, with the colours of the theme they were read with.
 type Charts = HashMap<String, ([Color; 12], Arc<ooxml::chart::Chart>)>;
@@ -539,11 +548,9 @@ pub(crate) struct Engine<'a> {
     default: Option<Node>,
     tables: Option<Arc<Node>>,
     known: table::Known,
-    /// Slides there are, and whether some text said it.
+    /// Slides there are.
     pub total: usize,
-    pub counted: bool,
-    /// A placeholder with nothing written has been met.
-    named: bool,
+    pub says: Says,
     /// The slide being drawn, for the field with its title.
     slide: Option<Arc<Part>>,
     /// Records where each shape and each run of text ends up.
@@ -563,12 +570,12 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), known_charts: Default::default(), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), block: None, even_lines: false, finds_size: false, font_lines: c.font_lines, greatest_gap: c.greatest_gap, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), known_charts: Default::default(), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), block: None, even_lines: false, finds_size: false, font_lines: c.font_lines, greatest_gap: c.greatest_gap, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, says: Says::default(), slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts, c.effects, c.known) = (self.parts, self.images, self.charts, self.own_fonts, self.effects, self.known);
-        c.counted |= self.counted;
-        c.named |= self.named;
+        let (a, b) = (&mut c.says, self.says);
+        *a = Says { total: a.total || b.total, number: a.number || b.number, names: a.names || b.names };
         self.warnings
     }
 }
@@ -1651,13 +1658,8 @@ pub struct Reader {
     pub total: usize,
 }
 impl Reader {
-    /// Whether some slide drawn says how many there are.
-    pub(crate) fn counts(&self) -> bool {
-        self.cache.counted
-    }
-    /// Whether some slide drawn says the name of the file or its author.
-    pub(crate) fn names(&self) -> bool {
-        self.cache.named
+    pub(crate) fn says(&self) -> Says {
+        self.cache.says
     }
     /// Forgets a master, layout or theme read before, because it was edited.
     pub(crate) fn forget(&mut self, part: &str) {
@@ -1738,7 +1740,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     if macros {
         m.warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
     }
-    let mut r = Presentation { scale: l.layers.scale, margins: l.layers.margins, pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![] };
+    let mut r = Presentation { scale: l.layers.scale, margins: l.layers.margins, pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![], says: Says::default() };
     let ids: Vec<(String, (f32, f32))> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| Some((rels.get(s.rel("id")?)?.target.clone(), edit::page_size::of_sld_id(s).unwrap_or(document)))).take(5000).collect();
     let sids: Vec<Option<&str>> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter(|s| s.rel("id").is_some_and(|i| rels.contains_key(i))).take(5000).map(|s| s.attr("id")).collect();
     r.sections = edit::sections::starts(&x, &sids);
@@ -1779,6 +1781,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
         }
     }
     r.warnings = m.save(&mut l.cache).into_iter().collect();
+    r.says = l.says();
     if damaged {
         r.warnings.insert(0, edit::mend::DAMAGED.into());
     }
