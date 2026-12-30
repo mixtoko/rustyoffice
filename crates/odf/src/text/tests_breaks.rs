@@ -585,3 +585,40 @@ fn a_column_break_by_itself_leaves_its_line() {
     let odt = from_docx(&docx).unwrap().bytes;
     assert_eq!(place(to_docx(&odt).unwrap().bytes), place(docx));
 }
+
+/// A DOCX with header `rId7`, of the words and lines given, and footer `rId8`.
+fn with_header(body: &str) -> Vec<u8> {
+    let part = |k: &str| format!(r#"<w:{k} xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>Mine</w:t><w:br/><w:t>and</w:t><w:br/><w:t>more</w:t></w:r></w:p></w:{k}>"#).into_bytes();
+    let mut p = Package::from_bytes(super::tests_roundtrip::docx(body, "", "", "", "")).unwrap();
+    let rels = String::from_utf8(p.part("word/_rels/document.xml.rels").unwrap()).unwrap();
+    let of = |n: u8, k: &str| format!(r#"<Relationship Id="rId{n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{k}" Target="{k}{n}.xml"/>"#);
+    p.set("word/_rels/document.xml.rels", rels.replace("</Relationships>", &format!("{}{}</Relationships>", of(7, "header"), of(8, "footer"))).into_bytes());
+    p.set("word/header7.xml", part("hdr"));
+    p.set("word/footer8.xml", part("ftr"));
+    p.write().unwrap()
+}
+
+/// A header taller than its margin pushes the text by itself: the margin came back as tall as it was
+/// guessed to be.
+#[test]
+fn the_margin_under_a_tall_header_stays() {
+    let b = with_header(r#"<w:p><w:r><w:t>One</w:t></w:r></w:p><w:sectPr><w:headerReference w:type="default" r:id="rId7"/><w:footerReference w:type="default" r:id="rId8"/><w:pgSz w:w="8000" w:h="6000"/><w:pgMar w:top="700" w:right="600" w:bottom="700" w:left="600" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr>"#);
+    let back = to_docx(&from_docx(&b).unwrap().bytes).unwrap().bytes;
+    let xml = String::from_utf8(Package::from_bytes(back).unwrap().part("word/document.xml").unwrap()).unwrap();
+    assert!(xml.contains(r#"w:top="700""#) && xml.contains(r#"w:bottom="700""#), "{xml}");
+}
+
+/// A first section without header nor footer has none: an empty one took its place, and what filled
+/// the page went on in the next.
+#[test]
+fn a_first_section_without_header_has_none() {
+    let page = r#"<w:pgSz w:w="8000" w:h="6000"/><w:pgMar w:top="600" w:right="600" w:bottom="0" w:left="600" w:header="0" w:footer="0" w:gutter="0"/>"#;
+    let body = format!(
+        r#"<w:p><w:pPr><w:sectPr>{page}</w:sectPr></w:pPr><w:r><w:t>One</w:t></w:r></w:p><w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="rId7"/><w:footerReference w:type="default" r:id="rId8"/>{page}</w:sectPr></w:pPr><w:r><w:t>Two</w:t></w:r></w:p><w:p><w:r><w:t>Three</w:t></w:r></w:p><w:sectPr>{page}</w:sectPr>"#
+    );
+    let b = with_header(&body);
+    let back = to_docx(&from_docx(&b).unwrap().bytes).unwrap().bytes;
+    let xml = String::from_utf8(Package::from_bytes(back).unwrap().part("word/document.xml").unwrap()).unwrap();
+    let refs = xml.split("<w:sectPr").skip(1).map(|s| s.split("</w:sectPr>").next().unwrap().matches("Reference ").count()).collect::<Vec<_>>();
+    assert_eq!(refs, [0, 2, 2], "{xml}");
+}

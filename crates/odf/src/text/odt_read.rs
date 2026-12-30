@@ -1247,7 +1247,9 @@ impl<'a> Reader<'a> {
         let ends = |l: &Self, pl: Option<&E>, own: f32, kind: &str, h: &Option<Vec<Block>>, even: &Option<Vec<Block>>| -> (f32, f32, Option<f32>) {
             let Some(t) = tall(l, h) else { return (own, own, None) };
             let (height, sep) = area(pl, kind);
-            (own, own + height.max(t.max(tall(l, even).unwrap_or(0.)) + sep), Some(t))
+            // With no gap to keep, one that grows pushes the text by itself: its margin stays as it was.
+            let grown = if sep == 0. && next.is_none() && own + height > 0. { 0. } else { t.max(tall(l, even).unwrap_or(0.)) + sep };
+            (own, own + height.max(grown), Some(t))
         };
         let next_layout = next.and_then(|s| s.attr("style:page-layout-name")).and_then(|l| self.layout(l));
         let next_margin = |k: &str, i: usize| {

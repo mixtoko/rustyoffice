@@ -149,6 +149,8 @@ struct DocxWriter<'a> {
     /// Written already, with the pages that each is for and its name.
     headers: Vec<(Vec<Block>, u8, String)>,
     even_pages: bool,
+    /// Whether a section already written has headers, and footers: the ones after it would take them.
+    had_header: [bool; 2],
     /// Relationships of the footnotes and endnotes (their images and links).
     notes_rels: Rels,
     endnotes_rels: Rels,
@@ -204,6 +206,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         end: String::new(),
         parts: vec![],
         headers: vec![],
+        had_header: [false; 2],
         even_pages: d.sections.iter().any(|s| s.page.header.even_pages.is_some() || s.page.footer.even_pages.is_some()),
         notes_rels: Rels::default(),
         endnotes_rels: Rels::default(),
@@ -1795,9 +1798,12 @@ impl DocxWriter<'_> {
         let has_header = self.d.sections.iter().any(|s| s.page.header.normal.is_some() || s.page.header.first_line.is_some());
         let has_footer = self.d.sections.iter().any(|s| s.page.footer.normal.is_some() || s.page.footer.first_line.is_some());
         for (footer, c, any) in [(false, &p.header, has_header), (true, &p.footer, has_footer)] {
-            if !any {
+            // The first ones without any say nothing: an empty one would take its place in the page.
+            let none = c.normal.is_none() && c.even_pages.is_none() && c.first_line.is_none();
+            if !any || none && !self.had_header[footer as usize] {
                 continue;
             }
+            self.had_header[footer as usize] = true;
             let tag = if footer { "footerReference" } else { "headerReference" };
             let empty: Vec<Block> = vec![];
             let normal = c.normal.as_deref().unwrap_or(&empty);
