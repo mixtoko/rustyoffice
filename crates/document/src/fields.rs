@@ -26,6 +26,8 @@ pub enum LiveField {
     PageAt { after: i64, format: Option<&'static str> },
     /// How many pages there are, in a format of its own.
     PageTotal(&'static str),
+    /// `SECTIONPAGES`: how many pages its section has, with its format.
+    SectionPages(&'static str),
     /// One that is locked (`fldLock`), such as the date of a letter: it says what it said.
     Locked,
 }
@@ -205,10 +207,21 @@ pub fn parse(instr: &str) -> Option<LiveField> {
         "ADDIN" => LiveField::of_odf(t)?,
         // Without a format, or with one that is words, they are not here: `RunContent::PageNum`, `PageCount`.
         "PAGE" => LiveField::PageAt { after: 0, format: Some(page_format(t)?) },
-        "NUMPAGES" | "SECTIONPAGES" => LiveField::PageTotal(page_format(t).filter(|f| *f != "decimal")?),
+        "NUMPAGES" => LiveField::PageTotal(page_format(t).filter(|f| *f != "decimal")?),
+        "SECTIONPAGES" => LiveField::SectionPages(page_format(t).unwrap_or("decimal")),
         "FILENAME" => LiveField::FileName { path: t.split_whitespace().any(|s| s.eq_ignore_ascii_case("\\p")) },
         _ => return None,
     })
+}
+
+/// What a `SECTIONPAGES` has saved in a section of `n` pages. Nothing if it asks for something that is
+/// not known here, as the number in words.
+pub fn section_pages(instr: &str, n: u32) -> Option<String> {
+    let Some(LiveField::SectionPages(format)) = parse(instr) else { return None };
+    let w = ooxml::word_fields::words(instr);
+    let known = |x: &str| page_format(instr).is_some() || ["mergeformat", "charformat", "upper", "lower", "firstcap", "caps"].iter().any(|k| x.eq_ignore_ascii_case(k));
+    let more = w.iter().any(|x| x.starts_with("\\#")) || w.windows(2).any(|p| p[0] == "\\*" && !known(&p[1]));
+    (!more).then(|| crate::numbering::number(n.into(), format))
 }
 
 /// The format a page number says it has, if it is one of the numbers that a page can have.
@@ -239,6 +252,7 @@ impl Field {
         match self.kind {
             LiveField::PageAt { after: 0, format: Some(f) } => Some(ooxml::word_fields::page_instruction("PAGE", f)),
             LiveField::PageTotal(f) => Some(ooxml::word_fields::page_instruction("NUMPAGES", f)),
+            LiveField::SectionPages(f) => Some(ooxml::word_fields::page_instruction("SECTIONPAGES", f)),
             _ => None,
         }
     }
@@ -261,7 +275,7 @@ impl Field {
                 Some(p) => p.rsplit(['/', '\\']).next().unwrap_or(p).to_string(),
                 None => self.cached.clone(),
             },
-            LiveField::StyleRef(_) | LiveField::PageAt { .. } | LiveField::PageTotal(_) | LiveField::Locked => return self.cached.clone(),
+            LiveField::StyleRef(_) | LiveField::PageAt { .. } | LiveField::PageTotal(_) | LiveField::SectionPages(_) | LiveField::Locked => return self.cached.clone(),
             LiveField::Property(n) => d.property(n, &self.cached, language).unwrap_or_else(|| self.cached.clone()),
             LiveField::Variable { name, formatted } => match custom::find(&d.custom.variables, name) {
                 // Written in its format, which changing the value takes away.

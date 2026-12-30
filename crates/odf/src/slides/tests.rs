@@ -451,3 +451,91 @@ fn a_fontwork_of_libreoffice_is_the_same_when_it_comes_back() {
     let (slide, back) = of(r#"draw:type="fontwork-arch-up-curve" draw:text-path-mode="path" draw:text-path-scale="shape" ro:own="true""#);
     assert!(!slide.contains(" warped=") && back.contains(" ro:own=\"true\""), "{slide} {back}");
 }
+
+/// Said by the slide and not by its letters: they came back dark over a dark background.
+#[test]
+fn letters_over_a_dark_background_stay_light() {
+    let mut e = presentation::edit::Editor::blank();
+    let v = e.draw(0, &mut render::Fonts::default()).unwrap().1;
+    for s in &v {
+        let zero = presentation::edit::BodyPos { p: 0, i: 0 };
+        e.write(0, s.id, s.text.as_ref().unwrap().body, zero, zero, "claro", &[]).unwrap();
+    }
+    let colors = |b: &[u8]| {
+        let mut e = presentation::edit::Editor::new(b.to_vec()).unwrap();
+        e.draw(0, &mut render::Fonts::default()).unwrap().0.commands.iter().filter_map(|c| if let render::Command::Text { color, .. } = c { Some(*color) } else { None }).collect::<Vec<_>>()
+    };
+    e.set_backgrounds(&[0], presentation::edit::Background::Color(0x101010)).unwrap();
+    let b = e.bytes().unwrap();
+    let was = colors(&b);
+    assert!(was.len() == 2 && was.iter().all(|c| c & 0xFFFFFF == 0xFFFFFF), "{was:x?}");
+    assert_eq!(colors(&crate::slides::to_pptx(&from_pptx(&b).unwrap().bytes).unwrap().bytes), was);
+}
+
+/// The width of a line that is not painted: it came back black.
+#[test]
+fn a_line_without_paint_is_not_seen() {
+    let mut e = presentation::edit::Editor::blank();
+    let id = e.draw(0, &mut render::Fonts::default()).unwrap().1[0].id;
+    e.set_line(0, &[id], Some(3.), None).unwrap();
+    let p = pptx_model(&e.bytes().unwrap());
+    assert!(p.slides[0].shapes[0].line.as_ref().is_none_or(|l| l.color.is_none()));
+    // That of its layout, if it has one.
+    let line = r#"<a:ln w="9525"><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill></a:ln>"#;
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let layout = q.names().find(|n| n.ends_with("slidelayout1.xml")).unwrap().to_string();
+    let x = String::from_utf8(q.part(&layout).unwrap()).unwrap();
+    let at = x.find("</p:spPr>").unwrap();
+    q.set(&layout, format!("{}{line}{}", &x[..at], &x[at..]).into_bytes());
+    let l = pptx_model(&q.write().unwrap()).slides[0].shapes[0].line.clone().unwrap();
+    assert_eq!((l.color.unwrap().rgb, l.width), (0x00FF00, 38_100));
+}
+
+/// In a layout without subtitle, its points have the margins of the body: they came back closer to their bullets.
+#[test]
+fn points_in_a_subtitle_keep_their_margins() {
+    let (mut e, mut f) = (presentation::edit::Editor::blank(), render::Fonts::default());
+    let s = e.draw(0, &mut f).unwrap().1.pop().unwrap();
+    let zero = presentation::edit::BodyPos { p: 0, i: 0 };
+    e.write(0, s.id, s.text.unwrap().body, zero, zero, "one\ntwo", &[]).unwrap();
+    e.change_layouts(&[0], 4, &mut f).unwrap();
+    let places = |b: &[u8]| {
+        let mut e = presentation::edit::Editor::new(b.to_vec()).unwrap();
+        e.draw(0, &mut Fonts::default()).unwrap().0.commands.iter().filter_map(|c| if let render::Command::Text { x, shape, .. } = c { Some((x.round(), shape.text.to_string())) } else { None }).collect::<Vec<_>>()
+    };
+    let b = e.bytes().unwrap();
+    let was = places(&b);
+    assert!(was.iter().any(|w| w.1.contains("two")), "{was:?}");
+    assert_eq!(places(&crate::slides::to_pptx(&from_pptx(&b).unwrap().bytes).unwrap().bytes), was);
+}
+
+/// A centred title that is only told to be read from right to left goes on being centred.
+#[test]
+fn a_centred_title_from_right_to_left_stays_centred() {
+    let (mut e, mut f) = (presentation::edit::Editor::blank(), render::Fonts::default());
+    let s = e.draw(0, &mut f).unwrap().1.remove(0);
+    let (body, zero) = (s.text.unwrap().body, presentation::edit::BodyPos { p: 0, i: 0 });
+    e.write(0, s.id, body, zero, zero, "Title", &[]).unwrap();
+    let at = |b: &[u8]| {
+        let mut e = presentation::edit::Editor::new(b.to_vec()).unwrap();
+        e.draw(0, &mut Fonts::default()).unwrap().0.commands.iter().find_map(|c| if let render::Command::Text { x, .. } = c { Some(x.round()) } else { None }).unwrap()
+    };
+    let was = at(&e.bytes().unwrap());
+    e.paragraphs(0, s.id, body, 0, 0, presentation::edit::ParaFormat::Direction(true, 1), &[]).unwrap();
+    let b = e.bytes().unwrap();
+    assert_eq!((at(&b), at(&crate::slides::to_pptx(&from_pptx(&b).unwrap().bytes).unwrap().bytes)), (was, was));
+}
+
+/// A title that is an ellipse goes on being one: its text is wrapped inside it.
+#[test]
+fn a_placeholder_keeps_its_outline() {
+    let (mut e, mut f) = (presentation::edit::Editor::blank(), render::Fonts::default());
+    let s = e.draw(0, &mut f).unwrap().1.remove(0);
+    for prst in ["ellipse", "roundRect"] {
+        e.change_outline(0, &[s.id], prst).unwrap();
+        let b = e.bytes().unwrap();
+        let back = crate::slides::to_pptx(&from_pptx(&b).unwrap().bytes).unwrap().bytes;
+        let xml = String::from_utf8(ooxml::Package::from_bytes(back).unwrap().part("ppt/slides/slide1.xml").unwrap()).unwrap();
+        assert!(xml.contains(&format!("prst=\"{prst}\"")), "{xml}");
+    }
+}

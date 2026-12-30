@@ -194,12 +194,13 @@ impl<'a> Engine<'a> {
     /// At the beginning of a page: records it if what follows can be laid out from here. `true` if it
     /// can already stop. `split`: part of the row is in the page before.
     pub(super) fn record_row(&mut self, t: &LaidTable, r: &mut Rows<'a>, i: usize, split: bool) -> bool {
-        if !r.points || self.limit.is_some() || self.drop.is_some() || self.last_page.is_some() || self.watch || !self.remaining_notes.is_empty() {
+        if !r.points || self.limit.is_some() || self.drop.is_some() || self.watch || !self.remaining_notes.is_empty() {
             return false;
         }
         let Some(v) = &self.checkpoints else { return false };
         let n = self.page_list.len();
-        if v.last().is_some_and(|h| h.page_list == n) {
+        // Columns that are balanced from further up on this page are not from here.
+        if v.last().is_some_and(|h| h.page_list == n) || self.last_page.as_ref().is_some_and(|m| m.0 == n) {
             return false;
         }
         let bare = |p: &&super::PageState| p.notes.is_empty() && p.refs.is_empty() && p.exclusions.len() == p.of_story && p.behind.cmds.is_empty() && p.in_front.cmds.is_empty();
@@ -242,10 +243,9 @@ impl<'a> Engine<'a> {
         let now = points.iter().any(|h| h.at(sec, block) && h.row.is_some()).then(|| self.table_at(sec, block).and_then(|t| Prints::of(self.doc, t)).map(Arc::new)).flatten();
         // Nearly all of them have the same.
         let mut looked: Option<(&Arc<Prints>, Option<usize>)> = None;
-        // Nothing of the text looks at the notes that come after it.
-        let tail = sec == self.doc.sections.len();
         let k = points.iter().rposition(|h| {
-            if tail && h.sec < sec {
+            // Nothing of a section looks at the ones after it, nor the text at the notes at its end.
+            if h.sec < sec {
                 return h.row.is_none();
             }
             let Some(r) = h.row.as_ref().filter(|_| h.sec == sec) else {

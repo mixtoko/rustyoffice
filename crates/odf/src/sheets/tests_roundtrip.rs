@@ -664,6 +664,21 @@ fn turned_over_the_edge_of_the_sheet() {
         }
     }
 }
+/// With all the rows hidden it stays in its own, and they go on being hidden.
+#[test]
+fn over_all_the_rows_hidden() {
+    use super::tests::workbook;
+    use spreadsheet::{edit::Editor, objects::bbox, shapes::Shape};
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    e.insert_shape(&mut l, 0, [6., 66., 150., 80.], &Shape::new("rect")).unwrap();
+    e.show_rows(&mut l, 0, true, &[(0, spreadsheet::MAX_ROWS - 1)], false).unwrap();
+    let back = workbook(&to_xlsx(&from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes).unwrap().bytes);
+    let h = &back.sheets[0];
+    assert_eq!([0, 3, 100, spreadsheet::MAX_ROWS - 1].map(|r| h.height.size(r)), [0.; 4]);
+    assert_eq!(bbox(h, &h.objects[0].anchor)[1], 0.);
+}
 /// Over hidden columns there is nothing of it to see, and all of it when they are shown again.
 #[test]
 fn over_hidden_columns() {

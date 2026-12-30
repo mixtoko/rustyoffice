@@ -124,7 +124,11 @@ impl Content for Shapes {
         let (g, k) = *v.get(k).ok_or("No hay ninguna forma con ese nombre")?;
         if !self.change.is_empty() {
             let prst = draw_shapes::entry(g, k).ok_or("No hay ninguna forma con ese nombre")?.1;
-            return app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.change_outline(v.current, &self.change, prst)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default());
+            let change = |v: &mut super::SlidesView, f: &mut render::Fonts| {
+                v.editor.as_mut().ok_or("no se puede editar")?.change_outline(v.current, &self.change, prst)?;
+                v.fit_again(&self.change, f)
+            };
+            return app.with_slides(change).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default());
         }
         app.start_placing(place_shape::Shape::Library(g, k));
         Ok(())

@@ -559,3 +559,15 @@ fn a_page_that_does_not_say_its_margins() {
         has(&x, &[r#"w:top="1440" w:right="1440" w:bottom="1440" w:left="1440""#]);
     }
 }
+
+/// The line to fill in of a form: it came back without its underline.
+#[test]
+fn an_underlined_tab_stays_underlined() {
+    let x = docx("<w:p><w:r><w:t>Name</w:t></w:r><w:r><w:rPr><w:u w:val=\"single\"/></w:rPr><w:tab/><w:tab/></w:r><w:r><w:tab/><w:t>End</w:t></w:r></w:p>", "", "", "", "");
+    let odt = super::from_docx(&x).unwrap().bytes;
+    let back = super::to_docx(&odt).unwrap().bytes;
+    let mut q = ooxml::Package::from_bytes(back).unwrap();
+    let doc = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    let lined: usize = doc.split("<w:r>").filter(|r| r.contains("<w:u ")).map(|r| r.matches("<w:tab/>").count()).sum();
+    assert_eq!((lined, doc.matches("<w:tab/>").count()), (2, 3), "{doc}");
+}

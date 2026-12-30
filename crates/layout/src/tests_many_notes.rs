@@ -4,7 +4,7 @@ use super::tests_relayout::{para, shown, Dice};
 use super::*;
 use document::*;
 
-fn anchored(i: usize) -> RunContent {
+pub(super) fn anchored(i: usize) -> RunContent {
     let anchor = Anchor {
         h: (RelativeTo::Text, Place::Offset([0., 150., 90.][i % 3])),
         v: (RelativeTo::Text, Place::Offset((i % 4) as f32 * 6.)),
@@ -56,14 +56,15 @@ fn shift(d: &mut Document, from: usize, by: isize) {
         }
     }
 }
-const KINDS: usize = 9;
+const KINDS: usize = 11;
 /// Kinds: 0 footnotes, 1 endnotes, 2 both, 3 footnotes at the end, 4 below the text, 5 pictures beside
-/// the text, 6 pictures and footnotes, 7 both in two sections, with the endnotes apart, 8 both without pages.
+/// the text, 6 pictures and footnotes, 7 both in two sections, with the endnotes apart, 8 both without pages,
+/// 9 footnotes and 10 both in two columns that end at the same height.
 fn doc(kind: usize, n: u32) -> Document {
     let mut d = Document { default_tab: 36., note_rules: [NoteRules { start: 1, ..Default::default() }, NoteRules { start: 1, ..Default::default() }], ..Default::default() };
     let mut blocks = vec![];
     for i in 1..=n {
-        let final_ = kind == 1 || matches!(kind, 2 | 7 | 8) && i % 2 == 0;
+        let final_ = kind == 1 || matches!(kind, 2 | 7 | 8 | 10) && i % 2 == 0;
         let content = match kind {
             5 => Some(anchored(i as usize)),
             6 if i % 3 == 0 => Some(anchored(i as usize)),
@@ -76,7 +77,11 @@ fn doc(kind: usize, n: u32) -> Document {
         blocks.push(with(i, i as usize * 7 % 30, content));
     }
     let s = Section { width: 300., height: 260., margin: [20., 20., 30., 20.], ..Default::default() };
-    if kind == 7 {
+    if kind > 8 {
+        let rest = blocks.split_off(blocks.len() * 3 / 4);
+        d.sections.push(Section { blocks, columns: 2, column_gap: 10., ..s.clone() });
+        d.sections.push(Section { blocks: rest, start: Start::Continuous, ..s });
+    } else if kind == 7 {
         let rest = blocks.split_off(blocks.len() / 2);
         d.sections.push(Section { blocks, ..s.clone() });
         d.sections.push(Section { blocks: rest, start: Start::Continuous, ..s });

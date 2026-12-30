@@ -765,7 +765,7 @@ impl Slide<'_, '_> {
         (o, align.unwrap_or(0.5))
     }
 
-    /// Places the text in its box. Returns the height it takes.
+    /// Places the text in its box. Returns the height it takes: when it stands up, what its lines take across.
     pub(crate) fn text(&mut self, tx: &Node, h: &Inheritance, bbox: [f32; 4], o: &mut Batch, paints: bool) -> f32 {
         let block = self.m.block.take();
         let body = |k: &str| h.bodies.iter().find_map(|c| c.attr(k));
@@ -860,7 +860,7 @@ impl Slide<'_, '_> {
         };
         (self.m.text_scale, self.m.finds_size) = (scale, false);
         if !paints {
-            return if rotation == 0. { total + mt + mb } else { 0. };
+            return total + mt + mb;
         }
         let anchor = match body("anchor") {
             Some("ctr") => 0.5,

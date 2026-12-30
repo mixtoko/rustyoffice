@@ -23,6 +23,13 @@ pub(super) const STROKES: [&str; 14] = [
     "dashDotDot", "mediumDashDotDot", "slantDashDot",
 ];
 
+/// The area or the titles to print, that LibreOffice writes in an XLS as `(A1:B2,D1:E9)`: with the
+/// parentheses they are not a list of ranges, and nothing would be said of what is printed.
+pub(crate) fn printed_name<'a>(name: &str, formula: &'a str) -> &'a str {
+    let of_printing = ["_xlnm.Print_Area", "_xlnm.Print_Titles"].contains(&name);
+    formula.strip_prefix('(').and_then(|f| f.strip_suffix(')')).filter(|f| of_printing && !f.contains(['(', ')'])).unwrap_or(formula)
+}
+
 pub fn xlsx(l: &Workbook) -> ConvResult {
     let sheets: Vec<usize> = (0..l.sheets.len()).filter(|&i| l.sheets[i].kind == 0 || !l.sheets[i].drawing.objects.is_empty()).collect();
     if sheets.is_empty() {
@@ -88,7 +95,7 @@ pub fn xlsx(l: &Workbook) -> ConvResult {
             names.push_str(" hidden=\"1\"");
         }
         names.push('>');
-        xml_escape(&mut names, f);
+        xml_escape(&mut names, printed_name(&n.name, f));
         names.push_str("</definedName>");
     }
     if !names.is_empty() {
@@ -639,9 +646,9 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String,
         o.push_str("</hyperlinks>");
     }
     let p = &h.page;
-    if p.gridlines || p.centered.0 || p.centered.1 {
+    if p.gridlines || p.headings || p.centered.0 || p.centered.1 {
         o.push_str("<printOptions");
-        for (k, v) in [("horizontalCentered", p.centered.0), ("verticalCentered", p.centered.1), ("gridLines", p.gridlines)] {
+        for (k, v) in [("horizontalCentered", p.centered.0), ("verticalCentered", p.centered.1), ("headings", p.headings), ("gridLines", p.gridlines)] {
             if v {
                 let _ = write!(o, " {k}=\"1\"");
             }

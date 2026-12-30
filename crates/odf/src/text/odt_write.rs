@@ -420,7 +420,20 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
                 e.blocks(inside, &mut b);
                 e.hidden.pop();
             }
-            None => e.blocks(&s.blocks, &mut b),
+            None => {
+                // A break at the end leaves an empty page: nothing comes that could carry it.
+                let (alone, one_more) = d.breaks_at_end(i);
+                let (others, alone) = s.blocks.split_at(s.blocks.len() - alone);
+                e.blocks(others, &mut b);
+                for x in alone {
+                    let Block::P(p) = x else { continue };
+                    e.brk = p.chunks().last().and_then(|c| c.2);
+                    e.paragraph(&Paragraph { ins: vec![], ..p.clone() }, &mut b);
+                }
+                if let (true, Some(Block::P(p))) = (one_more, others.last()) {
+                    e.paragraph(&Paragraph { style: p.style.clone(), pp: p.pp.clone(), ..Default::default() }, &mut b);
+                }
+            }
         }
         if crossed {
             after.iter().for_each(|_| e.close_section(&mut b));
@@ -1514,7 +1527,17 @@ impl OdtWriter<'_> {
                     }
                 }
                 Ins::Tab { pc } => {
+                    // Its letters are seen too: the lines to fill in of a form are underlined tabs.
+                    let mut look = pc.clone();
+                    look.word.without(word_kept::PLACED_TAB);
+                    let span = self.text_style_name(None, &look);
+                    if let Some(n) = &span {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(n));
+                    }
                     let _ = write!(o, "<text:tab{}/>", pc.word.attr_of(word_kept::PLACED_TAB));
+                    if span.is_some() {
+                        o.push_str("</text:span>");
+                    }
                     spacing = false;
                 }
                 Ins::Break(Break::Line, letters) => {

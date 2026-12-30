@@ -386,7 +386,8 @@ fn start_of(p: Corner, left: impl Fn(u32) -> f64, top: impl Fn(u32) -> f64) -> (
             a
         };
         match first(&|r| start(r) >= at) {
-            0 => (first(&|r| start(r + 1) > at).min(most - 1), 0.),
+            // With none seen it stays in its own: in the last one, the rest would no longer be all alike.
+            0 => (Some(first(&|r| start(r + 1) > at)).filter(|r| *r < most).unwrap_or(k), 0.),
             r => (r - 1, at - start(r - 1)),
         }
     };

@@ -573,34 +573,39 @@ impl Editor {
     /// Puts new results in the fields of a paragraph, only if something changes.
     pub(super) fn refresh_fields(&mut self, p: u32, changed: &mut usize, value: &mut dyn FnMut(&Editor, &str) -> Option<String>) -> R<()> {
         let (pp, k, mut x) = self.place(p)?;
+        let n = self.say_in_fields(&mut x, value);
+        if n > 0 {
+            *changed += n;
+            self.set_paragraph(pp, k, x);
+        }
+        Ok(())
+    }
+    /// Puts what `value` gives in the fields of a paragraph that say something else. How many.
+    pub(super) fn say_in_fields(&mut self, x: &mut Elem, value: &mut dyn FnMut(&Editor, &str) -> Option<String>) -> usize {
         // Values are worked out first: `set_results` needs the editor to create elements.
-        let mut values: Vec<(String, Option<String>)> = vec![];
-        for c in fields(&x) {
-            let i = instruction(&x, &c);
+        let mut pending: Vec<(String, Option<String>)> = vec![];
+        for c in fields(x) {
+            let i = instruction(x, &c);
             // Asked also for one that is locked, which stays as it is: it counts for those after it.
             let v = value(self, &i).filter(|v| {
                 if crate::fields::locked(c.begin.and_then(|b| x.find(b)).and_then(|b| b.attr("fldLock")).as_deref()) {
                     return false;
                 }
                 let mut old = String::new();
-                field_text(&x, &c, &mut old);
+                field_text(x, &c, &mut old);
                 old != *v
             });
-            values.push((i, v));
+            pending.push((i, v));
         }
-        let n = values.iter().filter(|v| v.1.is_some()).count();
-        if n == 0 {
-            return Ok(());
+        let n = pending.iter().filter(|v| v.1.is_some()).count();
+        if n > 0 {
+            set_results(self, x, &mut |i| {
+                // In order: the same field may be there twice, and only one of them be out of date.
+                let k = pending.iter().position(|v| v.0.trim() == i.trim())?;
+                pending.remove(k).1
+            });
         }
-        *changed += n;
-        let mut pending = values;
-        set_results(self, &mut x, &mut |i| {
-            // In order: the same field may be there twice, and only one of them be out of date.
-            let k = pending.iter().position(|v| v.0.trim() == i.trim())?;
-            pending.remove(k).1
-        });
-        self.set_paragraph(pp, k, x);
-        Ok(())
+        n
     }
     /// A selection that exists: that one, or the start.
     pub(super) fn valid(&self, s: Selection) -> Selection {

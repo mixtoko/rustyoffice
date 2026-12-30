@@ -787,6 +787,10 @@ impl Editor {
     }
     /// Widths that follow from the last change, undone and done again with it.
     pub(crate) fn widths_after(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) {
+        // An order that changed nothing left no step: with what would they be undone?
+        if self.done.is_empty() {
+            return;
+        }
         let was = self.swap_widths(l, i, v);
         self.follows(What::Widths(i, was), 100);
     }

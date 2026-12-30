@@ -2266,3 +2266,37 @@ fn words_with_their_spaces() {
     let r = e.paste_words(s(0, 0), &c).unwrap();
     assert_eq!((e.logical(p).as_str(), r.1.i), ("tres uno dos, pan", 4));
 }
+
+/// The paragraph of a cell that another one covers is not seen: in a list, its number was missing.
+#[test]
+fn a_list_does_not_count_covered_cells() {
+    let cell = |m: &str, t: &str| format!("<w:tc><w:tcPr>{m}</w:tcPr>{}</w:tc>", p(t));
+    let row = |m: &str, a: &str, b: &str| format!("<w:tr>{}{}</w:tr>", cell(m, a), cell("", b));
+    let body = [p("a"), format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"2000\"/></w:tblGrid>{}{}</w:tbl>", row("<w:vMerge w:val=\"restart\"/>", "b", "c"), row("<w:vMerge/>", "", "d")), p("e")].concat();
+    let v = crate::edit::number_library().remove(0);
+    for k in 0..2 {
+        let mut e = editor_with(&body);
+        let all = (pos_at(&e, 0, 0), pos_at(&e, 5, 1));
+        if k == 0 { e.paragraphs_with(all, &ParaFormat::List(Some(true))) } else { e.set_list(all, &v) }.unwrap();
+        let mut marks = vec![];
+        crate::paragraphs(&e.doc.sections[0].blocks, &mut |p| marks.extend(p.mark.as_ref().map(|m| m.text.clone())));
+        assert_eq!(marks.len(), 5, "{marks:?}");
+        assert!(marks[4].contains(['5', 'e', 'v']), "{marks:?}");
+    }
+}
+
+/// The big letter that begins a paragraph is a paragraph of its own, which nobody sees as one: there was a number less.
+#[test]
+fn a_list_does_not_count_a_drop_cap() {
+    let letter = "<w:p><w:pPr><w:keepNext/><w:framePr w:dropCap=\"drop\" w:lines=\"3\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/></w:pPr><w:r><w:t>O</w:t></w:r></w:p>";
+    let v = crate::edit::number_library().remove(0);
+    for k in 0..2 {
+        let mut e = editor_with(&[&p("a"), letter, &p("nce"), &p("b")].concat());
+        let all = (pos_at(&e, 0, 0), pos_at(&e, 3, 1));
+        if k == 0 { e.paragraphs_with(all, &ParaFormat::List(Some(true))) } else { e.set_list(all, &v) }.unwrap();
+        let mut marks = vec![];
+        crate::paragraphs(&e.doc.sections[0].blocks, &mut |p| marks.extend(p.mark.as_ref().map(|m| m.text.to_string())));
+        assert!(marks.len() == 3 && marks[2].contains('3'), "{marks:?}");
+        assert!(e.undo(false).is_some());
+    }
+}

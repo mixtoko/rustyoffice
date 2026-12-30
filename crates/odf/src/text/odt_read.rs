@@ -275,6 +275,8 @@ struct Reader<'a> {
     /// The columns of the section of the text being read, and how many they are.
     columns: Option<(&'a E, u32)>,
     size_cache: HashMap<String, f32>,
+    /// To measure the frames that are as wide as their text, if there are any.
+    measures: Option<Box<render::Fonts>>,
     cells: usize,
     /// Tables inside cells: their widths in percent are not of the page.
     in_cell: usize,
@@ -419,6 +421,7 @@ impl<'a> Reader<'a> {
             page: Page::default(),
             columns: None,
             size_cache: HashMap::new(),
+            measures: None,
             cells: 0,
             in_cell: 0,
             shades: Default::default(),
@@ -714,6 +717,47 @@ impl<'a> Reader<'a> {
         let t = e.child("style:text-properties").and_then(|t| t.attr("fo:font-size")).and_then(|s| size(s, base)).unwrap_or(base);
         self.size_cache.insert(n.to_string(), t);
         t
+    }
+    /// How wide some paragraphs are if none of their lines is broken, up to the text of a usual page.
+    fn width_of_text(&mut self, blocks: &[Block]) -> f32 {
+        const MOST: f32 = 450.;
+        let mut fonts = self.measures.take().unwrap_or_default();
+        let mut most = 0f32;
+        for b in blocks {
+            let Block::P(p) = b else {
+                most = MOST;
+                break;
+            };
+            let (size, usual) = (p.style.as_deref().map(|n| self.size_of_run(n, 0)), self.doc.default_rp.clone());
+            let mut line = p.pp.left.unwrap_or(0.) + p.pp.first_line.unwrap_or(0.).max(0.);
+            for i in &p.ins {
+                match i {
+                    Ins::Text { t, pc, .. } | Ins::Field { text: t, pc, .. } => {
+                        let of = |k: fn(&PropC) -> Option<bool>| k(pc).or(k(&p.pc)).or(k(&usual)).unwrap_or(false);
+                        let name = pc.font.as_deref().or(p.pc.font.as_deref()).or(usual.font.as_deref()).unwrap_or("Liberation Serif");
+                        let face = fonts.find(name, of(|c| c.bold), of(|c| c.italic));
+                        // More letters than those do not fit in a line anyway.
+                        let end = t.char_indices().nth(2000).map_or(t.len(), |c| c.0);
+                        line += fonts.width(&face, &t[..end]) * pc.size.or(p.pc.size).or(size).or(usual.size).unwrap_or(12.);
+                    }
+                    Ins::Tab { .. } => line += 36.,
+                    Ins::Break(..) => {
+                        most = most.max(line);
+                        line = 0.;
+                    }
+                    Ins::Image(i) => line += i.width,
+                    Ins::TextBox(b) => line += b.width,
+                    _ => {}
+                }
+                if line >= MOST {
+                    break;
+                }
+            }
+            most = most.max(line);
+        }
+        self.measures = Some(fonts);
+        // A little more, for what is lost in rounding.
+        (most + 0.5).min(MOST)
     }
     /// Effective left indent of a common style (tabs count from it).
     fn left_of(&self, n: Option<&str>) -> f32 {
@@ -1247,7 +1291,9 @@ impl<'a> Reader<'a> {
         let ends = |l: &Self, pl: Option<&E>, own: f32, kind: &str, h: &Option<Vec<Block>>, even: &Option<Vec<Block>>| -> (f32, f32, Option<f32>) {
             let Some(t) = tall(l, h) else { return (own, own, None) };
             let (height, sep) = area(pl, kind);
-            (own, own + height.max(t.max(tall(l, even).unwrap_or(0.)) + sep), Some(t))
+            // With no gap to keep, one that grows pushes the text by itself: its margin stays as it was.
+            let grown = if sep == 0. && next.is_none() && own + height > 0. { 0. } else { t.max(tall(l, even).unwrap_or(0.)) + sep };
+            (own, own + height.max(grown), Some(t))
         };
         let next_layout = next.and_then(|s| s.attr("style:page-layout-name")).and_then(|l| self.layout(l));
         let next_margin = |k: &str, i: usize| {
@@ -2621,6 +2667,9 @@ impl<'a> Reader<'a> {
             });
             let border = sides.or(line.as_deref()).and_then(border);
             let padding = ["top", "right", "bottom", "left"].map(|side| self.padding_of(g, side));
+            // One without a width is as wide as its text, up to that of the page.
+            let own_width = ["svg:width", "fo:min-width", "style:rel-width"].iter().any(|k| f.attr(k).is_some());
+            let width = if own_width || t.attr("fo:min-width").is_none() { width } else { width.max(self.width_of_text(&blocks) + padding[1] + padding[3]) };
             let name = if link.is_some() { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
             let fill = if self.has_rich_fill(f) { self.shape_of(f).filter(|s| s.fill.is_some()).map(Box::new) } else { None };
             let background = background.filter(|_| fill.is_none());

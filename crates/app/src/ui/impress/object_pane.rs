@@ -143,6 +143,7 @@ impl App {
             v.leave_text();
             let boxes: Vec<(u32, [f32; 4])> = v.shapes().iter().filter(|f| ids.contains(&f.id)).map(|f| (f.id, f.bbox)).collect();
             let id = v.editor.as_mut().ok_or("no se puede editar")?.join_texts(v.current, &boxes, f)?;
+            v.fit_again(&[id], f)?;
             v.sel = vec![id];
             Ok(())
         });

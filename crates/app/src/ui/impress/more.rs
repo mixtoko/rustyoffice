@@ -387,11 +387,11 @@ impl App {
                 self.menu_op(o, o2);
             }
             Op::Layout(k) => {
-                self.with_slides(|v, _| {
+                self.with_slides(|v, f| {
                     v.leave_text();
                     v.sel.clear();
                     let slides = v.picked();
-                    v.editor.as_mut().ok_or("no se puede editar")?.change_layouts(&slides, k as usize)
+                    v.editor.as_mut().ok_or("no se puede editar")?.change_layouts(&slides, k as usize, f)
                 });
             }
             Op::ViewMenu => {
