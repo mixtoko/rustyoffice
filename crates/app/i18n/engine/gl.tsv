@@ -1521,3 +1521,6 @@ Las listas de validación con comas en sus valores se parten por ellas en Excel	
 Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	As mensaxes das validacións córtanse: Excel admíteas de 255 letras como máximo e os seus títulos de 32
 Algún filtro no se traduce: las filas que oculta siguen ocultas	Algún filtro non se converte: as filas que oculta seguen ocultas
 Los bordes de letra que no son iguales en los cuatro lados se guardan en ODT, pero en DOCX y RTF quedan como un recuadro.	Os bordos de letra que non son iguais nos catro lados gárdanse en ODT, pero en DOCX e RTF quedan como un recadro.
+el borde de color de las letras se guarda, pero otros programas no lo enseñan	o bordo de cor das letras gárdase, pero outros programas non o amosan
+en un PPTX la inclinación de las imágenes solo la enseña este programa: en los demás salen derechas	nun PPTX só este programa amosa a inclinación das imaxes: nos demais saen dereitas
+algunas formas inclinadas salen derechas	algunhas formas inclinadas saen dereitas

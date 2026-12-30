@@ -841,6 +841,32 @@ fn the_length_of_a_dimension_line_has_its_letters() {
     assert!((first.0, first.1, &*first.2) == (10., 0x0000ff, "8") && seen(&again) == first && !part(&again, "ppt/slides/slide1.xml").contains("figures="), "{first:?}");
 }
 
+/// A margin that goes out of the box is none in a PPTX, and what it was in an ODP.
+#[test]
+fn margins_that_go_out_are_kept() {
+    let auto = r#"<style:style style:name="P" style:family="paragraph"><style:paragraph-properties fo:margin-left="-0.5cm" fo:margin-right="-0.25cm" fo:text-indent="0.1cm"/></style:style>"#;
+    let page = r#"<draw:frame svg:x="3cm" svg:y="3cm" svg:width="8cm" svg:height="2cm"><draw:text-box><text:p text:style-name="P">out</text:p></draw:text-box></draw:frame>"#;
+    let mid = super::to_pptx(&super::fidelity_tests::with_picture(auto, page)).unwrap().bytes;
+    let slide = part(&mid, "ppt/slides/slide1.xml");
+    assert!(slide.contains("marL=\"0\"") && slide.contains("marR=\"0\""), "{slide}");
+    let of = |b: &[u8]| part(&super::from_pptx(b).unwrap().bytes, "content.xml");
+    let back = of(&mid);
+    assert!(back.contains("fo:margin-left=\"-0.5cm\"") && back.contains("fo:margin-right=\"-0.25cm\""), "{back}");
+    // Another one given since is the one there is.
+    let mut q = ooxml::Package::from_bytes(mid).unwrap();
+    q.set("ppt/slides/slide1.xml", slide.replace("marL=\"0\"", "marL=\"360000\"").into_bytes());
+    let back = of(&q.write().unwrap());
+    assert!(back.contains("fo:margin-left=\"1cm\"") && back.contains("fo:margin-right=\"-0.25cm\""), "{back}");
+}
+
+/// Of a shape with a name only its box is known: it is said that it does not lean.
+#[test]
+fn a_shape_that_cannot_lean_says_so() {
+    let of = |tag: &str, inside: &str| super::to_pptx(&super::fidelity_tests::with_picture("", &format!(r#"<draw:{tag} svg:width="4cm" svg:height="2cm" draw:transform="skewX (0.4) translate (3cm 4cm)">{inside}</draw:{tag}>"#))).unwrap().warnings;
+    assert_eq!(of("custom-shape", r#"<draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="diamond" draw:enhanced-path="M 10800 0 L 21600 10800 10800 21600 0 10800 10800 0 Z N"/>"#), ["Algunas formas inclinadas salen derechas."]);
+    assert!(of("rect", "").is_empty());
+}
+
 /// A slanted picture is drawn slanted, and written back as it was, turned or not.
 #[test]
 fn a_slanted_picture_stays_slanted() {
@@ -857,6 +883,7 @@ fn a_slanted_picture_stays_slanted() {
             let want = ((3. + x * c + y * s) * cm, (4. - x * s + y * c) * cm);
             assert!((p.0 - want.0).abs() < 0.2 && (p.1 - want.1).abs() < 0.2, "{turn}{v:?} {want:?}");
         }
+        assert_eq!(super::measured::any_in_pptx(&mid), [super::measured::LEAN_ONLY_HERE]);
         let o = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
         let t = o.split("draw:transform=\"").nth(1).unwrap().split('"').next().unwrap();
         assert!(t.starts_with("skewX (0.4636") && t.contains("rotate") != turn.is_empty() && t.ends_with("translate (3cm 4cm)"), "{t}");

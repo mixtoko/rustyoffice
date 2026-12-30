@@ -1542,3 +1542,6 @@ Las listas de validación con comas en sus valores se parten por ellas en Excel	
 Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	Validation messages are cut: Excel takes 255 letters at most, and 32 in their titles
 Algún filtro no se traduce: las filas que oculta siguen ocultas	Some filter is not converted: the rows it hides stay hidden
 Los bordes de letra que no son iguales en los cuatro lados se guardan en ODT, pero en DOCX y RTF quedan como un recuadro.	Borders of letters that are not the same on all four sides are kept in ODT, but in DOCX and RTF they become a box.
+el borde de color de las letras se guarda, pero otros programas no lo enseñan	the coloured outline of the letters is kept, but other programs do not show it
+en un PPTX la inclinación de las imágenes solo la enseña este programa: en los demás salen derechas	in a PPTX only this program shows the slant of the pictures: in others they are upright
+algunas formas inclinadas salen derechas	some slanted shapes are shown upright

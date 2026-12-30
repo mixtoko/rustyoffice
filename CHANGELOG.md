@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyImpress: an ODP keeps the paragraph margins that go out of the text box, and the font of the numbers of a list from a PPTX.
+- RustyImpress: saving as ODP says that other programs do not show the coloured outline of letters; saving as PPTX, that they do not show slanted pictures; and opening an ODP, that some slanted shapes are upright.
 - RustyWriter: in an ODT, a page or column break in the middle of a paragraph no longer makes two of it when it is opened again.
 - RustyWriter: a field that is locked (Ctrl+F11 in Word) stays locked, and with its format, in ODT and RTF. LibreOffice changed the date of a letter to that of today.
 - RustyWriter: saving as DOCX or RTF says that the letters of an ODT with a border on some sides only get a box.

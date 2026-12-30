@@ -564,9 +564,7 @@ fn in_its_format(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, 
             if own_page_sizes(&ooxml) {
                 warnings.push("en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás".into());
             }
-            if odf::slides::measured::any_in_pptx(&ooxml) {
-                warnings.push(odf::slides::measured::ONLY_HERE.into());
-            }
+            warnings.extend(odf::slides::measured::any_in_pptx(&ooxml).into_iter().map(String::from));
             if odf::text::uneven_in_docx(&ooxml) {
                 warnings.push(odf::text::SOME_SIDES.into());
             }
@@ -578,9 +576,7 @@ fn in_its_format(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, 
         // It may have come from OpenDocument, and been saved as this since.
         None => {
             // It is said once: not when the file has them already.
-            if odf::slides::measured::first_in_pptx(&ooxml, own) {
-                lost.push(odf::slides::measured::ONLY_HERE.into());
-            }
+            lost.extend(odf::slides::measured::first_in_pptx(&ooxml, own).into_iter().map(String::from));
             if odf::text::first_uneven_in_docx(&ooxml, own) {
                 lost.push(odf::text::SOME_SIDES.into());
             }
