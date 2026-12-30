@@ -1020,7 +1020,19 @@ impl<'a> R<'a> {
             }
             *x += &self.numbers("yVal", ys);
             if let Some(v) = size {
-                *x += &self.numbers("bubbleSize", v);
+                // Sizes that are in no cell are said as those of the other axis: only if it is still so.
+                match n.attr("ro:sizes").filter(|_| v == ys) {
+                    Some(own) => {
+                        let own: Vec<Option<f64>> = own.split(' ').take(1_000.min(self.points_left)).map(|v| v.parse().ok().filter(|v: &f64| v.is_finite())).collect();
+                        self.points_left -= own.len();
+                        let _ = write!(x, "<c:bubbleSize><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val=\"{}\"/>", own.len());
+                        for (i, v) in own.iter().enumerate().filter_map(|(i, v)| Some((i, (*v)?))) {
+                            let _ = write!(x, "<c:pt idx=\"{i}\"><c:v>{v}</c:v></c:pt>");
+                        }
+                        *x += "</c:numLit></c:bubbleSize>";
+                    }
+                    None => *x += &self.numbers("bubbleSize", v),
+                }
                 *x += "<c:bubble3D val=\"0\"/>";
             }
         } else {

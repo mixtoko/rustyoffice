@@ -806,6 +806,8 @@ impl W<'_> {
         // Values, and the numbers of the other axes.
         let title = n.child("tx");
         let mut domains = vec![];
+        // What only we know how to read.
+        let mut sizes = String::new();
         let blank = Node::default();
         let values = if base.is_xy() {
             let xs = n.child("xVal").filter(|v| !only_texts(v) && (!values_of(v).is_empty() || formula(v).is_some()));
@@ -816,6 +818,10 @@ impl W<'_> {
                 domains.extend(xs.and_then(|v| self.column(v, None)));
                 // Sizes that are in no cell cannot be named, and without them there is no series.
                 let typed = matches!(self.data, Data::Sheets(_)) && formula(size).is_none();
+                if typed {
+                    let v: Vec<String> = ooxml::chart::numbers(size).into_iter().take(1_000).map(|v| v.map_or("-".into(), |v| v.to_string())).collect();
+                    sizes = format!(" ro:sizes=\"{}\"", v.join(" "));
+                }
                 self.column(if typed { ys } else { size }, title)
             } else {
                 domains.extend(xs.and_then(|v| self.column(v, None)));
@@ -825,7 +831,7 @@ impl W<'_> {
             self.column(n.child("val").unwrap_or(&blank), title)
         };
         let Some((values, name)) = values else { return };
-        let _ = write!(x, "<chart:series chart:style-name=\"{style}\"{unsaid} chart:values-cell-range-address=\"{}\"", escaped(&values));
+        let _ = write!(x, "<chart:series chart:style-name=\"{style}\"{unsaid}{sizes} chart:values-cell-range-address=\"{}\"", escaped(&values));
         if let Some(l) = name {
             let _ = write!(x, " chart:label-cell-address=\"{}\"", escaped(&l));
         } else if let Some(t) = title.map(name_of).filter(|t| !t.is_empty()) {

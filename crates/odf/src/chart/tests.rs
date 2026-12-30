@@ -256,8 +256,9 @@ fn points_and_bubbles() {
         // Sizes written in the chart and not in the sheet: the bubbles are still there.
         let literal = "<c:bubbleSize><c:numLit><c:ptCount val=\"3\"/><c:pt idx=\"0\"><c:v>1</c:v></c:pt><c:pt idx=\"1\"><c:v>1</c:v></c:pt><c:pt idx=\"2\"><c:v>1</c:v></c:pt></c:numLit></c:bubbleSize>";
         let p = part(&format!("<c:plotArea><c:bubbleChart>{}{AX}</c:bubbleChart>{two}</c:plotArea>", xy(0, literal)));
-        let (_, g) = round(&p, data);
+        let (n, g) = round(&p, data);
         assert_eq!(g.groups[0].series[0].values, [Some(7.), Some(8.), Some(9.)]);
+        assert_eq!(ooxml::chart::numbers(n.find("bubbleSize").unwrap()), [Some(1.); 3], "as big as they were");
     }
 }
 
