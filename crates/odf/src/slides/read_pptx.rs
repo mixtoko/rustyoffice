@@ -1334,13 +1334,14 @@ impl<'z, 'b> Reader<'z, 'b> {
         if let Some(b) = tx.child("bodyPr") {
             body_props(b, &mut cu, false);
         }
-        let _ = class;
+        // Of the footer, the date and the number, the master only says how the first level looks.
+        let foot = matches!(class, Some(Class::Footer | Class::Date | Class::Number));
         let mut lists: Vec<Node> = tx.child("lstStyle").cloned().into_iter().collect();
         // What these say of their own is of the layout and the master.
         let of_shape = lists.len();
         lists.extend(inherited.iter().cloned());
         let mut general: Vec<Node> = vec![];
-        if loose {
+        if loose || foot {
             // In this order: a master whose slides were resized says another size.
             general.extend(self.default.clone());
             general.extend(c.master.as_ref().and_then(|p| p.node.path(&["txStyles", "otherStyle"])).cloned());
@@ -1352,7 +1353,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             let mut para = ppr.map(|x| Paragraph { own: ppt_kept::of(&ppt_kept::PARAGRAPH, Some(x)), ..self.ppr(x, c) }).unwrap_or_default();
             para.level = level;
             let mut base = Char::default();
-            for (i, l) in lists.iter().chain(general.iter()).enumerate() {
+            for (i, l) in lists.iter().chain(general.iter().filter(|_| loose || level > 0)).enumerate() {
                 // The colour of the shape style comes before the master's.
                 if i == lists.len() && base.color.is_none() {
                     base.color = shape_color;

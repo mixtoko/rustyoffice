@@ -45,8 +45,8 @@ pub enum Hold {
 impl Anchor {
     pub fn hold(&self) -> Hold {
         match self {
-            Anchor::TwoCell(..) => Hold::Cells,
-            Anchor::OneCell(..) => Hold::Moves,
+            Anchor::TwoCell(..) | Anchor::OnSide(..) => Hold::Cells,
+            Anchor::OneCell(..) | Anchor::OneCellOnSide(..) => Hold::Moves,
             Anchor::Absolute(..) => Hold::Nothing,
         }
     }
@@ -58,6 +58,20 @@ impl Anchor {
             Hold::Moves => Anchor::OneCell(point(h, x, y), w, t),
             Hold::Nothing => Anchor::Absolute(x, y, w, t),
         }
+    }
+    /// The same box for something that lies on its side, if `side`: held by the cells that the file says, which
+    /// are others. When they would be out of the sheet it stays as it is.
+    pub(crate) fn lying(self, h: &Sheet, hold: Hold, side: bool) -> Anchor {
+        if !side || hold == Hold::Nothing {
+            return self;
+        }
+        let own = bbox(h, &self);
+        let [x, y, w, t] = on_its_side(own);
+        if x < -0.5 || y < -0.5 {
+            return self;
+        }
+        let from = point(h, x.max(0.), y.max(0.));
+        if hold == Hold::Cells { Anchor::OnSide(from, point(h, x + w, y + t)) } else { Anchor::OneCellOnSide(from, own[2], own[3]) }
     }
 }
 impl Sheet {
@@ -167,6 +181,7 @@ pub(crate) fn put_anchor(t: &mut Tree, e: &mut Elem, a: &Anchor, h: &Sheet, x: O
     let [x, y, w, al] = if side { on_its_side(bbox(h, a)) } else { bbox(h, a) };
     let (p, q) = match a {
         Anchor::TwoCell(p, q) if !side => (*p, *q),
+        Anchor::OnSide(p, q) if side => (*p, *q),
         _ => (point(h, x, y), point(h, x + w, y + al)),
     };
     e.children.retain(|c| !matches!(c, Child::E(e) if ["from", "to", "pos", "ext"].iter().any(|k| e.is(k))));
@@ -193,13 +208,18 @@ pub(crate) fn set_box(t: &mut Tree, n: usize, h: &Sheet, o: &mut Object, to: [f6
     let least = if matches!(&o.content, Content::Shape(s) if s.line) && to[2].max(to[3]) >= 1. { 0. } else { 1. };
     let side = |now: f64, was: f64| if (now - was).abs() < 0.01 { was.max(0.) } else { now.clamp(least, 1e6) };
     let to = [to[0].clamp(0., 1e8), to[1].clamp(0., 1e8), side(to[2], old[2]), side(to[3], old[3])];
-    let new = Anchor::like(o.anchor.hold(), h, to);
     let mut e = std::mem::replace(anchor(t, n)?, Elem::new(0, ""));
+    let side = held(&e, is_drawn).is_some_and(lies);
+    let new = Anchor::like(o.anchor.hold(), h, to).lying(h, o.anchor.hold(), side);
     let done = (|| {
         let [x, y, w, al] = to;
+        // It is only said between two cells: see `free_objects`.
+        if side && !e.is("twoCellAnchor") {
+            put_anchor(t, &mut e, &new, h, None);
+        }
         match e.local() {
             "twoCellAnchor" => {
-                let [x, y, w, al] = if held(&e, is_drawn).is_some_and(lies) { on_its_side(to) } else { to };
+                let [x, y, w, al] = if side { on_its_side(to) } else { to };
                 set_corner(e.child_mut("from")?, &point(h, x, y))?;
                 set_corner(e.child_mut("to")?, &point(h, x + w, y + al))?;
             }
@@ -416,7 +436,8 @@ impl Editor {
             for k in items {
                 let o = h.objects.get(*k).ok_or("ese objeto ya no está")?.clone();
                 let hold = if matches!(o.content, Content::Slicer(_)) && hold == Hold::Cells { Hold::Moves } else { hold };
-                let new = Anchor::like(hold, h, bbox(h, &o.anchor));
+                let side = anchor(t, o.n).and_then(|e| held(e, is_drawn)).is_some_and(lies);
+                let new = Anchor::like(hold, h, bbox(h, &o.anchor)).lying(h, hold, side);
                 let mut e = std::mem::replace(anchor(t, o.n).ok_or("este objeto no se puede cambiar")?, Elem::new(0, ""));
                 put_anchor(t, &mut e, &new, h, None);
                 if let Some(x) = anchor(t, o.n) {
@@ -446,7 +467,9 @@ impl Editor {
     /// they go on saying it: other programs have columns a little wider, and would show them smaller.
     pub(crate) fn free_objects(&mut self, l: &Workbook, i: usize, op: Option<&Op>, only: impl Fn(&Object) -> bool) -> R<()> {
         let h = &l.sheets[i];
-        if !h.objects.iter().any(|o| o.anchor.hold() != Hold::Cells && only(o)) {
+        // Lying on its side with its cells partly out of the sheet, those that it says have to be said again.
+        let over = |o: &Object| op.is_none() && matches!(o.anchor, Anchor::TwoCell(..)) && o.content.turn().is_some_and(|t| ooxml::on_its_side(t.into()));
+        if !h.objects.iter().any(|o| (o.anchor.hold() != Hold::Cells || over(o)) && only(o)) {
             return Ok(());
         }
         let Some(d) = self.drawing(i) else { return Ok(()) };
@@ -454,6 +477,16 @@ impl Editor {
         let mut changed = false;
         for o in h.objects.iter().filter(|o| only(o)) {
             let absolute = match o.anchor.hold() {
+                Hold::Cells if over(o) => {
+                    let Some(x) = anchor(&mut t, o.n) else { continue };
+                    let mut e = std::mem::replace(x, Elem::new(0, ""));
+                    put_anchor(&mut t, &mut e, &o.anchor, h, None);
+                    if let Some(x) = anchor(&mut t, o.n) {
+                        *x = e;
+                    }
+                    changed = true;
+                    continue;
+                }
                 Hold::Cells => continue,
                 Hold::Moves => false,
                 Hold::Nothing => true,
@@ -468,6 +501,23 @@ impl Editor {
             }
             let seen = bbox(h, &o.anchor);
             let [x, y, w, al] = anchor(&mut t, o.n).and_then(|e| held(e, is_drawn)).map_or(seen, |e| own_box(e, seen));
+            // Its size is told apart from that of its cells by the one that it keeps.
+            let side = anchor(&mut t, o.n).and_then(|e| held(e, is_drawn)).is_some_and(lies) && match o.anchor {
+                Anchor::OneCellOnSide(..) => true,
+                Anchor::Absolute(..) => on_its_side(seen)[..2].iter().all(|v| *v > -0.5),
+                _ => false,
+            };
+            let mut e = std::mem::replace(anchor(&mut t, o.n).unwrap(), Elem::new(0, ""));
+            if let Some(f) = held_mut(&mut e, is_drawn).filter(|x| lies(x)).and_then(|x| frame_of(&mut t, x)) {
+                set_frame(f, seen);
+            }
+            if let (Anchor::OneCell(p, ..), Some(from)) = (&o.anchor, e.child_mut("from").filter(|_| o.content.turn().is_some_and(|t| ooxml::on_its_side(t.into())))) {
+                set_corner(from, p);
+            }
+            if let Some(x) = anchor(&mut t, o.n) {
+                *x = e;
+            }
+            let [x, y, w, al] = if side { on_its_side([x, y, w, al]) } else { [x, y, w, al] };
             let (mut size, mut at) = (t.new(&format!("{pre}ext")), t.new(&format!("{pre}pos")));
             set_size(&mut size, w, al);
             at.set_attr("x", &emu(x).to_string());

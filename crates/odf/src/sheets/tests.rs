@@ -1550,8 +1550,8 @@ fn row_heights_go_both_ways() {
         }
         let places = |s: &spreadsheet::Sheet| {
             let mut v: Vec<_> = s.objects.iter().map(|o| match o.anchor {
-                spreadsheet::Anchor::TwoCell(a, b) => (a.row, a.col, b.row, b.col, 0.),
-                spreadsheet::Anchor::OneCell(a, w, h) => (a.row, a.col, 0, 0, (w + h).round()),
+                spreadsheet::Anchor::TwoCell(a, b) | spreadsheet::Anchor::OnSide(a, b) => (a.row, a.col, b.row, b.col, 0.),
+                spreadsheet::Anchor::OneCell(a, w, h) | spreadsheet::Anchor::OneCellOnSide(a, w, h) => (a.row, a.col, 0, 0, (w + h).round()),
                 spreadsheet::Anchor::Absolute(_, _, w, h) => (0, 0, 0, 0, (w + h).round()),
             }).collect();
             v.sort_by_key(|p| p.0);
@@ -1559,6 +1559,27 @@ fn row_heights_go_both_ways() {
         };
         assert_eq!(places(h).len(), 2);
         assert_eq!(places(h), places(k), "{}", h.name);
+    }
+}
+
+/// A shape that lies on its side, when the cells under it have been made wider or taller: the ODS has it where it
+/// was seen, and so has the XLSX that comes out of it.
+#[test]
+fn what_lies_on_its_side_stays_when_its_cells_grow() {
+    use spreadsheet::{edit::Editor, objects::bbox, shapes::Shape};
+    let empty = to_xlsx(&ods(AUTO, r#"<table:table table:name="A"><table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell></table:table-row></table:table>"#, "", "")).unwrap().bytes;
+    for turn in [0., 60., 90., 300.] {
+        let (mut l, mut e) = (workbook(&empty), Editor::new(empty.clone(), false).unwrap());
+        e.insert_shape(&mut l, 0, [200., 100., 160., 40.], &Shape { rotation: turn, ..Shape::new("rect") }).unwrap();
+        e.width(&mut l, 0, 2, 3, 24.).unwrap();
+        e.height(&mut l, 0, 5, 9, 45.).unwrap();
+        let place = |l: &Workbook| bbox(&l.sheets[0], &l.sheets[0].objects[0].anchor);
+        let was = place(&l);
+        assert!(was[2] > 170. || was[3] > 60., "{was:?}");
+        let ods = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+        assert!(ods.warnings.is_empty(), "{:?}", ods.warnings);
+        let now = place(&workbook(&to_xlsx(&ods.bytes).unwrap().bytes));
+        assert!(was.iter().zip(now).all(|(a, b)| (a - b).abs() < 2.), "{turn}: {was:?} {now:?}");
     }
 }
 

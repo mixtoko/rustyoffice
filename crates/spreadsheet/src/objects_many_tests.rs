@@ -524,6 +524,68 @@ fn what_lies_on_its_side() {
         assert_eq!(boxes(&reread(&mut e, &l)), [[210, 220, 40, 160]], "{turn}");
     }
 }
+/// When the cells change their size, what lies on its side over them is, read again, what was on screen: it is the
+/// box that it seems to have that grows with them. One partly over the edge of the sheet, too.
+#[test]
+fn what_lies_on_its_side_grows_as_its_cells() {
+    for turn in [30., 60., 90., 300.] {
+        for hold in [Hold::Cells, Hold::Moves, Hold::Nothing] {
+            for at in [[200., 100., 160., 40.], [200., 100., 40., 160.], [10., 200., 40., 160.], [200., 5., 160., 40.], [200., 100., 90., 90.]] {
+                let (mut l, mut e) = workbook(&["1"]);
+                e.insert_shape(&mut l, 0, at, &Shape { rotation: turn, ..named("A") }).unwrap();
+                e.hold_items(&mut l, 0, &[0], hold).unwrap();
+                let about = |l: &Workbook| bbox(&l.sheets[0], &l.sheets[0].objects[0].anchor);
+                let near = |a: [f64; 4], b: [f64; 4], what: &str| assert!(a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1.5), "{turn} {hold:?} {at:?} {what}: {a:?} / {b:?}");
+                near(about(&l), at, "put");
+                near(about(&reread(&mut e, &l)), at, "put, read");
+                let was = about(&l);
+                e.width(&mut l, 0, 3, 3, 24.).unwrap();
+                near(about(&reread(&mut e, &l)), about(&l), "wider");
+                e.height(&mut l, 0, 5, 9, 45.).unwrap();
+                near(about(&reread(&mut e, &l)), about(&l), "taller");
+                if hold != Hold::Cells {
+                    near([about(&l)[2], about(&l)[3], 0., 0.], [was[2], was[3], 0., 0.], "its size");
+                }
+                if hold == Hold::Nothing {
+                    near(about(&l), was, "its place");
+                }
+                // The rows that come before it take it down, as it is.
+                let [x, y, w, t] = about(&l);
+                e.insert(&mut l, 0, Axis2::Rows, 0, 1).unwrap();
+                let down = if hold == Hold::Nothing { 0. } else { 20. };
+                if at[0] > 100. && at[1] > 50. {
+                    near(about(&l), [x, y + down, w, t], "a row more");
+                }
+                near(about(&reread(&mut e, &l)), about(&l), "a row more, read");
+                e.height(&mut l, 0, 5, 9, 12.).unwrap();
+                near(about(&reread(&mut e, &l)), about(&l), "lower");
+                e.place_items(&mut l, 0, &[(Item::Object(0), at)]).unwrap();
+                near(about(&reread(&mut e, &l)), at, "put again");
+                assert_eq!(l.sheets[0].objects[0].anchor.hold(), hold);
+            }
+        }
+    }
+}
+/// As LibreOffice reads them, one cell or a place say where the box that it seems to have begins, and how big that
+/// one is.
+#[test]
+fn what_lies_on_its_side_with_one_cell() {
+    let (mut l, mut e) = workbook(&["1"]);
+    e.insert_shape(&mut l, 0, [200., 100., 160., 40.], &Shape { rotation: 90., ..named("A") }).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let x = String::from_utf8(q.part("xl/drawings/drawing1.xml").unwrap().to_vec()).unwrap();
+    let (i, j) = (x.find("<xdr:from>").unwrap(), x.find("</xdr:to>").unwrap() + 9);
+    let k = x.find("<xdr:to>").unwrap();
+    let ext = |w: u32, t: u32| format!("<xdr:ext cx=\"{}\" cy=\"{}\"/>", w * 9525, t * 9525);
+    let pos = format!("<xdr:pos x=\"{}\" y=\"{}\"/>", 260 * 9525, 40 * 9525);
+    for (kind, start) in [("oneCell", &x[i..k]), ("absolute", &pos)] {
+        let of = |x: &str| x.replace("twoCellAnchor", &format!("{kind}Anchor")).into_bytes();
+        for (size, is) in [(ext(40, 160), [200, 100, 160, 40]), (ext(160, 40), [260, 40, 160, 40])] {
+            q.set("xl/drawings/drawing1.xml", of(&format!("{}{start}{size}{}", &x[..i], &x[j..])));
+            assert_eq!(boxes(&Workbook::from_package(&mut q, &mut |_| {}).unwrap()), [is], "{kind}");
+        }
+    }
+}
 /// The files of before said the cells as if nothing was turned, and they are read as they were.
 #[test]
 fn what_lies_on_its_side_in_an_older_file() {

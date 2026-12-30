@@ -361,9 +361,10 @@ fn hex(c: Color) -> String {
     format!("#{:06x}", c & 0xFF_FFFF)
 }
 
-/// Where something is that begins that far inside of a row or a column: nowhere further in a hidden one.
+/// Where something is that begins that far inside of a row or a column: as here and in Excel, no further than its end, that may have been
+/// brought nearer since.
 fn inside(far: f64, start: impl Fn(u32) -> f64, k: u32) -> f64 {
-    if far > 0. && start(k + 1) <= start(k) { 0. } else { far }
+    if far > 0. { far.min((start(k + 1) - start(k)).max(0.)) } else { far }
 }
 /// Row, column, and how far inside of them.
 type Corner = (u32, u32, f64, f64);
@@ -374,7 +375,7 @@ fn start_of(p: Corner, left: impl Fn(u32) -> f64, top: impl Fn(u32) -> f64) -> (
     let seen = |k: u32, far: f64, start: &dyn Fn(u32) -> f64, most: u32| {
         let at = start(k);
         if start(k + 1) > at {
-            return (k, far);
+            return (k, far.min(start(k + 1) - at));
         }
         // The first one that is not before it, and with none before, the first that is seen.
         let first = |reached: &dyn Fn(u32) -> bool| {
@@ -3096,14 +3097,18 @@ impl Xlsx {
                 _ => continue,
             };
             let turned = turn_of(a);
-            let own = turned.filter(|_| &*a.name == "twoCellAnchor").and_then(|t| Some((t, own_box(a)?)));
-            let ((x, y), (w, h)) = match own {
+            let own = turned.and_then(|t| Some((t, own_box(a)?)));
+            let ((x, y), (w, h)) = match own.filter(|_| &*a.name == "twoCellAnchor") {
                 // One that goes over the edge of the sheet has only the cells of what is inside.
                 Some((turn, own)) => {
                     let (left, top) = cell.map_or((0., 0.), |c| place((c.0, c.1, 0., 0.)));
                     let [x, y, mut w, mut h] = ooxml::past_the_edge([left + x, top + y, w, h], own, turn);
                     // Over hidden columns or rows it takes nothing, and where it ends is not said below: its size
                     // would be lost.
+                    if (w <= 1. || h <= 1.) && a.attr("editAs").is_none_or(|e| e == "twoCell") {
+                        let said = |k: &str, p: Corner| format!(" ro:{k}=\"{} {} {} {}\"", p.0, p.1, short(p.2), short(p.3));
+                        own_place = said("start", point(a.child("from"))) + &said("end", point(a.child("to")));
+                    }
                     let (wide, high) = if ooxml::on_its_side(turn) { (own[3], own[2]) } else { (own[2], own[3]) };
                     if w <= 1. {
                         w = wide.max(w);
@@ -3118,7 +3123,7 @@ impl Xlsx {
             let ((x, y), (w, h), end) = match turned {
                 // Excel says the cells of what lies on its side as if it had been turned a quarter. And
                 // where it ends is not said: LibreOffice fits the rows again, and would deform it.
-                Some(turn) if &*a.name == "twoCellAnchor" && ooxml::on_its_side(turn) && !own.is_some_and(|(_, b)| ooxml::as_not_turned((w, h), (b[2], b[3]))) => ((x + (w - h) / 2., y + (h - w) / 2.), (h, w), None),
+                Some(turn) if ooxml::on_its_side(turn) && !own.is_some_and(|(_, b)| ooxml::as_not_turned((w, h), (b[2], b[3]))) => ((x + (w - h) / 2., y + (h - w) / 2.), (h, w), None),
                 Some(_) => ((x, y), (w, h), None),
                 None => ((x, y), (w, h), end),
             };
