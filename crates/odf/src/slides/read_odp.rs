@@ -931,6 +931,8 @@ impl<'a, 'b> Odp<'a, 'b> {
         };
         master_def.title = level("title");
         master_def.subtitle = level("subtitle");
+        // As it is written in its layout: with no bullet, what its style says of margins is said by each paragraph.
+        (master_def.subtitle.bullet, master_def.subtitle.margin_left, master_def.subtitle.indent) = (Some(Bullet::Nothing), Some(0), Some(0));
         let list = self.string("presentation", Some(&format!("{name}-outline1")), Scope::Styles, true).iter().find_map(|e| e.child("style:graphic-properties")?.child("text:list-style"));
         master_def.body = (1..=9)
             .map(|i| {

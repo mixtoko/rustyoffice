@@ -490,3 +490,21 @@ fn a_line_without_paint_is_not_seen() {
     let l = pptx_model(&q.write().unwrap()).slides[0].shapes[0].line.clone().unwrap();
     assert_eq!((l.color.unwrap().rgb, l.width), (0x00FF00, 38_100));
 }
+
+/// In a layout without subtitle, its points have the margins of the body: they came back closer to their bullets.
+#[test]
+fn points_in_a_subtitle_keep_their_margins() {
+    let (mut e, mut f) = (presentation::edit::Editor::blank(), render::Fonts::default());
+    let s = e.draw(0, &mut f).unwrap().1.pop().unwrap();
+    let zero = presentation::edit::BodyPos { p: 0, i: 0 };
+    e.write(0, s.id, s.text.unwrap().body, zero, zero, "one\ntwo", &[]).unwrap();
+    e.change_layouts(&[0], 4, &mut f).unwrap();
+    let places = |b: &[u8]| {
+        let mut e = presentation::edit::Editor::new(b.to_vec()).unwrap();
+        e.draw(0, &mut Fonts::default()).unwrap().0.commands.iter().filter_map(|c| if let render::Command::Text { x, shape, .. } = c { Some((x.round(), shape.text.to_string())) } else { None }).collect::<Vec<_>>()
+    };
+    let b = e.bytes().unwrap();
+    let was = places(&b);
+    assert!(was.iter().any(|w| w.1.contains("two")), "{was:?}");
+    assert_eq!(places(&crate::slides::to_pptx(&from_pptx(&b).unwrap().bytes).unwrap().bytes), was);
+}
