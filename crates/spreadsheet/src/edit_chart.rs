@@ -603,6 +603,25 @@ mod tests {
         e.undo(&mut l, false).unwrap();
         assert_eq!(codes(&mut e, &l), ["General"]);
     }
+    /// Words where a chart has its numbers across are counted, also once numbers written over them are undone.
+    #[test]
+    fn words_across_are_counted_again() {
+        let (mut l, mut e) = book();
+        e.write(&mut l, 0, (1..5).map(|f| (f, 0, (f * 10).to_string())).collect()).unwrap();
+        e.insert_chart(&mut l, 0, Range::read("A1:B5").unwrap(), preset::SCATTER).unwrap();
+        let across = |e: &mut Editor, l: &Workbook| {
+            let x = String::from_utf8(ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap().part("xl/charts/chart1.xml").unwrap()).unwrap();
+            let x = x.split("<c:xVal>").nth(1).unwrap().split("</c:xVal>").next().unwrap().to_string();
+            x.split("<c:v>").skip(1).map(|t| t.split('<').next().unwrap().to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(across(&mut e, &l), ["10", "20", "30", "40"]);
+        e.write(&mut l, 0, (1..5).map(|f| (f, 0, format!("w{f}"))).collect()).unwrap();
+        assert_eq!(across(&mut e, &l), ["1", "2", "3", "4"]);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(across(&mut e, &l), ["10", "20", "30", "40"]);
+        e.undo(&mut l, true).unwrap();
+        assert_eq!(across(&mut e, &l), ["1", "2", "3", "4"]);
+    }
     /// The cells of the chart have formulas, and what changes is what they ask for: opened again, so
     /// that nothing is known to be of this session.
     #[test]

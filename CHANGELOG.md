@@ -59,7 +59,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in an ODT, a page break followed by a column break keeps the page left empty; a section in the same page with paper of another size begins a new one, as is seen; and an index whose title is in a list, or has a drop cap, stays in its page and keeps it.
 - RustyWriter: in an ODT, a first page with its own empty header does not push the text of the other pages, which have none.
 - RustyWriter: in an ODT, the letters of a list whose text is in capitals, or in small capitals, are so too when it is opened again.
-- RustyCalc: undoing a number format also undoes it in the numbers that a chart keeps of its cells, which are the ones other programs show.
+- RustyCalc: undoing a number format also undoes it in the numbers that a chart keeps of its cells, which are the ones other programs show. In a scatter chart, words across are counted again after undoing numbers written over them.
 
 ## [0.14.4-beta] - 2026-12-30
 

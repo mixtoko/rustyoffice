@@ -290,9 +290,13 @@ fn refresh(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u6
         }
         now.push(x);
     }
-    // Texts where numbers are asked for are counted: 1, 2, 3…
+    // Texts where numbers are asked for are counted: 1, 2, 3… The numbers there were there before do not stay.
     if numbers && matches!(parent, "cat" | "xVal") && now.iter().any(Option::is_none) {
-        return None;
+        let texts = (r.f0..=r.f1).flat_map(|f| (r.c0..=r.c1).map(move |c| (f, c))).any(|(f, c)| of(f, c).is_none() && !l.visible(h, f, c).is_empty());
+        if !texts {
+            return None;
+        }
+        now.iter_mut().enumerate().for_each(|(k, x)| *x = Some((k + 1).to_string()));
     }
     let kind = if numbers { "numCache" } else if e.is("datalabelsRange") { "dlblRangeCache" } else { "strCache" };
     renew(e.child_mut(kind)?, now, numbers, true, t)
