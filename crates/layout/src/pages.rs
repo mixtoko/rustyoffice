@@ -226,7 +226,7 @@ impl Checkpoint {
         let drawn = |x: &DrawList, y: &DrawList| (x.cmds.len(), x.objects.len(), x.texts.len()) == (y.cmds.len(), y.objects.len(), y.texts.len()) && x.texts.iter().zip(&y.texts).all(t);
         // What the end of the block before has at the foot of the page and beside the text.
         let around = |a: &PageState, b: &PageState| {
-            let n = |p: &PageState| (p.notes.len(), p.notes_height.to_bits(), p.bottom.to_bits(), p.lines.len(), p.first_number);
+            let n = |p: &PageState| (p.notes.len(), p.notes_height.to_bits(), p.bottom.to_bits(), p.lines.len(), p.lines.last().map(|l| (l.3, l.4)), p.first_number);
             n(a) == n(b) && a.refs == b.refs && a.exclusions == b.exclusions && drawn(&a.behind, &b.behind) && drawn(&a.in_front, &b.in_front)
                 && a.notes.iter().zip(&b.notes).all(|(x, y)| x.height.to_bits() == y.height.to_bits() && drawn(&x.d, &y.d))
         };
@@ -777,7 +777,7 @@ impl<'a> Engine<'a> {
             Some(p) if p.sec != self.sec => (self.s().page_num_start.unwrap_or(p.num + 1), true),
             Some(p) => (p.num + 1, false),
         };
-        let first_number = self.first_line_number();
+        let first_number = self.first_line_number(self.page_list.last());
         let earlier = self.page_list.last().map(|p| p.last_headings()).unwrap_or_default();
         self.page_list.push(PageState { sec: self.sec, until: self.sec, num, first_line, first_number, earlier, ..Default::default() });
         self.say_page();
@@ -2652,7 +2652,7 @@ impl<'a> Engine<'a> {
             down = if s.vertical == Vertical::Center { free / 2. } else { free };
         }
         let mut numbers = DrawList::default();
-        self.line_number_marks(p.sec, p.first_number, &p.lines, &mut numbers.cmds);
+        self.line_number_marks(&p.lines, &mut numbers.cmds);
         d.put(numbers, 0., down);
         d.put(p.body, 0., down);
         if !p.notes.is_empty() {
