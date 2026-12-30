@@ -593,3 +593,20 @@ fn a_heading_in_a_list_says_which_one() {
     };
     assert_eq!(marks(back), marks(b));
 }
+
+/// A field that is locked says what it said, also where ODF has one like it, which would be counted again.
+#[test]
+fn fields_that_are_locked_stay_locked() {
+    for i in ["DATE \\@ &quot;d/M/yyyy&quot;", "TIME", "PAGE", "SEQ Figure \\* ARABIC", "AUTHOR", "REF m \\h", "PAGEREF m \\h", "FILENAME", "MERGEFIELD a", "SECTIONPAGES", "=1+1"] {
+        let old = format!("<w:p><w:r><w:fldChar w:fldCharType=\"begin\" w:fldLock=\"1\"/></w:r><w:r><w:instrText> {i} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>7</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>");
+        let new = format!("<w:p><w:fldSimple w:instr=\" {i} \" w:fldLock=\"1\"><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p>");
+        for (body, locked) in [(old.clone(), 1), (new, 1), (old.replace(" w:fldLock=\"1\"", ""), 0)] {
+            let x = docx(&body, "", "", "", "");
+            let (content, back, _) = round(&x);
+            let doc = String::from_utf8(ooxml::Package::from_bytes(back).unwrap().part("word/document.xml").unwrap()).unwrap();
+            assert_eq!(doc.matches("w:fldLock=\"1\"").count(), locked, "{doc}");
+            assert!(doc.contains(i) && doc.matches(">7<").count() == 1 && doc.matches("\"begin\"").count() + doc.matches("<w:fldSimple").count() == 1, "{doc}");
+            assert_eq!(content.matches("ro:locked").count(), locked, "{content}");
+        }
+    }
+}

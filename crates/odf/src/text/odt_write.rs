@@ -1311,6 +1311,10 @@ impl OdtWriter<'_> {
             if let Some(k) = tag(o).filter(|_| starts || next_column) {
                 o.insert_str(from + k, if starts { " ro:starts=\"page\"" } else { " ro:starts=\"column\"" });
             }
+            // For others it is a paragraph more; here it is put together again.
+            if let Some(k) = tag(o).filter(|_| k > 0) {
+                o.insert_str(from + k, " ro:goes-on=\"true\"");
+            }
             if last && after == Some(Break::Page) && p.mark.is_none() && !p.ins.iter().any(|i| matches!(i, Ins::ChangeStart { .. })) {
                 if let Some(k) = tag(o) {
                     o.insert_str(from + k, " ro:ends=\"page\"");

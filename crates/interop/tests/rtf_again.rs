@@ -126,3 +126,21 @@ fn a_drop_cap_in_a_numbered_heading_does_not_count_twice() {
         assert_eq!(marks(&b), right, "{how}");
     }
 }
+
+/// A field that is locked is still so, and the one inside another has its own.
+#[test]
+fn locked_fields_stay_locked() {
+    let field = |i: &str, lock: &str| format!("<w:r><w:fldChar w:fldCharType=\"begin\"{lock}/></w:r><w:r><w:instrText> {i} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>7</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
+    let lock = " w:fldLock=\"1\"";
+    let body = format!("<w:p>{}{}{}{}</w:p>", field("DATE \\@ &quot;d/M/yyyy&quot;", lock), field("PAGE", ""), field("AUTHOR", lock), field("TITLE", ""));
+    let first = rtf(&docx_of(&body));
+    let read = |b: Vec<u8>| {
+        let x = String::from_utf8(ooxml::Package::from_bytes(b).unwrap().part("word/document.xml").unwrap().to_vec()).unwrap();
+        x.split("w:fldCharType=\"begin\"").skip(1).map(|f| (f.starts_with(lock), f.split("<w:instrText").nth(1).unwrap().split_once('>').unwrap().1.split_whitespace().next().unwrap().to_string())).collect::<Vec<_>>()
+    };
+    let all = [(true, "DATE"), (false, "PAGE"), (true, "AUTHOR"), (false, "TITLE")].map(|(l, n)| (l, n.to_string()));
+    assert_eq!(read(docx(&first)), all, "{}", String::from_utf8_lossy(&first));
+    let inside = br"{\rtf1{\field\fldlock{\*\fldinst { IF {\field{\*\fldinst { PAGE }}{\fldrslt 1}} = 1 a b }}{\fldrslt a}}{\field{\*\fldinst { TITLE }}{\fldrslt t}}\par}";
+    let x = read(docx(inside));
+    assert!(x.iter().filter(|f| f.0).count() == 1 && x.iter().all(|f| f.0 == (f.1 == "IF")), "{x:?}");
+}

@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: in an ODT, a page or column break in the middle of a paragraph no longer makes two of it when it is opened again.
+- RustyWriter: a field that is locked (Ctrl+F11 in Word) stays locked, and with its format, in ODT and RTF.
+- RustyWriter: opening an ODT with letters that have a border on some sides only says that in DOCX and RTF it becomes a box.
 - RustyImpress and RustyDraw: a line or a connector with no words yet keeps the letter format given to it in ODP and ODG.
 - RustyDraw: what is written beside the length of a dimension line, or instead of it, is seen and is kept in ODG.
 - RustyWriter: in an ODT, sections of a single column keep the space for when they have more also when each has its own.
