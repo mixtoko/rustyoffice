@@ -20,6 +20,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: the text of a line stays in its middle after aligning it and saving in ODP or ODG.
 - RustyImpress: in an ODP, the lines of a subtitle that are moved to a deeper level do not get bullets, which were gone when it was opened again.
 - RustyImpress and RustyDraw: a Fontwork that only has a field, such as the date, keeps its colours in ODP and ODG. It turned black.
+- RustyWriter: in an ODT, a page break inside a table cell, or before a mark of an index, stays where it was when it is opened again. The table, or what came next, went lower.
+- RustyWriter: a drop cap keeps its height and goes with its paragraph when a list, a style or more space is put over several paragraphs, and an ODT keeps the size given to it.
 
 ## [0.14.4-beta] - 2026-12-30
 
