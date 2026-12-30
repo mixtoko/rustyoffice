@@ -283,6 +283,7 @@ pub fn split_drop_cap(p: &Paragraph) -> Option<(Paragraph, Paragraph)> {
         }
     }
     let frame = Paragraph {
+        only_page: false,
         style: p.style.clone(),
         pp: PropP { drop_cap: Some(DropCap { letters: 0, own: None, ..d }), before: Some(0.), after: Some(0.), line_spacing: Some(LineRule::Exact(tall)), ..Default::default() },
         pc: PropC::default(),

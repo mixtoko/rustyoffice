@@ -704,6 +704,15 @@ fn every_page_break_is_still_one() {
         let [a, b] = before_and_after(super::tests_roundtrip::docx(&format!("<w:p>{first}{y}</w:p>"), "", "", "", ""));
         assert_eq!((a.lines().count(), &a), (2, &b), "{first}");
     }
+    // Nor does it make a paragraph more, which would have a number in its margin.
+    for first in [PAGE, column] {
+        let numbered = super::tests_roundtrip::docx(&format!("<w:p>{first}{y}</w:p>{}<w:sectPr><w:lnNumType w:countBy=\"1\"/></w:sectPr>", said("b")), "", "", "", "");
+        let back = to_docx(&from_docx(&numbered).unwrap().bytes).unwrap().bytes;
+        let paragraphs = |b: &[u8]| Editor::new(b.to_vec()).unwrap().doc.sections[0].blocks.len();
+        assert_eq!((paragraphs(&numbered), paragraphs(&back)), (2, 2), "{first}");
+        let [a, b] = before_and_after(numbered);
+        assert_eq!((a.lines().count(), &a), (2, &b), "{first}");
+    }
     // With columns, the second one of the next page.
     let [a, b] = before_and_after(super::tests_roundtrip::docx(&format!("<w:p>{x}{PAGE}</w:p><w:p>{column}{y}</w:p><w:sectPr><w:cols w:num=\"2\"/></w:sectPr>"), "", "", "", ""));
     assert_eq!((a.lines().count(), &a), (2, &b));
@@ -913,4 +922,22 @@ fn a_note_by_itself_keeps_its_letters() {
     let [a, b] = before_and_after(docx);
     assert!(a.contains("Below"), "{a}");
     assert_eq!(a, b);
+}
+
+/// A border of the page that does not fit in the margin does not take room from the text: it made it
+/// one page more. Its place comes back.
+#[test]
+fn a_border_out_of_the_paper_leaves_the_text_as_it_was() {
+    let borders = ["top", "left", "bottom", "right"].map(|s| format!("<w:{s} w:val=\"single\" w:sz=\"8\" w:space=\"12\" w:color=\"000000\"/>")).concat();
+    let body = format!("<w:p><w:r><w:t>a</w:t></w:r></w:p><w:sectPr><w:pgSz w:w=\"6000\" w:h=\"6000\"/><w:pgMar w:top=\"1000\" w:right=\"100\" w:bottom=\"0\" w:left=\"1000\" w:header=\"0\" w:footer=\"0\" w:gutter=\"0\"/><w:pgBorders w:offsetFrom=\"text\">{borders}</w:pgBorders></w:sectPr>");
+    let look = |b: &[u8]| {
+        let e = Editor::new(b.to_vec()).unwrap();
+        let s = &e.doc.sections[0];
+        (s.margin, format!("{:?}", s.borders))
+    };
+    let first = super::tests_roundtrip::docx(&body, "", "", "", "");
+    let odt = from_docx(&first).unwrap().bytes;
+    let x = String::from_utf8(Package::from_bytes(odt.clone()).unwrap().part("styles.xml").unwrap()).unwrap();
+    assert!(x.contains("fo:margin-right=\"0pt\"") && x.contains("fo:padding-right=\"4pt\"") && x.contains("fo:border-bottom=\"none\""), "{x}");
+    assert_eq!(look(&to_docx(&odt).unwrap().bytes), look(&first));
 }
