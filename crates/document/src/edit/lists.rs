@@ -379,13 +379,17 @@ impl Editor {
         })
     }
 
-    /// Takes away the paragraphs of the cells another one covers and those of the drop caps: nobody sees
-    /// their number, but in a list they would be counted.
+    /// Takes away the paragraphs of the cells another one covers, those of the drop caps and those that are
+    /// there only to end a section of an ODF document, which are as low as they can be: nobody sees their
+    /// number, but in a list they would be counted.
     pub(super) fn drop_covered(&self, v: &mut Vec<u32>) {
         let Some(first) = v.first() else { return };
         let mut covered = HashSet::new();
         self.root(*first).walk(&mut |x| {
             if x.is("p") && x.child("pPr").and_then(|p| p.child("framePr")).and_then(|f| f.attr("dropCap")).is_some_and(|d| d != "none") {
+                covered.insert(x.id);
+            }
+            if x.is("p") && x.attr("end").is_some() && x.child("r").is_none() {
                 covered.insert(x.id);
             }
             if x.is("tc") && table_layout::vmerge(x) == Some(false) {
