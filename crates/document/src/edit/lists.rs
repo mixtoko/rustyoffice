@@ -358,6 +358,7 @@ impl Editor {
                 v = self.ids.iter().copied().filter(|p| own(self, *p) == Some(n)).collect();
             }
         }
+        self.drop_covered(&mut v);
         let (part, mut a) = self.numbering_tree()?;
         let numbered = levels.first().is_some_and(|l| l.format != "bullet");
         // The list just above goes on, if it is the same.
@@ -378,6 +379,20 @@ impl Editor {
         })
     }
 
+    /// Takes away the paragraphs of the cells another one covers: nobody sees them, but in a list they
+    /// would be counted.
+    pub(super) fn drop_covered(&self, v: &mut Vec<u32>) {
+        let Some(first) = v.first() else { return };
+        let mut covered = HashSet::new();
+        self.root(*first).walk(&mut |x| {
+            if x.is("tc") && table_layout::vmerge(x) == Some(false) {
+                x.walk(&mut |p| if p.is("p") { covered.insert(p.id); });
+            }
+        });
+        if v.iter().any(|p| !covered.contains(p)) {
+            v.retain(|p| !covered.contains(p));
+        }
+    }
     fn put_in_list(&mut self, p: u32, num: i64, level: usize, style: &Option<ListStyle>) -> R<()> {
         let (pp, i, mut x) = self.place(p)?;
         if x.child("pPr").is_none() {

@@ -4541,7 +4541,10 @@ impl Editor {
     }
     pub fn paragraphs_with(&mut self, sel: Selection, f: &ParaFormat) -> R<Selection> {
         let style = if let ParaFormat::Style(k) = f { Some(self.style_id(k)?) } else { None };
-        let v = self.selected_paragraphs(sel);
+        let mut v = self.selected_paragraphs(sel);
+        if let ParaFormat::List(Some(_)) = f {
+            self.drop_covered(&mut v);
+        }
         let num = match f {
             ParaFormat::List(Some(n)) => Some(self.list(*n, v.first().copied())?),
             _ => None,
