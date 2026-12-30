@@ -1438,6 +1438,10 @@ impl<'a> Reader<'a> {
     /// The first block of a section says how far its columns would be, if it is not as in the others, and
     /// which headers it has if it goes on in the page of another one.
     fn own_gap(&mut self, c: &E) {
+        // Only there: each one that says its headers has them read again.
+        if self.sections.last().is_some_and(|s| s.blocks.iter().any(|b| !matches!(b, Block::Open(_)))) {
+            return;
+        }
         if let Some(n) = c.attr("ro:heads").filter(|n| self.master_page(n).is_some()) {
             let p = self.page_of(n);
             for x in [Some(&mut self.page), self.sections.last_mut().filter(|s| s.continuous).map(|s| &mut s.page)].into_iter().flatten() {
@@ -1749,7 +1753,7 @@ impl<'a> Reader<'a> {
                             let before = std::mem::take(v);
                             self.set(before);
                             self.new_page(x);
-                        } else if flow {
+                        } else if flow && v.is_empty() {
                             self.own_gap(x);
                         }
                         let b = self.with_tables(x, Some(en));

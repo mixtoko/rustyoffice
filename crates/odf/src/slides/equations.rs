@@ -296,6 +296,87 @@ impl Alone<'_> {
     }
 }
 
+/// What an object has not of the shape that had only an equation: where it was, how its text went in it and its
+/// bullet. It goes beside the object (`ro:alone`), with where that one was put.
+pub(super) const ALONE: &str = "alone";
+const MAX_FONT: usize = 200;
+fn has_bullet(p: &Paragraph) -> bool {
+    p.bullet.as_ref().is_some_and(|b| *b != Bullet::Nothing)
+}
+fn alone_said(a: &Alone, b: &Rect, at: &Rect) -> String {
+    let maybe = |v: Option<String>| v.unwrap_or_else(|| "-".into());
+    let space = |s: Option<Space>| maybe(s.and_then(|s| match s {
+        Space::Pct(v) => Some(format!("p{v}")),
+        Space::Pt(v) => Some(format!("t{v}")),
+        _ => None,
+    }));
+    let size = |s: Option<BulletSize>| maybe(s.map(|s| match s {
+        BulletSize::Part(v) => format!("p{v}"),
+        BulletSize::Points(v) => format!("t{v}"),
+    }));
+    let color = |c: Option<Color>| maybe(c.map(|c| c.rgb.to_string()));
+    let [l, t, r, d] = a.t.margins.unwrap_or([91_440, 45_720, 91_440, 45_720]);
+    let anchor = match a.t.anchor { Some(TextAnchor::Medium) => "m", Some(TextAnchor::Bottom) => "b", _ => "t" };
+    let align = match a.p.align { Some(Align::Left) => "l", Some(Align::Center) => "c", Some(Align::Right) => "r", Some(Align::Just) => "j", None => "-" };
+    let bullet = match &a.p.bullet {
+        None => "-".into(),
+        Some(Bullet::Nothing) => "n".into(),
+        Some(Bullet::CharProps { c, font, color: k, size: s }) => format!("c {c} {} {} {}", size(*s), color(*k), font.as_deref().unwrap_or("")),
+        // The picture is not in the file.
+        Some(Bullet::Image { .. }) => "c \u{2022} - - ".into(),
+        Some(Bullet::Num { kind, start, color: k, size: s }) => format!("a {kind} {start} {} {}", size(*s), color(*k)),
+    };
+    let wrap = maybe(a.t.wrap.map(|w| (w as u8).to_string()));
+    let p = a.p;
+    let [left, indent] = [p.margin_left, p.indent].map(|v| maybe(v.map(|v| v.to_string())));
+    format!(
+        "{} {} {} {} {} {} {} {} {l} {t} {r} {d} {anchor} {wrap} {} {align} {} {left} {indent} {} {} {};{bullet}",
+        b.x, b.y, b.w, b.h, at.x, at.y, at.w, at.h, a.t.centered as u8, p.level, space(p.before), space(p.after), space(p.line_spacing)
+    )
+}
+/// Puts it back in a shape made by [`into_shape`], if the object has the size it was given.
+pub(super) fn alone_again(f: &mut Shape, said: &str) -> Option<()> {
+    let (v, bullet) = said.split_once(';')?;
+    let v: Vec<&str> = v.split(' ').collect();
+    let [bx, by, bw, bh, x, y, w, h, l, t, r, d, anchor, wrap, centered, align, level, left, indent, before, after, line] = v[..] else { return None };
+    let emu = |s: &str| s.parse::<Emu>().ok().filter(|v| v.abs() <= 1_000_000_000_000);
+    let (at, was) = ([emu(x)?, emu(y)?, emu(w)?, emu(h)?], [emu(bx)?, emu(by)?, emu(bw)?, emu(bh)?]);
+    // A length in centimetres is not so exact.
+    if was[2] < 0 || was[3] < 0 || (f.bbox.w - at[2]).abs() > 1000 || (f.bbox.h - at[3]).abs() > 1000 {
+        return None;
+    }
+    let measure = |s: &str| -> Option<(u8, f32)> { Some((*s.as_bytes().first()?, s.get(1..)?.parse::<f32>().ok().filter(|v| (0. ..=4000.).contains(v))?)) };
+    let space = |s: &str| measure(s).and_then(|(k, v)| match k { b'p' => Some(Space::Pct(v)), b't' => Some(Space::Pt(v)), _ => None });
+    let size = |s: &str| measure(s).and_then(|(k, v)| match k { b'p' => Some(BulletSize::Part(v)), b't' => Some(BulletSize::Points(v)), _ => None });
+    let color = |s: &str| s.parse::<u32>().ok().map(Color::from_rgb);
+    let b: Vec<&str> = bullet.splitn(5, ' ').collect();
+    let bullet = match b[..] {
+        ["n"] => Some(Bullet::Nothing),
+        ["c", c, s, k, font] => {
+            let c = c.chars().next().filter(|c| !c.is_control())?;
+            let font = Some(font).filter(|f| !f.is_empty() && f.len() <= MAX_FONT && !f.contains(char::is_control)).map(String::from);
+            Some(Bullet::CharProps { c: c.into(), font, color: color(k), size: size(s) })
+        }
+        ["a", kind, start, s, k] if !kind.is_empty() && kind.len() <= 40 && kind.bytes().all(|b| b.is_ascii_alphanumeric()) => Some(Bullet::Num { kind: kind.into(), start: start.parse().ok().filter(|n| (1..=32_767).contains(n))?, color: color(k), size: size(s) }),
+        _ => None,
+    };
+    let margins = [emu(l)?, emu(t)?, emu(r)?, emu(d)?];
+    let body = f.text.as_deref_mut()?;
+    let p = body.paragraphs.first_mut()?;
+    p.align = match align { "l" => Some(Align::Left), "c" => Some(Align::Center), "r" => Some(Align::Right), "j" => Some(Align::Just), _ => None };
+    (p.level, p.bullet) = (level.parse::<u8>().ok()?.min(8), bullet);
+    (p.margin_left, p.indent) = (emu(left), emu(indent));
+    (p.before, p.after, p.line_spacing) = (space(before), space(after), space(line));
+    body.anchor = Some(match anchor { "m" => TextAnchor::Medium, "b" => TextAnchor::Bottom, _ => TextAnchor::Top });
+    (body.margins, body.centered) = (Some(margins), centered == "1");
+    body.wrap = match wrap { "0" => Some(false), "1" => Some(true), _ => None };
+    // It goes with the object if somebody moved it, but not for what a length in centimetres rounds.
+    let moved = |now: Emu, at: Emu| if (now - at).abs() > 1000 { now - at } else { 0 };
+    let (dx, dy) = (moved(f.bbox.x, at[0]), moved(f.bbox.y, at[1]));
+    (f.bbox.x, f.bbox.y, f.bbox.w, f.bbox.h) = (was[0] + dx, was[1] + dy, was[2], was[3]);
+    Some(())
+}
+
 /// The parts of an object: `content.xml` and `settings.xml`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Part {
@@ -317,18 +398,22 @@ pub(crate) fn manifest(i: usize) -> String {
 pub(super) fn to_objects(p: &mut Pres) {
     let mut fonts = Fonts::default();
     let mut made = std::mem::take(&mut p.formulas);
+    let mut bullets = false;
     for l in &mut p.slides {
         // An effect on a paragraph needs a paragraph.
         let built: std::collections::HashSet<u32> = super::animations::paragraph_targets(&l.animations).into_iter().map(|t| t.0).collect();
         let master = p.masters.get(l.master.min(p.masters.len().saturating_sub(1)));
         each(&mut l.shapes, &mut |f| {
             if f.id.is_none_or(|i| !built.contains(&i)) {
-                to_object(f, master, &mut made, &mut fonts);
+                bullets |= to_object(f, master, &mut made, &mut fonts);
             }
         });
         plain(&mut l.notes);
     }
     p.formulas = made;
+    if bullets {
+        p.warnings.insert("las viñetas de las ecuaciones que van solas se guardan, pero otros programas no las enseñan".into());
+    }
 }
 fn each(v: &mut [Shape], g: &mut dyn FnMut(&mut Shape)) {
     for f in v {
@@ -372,25 +457,30 @@ pub(crate) fn part(e: &Equation, size: f32, color: u32, was: Option<&Was>) -> (P
     };
     (Part { content: mathml::write_typed(e, &text, (color != 0).then_some(color)), settings: settings_xml(size, was.map_or("", |w| w.settings)) }, typed.is_some())
 }
-fn to_object(f: &mut Shape, master: Option<&Master>, made: &mut Vec<Part>, fonts: &mut Fonts) {
+/// Whether it had a bullet, which an object has not.
+fn to_object(f: &mut Shape, master: Option<&Master>, made: &mut Vec<Part>, fonts: &mut Fonts) -> bool {
     if alone(f).is_none() {
-        return;
+        return false;
     }
     if let Some(m) = master.filter(|_| f.placeholder.is_some()) {
         expand(f, m);
     }
-    let Some(a) = alone(f) else { return };
+    let Some(a) = alone(f) else { return false };
     let (size, color) = (a.size(), a.color());
     // As it was, if it is the same.
     let was = super::extras::get(&f.extras, KEY).and_then(was);
     let (object, own) = part(a.e, size, color, was.as_ref());
     let same = own && was.is_some_and(|w| w.size == size && (w.w, w.h) == (f.bbox.w, f.bbox.h));
     let place = if same { f.bbox } else { a.place(&f.bbox, natural(a.e, size, fonts)) };
+    let bullet = has_bullet(a.p);
+    let said = (bullet || !same && a.t.anchor != Some(TextAnchor::Medium)).then(|| alone_said(&a, &f.bbox, &place));
     made.push(object);
     f.kind = Kind::Formula(made.len() - 1);
     f.bbox = place;
-    f.extras.retain(|e| e.0 != KEY);
+    f.extras.retain(|e| e.0 != KEY && e.0 != ALONE);
+    f.extras.extend(said.map(|s| (ALONE.to_string(), s)));
     (f.text, f.placeholder) = (None, None);
+    bullet
 }
 fn settings_xml(size: f32, own: &str) -> String {
     let mut o = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">");

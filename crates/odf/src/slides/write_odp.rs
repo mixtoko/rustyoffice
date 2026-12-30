@@ -843,7 +843,7 @@ fn along(b: &Rect, level: bool) -> bool {
     ((turn + 180.).rem_euclid(360.) - 180.).abs() < 0.5
 }
 fn gradient_attrs(g: &Gradient, runs: Option<&str>, ctx: &mut Ctx) -> String {
-    let Some((d, veil)) = gradient_parts(g, runs) else { return " draw:fill=\"none\"".into() };
+    let Some((d, veil)) = parts_of(g, runs, true) else { return " draw:fill=\"none\"".into() };
     let i = ctx.com.gradients.place(d);
     let see = match veil {
         Some(Ok(d)) => format!(" draw:opacity=\"100%\" draw:opacity-name=\"Transparencia{}\"", ctx.com.veils.place(d) + 1),
@@ -854,7 +854,12 @@ fn gradient_attrs(g: &Gradient, runs: Option<&str>, ctx: &mut Ctx) -> String {
 }
 /// What goes in the `draw:gradient` of a gradient after its name, and what is seen through it: that of its
 /// `draw:opacity`, or the same everywhere, in per cent.
-pub(crate) fn gradient_parts(g: &Gradient, runs: Option<&str>) -> Option<(String, Option<Result<String, f32>>)> {
+pub(crate) fn gradient_parts(g: &Gradient, runs: Option<&str>) -> Option<GradientParts> {
+    parts_of(g, runs, false)
+}
+type GradientParts = (String, Option<Result<String, f32>>);
+/// `themed`: each stop says which colour of the theme it is. In ODF they are only what is seen.
+fn parts_of(g: &Gradient, runs: Option<&str>, themed: bool) -> Option<GradientParts> {
     let mut stops = g.stops.clone();
     if stops.is_empty() {
         return None;
@@ -878,7 +883,7 @@ pub(crate) fn gradient_parts(g: &Gradient, runs: Option<&str>) -> Option<(String
     let angle = if let Some(o) = own { o.1 as f64 } else if g.radial { 0. } else { ((90. - g.angle as f64) % 360. + 360.) % 360. };
     let mut d = format!("draw:style=\"{style}\" draw:start-color=\"{}\" draw:end-color=\"{}\" draw:start-intensity=\"100%\" draw:end-intensity=\"100%\" draw:angle=\"{}deg\" draw:border=\"{border}%\">", hex(begin.rgb), hex(end.rgb), (angle * 10.).round() / 10.);
     for (p, c) in &stops {
-        let _ = write!(d, "<loext:gradient-stop svg:offset=\"{}\" loext:color-type=\"rgb\" loext:color-value=\"{}\"/>", p.clamp(0., 1.), hex(c.rgb));
+        let _ = write!(d, "<loext:gradient-stop svg:offset=\"{}\" loext:color-type=\"rgb\" loext:color-value=\"{}\"{}/>", p.clamp(0., 1.), hex(c.rgb), if themed { crate::theme_color::beside(c.rgb) } else { String::new() });
     }
     let whole = d;
     let veil = if stops.iter().any(|x| (x.1.alpha - begin.alpha).abs() > 0.000_05) {
@@ -1692,7 +1697,8 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 g += if none { attribute } else { "" };
             }
             let est = ctx.graphic(format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
-            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{}{listener}{description}</draw:frame>", position(&bbox), super::equations::object(*i));
+            let alone = super::extras::get(&f.extras, super::equations::ALONE).map(|v| format!(" ro:alone=\"{}\"", xml_escape(v))).unwrap_or_default();
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}{alone}>{}{listener}{description}</draw:frame>", position(&bbox), super::equations::object(*i));
         }
         Kind::Connector(prst) => {
             if f.line.is_none() {

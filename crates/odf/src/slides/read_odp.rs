@@ -349,7 +349,11 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 if a(k) != Some("true") {
                     continue;
                 }
-                if let Some(mut f) = master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == class)).cloned() {
+                let place = master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == class));
+                if place.is_none() && class == Class::Footer && pg.attr("presentation:use-footer-name").and_then(|n| o.footers.get(n)).is_some_and(|t| !t.0.trim().is_empty()) {
+                    p.warnings.insert("el pie de las diapositivas cuyo patrón no tiene sitio para él se pierde".into());
+                }
+                if let Some(mut f) = place.cloned() {
                     if class == Class::Footer {
                         let t = pg.attr("presentation:use-footer-name").and_then(|n| o.footers.get(n)).cloned().unwrap_or_default();
                         let (t, fields) = t;
@@ -1084,7 +1088,10 @@ impl<'a, 'b> Odp<'a, 'b> {
                 "draw:control" => {
                     p.warnings.insert("los controles no se convierten".into());
                 }
-                n if n.starts_with("draw:") && !matches!(n, "draw:page-thumbnail" | "draw:layer-set") => {
+                "draw:page-thumbnail" => {
+                    p.warnings.insert("las miniaturas de otras páginas puestas en una diapositiva se pierden".into());
+                }
+                n if n.starts_with("draw:") && n != "draw:layer-set" => {
                     if let Some(mut f) = self.shape(e, style_scope, p) {
                         // Written as an ordinary one because of what it has of its own.
                         let foot = e.attr("ro:place").and_then(class_of).filter(|c| depth == 0 && f.placeholder.is_none() && matches!(c, Class::Footer | Class::Date | Class::Number));
@@ -1297,6 +1304,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     f.kind = Kind::Table(t);
                 } else if let Some(r) = formula {
                     super::equations::into_shape(&mut f, &r);
+                    e.attr("ro:alone").and_then(|v| super::equations::alone_again(&mut f, v));
                 } else if let Some(c) = chart {
                     f.kind = Kind::Chart(p.charts.len());
                     p.charts.push(c);
