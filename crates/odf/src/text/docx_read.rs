@@ -924,7 +924,7 @@ impl L<'_, '_> {
                 let closed = self.closed_index.take();
                 let s = c.path(&["w:pPr", "w:sectPr"]);
                 // The paragraphs of an index field, from the one that opens it to the one that closes it.
-                let open = self.fields.iter().find_map(|f| super::references::word_index(&f.instr));
+                let open = self.fields.iter().find_map(|f| Some(Index { locked: is_locked(f.locked.as_deref()), ..super::references::word_index(&f.instr)? }));
                 if was || open.is_some() || closed.is_some() {
                     let closes = open.is_none() || s.is_some();
                     self.index.get_or_insert(open.or(closed).unwrap_or_default()).blocks.push(Block::P(p));
@@ -1528,7 +1528,7 @@ impl L<'_, '_> {
                     }
                     Some("end") => {
                         if let Some(c) = self.fields.pop() {
-                            self.closed_index = super::references::word_index(&c.instr).or(self.closed_index.take());
+                            self.closed_index = super::references::word_index(&c.instr).map(|x| Index { locked: is_locked(c.locked.as_deref()), ..x }).or(self.closed_index.take());
                             if self.in_instr() {
                                 // Part of the instruction of another: nothing of it is seen.
                                 let from = if c.result { c.from.min(o.len()) } else { o.len() };

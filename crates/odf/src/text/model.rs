@@ -1131,6 +1131,8 @@ pub struct Index {
     pub before: Option<(usize, u64)>,
     /// What the ODT it comes from says of it.
     pub source: Option<std::sync::Arc<super::index_source::Source>>,
+    /// It is not made again: its field is locked.
+    pub locked: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

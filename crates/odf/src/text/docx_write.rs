@@ -955,7 +955,7 @@ impl DocxWriter<'_> {
             Some(m) => (format!("<w:ins {}>", self.who(&m.author, &m.date)), "</w:ins>"),
             None => (String::new(), ""),
         };
-        self.prefix = Some(format!("{open}<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{close}", xml_escape(&instr)));
+        self.prefix = Some(format!("{open}<w:r><w:fldChar w:fldCharType=\"begin\"{}/></w:r><w:r><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{close}", if x.locked { " w:fldLock=\"1\"" } else { "" }, xml_escape(&instr)));
         let mut b = String::new();
         self.then = followed;
         self.blocks(&x.blocks, &mut b, rels);

@@ -96,6 +96,39 @@ pub fn emphasis_rtf(v: &str) -> &'static str {
 
 /// Emphasis, relief and border of the letters.
 pub const SOME_SIDES: &str = "Los bordes de letra que no son iguales en los cuatro lados se guardan en ODT, pero en DOCX y RTF quedan como un recuadro.";
+/// Whether a DOCX has some of those, that came from an ODT and are still so.
+pub fn uneven_in_docx(b: &[u8]) -> bool {
+    ooxml::archive(b).is_ok_and(|mut z| uneven_in(&mut z))
+}
+/// Whether a DOCX has some and the one there was `before` had none.
+pub fn first_uneven_in_docx(b: &[u8], before: &std::path::Path) -> bool {
+    uneven_in_docx(b) && !std::fs::File::open(before).is_ok_and(|f| zip::ZipArchive::new(f).is_ok_and(|mut z| uneven_in(&mut z)))
+}
+fn uneven_in<R: std::io::Read + std::io::Seek>(z: &mut zip::ZipArchive<R>) -> bool {
+    use std::io::Read;
+    const MOST: u64 = 256 << 20;
+    let parts: Vec<usize> = (0..z.len()).filter(|k| z.name_for_index(*k).is_some_and(|n| n.is_ok_and(|n| n.starts_with("word/") && n.ends_with(".xml")))).collect();
+    parts.into_iter().any(|k| {
+        let mut x = vec![];
+        z.by_index(k).is_ok_and(|p| p.take(MOST).read_to_end(&mut x).is_ok()) && uneven_letters(&x)
+    })
+}
+fn uneven_letters(x: &[u8]) -> bool {
+    use memchr::memmem::{find, find_iter, rfind};
+    find_iter(x, b"<ro:odf ").any(|at| {
+        let Some(own) = x[at..].iter().position(|c| *c == b'>').and_then(|n| std::str::from_utf8(&x[at..at + n]).ok()) else { return false };
+        // What it was goes before the bar.
+        let was = own.split('&').map(|g| g.trim_start_matches("amp;")).find(|g| g.contains("loext:border-top=")).map_or("", |g| g.split('|').next().unwrap_or(""));
+        let side = |s: &str| was.split_once(&format!("loext:border-{s}=")).map(|w| w.1.split(['|', ';', '"']).next().unwrap_or(""));
+        if ["bottom", "left", "right"].iter().all(|s| side(s) == side("top")) {
+            return false;
+        }
+        // Whoever took the border away, or put another, left nothing uneven.
+        let from = rfind(&x[..at], b"<w:rPr").unwrap_or(at);
+        let end = find(&x[at..], b"</w:rPr>").map_or(x.len(), |n| at + n);
+        find(&x[from..end], b"<w:bdr ").is_some_and(|b| !x[from + b..end].starts_with(b"<w:bdr w:val=\"n"))
+    })
+}
 /// What some letters say, with their border as LibreOffice says it now, and the sides that are not there.
 pub fn of_letters(t: &E) -> Vec<(&str, &str)> {
     const OLD: [(&str, &str); 10] = [

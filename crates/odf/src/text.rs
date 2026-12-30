@@ -27,6 +27,7 @@ mod page_layout;
 mod linked;
 mod letter_features;
 mod looks;
+pub use looks::{first_uneven_in_docx, uneven_in_docx, SOME_SIDES};
 mod marks;
 mod master;
 pub use master::{arranged, chapter_mark, chapters, is_master, master_to_docx, pieces, Chapter, Piece, Put};

@@ -524,7 +524,7 @@ pub fn odf_xml(f: &Field, text: &str, d: &Doc, notes: &HashMap<String, bool>, ar
 /// What goes before and after the paragraphs of an index. `n` tells it from the others;
 /// `style` gives the ODF name of a paragraph style of the document.
 pub fn odf_index_around(x: &Index, name: &str, marked: bool, style: &dyn Fn(&str) -> Option<String>, renamed: &dyn Fn(&str, bool) -> Option<String>) -> (String, String) {
-    let protected = x.source.as_ref().map_or("", |s| s.protected());
+    let protected = x.source.as_ref().map_or("", |s| s.protected()).to_string() + if x.locked { " ro:locked=\"true\"" } else { "" };
     let title: String = x.title.iter().filter_map(|b| if let Block::P(p) = b { Some(p.text()) } else { None }).collect::<Vec<_>>().join(" ");
     if let Some((tag, source)) = x.source.as_ref().and_then(|s| s.written(x, &xml_escape(&title), renamed)) {
         return (format!("<text:{tag} text:name=\"{}\"{protected}>{source}<text:index-body>", xml_escape(name)), format!("</text:index-body></text:{tag}>"));

@@ -221,7 +221,7 @@ pub(crate) struct Sheet {
     pub merged: Vec<[u16; 4]>,
     pub links: Vec<Link>,
     /// Cell, author and text.
-    pub notes: Vec<(u16, u16, String, String)>,
+    pub notes: Vec<(u16, u16, String, Str)>,
     /// Frozen rows and columns.
     pub panel: Option<(u16, u16)>,
     pub no_gridlines: bool,
@@ -736,11 +736,13 @@ fn link(d: &[u8]) -> Option<Link> {
 }
 
 /// Text of a text box (TXO): its CONTINUEs carry the characters with their options byte.
-fn txo_text(d: &[u8], content: &[&[u8]]) -> String {
+fn txo_text(d: &[u8], content: &[&[u8]]) -> Str {
     let mut n = u16_(d, 10) as usize;
     let mut o = String::new();
+    let mut last = None;
     for s in content {
         if n == 0 {
+            last = Some(s);
             break;
         }
         let Some(&op) = s.first() else { continue };
@@ -750,7 +752,15 @@ fn txo_text(d: &[u8], content: &[&[u8]]) -> String {
         o.push_str(&r.chars(k, width == 2).unwrap_or_default());
         n -= k;
     }
-    o.replace("\r\n", "\n").replace('\r', "\n")
+    // What comes after is where each font begins: eight bytes each, and one more at the end.
+    let mut runs: Vec<(u16, u16)> = last.map_or(vec![], |s| s.chunks_exact(8).take(u16_(d, 12) as usize / 8).map(|b| (u16_(b, 0), u16_(b, 2))).collect());
+    if o.contains("\r\n") {
+        let u: Vec<u16> = o.encode_utf16().collect();
+        for r in &mut runs {
+            r.0 -= u[..u.len().min(r.0 as usize)].windows(2).filter(|w| *w == [13, 10]).count() as u16;
+        }
+    }
+    Str { text: o.replace("\r\n", "\n").replace('\r', "\n"), runs }
 }
 
 fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
@@ -771,7 +781,7 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
     let mut pending_text: Option<usize> = None;
     let mut shared: HashMap<(u16, u16), (Vec<u8>, Vec<u8>)> = HashMap::new();
     let mut matrices: HashMap<(u16, u16), ([u16; 4], Vec<u8>, Vec<u8>)> = HashMap::new();
-    let mut objects: HashMap<u16, String> = HashMap::new();
+    let mut objects: HashMap<u16, Str> = HashMap::new();
     let mut last_obj: Option<u16> = None;
     let mut conditional = rules::Conditional::default();
     // What the CONTINUE records that come now go on.
@@ -992,7 +1002,7 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
                 if let Some(id) = last_obj.take() {
                     let t = txo_text(d, &content);
                     if let Some(o) = h.drawing.objects.last_mut().filter(|o| o.kind != 0x19) {
-                        o.text = t.clone();
+                        o.text = t.text.clone();
                     }
                     objects.insert(id, t);
                 }
@@ -1005,7 +1015,7 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
                 } else if f != 0xFFFF {
                     let n = u16_(d, 4) as usize;
                     let s = cp1252(d.get(6..6 + n).unwrap_or(&[]));
-                    h.notes.push((f, c, String::new(), s));
+                    h.notes.push((f, c, String::new(), Str { text: s, runs: vec![] }));
                 }
             }
             0x0026..=0x0029 => h.page.margins[(t - 0x26) as usize] = L::new(d).f64().filter(|m| (0. ..100.).contains(m)),
@@ -1241,6 +1251,34 @@ mod tests {
         }
         for n in 0..30 {
             let _ = read(&workbook(0x0600, &[], &[(0x009E, vec![255; n]), (0x009E, vec![6; n]), (0x0862, vec![40; n])]));
+        }
+    }
+
+    /// The letters of a note come after its text, in a record of their own.
+    #[test]
+    fn notes_keep_their_letters() {
+        let font = |weight: u16, name: &[u8]| {
+            let mut d: Vec<u8> = [160u16, 0, 0x7FFF, weight, 0].iter().flat_map(|v| v.to_le_bytes()).collect();
+            d.extend([0, 0, 0, 0, name.len() as u8, 0]);
+            d.extend(name);
+            (0x0031, d)
+        };
+        let mut obj = vec![0x15, 0, 0x12, 0, 0x19, 0, 1, 0];
+        obj.resize(26, 0);
+        let words = b"Ann:\r\nok";
+        let mut txo = vec![0; 18];
+        (txo[10], txo[12]) = (words.len() as u8, 24);
+        let runs: Vec<u8> = [[0u16, 1, 0, 0], [6, 0, 0, 0], [words.len() as u16, 0, 0, 0]].iter().flatten().flat_map(|v| v.to_le_bytes()).collect();
+        let note = [&[2, 0, 1, 0, 0, 0, 1, 0, 3, 0, 0][..], b"Ann", &[0]].concat();
+        for (cut, bold) in [(runs.len(), true), (0, false), (5, false)] {
+            let sheet = [(0x005D, obj.clone()), (0x01B6, txo.clone()), (0x003C, [&[0], &words[..]].concat()), (0x003C, runs[..cut].to_vec()), (0x001C, note.clone())];
+            let l = read(&workbook(0x0600, &[font(400, b"Arial"), font(700, b"Tahoma")], &sheet)).unwrap();
+            let mut q = ooxml::Package::from_bytes(output::xlsx(&l).unwrap().bytes).unwrap();
+            let name = q.names().find(|n| n.contains("comments")).unwrap().to_string();
+            let x = String::from_utf8(q.part(&name).unwrap()).unwrap();
+            assert!(x.contains("ref=\"B3\"") && x.contains("Ann:"), "{x}");
+            let first = x.split("</r>").next().unwrap();
+            assert_eq!(first.contains("<b/>") && first.contains("Tahoma") && first.contains("Ann:\n</t>") && x.contains(">ok</t>") && x.matches("<b/>").count() == 1, bold, "{x}");
         }
     }
 

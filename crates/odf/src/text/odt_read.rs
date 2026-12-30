@@ -499,9 +499,6 @@ impl<'a> Reader<'a> {
         for root in [styles.child("office:styles"), styles.child("office:automatic-styles"), content.child("office:automatic-styles")].into_iter().flatten() {
             for p in root.elems().filter(|e| matches!(e.attr("style:family"), Some("paragraph" | "text"))).flat_map(E::elems) {
                 super::kept::telling(&tables, &mut l.telling, p);
-                if super::looks::some_sides(p) {
-                    l.doc.warn(super::looks::SOME_SIDES);
-                }
             }
         }
         if let Some(m) = styles.child("office:master-styles") {
@@ -1605,6 +1602,7 @@ impl<'a> Reader<'a> {
                     }
                 }
                 x.source = super::index_source::Source::read(c, &x);
+                x.locked = c.attr("ro:locked") == Some("true");
                 if matches!(x.kind, IndexKind::Other(_)) {
                     self.doc.warn("Los índices se ven como texto: no se actualizan.");
                 }
