@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress y RustyDraw](docs/images/hero.png)
 
-> **Estado: beta.** La v0.14.4-beta es la última versión. RustyOffice sirve para los documentos de cada día, y ya tiene lo previsto para la 1.0.0: desde aquí se trabaja en los fallos. Guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
+> **Estado: beta.** La v0.14.5-beta es la última versión. RustyOffice sirve para los documentos de cada día, y ya tiene lo previsto para la 1.0.0: desde aquí se trabaja en los fallos. Guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
 
 Las capturas están en inglés; la interfaz sale en español si el sistema está en español.
 
@@ -68,7 +68,7 @@ Lo que solo se abre también se puede editar: al guardarlo se ofrece el formato 
 | 50 diapositivas con fotos (pptx) | **RustyOffice** | **0,02 s** | **0,12 s** | **51 MB** | 0 |
 | | LibreOffice | 1,33 s | 1,65 s | 276 MB | 0 |
 
-| Tamaño | RustyOffice 0.14.4-beta | LibreOffice 26.8.3 (paquete de Arch) |
+| Tamaño | RustyOffice 0.14.5-beta | LibreOffice 26.8.3 (paquete de Arch) |
 |---|---:|---:|
 | Descarga | 24,3 MiB (`.tar.gz`) | 148,6 MiB |
 | Instalado | 48,9 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
