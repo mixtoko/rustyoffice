@@ -109,6 +109,11 @@ fn all_said(b: &[u8]) -> Parts {
         *b = plain(&String::from_utf8_lossy(b)).replace("<w:trackRevisions/>", "").into_bytes();
     }
     m.extend(said(b));
+    // The layout of each slide.
+    for (n, b) in parts(b).into_iter().filter(|(n, _)| n.starts_with("ppt/slides/_rels/")) {
+        let s = String::from_utf8_lossy(&b).into_owned();
+        m.insert(n, s.split('"').filter(|t| t.contains("slideLayouts/")).collect::<String>().into_bytes());
+    }
     for (n, b) in m.iter_mut() {
         if n.starts_with("ppt/") || n.starts_with("xl/worksheets/") {
             *b = columns_together(&settled(&String::from_utf8_lossy(b))).into_bytes();
@@ -282,7 +287,8 @@ fn follow(c: &Case, base: &Base, seq: &[Do], d: &std::path::Path, exts: &[&'stat
             if let Some(k) = (0..want).rev().find(|k| same(&been[*k], &p)) {
                 // Letters typed one after another go away together.
                 if !seq.iter().any(|s| matches!(s, Do::Keys(_))) {
-                    bad.push(("TOGETHER".into(), format!("one undo goes from state {} to {k}", want + 1)));
+                    let passed = first.take().map(|f| format!(", and what is passed is not {}: {}", f.0, f.1)).unwrap_or_default();
+                    bad.push(("TOGETHER".into(), format!("one undo goes from state {} to {k}{passed}", want + 1)));
                 }
                 if k <= to {
                     break;
@@ -315,7 +321,7 @@ fn follow(c: &Case, base: &Base, seq: &[Do], d: &std::path::Path, exts: &[&'stat
                         // Neither here: that changes are recorded, when there are none, nor how the columns are put together.
                         let less = |p: &mut Parts| {
                             for b in p.values_mut() {
-                                let s = String::from_utf8_lossy(b).replace("<text:tracked-changes/>", "").replace("<table:tracked-changes/>", "");
+                                let s = String::from_utf8_lossy(b).replace("<text:tracked-changes/>", "").replace(" text:track-changes=\"false\"", "").replace("<table:tracked-changes/>", "");
                                 *b = s.split_inclusive('>').filter(|t| !(own == "ods" && t.starts_with("<table:table-column "))).collect::<String>().into_bytes();
                             }
                         };

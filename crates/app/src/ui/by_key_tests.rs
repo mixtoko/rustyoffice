@@ -140,7 +140,9 @@ impl Walk {
             for k in keys {
                 self.app.key(*k, Mods::default(), Some(" ").filter(|_| *k == Key::Char(' ')));
                 self.settle();
-                done |= kind == Ctl::Color && self.app.picker.open.is_some() || self.value(id).is_none_or(|v| v.1 != value) || self.title() != title;
+                // A list of what can be added puts it in the line it goes to, which takes the keyboard, and is empty again.
+                let added = kind == Ctl::Combo && value == 0 && self.at_key().is_some_and(|k| k != name);
+                done |= added || kind == Ctl::Color && self.app.picker.open.is_some() || self.value(id).is_none_or(|v| v.1 != value) || self.title() != title;
                 if done {
                     break;
                 }
