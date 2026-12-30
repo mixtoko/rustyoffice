@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: Escape with the button of the mouse still down leaves everything as it was when what is dragged is a range, the fill, the width of a column, the height of a row, the tab of a sheet, the bar of a split window, a page break, a box around objects, a timeline or a control. It was dropped all the same on letting the button go.
+- RustyWriter: Escape also gives up the drag of the border of a table column and of the selected text.
+- RustyImpress and RustyDraw: Escape also gives up the drag of a guide, of one of the shapes of a group (it left the group, and the shape moved), of the size, turn or slant of several, and of the other handles.
+- RustyCalc: a drag no longer goes on in another sheet or workbook when the keyboard goes to it half way: the fill, the moved range or the new width ended up there.
+- RustyCalc: a folded group of columns is saved as folded, and one click on its button opens it. The button had to be pressed twice after opening the file.
+- RustyCalc: a hidden row that is shown by giving it a height, dragging its border or in its dialog, is counted again by the subtotals that leave out the hidden ones.
 - RustyCalc: deleting the sheet of a table leaves `#REF!` in the formulas that named it, and undoing it brings them back. They kept the name of a table that was not there.
 - RustyCalc: how a sheet is seen, by pages or not, is saved also when nothing else in it has changed.
 - RustyWriter: a note put with the cursor inside a citation goes after it. It was lost when the citations were updated, or in an ODT.

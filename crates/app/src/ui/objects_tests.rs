@@ -649,3 +649,23 @@ fn cells_are_not_formatted_with_an_object_chosen() {
     b.app.make(Action::Bold);
     assert!(bold(&mut b));
 }
+/// What was held goes away, or another sheet comes, and the one that takes its place is not moved.
+#[test]
+fn a_drag_does_not_go_on_with_another() {
+    let mut b = sheet();
+    let was = boxes(&mut b);
+    for (k, left) in [(Key::Delete, &was[1..]), (Key::Char('z'), &[])] {
+        let p = middle(&mut b, O(0));
+        b.app.move_to(p.0, p.1);
+        b.app.press(p.0, p.1, NO, 1);
+        b.app.move_to(p.0 + 40., p.1 + 30.);
+        b.paint();
+        key(&mut b, k, if k == Key::Delete { NO } else { CTRL });
+        b.app.move_to(p.0 + 80., p.1 + 60.);
+        b.app.release(p.0 + 80., p.1 + 60.);
+        b.paint();
+        assert_eq!(boxes(&mut b), left, "{k:?}");
+        key(&mut b, Key::Char(if k == Key::Delete { 'z' } else { 'y' }), CTRL);
+        assert_eq!(boxes(&mut b), was, "{k:?}");
+    }
+}

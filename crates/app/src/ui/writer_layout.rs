@@ -532,8 +532,6 @@ impl App {
             Key::Tab if !m.ctrl && !m.alt && self.object_selected() => self.next_object(m.shift),
             Key::Enter | Key::F2 if m == Mods::default() && self.object_selected() && self.write_in_chosen(None) => {}
             _ if self.object_selected() && self.key_document(k, m) == Some(keys::DOUBLE) => self.object_cmd(Am::Duplicate),
-            Key::Esc if self.writer_layout.drag_obj.take().is_some() => self.dnd = Drag::No,
-            Key::Esc if self.writer_layout.ruler.dragging() => self.ruler_cancel(),
             Key::Esc if self.links_box() => self.writer_layout.linking = None,
             Key::Esc | Key::Enter if self.draws_shape() => self.leave_pen(k == Key::Enter),
             Key::Esc if self.object_selected() => self.writer_layout.object = None,
