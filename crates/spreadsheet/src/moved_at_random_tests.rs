@@ -305,7 +305,8 @@ fn play(seed: u64) {
             same(before.last().unwrap(), &new, &format!("seed {seed}, {what}"));
         }
     }
-    saved(&mut e, &l);
+    let b = saved(&mut e, &l);
+    crate::in_place::check(&l, &Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap(), true);
     for x in before.iter().rev().skip(1) {
         e.undo(&mut l, false);
         same(x, &seen(&l), &format!("undone, seed {seed}"));
@@ -320,9 +321,29 @@ fn play(seed: u64) {
 #[test]
 fn as_reading_it_again() {
     let of = |n: &str, usual| std::env::var(n).map_or(usual, |n| n.parse().unwrap());
-    for seed in of("FROM", 0)..of("UNTIL", 200) {
+    // In the last one, rows go from what a fixed array reads, which has an error of a dynamic one.
+    for seed in (of("FROM", 0)..of("UNTIL", 200)).chain([1535]) {
         play(seed);
     }
+}
+/// An array that does not fit goes to the file with another error: the ones that read it have its own when
+/// it is opened again, in all the cells of an array too, and lose it with the rows they read.
+#[test]
+fn an_array_that_reads_one_that_does_not_fit() {
+    let (mut l, mut e) = with("<row r=\"2\"><c r=\"A2\"><v>1</v></c></row><row r=\"3\"><c r=\"B3\"><v>7</v></c></row>", "");
+    e.write(&mut l, 0, vec![(1, 1, "=A2:A4*2".into())]).unwrap();
+    e.write_array(&mut l, 0, Range { f0: 5, c0: 4, f1: 5, c1: 5 }, "=A2:B2*2").unwrap();
+    let show = |l: &Workbook| [(1, 1), (5, 4), (5, 5), (4, 4), (4, 5)].map(|(f, c)| l.visible(&l.sheets[0], f, c)).join(" ");
+    let again = |e: &mut Editor, l: &Workbook| {
+        let b = Workbook::from_package(&mut Package::from_bytes(e.bytes(l).unwrap()).unwrap(), &mut |_| {}).unwrap();
+        crate::in_place::check(l, &b, true);
+        show(&b)
+    };
+    assert_eq!(show(&l), "#¡DESBORDAMIENTO! 2 #¡DESBORDAMIENTO!  ");
+    assert_eq!(again(&mut e, &l), show(&l));
+    e.insert(&mut l, 0, Axis2::Rows, 1, -1).unwrap();
+    assert_eq!(show(&l), "7   #¡REF! #¡REF!");
+    assert_eq!(again(&mut e, &l), show(&l));
 }
 
 /// The parts of a file, with an element in each line. The results of the formulas are apart: saving

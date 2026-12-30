@@ -1231,8 +1231,12 @@ impl L<'_, '_> {
                     self.warn_field(instr, known || other.is_some());
                     let other = other.map(|f| super::forms::locked(f, x.attr("w:fldLock")));
                     let is = other.is_some();
+                    let field = self.kind(instr).filter(|k| !self.in_index(k) && !(is && stays(k, x.attr("w:fldLock"))));
+                    let guide = if field.is_some() { self.guide_of(&mut v) } else { None };
+                    let guided = guide.is_some();
+                    o.extend(guide.map(|r| Ins::RubyStart(Box::new(r))));
                     o.extend(other.map(|f| Ins::FormStart(Box::new(f))));
-                    match self.kind(instr).filter(|k| !self.in_index(k) && !(is && stays(k, x.attr("w:fldLock")))) {
+                    match field {
                         Some(mut c) => {
                             if let Field::Property(_, f) | Field::Variable(_, f) = &mut c {
                                 *f = x.attr("ro:format").filter(|f| f.len() <= 1000).map(String::from);
@@ -1249,6 +1253,7 @@ impl L<'_, '_> {
                         None => o.extend(v),
                     }
                     o.extend(is.then_some(Ins::FormEnd));
+                    o.extend(guided.then_some(Ins::RubyEnd));
                 }
                 "w:bookmarkStart" => {
                     let n = x.attr("w:name").unwrap_or("");
@@ -1381,6 +1386,13 @@ impl L<'_, '_> {
         }
         o.push(Ins::FormatEnd);
         self.last_format = Some(f);
+    }
+    /// The guide over the whole result of a field, taken from it. ODF has none inside of one.
+    fn guide_of(&mut self, v: &mut Vec<Ins>) -> Option<super::ruby::Ruby> {
+        super::ruby::of_result(v).unwrap_or_else(|()| {
+            self.doc.warn(super::ruby::PART_OF_FIELD);
+            None
+        })
     }
     /// The text of a field that begins in the change `open`. What was deleted in it is not its
     /// result, unless all of it was.
@@ -1543,7 +1555,8 @@ impl L<'_, '_> {
                                 o.push(Ins::LinkEnd);
                             } else if let Some(t) = c.kind.clone().or_else(|| if c.result { None } else { self.kind(&c.instr) }) {
                                 let from = if c.result { c.from.min(o.len()) } else { o.len() };
-                                let v: Vec<Ins> = o.drain(from..).collect();
+                                let mut v: Vec<Ins> = o.drain(from..).collect();
+                                let guide = self.guide_of(&mut v);
                                 let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or(pc.clone());
                                 // Whatever is not result text stays.
                                 let whole = matches!(t, Field::If(_));
@@ -1559,9 +1572,12 @@ impl L<'_, '_> {
                                 // What it says that ODF does not have goes around it.
                                 let more = if c.result { c.more } else { self.other_field(&c.instr).filter(|_| says_more(&c.instr)) };
                                 let is = more.is_some();
+                                let guided = guide.is_some();
+                                o.extend(guide.map(|r| Ins::RubyStart(Box::new(r))));
                                 o.extend(more.map(|f| Ins::FormStart(Box::new(f))));
                                 o.push(Ins::Field { field: t, text, pc });
                                 o.extend(is.then_some(Ins::FormEnd));
+                                o.extend(guided.then_some(Ins::RubyEnd));
                                 o.extend(rest);
                             } else if !c.result {
                                 let shown = ooxml::word_fields::button_text(&c.instr);
@@ -1672,8 +1688,8 @@ impl L<'_, '_> {
                     }
                     let base = inner(self, "w:rubyBase");
                     self.fields = fields;
-                    // The result of a field, or the text of a form.
-                    o.extend(super::ruby::under(r.filter(|_| self.fields.is_empty()), base));
+                    // In the result of a field that is one here too, `guide_of` puts it over all of it.
+                    o.extend(super::ruby::under(r, base));
                 }
                 "mc:AlternateContent" => {
                     if let Some(c) = self.choose(x) {

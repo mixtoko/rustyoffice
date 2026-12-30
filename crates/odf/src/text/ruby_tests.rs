@@ -68,3 +68,46 @@ fn a_change_of_a_part_of_it() {
         assert!(y.contains(&format!(">{text}<")), "{tag}: {x}");
     }
 }
+
+/// In the result of a field Word has the guide inside of it, and ODF around it.
+#[test]
+fn over_the_result_of_a_field() {
+    let ins = |i: &str, result: &str| format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> {i} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{result}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
+    let who = "w:author=\"A\" w:date=\"2026-01-02T03:04:05Z\"";
+    // Each one, and how its field begins in ODF.
+    for (field, element) in [
+        (ins("CITATION Ana2020 \\l 3082", &guide("center", "ru", &t("base"))), "<text:bibliography-mark "),
+        (ins("MERGEFIELD Nombre", &guide("center", "ru", &t("base"))), "<text:database-display "),
+        (format!("<w:fldSimple w:instr=\" MERGEFIELD Nombre \">{}</w:fldSimple>", guide("center", "ru", &t("base"))), "<text:database-display "),
+        (ins("MERGEFIELD Nombre \\* Upper", &guide("center", "ru", &t("base"))), "<field:fieldmark-start "),
+        (ins("AUTHOR", &guide("center", "ru", &t("base"))), "<text:initial-creator>"),
+        (ins("HYPERLINK \"https://a.org/\"", &guide("center", "ru", &t("base"))), "base"),
+        (ins("DOCVARIABLE uno", &guide("center", "ru", &t("base"))), ""),
+        (format!("<w:ins w:id=\"7\" {who}>{}</w:ins>", ins("MERGEFIELD Nombre", &guide("center", "ru", &t("base")))), "<text:database-display "),
+    ] {
+        let mut b = docx(&format!("<w:p>{}{field}{}</w:p>", t("a "), t(" z")), "", "", "", "");
+        for time in 0..2 {
+            let o = from_docx(&b).unwrap();
+            assert!(o.warnings.is_empty(), "{field}: {:?}", o.warnings);
+            well_formed(&o.bytes);
+            let x = part(&o.bytes, "content.xml");
+            let inside = x.split_once("<text:ruby-base>").and_then(|x| x.1.split_once("</text:ruby-base>")).unwrap_or_else(|| panic!("{time} {field}: {x}")).0;
+            assert!(inside.contains("base") && inside.contains(element) && x.contains(">ru</text:ruby-text>"), "{time} {field}: {x}");
+            b = to_docx(&o.bytes).unwrap().bytes;
+            well_formed(&b);
+            let x = part(&b, "word/document.xml");
+            let inside = x.split_once("<w:rubyBase>").and_then(|x| x.1.split_once("</w:rubyBase>")).unwrap_or_else(|| panic!("{time} {field}: {x}")).0;
+            assert!(inside.starts_with("<w:r>") && inside.contains(">base<") && !inside.contains("fld"), "{time} {field}: {x}");
+        }
+        let r = to_rtf(&b, &mut |_, _| None).unwrap();
+        assert!(String::from_utf8(r.bytes).unwrap().contains("base"), "{field}");
+    }
+    // Over a part of it there is no way to say it.
+    for some in [format!("{}{}", t("x"), guide("center", "ru", &t("base"))), guide("center", "ru", &t("ba")) + &guide("center", "ru", &t("se"))] {
+        let b = docx(&format!("<w:p>{}</w:p>", ins("MERGEFIELD Nombre", &some)), "", "", "", "");
+        let o = from_docx(&b).unwrap();
+        assert_eq!(o.warnings, [ruby::PART_OF_FIELD]);
+        well_formed(&o.bytes);
+        assert!(!part(&o.bytes, "content.xml").contains("<text:ruby"));
+    }
+}

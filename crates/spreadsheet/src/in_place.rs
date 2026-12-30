@@ -466,7 +466,8 @@ pub(crate) fn check(a: &Workbook, b: &Workbook, results: bool) {
                 let t = h.formula(f, c).map(crate::arrays::known_names);
                 let value = if l.raw(h, &k).is_empty() && matches!(k.kind, Kind::Num | Kind::Bool | Kind::Error) { format!("{}", k.datum) } else { l.raw(h, &k).to_string() };
                 let kind = if k.kind == Kind::SharedStr { Kind::Inline } else { k.kind };
-                let (kind, value) = if k.formula && !results { (Kind::Blank, String::new()) } else { (kind, value) };
+                // What an array fills is a result too.
+                let (kind, value) = if (k.formula || h.arrays.filling(f, c).is_some()) && !results { (Kind::Blank, String::new()) } else { (kind, value) };
                 format!("{kind:?} {value} {} {t:?} {} {:?} {:?}", k.style, results && h.no_value.contains(&(f, c)), h.arrays.at(f, c).map(|a| (a.range, a.fill)), l.rich_runs(&k).map(<[_]>::len))
             };
             assert_eq!(see(a, x), see(b, y), "{} {}", x.name, Range::single(f, c).a1());

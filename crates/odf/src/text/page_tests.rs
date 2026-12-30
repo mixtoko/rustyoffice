@@ -478,3 +478,48 @@ fn the_gradient_of_a_paragraph_round_trips() {
     let last = part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml");
     assert!(last.contains("fo:background-color=\"#00FF00\"") && last.contains("draw:fill=\"solid\" draw:fill-color=\"#00FF00\""), "{last}");
 }
+
+/// With no margin above, the header pushes the text and the margin is still none: a watermark, that goes
+/// in the middle of the margins, came back lower.
+#[test]
+fn a_watermark_with_no_margin_above_stays() {
+    let mut e = Editor::new(super::tests_roundtrip::docx(r#"<w:p><w:r><w:t>One</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="8000" w:h="6000"/><w:pgMar w:top="0" w:right="600" w:bottom="0" w:left="600" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>"#, "", "", "", "")).unwrap();
+    let s = (e.start(), e.start());
+    e.watermark(s, Some(&Watermark { text: "BORRADOR".into(), font: "Carlito".into(), color: 0xC0C0C0, opacity: 0.5, diagonal: true })).unwrap();
+    let docx = e.bytes().unwrap();
+    let back = to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes;
+    let place = |b: Vec<u8>| {
+        let mut e = Editor::new(b).unwrap();
+        let pages = layout::layout(&mut e.doc, &mut render::Fonts::default());
+        let s = &e.doc.sections[0];
+        (s.margin, s.header_dist, format!("{:?}", pages[0].objects.iter().map(|o| o.bbox.map(|v| v.round())).collect::<Vec<_>>()))
+    };
+    assert_eq!(place(back), place(docx));
+}
+
+/// A section that goes on in the same page says its headers beside it: its next page has them, also the
+/// one that is different only in the first.
+#[test]
+fn the_headers_of_a_section_that_goes_on_in_the_page() {
+    use document::edit::{header_text::Pages, TextPos};
+    let seen = |e: &Editor| {
+        let of = |k: usize, p: Pages| e.story_start(k, false, p).map(|p| e.text_before(TextPos { i: e.len(p.p), ..p }));
+        e.doc.sections.iter().enumerate().map(|(k, s)| (s.start, s.title_page, s.columns, s.title_page.then(|| of(k, Pages::First).unwrap_or_default()), of(k, Pages::Usual))).collect::<Vec<_>>()
+    };
+    for (first, second) in [("", "<w:titlePg/>"), ("<w:titlePg/>", ""), ("", r#"<w:cols w:num="2" w:space="400"/><w:titlePg/>"#), (r#"<w:cols w:num="2" w:space="400"/>"#, "<w:titlePg/>"), ("", "")] {
+        let page = r#"<w:pgSz w:w="8000" w:h="6000"/><w:pgMar w:top="900" w:right="600" w:bottom="600" w:left="600" w:header="300" w:footer="300" w:gutter="0"/>"#;
+        let p = |t: &str| format!("<w:p><w:r><w:t>{t}</w:t></w:r></w:p>");
+        let body = format!(r#"{}<w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="rId7"/>{page}{first}</w:sectPr></w:pPr><w:r><w:t>one</w:t></w:r></w:p>{}<w:sectPr><w:type w:val="continuous"/>{page}{second}</w:sectPr>"#, p("a"), p("b").repeat(40));
+        let docx = super::tests_breaks::with_header(&body);
+        let was = seen(&Editor::new(docx.clone()).unwrap());
+        assert_eq!(was.len(), 2);
+        let odt = from_docx(&docx).unwrap();
+        let back = to_docx(&odt.bytes).unwrap().bytes;
+        assert_eq!(seen(&Editor::new(back.clone()).unwrap()), was, "{first} {second}");
+        // It is only said where others show another thing.
+        assert_eq!(odt.warnings.iter().filter(|w| *w == unsaid::OTHER_HEADS).count(), usize::from(second.contains("titlePg")), "{first} {second}: {:?}", odt.warnings);
+        assert_eq!(part(&odt.bytes, "content.xml").contains(" ro:heads="), first != second, "{first} {second}");
+        // And once more.
+        assert_eq!(seen(&Editor::new(to_docx(&from_docx(&back).unwrap().bytes).unwrap().bytes).unwrap()), was, "{first} {second}");
+    }
+}
