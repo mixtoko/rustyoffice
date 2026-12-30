@@ -14,7 +14,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: the row of the names of a new table grows when their letters are large.
 - RustyCalc: a chart whose names were in a deleted column keeps them in an ODS, and so do the sizes of its bubbles when they are typed values. A shape over hidden rows stays in its place, and one that ends where a cell begins does not reach it.
 - Charts whose letters have no size of their own look the same in ODT, ODS and ODP: in a small chart they were larger, and some names and series were not seen.
-- RustyWriter: a list put over cells that were merged downwards counts only those that are seen.
+- RustyWriter: a list put over cells that were merged downwards, or over a paragraph with a drop cap, counts only what is seen. It went over a number.
 - RustyWriter: typing in a shape with a numbered list does not change its numbers.
 - RustyWriter: in an ODT, a list that goes on at its second level keeps its numbers, an underlined tab goes on being underlined, and a page or column break at the end of a paragraph keeps its line.
 - RustyWriter: in an ODT, the first pages without header or footer do not get an empty one, and the margin under a tall header is the same when it is opened again.
