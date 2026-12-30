@@ -26,6 +26,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a column break in a text with a single column begins a page in what is saved as ODT, also in LibreOffice, and does nothing in an ODT that has one, as there.
 - RustyCalc: the empty cells that a file says one by one go on taking the style of their column or row after inserting, deleting or moving rows and columns.
 - RustyCalc: `KURT` and `SKEW` of a range without numbers give `#DIV/0!`, as Excel and LibreOffice do, and not `#NUM!`.
+- RustyWriter: a drop cap is as tall as the lines beside it, whatever the size of the mark at the end of the paragraph. In an ODT, which does not keep that size, it was another when opened again.
+- RustyCalc: a text that wraps in a hidden column no longer makes its row very tall when the workbook is opened.
 
 ## [0.14.4-beta] - 2026-12-30
 

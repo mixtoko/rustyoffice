@@ -684,6 +684,7 @@ fn every_page_break_is_still_one() {
         (format!("<w:p><w:pPr><w:pageBreakBefore/></w:pPr>{PAGE}{y}</w:p>"), 3),
         (format!("<w:p>{PAGE}{mark}</w:p>"), 2),
         (format!("<w:p>{x}{PAGE}{entry}</w:p>"), 2),
+        (format!("<w:p><w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent>{x}{PAGE}</w:sdtContent></w:sdt></w:p>"), 2),
         (format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p>{PAGE}</w:p>{}</w:tc></w:tr></w:tbl>", said("c")), 1),
         // In the first cell of a table they were of the table; and in the last paragraph, of the next cell.
         (cells(&[format!("<w:p>{PAGE}{PAGE}</w:p>"), said("c")]), 1),

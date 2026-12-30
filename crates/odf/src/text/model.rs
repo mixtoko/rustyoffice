@@ -966,7 +966,7 @@ impl Paragraph {
         let (from, to) = (k - own as usize, k + 1 + own as usize);
         let after = &self.ins[to..];
         // What only begins there belongs to what follows.
-        let only = after.iter().all(|i| matches!(i, Ins::BookmarkStart(_) | Ins::CommentStart(_) | Ins::BookmarkEnd(_) | Ins::CommentEnd(_) | Ins::LinkEnd | Ins::Field { field: Field::IndexEntry { .. } | Field::TocEntry { .. }, .. }));
+        let only = after.iter().all(|i| matches!(i, Ins::BookmarkStart(_) | Ins::CommentStart(_) | Ins::BookmarkEnd(_) | Ins::CommentEnd(_) | Ins::LinkEnd | Ins::FormEnd | Ins::Field { field: Field::IndexEntry { .. } | Field::TocEntry { .. }, .. }));
         // There may be thousands of them.
         let alone = only && {
             let marks: HashSet<_> = after.iter().filter_map(|i| if let Ins::BookmarkEnd(n) = i { Some(n) } else { None }).collect();
