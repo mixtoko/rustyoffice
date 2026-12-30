@@ -164,8 +164,8 @@ pub fn join_drop_caps(v: &mut Vec<Block>, styles: &[Style], usual: &PropC) {
     }
     for b in v {
         if let Block::Index(x) = b {
-            join_drop_caps(&mut x.title);
-            join_drop_caps(&mut x.blocks);
+            join_drop_caps(&mut x.title, styles, usual);
+            join_drop_caps(&mut x.blocks, styles, usual);
         }
     }
 }
