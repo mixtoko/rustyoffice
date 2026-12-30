@@ -59,7 +59,7 @@ impl Walk {
         self.app.tabs.get_mut(i).ok_or("no tab")?.bytes()
     }
     /// The document from its start, without what is chosen: only what it shows.
-    fn seen(&mut self) -> (Vec<u32>, Rect) {
+    pub(super) fn seen(&mut self) -> (Vec<u32>, Rect) {
         for _ in 0..3 {
             self.app.key(Key::Esc, Mods::default(), None);
         }
@@ -112,7 +112,7 @@ pub(super) fn far(a: &[u32], b: &[u32], w: usize, x: usize, y: usize) -> bool {
     let near = |q: u32| (0..3).all(|k| ((p >> (8 * k) & 255) as i32 - (q >> (8 * k) & 255) as i32).abs() < 70);
     !(y.saturating_sub(1)..=(y + 1).min(b.len() / w - 1)).any(|y| (x.saturating_sub(1)..=(x + 1).min(w - 1)).any(|x| near(b[y * w + x])))
 }
-fn pixels(a: &(Vec<u32>, Rect), b: &(Vec<u32>, Rect), w: usize) -> Option<String> {
+pub(super) fn pixels(a: &(Vec<u32>, Rect), b: &(Vec<u32>, Rect), w: usize) -> Option<String> {
     let c = common(a.1, b.1).map(|v| v as usize);
     let v: Vec<(usize, usize)> = (c[1]..c[1] + c[3]).flat_map(|y| (c[0]..c[0] + c[2]).map(move |x| (x, y))).filter(|&(x, y)| far(&a.0, &b.0, w, x, y) || far(&b.0, &a.0, w, x, y)).collect();
     let f = v.first()?;

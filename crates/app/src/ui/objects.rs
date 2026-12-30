@@ -223,7 +223,7 @@ impl App {
         Some((which, v.angle_to(x, y, self.mods.shift)?)).filter(|_| moved)
     }
     /// Esc with the mouse still down: everything stays where it was, and chosen.
-    fn drop_drag(&mut self) -> bool {
+    pub(super) fn drop_drag(&mut self) -> bool {
         let dragging = matches!(self.dnd, Drag::Object { .. });
         if dragging {
             self.dnd = Drag::No;

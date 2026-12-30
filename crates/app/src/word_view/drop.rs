@@ -17,6 +17,10 @@ impl WordView {
         }
         self.dropping = self.editable_pos(x, y);
     }
+    /// It is not taken anywhere.
+    pub fn leave_drop(&mut self) {
+        self.dropping = None;
+    }
     /// It is let go: where it goes. `None` outside the text area.
     pub fn drop_text(&mut self, x: f32, y: f32) -> Option<TextPos> {
         let p = self.dropping.take();

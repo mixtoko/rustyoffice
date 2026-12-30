@@ -551,6 +551,7 @@ impl Editor {
                 }
             }
         };
+        let shown = heights.iter().any(|x| h.height.size(x.0) == 0.);
         drop(h);
         if csv {
             apply(self, l);
@@ -558,6 +559,9 @@ impl Editor {
         }
         self.whole(l, (i, focus), |s, l| {
             apply(s, l);
+            if shown {
+                s.count_shown(l);
+            }
             Ok(())
         })
     }
@@ -1366,5 +1370,17 @@ mod tests {
         time("hide", || e.show_rows(&mut l, 0, true, &[(10, N - 10)], false)).unwrap();
         time("show", || e.show_rows(&mut l, 0, true, &[(0, MAX_ROWS - 1)], true)).unwrap();
         time("show formulas", || e.show_formulas(&mut l, 0, true)).unwrap();
+    }
+    /// Dragged by its border, a hidden row is seen again, and the subtotals that leave out the hidden ones count it.
+    #[test]
+    fn a_hidden_row_that_gets_a_height_is_counted() {
+        let (mut l, mut e) = workbook(&[("A1", "1"), ("A2", "2"), ("A3", "=SUBTOTAL(109,A1:A2)")], "");
+        let sum = |l: &Workbook| show(l, "A3");
+        e.show_rows(&mut l, 0, true, &[(1, 1)], false).unwrap();
+        assert_eq!(sum(&l), "1");
+        e.heights_of(&mut l, 0, &[(1, 1)], Size::Pixels(30.)).unwrap();
+        assert_eq!(sum(&l), "3");
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(sum(&l), "1");
     }
 }

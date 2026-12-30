@@ -510,6 +510,24 @@ impl App {
         };
         (true, c)
     }
+    /// Escape in the middle of a drag: everything stays where it was, and chosen. What is being written or
+    /// cropped is for the key.
+    pub(in crate::ui) fn drop_gesture(&mut self) -> bool {
+        let Some((v, _)) = self.slides_view() else { return false };
+        match v.gesture {
+            Gesture::Nothing => return false,
+            Gesture::Create { .. } | Gesture::Freehand { .. } => return self.drawing_key(Key::Esc),
+            Gesture::Curve(curve_edit::Grab::Pen) => return self.curve_key(Key::Esc, Mods::default()),
+            Gesture::Text | Gesture::Crop { .. } => {
+                v.gesture = Gesture::Nothing;
+                return false;
+            }
+            _ => {}
+        }
+        (v.gesture, v.extra.unpick, v.extra.added, v.extra.pick_one) = (Gesture::Nothing, None, None, false);
+        self.dnd = Drag::No;
+        true
+    }
     pub(in crate::ui) fn slides_release(&mut self, _x: f32, _y: f32) -> Option<WindowCommand> {
         let (v, _) = self.slides_view()?;
         let g = std::mem::take(&mut v.gesture);
@@ -627,13 +645,6 @@ impl App {
         }
     }
     pub(in crate::ui) fn slides_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
-        // With the mouse still down, everything stays where it was, and chosen.
-        if k == Key::Esc {
-            if let Some((v, _)) = self.slides_view().filter(|(v, _)| matches!(v.gesture, Gesture::Move { .. } | Gesture::Size { .. } | Gesture::Rotate { .. } | Gesture::Endpoint { .. } | Gesture::Line(_))) {
-                v.gesture = Gesture::Nothing;
-                return true;
-            }
-        }
         if let Some(r) = self.outline_key(k, m, text).filter(|r| *r || !m.ctrl) {
             return r;
         }

@@ -29,6 +29,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in an ODT, sections of a single column keep the space for when they have more also when each has its own.
 - RustyCalc: the notes of an ODS keep the letters that all of the note has, and when it was written. Changing a few words of a note leaves the rest with its letters.
 - RustyCalc: a note of more than 4,000 characters is no longer cut when it is changed.
+- RustyCalc: Escape with the button of the mouse still down leaves everything as it was when what is dragged is a range, the fill, the width of a column, the height of a row, the tab of a sheet, the bar of a split window, a page break, a box around objects, a timeline or a control. It was dropped all the same on letting the button go.
+- RustyWriter: Escape also gives up the drag of the border of a table column and of the selected text.
+- RustyImpress and RustyDraw: Escape also gives up the drag of a guide, of one of the shapes of a group (it left the group, and the shape moved), of the size, turn or slant of several, and of the other handles.
+- RustyCalc: a drag no longer goes on in another sheet or workbook when the keyboard goes to it half way: the fill, the moved range or the new width ended up there.
+- RustyCalc: a folded group of columns is saved as folded, and one click on its button opens it. The button had to be pressed twice after opening the file.
+- RustyCalc: a hidden row that is shown by giving it a height, dragging its border or in its dialog, is counted again by the subtotals that leave out the hidden ones.
 
 ## [0.14.5-beta] - 2026-12-30
 
