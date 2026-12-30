@@ -35,8 +35,10 @@ fn paragraph(d: &Doc, p: &Paragraph, width: f32, first: bool, last: bool) -> f32
     pp.over(&p.pp);
     pc.over(&p.pc);
     let (own, size) = (line(&pc), pc.size.unwrap_or(12.));
-    // The tallest of each line; half the size is what a letter takes, more or less.
-    let (mut lines, mut tall, mut across, mut empty) = (0f32, 0f32, 0f32, true);
+    // The tallest of each line, whose pictures are only in one of those it is broken into; half the
+    // size is what a letter takes, more or less.
+    let (mut lines, mut tall, mut words, mut across, mut empty) = (0f32, 0f32, 0f32, 0f32, true);
+    let broken = |tall: f32, words: f32, across: f32| tall + if words > 0. { words } else { tall } * ((across / width).ceil().clamp(1., 50.) - 1.);
     for i in &p.ins {
         let mut add = |w: f32, h: f32| {
             (across, tall, empty) = (across + w, tall.max(h), false);
@@ -46,18 +48,19 @@ fn paragraph(d: &Doc, p: &Paragraph, width: f32, first: bool, last: bool) -> f32
                 let mut c2 = pc.clone();
                 c2.over(c);
                 add(t.chars().take(20_000).count() as f32 * c2.size.unwrap_or(size) * 0.45, line(&c2));
+                words = words.max(line(&c2));
             }
             Ins::Image(m) if m.anchor.is_none() => add(m.width, m.height),
             Ins::Chart(m) if m.anchor.is_none() => add(m.width, m.height),
             Ins::TextBox(m) if m.anchor.is_none() => add(m.width, m.height),
             Ins::Break(Break::Line, _) => {
-                lines += tall.max(if empty { own } else { 0. }) * (across / width).ceil().max(1.);
-                (tall, across, empty) = (0., 0., true);
+                lines += broken(tall.max(if empty { own } else { 0. }), words, across);
+                (tall, words, across, empty) = (0., 0., 0., true);
             }
             _ => {}
         }
     }
-    lines += tall.max(if empty { own } else { 0. }) * (across / width).ceil().clamp(1., 50.);
+    lines += broken(tall.max(if empty { own } else { 0. }), words, across);
     let inside = match pp.line_spacing {
         Some(LineRule::Prop(n) | LineRule::Added(_, n)) if n > 0. => lines * n.max(1.),
         Some(LineRule::Exact(h) | LineRule::AtLeast(h)) => lines.max(h),

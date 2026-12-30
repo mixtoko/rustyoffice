@@ -1518,3 +1518,14 @@ fn a_file_with_stuck_references_stays_as_it_was() {
     let s = String::from_utf8(Package::from_bytes(e.bytes(&l).unwrap()).unwrap().part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
     assert!(s.contains("<f>SUM(1:1A1)</f>") && s.contains("<f>INDEX(A1:B1,1,1)A1</f>"), "{s}");
 }
+
+/// An order that changes nothing leaves nothing to undo: nor columns that became wider.
+#[test]
+fn widths_without_a_change_do_not_follow() {
+    let mut q = crate::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let was = l.sheets[0].width.size(1);
+    e.grow_widths(&mut l, 0, &[(1, 1, 300.)]).unwrap();
+    assert_eq!((l.sheets[0].width.size(1), e.can().0), (was, false));
+}

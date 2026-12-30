@@ -104,4 +104,26 @@ mod tests {
             assert!((a.rot - 30.).abs() < 0.01 && a.fh == mirrored, "{} {}", a.rot, a.fh);
         }
     }
+
+    /// A frame has no sides to change: a text upside down came back the right way up.
+    #[test]
+    fn a_text_upside_down_stays_so() {
+        let mut e = presentation::edit::Editor::blank();
+        e.insert_text_box(0, [100., 100., 200., 100.]).unwrap();
+        let mut f = render::Fonts::default();
+        // The title of the slide too, which is always a frame.
+        let v = e.draw(0, &mut f).unwrap().1;
+        for s in [&v[0], v.last().unwrap()] {
+            let zero = presentation::edit::BodyPos { p: 0, i: 0 };
+            e.write(0, s.id, s.text.as_ref().unwrap().body, zero, zero, "abajo", &[]).unwrap();
+            e.set_boxes(0, &[(s.id, s.bbox)]).unwrap();
+            e.flip_shapes(0, &[s.id], false).unwrap();
+        }
+        let back = crate::slides::to_pptx(&crate::slides::from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes;
+        let texts: Vec<_> = super::super::tests::pptx_model(&back).slides.remove(0).shapes.into_iter().filter(|f| f.text.as_ref().is_some_and(|t| t.paragraphs.iter().any(|p| !p.runs.is_empty()))).map(|f| f.bbox).collect();
+        assert_eq!(texts.len(), 2);
+        for b in texts {
+            assert!(b.fv != ((b.rot - 180.).abs() < 0.01), "{b:?}");
+        }
+    }
 }

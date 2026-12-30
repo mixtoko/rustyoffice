@@ -29,6 +29,9 @@ pub(crate) struct Within {
     count: [i64; 2],
 }
 const MAX_NESTING: usize = 40;
+/// What goes between what was and what is, when some paragraphs are read alone: the lists in the
+/// shapes of the second count as those of the first, not after them.
+pub(crate) const COUNT_AGAIN: &str = "countAgain";
 
 #[derive(PartialEq)]
 enum FieldKind {
@@ -332,6 +335,7 @@ impl DocReader<'_> {
             }
             "ins" | "moveTo" | "customXml" | "smartTag" => self.blocks_in(x, est, v),
             "altChunk" => self.alt_chunk(x, v),
+            COUNT_AGAIN if self.alone => drop(self.n.own_count()),
             "oMathPara" => {
                 let mut p = Paragraph::default();
                 let prop = Arc::new(self.e.paragraph(None, est).1);

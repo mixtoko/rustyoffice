@@ -398,7 +398,7 @@ fn usual(doc: &Node, ch: &Node, data: Data, room: &mut usize) -> Option<Part> {
     // The first group sets the main axes.
     done.light_sort_by_key(|k| k.1);
     let axes: Vec<&Node> = area.all_items("axis").take(8).collect();
-    let categories = axes.iter().find_map(|a| a.child("categories")).and_then(|c| c.attr("cell-range-address"));
+    let categories = axes.iter().find_map(|a| a.child("categories")).and_then(|c| c.attr("cell-range-address").or(c.attr("ro:cells")));
     r.dated = axes.iter().find(|a| a.attr("dimension") == Some("x")).filter(|_| !base.is_xy()).and_then(|a| {
         let code = r.format(a);
         let kind = a.attr("axis-type");
@@ -563,7 +563,8 @@ impl<'a> R<'a> {
         let v: Vec<&Node> = v.iter().rev().filter_map(|n| self.props(n, "text-properties")).collect();
         let a = |k: &str| v.iter().find_map(|t| t.attr(k));
         let mut o = format!("<a:{tag}");
-        if let Some(s) = a("fo:font-size").or(a("font-size")).filter(|s| !s.ends_with('%')).and_then(points).filter(|s| (1. ..=400.).contains(s)) {
+        let unsaid = v.iter().find(|t| t.attr("fo:font-size").is_some()).is_some_and(|t| t.attr("ro:font-size") == Some("auto"));
+        if let Some(s) = a("fo:font-size").or(a("font-size")).filter(|s| !unsaid && !s.ends_with('%')).and_then(points).filter(|s| (1. ..=400.).contains(s)) {
             let _ = write!(o, " sz=\"{}\"", (s * 100.).round() as i64);
         }
         if let Some(b) = a("font-weight") {
@@ -622,10 +623,11 @@ impl<'a> R<'a> {
                 let own: Vec<&Node> = [*t].into_iter().chain(q.child("span")).collect();
                 // Office makes bold the titles that do not say it.
                 // Nor do they have there the size of LibreOffice, 13 points.
+                let auto = own.iter().any(|n| self.props(n, "text-properties").is_some_and(|t| t.attr("ro:font-size") == Some("auto")));
                 let run = |tag: &str| {
                     let mut r = self.run_of(&own, tag);
                     for (k, usual) in [(" b=\"", " b=\"0\""), (" sz=\"", " sz=\"1300\"")] {
-                        if !r.contains(k) {
+                        if !r.contains(k) && !(auto && k.starts_with(" sz")) {
                             r.insert_str("<a:".len() + tag.len(), usual);
                         }
                     }
@@ -1020,7 +1022,19 @@ impl<'a> R<'a> {
             }
             *x += &self.numbers("yVal", ys);
             if let Some(v) = size {
-                *x += &self.numbers("bubbleSize", v);
+                // Sizes that are in no cell are said as those of the other axis: only if it is still so.
+                match n.attr("ro:sizes").filter(|_| v == ys) {
+                    Some(own) => {
+                        let own: Vec<Option<f64>> = own.split(' ').take(1_000.min(self.points_left)).map(|v| v.parse().ok().filter(|v: &f64| v.is_finite())).collect();
+                        self.points_left -= own.len();
+                        let _ = write!(x, "<c:bubbleSize><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val=\"{}\"/>", own.len());
+                        for (i, v) in own.iter().enumerate().filter_map(|(i, v)| Some((i, (*v)?))) {
+                            let _ = write!(x, "<c:pt idx=\"{i}\"><c:v>{v}</c:v></c:pt>");
+                        }
+                        *x += "</c:numLit></c:bubbleSize>";
+                    }
+                    None => *x += &self.numbers("bubbleSize", v),
+                }
                 *x += "<c:bubble3D val=\"0\"/>";
             }
         } else {

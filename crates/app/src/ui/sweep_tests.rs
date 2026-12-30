@@ -685,6 +685,8 @@ fn nothing_left_behind() {
 }
 #[path = "orders_text_tests.rs"]
 mod orders_text;
+#[path = "kept_orders_tests.rs"]
+mod kept_orders;
 #[path = "by_key_tests.rs"]
 mod by_key;
 #[path = "costs_tests.rs"]

@@ -1656,7 +1656,11 @@ impl Editor {
         }
         let mut refs = vec![];
         let mut body = self.tree.root.child("body")?.childless();
-        for x in before.iter().chain(after) {
+        for (i, x) in before.iter().chain(after).enumerate() {
+            if i == before.len() {
+                let again = self.e(crate::reader::COUNT_AGAIN, &[]);
+                body.children.push(Child::E(again));
+            }
             let mut x = (*x).clone();
             x.walk_mut(&mut |e| {
                 if is_note(e) {
@@ -4540,7 +4544,10 @@ impl Editor {
     }
     pub fn paragraphs_with(&mut self, sel: Selection, f: &ParaFormat) -> R<Selection> {
         let style = if let ParaFormat::Style(k) = f { Some(self.style_id(k)?) } else { None };
-        let v = self.selected_paragraphs(sel);
+        let mut v = self.selected_paragraphs(sel);
+        if let ParaFormat::List(Some(_)) = f {
+            self.drop_covered(&mut v);
+        }
         let num = match f {
             ParaFormat::List(Some(n)) => Some(self.list(*n, v.first().copied())?),
             _ => None,

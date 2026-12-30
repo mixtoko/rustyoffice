@@ -1533,6 +1533,9 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         if bbox.fh {
             g += " style:mirror=\"horizontal\"";
         }
+    } else if bbox.fv && f.placeholder.is_some() && matches!(f.kind, Kind::Geom { .. }) {
+        // A frame has no sides to change, but its text is upside down.
+        bbox = Rect { fh: !bbox.fh, fv: false, rot: (bbox.rot + 180.).rem_euclid(360.), ..bbox };
     }
     if let Some(m) = f.placeholder {
         // LibreOffice does not take these from their style: it would paint them its blue.
@@ -1556,7 +1559,12 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             Kind::Chart(_) => position(&f.bbox),
             _ => position(&bbox),
         };
-        let _ = write!(o, "<draw:frame{name} presentation:style-name=\"{est}\"{layer}{place} presentation:class=\"{}\"{marc} presentation:user-transformed=\"true\">", odf_class(m.class));
+        // A frame is a rectangle for the others.
+        let outline = match &f.kind {
+            Kind::Geom { prst, aj } if prst != "rect" => format!(" ro:shape=\"{}{}\"", xml_escape(prst), aj.iter().map(|a| format!(" {}", a.1)).collect::<String>()),
+            _ => String::new(),
+        };
+        let _ = write!(o, "<draw:frame{name} presentation:style-name=\"{est}\"{layer}{place}{outline} presentation:class=\"{}\"{marc} presentation:user-transformed=\"true\">", odf_class(m.class));
         // Images and tables inside a placeholder.
         match &f.kind {
             Kind::Image { middle, .. } => {
@@ -1810,9 +1818,9 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
     }
 }
 
-/// Whether it is written as a frame, and not as a shape.
+/// Whether it is written as a frame, and not as a shape: a frame cannot be upside down.
 fn is_text_box(f: &Shape) -> bool {
-    f.fill.as_ref().is_none_or(|r| *r == Fill::Nothing) && f.line.as_ref().is_none_or(|l| l.color.is_none()) && matches!(&f.kind, Kind::Geom { prst, .. } if prst == "rect") && f.bbox.rot == 0. && f.text.as_ref().is_some_and(|t| t.warp.is_none() && (f.placeholder.is_some() || !t.paragraphs.is_empty()))
+    f.fill.as_ref().is_none_or(|r| *r == Fill::Nothing) && f.line.as_ref().is_none_or(|l| l.color.is_none()) && matches!(&f.kind, Kind::Geom { prst, .. } if prst == "rect") && f.bbox.rot == 0. && !f.bbox.fv && f.text.as_ref().is_some_and(|t| t.warp.is_none() && (f.placeholder.is_some() || !t.paragraphs.is_empty()))
 }
 /// The attributes that say where the text of a shape goes. In one without text, what is typed later
 /// goes in its middle.

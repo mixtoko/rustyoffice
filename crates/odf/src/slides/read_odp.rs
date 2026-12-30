@@ -72,6 +72,8 @@ struct Base<'a> {
     /// Text of a body placeholder: outside a list it has no bullet, and these are the margin and
     /// the first line that its style says.
     body: Option<[Emu; 2]>,
+    /// How the style of its place aligns it.
+    aligned: Option<&'a str>,
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
@@ -440,7 +442,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             }
             for fr in n.all_items("draw:frame").filter(|f| f.attr("presentation:class") == Some("notes")) {
                 if let Some(tb) = fr.child("draw:text-box") {
-                    let b = Base { string: vec![], list: None, scope: Scope::Content, body: None };
+                    let b = Base { string: vec![], list: None, scope: Scope::Content, body: None, aligned: None };
                     l.notes.extend(o.paragraphs(tb, &b));
                 }
             }
@@ -931,6 +933,8 @@ impl<'a, 'b> Odp<'a, 'b> {
         };
         master_def.title = level("title");
         master_def.subtitle = level("subtitle");
+        // As it is written in its layout: with no bullet, what its style says of margins is said by each paragraph.
+        (master_def.subtitle.bullet, master_def.subtitle.margin_left, master_def.subtitle.indent) = (Some(Bullet::Nothing), Some(0), Some(0));
         let list = self.string("presentation", Some(&format!("{name}-outline1")), Scope::Styles, true).iter().find_map(|e| e.child("style:graphic-properties")?.child("text:list-style"));
         master_def.body = (1..=9)
             .map(|i| {
@@ -1217,7 +1221,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             let p = para_props(&string);
             [p.margin_left.unwrap_or(0), p.indent.unwrap_or(0)]
         });
-        let base = Base { string: texts, list: shape_list, scope: style_scope, body };
+        let base = Base { string: texts, list: shape_list, scope: style_scope, body, aligned: prop(&string, "style:paragraph-properties", "fo:text-align") };
         let with_text = |f: &mut Shape, content: &El| {
             let pars = self.paragraphs(content, &base);
             let mut cu = body_props(&custom, Some(self.ours).filter(|_| !self.in_text));
@@ -1256,6 +1260,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 });
                 if let Some(tb) = e.child("draw:text-box") {
                     with_text(&mut f, tb);
+                    if let Some((prst, aj)) = e.attr("ro:shape").filter(|_| placeholder.is_some()).and_then(outline_of_place) {
+                        f.kind = Kind::Geom { prst, aj };
+                    }
                     // `fo:wrap-option` is for shapes: a box wraps unless it grows sideways.
                     if let Some(t) = &mut f.text {
                         t.wrap = Some(prop(&custom, "style:graphic-properties", "draw:auto-grow-width") != Some("true"));
@@ -1653,7 +1660,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                         Some("270") => cu.vertical = true,
                         _ => {}
                     }
-                    let base = Base { string: style_chain.clone(), list: None, scope: style_scope, body: None };
+                    let base = Base { string: style_chain.clone(), list: None, scope: style_scope, body: None, aligned: None };
                     cu.paragraphs = self.paragraphs(c, &base);
                     ce.body = cu;
                     // The nearest style that says something of that side, by itself or with the others.
@@ -1742,6 +1749,11 @@ impl<'a, 'b> Odp<'a, 'b> {
         p.own = self.own(&ppt_kept::PARAGRAPH, &style_chain, "style:paragraph-properties", false);
         let mut all: Vec<&El> = style_chain.clone();
         all.extend(b.string.iter().copied());
+        // Told only its direction, it goes on being in the middle if that is what the shape says.
+        let said = |c: &[&'a El]| prop(c, "style:paragraph-properties", "fo:text-align");
+        if p.rtl == Some(true) && said(&style_chain).is_none() && matches!(said(&b.string).or(b.aligned), Some("center" | "justify")) {
+            p.align = None;
+        }
         p.overlay(&para_props(&b.string));
         // They may be a part of those of the shape, or none over them.
         margins(&all, &mut p);
@@ -2116,6 +2128,14 @@ fn calc<'a>(attr: &dyn Fn(&str) -> Option<&'a str>, bbox: &Rect, mods: Vec<f64>,
     *c = Calc::new(view, logical, std::mem::take(&mut c.equations), mods);
     c.far = [(edges[0], view[2]), (edges[1], view[3])];
     view
+}
+
+/// The outline of a placeholder that is not a rectangle: its name and its numbers.
+fn outline_of_place(s: &str) -> Option<(String, Vec<(String, i64)>)> {
+    let mut v = s.split(' ');
+    let prst = v.next().filter(|p| render::geometry::preset(p, &|_| None, 100., 100.).is_some())?;
+    let v: Vec<i64> = v.take(20).map_while(|x| x.parse().ok()).collect();
+    Some((prst.into(), geometry::adjust_names(prst, v.len()).into_iter().zip(v).collect()))
 }
 
 /// The outline of a `draw:enhanced-geometry`, from its attributes and its equations.

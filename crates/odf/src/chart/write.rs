@@ -91,6 +91,8 @@ struct W<'a> {
     data: Data<'a>,
     table: Vec<Column>,
     ranges: Vec<String>,
+    /// How many names the points have that are in no cell.
+    names_apart: Option<usize>,
     /// The levels over the categories, from the nearest.
     levels: Vec<Vec<String>>,
     /// Texts of cells and of levels that may still be read, and bytes of fields to write.
@@ -289,7 +291,7 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         Data::Sheets(h) if series.iter().all(|s| s.n.child("val").or(s.n.child("yVal")).and_then(formula).is_some_and(|f| address(f, h).is_some())) && !series.is_empty() => data,
         _ => Data::Own,
     };
-    let mut w = W { theme, st: Styles::default(), data, table: vec![], ranges: vec![], levels: vec![], texts: ooxml::chart::extras::MAX_TEXTS, fields: std::rc::Rc::new(extras::FIELDS_TEXT.into()), text: part.child("txPr") };
+    let mut w = W { theme, st: Styles::default(), data, table: vec![], ranges: vec![], names_apart: None, levels: vec![], texts: ooxml::chart::extras::MAX_TEXTS, fields: std::rc::Rc::new(extras::FIELDS_TEXT.into()), text: part.child("txPr") };
     w.table.push(Column { title: String::new(), title_range: None, range: None, cells: Cells::Texts(vec![]) });
     let mut x = String::new();
 
@@ -426,6 +428,8 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
             Data::Own if v.is_empty() => None,
             Data::Own => Some(format!("local-table.$A$2:.$A${}", v.len() + 1)),
         };
+        // Its cells are gone, or it never had any: only here is it known which ones they were.
+        w.names_apart = (categories.is_none() && !v.is_empty()).then(|| v.len());
         w.levels = ooxml::chart::extras::levels(c, &mut w.texts);
         // Dates are numbers, for whoever puts them in their place.
         let days = main_axis(area, first).filter(|a| a.is("dateAx") || a.is("catAx") && flag(a, "auto") == Some(true)).map(|_| values_of(c)).filter(|d| d.len() == v.len() && d.iter().any(Option::is_some) && !base.is_xy());
@@ -548,8 +552,12 @@ impl W<'_> {
         let last = |k: &str| v.iter().rev().find_map(|n| n.attr(k));
         let points = |v: &[Node]| v.iter().rev().find_map(|n| n.attr("sz")).and_then(|s| s.parse::<f64>().ok()).filter(|s| (100. ..=40_000.).contains(s)).map(|s| s / 100.);
         // A title is larger than the rest unless it says its size.
-        let size = points(&v[common..]).or(points(&v[..common]).map(|s| if size > 10. { s * 1.2 } else { s })).unwrap_or(size);
-        let mut o = format!(" fo:font-size=\"{0}pt\" style:font-size-asian=\"{0}pt\" style:font-size-complex=\"{0}pt\"", short(size));
+        let said = points(&v[common..]).or(points(&v[..common]).map(|s| if size > 10. { s * 1.2 } else { s }));
+        let mut o = format!(" fo:font-size=\"{0}pt\" style:font-size-asian=\"{0}pt\" style:font-size-complex=\"{0}pt\"", short(said.unwrap_or(size)));
+        // It goes with the size of the chart: small ones have smaller letters.
+        if said.is_none() {
+            o += " ro:font-size=\"auto\"";
+        }
         if let Some(b) = last("b") {
             o += if matches!(b, "1" | "true") { " fo:font-weight=\"bold\"" } else { " fo:font-weight=\"normal\"" };
         }
@@ -700,6 +708,8 @@ impl W<'_> {
         }
         if let Some(c) = categories {
             let _ = write!(x, "<chart:categories table:cell-range-address=\"{}\"/>", escaped(c));
+        } else if let Some(n) = self.names_apart.filter(|_| name == "primary-x") {
+            let _ = write!(x, "<chart:categories ro:cells=\"local-table.$A$2:.$A${}\"/>", n + 1);
         }
         for (e, class) in [("majorGridlines", "major"), ("minorGridlines", "minor")] {
             if let Some(g) = n.and_then(|n| n.child(e)) {
@@ -806,6 +816,8 @@ impl W<'_> {
         // Values, and the numbers of the other axes.
         let title = n.child("tx");
         let mut domains = vec![];
+        // What only we know how to read.
+        let mut sizes = String::new();
         let blank = Node::default();
         let values = if base.is_xy() {
             let xs = n.child("xVal").filter(|v| !only_texts(v) && (!values_of(v).is_empty() || formula(v).is_some()));
@@ -816,6 +828,10 @@ impl W<'_> {
                 domains.extend(xs.and_then(|v| self.column(v, None)));
                 // Sizes that are in no cell cannot be named, and without them there is no series.
                 let typed = matches!(self.data, Data::Sheets(_)) && formula(size).is_none();
+                if typed {
+                    let v: Vec<String> = ooxml::chart::numbers(size).into_iter().take(1_000).map(|v| v.map_or("-".into(), |v| v.to_string())).collect();
+                    sizes = format!(" ro:sizes=\"{}\"", v.join(" "));
+                }
                 self.column(if typed { ys } else { size }, title)
             } else {
                 domains.extend(xs.and_then(|v| self.column(v, None)));
@@ -825,7 +841,7 @@ impl W<'_> {
             self.column(n.child("val").unwrap_or(&blank), title)
         };
         let Some((values, name)) = values else { return };
-        let _ = write!(x, "<chart:series chart:style-name=\"{style}\"{unsaid} chart:values-cell-range-address=\"{}\"", escaped(&values));
+        let _ = write!(x, "<chart:series chart:style-name=\"{style}\"{unsaid}{sizes} chart:values-cell-range-address=\"{}\"", escaped(&values));
         if let Some(l) = name {
             let _ = write!(x, " chart:label-cell-address=\"{}\"", escaped(&l));
         } else if let Some(t) = title.map(name_of).filter(|t| !t.is_empty()) {

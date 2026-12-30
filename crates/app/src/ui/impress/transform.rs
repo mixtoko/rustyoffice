@@ -221,7 +221,8 @@ impl App {
             let turned: Vec<(u32, [f32; 4], f32)> = s.iter().zip(&boxes).filter(|(f, _)| f.rotation != 0. && f.track.is_empty()).map(|(f, b)| (f.id, b.1, (360. - f.rotation).rem_euclid(360.))).collect();
             let i = v.current;
             v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
-                if boxes.len() > 1 {
+                // One in the place that its layout gives it has none of its own to be mirrored.
+                if boxes.len() > 1 || boxes.iter().any(|b| e.site_of(i, b.0).is_none()) {
                     e.set_boxes(i, &boxes)?;
                 }
                 e.flip_shapes(i, ids, across)?;
