@@ -55,7 +55,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a shape made in Word that is deleted with tracked changes is seen struck out until the change is accepted, as any other. It vanished, and in an ODT so did all those of what was deleted, when it was opened again.
 - RustyWriter: with one of its windows open (Page, Table, Section, Drop cap…), the keys and the buttons behind it wait until it is closed.
 - RustyWriter: the numbers of the lines of a section that begins in the middle of a page are those of that section. It had none, or went on with those of the section before it.
-- RustyWriter: putting paragraphs in a named section takes along the drop cap of the first one. It was left outside, as a paragraph of its own.
+- RustyWriter: putting paragraphs in a named section takes along the drop cap of the first one. It was left outside, as a paragraph of its own. A table or an index no longer goes in between a drop cap and the rest of its text.
 - RustyWriter: in an ODT, a page break followed by a column break keeps the page left empty; a section in the same page with paper of another size begins a new one, as is seen; and an index whose title is in a list, or has a drop cap, stays in its page and keeps it.
 - RustyWriter: in an ODT, a first page with its own empty header does not push the text of the other pages, which have none.
 - RustyCalc: undoing a number format also undoes it in the numbers that a chart keeps of its cells, which are the ones other programs show.
