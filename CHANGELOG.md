@@ -14,6 +14,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in an ODT, a first page with its own header and footer, still empty, goes on being so in a document that had none.
 - RustyWriter: in an ODT, a paragraph with only the number of a note keeps the size of that number.
 - RustyWriter: in an ODT with sections, a list put over several of them does not skip a number where one ends.
+- RustyWriter: a list put over all the text does not count the letters of a WordArt, which show no number.
+- RustyWriter: in an ODT, LibreOffice shows the number of a heading that was put in a list. It left it without one, and the next ones with another.
 
 ## [0.14.4-beta] - 2026-12-30
 
