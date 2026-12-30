@@ -3105,6 +3105,10 @@ impl Xlsx {
                     let [x, y, mut w, mut h] = ooxml::past_the_edge([left + x, top + y, w, h], own, turn);
                     // Over hidden columns or rows it takes nothing, and where it ends is not said below: its size
                     // would be lost.
+                    if (w <= 1. || h <= 1.) && a.attr("editAs").is_none_or(|e| e == "twoCell") {
+                        let said = |k: &str, p: Corner| format!(" ro:{k}=\"{} {} {} {}\"", p.0, p.1, short(p.2), short(p.3));
+                        own_place = said("start", point(a.child("from"))) + &said("end", point(a.child("to")));
+                    }
                     let (wide, high) = if ooxml::on_its_side(turn) { (own[3], own[2]) } else { (own[2], own[3]) };
                     if w <= 1. {
                         w = wide.max(w);
