@@ -1517,10 +1517,35 @@ impl Doc {
     /// Text of all the body paragraphs, to check conversions.
     pub fn texts(&self) -> Vec<String> {
         let mut v = vec![];
-        for s in &self.sections {
+        for (i, s) in self.sections.iter().enumerate() {
             texts(&s.blocks, &mut v);
+            if self.breaks_at_end(i).1 {
+                v.push(String::new());
+            }
         }
         v
+    }
+    /// When section `i` ends in page or column breaks, and another page or nothing follows: in ODT each needs a
+    /// paragraph after it. How many of the last ones are only a break, and take it before them; and whether
+    /// one more paragraph is needed.
+    pub fn breaks_at_end(&self, i: usize) -> (usize, bool) {
+        /// Whether it ends in a break, and whether that is all that it has.
+        fn ends(b: &Block) -> (bool, bool) {
+            let Block::P(p) = b else { return (false, false) };
+            let v = p.chunks();
+            let ends = v.last().is_some_and(|c| c.2.is_some());
+            (ends, ends && v.len() == 1 && v[0].1.is_empty() && p.list.is_none())
+        }
+        let b = &self.sections[i].blocks;
+        if self.sections.get(i + 1).is_some_and(|n| n.continuous) || super::named_sections::whole(b).is_some() {
+            return (0, false);
+        }
+        let alone = b.iter().rev().take_while(|b| ends(b).1).count();
+        match b[..b.len() - alone].last() {
+            Some(x) if ends(x).0 => (0, true),
+            None if alone > 0 => (0, true),
+            _ => (alone, false),
+        }
     }
     /// How many shapes the body has, and the text of all of them, to check conversions.
     pub fn shapes(&self) -> (usize, Vec<String>) {

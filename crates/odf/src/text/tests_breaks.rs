@@ -553,3 +553,22 @@ fn the_tab_of_an_index_is_only_one() {
         assert_eq!(x.matches("<style:tab-stop ").count(), 1, "{turn}: {x}");
     }
 }
+
+/// Nothing comes after it in the document, or in the section: its empty page was lost.
+#[test]
+fn a_break_at_the_end_stays() {
+    let page = "<w:pgSz w:w=\"11906\" w:h=\"16838\"/>";
+    for kind in ["page", "column"] {
+        let of = |before: &str| {
+            let last = format!("<w:p><w:r><w:t>a</w:t><w:br w:type=\"{kind}\"/></w:r></w:p>");
+            let docx = super::tests_roundtrip::docx(&format!("{before}{last}"), "", "", "", "");
+            let odt = from_docx(&docx).unwrap().bytes;
+            let mut e = open(&odt);
+            // Saved again it does not grow.
+            assert_eq!(saved(&odt).len(), saved(&saved(&odt)).len());
+            layout::layout(&mut e.doc, &mut render::Fonts::default()).len()
+        };
+        assert_eq!(of(""), 2, "{kind}");
+        assert_eq!(of(&format!("<w:p><w:r><w:t>b</w:t><w:br w:type=\"{kind}\"/></w:r></w:p><w:p><w:pPr><w:sectPr>{page}</w:sectPr></w:pPr><w:r><w:br w:type=\"{kind}\"/></w:r></w:p>")), 5, "{kind}");
+    }
+}
