@@ -18,8 +18,10 @@ const PLACES: &[(&str, &str, &str, &[&str])] = &[
     ("writer", "header-picture", "^a", &["Page(Paper(5))"]),
     ("calc", "diagrams", "^Home Right ^Space", &["Hide(true, true)"]),
     ("calc", "table", "^Home Down Right", &["Data(Pivot)", "Rows(1)", "Bold"]),
+    ("calc", "chart-looks", "^Home Down +Right +Down +Down", &["Columns(-1)"]),
     ("calc", "outline", "^Home Down Right", &["Chart(8)"]),
     ("impress", "bullets", "", &["Impress(Extra(Obj(Deck(Reset))))", "Impress(Layout(4))", "Impress(Master(Background(Some(0))))"]),
+    ("impress", "bullets", "Tab F2 ^Home ^+Right", &["WriterLayout(Direction(true))", "Impress(Extra(Obj(Deck(Field(4)))))"]),
     ("impress", "lines", "^a", &["Impress(Drawing(Tool(LineDialog)))", "Impress(Drawing(Flip(true)))"]),
     ("draw", "letters", "Tab", &["Impress(Drawing(Flip(false)))"]),
     ("draw", "shape-looks", "^a", &["Impress(Drawing(Tool(AreaDialog)))"]),
@@ -70,7 +72,7 @@ fn plain(s: &str) -> String {
             o.push_str(tag);
             continue;
         }
-        at.retain(|a| !["xmlns", "w14:paraId", "w14:textId", "mc:Ignorable"].iter().any(|x| a.starts_with(x)));
+        at.retain(|a| !["xmlns", "topLeftCell", "w14:paraId", "w14:textId", "mc:Ignorable"].iter().any(|x| a.starts_with(x)));
         at.sort();
         o.push('<');
         o.push_str(name);
