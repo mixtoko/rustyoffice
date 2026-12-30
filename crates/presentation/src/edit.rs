@@ -1460,7 +1460,14 @@ impl Editor {
     /// Sets the place of each shape, in points. Works for moving and for resizing.
     pub fn set_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
         self.free_for(i, bboxes)?;
-        self.put_boxes(i, bboxes)
+        let loose = self.let_go(i, bboxes);
+        if loose.is_empty() {
+            return self.put_boxes(i, bboxes);
+        }
+        self.at_once(|e| {
+            e.unglue(i, &loose)?;
+            e.put_boxes(i, bboxes)
+        })
     }
     /// The same, also for what is protected.
     fn put_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {

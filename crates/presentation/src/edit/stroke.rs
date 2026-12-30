@@ -626,6 +626,32 @@ impl Editor {
         let g = xf_of(scoped(&x.0)?.elems().find(|e| e.id == id)?)?;
         Some(([g.x, g.y, g.w, g.h], g.rot, g.fh, g.fv))
     }
+    /// The connectors that are moved to these boxes, and which of their ends lets go: those of shapes that stay.
+    pub(super) fn let_go(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> Vec<(u32, [bool; 2])> {
+        let mut o = vec![];
+        for (id, c) in bboxes {
+            let ends = self.joins(i, *id).map(|u| u.is_some_and(|u| !bboxes.iter().any(|b| b.0 == u.shape)));
+            let moved = ends.contains(&true) && self.site_of(i, *id).is_some_and(|(b, ..)| (0..4).any(|k| (b[k] - c[k]).abs() > 0.05));
+            if moved {
+                o.push((*id, ends));
+            }
+        }
+        o
+    }
+    pub(super) fn unglue(&mut self, i: usize, loose: &[(u32, [bool; 2])]) -> R<()> {
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            let (pa, pp) = (prefix(&mut x.0.root, A, "a"), x.0.root.prefix().to_string());
+            let sites = label::sites_of(&x.0.root);
+            for (id, ends) in loose {
+                let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
+                let was = label::glued(&f, &sites);
+                label::glue_ends(&mut x.0, &mut f, [0, 1].map(|k| was[k].filter(|_| !ends[k])), &sites, &pa, &pp);
+                *Self::shape_mut(&mut x.0, *id)? = f;
+            }
+            Ok(())
+        })
+    }
     /// What each end of a connector is glued to: the shape's element and the site.
     pub fn joins(&mut self, i: usize, id: u32) -> [Option<Union>; 2] {
         let Ok(x) = self.xml(i) else { return [None, None] };

@@ -513,9 +513,23 @@ impl App {
     /// Escape in the middle of a drag: everything stays where it was, and chosen. What is being written or
     /// cropped is for the key.
     pub(in crate::ui) fn drop_gesture(&mut self) -> bool {
-        let Some((v, _)) = self.slides_view() else { return false };
+        // The key may have gone to another document.
+        let here = self.current;
+        for v in self.tabs.iter_mut().enumerate().filter_map(|(i, p)| if let View::Slides(v) = &mut p.view { Some(v).filter(|_| i != here) } else { None }) {
+            // The one of the pen goes on between clicks.
+            if v.gesture != Gesture::Curve(curve_edit::Grab::Pen) {
+                v.gesture = Gesture::Nothing;
+            }
+        }
+        let Some((v, _)) = self.slides_view() else {
+            self.dnd = Drag::No;
+            return true;
+        };
         match v.gesture {
-            Gesture::Nothing => return false,
+            Gesture::Nothing => {
+                self.dnd = Drag::No;
+                return false;
+            }
             Gesture::Create { .. } | Gesture::Freehand { .. } => return self.drawing_key(Key::Esc),
             Gesture::Curve(curve_edit::Grab::Pen) => return self.curve_key(Key::Esc, Mods::default()),
             Gesture::Text | Gesture::Crop { .. } => {
@@ -527,6 +541,19 @@ impl App {
         (v.gesture, v.extra.unpick, v.extra.added, v.extra.pick_one) = (Gesture::Nothing, None, None, false);
         self.dnd = Drag::No;
         true
+    }
+    /// Where the drag says that each shape goes: its box and its angle.
+    #[cfg(test)]
+    pub(in crate::ui) fn dragged_to(&mut self) -> Vec<(u32, [f32; 5])> {
+        let Some(v) = self.slides() else { return vec![] };
+        let of = |b: [f32; 4], g: f32| [b[0], b[1], b[2], b[3], g];
+        match v.gesture {
+            Gesture::Move { d, .. } if d != (0., 0.) && !v.extra.mods.ctrl => v.sel.iter().filter_map(|id| v.shape(*id)).map(|f| (f.id, of([f.bbox[0] + d.0, f.bbox[1] + d.1, f.bbox[2], f.bbox[3]], f.rotation))).collect(),
+            Gesture::Size { id, bbox, bbox0, .. } if bbox != bbox0 => v.shape(id).map(|f| (id, of(bbox, f.rotation))).into_iter().collect(),
+            Gesture::Rotate { id, g, .. } => v.shape(id).map(|f| (id, of(f.bbox, g))).into_iter().collect(),
+            Gesture::SizeAll { .. } | Gesture::TurnAll { .. } => v.together_now().iter().map(|t| (t.0, of(t.1, t.2))).collect(),
+            _ => vec![],
+        }
     }
     pub(in crate::ui) fn slides_release(&mut self, _x: f32, _y: f32) -> Option<WindowCommand> {
         let (v, _) = self.slides_view()?;
