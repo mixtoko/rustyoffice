@@ -74,3 +74,19 @@ fn turned_text_makes_its_row_as_high_as_it_needs() {
         }
     }
 }
+
+#[test]
+fn a_note_that_does_not_fit_in_a_page_is_seen_from_its_beginning() {
+    let mut d = Document { default_tab: 36., ..Default::default() };
+    let prop = std::sync::Arc::new(document::PropC { font: "Carlito".into(), size: 12., ..Default::default() });
+    let run = |content| document::Run { prop: prop.clone(), content };
+    // A letter larger than the paper, that cannot be cut in two, before the text of the note.
+    let image = document::Paragraph { chunks: vec![run(RunContent::Text("top".into()))], ..Default::default() };
+    let tall = document::Paragraph { chunks: vec![document::Run { prop: std::sync::Arc::new(document::PropC { font: "Carlito".into(), size: 900., ..Default::default() }), content: RunContent::Text("i".into()) }], ..Default::default() };
+    d.notes.push(document::Note { mark: "1".into(), blocks: vec![Block::Paragraph(tall), Block::Paragraph(image)], final_: false, id: "1".into() });
+    let text = document::Paragraph { chunks: vec![run(RunContent::Text("body".into())), run(RunContent::Note(0))], ..Default::default() };
+    d.sections.push(document::Section { width: 400., height: 500., margin: [40.; 4], blocks: vec![Block::Paragraph(text)], ..Default::default() });
+    let p = layout(&d, &mut Fonts::default());
+    let tall: Vec<f32> = p.iter().flat_map(|p| &p.texts).filter(|t| t.h > 500.).map(|t| t.y).collect();
+    assert!(!tall.is_empty() && tall.iter().all(|y| *y >= 39.), "{tall:?}");
+}

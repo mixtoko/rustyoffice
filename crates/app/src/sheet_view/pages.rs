@@ -235,6 +235,8 @@ pub(super) fn letterhead(styles: &spreadsheet::styles::Styles, im: &spreadsheet:
             let mut lines: Vec<(f32, f32, Vec<_>)> = vec![];
             // The picture: its line, and how far in it.
             let mut picture = None;
+            // What would go out of the paper goes on in the next line.
+            let room = (im.paper.0 - im.margin[0] - im.margin[1]).max(72.);
             for r in &runs {
                 if let (true, Some(g)) = (r.picture, logo) {
                     if lines.is_empty() {
@@ -254,15 +256,32 @@ pub(super) fn letterhead(styles: &spreadsheet::styles::Styles, im: &spreadsheet:
                     if j > 0 || lines.is_empty() {
                         lines.push((size, 0., vec![]));
                     }
-                    let shape = f.shape_text(&face, l.trim_end_matches('\r'));
-                    let line = lines.last_mut().expect("just added");
-                    let x = line.1;
-                    line.0 = line.0.max(size);
-                    line.1 += shape.width * size;
-                    line.2.push((x, size, r, shape));
+                    let l = l.trim_end_matches('\r');
+                    let shape = f.shape_text(&face, l);
+                    let before = lines.last().map_or(0., |l| l.1);
+                    let parts = if before + shape.width * size <= room {
+                        vec![shape]
+                    } else {
+                        if before > 0. {
+                            lines.push((size, 0., vec![]));
+                        }
+                        let starts = crate::ui::wrap_text(f, &face, l, room, size);
+                        let ends = starts.iter().skip(1).copied().chain([l.len()]);
+                        starts.iter().zip(ends).take(50).map(|(a, b)| f.shape_text(&face, l[*a..b].trim_end())).collect()
+                    };
+                    for (n, shape) in parts.into_iter().enumerate() {
+                        if n > 0 {
+                            lines.push((size, 0., vec![]));
+                        }
+                        let line = lines.last_mut().expect("just added");
+                        let x = line.1;
+                        line.0 = line.0.max(size);
+                        line.1 += shape.width * size;
+                        line.2.push((x, size, r, shape));
+                    }
                 }
             }
-            lines.truncate(6);
+            lines.truncate(50);
             // The header hangs from its margin and the footer stands on its own.
             // A picture stands on the line of the text, and makes room for itself above it.
             let above = |n: usize, height: f32| picture.filter(|g| g.0 == n).map_or(0., |g| (g.3.1 - height * 0.8).max(0.));

@@ -2493,7 +2493,8 @@ impl<'a> Engine<'a> {
                 .map_or(0., |z| self.heights.get(&(Arc::as_ptr(&z) as usize, p.sec, true)).copied().unwrap_or(0.));
             let floor = s.height - if hp > 0. { s.margin[2].max(s.footer_dist + hp) } else { s.margin[2] };
             let x = margin[3];
-            let mut y = floor - p.notes_height;
+            // Those that do not fit at all begin at the top: their beginning is what is read.
+            let mut y = (floor - p.notes_height).max(margin[0].min(floor));
             if self.doc.note_place == NotePlace::Beneath {
                 y = y.min(p.bottom + down + self.note_gap());
             }

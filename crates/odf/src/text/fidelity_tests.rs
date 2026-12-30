@@ -270,6 +270,23 @@ fn endnotes_apart_unless_continuous() {
     }
 }
 
+/// A frame that only says the least it is wide is as wide as its text: LibreOffice writes so those of
+/// the headers of a DOCX. They came out with a letter in each line.
+#[test]
+fn a_frame_as_wide_as_its_text() {
+    let width = |least: &str, text: &str| {
+        let body = format!(r#"<text:p>a<draw:frame draw:name="F" text:anchor-type="paragraph" draw:z-index="0"><draw:text-box fo:min-height="0.041cm" {least}>{text}</draw:text-box></draw:frame></text:p>"#);
+        let x = part(&to_docx(&odt("", "", &body, "")).unwrap().bytes, "word/document.xml");
+        x.split("<wp:extent cx=\"").nth(1).unwrap().split('"').next().unwrap().parse::<f32>().unwrap() / 12_700.
+    };
+    let least = r#"fo:min-width="0.041cm""#;
+    let (short, long) = (width(least, "<text:p>Header</text:p>"), width(least, "<text:p>Header</text:p><text:p>Header Header Header</text:p>"));
+    assert!(short > 25. && short < 80. && long > short * 2.5 && long < 200., "{short} {long}");
+    // No wider than a page, and at least what it says.
+    assert!(width(least, &format!("<text:p>{}</text:p>", "word ".repeat(9000))) < 460.);
+    assert!((width(r#"fo:min-width="5cm""#, "<text:p>a</text:p>") - 141.7).abs() < 0.5);
+}
+
 /// Two frames on the page, one after the other: the second does not take in the first.
 #[test]
 fn frames_on_the_page_stay_apart() {

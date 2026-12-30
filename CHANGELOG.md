@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: a header or footer longer than the paper is wide goes on in more lines, and all its lines are printed. It went out by both sides, and only six lines were.
+- RustyCalc: opening an XLS written by LibreOffice keeps its titles to repeat and its several print areas, and any XLS whether the letters of the columns and the numbers of the rows are printed.
+- RustyWriter: the frames of an ODT that are as wide as their text, as those LibreOffice makes from the headers of a DOCX, have a letter in each line no longer.
+- RustyWriter: opening a DOC keeps the numbers of the lines and the columns of different widths.
+- RustyWriter: a footnote with something taller than the page is seen from its beginning, and not from its end.
 - RustyCalc: a column wider than the paper, or a row taller than it, goes on in the next pages when printing and in the PDF. What did not fit in the first one was lost. Fitting the sheet in a number of pages counts them.
 - RustyCalc: titles that take the whole page are no longer repeated in the ones after it, where they left the rows that came next out of the paper.
 - RustyCalc: printed at a small scale, the first column of a page no longer leaves its text in the PDF of the page before, where it was found and copied twice.
