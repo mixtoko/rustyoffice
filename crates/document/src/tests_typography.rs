@@ -35,7 +35,8 @@ fn p(s: &str) -> String {
 fn what_is_put_after_a_drop_cap_goes_with_the_text() {
     use crate::edit::NewField;
     type Put = fn(&mut Editor, Selection);
-    let ways: [Put; 3] = [
+    let ways: [Put; 4] = [
+        |e, s| _ = e.insert_merge_field(s, "Name").unwrap(),
         |e, s| _ = e.insert_picture(s, b"x".to_vec(), None, "png", 20, 10).unwrap(),
         |e, s| _ = e.insert_equation(s, &vec![equations::Elem::Text("x".into(), Default::default())]).unwrap(),
         |e, s| _ = e.insert_field(s, NewField::Pages, 1, 7).unwrap(),

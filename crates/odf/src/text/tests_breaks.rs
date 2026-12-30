@@ -814,6 +814,17 @@ fn a_drop_cap_in_the_title_of_an_index() {
     assert!(back.contains("w:dropCap=\"drop\"") && back.contains(">ndex</w:t>"), "{back}");
 }
 
+/// A page break before a text that is all deleted, in several paragraphs, is still there.
+#[test]
+fn a_page_break_before_what_is_all_deleted() {
+    let who = "w:author=\"A\" w:date=\"2026-01-02T03:04:05Z\"";
+    let gone = |id: u32, t: &str, end: bool| format!("<w:p>{}<w:del w:id=\"{id}\" {who}><w:r><w:delText>{t}</w:delText></w:r></w:del></w:p>", if end { format!("<w:pPr><w:rPr><w:del w:id=\"{}\" {who}/></w:rPr></w:pPr>", id + 10) } else { String::new() });
+    let inserted = format!("<w:p><w:pPr><w:rPr><w:ins w:id=\"30\" {who}/></w:rPr></w:pPr><w:ins w:id=\"31\" {who}>{PAGE}</w:ins></w:p>");
+    let docx = super::tests_roundtrip::docx(&(inserted + &gone(1, "one", true) + &gone(2, "two", true) + &gone(3, "three", false)), "", "", "", "");
+    let [a, b] = before_and_after(docx);
+    assert_eq!((a.lines().count(), &a), (2, &b));
+}
+
 /// And so may its first entry: the letter is a paragraph before the field, but not of the title.
 #[test]
 fn a_drop_cap_in_the_first_entry_of_an_index() {
