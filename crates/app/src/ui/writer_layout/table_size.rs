@@ -93,7 +93,11 @@ impl App {
         let empty = d.text(1).trim().is_empty();
         let h = if empty { None } else { Some((measure(1)?, d.is_checked(2))) };
         let all = d.is_checked(3);
-        let same = empty && height.is_empty() && !all;
+        // The rows chosen may have others: that of the one shown does not go to them unless it is touched.
+        let same = empty && height.is_empty() && !all || (1..4).all(|i| d.is_same(i));
+        if empty && d.is_checked(2) && !d.is_same(2) {
+            return Err(crate::lang::tr("Escribe el alto de la fila").into());
+        }
         let Some((_, widths, _)) = self.table_measures() else { return Ok(()) };
         self.edit_word(|e, s| {
             e.as_one(|e| {
@@ -106,6 +110,17 @@ impl App {
                 Ok(s)
             })
         });
+        // It is kept, but a table goes no further than the text of the page.
+        if let Some(w) = w {
+            let shown = self.vw_layout().and_then(|v| {
+                let p = v.current_selection()?.1.p;
+                let (g, n) = v.editor()?.grid_columns_of(p)?;
+                Some(v.table_measures(p)?.0.iter().skip(g).take(n).sum::<f32>())
+            });
+            if let Some(shown) = shown.filter(|x| *x < w - 1.) {
+                self.notify(trf!("La columna no cabe entera en la página: se ve de {} cm", cm(shown)));
+            }
+        }
         Ok(())
     }
     pub(super) fn accept_table_borders(&mut self, d: &Dialog) -> Result<(), String> {

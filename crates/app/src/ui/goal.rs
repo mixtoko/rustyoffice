@@ -15,6 +15,10 @@ impl GoalSeekPanel {
     pub fn points(&self) -> bool {
         self.found.is_none() && self.focus != 1
     }
+    #[cfg(test)]
+    pub fn shows_one(&self) -> bool {
+        self.found.is_some()
+    }
 }
 const WIDTH: f32 = 408.;
 const LABELS: [&str; 3] = ["Celda con la fórmula", "Valor buscado", "Celda variable"];

@@ -148,6 +148,8 @@ pub(in super::super) struct Format {
     /// Fields as they were on opening.
     fields0: Vec<(u8, String)>,
     touched: [bool; 8],
+    /// Those that were there and only take another line, or another colour.
+    lined: [[bool; 2]; 8],
     stroke: usize,
     border_color: u32,
     code0: String,
@@ -516,7 +518,7 @@ impl App {
         ];
         let stroke = v.sides.iter().flatten().next().map_or(0, |x| STROKES.iter().position(|t| t.1 == x.0).unwrap_or(0));
         let border_color = v.sides.iter().flatten().next().map_or(0, |x| x.1);
-        let fmt = Format { sheet, range, page, before: v.clone(), v, fields0: fields.clone(), touched: [false; 8], stroke, border_color, code0, value, text, used, f1904: l.f1904 };
+        let fmt = Format { sheet, range, page, before: v.clone(), v, fields0: fields.clone(), touched: [false; 8], lined: [[false; 2]; 8], stroke, border_color, code0, value, text, used, f1904: l.f1904 };
         self.open_dialog(Box::new(fmt), fields, 10);
     }
 }
@@ -606,13 +608,17 @@ fn change(&mut self, d: &mut Dialog, a: Act) -> (usize, usize, String) {
             if let Act::Color(_, Some(c)) = a {
                 f.border_color = c;
             }
-            // Lines that are set take the new stroke and colour.
+            // Lines set here take the new stroke and colour; those that were there, only what is chosen.
             let t = (STROKES[f.stroke].1, f.border_color);
+            let which = matches!(a, Act::Color(..)) as usize;
             for (i, l) in v.sides.iter_mut().enumerate() {
-                if l.is_some() {
-                    *l = Some(t);
-                    f.touched[i] = true;
+                let Some(l) = l else { continue };
+                if f.touched[i] {
+                    *l = t;
+                    continue;
                 }
+                *l = if which == 0 { (t.0, l.1) } else { (l.0, t.1) };
+                f.lined[i][which] = true;
             }
         }
         Act::Button(k @ 50..=53) => {
@@ -683,6 +689,14 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
     let mut x: Vec<Restyle> = vec![];
     let field = |id: u8| d.text(id).trim().to_string();
     let is_modified = |id: u8| f.fields0.iter().find(|c| c.0 == id).is_none_or(|c| c.1.trim() != field(id));
+    // What is not a number is not taken for a zero.
+    let places = |id: u8| !is_modified(id) || number(&field(id)).is_some_and(|n| n.fract() == 0. && (0. ..=15.).contains(&n));
+    if matches!(v.category, 1 | 2 | 3 | 6 | 8) && !places(DECIMALS) {
+        return Err("Los decimales van de 0 a 15".into());
+    }
+    if v.category == 1 && !places(LEADING) {
+        return Err("Las cifras enteras van de 0 a 15".into());
+    }
     let code = f.code(&d.fields);
     if v.category == 10 && code.trim().is_empty() {
         return Err("Escribe un código de formato".into());
@@ -746,8 +760,8 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
     if v.hidden != a.hidden {
         x.push(Restyle::HideFormula(v.hidden));
     }
-    let (r, sides, touched) = (f.range, v.sides, f.touched);
-    if x.is_empty() && !touched.contains(&true) {
+    let (r, sides, touched, lined) = (f.range, v.sides, f.touched, f.lined);
+    if x.is_empty() && !touched.contains(&true) && !lined.as_flattened().contains(&true) {
         return Ok(());
     }
     let ranges = Some(app.ranges()).filter(|v| v.len() > 1).unwrap_or_else(|| vec![r]);
@@ -756,17 +770,22 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
         let r = all[n];
         let mut y = x.clone();
         // Each side of the cell is the outline one or the inner one, depending on where it is.
-        let side = |border: bool, ext: usize, int: usize| if border { touched[ext].then_some(sides[ext]) } else { touched[int].then_some(sides[int]) };
+        let side = |border: bool, ext: usize, int: usize| if border { ext } else { int };
         for (l, k) in [
             (BorderSide::Left, side(c == r.c0, 0, 7)),
             (BorderSide::Right, side(c == r.c1, 1, 7)),
             (BorderSide::Up, side(fi == r.f0, 2, 6)),
             (BorderSide::Down, side(fi == r.f1, 3, 6)),
-            (BorderSide::DiagDown, touched[4].then_some(sides[4])),
-            (BorderSide::DiagUp, touched[5].then_some(sides[5])),
+            (BorderSide::DiagDown, 4),
+            (BorderSide::DiagUp, 5),
         ] {
-            if let Some(k) = k {
-                y.push(Restyle::Border(l, k));
+            if touched[k] {
+                y.push(Restyle::Border(l, sides[k]));
+            } else if let (Some(t), [line, color]) = (sides[k], lined[k]) {
+                // Not every cell has it: those without stay without.
+                if line || color {
+                    y.push(Restyle::BorderLine(l, line.then_some(t.0), color.then_some(t.1)));
+                }
             }
         }
         y
@@ -846,6 +865,14 @@ mod tests {
         let before = look(&mut b);
         act(&mut b, Act::Open(Open::Format));
         act(&mut b, Act::Choose(10, 1));
+        // What is not a number is said, and not taken for a zero.
+        for (id, bad) in [(DECIMALS, "abc"), (DECIMALS, ""), (DECIMALS, "1,5"), (LEADING, "2 cm"), (LEADING, "99")] {
+            let was = b.app.dialog.as_ref().unwrap().text(id).to_string();
+            b.app.dialog.as_mut().unwrap().set(id, bad);
+            act(&mut b, Act::Accept);
+            assert!(b.app.dialog.is_some(), "{id} {bad}");
+            b.app.dialog.as_mut().unwrap().set(id, &was);
+        }
         b.app.dialog.as_mut().unwrap().set(LEADING, "5");
         b.app.dialog.as_mut().unwrap().set(DECIMALS, "0");
         act(&mut b, Act::Toggle(11));

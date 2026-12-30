@@ -247,9 +247,14 @@ pub fn borrowed(p: &Page, even: bool) -> String {
 /// Takes them out, if nobody has written in them.
 pub fn give_back(said: &str, k: &str, c: &mut HeaderSet) {
     let empty = |b: &Option<Vec<Block>>| b.iter().flatten().all(|b| matches!(b, Block::P(p) if p.ins.is_empty()));
+    let asked = ["h", "f"].iter().all(|k| said.split(' ').any(|w| w == *k));
     for w in said.split(' ').filter_map(|w| w.strip_prefix(k)) {
         match w {
-            "" if empty(&c.normal) && empty(&c.even_pages) && empty(&c.first_line) => *c = HeaderSet { even_pages: c.even_pages.is_some().then(Vec::new), ..Default::default() },
+            "" if empty(&c.normal) && empty(&c.even_pages) && empty(&c.first_line) => {
+                // Without one nor the other there was no first page apart: if there is, somebody asked for it.
+                let first_line = c.first_line.take().filter(|_| asked);
+                *c = HeaderSet { even_pages: c.even_pages.is_some().then(Vec::new), first_line, ..Default::default() };
+            }
             "e" if c.even_pages == c.normal => c.even_pages = None,
             "1" if c.first_line == c.normal => c.first_line = None,
             "n" if empty(&c.normal) => c.normal = None,

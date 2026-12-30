@@ -8,6 +8,7 @@ Escribir y editar documentos de texto	Escriviu i editeu documents de text
 Hacer cuentas, tablas y gráficos	Càlculs, taules i diagrames
 Hoja de cálculo	Full de càlcul
 Hojas de cálculo	Fulls de càlcul
+La columna no cabe entera en la página: se ve de {} cm	La columna no cap sencera a la pàgina: es veu de {} cm
 Nueva hoja	Full de càlcul nou
 Nueva presentación	Presentació nova
 Nuevo texto	Document nou
@@ -17,6 +18,7 @@ Textos	Documents de text
 contenido::Textos	Textos
 Abrir…	Obre…
 Aquí saldrán los documentos que abras	Aquí apareixeran els documents que obriu
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Com a màxim hi caben {0} llistes, cadascuna amb {1} textos de {2} lletres
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Aquest fitxer ja no és al seu lloc: traieu-lo de la llista amb ×
 No está · {}	No hi és · {}
 Recientes	Recents
@@ -5617,6 +5619,7 @@ Número de formas intermedias	Nombre de formes intermèdies
 Pasar también del color y la línea de una a los de la otra	Passa també del color i la línia d'una als de l'altra
 Inclinar	Inclina
 Inclinar…	Inclina…
+Se han inclinado las demás: {}	S'han inclinat les altres: {}
 La parte de arriba hacia la derecha (°)	La part de dalt cap a la dreta (°)
 El lado derecho hacia abajo (°)	El costat dret cap avall (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	També amb el ratolí: arrossegueu amb Ctrl la nansa del mig d'un costat
@@ -6698,3 +6701,6 @@ Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diag
 Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado	Algun enllaç portava a una diapositiva o a una presentació personalitzada que no s'ha portat: s'ha tret
 El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	La diapositiva mestra que hi havia tenia imatges, textos o dibuixos que el disseny nou no té: ja no es veuen a les diapositives
 Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian	Aquest camp prenia el valor de les dades del document: ara es queda amb el que escriguis, i aquestes dades no canvien
+Los decimales van de 0 a 15	Els decimals van de 0 a 15
+Las cifras enteras van de 0 a 15	Les xifres enteres van de 0 a 15
+Escribe el alto de la fila	Escriu l’alçada de la fila

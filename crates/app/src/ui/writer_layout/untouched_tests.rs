@@ -473,3 +473,146 @@ fn the_rows_of_the_titles_from_the_ribbon() {
         assert_eq!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains("primera fila")), many == 0, "{at}");
     }
 }
+
+/// Three paragraphs that are not alike, all of them chosen; the dialog shows the first or the last.
+fn unalike(last: usize) -> Bench {
+    let looks = [
+        r#"<w:pBdr><w:top w:val="double" w:sz="12" w:space="3" w:color="FF0000"/></w:pBdr><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="5000"/></w:tabs><w:ind w:left="1134" w:hanging="567"/>"#,
+        r#"<w:pBdr><w:left w:val="dashed" w:sz="6" w:space="7" w:color="0000FF"/></w:pBdr><w:tabs><w:tab w:val="center" w:pos="3000"/></w:tabs>"#,
+        r#"<w:pBdr><w:bottom w:val="single" w:sz="24" w:space="1" w:color="00AA00"/></w:pBdr><w:ind w:left="283"/>"#,
+    ];
+    let body: String = (0..3).map(|k| format!("<w:p><w:pPr>{}</w:pPr><w:r><w:t>text</w:t></w:r></w:p>", looks[(k + last + 1) % 3])).collect();
+    let mut b = opened(&body);
+    b.key(Key::Char('a'), true);
+    b.paint();
+    b
+}
+/// What is changed of several paragraphs is that, and the rest of each one stays.
+#[test]
+fn several_paragraphs_that_are_not_alike() {
+    use crate::ui::dialog::paragraph as pa;
+    use crate::ui::ribbon::parts::{part, Part};
+    let change = |last: usize, page: usize, f: &dyn Fn(&mut Bench)| {
+        let mut b = unalike(last);
+        let was = xml(&mut b);
+        b.app.open_para_form(page);
+        b.paint();
+        f(&mut b);
+        accept(&mut b);
+        let now = xml(&mut b);
+        b.app.make(Action::Undo);
+        assert_eq!(xml(&mut b), was);
+        (only(&was, &now).concat(), only(&now, &was).concat(), now)
+    };
+    for last in 0..3 {
+        // A line on the right side goes to all of them, over none of theirs.
+        let (lost, _, now) = change(last, 3, &|b| act(b, Act::Toggle(pa::SIDE + 1)));
+        assert!(!lost.contains("w:val") && now.matches("<w:right ").count() == 3 && !now.contains("nil"), "{last}: {lost} {now}");
+        // Another tab stop.
+        let (lost, new, _) = change(last, 2, &|b| {
+            write(b, pa::STOP, "10");
+            act(b, Act::Button(pa::ADD));
+        });
+        assert!(lost.is_empty() && new.matches("w:pos=\"5669").count() == 3, "{last}: {lost} {new}");
+        // Where they start, the one that hangs too: its other lines go in with it.
+        let (_, _, now) = change(last, 0, &|b| write(b, pa::LEFT, "1,5"));
+        let left = |v: &str| now.matches(&format!("w:left=\"{v}\"")).count();
+        assert_eq!((left("850"), left("1417"), now.matches("w:hanging=\"567").count()), (2, 1, 1), "{last}: {now}");
+    }
+    // The one that is shown loses its line and its stop, and the others keep theirs.
+    let (lost, _, _) = change(0, 3, &|b| {
+        let of = |b: &Bench| (0..4).find(|k| b.app.dialog.as_ref().is_some_and(|d| d.told.iter().any(|t| t.id == pa::SIDE + k && format!("{:?}", t.now).contains("true"))));
+        let k = of(b).unwrap();
+        act(b, Act::Toggle(pa::SIDE + k));
+    });
+    assert_eq!(lost.matches("w:space").count(), 1, "{lost}");
+    // The button of a side, too.
+    let mut b = unalike(1);
+    let was = xml(&mut b);
+    b.app.make(part(Part::Border(3)));
+    let now = xml(&mut b);
+    let lost = only(&was, &now).concat();
+    assert!(lost.matches("w:space").count() <= 1, "{lost}");
+}
+
+/// The shadow is that of a box: with no line it brings one, and it goes away with the last.
+#[test]
+fn a_shadow_has_a_box() {
+    use crate::ui::dialog::paragraph as pa;
+    let mut b = opened("<w:p><w:r><w:t>a</w:t></w:r></w:p>");
+    let mut form = |acts: &[Act]| {
+        b.app.open_para_form(3);
+        b.paint();
+        for a in acts {
+            act(&mut b, *a);
+        }
+        accept(&mut b);
+        xml(&mut b)
+    };
+    let x = form(&[Act::Toggle(pa::BOX_SHADOW)]);
+    assert_eq!((x.matches("w:shadow=\"1\"").count(), x.matches("w:val=\"single\"").count()), (4, 4), "{x}");
+    let x = form(&[Act::Toggle(pa::SIDE), Act::Toggle(pa::SIDE + 1), Act::Toggle(pa::SIDE + 2)]);
+    assert_eq!(x.matches("w:shadow=\"1\"").count(), 1, "{x}");
+    let x = form(&[Act::Toggle(pa::SIDE + 3), Act::Toggle(pa::SIDE)]);
+    assert!(x.contains("<w:top ") && !x.contains("w:shadow=\"1\""), "{x}");
+}
+
+const CELLS: &str = r#"<w:tbl><w:tblPr><w:tblW w:w="4000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:trPr><w:trHeight w:val="600" w:hRule="atLeast"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/><w:tcMar><w:left w:w="300" w:type="dxa"/></w:tcMar></w:tcPr><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr><w:tr><w:trPr><w:trHeight w:val="900" w:hRule="exact"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/><w:tcMar><w:top w:w="100" w:type="dxa"/><w:start w:w="60" w:type="dxa"/></w:tcMar></w:tcPr><w:p><w:r><w:t>b</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl><w:p/>"#;
+
+/// The cells chosen have other margins and their rows other heights: only what is typed goes to them.
+#[test]
+fn several_cells_that_are_not_alike() {
+    let chosen = || {
+        let mut b = opened(CELLS);
+        b.app.key(Key::Home, Mods { ctrl: true, shift: false, alt: false }, None);
+        b.app.key(Key::Down, Mods { ctrl: false, shift: true, alt: false }, None);
+        b.paint();
+        b
+    };
+    for am in [Am::CellMargins, Am::TableSize] {
+        let mut b = chosen();
+        assert_eq!(changed(&mut b, am, |_| {}), Default::default(), "{am:?}");
+    }
+    let (lost, new) = changed(&mut chosen(), Am::CellMargins, |b| set(b, 1, "0,5"));
+    assert!(lost.is_empty() && new.matches("w:bottom").count() == 4 && !new.contains("w:left") && !new.contains("w:top"), "{lost} {new}");
+    // One side of all the table: the others of each cell stay.
+    let (lost, new) = changed(&mut opened(CELLS), Am::CellMargins, |b| set(b, 1, "0,5"));
+    assert!(lost.is_empty() && new.contains("w:tblCellMar") && new.matches("w:bottom").count() == 1, "{lost} {new}");
+    let (_, new) = changed(&mut opened(CELLS), Am::CellMargins, |b| set(b, 2, "0,5"));
+    assert!(new.matches("w:left").count() == 1, "{new}");
+    // The width of the column leaves the height of the rows.
+    let (lost, _) = changed(&mut chosen(), Am::TableSize, |b| set(b, 0, "3"));
+    assert!(lost.contains("w:gridCol") && !lost.contains("w:trHeight"), "{lost}");
+}
+
+/// Letters that do not say their colour are faded in the one of their style.
+#[test]
+fn letters_are_faded_in_the_colour_they_have() {
+    use crate::ui::dialog::letters::SEEN_THROUGH;
+    let mut b = opened(r#"<w:p><w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t>red</w:t></w:r></w:p><w:p><w:r><w:t>plain</w:t></w:r></w:p>"#);
+    b.key(Key::Char('a'), true);
+    b.app.make(Action::Dialog(Act::Open(Open::Letters)));
+    b.paint();
+    write(&mut b, SEEN_THROUGH, "40");
+    accept(&mut b);
+    let x = xml(&mut b);
+    let plain = x[..x.find(">plain<").unwrap()].rsplit("<w:r>").next().unwrap();
+    assert!(x.contains("w14:val=\"FF0000\"") && plain.contains("w14:val=\"tx1\"") && !plain.contains("FF0000"), "{x}");
+}
+
+/// Putting the same thing again is nothing to undo.
+#[test]
+fn the_same_again_is_not_a_step() {
+    let mut b = opened("<w:p><w:r><w:t>one</w:t></w:r></w:p><w:p><w:r><w:t>two</w:t></w:r></w:p>");
+    let line = |b: &mut Bench| {
+        b.app.writer_layout_cmd(Am::LineNumbering);
+        b.paint();
+        accept(b);
+        xml(b)
+    };
+    let was = xml(&mut b);
+    let one = line(&mut b);
+    assert!(one != was && line(&mut b) == one);
+    b.app.make(Action::Undo);
+    assert_eq!(xml(&mut b), was);
+}

@@ -15,6 +15,14 @@ pub struct DropCap {
     pub letters: u8,
     /// Gap to the text, in points.
     pub distance: f32,
+    /// Size of its letters and height of its line, in points, if they are not those that come from its lines.
+    pub own: Option<(f32, f32)>,
+}
+/// Size of the letters of a drop cap that spans some lines, and height of them all, for a text of a size.
+fn natural(lines: u8, body: f32) -> (f32, f32) {
+    let line = body * 1.17;
+    // Like Word: a size that spans the lines.
+    (((lines.max(2) - 1) as f32 * line / 0.7 + body).clamp(4., 800.), lines as f32 * line)
 }
 
 /// Line numbers in the margin.
@@ -46,7 +54,7 @@ pub fn docx_paragraph(x: &E, r: &mut PropP) {
         "w:framePr" if matches!(x.attr("w:dropCap"), Some("drop" | "margin")) => {
             let lines = x.attr("w:lines").and_then(|v| v.parse::<u8>().ok()).unwrap_or(3).clamp(1, 10);
             let distance = x.attr("w:hSpace").and_then(twips).unwrap_or(0.).clamp(0., 200.);
-            r.drop_cap = Some(DropCap { lines, letters: 0, distance });
+            r.drop_cap = Some(DropCap { lines, letters: 0, distance, own: None });
         }
         "w:framePr" => r.frame = super::frames::read(x).map(Box::new),
         "w:suppressAutoHyphens" => r.hyphenate = Some(!on(x)),
@@ -72,6 +80,8 @@ pub fn join_drop_caps(v: &mut Vec<Block>) {
         }
         let Block::P(f) = v.remove(i) else { continue };
         let Block::P(p) = &mut v[i] else { continue };
+        let size = f.ins.iter().find_map(|x| if let Ins::Text { pc, .. } = x { pc.size } else { None });
+        let height = if let Some(LineRule::Exact(h)) = f.pp.line_spacing { Some(h) } else { None };
         // What was deleted takes no room in it.
         let (mut letters, mut deleted) = (0usize, false);
         let mut ins: Vec<Ins> = f
@@ -100,7 +110,10 @@ pub fn join_drop_caps(v: &mut Vec<Block>) {
         ins.append(&mut p.ins);
         p.ins = ins;
         if letters > 0 {
-            p.pp.drop_cap = Some(DropCap { letters: letters.min(255) as u8, ..d });
+            let of_lines = natural(d.lines, p.pc.size.unwrap_or(11.));
+            // Sizes go in half points.
+            let own = size.zip(height).filter(|o| (o.0 - of_lines.0).abs() > 0.5 || (o.1 - of_lines.1).abs() > 0.5);
+            p.pp.drop_cap = Some(DropCap { letters: letters.min(255) as u8, own, ..d });
         }
     }
     if let Some(Block::P(p)) = v.last_mut() {
@@ -214,10 +227,7 @@ pub fn split_drop_cap(p: &Paragraph) -> Option<(Paragraph, Paragraph)> {
     if cap.is_empty() {
         return None;
     }
-    // Like Word: a size that spans the lines.
-    let body = size.or(p.pc.size).unwrap_or(11.);
-    let line = body * 1.17;
-    let big = ((d.lines.max(2) - 1) as f32 * line / 0.7 + body).clamp(4., 800.);
+    let (big, tall) = d.own.unwrap_or_else(|| natural(d.lines, size.or(p.pc.size).unwrap_or(11.)));
     for i in &mut cap {
         if let Ins::Text { pc, .. } = i {
             pc.size = Some(big);
@@ -225,7 +235,7 @@ pub fn split_drop_cap(p: &Paragraph) -> Option<(Paragraph, Paragraph)> {
     }
     let frame = Paragraph {
         style: p.style.clone(),
-        pp: PropP { drop_cap: Some(DropCap { letters: 0, ..d }), before: Some(0.), after: Some(0.), line_spacing: Some(LineRule::Exact(d.lines as f32 * line)), ..Default::default() },
+        pp: PropP { drop_cap: Some(DropCap { letters: 0, own: None, ..d }), before: Some(0.), after: Some(0.), line_spacing: Some(LineRule::Exact(tall)), ..Default::default() },
         pc: PropC::default(),
         // The number that its style gives is of the text: with one here too it would count twice.
         list: p.style.as_ref().map(|_| ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true }),
@@ -301,8 +311,10 @@ pub fn odt_paragraph(p: &E, r: &mut PropP) {
             v => v.and_then(|v| v.parse::<u8>().ok()).unwrap_or(1),
         };
         if lines >= 2 && letters > 0 {
+            // What only this program writes: ODF takes the size from the lines.
+            let own = c.attr("ro:size").and_then(|v| v.split_once(' ')).and_then(|(a, b)| Some((length(a)?.clamp(1., 1638.), length(b)?.clamp(1., 1584.))));
             let distance = c.attr("style:distance").and_then(length).unwrap_or(0.).clamp(0., 200.);
-            r.drop_cap = Some(DropCap { lines: lines.min(10), letters, distance });
+            r.drop_cap = Some(DropCap { lines: lines.min(10), letters, distance, own });
             r.cap = Kept::new(CAP, c, &[], || format!(" style:length=\"{letters}\""));
         }
     }
@@ -340,6 +352,8 @@ pub fn odt_word_letters(p: &mut Paragraph) {
     }
     p.pp.cap.now("style:length", &n.to_string());
 }
+/// Between the numbers of the lines and the text, where Word says nothing.
+const USUAL_DISTANCE: f32 = 18.;
 /// `text:linenumbering-configuration` from `office:styles`.
 pub fn odt_line_numbering(styles: &E) -> Option<LineNumbering> {
     let l = styles.child("text:linenumbering-configuration")?;
@@ -350,7 +364,8 @@ pub fn odt_line_numbering(styles: &E) -> Option<LineNumbering> {
     Some(LineNumbering {
         count_by: l.attr("text:increment").and_then(|v| v.parse().ok()).unwrap_or(5).clamp(1, 100),
         start: 1,
-        distance: l.attr("text:offset").and_then(length).unwrap_or(0.).clamp(0., 200.),
+        // With no distance of its own in Word, unless another program has given it one.
+        distance: l.attr("text:offset").and_then(length).filter(|v| l.attr("ro:distance") != Some("auto") || (v - USUAL_DISTANCE).abs() > 0.1).unwrap_or(0.).clamp(0., 200.),
         restart_on_page: l.attr("text:restart-on-page") == Some("true"),
     })
 }
@@ -396,6 +411,9 @@ pub fn odt_paragraph_props(p: &PropP) -> (String, String) {
         Some(d) => {
             let mut a = format!(" style:lines=\"{}\" style:length=\"{}\" style:distance=\"{}\"", d.lines, d.letters, pt(d.distance));
             p.cap.put(CAP, &mut a);
+            if let Some((size, height)) = d.own {
+                let _ = write!(a, " ro:size=\"{} {}\"", pt(size), pt(height));
+            }
             format!("<style:drop-cap{a}/>")
         }
         None => String::new(),
@@ -423,9 +441,9 @@ pub fn odt_default_hyphens(d: &Doc) -> &'static str {
 }
 pub fn odt_line_numbering_xml(d: &Doc) -> String {
     let Some(l) = d.line_numbering else { return String::new() };
-    let offset = if l.distance > 0. { l.distance } else { 18. };
+    let (offset, auto) = if l.distance > 0. { (l.distance, "") } else { (USUAL_DISTANCE, " ro:distance=\"auto\"") };
     format!(
-        "<text:linenumbering-configuration text:number-lines=\"true\" text:offset=\"{}\" style:num-format=\"1\" text:number-position=\"left\" text:increment=\"{}\" text:restart-on-page=\"{}\" text:count-empty-lines=\"true\"/>",
+        "<text:linenumbering-configuration text:number-lines=\"true\" text:offset=\"{}\" style:num-format=\"1\" text:number-position=\"left\" text:increment=\"{}\" text:restart-on-page=\"{}\" text:count-empty-lines=\"true\"{auto}/>",
         pt(offset),
         l.count_by.max(1),
         l.restart_on_page

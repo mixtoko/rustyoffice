@@ -127,7 +127,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let has_notes = p.slides.iter().any(|l| !l.notes.is_empty());
     let mut notes_ids = String::new();
     // Its header, footer, date and number are also those of the handouts, with notes or without.
-    if has_notes || p.notes_master.as_ref().is_some_and(super::notes_master::says_something) {
+    if has_notes || p.notes_master.as_ref().is_some_and(|m| super::notes_master::says_something(m) || super::notes_master::is_dressed(m)) {
         let k = n_master + 1;
         s.part("ppt/notesMasters/notesMaster1.xml", Some(&format!("{CT}.notesMaster+xml")), &notes_master(p))?;
         let mut r = Rels::default();
@@ -541,6 +541,14 @@ fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> Stri
                 n.indent = Some(0);
             }
             level_style(&mut x, "a:lvl1pPr", &n, &mut ctx);
+            // The others would take the bullets of the text, and a subtitle of an ODP has none.
+            if n.bullet == Some(Bullet::Nothing) {
+                for (i, b) in master_def.body.iter().enumerate().take(9).skip(1) {
+                    let left = b.margin_left.map(|m| (m + b.indent.unwrap_or(0)).max(0));
+                    let deeper = Paragraph { align: n.align, bullet: Some(Bullet::Nothing), margin_left: left, indent: Some(0), ..Default::default() };
+                    level_style(&mut x, &format!("a:lvl{}pPr", i + 1), &deeper, &mut ctx);
+                }
+            }
             x.raw("</a:lstStyle>");
             empty_paragraph(&mut x);
             x.raw("</p:txBody></p:sp>");
@@ -1149,11 +1157,10 @@ fn without_own(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                 Some(t) if role == Role::Normal && waiting_letters(f).is_some() => {
                     x.raw("<p:txBody>");
                     box_of(x, t, true, "a:bodyPr");
-                    x.raw("<a:p>");
                     if let Some(p) = waiting_letters(f) {
-                        rpr(x, "a:endParaRPr", &p.end, None);
+                        paragraph(x, &p, ctx);
                     }
-                    x.raw("</a:p></p:txBody>");
+                    x.raw("</p:txBody>");
                 }
                 t if f.placeholder.is_some() && role != Role::Layout => {
                     x.raw("<p:txBody>");
@@ -1198,10 +1205,10 @@ fn body(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool) {
 
 fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &str) {
     box_of(x, t, placeholder, bodypr);
-    if t.paragraphs.is_empty() {
+    if t.paragraphs.is_empty() && t.waiting.is_none() {
         empty_paragraph(x);
     }
-    for p in &t.paragraphs {
+    for p in t.paragraphs.iter().chain(t.waiting.as_deref().filter(|_| t.paragraphs.is_empty())) {
         paragraph(x, p, ctx);
     }
 }
@@ -1661,14 +1668,16 @@ fn table(x: &mut Xml, t: &Table, shadow: &str, ctx: &mut Ctx) {
 
 fn theme(master_def: &Master, p: &Pres) -> String {
     let defaults = p.new_shapes.map_or("<a:objectDefaults/>".into(), |n| n.to_pptx());
-    let major = super::dom::xml_escape(master_def.title.end.font.as_deref().unwrap_or("Calibri Light"));
-    let minor = super::dom::xml_escape(master_def.body.first().and_then(|c| c.end.font.as_deref()).or(master_def.other.end.font.as_deref()).unwrap_or("Calibri"));
+    let said = |k: usize| master_def.theme.as_ref().map(|t| &*t[k]).filter(|n| !n.is_empty());
+    let [color_set, letter_set] = [0, 1].map(|k| super::dom::xml_escape(said(k).unwrap_or("Office")));
+    let major = super::dom::xml_escape(said(2).or(master_def.title.end.font.as_deref()).unwrap_or("Calibri Light"));
+    let minor = super::dom::xml_escape(said(3).or(master_def.body.first().and_then(|c| c.end.font.as_deref()).or(master_def.other.end.font.as_deref())).unwrap_or("Calibri"));
     let own = master_def.colors.unwrap_or(THEME.map(|t| t.2));
     let c: String = THEME.iter().zip(own).map(|((k, ..), v)| format!("<a:{k}><a:srgbClr val=\"{:06X}\"/></a:{k}>", v & 0xFF_FFFF)).collect();
     let solid = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
     let ln = |w: u32| format!("<a:ln w=\"{w}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln>");
     format!(
-        "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"><a:themeElements><a:clrScheme name=\"Office\">{c}</a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"{major}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"{minor}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst>{solid}{solid}{solid}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{solid}{solid}{solid}</a:bgFillStyleLst></a:fmtScheme></a:themeElements>{defaults}<a:extraClrSchemeLst/></a:theme>",
+        "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"><a:themeElements><a:clrScheme name=\"{color_set}\">{c}</a:clrScheme><a:fontScheme name=\"{letter_set}\"><a:majorFont><a:latin typeface=\"{major}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"{minor}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst>{solid}{solid}{solid}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{solid}{solid}{solid}</a:bgFillStyleLst></a:fmtScheme></a:themeElements>{defaults}<a:extraClrSchemeLst/></a:theme>",
         ln(6350),
         ln(12700),
         ln(19050)

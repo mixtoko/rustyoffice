@@ -43,7 +43,7 @@ pub const LISTS: &[&[&str]] = &[
 type Own = Vec<Vec<(String, String)>>;
 static OWN: std::sync::RwLock<Option<std::sync::Arc<Own>>> = std::sync::RwLock::new(None);
 /// Lists of the user, texts of each one and letters of each text.
-const MOST: (usize, usize, usize) = (200, 1000, 255);
+pub const MOST: (usize, usize, usize) = (200, 1000, 255);
 
 fn own() -> Option<std::sync::Arc<Own>> {
     OWN.read().unwrap_or_else(|e| e.into_inner()).clone()
@@ -62,6 +62,11 @@ fn read_own(text: &str) -> Own {
         v
     };
     text.lines().map(list).filter(|v| v.len() > 1).take(MOST.0).collect()
+}
+/// Whether there is more than is kept.
+pub fn over(text: &str) -> bool {
+    let texts = |l: &str| l.split([',', ';']).filter(|t| !t.trim().is_empty()).count();
+    text.lines().filter(|l| !l.trim().is_empty()).count() > MOST.0 || text.lines().any(|l| texts(l) > MOST.1 || l.split([',', ';']).any(|t| t.trim().chars().count() > MOST.2))
 }
 /// Sets the lists of the user, as `own_text` gives them.
 pub fn set_own(text: &str) {

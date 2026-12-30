@@ -6,6 +6,7 @@ Escribir y editar documentos de texto	Pisanie i edycja dokumentów tekstowych
 Hacer cuentas, tablas y gráficos	Obliczenia, tabele i wykresy
 Hoja de cálculo	Arkusz kalkulacyjny
 Hojas de cálculo	Arkusze kalkulacyjne
+La columna no cabe entera en la página: se ve de {} cm	Kolumna nie mieści się w całości na stronie: jest widoczna na szerokość {} cm
 Nueva hoja	Nowy arkusz
 Nueva presentación	Nowa prezentacja
 Nuevo texto	Nowy tekst
@@ -15,6 +16,7 @@ Textos	Teksty
 contenido::Textos	Teksty
 Abrir…	Otwórz…
 Aquí saldrán los documentos que abras	Tutaj pojawią się otwierane dokumenty
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Mieści się najwyżej {0} list, każda z {1} tekstami po {2} liter
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Tego pliku nie ma już w tym miejscu: usuń go z listy przyciskiem ×
 No está · {}	Brak · {}
 Recientes	Ostatnie
@@ -5553,6 +5555,7 @@ Número de formas intermedias	Liczba kształtów pośrednich
 Pasar también del color y la línea de una a los de la otra	Przejdź także od koloru i linii jednego do drugiego
 Inclinar	Pochyl
 Inclinar…	Pochyl…
+Se han inclinado las demás: {}	Pozostałe zostały pochylone: {}
 La parte de arriba hacia la derecha (°)	Góra w prawo (°)
 El lado derecho hacia abajo (°)	Prawy bok w dół (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Także myszą: przeciągnij z Ctrl uchwyt pośrodku boku
@@ -6634,3 +6637,6 @@ Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diag
 Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado	Łącze prowadziło do slajdu lub niestandardowego pokazu, który nie został przeniesiony: zostało usunięte
 El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	Poprzedni wzorzec miał obrazy, teksty lub rysunki, których nowy projekt nie ma: nie widać ich już na slajdach
 Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian	To pole pobierało wartość z danych dokumentu: teraz zachowuje to, co wpiszesz, a te dane się nie zmieniają
+Los decimales van de 0 a 15	Miejsca dziesiętne mogą wynosić od 0 do 15
+Las cifras enteras van de 0 a 15	Cyfry całkowite mogą wynosić od 0 do 15
+Escribe el alto de la fila	Wpisz wysokość wiersza

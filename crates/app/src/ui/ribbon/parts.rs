@@ -289,7 +289,7 @@ impl App {
                     let was = e.paragraph(s.1.p).map(|p| p.prop.borders).unwrap_or_default();
                     let new = was.into_iter().flatten().next().unwrap_or(document::Side { thickness: 0.5, color: 0, style: document::BorderStyle::Simple, space: 1. });
                     let borders = std::array::from_fn(|j| want[j].then(|| was[j].unwrap_or(document::Side { space: if j % 2 == 0 { 1. } else { 4. }, ..new })));
-                    e.paragraph_format(s, &ParaChange { borders: Some(borders), ..ParaChange::default() }, None)
+                    e.paragraph_format(s, &ParaChange { borders: Some(borders), borders_were: one.then_some(was), ..ParaChange::default() }, None)
                 });
             }
             Part::PrintView => {

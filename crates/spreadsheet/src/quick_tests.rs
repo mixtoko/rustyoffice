@@ -150,3 +150,43 @@ fn texts_that_say_a_number() {
     assert_eq!(see(&l, "B2"), "001");
     assert_eq!(e.texts_to_numbers(&mut l, 0, &[range("C1")]).unwrap(), 0);
 }
+
+/// A text that wraps, in a column that is hidden, made its row as tall as if each letter had a line, when the workbook was
+/// opened again.
+#[test]
+fn hidden_columns_do_not_make_rows_taller() {
+    let (mut l, mut e) = workbook(&["uno;dos;tres"]);
+    e.style(&mut l, 0, range("A1:C1"), &|_, _| vec![Restyle::Fit(true)]).unwrap();
+    let tall = |l: &Workbook| l.sheets[0].height.size(0).round();
+    let one = tall(&l);
+    e.widths_of(&mut l, 0, &[(1, 1, 0.)]).unwrap();
+    // The file, as the ones that say no height.
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+    let row = &s[s.find("<row ").unwrap()..];
+    let row = &row[..=row.find('>').unwrap()];
+    q.set("xl/worksheets/sheet1.xml", s.replace(row, "<row r=\"1\">").into_bytes());
+    assert_eq!((tall(&l), tall(&Workbook::from_package(&mut q, &mut |_| {}).unwrap())), (one, one));
+}
+/// What was merged over several rows takes, once apart, as many lines as it needs: as it was when opened again.
+#[test]
+fn rows_grow_when_cells_come_apart() {
+    let (mut l, mut e) = workbook(&["un texto largo que no cabe en una sola columna;;", ";;"]);
+    e.style(&mut l, 0, range("A1"), &|_, _| vec![Restyle::Fit(true)]).unwrap();
+    let tall = |l: &Workbook| l.sheets[0].height.size(0).round();
+    let one = tall(&l);
+    let again = |l: &Workbook, e: &mut Editor| tall(&Workbook::from_package(&mut ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap(), &mut |_| {}).unwrap());
+    let (mut l, mut e) = workbook(&["un texto largo que no cabe en una sola columna;;", ";;"]);
+    e.merge_plain(&mut l, 0, range("A1:B2"), false, Keep::First).unwrap();
+    e.style(&mut l, 0, range("A1"), &|_, _| vec![Restyle::Fit(true)]).unwrap();
+    let merged = tall(&l);
+    assert!(merged < one);
+    e.unmerge(&mut l, 0, &[range("A1:B2")]).unwrap();
+    assert_eq!((tall(&l), again(&l, &mut e)), (one, one));
+    e.undo(&mut l, false).unwrap();
+    assert_eq!((tall(&l), again(&l, &mut e)), (merged, merged));
+    // Each row by itself: over two columns it still needs more than a line.
+    e.merge_plain(&mut l, 0, range("A1:B2"), true, Keep::First).unwrap();
+    assert!(tall(&l) > merged && tall(&l) < one);
+    assert_eq!(again(&l, &mut e), tall(&l));
+}

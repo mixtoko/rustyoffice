@@ -83,6 +83,11 @@ pub fn x14_icons(c: &Node, set: &str, more: &str, at: (usize, usize), sqref: &st
         let v = e.attr("value").unwrap_or("0");
         let kind = match e.attr("type").unwrap_or("") {
             t @ ("percent" | "percentile" | "formula") => t,
+            // The least and the most of all have no value.
+            t @ ("minimum" | "maximum") => {
+                let _ = write!(o, "<x14:cfvo type=\"{}\"/>", &t[..3]);
+                continue;
+            }
             _ => "num",
         };
         let v = if kind == "formula" { formulas::to_excel(&format!("of:={}", v.trim().trim_start_matches('='))).unwrap_or_else(|_| "0".into()) } else { v.to_string() };

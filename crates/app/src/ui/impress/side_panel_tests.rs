@@ -411,3 +411,46 @@ fn it_opens_before_anything_is_changed() {
     b.app.read_to_edit_done(asked, e);
     assert!(b.app.slides().unwrap().editor.is_none());
 }
+/// Choosing again what is chosen already, in every control of every section, is not a change.
+#[test]
+fn what_was_chosen_already_changes_nothing() {
+    use presentation::FillLook as F;
+    let (mut b, ids) = bench(false, 2);
+    let table = b.app.with_slides(|v, _| {
+        let e = v.editor.as_mut().unwrap();
+        e.set_fill(0, &ids[..1], &F::Solid(0xFF0000), 0.)?;
+        e.set_fill(0, &ids[1..], &F::Solid(0x00FF00), 0.35)?;
+        e.set_boxes(0, &[(ids[1], [300.25, 200.75, 41.3, 60.6])])?;
+        e.write(0, ids[0], 0, BodyPos::default(), BodyPos::default(), "uno", &[])?;
+        e.insert_table(0, 2, 2)
+    });
+    let table = table.unwrap();
+    let mut tried = 0;
+    for chosen in [vec![], vec![ids[0]], vec![ids[1]], ids.clone(), vec![table], vec![ids[0], table]] {
+        choose(&mut b, &chosen);
+        for s in sections(&b) {
+            open(&mut b, s);
+            let was = (undo_steps(&mut b), b.app.tabs[b.app.current].bytes().unwrap());
+            let d = b.app.side.part(s).unwrap();
+            let mut same = vec![];
+            for c in d.rows_now().into_iter().flatten() {
+                match c {
+                    Control::Dropdown { id, options, selected, .. } | Control::List { id, options, selected, .. } if selected < options.len() => same.push(Act::Choose(id, selected as u16)),
+                    Control::Tabs { id, options, selected } if selected < options.len() => same.push(Act::Choose(id, selected as u16)),
+                    Control::Color { id, color: Some(c) } => same.push(Act::Color(id, Some(c))),
+                    _ => {}
+                }
+            }
+            tried += same.len();
+            b.app.side_apply(s, HEAD, false, true);
+            b.paint();
+            assert_eq!(undo_steps(&mut b), was.0, "{s:?} as it is, with {}", chosen.len());
+            for a in same {
+                act(&mut b, s, a);
+                assert_eq!(undo_steps(&mut b), was.0, "{s:?} {a:?} with {}", chosen.len());
+                assert!(b.app.tabs[b.app.current].bytes().unwrap() == was.1, "{s:?} {a:?} with {}", chosen.len());
+            }
+        }
+    }
+    assert!(tried > 30, "{tried}");
+}

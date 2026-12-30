@@ -26,10 +26,12 @@ impl App {
         self.open_layout_dialog(Dialog::new("Márgenes de las celdas", Target::CellMargins, fields, tab));
     }
     pub(super) fn accept_cell_margins(&mut self, d: &Dialog) -> Result<(), String> {
-        let m = |i: usize| d.length(i, 0. ..=MAX_CELL_MARGIN);
+        // The cells chosen, or the others of the table, may have others: only what is typed goes to them.
+        let spread = !d.is_same(4);
+        let m = |i: usize| if d.is_same(i) && !spread { Ok(None) } else { d.length(i, 0. ..=MAX_CELL_MARGIN).map(Some) };
         let margin = [m(0)?, m(3)?, m(1)?, m(2)?];
         let whole = d.is_checked(4);
-        self.edit_word(|e, s| e.set_cell_margins(s, margin, whole));
+        self.edit_word(|e, s| e.change_cell_margins(s, margin, whole));
         Ok(())
     }
 

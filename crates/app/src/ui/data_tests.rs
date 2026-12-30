@@ -801,3 +801,87 @@ fn dates_go_to_a_pivot_table_by_months() {
     b.action(Action::Data(DataAction::Accept));
     assert_eq!((b.cell("A2"), b.cell("B2"), b.cell("C2")), ("2024".into(), "nov".into(), "7".into()));
 }
+
+/// What the panels are given is what they do, or they say why not; left, they change nothing.
+#[test]
+fn separators_and_rows_that_cannot_be() {
+    let mut b = Bench::new();
+    let of = |b: &Bench| match &b.app.data.panel {
+        Some(Panel::Csv(p)) => (p.other.text.clone(), p.o.sep),
+        _ => panic!("no dialog"),
+    };
+    let write = |b: &mut Bench, i: u8, s: &str| {
+        if !matches!(&b.app.data.panel, Some(Panel::Csv(p)) if p.focus == Some(i)) {
+            b.action(Action::Data(DataAction::Focus(i)));
+        }
+        b.app.key(Key::Char('a'), Mods { ctrl: true, ..Default::default() }, None);
+        b.app.key(Key::Delete, Mods::default(), None);
+        for c in s.chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+        b.paint();
+    };
+    b.app.data.import = true;
+    b.open("raro.csv", "a#b\n1#2\n".as_bytes());
+    b.action(Action::Data(DataAction::CsvSep(9)));
+    for s in ["#\u{20ac}", "\u{20ac}", "", "##", "\""] {
+        write(&mut b, 0, "#");
+        write(&mut b, 0, s);
+        b.action(Action::Data(DataAction::Accept));
+        assert_eq!(of(&b).0, s);
+    }
+    write(&mut b, 0, "#");
+    for s in ["", "0", "-3", "abc", "99999999999"] {
+        write(&mut b, 1, s);
+        b.action(Action::Data(DataAction::Accept));
+        assert_eq!(of(&b).1, b'#', "{s}");
+    }
+    write(&mut b, 1, "2");
+    b.action(Action::Data(DataAction::Accept));
+    assert!(b.app.data.panel.is_none());
+    assert_eq!((b.cell("A1"), b.cell("B1")), ("1".into(), "2".into()));
+    // How they are written: one changed for another.
+    b.app.data.output.sep = b'#';
+    b.app.output_options();
+    write(&mut b, 0, "@");
+    b.action(Action::Data(DataAction::Accept));
+    assert!(b.app.data.panel.is_none());
+    assert_eq!(b.app.data.output.sep, b'@');
+}
+
+/// Looked for and thrown away, there is nothing to undo; and numbers that cannot be are not looked for.
+#[test]
+fn panels_left_as_they_were() {
+    let mut b = Bench::table();
+    b.a("C1");
+    b.type_chars("=B2*2");
+    b.a("C1");
+    let steps = |b: &mut Bench| (b.app.tabs[b.app.current].bytes().unwrap(), b.app.appearance().map(|a| a.can.0));
+    let was = steps(&mut b);
+    let write = |b: &mut Bench, v: [&str; 3]| {
+        for (i, s) in v.iter().enumerate() {
+            let Some(Panel::GoalSeek(p)) = &mut b.app.data.panel else { panic!("no panel") };
+            p.fields[i] = TextField::new(s);
+        }
+        b.action(Action::Data(DataAction::Accept));
+        let Some(Panel::GoalSeek(p)) = &b.app.data.panel else { panic!("no panel") };
+        p.points()
+    };
+    b.app.open_goal_seek();
+    for v in [["", "50", "B2"], ["C1", "", "B2"], ["C1", "abc", "B2"], ["C1", "nan", "B2"], ["C1", "1e999", "B2"], ["C1", "50", "ZZZZ9"], ["B2", "50", "B2"], ["C1", "50", "C1"], ["C1", "50", "A2"], ["None!C1", "50", "B2"]] {
+        write(&mut b, v);
+        let found = matches!(&b.app.data.panel, Some(Panel::GoalSeek(p)) if p.shows_one());
+        assert!(!found, "{v:?}");
+    }
+    write(&mut b, ["C1", "50", "B2"]);
+    assert!(matches!(&b.app.data.panel, Some(Panel::GoalSeek(p)) if p.shows_one()));
+    b.action(Action::Data(DataAction::Cancel));
+    assert!(steps(&mut b) == was);
+    // The subtotals and a new pivot table, left.
+    b.a("A1");
+    b.action(Action::Data(DataAction::Subtotals));
+    b.action(Action::Data(DataAction::Cancel));
+    b.action(Action::Data(DataAction::Pivot));
+    b.action(Action::Data(DataAction::Cancel));
+    assert!(b.app.data.panel.is_none() && steps(&mut b) == was);
+}

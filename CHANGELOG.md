@@ -4,6 +4,57 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+## [0.14.5-beta] - 2026-12-30
+
+### Fixed
+- RustyCalc: in an ODS, a merged range with a line around it keeps its right side and its bottom, also in LibreOffice. Only what its first cell said was left, as in most of the files that come from Excel.
+- RustyCalc: in an ODS, a scatter or bubble chart whose column of X values, or of sizes, is deleted keeps them. The points were put at 1, 2, 3…
+- RustyCalc: accepting Standard filter, Row height, Column width, Table design or Validation as they open changes nothing. The filter hid the rows with something in the column of the cursor, and the sizes were made all the same.
+- RustyWriter: with several paragraphs chosen, what is changed in Paragraph is all that changes. One border, one tab stop or the left indent took the others of each paragraph with it; so did the border buttons of the ribbon and the tab stops of the ruler.
+- RustyWriter: Cell margins and Cell size change only what was typed in them. With several cells, one margin gave them all four, and the width gave all the rows the same height.
+- RustyCalc: in Format cells, another line or another colour is for the borders that there are. With several cells chosen, those without a border got one, and changing the colour also changed the line.
+- RustyWriter, RustyImpress and RustyDraw: making letters transparent, or outlining them in the slides, leaves each one its colour. They all took that of the first.
+- RustyImpress: moving, inserting, duplicating or deleting slides changes at once the number of each slide, and how many there are, in the panel, in the PDF, when printing and in the text that is saved for other programs. The slides that had not been edited kept the old ones.
+- RustyWriter: in an ODT, a page break inside a table cell, or before a mark of an index, stays where it was when it is opened again. The table, or what came next, went lower.
+- RustyWriter: a drop cap keeps its height and goes with its paragraph when a list, a style or more space is put over several paragraphs, and an ODT keeps the size given to it.
+- RustyWriter: a column break in a text with a single column begins a page in what is saved as ODT, also in LibreOffice, and does nothing in an ODT that has one, as there.
+- RustyWriter: a drop cap is as tall as the lines beside it, whatever the size of the mark at the end of the paragraph. In an ODT, which does not keep that size, it was another when opened again.
+- RustyWriter: in an ODT, a text of one column keeps the space that is set for when it has more.
+- RustyWriter: a column wider than what fits in the page says how much of it is seen, and the shadow of a paragraph with no borders puts them, as it is drawn around them.
+- RustyWriter and RustyImpress: accepting Image map with a polygon still open closes it and asks where it leads, instead of leaving it out.
+- RustyWriter: an ODT keeps which parts of its style a table wears (header row, total row, banded columns…), that the numbers of the lines have no distance of their own, and how far from the edge a header or a footer that is still empty will be.
+- RustyWriter: what is typed, or a field that is inserted, beside or in place of a picture that hangs below its line is not as low as the picture. It happened next to any picture of an ODT written by LibreOffice.
+- RustyWriter: in an ODT, a first page with its own header and footer, still empty, goes on being so in a document that had none.
+- RustyWriter: in an ODT, a paragraph with only the number of a note keeps the size of that number.
+- RustyWriter: in an ODT with sections, a list put over several of them does not skip a number where one ends.
+- RustyWriter: a list put over all the text does not count the letters of a WordArt, which show no number.
+- RustyWriter: in an ODT, LibreOffice shows the number of a heading that was put in a list. It left it without one, and the next ones with another.
+- RustyWriter: an order that leaves everything as it was is no longer a step to undo.
+- RustyWriter: an ODT keeps the line over the footnotes when there are none yet, and a digit or a percent sign beside the number of a list.
+- RustyCalc: the empty cells that a file says one by one go on taking the style of their column or row after inserting, deleting or moving rows and columns.
+- RustyCalc: `KURT` and `SKEW` of a range without numbers give `#DIV/0!`, as Excel and LibreOffice do, and not `#NUM!`.
+- RustyCalc: a text that wraps in a hidden column no longer makes its row very tall when the workbook is opened.
+- RustyCalc: Lists to fill in says when there are more, or longer, than are kept. The rest was left out.
+- RustyCalc: an ODS keeps the icons that go from the lowest value, and the distances and the pages of a header that is still empty.
+- RustyCalc: opening a CSV with a separator of your own, or changing it when saving, uses the one in the field; more than one character, or none, is refused, and so is a first row that is not a number.
+- RustyCalc: unmerging cells, or merging each row, makes the rows as tall as their text needs. It was cut until the workbook was opened again.
+- RustyCalc: a style given to a whole column or row also reaches the empty cells that an ODS says one by one. They lost it when the workbook was opened again.
+- RustyCalc: the decimals of a number format that are not a number are refused, instead of being taken for zero, and a validation formula that is a name such as `nan` is not taken for a number.
+- RustyImpress: in an ODP, the footer, the date or the number of one slide keep the shape they are changed to. They were a box again.
+- RustyImpress and RustyDraw: ODP and ODG keep the letter and paragraph format given to a shape or a text box with no words yet, and the names of the sets of colours and fonts of the design. In ODG, its two fonts too.
+- RustyImpress: in an ODP, a letter by letter effect that just appears keeps its delay between letters. It came back as none.
+- RustyImpress and RustyDraw: slanting several shapes slants those that can and says why the others cannot. One picture among them stopped all.
+- RustyImpress and RustyDraw: with several shapes chosen, taking the bullet colour off the text's gives each one the colour of its own letters, and picking "Solid colour" again no longer paints them all like the first.
+- RustyImpress and RustyDraw: a blend asked for with 1.5 steps is refused, instead of making 2.
+- RustyImpress and RustyDraw: ODP and ODG keep a block of text centred across, the paragraph format of an empty placeholder, the font of the notes and the number of the first page.
+- RustyImpress: "Expand slide" makes the letters of a long title as small as it takes. They went out of the slide until the presentation was opened again.
+- RustyImpress and RustyDraw: the text of a line stays in its middle after aligning it and saving in ODP or ODG.
+- RustyImpress: in an ODP, the lines of a subtitle that are moved to a deeper level do not get bullets, which were gone when it was opened again.
+- RustyImpress and RustyDraw: a Fontwork that only has a field, such as the date, keeps its colours in ODP and ODG. It turned black.
+- Transparencies with decimals are kept in ODS, ODP and ODG, also in charts. They were rounded to the whole percent.
+- Links to files are shown with their spaces when they are edited, and not with `%20`. Where they lead does not change.
+- All programs: Special characters no longer offers the two codes that no file can hold, U+FFFE and U+FFFF. They were lost when saving.
+
 ## [0.14.4-beta] - 2026-12-30
 
 ### Fixed
@@ -3371,6 +3422,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.14.5-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.5-beta
 [0.14.4-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.4-beta
 [0.14.3-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.3-beta
 [0.14.2-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.2-beta

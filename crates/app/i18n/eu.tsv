@@ -6,6 +6,7 @@ Escribir y editar documentos de texto	Idatzi eta editatu testu-dokumentuak
 Hacer cuentas, tablas y gráficos	Egin kalkuluak, taulak eta diagramak
 Hoja de cálculo	Kalkulu-orria
 Hojas de cálculo	Kalkulu-orriak
+La columna no cabe entera en la página: se ve de {} cm	Zutabea ez da osorik sartzen orrian: {} cm-koa ikusten da
 Nueva hoja	Kalkulu-orri berria
 Nueva presentación	Aurkezpen berria
 Nuevo texto	Testu berria
@@ -15,6 +16,7 @@ Textos	Testuak
 contenido::Textos	Testuak
 Abrir…	Ireki…
 Aquí saldrán los documentos que abras	Hemen agertuko dira irekitzen dituzun dokumentuak
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Gehienez {0} zerrenda sartzen dira, bakoitza {2} letrako {1} testurekin
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Fitxategi hori jada ez dago bere lekuan: kendu zerrendatik × sakatuta
 No está · {}	Falta da · {}
 Recientes	Azkenak
@@ -5553,6 +5555,7 @@ Número de formas intermedias	Tarteko forma kopurua
 Pasar también del color y la línea de una a los de la otra	Pasatu bataren kolore eta marratik bestearenetara ere
 Inclinar	Okertu
 Inclinar…	Okertu…
+Se han inclinado las demás: {}	Gainerakoak okertu dira: {}
 La parte de arriba hacia la derecha (°)	Goiko aldea eskuinera (°)
 El lado derecho hacia abajo (°)	Eskuineko aldea behera (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Saguarekin ere bai: arrastatu alde baten erdiko heldulekua Ktrl sakatuta
@@ -6634,3 +6637,6 @@ Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diag
 Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado	Estekaren batek ekarri ez den diapositiba edo aurkezpen pertsonalizatu batera eramaten zuen: kendu egin da
 El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	Lehengo maisuak diseinu berriak ez dituen irudiak, testuak edo marrazkiak zituen: jada ez dira diapositibetan ikusten
 Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian	Eremu honek dokumentuaren datuetatik hartzen zuen balioa: orain idazten duzuna gordetzen du, eta datu horiek ez dira aldatzen
+Los decimales van de 0 a 15	Hamartarrak 0 eta 15 artekoak dira
+Las cifras enteras van de 0 a 15	Zifra osoak 0 eta 15 artekoak dira
+Escribe el alto de la fila	Idatzi errenkadaren altuera

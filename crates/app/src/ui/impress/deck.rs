@@ -231,10 +231,10 @@ impl App {
                 });
             }
             DeckCmd::Expand => {
-                self.with_slides(|v, _| {
+                self.with_slides(|v, f| {
                     v.leave_text();
                     let i = v.current;
-                    v.editor.as_mut().ok_or("no se puede editar")?.expand_slide(i)?;
+                    v.editor.as_mut().ok_or("no se puede editar")?.expand_slide(i, f)?;
                     v.extra.picked.clear();
                     v.sel.clear();
                     v.current = i + 1;

@@ -119,7 +119,7 @@ pub static ROW: Place = Place {
     order: &["w:cnfStyle", "w:divId", "w:gridBefore", "w:gridAfter", "w:wBefore", "w:wAfter", "w:cantSplit", "w:trHeight", "w:tblHeader", "w:tblCellSpacing", "w:jc", "w:hidden", "w:ins", "w:del"],
 };
 pub static TABLE: Place = Place {
-    rows: &[("w:shd", Whole), ("w:tblLayout", Whole)],
+    rows: &[("w:shd", Whole), ("w:tblLayout", Whole), ("w:tblLook", Whole)],
     #[rustfmt::skip]
     order: &["w:tblStyle", "w:tblpPr", "w:tblOverlap", "w:bidiVisual", "w:tblStyleRowBandSize", "w:tblStyleColBandSize", "w:tblW", "w:jc", "w:tblCellSpacing", "w:tblInd", "w:tblBorders", "w:shd", "w:tblLayout", "w:tblCellMar", "w:tblLook", "w:tblCaption", "w:tblDescription"],
 };
@@ -198,6 +198,13 @@ fn wanted(place: &Place, x: &E) -> bool {
         "w:jc" => val.is_some_and(|v| v.ends_with("Kashida") || !std::ptr::eq(place, &PARAGRAPH)),
         "w:numFmt" => val.is_some_and(super::unsaid::in_figures) && x.attr("w:format").is_none(),
         "w:tblLayout" => x.attr("w:type") == Some("autofit"),
+        // The parts of the table style in use, where they are not those of a new table.
+        "w:tblLook" => {
+            let bits = val.and_then(|v| u32::from_str_radix(v, 16).ok()).unwrap_or(0);
+            [("w:firstRow", 0x20, true), ("w:lastRow", 0x40, false), ("w:firstColumn", 0x80, true), ("w:lastColumn", 0x100, false), ("w:noHBand", 0x200, false), ("w:noVBand", 0x400, true)]
+                .iter()
+                .any(|(n, bit, usual)| x.attr(n).map_or(bits & bit != 0, |v| matches!(v, "1" | "true" | "on")) != *usual)
+        }
         "w:vAlign" => val.is_some_and(|v| v != "top"),
         "w:formProt" => !on(x),
         "w:pgBorders" => {

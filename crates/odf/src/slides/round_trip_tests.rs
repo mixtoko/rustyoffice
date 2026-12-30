@@ -271,6 +271,36 @@ fn connectors_join_a_round_shape_where_they_did() {
     kept(&to(5), &["draw:start-glue-point=\"4\"", "<draw:glue-point draw:id=\"4\" svg:x=\"3.536cm\" svg:y=\"3.536cm\"/>", "draw:glue-points=\""], &["idx=\"5\""]);
 }
 
+/// A subtitle has no bullets, neither in its first level nor in the ones it is moved to.
+#[test]
+fn a_subtitle_has_no_bullets_in_any_level() {
+    let o = super::from_pptx(&presentation::edit::Editor::blank().bytes().unwrap()).unwrap().bytes;
+    let l = part(&super::to_pptx(&o).unwrap().bytes, "ppt/slideLayouts/slideLayout1.xml");
+    let l = l.split("type=\"subTitle\"").nth(1).unwrap();
+    for i in 1..10 {
+        let level = l.split(&format!("<a:lvl{i}pPr")).nth(1).unwrap_or_else(|| panic!("{i}: {l}")).split("</a:lvl").next().unwrap();
+        assert!(level.contains("<a:buNone/>") && level.contains("algn=\"ctr\"") && level.contains("indent=\"0\""), "{i}: {level}");
+    }
+}
+
+/// A fontwork that only has a field, such as the date, is painted as the field was.
+#[test]
+fn a_field_paints_its_fontwork() {
+    let paint = r#"<a:rPr lang="es-ES"><a:ln w="12700"><a:solidFill><a:srgbClr val="112233"/></a:solidFill></a:ln><a:solidFill><a:srgbClr val="C9211E"/></a:solidFill></a:rPr>"#;
+    let field = format!(r#"<a:fld id="{{1D8BD707-D9CF-40AE-B4C6-C98DA3205C09}}" type="datetime1">{paint}<a:t>1/1/2026</a:t></a:fld>"#);
+    let art = shape("", RECT, "", &field).replace("<a:bodyPr/>", r#"<a:bodyPr><a:prstTxWarp prst="textCircle"><a:avLst/></a:prstTxWarp></a:bodyPr>"#);
+    kept(&art, &["draw:fill-color=\"#c9211e\"", "svg:stroke-color=\"#112233\""], &["<a:srgbClr val=\"C9211E\"/>", "<a:srgbClr val=\"112233\"/>"]);
+}
+
+/// The words of a line stay in its middle whatever the side of their paragraph.
+#[test]
+fn the_text_of_a_line_stays_in_its_middle() {
+    let line = |side: &str| shape("", r#"<a:prstGeom prst="line"><a:avLst/></a:prstGeom>"#, r#" wrap="none" anchorCtr="1""#, &format!(r#"<a:pPr algn="{side}"/><a:r><a:t>Words here</a:t></a:r>"#));
+    for side in ["l", "ctr", "r"] {
+        kept(&line(side), &["Words here"], &["anchorCtr=\"1\"", "wrap=\"none\"", &format!("algn=\"{side}\"")]);
+    }
+}
+
 #[test]
 fn a_group_gradient_goes_across_its_shapes() {
     let half = |x: u32| format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="{0}" name="H"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="{x}" y="0"/><a:ext cx="1000000" cy="1000000"/></a:xfrm>{RECT}<a:grpFill/></p:spPr></p:sp>"#, x / 1000 + 5);
@@ -705,5 +735,172 @@ fn what_only_a_presentation_of_powerpoint_has() {
         }
         ooxml::xml::Node::read(p.as_bytes()).unwrap();
         b = super::from_pptx(&back).unwrap();
+    }
+}
+/// The shape `S`, as it comes back from an ODP and from an ODG.
+fn returned(s: &str) -> [String; 2] {
+    let d = deck(s);
+    [super::from_pptx(&d), super::from_pptx_drawing(&d)].map(|o| {
+        let x = part(&super::to_pptx(&o.unwrap().bytes).unwrap().bytes, "ppt/slides/slide1.xml");
+        x.split("<p:sp>").find(|s| s.contains("name=\"S\"")).unwrap_or_else(|| panic!("no shape in {s}: {x}")).to_string()
+    })
+}
+/// The text as a block in the middle of what has none yet, and of a place of the layout.
+#[test]
+fn a_block_in_the_middle() {
+    let filled = format!("{RECT}<a:solidFill><a:srgbClr val=\"FFCC00\"/></a:solidFill>");
+    let one = |ph: &str, body: &str, t: &str| shape("", if ph.is_empty() { &filled } else { "" }, body, t).replace("<p:nvPr/>", &format!("<p:nvPr>{ph}</p:nvPr>"));
+    let (words, on) = ("<a:r><a:t>Hi</a:t></a:r>", " anchorCtr=\"1\"");
+    let (title, text) = ("<p:ph type=\"title\"/>", "<p:ph type=\"body\" idx=\"1\"/>");
+    for (ph, t) in [("", ""), ("", words), (title, words), (text, words)] {
+        for (k, x) in returned(&one(ph, on, t)).into_iter().enumerate() {
+            assert!(x.contains(on), "{ph} {t} {k}: {x}");
+        }
+        // The one that did not ask for it does not get it.
+        for x in returned(&one(ph, "", t)) {
+            assert!(!x.contains("anchorCtr"), "{ph} {t}: {x}");
+        }
+    }
+    // A drawing has no places without anything in them.
+    kept(&one(text, on, ""), &["draw:textarea-horizontal-align=\"center\""], &[on]);
+}
+
+/// What is said of a place that is still empty is for what is written in it.
+#[test]
+fn an_empty_place_keeps_its_paragraph_and_its_letters() {
+    let mut e = presentation::edit::Editor::blank();
+    e.new_slide(Some(0), 1).unwrap();
+    let b = e.bytes().unwrap();
+    // The title or the body of the second slide, and what is read of it.
+    let of = |body: bool, ppr: &str, rpr: &str| {
+        let b = relayout(&b, &|n, x| {
+            if n != "ppt/slides/slide2.xml" {
+                return x;
+            }
+            let at = if body { x.rfind("<a:p>") } else { x.find("<a:p>") }.unwrap();
+            let end = at + x[at..].find("</a:p>").unwrap();
+            format!("{}<a:p>{ppr}<a:endParaRPr lang=\"es-ES\"{rpr}/>{}", &x[..at], &x[end..])
+        });
+        let x = part(&super::to_pptx(&super::from_pptx(&b).unwrap().bytes).unwrap().bytes, "ppt/slides/slide2.xml");
+        let at = if body { x.rfind("<a:p>") } else { x.find("<a:p>") }.unwrap();
+        x[at..at + x[at..].find("</a:p>").unwrap()].to_string()
+    };
+    let x = of(true, "<a:pPr algn=\"r\"/>", " sz=\"3300\" b=\"1\"");
+    for w in ["algn=\"r\"", "sz=\"3300\"", "b=\"1\""] {
+        assert!(x.contains(w), "{w}: {x}");
+    }
+    // It has the bullet of its master, and it is not said to have none.
+    assert!(!x.contains("buNone") && !x.contains("marL"), "{x}");
+    let x = of(false, "<a:pPr algn=\"r\"><a:lnSpc><a:spcPct val=\"150000\"/></a:lnSpc></a:pPr>", "");
+    assert!(x.contains("algn=\"r\"") && x.contains("<a:spcPct val=\"150000\"/>"), "{x}");
+    let x = of(true, "<a:pPr><a:buNone/></a:pPr>", "");
+    assert!(x.contains("<a:buNone/>"), "{x}");
+    let x = of(true, "<a:pPr lvl=\"1\"><a:buChar char=\"→\"/></a:pPr>", "");
+    assert!(x.contains("lvl=\"1\"") && x.contains("<a:buChar char=\"→\"/>"), "{x}");
+    let x = of(true, "", "");
+    assert!(!x.contains("<a:pPr"), "{x}");
+}
+
+/// The letters of the notes are chosen before writing any, and a drawing counts its pages from where it is told.
+#[test]
+fn what_is_said_once_for_all_of_them() {
+    let mut e = presentation::edit::Editor::blank();
+    let mut n = e.notes_page();
+    (n.letters, n.font) = (16., Some("Georgia".into()));
+    e.set_notes_page(&n).unwrap();
+    let back = super::to_pptx(&super::from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes;
+    let n = presentation::edit::Editor::new(back).unwrap().notes_page();
+    assert_eq!((n.letters, n.font.as_deref()), (16., Some("Georgia")));
+    let b = relayout(&presentation::edit::Editor::blank().bytes().unwrap(), &|n, x| if n == "ppt/presentation.xml" { x.replacen("<p:presentation ", "<p:presentation firstSlideNum=\"7\" ", 1) } else { x });
+    for o in [super::from_pptx(&b), super::from_pptx_drawing(&b)] {
+        let x = part(&super::to_pptx(&o.unwrap().bytes).unwrap().bytes, "ppt/presentation.xml");
+        assert!(x.contains("firstSlideNum=\"7\""), "{x}");
+    }
+}
+
+/// The same of a shape, for what is typed in it later.
+#[test]
+fn a_shape_without_words_says_how_they_will_be() {
+    let round = "<a:prstGeom prst=\"roundRect\"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val=\"FFCC00\"/></a:solidFill>";
+    let path = "<a:custGeom><a:avLst/><a:pathLst><a:path w=\"10\" h=\"10\"><a:moveTo><a:pt x=\"0\" y=\"0\"/></a:moveTo><a:lnTo><a:pt x=\"10\" y=\"0\"/></a:lnTo><a:lnTo><a:pt x=\"5\" y=\"10\"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom><a:solidFill><a:srgbClr val=\"FFCC00\"/></a:solidFill>";
+    for (n, pr) in [("rect", RECT.to_string()), ("round", round.to_string()), ("path", path.to_string()), ("box", format!("{RECT}<a:noFill/><a:ln><a:noFill/></a:ln>"))] {
+        for (ppr, rpr, back) in [
+            ("<a:pPr algn=\"ctr\"/>", " b=\"1\"", &["algn=\"ctr\"", " b=\"1\""][..]),
+            ("<a:pPr algn=\"r\"><a:lnSpc><a:spcPct val=\"150000\"/></a:lnSpc></a:pPr>", "", &["algn=\"r\"", "<a:spcPct val=\"150000\"/>"]),
+            ("", " sz=\"3300\" i=\"1\"", &["algn=\"l\"", " sz=\"3300\"", " i=\"1\""]),
+            ("", "", &["algn=\"l\""]),
+            ("<a:pPr lvl=\"1\" algn=\"l\"><a:buChar char=\"→\"/></a:pPr>", "", &["lvl=\"1\"", "<a:buChar char=\"→\"/>"]),
+        ] {
+            for (k, x) in returned(&shape("", &pr, " anchor=\"ctr\"", &format!("{ppr}<a:endParaRPr lang=\"es-ES\"{rpr}/>"))).into_iter().enumerate() {
+                for w in back {
+                    assert!(x.contains(w), "{n} {k} {w}: {x}");
+                }
+                assert!(x.contains("anchor=\"ctr\"") && !x.contains("<a:r>"), "{n} {k}: {x}");
+            }
+        }
+        // What every new shape says is not written.
+        for x in returned(&shape("", &pr, " anchor=\"ctr\"", "<a:pPr algn=\"ctr\"/><a:endParaRPr lang=\"es-ES\" dirty=\"0\"/>")) {
+            assert!(!x.contains("txBody"), "{n}: {x}");
+        }
+    }
+}
+
+/// Just appearing lasts a millisecond: a part of that between one letter and the next is not nothing.
+#[test]
+fn the_wait_between_letters_of_what_just_appears() {
+    let mut e = presentation::edit::Editor::new(deck(&shape("", RECT, "", "<a:r><a:t>Some words</a:t></a:r>"))).unwrap();
+    use presentation::anim::options::{Options, TextBy};
+    let id = e.insert_shape(0, 0, [100., 100., 200., 100.]).unwrap();
+    for effect in [presentation::animation::Effect::Appear, presentation::animation::Effect::Fade] {
+        e.animate(0, &[id], Some((effect, false))).unwrap();
+        let o = e.animation_list(0)[0].options;
+        for (text, gap) in [(TextBy::Letter, 10), (TextBy::Word, 1), (TextBy::Letter, 0)] {
+            e.set_animation_options(0, 0, &Options { text, gap, ..o }).unwrap();
+            let back = super::to_pptx(&super::from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes;
+            let b = presentation::edit::Editor::new(back).unwrap().animation_list(0)[0].options;
+            assert_eq!((b.text, b.gap), (text, gap), "{effect:?}");
+        }
+    }
+}
+/// The set of colours and letters that was chosen, and the letters of the headings of a drawing.
+#[test]
+fn a_theme_is_called_as_it_was() {
+    let mut e = presentation::edit::Editor::blank();
+    e.set_colors_and_fonts("A & «B»", [0x102030; 12], "Georgia", "Verdana").unwrap();
+    let b = e.bytes().unwrap();
+    for o in [super::from_pptx(&b), super::from_pptx_drawing(&b)] {
+        let back = super::to_pptx(&o.unwrap().bytes).unwrap().bytes;
+        let x = part(&back, "ppt/theme/theme1.xml");
+        for w in ["<a:clrScheme name=\"A &amp; «B»\">", "<a:fontScheme name=\"A &amp; «B»\">"] {
+            assert!(x.contains(w), "{w}: {x}");
+        }
+        assert_eq!(presentation::edit::Editor::new(back).unwrap().colors_and_fonts(0), Some(([0x102030; 12], "Georgia".into(), "Verdana".into())));
+    }
+    // Of a drawing that was one already, too.
+    let again = |b: &[u8]| super::to_pptx(&super::from_pptx_drawing(b).unwrap().bytes).unwrap().bytes;
+    let mut e = presentation::edit::Editor::new(again(&presentation::edit::Editor::blank().bytes().unwrap())).unwrap();
+    e.set_colors_and_fonts("Grays", [0x102030; 12], "Georgia", "Verdana").unwrap();
+    let back = again(&again(&e.bytes().unwrap()));
+    assert_eq!(presentation::edit::Editor::new(back).unwrap().colors_and_fonts(0), Some(([0x102030; 12], "Georgia".into(), "Verdana".into())));
+}
+/// A transparency of less than one in a hundred, or between two of them.
+#[test]
+fn a_transparency_has_its_decimals() {
+    let paint = |a: u32| format!("<a:solidFill><a:srgbClr val=\"FF0000\"><a:alpha val=\"{a}\"/></a:srgbClr></a:solidFill>");
+    let slope = "<a:gradFill><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"><a:alpha val=\"31400\"/></a:srgbClr></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"><a:alpha val=\"31400\"/></a:srgbClr></a:gs></a:gsLst><a:lin ang=\"0\"/></a:gradFill>";
+    let look = format!("{RECT}{}<a:ln w=\"12700\">{}</a:ln><a:effectLst><a:outerShdw dist=\"50800\"><a:srgbClr val=\"000000\"><a:alpha val=\"40250\"/></a:srgbClr></a:outerShdw></a:effectLst>", paint(99_650), paint(64_350));
+    let one = shape("", &look, "", &format!("<a:r><a:rPr>{}</a:rPr><a:t>Hi</a:t></a:r>", paint(12_340)));
+    for x in returned(&one) {
+        for a in ["99650", "64350", "40250", "12340"] {
+            assert!(x.contains(&format!("<a:alpha val=\"{a}\"/>")), "{a}: {x}");
+        }
+    }
+    for x in returned(&shape("", &format!("{RECT}{slope}"), "", "")) {
+        assert_eq!(x.matches("<a:alpha val=\"31400\"/>").count(), 2, "{x}");
+    }
+    // Two that are nearly the same are two.
+    for x in returned(&shape("", &format!("{RECT}{}", slope.replacen("31400", "31750", 1)), "", "")) {
+        let at = |a: &str| x.find(&format!("<a:alpha val=\"{a}\"/>"));
+        assert!(at("31750").is_some() && at("31750") < at("31400"), "{x}");
     }
 }

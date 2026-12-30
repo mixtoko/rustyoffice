@@ -4,7 +4,7 @@ use super::super::measures::{self, CM};
 use super::objects::{cm, trim};
 use super::*;
 use presentation::edit::Series;
-use presentation::GlyphInfo;
+use presentation::{GlyphInfo, TextView};
 
 const COPIES: u8 = 10;
 const RIGHT: u8 = 11;
@@ -30,6 +30,11 @@ struct Duplicate {
     colors: (u32, u32),
 }
 
+/// How the first letter of a text is, or would be.
+pub(super) fn first_letter(tv: &TextView) -> Option<GlyphInfo> {
+    tv.checkpoints.first().map(|h| h.letter.clone()).or_else(|| tv.paragraphs.first().map(|p| p.letter.clone()))
+}
+
 impl SlidesView {
     /// Format of the letter at the cursor, or of the first one of what is chosen.
     pub(super) fn current_letter(&self) -> Option<GlyphInfo> {
@@ -40,7 +45,7 @@ impl SlidesView {
             None => {
                 let f = self.shape(*self.sel.first()?)?;
                 let tv = f.text.as_ref().or(f.cells.first().map(|c| &c.text))?;
-                tv.checkpoints.first().map(|h| h.letter.clone()).or_else(|| tv.paragraphs.first().map(|p| p.letter.clone()))
+                first_letter(tv)
             }
         }
     }

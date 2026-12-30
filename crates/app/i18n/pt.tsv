@@ -8,6 +8,7 @@ Escribir y editar documentos de texto	Escrever e editar documentos de texto
 Hacer cuentas, tablas y gráficos	Cálculos, tabelas e gráficos
 Hoja de cálculo	Folha de cálculo
 Hojas de cálculo	Folhas de cálculo
+La columna no cabe entera en la página: se ve de {} cm	A coluna não cabe inteira na página: vê-se com {} cm
 Nueva hoja	Nova folha de cálculo
 Nueva presentación	Nova apresentação
 Nuevo texto	Novo documento
@@ -17,6 +18,7 @@ Textos	Documentos de texto
 contenido::Textos	Textos
 Abrir…	Abrir…
 Aquí saldrán los documentos que abras	Os documentos que abrir aparecerão aqui
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Cabem no máximo {0} listas, cada uma com {1} textos de {2} letras
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Esse ficheiro já não está no mesmo sítio: remova-o da lista com ×
 No está · {}	Não encontrado · {}
 Recientes	Recentes
@@ -5617,6 +5619,7 @@ Número de formas intermedias	Número de formas intermédias
 Pasar también del color y la línea de una a los de la otra	Passar também da cor e da linha de uma às da outra
 Inclinar	Inclinar
 Inclinar…	Inclinar…
+Se han inclinado las demás: {}	As restantes foram inclinadas: {}
 La parte de arriba hacia la derecha (°)	A parte de cima para a direita (°)
 El lado derecho hacia abajo (°)	O lado direito para baixo (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Também com o rato: arraste com Ctrl a pega do meio de um lado
@@ -6698,3 +6701,6 @@ Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diag
 Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado	Uma ligação levava a um diapositivo ou a uma apresentação personalizada que não foi trazida: foi retirada
 El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	O modelo global anterior tinha imagens, textos ou desenhos que a nova estrutura não tem: já não se veem nos diapositivos
 Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian	Este campo ia buscar o seu valor aos dados do documento: agora fica com o que escrever, e esses dados não mudam
+Los decimales van de 0 a 15	As casas decimais vão de 0 a 15
+Las cifras enteras van de 0 a 15	Os algarismos inteiros vão de 0 a 15
+Escribe el alto de la fila	Escreva a altura da linha

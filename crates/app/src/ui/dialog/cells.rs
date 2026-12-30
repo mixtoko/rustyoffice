@@ -18,6 +18,25 @@ struct SizeOf {
     was: f64,
     /// It is that of the columns that have none of their own.
     usual: bool,
+    /// What the field had on opening: with it, nothing is changed.
+    first: String,
+}
+
+/// Whether all those that are seen in some spans have that size.
+fn all_alike(axis: &::spreadsheet::Axis, spans: &[(u32, u32)], size: f64) -> bool {
+    let same = |s: f64| (s - size).abs() < 0.01;
+    spans.iter().all(|&(a, b)| {
+        let mut own = 0u64;
+        for (x, y, s) in axis.list() {
+            // Its end is not one of them.
+            let n = (y.min(b.saturating_add(1)) as u64).saturating_sub(x.max(a) as u64);
+            if n > 0 && s > 0. && !same(s as f64) {
+                return false;
+            }
+            own += n;
+        }
+        own > (b.max(a) - a) as u64 || same(axis.default)
+    })
 }
 
 /// In the units of the user, with no more decimals than needed.
@@ -36,7 +55,9 @@ impl App {
         let Some(first) = spans.first() else { return };
         let axis = if rows { &h.height } else { &h.width };
         let size = Some(axis.size(first.0)).filter(|t| *t > 0.).unwrap_or(axis.default);
-        self.open_dialog(Box::new(SizeOf { rows, sheet, spans, was: size, usual: false }), vec![(1, shown(size))], 1);
+        // With several sizes there is not one to show.
+        let first = if all_alike(axis, &spans, size) { shown(size) } else { String::new() };
+        self.open_dialog(Box::new(SizeOf { rows, sheet, spans, was: size, usual: false, first: first.clone() }), vec![(1, first)], 1);
         if let Some(c) = self.dialog.as_mut().and_then(|d| d.fields.get_mut(&1)) {
             c.all();
         }
@@ -46,7 +67,7 @@ impl App {
 impl App {
     pub(in super::super) fn open_usual_width(&mut self, sheet: usize) {
         let Some(size) = self.sheet_view().and_then(|v| v.sheet()).map(|h| h.width.default) else { return };
-        self.open_dialog(Box::new(SizeOf { rows: false, sheet, spans: vec![], was: size, usual: true }), vec![(1, shown(size))], 1);
+        self.open_dialog(Box::new(SizeOf { rows: false, sheet, spans: vec![], was: size, usual: true, first: shown(size) }), vec![(1, shown(size))], 1);
         if let Some(c) = self.dialog.as_mut().and_then(|d| d.fields.get_mut(&1)) {
             c.all();
         }
@@ -109,6 +130,7 @@ impl Content for SizeOf {
             if let Some(c) = d.fields.get_mut(&1) {
                 *c = TextField::new(&shown(t));
                 self.was = t;
+                self.first = "-".into();
             }
         }
         if a == Act::Button(3) {
@@ -117,6 +139,9 @@ impl Content for SizeOf {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        if d.text(1) == self.first {
+            return Ok(());
+        }
         // What is not touched is the exact size, not the one shown.
         let px = if d.text(1) == shown(self.was) { self.was as f32 } else { measures::read(d.text(1)).filter(|x| *x >= 0.).ok_or("El tamaño tiene que ser un número")? * 96. / 72. };
         if self.usual {

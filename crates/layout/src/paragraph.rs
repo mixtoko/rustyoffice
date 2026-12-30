@@ -556,8 +556,12 @@ impl Engine<'_> {
     }
 
     pub(crate) fn empty_height(&mut self, p: &Paragraph) -> f32 {
-        let c = self.face_of(&p.end);
-        self.on_grid(&p.prop, (c.ascent + c.line_gap) * p.end.size, c.descent * p.end.size).0
+        self.height_of(&p.end, &p.prop)
+    }
+    /// The height of a line of those letters.
+    pub(crate) fn height_of(&mut self, letters: &PropC, p: &PropP) -> f32 {
+        let c = self.face_of(letters);
+        self.on_grid(p, (c.ascent + c.line_gap) * letters.size, c.descent * letters.size).0
     }
 
     /// The height of a line and where its letters stand.

@@ -8,6 +8,7 @@ Escribir y editar documentos de texto	Textdokumente schreiben und bearbeiten
 Hacer cuentas, tablas y gráficos	Berechnungen, Tabellen und Diagramme
 Hoja de cálculo	Tabellendokument
 Hojas de cálculo	Tabellendokumente
+La columna no cabe entera en la página: se ve de {} cm	Die Spalte passt nicht ganz auf die Seite: Sie ist {} cm breit zu sehen
 Nueva hoja	Neues Tabellendokument
 Nueva presentación	Neue Präsentation
 Nuevo texto	Neues Dokument
@@ -17,6 +18,7 @@ Textos	Textdokumente
 contenido::Textos	Texte
 Abrir…	Öffnen…
 Aquí saldrán los documentos que abras	Hier erscheinen die Dokumente, die Sie öffnen
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Höchstens {0} Listen mit je {1} Texten zu {2} Buchstaben
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Diese Datei ist nicht mehr vorhanden: Entfernen Sie sie mit × aus der Liste
 No está · {}	Fehlt · {}
 Recientes	Zuletzt verwendet
@@ -5617,6 +5619,7 @@ Número de formas intermedias	Anzahl der Zwischenformen
 Pasar también del color y la línea de una a los de la otra	Auch von Farbe und Linie der einen zu denen der anderen übergehen
 Inclinar	Schrägstellen
 Inclinar…	Schrägstellen…
+Se han inclinado las demás: {}	Die übrigen wurden schräggestellt: {}
 La parte de arriba hacia la derecha (°)	Die Oberseite nach rechts (°)
 El lado derecho hacia abajo (°)	Die rechte Seite nach unten (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Auch mit der Maus: Ziehen Sie den Griff in der Mitte einer Seite mit Strg
@@ -6698,3 +6701,6 @@ Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diag
 Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado	Ein Link führte zu einer Folie oder einer individuellen Präsentation, die nicht übernommen wurde: Er wurde entfernt
 El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	Der bisherige Master hatte Bilder, Texte oder Zeichnungen, die das neue Design nicht hat: Auf den Folien sind sie nicht mehr zu sehen
 Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian	Dieses Feld bezog seinen Wert aus den Daten des Dokuments: Jetzt behält es, was Sie eingeben, und diese Daten ändern sich nicht
+Los decimales van de 0 a 15	Dezimalstellen gehen von 0 bis 15
+Las cifras enteras van de 0 a 15	Ganze Stellen gehen von 0 bis 15
+Escribe el alto de la fila	Geben Sie die Zeilenhöhe ein

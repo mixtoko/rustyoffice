@@ -8,6 +8,7 @@ Escribir y editar documentos de texto	Écrire et modifier des documents texte
 Hacer cuentas, tablas y gráficos	Calculs, tableaux et diagrammes
 Hoja de cálculo	Classeur
 Hojas de cálculo	Classeurs
+La columna no cabe entera en la página: se ve de {} cm	La colonne ne tient pas entière dans la page : elle s’affiche sur {} cm
 Nueva hoja	Nouveau classeur
 Nueva presentación	Nouvelle présentation
 Nuevo texto	Nouveau document
@@ -17,6 +18,7 @@ Textos	Documents texte
 contenido::Textos	Textes
 Abrir…	Ouvrir…
 Aquí saldrán los documentos que abras	Les documents que vous ouvrez s'afficheront ici
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Au maximum {0} listes, chacune avec {1} textes de {2} lettres
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Ce fichier n'est plus à sa place : retirez-le de la liste avec ×
 No está · {}	Introuvable · {}
 Recientes	Récents
@@ -5617,6 +5619,7 @@ Número de formas intermedias	Nombre de formes intermédiaires
 Pasar también del color y la línea de una a los de la otra	Passer aussi de la couleur et du trait de l'une à ceux de l'autre
 Inclinar	Incliner
 Inclinar…	Incliner…
+Se han inclinado las demás: {}	Les autres ont été inclinées : {}
 La parte de arriba hacia la derecha (°)	Le haut vers la droite (°)
 El lado derecho hacia abajo (°)	Le côté droit vers le bas (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Aussi à la souris : faites glisser avec Ctrl la poignée du milieu d'un côté
@@ -6698,3 +6701,6 @@ Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diag
 Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado	Un lien menait à une diapo ou à un diaporama personnalisé qui n'a pas été repris : il a été supprimé
 El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	L'ancien masque avait des images, des textes ou des dessins que le nouveau thème n'a pas : ils ne sont plus visibles sur les diapos
 Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian	Ce champ prenait sa valeur dans les données du document : il garde maintenant ce que vous tapez, et ces données ne changent pas
+Los decimales van de 0 a 15	Les décimales vont de 0 à 15
+Las cifras enteras van de 0 a 15	Les chiffres entiers vont de 0 à 15
+Escribe el alto de la fila	Saisissez la hauteur de la ligne

@@ -6,6 +6,7 @@ Escribir y editar documentos de texto	Tekstdocumenten schrijven en bewerken
 Hacer cuentas, tablas y gráficos	Berekeningen, tabellen en diagrammen
 Hoja de cálculo	Werkblad
 Hojas de cálculo	Werkbladen
+La columna no cabe entera en la página: se ve de {} cm	De kolom past niet helemaal op de pagina: ze wordt {} cm breed getoond
 Nueva hoja	Nieuw werkblad
 Nueva presentación	Nieuwe presentatie
 Nuevo texto	Nieuwe tekst
@@ -15,6 +16,7 @@ Textos	Teksten
 contenido::Textos	Tekst
 Abrir…	Openen…
 Aquí saldrán los documentos que abras	Documenten die u opent, verschijnen hier
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Er passen hoogstens {0} lijsten, elk met {1} teksten van {2} letters
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Dat bestand staat niet meer op zijn plaats: verwijder het uit de lijst met ×
 No está · {}	Ontbreekt · {}
 Recientes	Recent
@@ -5553,6 +5555,7 @@ Número de formas intermedias	Aantal tussenliggende vormen
 Pasar también del color y la línea de una a los de la otra	Ook van de kleur en lijn van de ene naar die van de andere gaan
 Inclinar	Schuinzetten
 Inclinar…	Schuinzetten…
+Se han inclinado las demás: {}	De andere zijn schuingezet: {}
 La parte de arriba hacia la derecha (°)	De bovenkant naar rechts (°)
 El lado derecho hacia abajo (°)	De rechterkant naar beneden (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Ook met de muis: sleep de greep in het midden van een zijde met Ctrl
@@ -6634,3 +6637,6 @@ Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diag
 Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado	Een koppeling leidde naar een dia of een aangepaste presentatie die niet is meegekomen: die is verwijderd
 El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	Het vorige model had afbeeldingen, teksten of tekeningen die het nieuwe ontwerp niet heeft: ze zijn niet meer te zien op de dia's
 Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian	Dit veld haalde zijn waarde uit de gegevens van het document: nu houdt het wat u typt, en die gegevens veranderen niet
+Los decimales van de 0 a 15	Decimalen lopen van 0 tot 15
+Las cifras enteras van de 0 a 15	Gehele cijfers lopen van 0 tot 15
+Escribe el alto de la fila	Typ de rijhoogte

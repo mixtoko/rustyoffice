@@ -535,6 +535,9 @@ impl ReadState<'_> {
                                 }
                                 // One without a style where its row or its column has one says so.
                                 if kind == Kind::Blank && style == 0 && !with_formula && h.style_in(h.rows.last(), c) == 0 {
+                                    if h.bare.len() < MAX_BARE {
+                                        Arc::make_mut(&mut h.bare).push((n, c as u16));
+                                    }
                                     continue;
                                 }
                                 cells += 1;
@@ -1010,6 +1013,9 @@ impl ReadState<'_> {
     }
 }
 
+/// How many empty cells without a style are remembered in each sheet.
+const MAX_BARE: usize = 50_000;
+
 /// Approximate height of a row for that cell to fit. Zero if the usual one is enough.
 pub(crate) fn auto_height(styles: &Styles, texts: &SharedStrings, h: &Sheet, c: &Cell, width: f64) -> f32 {
     let e = styles.style(c.style);
@@ -1022,9 +1028,11 @@ pub(crate) fn auto_height(styles: &Styles, texts: &SharedStrings, h: &Sheet, c: 
     let px = t * 96. / 72.;
     let line = px * 1.25 + 1.7;
     let (a, n) = ((c.datum >> 24) as usize, (c.datum & 0xFF_FFFF) as usize);
+    // In a hidden column there is nothing to wrap: each letter would take a line.
+    let wraps = e.wrap_text && width > 0. || e.rotation != 0;
     let s = match c.kind {
-        Kind::Inline if e.wrap_text || e.rotation != 0 => h.texts.get(a..a + n).unwrap_or(""),
-        Kind::SharedStr if e.wrap_text || e.rotation != 0 => texts.get(c.datum as usize),
+        Kind::Inline if wraps => h.texts.get(a..a + n).unwrap_or(""),
+        Kind::SharedStr if wraps => texts.get(c.datum as usize),
         _ => return if t > 11. { line } else { 0. },
     };
     // Calibri is narrower than Arial and its lines are taller.

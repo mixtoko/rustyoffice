@@ -96,3 +96,80 @@ pub(in crate::ui) struct Value {
     pub now: String,
     pub options: usize,
 }
+/// A control as it is painted: its name is the text before it, or its own.
+#[cfg(test)]
+#[derive(Clone, PartialEq, Debug)]
+pub(in crate::ui) struct Told {
+    pub id: u8,
+    pub kind: Is,
+    pub name: String,
+    pub now: String,
+    /// Which one is chosen of how many.
+    pub at: usize,
+    pub options: usize,
+}
+#[cfg(test)]
+impl Dialog {
+    /// Whether that field was seen to be for a number.
+    pub(in crate::ui) fn asks_number(&self, id: u8) -> bool {
+        self.numbers.contains_key(&id)
+    }
+}
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(in crate::ui) enum Is {
+    Text,
+    Lines,
+    Check,
+    /// One of a list that drops, one of a list in view, one of several squares.
+    Choice,
+    List,
+    Color,
+    Button,
+    Tabs,
+}
+#[cfg(test)]
+impl Dialog {
+    pub(super) fn was_painted(&mut self, rows: &[Vec<Control>]) {
+        fn all(d: &Dialog, v: &[Vec<Control>], name: &mut String, to: &mut Vec<Told>) {
+            for c in v.iter().flatten() {
+                let one = |v: &[String], k: usize| v.get(k).cloned().unwrap_or_default();
+                let (id, kind, now, at, options) = match c {
+                    Control::Label(s) => {
+                        *name = s.clone();
+                        continue;
+                    }
+                    Control::Heading(s) => {
+                        *name = s.to_string();
+                        continue;
+                    }
+                    Control::Checkbox { id, on, text } => {
+                        to.push(Told { id: *id, kind: Is::Check, name: text.clone(), now: on.to_string(), at: *on as usize, options: 2 });
+                        continue;
+                    }
+                    Control::Button { id, text } => {
+                        to.push(Told { id: *id, kind: Is::Button, name: text.clone(), now: String::new(), at: 0, options: 0 });
+                        continue;
+                    }
+                    Control::Dropdown { id, options, selected, .. } => (*id, Is::Choice, one(options, *selected), *selected, options.len()),
+                    Control::List { id, options, selected, .. } => (*id, Is::List, one(options, *selected), *selected, options.len()),
+                    Control::Slides(g) => (g.id, Is::List, one(&g.names, g.selected), g.selected, g.names.len()),
+                    Control::Swatches { id, colors, selected } => (*id, Is::Choice, format!("{:06x?}", colors.get(*selected)), *selected, colors.len()),
+                    Control::Color { id, color } => (*id, Is::Color, format!("{:06x?}", color.map(|c| c & 0xFF_FFFF)), 0, 0),
+                    Control::TextField { id, .. } | Control::Combo { id, .. } | Control::Key { id, .. } => (*id, Is::Text, d.text(*id).to_string(), 0, 0),
+                    Control::Lines { id, .. } => (*id, Is::Lines, d.text(*id).to_string(), 0, 0),
+                    Control::Tabs { id, options, selected } | Control::Folded { id, options, selected, .. } => (*id, Is::Tabs, options.get(*selected).map_or(String::new(), |s| s.to_string()), *selected, options.len()),
+                    Control::Column(_, r) => {
+                        all(d, r, name, to);
+                        continue;
+                    }
+                    _ => continue,
+                };
+                to.push(Told { id, kind, name: name.clone(), now, at, options });
+            }
+        }
+        let mut to = vec![];
+        all(self, rows, &mut String::new(), &mut to);
+        self.told = to;
+    }
+}

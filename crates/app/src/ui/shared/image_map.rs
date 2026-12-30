@@ -516,6 +516,14 @@ impl Content for Zones {
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         self.keep(d);
+        {
+            // A polygon that nobody closed is one all the same, and it is asked where it leads.
+            let mut b = self.board.borrow_mut();
+            let z = std::mem::take(&mut b.draft);
+            if z.len() > 2 {
+                b.add(Zone::Polygon(z));
+            }
+        }
         let mut map = self.board.borrow().map.clone();
         if map.0.len() > MAX_AREAS {
             return Err(trf!("Como mucho {} zonas", MAX_AREAS));
@@ -640,6 +648,34 @@ mod tests {
         b.paint();
         draw(&mut b);
         check(&b.app.mapped_picture().unwrap().4);
+        // A polygon that is not closed is not lost: it is asked where it leads.
+        b.app.make(Action::Shared(Cmd::ImageMap));
+        b.paint();
+        b.app.dialog_action(Act::Button(POLYGON));
+        for (x, y) in [(0.05, 0.05), (0.09, 0.05), (0.05, 0.15)] {
+            let (x, y) = over(&b, x, y);
+            b.app.press(x, y, Mods::default(), 1);
+            b.app.release(x, y);
+            b.paint();
+        }
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
+        b.app.dialog.as_mut().unwrap().set(ADDRESS, "#otro");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none());
+        let m = b.app.mapped_picture().unwrap().4;
+        assert!(m.0.len() == 4 && m.0[0].href == "#otro" && matches!(&m.0[0].zone, Zone::Polygon(p) if p.len() == 3), "{m:?}");
+        b.app.make(Action::Undo);
+        // Moved and cancelled, or opened and accepted, it is as it was.
+        for end in [Act::Cancel, Act::Accept] {
+            b.app.make(Action::Shared(Cmd::ImageMap));
+            b.paint();
+            if end == Act::Cancel {
+                drag(&mut b, (0.3, 0.4), (0.4, 0.4));
+            }
+            b.app.dialog_action(end);
+            check(&b.app.mapped_picture().unwrap().4);
+        }
         // Without changes nothing is written, and one that is taken out goes.
         b.app.make(Action::Shared(Cmd::ImageMap));
         b.paint();

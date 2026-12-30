@@ -16,14 +16,14 @@ const AFTER: u8 = 13;
 const LEFT: u8 = 14;
 const FIRST: u8 = 15;
 const FIRST_VALUE: u8 = 16;
-const LIST: u8 = 17;
+pub(super) const LIST: u8 = 17;
 const START: u8 = 18;
 const ALIGN: u8 = 19;
 const RIGHT: u8 = 20;
 const PAGE: u8 = 21;
 const OWN: u8 = 22;
 const COLOR: u8 = 23;
-const AS_TEXT: u8 = 24;
+pub(super) const AS_TEXT: u8 = 24;
 const SIZE: u8 = 25;
 const STOPS: u8 = 26;
 const STOP: u8 = 27;
@@ -52,6 +52,8 @@ struct Paragraph {
     align: usize,
     /// Of the bullet: none is that of the text.
     color: Option<u32>,
+    /// It was changed here, and whether only to stop being that of the text: then each shape goes on with its own.
+    painted: Option<bool>,
     stops: Vec<(f32, u8)>,
     stop: usize,
     kind: usize,
@@ -197,7 +199,8 @@ impl App {
             if differ(&|o| (o.bullet, &o.sign) != (p.bullet, &p.sign)) {
                 list = BLANK;
             }
-            let fields: [(u8, &dyn Fn(&ParaInfo) -> bool); 4] = [
+            let fields: [(u8, &dyn Fn(&ParaInfo) -> bool); 5] = [
+                (SIZE, &|o| (o.sign_size - p.sign_size).abs() > 0.005),
                 (BEFORE, &|o| points(o.before, o.letter.size) != points(p.before, p.letter.size)),
                 (AFTER, &|o| points(o.after, o.letter.size) != points(p.after, p.letter.size)),
                 (LEFT, &|o| (o.left - p.left).abs() > 0.05),
@@ -205,7 +208,7 @@ impl App {
             ];
             fields.into_iter().filter(|f| differ(f.1)).for_each(|f| blank(f.0));
         }
-        self.open_dialog(Box::new(Paragraph { line, first, list, page: 0, align, color: p.sign_color, stops: p.tabs.clone(), stop: 0, kind, file, was: was.clone(), before: (line, first, list, align), para: p }), was, ALIGN);
+        self.open_dialog(Box::new(Paragraph { line, first, list, page: 0, align, color: p.sign_color, painted: None, stops: p.tabs.clone(), stop: 0, kind, file, was: was.clone(), before: (line, first, list, align), para: p }), was, ALIGN);
     }
     pub(super) fn list_menu(&mut self) {
         let current = self.paragraph_now().map_or(0, |p| list_of(&p));
@@ -361,8 +364,11 @@ impl Content for Paragraph {
                 d.focus = [ALIGN, LIST, STOP][self.page];
             }
             Act::Choose(ALIGN, k) => self.align = k as usize,
-            Act::Color(COLOR, c) => self.color = c,
-            Act::Toggle(AS_TEXT) => self.color = if self.color.is_some() { None } else { Some(self.para.sign_color.unwrap_or(self.para.letter.color)) },
+            Act::Color(COLOR, c) => (self.color, self.painted) = (c, Some(false)),
+            Act::Toggle(AS_TEXT) => {
+                self.color = if self.color.is_some() { None } else { Some(self.para.sign_color.unwrap_or(self.para.letter.color)) };
+                self.painted = Some(self.color.is_some() && self.para.sign_color.is_none());
+            }
             Act::Choose(STOPS, k) => {
                 self.stop = k as usize;
                 self.show_stop(d);
@@ -414,7 +420,7 @@ impl Content for Paragraph {
             });
         }
         if (1..BLANK).contains(&self.list) {
-            let color = (self.color != self.para.sign_color).then_some(self.color);
+            let color = self.painted.map(|_| self.color);
             let size = if changed(SIZE) {
                 let x = number(d.text(SIZE)).filter(|v| (25. ..=400.).contains(v));
                 Some(x.ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(SIZE).trim(), 25, 400))? as f32 / 100.)
@@ -459,7 +465,16 @@ impl Content for Paragraph {
             v.push(ParaFormat::Indent { left, first });
         }
         if !v.is_empty() {
-            app.paragraph_formats(|_| v.clone());
+            let own = self.painted == Some(true);
+            app.paragraph_formats(|_, letters| {
+                let mut v = v.clone();
+                for f in &mut v {
+                    if let (ParaFormat::SignLook { color: Some(c), .. }, true, Some(l)) = (f, own, letters) {
+                        *c = Some(l);
+                    }
+                }
+                v
+            });
         }
         Ok(())
     }

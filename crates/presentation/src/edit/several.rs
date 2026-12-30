@@ -68,7 +68,7 @@ impl Editor {
         }))
     }
     /// In another place, or with letters of another size, what is written has to fit again.
-    fn refit_placeholders(&mut self, i: usize, f: &mut Fonts) -> R<()> {
+    pub(super) fn refit_placeholders(&mut self, i: usize, f: &mut Fonts) -> R<()> {
         let t = tree_mut(&mut self.touch(i)?.0.root).ok_or("diapositiva sin formas")?;
         let ids: Vec<u32> = t.elems().filter(|s| s.is("sp") && placeholder_of(s).is_some_and(|p| !matches!(p.0.as_str(), "dt" | "ftr" | "sldNum" | "hdr"))).map(|s| s.id).collect();
         ids.into_iter().try_for_each(|id| self.refit(i, id, f).map(|_| ()))

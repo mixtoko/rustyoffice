@@ -142,6 +142,11 @@ fn tw(p: f32) -> String {
 }
 
 /// The style of the paragraphs of the lists, and that of plain text.
+/// Whether a paragraph is only the big letters another one begins with.
+pub(super) fn is_drop_cap(x: &Elem) -> bool {
+    x.is("p") && x.child("pPr").and_then(|p| p.child("framePr")).and_then(|f| f.attr("dropCap")).is_some_and(|d| d != "none")
+}
+
 pub(super) struct ListStyle {
     id: String,
     normal: String,
@@ -358,7 +363,7 @@ impl Editor {
                 v = self.ids.iter().copied().filter(|p| own(self, *p) == Some(n)).collect();
             }
         }
-        self.drop_covered(&mut v);
+        let caps = self.drop_covered(&mut v);
         let (part, mut a) = self.numbering_tree()?;
         let numbered = levels.first().is_some_and(|l| l.format != "bullet");
         // The list just above goes on, if it is the same.
@@ -374,27 +379,50 @@ impl Editor {
                 let level = e.paragraph(p).and_then(|x| x.prop.num).filter(|n| n.0 > 0).map_or(0, |n| n.1);
                 e.put_in_list(p, num, level as usize, &style)?;
             }
+            e.dress_caps(caps, &style)?;
             e.pending.all = true;
             Ok(sel)
         })
     }
 
-    /// Takes away the paragraphs of the cells another one covers and those of the drop caps: nobody sees
-    /// their number, but in a list they would be counted.
-    pub(super) fn drop_covered(&self, v: &mut Vec<u32>) {
-        let Some(first) = v.first() else { return };
+    /// Takes away the paragraphs of the cells another one covers, those of the drop caps, those of WordArt and those that are
+    /// there only to end a section of an ODF document, which are as low as they can be: nobody sees their
+    /// number, but in a list they would be counted. Returns the drop caps: they go with the paragraph they begin,
+    /// also in its style.
+    pub(super) fn drop_covered(&self, v: &mut Vec<u32>) -> Vec<u32> {
+        let Some(first) = v.first() else { return vec![] };
+        let mut caps = HashSet::new();
         let mut covered = HashSet::new();
         self.root(*first).walk(&mut |x| {
-            if x.is("p") && x.child("pPr").and_then(|p| p.child("framePr")).and_then(|f| f.attr("dropCap")).is_some_and(|d| d != "none") {
+            if is_drop_cap(x) {
+                caps.insert(x.id);
                 covered.insert(x.id);
             }
-            if x.is("tc") && table_layout::vmerge(x) == Some(false) {
+            if x.is("p") && x.attr("end").is_some() && x.child("r").is_none() {
+                covered.insert(x.id);
+            }
+            let art = |x: &Elem| x.is("wsp") && x.child("bodyPr").and_then(|b| b.child("prstTxWarp")).and_then(|w| w.attr("prst")).is_some_and(|p| p != "textNoShape");
+            if x.is("tc") && table_layout::vmerge(x) == Some(false) || art(x) {
                 x.walk(&mut |p| if p.is("p") { covered.insert(p.id); });
             }
         });
-        if v.iter().any(|p| !covered.contains(p)) {
-            v.retain(|p| !covered.contains(p));
+        if v.iter().all(|p| covered.contains(p)) {
+            return vec![];
         }
+        let caps = v.iter().copied().filter(|p| caps.contains(p)).collect();
+        v.retain(|p| !covered.contains(p));
+        caps
+    }
+    /// Gives the drop caps of the paragraphs of a list the style of those: with another, the space between them changes.
+    pub(super) fn dress_caps(&mut self, caps: Vec<u32>, style: &Option<ListStyle>) -> R<()> {
+        for p in caps {
+            let (pp, i, mut x) = self.place(p)?;
+            if let Some((s, q)) = style.as_ref().zip(x.child_mut("pPr")) {
+                s.put(self, q, true);
+                self.set_paragraph(pp, i, x);
+            }
+        }
+        Ok(())
     }
     fn put_in_list(&mut self, p: u32, num: i64, level: usize, style: &Option<ListStyle>) -> R<()> {
         let (pp, i, mut x) = self.place(p)?;

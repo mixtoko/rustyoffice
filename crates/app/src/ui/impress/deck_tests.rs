@@ -85,6 +85,17 @@ fn slides_from_another_file() {
             let Some(WindowCommand::Files(id, FilesFor::Slides)) = b.app.make(deck(DeckCmd::Import)) else { panic!("asks for a file") };
             b.app.slides_files(id, FilesFor::Slides, vec![path.clone()]);
             b.paint();
+            // What is not there is not accepted.
+            for bad in ["", "9", "a"] {
+                b.app.dialog.as_mut().unwrap().set(RANGE, bad);
+                b.app.dialog_action(Act::Accept);
+                assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()), "{bad}");
+            }
+            b.app.dialog_action(Act::Cancel);
+            b.paint();
+            assert_eq!(count(&mut b), (1, 1));
+            b.app.slides_files(id, FilesFor::Slides, vec![path.clone()]);
+            b.paint();
             // The second one is left out in the list.
             b.app.dialog_action(Act::Choose(LIST, 1));
             assert_eq!(b.app.dialog.as_ref().unwrap().text(RANGE), "1, 3");
@@ -216,6 +227,19 @@ fn fields_pictures_albums_and_summary() {
     let c = b.app.slides().unwrap().shape(shape).unwrap().bbox;
     assert!(c[2] > c[3] * 3., "{c:?}");
     // An album.
+    b.app.slides_files(id, FilesFor::Album, files.clone());
+    b.app.dialog_action(Act::Cancel);
+    assert_eq!(count(&mut b).0, 1);
+    for (k, slides) in [(0, 3), (2, 1)] {
+        b.app.slides_files(id, FilesFor::Album, files.clone());
+        b.app.dialog_action(Act::Choose(PER_SLIDE, k));
+        b.app.dialog_action(Act::Accept);
+        b.paint();
+        assert_eq!((count(&mut b).0, shapes(&mut b)), (1 + slides, 3 / slides));
+        b.app.make(Action::Undo);
+        b.paint();
+        assert_eq!(count(&mut b).0, 1);
+    }
     b.app.slides_files(id, FilesFor::Album, files);
     b.app.dialog_action(Act::Choose(PER_SLIDE, 1));
     b.app.dialog_action(Act::Toggle(NAMES));

@@ -1,5 +1,6 @@
 //! What is done to many shapes at once leaves each one as doing it to a few.
 use super::*;
+use crate::ui::dialog::Act;
 use crate::ui::tests::Bench;
 
 thread_local! {
@@ -93,4 +94,91 @@ fn one_in_the_place_of_its_layout_is_mirrored() {
         assert_eq!((h, v), (across, !across));
         assert!((0..4).all(|k| (now[k] - place[k]).abs() < 0.1), "{now:?} {place:?}");
     }
+}
+
+/// The first slide after changing a text box and a shape written on its colour: those of each part at once.
+fn dressed(parts: &[&[usize]], open: Action, change: &dyn Fn(&mut Bench)) -> String {
+    let mut e = Editor::blank();
+    let v = [e.insert_text_box(0, [20., 20., 100., 30.]).unwrap(), e.insert_shape(0, 0, [140., 20., 100., 60.]).unwrap()];
+    for id in v {
+        e.write(0, id, 0, BodyPos::default(), BodyPos::default(), "words", &[]).unwrap();
+    }
+    let mut b = Bench::new();
+    b.open("t.pptx", &e.bytes().unwrap());
+    b.app.prepare_slides().unwrap();
+    b.paint();
+    let all: Vec<u32> = slides(&mut b).shapes().iter().filter(|s| s.placeholder.is_none()).map(|s| s.id).collect();
+    assert_eq!(all.len(), 2);
+    for part in parts {
+        slides(&mut b).sel = part.iter().map(|k| all[*k]).collect();
+        b.paint();
+        b.app.make(open);
+        b.paint();
+        assert!(b.app.dialog.is_some(), "{part:?} {all:?} {:?}", b.app.tabs[0].note);
+        change(&mut b);
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
+    }
+    let mut q = ooxml::Package::from_bytes(slides(&mut b).bytes().unwrap()).unwrap();
+    String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap().to_vec()).unwrap()
+}
+/// All at once is as one by one, whichever is the first. What it leaves.
+fn as_one_by_one(open: Action, change: &dyn Fn(&mut Bench)) -> String {
+    let one_by_one = dressed(&[&[0], &[1]], open, change);
+    assert_eq!(dressed(&[&[0, 1]], open, change), one_by_one);
+    assert_eq!(dressed(&[&[1, 0]], open, change), one_by_one);
+    one_by_one
+}
+
+/// Letters that are faded or hollow say their colour: each shape says its own.
+#[test]
+fn letters_of_several_shapes_are_faded_in_their_colours() {
+    use crate::ui::dialog::{letters, Open};
+    let open = Action::Dialog(Act::Open(Open::Letters));
+    let x = as_one_by_one(open, &|b| b.app.dialog.as_mut().unwrap().set(letters::SEEN_THROUGH, "40"));
+    assert!(x.contains("<a:alpha val=\"60000\"/>"), "{x}");
+}
+#[test]
+fn letters_of_several_shapes_are_hollow_in_their_colours() {
+    use crate::ui::dialog::{letters, Open};
+    let open = Action::Dialog(Act::Open(Open::Letters));
+    let x = as_one_by_one(open, &|b| b.app.dialog_action(Act::Toggle(letters::OUTLINE)));
+    let hollow = x.split("<a:r><a:rPr").skip(1).filter(|r| r.split("</a:rPr>").next().unwrap().contains("<a:ln")).count();
+    assert_eq!(hollow, 2, "{x}");
+}
+
+/// A bullet that stops being as the text begins as it was: with the colour of the text of its shape.
+#[test]
+fn bullets_of_several_shapes_have_the_colour_of_their_text() {
+    let x = as_one_by_one(super::objects::obj(super::objects::OpO::Paragraph), &|b| {
+        b.app.dialog_action(Act::Choose(super::paragraph::LIST, 1));
+        b.app.dialog_action(Act::Toggle(super::paragraph::AS_TEXT));
+    });
+    assert_eq!(x.matches("<a:buClr>").count(), 2, "{x}");
+}
+
+/// A picture cannot lean: the shape beside it does, and it is said.
+#[test]
+fn those_that_can_lean_do_it() {
+    let mut e = Editor::blank();
+    e.insert_shape(0, 0, [140., 120., 100., 60.]).unwrap();
+    let mut b = Bench::new();
+    let png = crate::clip::encode_png(&image::RgbaImage::from_pixel(4, 3, image::Rgba([1, 2, 3, 255]))).unwrap();
+    e.insert_image(0, png, "png", 100, 50).unwrap();
+    b.open("t.pptx", &e.bytes().unwrap());
+    b.app.prepare_slides().unwrap();
+    b.paint();
+    let [id, p] = slides(&mut b).shapes().iter().filter(|s| s.placeholder.is_none()).map(|s| s.id).collect::<Vec<_>>()[..] else { panic!("not two") };
+    let wide = |b: &mut Bench, id: u32| slides(b).shape(id).unwrap().bbox[2];
+    let was = (wide(&mut b, id), wide(&mut b, p));
+    slides(&mut b).sel = vec![p, id];
+    b.app.make(super::curve_edit::curve(super::curve_edit::CurveCmd::Slant));
+    b.app.dialog.as_mut().unwrap().set(super::shape_tools::ACROSS, "45");
+    b.app.dialog_action(Act::Accept);
+    b.paint();
+    assert!(wide(&mut b, id) > was.0 + 50. && wide(&mut b, p) == was.1);
+    assert!(b.app.tabs[0].note.is_some());
+    b.app.make(Action::Undo);
+    b.paint();
+    assert_eq!(wide(&mut b, id), was.0);
 }

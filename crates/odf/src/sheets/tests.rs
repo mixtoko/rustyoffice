@@ -1349,6 +1349,42 @@ fn merged_ranges_keep_their_border() {
         assert!(h.style(f, c) != 0 && m.styles.style(h.style(f, c)).border == m.styles.style(h.style(1, 1)).border, "{f} {c}");
     }
 }
+/// The line around a merged range said by the cells of its edges, as Excel does: an ODS only shows that of the first one.
+#[test]
+fn the_edges_of_what_a_merged_range_covers_go_around_it() {
+    use spreadsheet::{edit::Editor, BorderSide, Range, Restyle, styles::Stroke};
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    // Of several rows and columns, of one row, of one column, and another one without any line.
+    let ranges = ["B2:D4", "F2:G2", "F4:F9", "H2:I5"].map(|r| Range::read(r).unwrap());
+    for r in ranges {
+        e.write(&mut l, 0, vec![(r.f0, r.c0, "x".into())]).unwrap();
+        e.merge(&mut l, 0, r).unwrap();
+    }
+    for r in &ranges[..3] {
+        for (side, x) in [(BorderSide::Left, Range { c1: r.c0, ..*r }), (BorderSide::Up, Range { f1: r.f0, ..*r }), (BorderSide::Right, Range { c0: r.c1, ..*r }), (BorderSide::Down, Range { f0: r.f1, ..*r })] {
+            e.style(&mut l, 0, x, &|_, _| vec![Restyle::Border(side, Some((Stroke::Medium, 0x112233)))]).unwrap();
+        }
+    }
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let content = String::from_utf8(Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    let mut firsts = vec![];
+    for c in content.split("<table:table-cell ").filter(|c| c.contains("columns-spanned")) {
+        let s = c.split("table:style-name=\"").nth(1).unwrap().split('"').next().unwrap();
+        firsts.push(content.split(&format!("style:name=\"{s}\"")).nth(1).unwrap().split("</style:style>").next().unwrap().contains("fo:border=\"1.75pt solid #112233\""));
+    }
+    assert_eq!(firsts, [true, true, false, true], "{content}");
+    // And it stays so.
+    let back = to_xlsx(&o.bytes).unwrap().bytes;
+    let m = workbook(&back);
+    let around = |m: &Workbook, f, c| m.styles.borders[m.styles.style(m.sheets[0].style(f, c)).border as usize].clone();
+    assert_eq!(format!("{:?}", around(&m, 1, 1)), format!("{:?}", around(&m, 3, 3)));
+    let second = from_xlsx(&back).unwrap().bytes;
+    let third = from_xlsx(&to_xlsx(&second).unwrap().bytes).unwrap().bytes;
+    let styles = |b: Vec<u8>| String::from_utf8(Package::from_bytes(b).unwrap().part("content.xml").unwrap()).unwrap().matches("<style:style ").count();
+    assert_eq!(styles(second), styles(third));
+}
 #[test]
 fn right_to_left_sheet_survives_ods() {
     let mut q = Package::from_bytes(xlsx()).unwrap();
@@ -1758,7 +1794,7 @@ fn the_looks_of_shapes_go_to_ods() {
     let b = spreadsheet::blank::template("Hoja1").write().unwrap();
     let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
     let mut e = Editor::new(b, false).unwrap();
-    let made = Shape { fill: Some(0x0000FF), opacity: (0.4, 0.7), dash: Some("lgDash"), ..Shape::new("rect") };
+    let made = Shape { fill: Some(0x0000FF), opacity: (0.4, 0.7035), dash: Some("lgDash"), ..Shape::new("rect") };
     e.insert_shape(&mut l, 0, [20., 20., 100., 60.], &made).unwrap();
     let gs = |v: &[(u32, &str, u32)]| v.iter().map(|(p, c, a)| format!("<a:gs pos=\"{p}\"><a:srgbClr val=\"{c}\">{}</a:srgbClr></a:gs>", if *a < 100_000 { format!("<a:alpha val=\"{a}\"/>") } else { String::new() })).collect::<String>();
     let (whole, half) = (100_000, 50_000);
@@ -1788,7 +1824,7 @@ fn the_looks_of_shapes_go_to_ods() {
     for _ in 0..2 {
         let w = workbook(&back);
         let s: Vec<&Shape> = w.sheets[0].objects.iter().filter_map(|o| if let Content::Shape(s) = &o.content { Some(&**s) } else { None }).collect();
-        assert_eq!((s[0].fill, s[0].opacity, s[0].dash), (Some(0xFF), (0.4, 0.7), Some("lgDash")));
+        assert_eq!((s[0].fill, s[0].opacity, s[0].dash), (Some(0xFF), (0.4, 0.7035), Some("lgDash")));
         let g = |k: usize| s[k].look.as_ref().unwrap().child("gradFill").unwrap();
         let stops = |k: usize| g(k).child("gsLst").unwrap().children.iter().map(|s| {
             let c = &s.children[0];

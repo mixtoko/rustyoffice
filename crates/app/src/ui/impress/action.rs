@@ -3,6 +3,7 @@
 use super::super::dialog::{Act, Content, Control, Dialog};
 use super::effect_options::Sound;
 use super::*;
+use crate::file_link::{seen, written};
 use presentation::{ClickAction, JUMPS};
 
 const KIND: u8 = 40;
@@ -46,6 +47,8 @@ pub(in crate::ui) struct Target {
     slides: Vec<String>,
     /// Folder of the document: files are named from it when they can.
     folder: Option<PathBuf>,
+    /// The file that was there.
+    was: String,
 }
 impl Target {
     /// `nothing`: whether «no action» can be chosen. Returns the address to edit too.
@@ -55,14 +58,14 @@ impl Target {
         kinds.extend((0..JUMPS.len()).map(Kind::Jump));
         let (kind, slide, address) = match now {
             Some(ClickAction::Web(u)) => (Kind::Web, 0, u.clone()),
-            Some(ClickAction::File(u)) => (Kind::File, 0, u.clone()),
+            Some(ClickAction::File(u)) => (Kind::File, 0, seen(u)),
             Some(ClickAction::Slide(k)) => (Kind::Slide, *k, String::new()),
             Some(ClickAction::Jump(k)) => (Kind::Jump(*k), 0, String::new()),
             None => (if nothing { Kind::Nothing } else { Kind::Web }, 0, String::new()),
         };
         let n = v.num();
         let slides = (0..n).map(|i| if n <= TITLES { format!("{}. {}", i + 1, v.title(i)) } else { (i + 1).to_string() }).collect();
-        (Target { kind: kinds.iter().position(|k| *k == kind).unwrap_or(0), kinds, slide, slides, folder: None }, address)
+        (Target { kind: kinds.iter().position(|k| *k == kind).unwrap_or(0), kinds, slide, slides, folder: None, was: if let Some(ClickAction::File(u)) = now { u.clone() } else { String::new() } }, address)
     }
     /// With the folder of the document in this tab.
     pub fn beside(mut self, t: Option<&Tab>) -> Target {
@@ -72,7 +75,7 @@ impl Target {
     /// The file that was chosen, as the address.
     pub fn receive(&self, d: &mut Dialog, x: Box<dyn std::any::Any>) {
         if let Ok(p) = x.downcast::<PathBuf>() {
-            d.set(ADDRESS, &file_address(&p, self.folder.as_deref()));
+            d.set(ADDRESS, &seen(&file_address(&p, self.folder.as_deref())));
         }
     }
     /// Asked for a link, and there is none: what is missing is its address.
@@ -135,7 +138,7 @@ impl Target {
                 if !ooxml::is_file_link(u) {
                     return Err(crate::lang::tr("Eso no es un archivo").to_string());
                 }
-                Some(ClickAction::File(u.to_string()))
+                Some(ClickAction::File(written(u, &self.was)))
             }
             Kind::Web => {
                 let u = address(d.text(ADDRESS));
@@ -379,7 +382,7 @@ mod tests {
         b.app.dialog_action(Act::Button(CHOOSE));
         let Some(WindowCommand::Files(tab, what @ FilesFor::Link)) = b.app.show_command() else { panic!("asks for a file") };
         b.app.slides_files(tab, what, vec![t.join("b c.pdf")]);
-        assert_eq!(b.app.dialog.as_ref().unwrap().text(ADDRESS), "b%20c.pdf");
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(ADDRESS), "b c.pdf");
         b.app.dialog_action(Act::Accept);
         assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().unwrap().note);
         assert_eq!(b.app.slides().unwrap().editor.as_mut().unwrap().click_action(0, id), Some(ClickAction::File("b%20c.pdf".into())));

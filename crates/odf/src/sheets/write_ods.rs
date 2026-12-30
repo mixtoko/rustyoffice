@@ -19,6 +19,7 @@ use std::sync::Arc;
 
 mod cell_styles;
 pub(crate) use cell_styles::encode as style_id;
+mod merged_edges;
 mod pivots;
 
 const MAX_COLS: u32 = 16_384;
@@ -171,6 +172,13 @@ pub(super) fn page_looks(w: &Node, fit: bool) -> [String; 3] {
         _ => {}
     }
     props.push_str(" style:writing-mode=\"lr-tb\"");
+    // What is said of a header that is not there yet.
+    for (k, (name, now, margin)) in [("header", header, up), ("footer", footer, bottom)].into_iter().enumerate() {
+        if !texts.any(k) && (now - margin.min(super::header_footer::USUAL_EDGE)).abs() > 0.05 {
+            props.push_str(&format!(" ro:{name}=\"{}\"", cm(now)));
+        }
+    }
+    props.push_str(texts.different());
     // The height goes from the margin of the header to that of the sheet.
     let zone = |k: usize, height: f64| {
         if !texts.any(k) {
@@ -244,6 +252,7 @@ struct Xlsx {
     /// The data of the document.
     data: crate::text::properties::Data,
     borders: Vec<Node>,
+    edges: merged_edges::Edges,
     xfs: Vec<Xf>,
     dxfs: Vec<Node>,
     /// Cell styles already written: `xf` index → whether it was used.
@@ -748,6 +757,7 @@ impl Xlsx {
         }
         self.used = vec![false; self.xfs.len()];
         self.classes = vec![None; self.xfs.len()];
+        self.find_edges();
         if let Some(r) = rels.values().find(|r| r.kind == "sharedStrings") {
             let d = r.target.clone();
             q.with_rows(&d, |r| self.shared_strings(r))?;
@@ -1931,6 +1941,7 @@ impl Xlsx {
         if close_deco > next {
             self.gaps(&mut t, &mut e, next, close_deco, &styled_cols);
         }
+        self.close_edges();
         if e.titles_open {
             t.push_str("</table:table-header-rows>");
         }
@@ -2314,6 +2325,7 @@ impl Xlsx {
     #[allow(clippy::too_many_arguments)]
     fn row(&mut self, t: &mut String, e: &mut WriteState, f: u32, rep: u32, style: Option<&str>, hidden: bool, cells: &mut [C]) {
         Self::activate_ranges(e, f);
+        self.merged_edges(e, f, cells);
         let d = e.d;
         if e.groups.changes(f) {
             // The header goes inside the groups.

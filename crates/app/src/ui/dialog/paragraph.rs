@@ -305,7 +305,14 @@ impl Form {
             self.page = page;
             e
         })?;
-        Ok(ParaChange::between(&self.before, &to))
+        let mut c = ParaChange::between(&self.before, &to);
+        // The others may hang more, or less: what was typed is where they start.
+        let (was, start) = hanging(&self.before);
+        let typed = hanging(&to).1;
+        if c.left.is_some() || hanging(&to).0 != was {
+            (c.left, c.start) = (None, Some(((typed - start).abs() > 0.001).then_some(typed)));
+        }
+        Ok(c)
     }
     fn result_cap(&self, d: &Dialog) -> Result<Option<Option<DropCapSettings>>, (usize, String)> {
         let cap = if self.cap {
@@ -501,9 +508,16 @@ impl Content for Form {
             Act::Toggle(i) if (SIDE..SIDE + 4).contains(&i) => {
                 let b = &mut p.borders[(i - SIDE) as usize];
                 *b = if b.is_some() { None } else { Some(self.side) };
+                p.border_shadow &= p.borders.iter().any(Option::is_some);
             }
             Act::Toggle(BETWEEN) => p.border_between = if p.border_between.is_some() { None } else { Some(Side { space: 1., ..self.side }) },
-            Act::Toggle(BOX_SHADOW) => p.border_shadow = !p.border_shadow,
+            // It is the shadow of a box: without one there would be nothing to see, nor to save.
+            Act::Toggle(BOX_SHADOW) => {
+                p.border_shadow = !p.border_shadow;
+                if p.border_shadow && p.borders.iter().all(Option::is_none) {
+                    p.borders = [Some(self.side); 4];
+                }
+            }
             Act::Button(ALL) => p.borders = [Some(self.side); 4],
             Act::Button(NONE) => (p.borders, p.border_between, p.border_shadow) = ([None; 4], None, false),
             Act::Choose(STROKE, i) => {

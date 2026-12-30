@@ -5,9 +5,11 @@ Hoja de cálculo	Planilha
 Hojas de cálculo	Planilhas
 Nueva hoja	Nova planilha
 Aquí saldrán los documentos que abras	Os documentos que você abrir aparecerão aqui
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Cabem no máximo {0} listas, cada uma com {1} textos de {2} letras
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Esse arquivo não está mais no mesmo lugar: remova-o da lista com ×
 Abre un Word, un Excel o un PowerPoint	Abra um arquivo Word, Excel ou PowerPoint
 Abrir archivo	Abrir arquivo
+La columna no cabe entera en la página: se ve de {} cm	A coluna não cabe inteira na página: aparece com {} cm
 Nuevo libro	Nova planilha
 Pulsa Ctrl+O o arrastra aquí tus archivos	Pressione Ctrl+O ou arraste seus arquivos para cá
 Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo con Ctrl+Mayús+N	Pressione Ctrl+O, arraste seus arquivos para cá ou crie um novo com Ctrl+Shift+N
@@ -2641,3 +2643,7 @@ Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diag
 Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado	Um link levava a um slide ou a uma apresentação personalizada que não foi trazida: ele foi removido
 El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	O mestre anterior tinha imagens, textos ou desenhos que o novo design não tem: eles não aparecem mais nos slides
 Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian	Este campo obtinha seu valor dos dados do documento: agora fica com o que você digitar, e esses dados não mudam
+Los decimales van de 0 a 15	As casas decimais vão de 0 a 15
+Las cifras enteras van de 0 a 15	Os dígitos inteiros vão de 0 a 15
+Escribe el alto de la fila	Digite a altura da linha
+Se han inclinado las demás: {}	As demais foram inclinadas: {}

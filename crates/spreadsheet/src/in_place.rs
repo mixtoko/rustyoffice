@@ -46,6 +46,7 @@ impl Sheet {
         (self.rows, self.cells, self.texts, self.shell) = (old.rows, old.cells, old.texts, old.shell);
         (self.formulas, self.bases, self.no_value) = (old.formulas, old.bases, old.no_value);
         (self.arrays, self.data_tables) = (old.arrays, old.data_tables);
+        self.bare = old.bare;
         (self.fixed_heights, self.previous_heights) = (old.fixed_heights, old.previous_heights);
         (self.outline.rows, self.outline.collapsed_rows) = (old.outline.rows, old.outline.collapsed_rows);
     }
@@ -174,6 +175,7 @@ pub(crate) fn operate(l: &mut Workbook, i: usize, own: bool, name: &str, op: &Op
             }
         }
         h.no_value = std::mem::take(&mut h.no_value).into_iter().filter_map(|p| place(op, p.0, p.1)).collect();
+        h.bare = moved_bare(&h.bare, op);
         let most = match op {
             Op::Shift { axis: Axis2::Columns, n, .. } => h.used.1.saturating_add((*n).max(0) as u32),
             _ => h.used.1,
@@ -206,6 +208,13 @@ pub(crate) fn in_threads<T: Sync, U: Send>(v: &[T], f: &(impl Fn(&[T]) -> Vec<U>
         hs.into_iter().for_each(|h| o.extend(h.join().unwrap_or_else(|e| std::panic::resume_unwind(e))));
         o
     })
+}
+/// Where the empty cells of the file are after `op`.
+fn moved_bare(v: &Arc<Vec<(u32, u16)>>, op: &Op) -> Arc<Vec<(u32, u16)>> {
+    if v.is_empty() {
+        return v.clone();
+    }
+    Arc::new(v.iter().filter_map(|x| place(op, x.0, x.1 as u32)).map(|(f, c)| (f, c as u16)).collect())
 }
 fn move_rows(h: &mut Sheet, op: &Op) {
     let to = |f: u32| place(op, f, 0).map(|p| p.0);
@@ -317,6 +326,7 @@ impl Editor {
             }
             h.end_row();
         }
+        h.bare = moved_bare(&h.bare, op);
         let name = h.name.clone();
         h.formulas = std::mem::take(&mut h.formulas)
             .into_inner()
@@ -424,6 +434,7 @@ pub(crate) fn check(a: &Workbook, b: &Workbook, results: bool) {
         (h.rows, h.cells, h.texts, h.formulas, h.bases) = Default::default();
         (h.arrays, h.height, h.no_value, h.previous_heights) = (Default::default(), Axis::new(h.height.default, vec![]), Default::default(), Default::default());
         h.warnings.clear();
+        h.bare = Default::default();
         h.shell = None;
         // What an array without a result had is still in the file.
         if unknown {

@@ -10,6 +10,7 @@ Escribir y editar documentos de texto	Write and edit text documents
 Hacer cuentas, tablas y gráficos	Calculations, tables and charts
 Hoja de cálculo	Spreadsheet
 Hojas de cálculo	Spreadsheets
+La columna no cabe entera en la página: se ve de {} cm	The column does not fit on the page: it is shown {} cm wide
 Nueva hoja	New Spreadsheet
 Nueva presentación	New Presentation
 Nuevo texto	New Document
@@ -19,6 +20,7 @@ Textos	Text Documents
 contenido::Textos	Text
 Abrir…	Open…
 Aquí saldrán los documentos que abras	Documents you open will show up here
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	There is room for at most {0} lists, each with {1} texts of {2} letters
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	That file is no longer there: remove it from the list with ×
 No está · {}	Missing · {}
 Recientes	Recent
@@ -5618,6 +5620,7 @@ Número de formas intermedias	Number of shapes in between
 Pasar también del color y la línea de una a los de la otra	Also go from the colour and line of one to those of the other
 Inclinar	Slant
 Inclinar…	Slant…
+Se han inclinado las demás: {}	The others have been slanted: {}
 La parte de arriba hacia la derecha (°)	The top to the right (°)
 El lado derecho hacia abajo (°)	The right side down (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Also with the mouse: drag the handle in the middle of a side with Ctrl
@@ -6700,3 +6703,6 @@ Alguna de las formas copiadas usa algo que no se puede pegar aquí, como un diag
 Algún enlace llevaba a una diapositiva o a una presentación personalizada que no se ha traído: se ha quitado	A link led to a slide or a custom show that was not brought: it was removed
 El patrón que había tenía imágenes, textos o dibujos que el diseño nuevo no tiene: ya no se ven en las diapositivas	The previous master had pictures, texts or drawings that the new design does not have: they are no longer seen on the slides
 Este campo tomaba su valor de los datos del documento: ahora se queda con lo que escribas, y esos datos no cambian	This field took its value from the data of the document: now it keeps what you type, and those data do not change
+Los decimales van de 0 a 15	Decimals go from 0 to 15
+Las cifras enteras van de 0 a 15	Integer digits go from 0 to 15
+Escribe el alto de la fila	Type the row height
