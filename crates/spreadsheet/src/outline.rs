@@ -379,8 +379,11 @@ pub(crate) fn dump(a: &mut Tree, pre: &str, e: &Outline, k: &Changes, order: &[&
         return;
     }
     // Columns: split the `col` entries at the edges of every stretch, then mark them.
-    let edges: Vec<_> = e.columns.runs().iter().map(|&(x, y, _)| (x, y - 1, None, None)).collect();
-    crate::dump::columns_apart(a, pre, 1., &edges, &|c| e.columns.level(c));
+    // The one that says whether a group is folded needs an entry too.
+    let mut edges: Vec<_> = e.columns.runs().iter().map(|&(x, y, _)| (x, y - 1, None, None)).collect();
+    edges.extend(e.collapsed_cols.iter().map(|&c| (c, c, None, None)));
+    edges.sort_by_key(|t| t.0);
+    crate::dump::columns_apart(a, pre, 1., &edges, &|c| e.columns.level(c) | u8::from(e.collapsed_cols.contains(&c)) << 7);
     if let Some(cols) = a.root.child_mut("cols") {
         for c in cols.elems_mut() {
             let Some(x) = c.attr("min").and_then(|m| m.parse::<u32>().ok()).and_then(|m| m.checked_sub(1)) else { continue };
@@ -622,7 +625,22 @@ mod tests {
             let levels = |l: &Workbook| (0..8).map(|c| (l.sheets[0].outline.columns.level(c), l.sheets[0].width.size(c) == 0.)).collect::<Vec<_>>();
             assert_eq!(levels(&n), levels(&l), "{fold}");
             assert_eq!(levels(&n).iter().map(|x| x.0).collect::<Vec<_>>(), [0, 0, 1, 2, 2, 1, 0, 0]);
+            assert_eq!(n.sheets[0].outline.collapsed_cols, l.sheets[0].outline.collapsed_cols, "{fold}");
         }
+    }
+    /// The button of a folded group is over a column with nothing of its own: it was not saved, and the first click
+    /// on it after opening the file did nothing.
+    #[test]
+    fn a_folded_group_of_columns_opens_with_one_click() {
+        let (mut l, mut e) = workbook(&["a;b;c;d"]);
+        e.group(&mut l, 0, false, 1, 2, true).unwrap();
+        e.group_button(&mut l, 0, false, 3).unwrap();
+        let b = e.bytes(&l).unwrap();
+        let mut n = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        assert_eq!(n.sheets[0].width.size(1), 0.);
+        assert_eq!(n.sheets[0].outline.collapsed_cols, [3].into());
+        Editor::new(b, false).unwrap().group_button(&mut n, 0, false, 3).unwrap();
+        assert!(n.sheets[0].width.size(1) > 0. && n.sheets[0].width.size(3) > 0.);
     }
     #[test]
     fn group_fold_and_save() {

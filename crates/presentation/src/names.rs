@@ -62,6 +62,7 @@ impl Engine<'_> {
         if kind == "slidename" {
             let p = self.slide.as_ref().filter(|p| p.node.is("sld"))?;
             let of = title(&p.node);
+            self.says.title = true;
             self.says.number |= of.is_none();
             return Some(of.unwrap_or_else(|| number.to_string()));
         }

@@ -1000,7 +1000,10 @@ impl DocxWriter<'_> {
             return;
         }
         if let Some((frame, rest)) = super::typography::split_drop_cap(p) {
+            // The field of an index begins in the text, not in its letter.
+            let prefix = self.prefix.take();
             self.paragraph(&frame, o, rels, None);
+            self.prefix = prefix;
             self.followed = followed;
             return self.paragraph(&rest, o, rels, sect);
         }

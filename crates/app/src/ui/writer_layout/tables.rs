@@ -254,6 +254,16 @@ impl App {
         });
         true
     }
+    /// Escape in the middle of a drag. One that crops or draws is for the keys of those.
+    pub(in crate::ui) fn drop_layout_drag(&mut self) -> bool {
+        let l = &mut self.writer_layout;
+        let column = l.column.take().is_some();
+        if column || l.ruler.dragging() || l.drag_obj.take().is_some() {
+            self.ruler_cancel();
+            return true;
+        }
+        self.leave_table()
+    }
     pub(super) fn paint_column(&self, o: &mut Vec<Command>, t: &Theme) {
         let Some(c) = &self.writer_layout.column else { return };
         let b = &c.b;

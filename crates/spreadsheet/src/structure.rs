@@ -1962,6 +1962,7 @@ impl Editor {
             let g = crate::recalc::Graph::new(l);
             let mut every: BTreeSet<Pos> = g.affected(l, &what).into_iter().collect();
             every.extend(what);
+            s.lose_tables(l, i)?;
             s.operate(l, i, gone)?;
             let (part, workbook) = (s.parts[i].clone(), s.workbook_part.clone());
             // Its slicers go with it.

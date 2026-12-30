@@ -50,6 +50,7 @@ impl Editor {
         if f.is_empty() {
             return Ok(sel);
         }
+        let sel = self.out_of_cap(sel);
         self.step(sel, false, |e| {
             let a = e.delete_before(sel)?;
             e.reread()?;

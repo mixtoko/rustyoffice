@@ -934,6 +934,8 @@ pub struct Paragraph {
     pub before: Option<Box<ParagraphChange>>,
     /// Tracked change of its end.
     pub mark: Option<Box<Mark>>,
+    /// It is only there for the break that begins the next one, in ODF, to leave a page.
+    pub only_page: bool,
 }
 impl Paragraph {
     pub fn text(&self) -> String {
@@ -1608,7 +1610,7 @@ impl Doc {
                     let blank = v[0].0.is_some() && (starts || ended || p.pp.page_break_before == Some(true));
                     ended = v.last().is_some_and(|c| c.2.is_some());
                     if blank {
-                        let mut first = Paragraph { ins: vec![], before: None, mark: None, ..p.clone() };
+                        let mut first = Paragraph { ins: vec![], before: None, mark: None, only_page: true, ..p.clone() };
                         // The number, if it has one, is of what is written.
                         if first.list.take().is_some() || first.counted.take().is_some() {
                             first.list = Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true });
@@ -1743,6 +1745,7 @@ pub(super) fn each_block(b: &mut [Block], free: bool, f: &mut dyn FnMut(&mut Blo
 fn texts(b: &[Block], v: &mut Vec<String>) {
     for x in b {
         match x {
+            Block::P(p) if p.only_page && p.ins.is_empty() => {}
             Block::P(p) => {
                 for (_, ins, _) in p.chunks() {
                     // Those with a deleted break between them are several, joined or not.

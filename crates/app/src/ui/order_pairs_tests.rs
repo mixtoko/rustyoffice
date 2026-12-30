@@ -9,6 +9,7 @@ use super::*;
 enum Do {
     Order(Action, How),
     Keys(&'static str),
+    Mouse(mouse_orders::Gesture),
     Undo,
     Redo,
 }
@@ -19,12 +20,16 @@ impl Do {
             Do::Order(a, How::AsIs) => format!("{a:?}"),
             Do::Order(a, h) => format!("{a:?} {h:?}"),
             Do::Keys(k) => format!("Keys {k}"),
+            Do::Mouse(g) => g.said(),
             d => format!("{d:?}"),
         }
     }
     fn read(s: &str, orders: &[(String, Action)]) -> Do {
         if let Some(k) = s.strip_prefix("Keys ") {
             return Do::Keys(k.to_string().leak());
+        }
+        if let Some(g) = mouse_orders::Gesture::read(s) {
+            return Do::Mouse(g);
         }
         let hows = [How::AsIs, How::Type("3"), How::Type("Texto"), How::Type("\t2")];
         match s {
@@ -119,9 +124,9 @@ fn all_said(b: &[u8]) -> Parts {
             *b = columns_together(&settled(&String::from_utf8_lossy(b))).into_bytes();
         }
     }
-    // Which sheet is in front.
+    // Which sheet is in front, and which piece of a split one.
     for (n, b) in m.iter_mut().filter(|x| x.0.starts_with("xl/w")) {
-        let s = String::from_utf8_lossy(b).replace(" tabSelected=\"1\"", "");
+        let s = ["topLeft", "topRight", "bottomLeft", "bottomRight"].iter().fold(String::from_utf8_lossy(b).replace(" tabSelected=\"1\"", ""), |s, k| s.replace(&format!(" activePane=\"{k}\""), ""));
         let at = if n == "xl/workbook.xml" { s.find(" activeTab=\"") } else { None };
         let end = at.and_then(|k| s[k + 12..].find('"').map(|e| k + 13 + e));
         *b = at.zip(end).map_or(s.clone(), |(a, e)| s[..a].to_string() + &s[e..]).into_bytes();
@@ -202,6 +207,9 @@ fn follow(c: &Case, base: &Base, seq: &[Do], d: &std::path::Path, exts: &[&'stat
                 give(&mut w, *a, how);
             }
             Do::Keys(k) => w.keys(k),
+            Do::Mouse(g) => {
+                bad.extend(g.make(&mut w));
+            }
             Do::Undo => {
                 let Some(before) = been.len().checked_sub(2) else { continue };
                 let mut n = 0;
@@ -214,6 +222,9 @@ fn follow(c: &Case, base: &Base, seq: &[Do], d: &std::path::Path, exts: &[&'stat
                         Ok(p) if same(&been[before], &p) => break,
                         Ok(p) => {
                             let l = first.get_or_insert_with(|| left(&been[before], &p).unwrap_or_default());
+                            if seq.iter().any(|s| matches!(s, Do::Mouse(g) if g.undoes())) {
+                                return Some(bad);
+                            }
                             if n == 8 {
                                 bad.push(("UNDO ONE".into(), format!("{l} AND IN THE END {}", left(&been[before], &p).unwrap_or_default())));
                                 return Some(bad);
@@ -242,6 +253,11 @@ fn follow(c: &Case, base: &Base, seq: &[Do], d: &std::path::Path, exts: &[&'stat
         match state(&mut w) {
             Err(e) => return Some(vec![("SAVE".into(), e)]),
             Ok(p) => {
+                if let (Do::Mouse(g), Some(l)) = (s, left(been.last()?, &p)) {
+                    if g.leaves_nothing() {
+                        bad.push((format!("LEFT {}", g.kind()), l));
+                    }
+                }
                 if !matches!(s, Do::Redo) && !same(been.last()?, &p) {
                     undone.clear();
                 }
@@ -251,7 +267,7 @@ fn follow(c: &Case, base: &Base, seq: &[Do], d: &std::path::Path, exts: &[&'stat
             }
         }
     }
-    if been.len() < 2 {
+    if been.len() < 2 || seq.iter().any(|s| matches!(s, Do::Mouse(g) if g.undoes())) {
         return Some(bad);
     }
     let end = been.last()?.clone();
@@ -556,16 +572,24 @@ const SHORT: &[&str] = &["writer/table/^Home Down ^Right ^+Right", "writer/lists
 #[cfg(target_os = "linux")]
 #[test]
 fn a_few_pairs_of_orders() {
+    a_few("order_pairs", SHORT, 8);
+}
+/// Does that test in those places, so many times in each, in a process with nothing of the user.
+#[cfg(target_os = "linux")]
+fn a_few(test: &str, places: &[&str], times: usize) {
     let d = testdir::TempDir::new("order-pairs");
     let mut c = std::process::Command::new(std::env::current_exe().unwrap());
-    c.args(["ui::sweep::kept_orders::order_pairs::order_pairs", "--exact", "--ignored", "--nocapture"]).env_clear().env("KEPT_DIR", d.join("out")).env("LANG", "es_ES.UTF-8");
+    c.args([&format!("ui::sweep::kept_orders::order_pairs::{test}"), "--exact", "--ignored", "--nocapture"]).env_clear().env("KEPT_DIR", d.join("out")).env("LANG", "es_ES.UTF-8");
     for k in [ALONE, "HOME", "PATH", "TMPDIR", "XDG_RUNTIME_DIR"] {
         c.env(k, &*d);
     }
     c.env("DBUS_SESSION_BUS_ADDRESS", format!("unix:path={}/none", d.display()));
-    c.env("KEPT_PLACES", SHORT.join(";")).env("PAIRS_SEED", "1").env("PAIRS", "8");
+    c.env("KEPT_PLACES", places.join(";")).env("PAIRS_SEED", "1").env("PAIRS", times.to_string());
     let o = c.output().unwrap();
     let said = String::from_utf8_lossy(&o.stderr);
     let bad: Vec<&str> = said.lines().filter(|l| l.starts_with("@@")).collect();
-    assert!(o.status.success() && bad.is_empty() && said.matches("== [").count() == SHORT.len(), "{}\n{bad:#?}\n{}", o.status, said.lines().rev().take(5).collect::<Vec<_>>().join("\n"));
+    assert!(o.status.success() && bad.is_empty() && said.matches("== [").count() == places.len(), "{}\n{bad:#?}\n{}", o.status, said.lines().rev().take(5).collect::<Vec<_>>().join("\n"));
 }
+
+#[path = "mouse_orders_tests.rs"]
+mod mouse_orders;

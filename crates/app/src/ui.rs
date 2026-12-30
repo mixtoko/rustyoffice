@@ -29,6 +29,7 @@ mod cell_undo;
 pub(crate) mod clip_io;
 pub(crate) mod pictures;
 mod drop_files;
+mod held;
 mod common;
 mod gallery;
 mod measures;
@@ -3659,7 +3660,11 @@ impl App {
     }
 
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        let held = self.held_of();
         let r = self.key_down(k, m, text);
+        if held.is_some() && held != self.held_of() {
+            self.drop_held();
+        }
         self.number_left(false);
         r
     }
@@ -3672,6 +3677,9 @@ impl App {
         }
         if self.is_dropping() {
             return self.dropper_key(k);
+        }
+        if k == Key::Esc && self.drop_held() {
+            return None;
         }
         self.ribbon_alt_used();
         self.mini_bar_key();

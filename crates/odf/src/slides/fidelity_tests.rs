@@ -246,6 +246,29 @@ fn right_to_left_paragraphs_both_ways() {
     assert!(c.contains("fo:text-align=\"start\" style:writing-mode=\"rl-tb\""), "{c}");
 }
 
+/// A title from right to left whose master says the left is still on the left: in ODF that is where it ends.
+#[test]
+fn a_right_to_left_title_keeps_the_side_of_its_master() {
+    let mut q = ooxml::Package::from_bytes(presentation::edit::Editor::blank().bytes().unwrap()).unwrap();
+    let mut set = |n: &str, f: &dyn Fn(String) -> String| {
+        let x = f(String::from_utf8(q.part(n).unwrap()).unwrap());
+        q.set(n, x.into_bytes());
+    };
+    let of = |x: &str| x.split_once("<p:titleStyle>").unwrap().1.split_once('>').unwrap().0.to_string();
+    set("ppt/slideMasters/slideMaster1.xml", &|x| {
+        assert!(of(&x).contains(" algn=\"l\"") && !of(&x).contains("rtl=\"1\""), "{x}");
+        x
+    });
+    set("ppt/slides/_rels/slide1.xml.rels", &|x| x.replace("slideLayout1.xml", "slideLayout2.xml"));
+    let title = "<p:sp><p:nvSpPr><p:cNvPr id=\"9\" name=\"T\"/><p:cNvSpPr/><p:nvPr><p:ph type=\"title\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr rtl=\"1\"/><a:r><a:rPr/><a:t>abc</a:t></a:r></a:p></p:txBody></p:sp></p:spTree>";
+    set("ppt/slides/slide1.xml", &|x| x.split_once("</p:grpSpPr>").unwrap().0.to_string() + "</p:grpSpPr>" + title + x.split_once("</p:spTree>").unwrap().1);
+    let o = super::from_pptx(&q.write().unwrap()).unwrap().bytes;
+    let c = part(&o, "content.xml");
+    assert!(c.contains("fo:text-align=\"end\" style:writing-mode=\"rl-tb\""), "{c}");
+    let x = part(&super::to_pptx(&o).unwrap().bytes, "ppt/slides/slide1.xml");
+    assert!(!x.contains(" algn=\"r\"") && x.contains(" rtl=\"1\""), "{x}");
+}
+
 /// An ODP whose page has these styles and shapes, and a picture of 80 x 40.
 pub(super) fn with_picture(styles: &str, shapes: &str) -> Vec<u8> {
     use std::io::Write;
