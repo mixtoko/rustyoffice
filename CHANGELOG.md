@@ -14,6 +14,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in an ODT, a section that begins in the middle of a page keeps its own headers and footers, and its different first page. When it was opened again it had those of the section before. Saving says that other programs show those.
 - RustyWriter: in an ODT, a watermark in a page with no margin above or below stays where it was. It moved some points when the document was opened again.
 - RustyWriter: a first page with its own header is called the same in the menu, the ribbon, the guide and its dialog. In Spanish and other languages they had two names; the command box still finds it by the other one.
+- RustyWriter: in an exported PDF form, a field with nothing in it is wide enough for a name, and a list for its longest item, if there is room. They were as narrow as the hint they had, and what was typed was cut. They no longer go out of the cell of a table or into the margin.
+- RustyWriter: Chapters of the Master Document tells the text of the master as it is read. The words of its paragraphs and of its index were run together and out of order.
 - User guide: numbering the pages, a letterhead only on the first page, the logo on every slide and the notes for the speaker now say the steps that do it. Followed as they were, the number went into the text, the letterhead to every page but the first, the logo to a single layout, and the notes were hidden. The list of figures and splitting names say where to put the cursor and to leave empty columns first.
 - The page about AI agents says which texts that look like a formula can be written in a CSV, and how changes are signed when there is no name of an author.
 

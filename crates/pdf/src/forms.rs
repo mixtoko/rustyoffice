@@ -81,6 +81,8 @@ const MAX_NAMED: usize = 2000;
 
 /// What a field leaves free at the edge of the page.
 const EDGE: f32 = 20.;
+/// How wide one with nothing in it is made if there is room, by the size of its letters: a name and two surnames.
+const EMPTY: f32 = 18.;
 
 /// Where each field is on the pages: the boxes of its text on the page it starts on.
 pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField> {
@@ -150,7 +152,11 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
         let follows = |t: &&layout::PageText| t.y < bbox[1] + bbox[3] && t.y + t.h > bbox[1] && t.x + t.w > right + 0.5;
         // Only the first ones: each one looks at the whole page.
         let next = if v.len() < MAX_NAMED { pages[page].texts.iter().filter(follows).map(|t| t.x).min_by(f32::total_cmp) } else { Some(right) };
-        let room = (next.unwrap_or(pages[page].width - EDGE) - 1. - bbox[0]).max(bbox[2]);
+        // Nor out of its cell, or into the margin.
+        let cells = pages[page].tables.iter().flat_map(|t| &t.cells).map(|c| c.bbox);
+        let cell = cells.filter(|c| c[0] <= bbox[0] + 1. && right <= c[0] + c[2] + 1. && c[1] <= bbox[1] + 1. && bbox[1] < c[1] + c[3]).map(|c| c[0] + c[2]).min_by(f32::total_cmp);
+        let edge = cell.unwrap_or(pages[page].width - pages[page].margin[1].max(EDGE));
+        let room = (next.map_or(edge, |x| x.min(edge)) - 1. - bbox[0]).max(bbox[2]);
         let base = if f.name.trim().is_empty() {
             let near = |k: Option<usize>| k.and_then(|k| sorted.get(k)).filter(|x| x.0.start.p == f.start.p);
             let from = near(at.checked_sub(1)).map_or(0, |x| if x.0.end.p == f.start.p { x.0.end.i } else { 0 });
@@ -260,11 +266,23 @@ impl crate::State<'_> {
     /// page: wider if there is room, and if not with smaller letters.
     pub(crate) fn fitted(&mut self, f: &FormField) -> FormField {
         let mut f = f.clone();
-        let Some(t) = f.kind.text().filter(|t| !t.is_empty()) else { return f };
-        let t: String = t.chars().take(500).collect();
+        let Some(t) = f.kind.text() else { return f };
         let fonts = self.metafile_fonts.get_or_insert_with(Default::default);
         let face = fonts.find("Liberation Sans", false, false);
-        let ems = fonts.shape_text(&face, &t).width;
+        let mut ems = |t: &str| fonts.shape_text(&face, &t.chars().take(500).collect::<String>()).width;
+        // What will be put in it is not what it has now: any of its items, or a name in one with nothing.
+        let later = match &f.kind {
+            FieldKind::Choice { items, .. } => items.iter().take(500).max_by_key(|x| x.chars().count()).map_or(0., |x| ems(x)),
+            _ if t.is_empty() && f.date.is_none() => EMPTY,
+            _ => 0.,
+        };
+        if later > 0. && !f.read_only {
+            f.bbox[2] = f.bbox[2].max((later * letters(&f).0 + 4.5).min(f.room));
+        }
+        if t.is_empty() {
+            return f;
+        }
+        let ems = ems(t);
         // What is left at each side.
         let wanted = ems * letters(&f).0 + 4.5;
         f.bbox[2] = f.bbox[2].max(wanted.min(f.room));
