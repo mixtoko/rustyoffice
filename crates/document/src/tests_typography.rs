@@ -30,6 +30,29 @@ fn p(s: &str) -> String {
     format!("<w:p><w:r><w:rPr><w:sz w:val=\"24\"/></w:rPr><w:t xml:space=\"preserve\">{s}</w:t></w:r></w:p>")
 }
 
+/// After the letter of a drop cap, a picture, an equation or a field would be in its frame, where nobody sees them.
+#[test]
+fn what_is_put_after_a_drop_cap_goes_with_the_text() {
+    use crate::edit::NewField;
+    type Put = fn(&mut Editor, Selection);
+    let ways: [Put; 3] = [
+        |e, s| _ = e.insert_picture(s, b"x".to_vec(), None, "png", 20, 10).unwrap(),
+        |e, s| _ = e.insert_equation(s, &vec![equations::Elem::Text("x".into(), Default::default())]).unwrap(),
+        |e, s| _ = e.insert_field(s, NewField::Pages, 1, 7).unwrap(),
+    ];
+    for (k, put) in ways.into_iter().enumerate() {
+        let mut e = with(&(p("Antes") + &p("Erase una vez")));
+        let s = nth(&e, 1);
+        e.set_drop_cap((s, s), Some(DropCapSettings { lines: 3, letters: 1, distance: 6. })).unwrap();
+        let end = TextPos { i: 1, ..nth(&e, 1) };
+        put(&mut e, (end, end));
+        let of = |e: &Editor, n: usize| e.paragraph(nth(e, n).p).unwrap().chunks.len();
+        assert_eq!((texts(&e)[1].as_str(), of(&e, 1), of(&e, 2)), ("E", 1, 2), "{k}");
+        e.undo(false).unwrap();
+        assert_eq!(texts(&e), ["Antes", "E", "rase una vez"], "{k}");
+    }
+}
+
 #[test]
 fn drop_cap_made_changed_and_removed() {
     let mut e = with(&(p("Antes") + &p("Erase una vez un rey") + &p("Después")));

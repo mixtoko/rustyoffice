@@ -36,7 +36,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in an ODT, borders of the page that do not fit in its margins leave the text where it was, instead of taking it to one page more.
 - RustyWriter: in an ODT, a page or column break that begins the text does not make an empty paragraph before it, with its own line number.
 - RustyWriter: in an ODT, a drop cap in the first entry of an index is still one when it is opened again.
+- RustyWriter: a picture, an object, an equation or a field put with the cursor after the letter of a drop cap goes with the text. It was in the frame of the letter, where it is not seen.
 - RustyImpress: in an ODP, a title from right to left whose master aligns it on the left is still on the left.
+- RustyImpress: a field with the title of the slide follows it while it is typed.
 
 ## [0.14.5-beta] - 2026-12-30
 
