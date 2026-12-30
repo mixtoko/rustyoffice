@@ -304,7 +304,8 @@ impl<'a> Ctx<'a> {
                 let x = self.nums(a)?;
                 let k = x.len() as f64;
                 if x.is_empty() {
-                    return Err(NUM);
+                    // With fewer numbers than they need, none included.
+                    return Err(if matches!(n, "KURT" | "SKEW") { DIV0 } else { NUM });
                 }
                 let m = sum(&x) / k;
                 let s2 = || x.iter().map(|y| (y - m) * (y - m)).sum::<f64>();
