@@ -677,10 +677,15 @@ fn every_page_break_is_still_one() {
     let mark = "<w:bookmarkStart w:id=\"1\" w:name=\"m\"/><w:bookmarkEnd w:id=\"1\"/>";
     let entry = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> XE \"tree\" </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
     let (x, y) = ("<w:r><w:t>x</w:t></w:r>", "<w:r><w:t>y</w:t></w:r>");
+    // With only one column, the next page.
+    let column = "<w:r><w:br w:type=\"column\"/></w:r>";
     for (p, pages) in [
         (format!("<w:p>{PAGE}{PAGE}</w:p>"), 3),
         (format!("<w:p>{x}{PAGE}{PAGE}{PAGE}{y}</w:p>"), 4),
         (format!("<w:p>{x}{PAGE}</w:p><w:p>{PAGE}{y}</w:p>"), 3),
+        (format!("<w:p>{x}{PAGE}</w:p><w:p>{column}{y}</w:p>"), 3),
+        (format!("<w:p>{PAGE}</w:p><w:p>{column}</w:p>"), 3),
+        (format!("<w:p><w:pPr><w:pageBreakBefore/></w:pPr>{column}{y}</w:p>"), 3),
         (format!("<w:p><w:pPr><w:pageBreakBefore/></w:pPr>{PAGE}{y}</w:p>"), 3),
         (format!("<w:p>{PAGE}{mark}</w:p>"), 2),
         (format!("<w:p>{x}{PAGE}{entry}</w:p>"), 2),
@@ -695,7 +700,12 @@ fn every_page_break_is_still_one() {
         assert_eq!(a, b, "{p}");
         assert_eq!(a.lines().count(), pages, "{p}");
     }
-    let [a, b] = before_and_after(super::tests_roundtrip::docx(&format!("<w:p>{PAGE}{y}</w:p>"), "", "", "", ""));
+    for first in [PAGE, column] {
+        let [a, b] = before_and_after(super::tests_roundtrip::docx(&format!("<w:p>{first}{y}</w:p>"), "", "", "", ""));
+        assert_eq!((a.lines().count(), &a), (2, &b), "{first}");
+    }
+    // With columns, the second one of the next page.
+    let [a, b] = before_and_after(super::tests_roundtrip::docx(&format!("<w:p>{x}{PAGE}</w:p><w:p>{column}{y}</w:p><w:sectPr><w:cols w:num=\"2\"/></w:sectPr>"), "", "", "", ""));
     assert_eq!((a.lines().count(), &a), (2, &b));
 }
 
@@ -759,6 +769,44 @@ fn a_page_break_alone_takes_no_line() {
     let back = to_docx(&q.write().unwrap()).unwrap().bytes;
     let xml = String::from_utf8(Package::from_bytes(back).unwrap().part("word/document.xml").unwrap()).unwrap();
     assert!(!xml.contains("w:type=\"page\"") && !xml.contains("pageBreakBefore"), "{xml}");
+}
+
+/// The page that begins with an index whose title is in a list, also with nothing in the one before it.
+#[test]
+fn an_index_with_its_title_in_a_list_begins_its_page() {
+    let page = |w: u32, h: u32| format!("<w:sectPr><w:pgSz w:w=\"{w}\" w:h=\"{h}\"/><w:pgMar w:top=\"1417\" w:right=\"1701\" w:bottom=\"1417\" w:left=\"1701\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr>");
+    let numbering = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>";
+    let list = "<w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr>";
+    let index = format!("<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Table of Contents\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent><w:p>{list}<w:r><w:t>Index</w:t></w:r></w:p><w:p>{list}<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> TOC \\o &quot;1-3&quot; </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>one</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p></w:sdtContent></w:sdt>");
+    for first in ["", "<w:r><w:t>x</w:t></w:r>"] {
+        let body = format!("<w:p><w:pPr>{}</w:pPr>{first}</w:p>{index}{}{}", page(11906, 16838), said("y"), page(16838, 11906));
+        let [a, b] = before_and_after(super::tests_roundtrip::docx(&body, "", "", numbering, ""));
+        assert_eq!((a.lines().count(), &a), (2, &b), "{first}");
+    }
+}
+
+/// The title of an index may begin with a drop cap, which was a paragraph above it.
+#[test]
+fn a_drop_cap_in_the_title_of_an_index() {
+    let cap = "<w:p><w:pPr><w:keepNext/><w:framePr w:dropCap=\"drop\" w:lines=\"3\" w:hSpace=\"0\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"800\" w:lineRule=\"exact\"/></w:pPr><w:r><w:rPr><w:sz w:val=\"96\"/></w:rPr><w:t>I</w:t></w:r></w:p>";
+    let index = format!("<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Bibliographies\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>{cap}{}<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> BIBLIOGRAPHY </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>one</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p></w:sdtContent></w:sdt>", said("ndex"));
+    let docx = super::tests_roundtrip::docx(&(said("x") + &index + &said("y")), "", "", "", "");
+    let odt = part(&from_docx(&docx).unwrap().bytes);
+    assert!(odt.contains("style:drop-cap") && odt.contains(">Index</text:index-title-template>"), "{odt}");
+    let back = String::from_utf8(Package::from_bytes(to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes).unwrap().part("word/document.xml").unwrap()).unwrap();
+    assert!(back.contains("w:dropCap=\"drop\"") && back.contains(">ndex</w:t>"), "{back}");
+}
+
+/// One that says so with paper of another size cannot: Word and the program leave it in the next page.
+#[test]
+fn a_section_with_another_paper_begins_a_page() {
+    let sect = |kind: &str, w: u32, h: u32, more: &str| format!("<w:sectPr>{kind}<w:pgSz w:w=\"{w}\" w:h=\"{h}\"/><w:pgMar w:top=\"1417\" w:right=\"1701\" w:bottom=\"1417\" w:left=\"1701\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/>{more}</w:sectPr>");
+    let goes_on = "<w:type w:val=\"continuous\"/>";
+    for columns in ["", "<w:cols w:num=\"3\"/>"] {
+        let body = format!("<w:p><w:pPr>{}</w:pPr><w:r><w:t>x</w:t></w:r></w:p>{}<w:p><w:pPr>{}</w:pPr></w:p>{}{}", sect("", 11906, 16838, ""), said("y"), sect(goes_on, 16838, 11906, columns), said("z"), sect(goes_on, 11906, 16838, ""));
+        let [a, b] = before_and_after(super::tests_roundtrip::docx(&body, "", "", "", ""));
+        assert_eq!((a.lines().count(), &a), (3, &b), "{columns}");
+    }
 }
 
 /// A section that goes on in the same page is nothing in ODF, but what it begins with does not join the
@@ -835,6 +883,10 @@ fn an_empty_header_of_the_first_page_stays() {
     let back = Editor::new(to_docx(&odt).unwrap().bytes).unwrap();
     assert!(back.doc.sections[0].title_page && back.doc.sections[0].headers[1].is_some());
     let [a, b] = before_and_after(docx);
+    assert_eq!(a, b);
+    // The other pages have none: the empty line that ODF needs in them does not push their text, as tall as it is.
+    q.set("word/styles.xml", r#"<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:pPrDefault><w:pPr><w:spacing w:after="600"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>"#.into());
+    let [a, b] = before_and_after(q.write().unwrap());
     assert_eq!(a, b);
     // Asked for in a document that had none at all.
     let none = Package::from_bytes(with_header(&(said("a").repeat(30) + "<w:sectPr>" + &page.replace("<w:titlePg/>", "") + "</w:sectPr>"))).unwrap().write().unwrap();

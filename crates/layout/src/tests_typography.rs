@@ -125,6 +125,32 @@ fn line_numbers_in_the_margin() {
     assert!(!words(&p).contains('2'));
 }
 
+/// A section that begins in the middle of a page has its own numbers, or none.
+#[test]
+fn a_section_in_the_same_page_has_its_own_line_numbers() {
+    use document::typography::LineRestart;
+    let numbers = |a: Option<LineNumbers>, b: Option<LineNumbers>| {
+        let mut d = doc(vec![Block::Paragraph(par_in(&"palabra ".repeat(30), 0))]);
+        let mut second = doc(vec![Block::Paragraph(par_in(&"palabra ".repeat(80), 0))]).sections.remove(0);
+        second.start = document::Start::Continuous;
+        (d.sections[0].line_numbers, second.line_numbers) = (a, b);
+        d.sections.push(second);
+        lay(&d).iter().map(|p| p.commands.iter().filter_map(|o| match o {
+            render::Command::Text { shape, x, .. } if *x < 20. => shape.text.parse::<u32>().ok(),
+            _ => None,
+        }).collect::<Vec<_>>()).collect::<Vec<_>>()
+    };
+    let every = |restart| Some(LineNumbers { restart, ..Default::default() });
+    let (first, second) = (numbers(every(LineRestart::Page), None)[0].len() as u32, numbers(None, every(LineRestart::Page)));
+    assert!(first > 1 && second[0].len() > 1);
+    assert_eq!(second[0], (1..=second[0].len() as u32).collect::<Vec<_>>());
+    // One after the other, and beginning again in each one.
+    let on = numbers(every(LineRestart::Continuous), every(LineRestart::Continuous)).concat();
+    assert_eq!(on, (1..=on.len() as u32).collect::<Vec<_>>());
+    let again = numbers(every(LineRestart::Section), every(LineRestart::Section)).concat();
+    assert_eq!(again, (1..=first).chain(1..=again.len() as u32 - first).collect::<Vec<_>>());
+}
+
 #[test]
 fn unequal_columns_have_their_widths() {
     let mut d = doc(vec![Block::Paragraph(par_in(&"palabra ".repeat(400), 0))]);

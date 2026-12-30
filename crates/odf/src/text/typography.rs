@@ -162,6 +162,12 @@ pub fn join_drop_caps(v: &mut Vec<Block>, styles: &[Style], usual: &PropC) {
     if let Some(Block::P(p)) = v.last_mut() {
         p.pp.drop_cap = p.pp.drop_cap.filter(|d| d.letters > 0);
     }
+    for b in v {
+        if let Block::Index(x) = b {
+            join_drop_caps(&mut x.title, styles, usual);
+            join_drop_caps(&mut x.blocks, styles, usual);
+        }
+    }
 }
 
 /// `w:settings` and `w:sectPr` into the document.

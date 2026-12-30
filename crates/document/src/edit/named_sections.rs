@@ -145,7 +145,10 @@ impl Editor {
 
     /// Puts the selected paragraphs (whole tables too) in a section.
     pub fn insert_named_section(&mut self, sel: Selection, s: &NamedSection) -> R<Selection> {
-        let (a, b) = self.normalized(sel);
+        let (mut a, mut b) = self.normalized(sel);
+        // The big letter that begins a paragraph goes in with it.
+        a.p = self.cap_and_rest(a.p, true).map_or(a.p, |c| c.0);
+        b.p = self.cap_and_rest(b.p, true).map_or(b.p, |c| c.1);
         let s = NamedSection { name: self.checked_name(&s.name, None)?, ..s.clone() };
         self.section_step(sel, |e| {
             let root = e.root(a.p);

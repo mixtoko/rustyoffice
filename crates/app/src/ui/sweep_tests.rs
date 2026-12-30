@@ -653,6 +653,22 @@ fn nothing_answers_behind_a_dialog() {
     assert!(w.app.covered() && w.app.help_box.is_none() && lit != behind && behind == beside, "{lit:x} {behind:x} {beside:x}");
     assert_eq!(w.app.mouse, (c[0] + 5., c[1] + 5.));
 }
+/// Those of the pages, tables and paragraphs of a text too, which are kept apart.
+#[test]
+fn nothing_answers_behind_a_dialog_of_a_text() {
+    let mut w = Walk::new(writer, (1100, 700), false);
+    let c = w.app.areas.iter().find(|a| a.1 == Action::Bold).unwrap().0;
+    w.app.make(Action::WriterLayout(super::writer_layout::Am::PageFormat));
+    w.app.move_to(c[0] + 5., c[1] + 5.);
+    w.app.help_box = None;
+    w.paint(1.);
+    assert!(w.app.modal() && w.app.help_box.is_none());
+    w.keys("Esc");
+    assert!(!w.app.modal());
+    w.app.move_to(c[0] + 6., c[1] + 5.);
+    w.paint(1.);
+    assert!(w.app.help_box.is_some());
+}
 /// What opens over the window leaves nothing painted when it is closed with Escape.
 #[test]
 fn nothing_left_behind() {

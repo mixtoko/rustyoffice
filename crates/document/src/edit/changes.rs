@@ -391,7 +391,9 @@ impl Editor {
                 continue;
             }
             // Of what is struck out, only the text, the tabs, the pictures and the equations are seen.
-            let mut seen: HashSet<u32> = t.elems().filter(|y| matches!(y.local(), "t" | "tab" | "drawing" | "pict" | "object" | "oMath")).map(|y| y.id).collect();
+            // Also those of an alternative, as Word writes its shapes.
+            let others = t.elems().filter(|y| y.is("AlternateContent")).flat_map(Elem::elems).flat_map(Elem::elems);
+            let mut seen: HashSet<u32> = t.elems().chain(others).filter(|y| matches!(y.local(), "t" | "tab" | "drawing" | "pict" | "object" | "oMath")).map(|y| y.id).collect();
             seen.extend(t.is("oMath").then_some(t.id));
             for k in inside.iter().copied() {
                 let x = &mut f[k];

@@ -1105,7 +1105,7 @@ impl OdtWriter<'_> {
             let empty = vec![Block::P(Paragraph::default())];
             let normal = c.normal.as_ref().unwrap_or(&empty);
             // One that is only there because the others need it.
-            let none = if c.normal.is_none() && c.even_pages.as_ref().is_some_and(|b| !b.is_empty()) { " ro:none=\"true\"" } else { "" };
+            let none = if c.normal.is_none() && [&c.even_pages, &c.first_line].into_iter().flatten().any(|b| !b.is_empty()) { " ro:none=\"true\"" } else { "" };
             let _ = write!(master_pages, "<style:{base}{none}>");
             self.blocks(normal, master_pages);
             let _ = write!(master_pages, "</style:{base}>");

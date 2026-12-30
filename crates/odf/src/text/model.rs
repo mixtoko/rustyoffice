@@ -1589,6 +1589,12 @@ impl Doc {
     }
     /// The paragraphs as ODF can have their page breaks, that it only has between two of them.
     pub fn breaks_for_odf(&mut self) {
+        // What says that it goes on in the same page, with another paper, begins the next one.
+        for i in 1..self.sections.len() {
+            let [a, b] = [i - 1, i].map(|k| &self.sections[k].page);
+            let same = (a.width - b.width).abs() < 0.5 && (a.height - b.height).abs() < 0.5;
+            self.sections[i].continuous &= same;
+        }
         let mut ended = false;
         for (i, s) in self.sections.iter_mut().enumerate() {
             let mut starts = i == 0 || !s.continuous;
@@ -1598,8 +1604,8 @@ impl Doc {
                 if let Block::P(p) = &mut b {
                     p.marks_before_break();
                     let v = p.chunks();
-                    // One that begins with a break where a page does: that page is left empty.
-                    let blank = v[0].0 == Some(Break::Page) && (starts || ended || p.pp.page_break_before == Some(true));
+                    // One that begins with a break where a page does: that page, or its first column, is left empty.
+                    let blank = v[0].0.is_some() && (starts || ended || p.pp.page_break_before == Some(true));
                     ended = v.last().is_some_and(|c| c.2.is_some());
                     if blank {
                         let mut first = Paragraph { ins: vec![], before: None, mark: None, ..p.clone() };
