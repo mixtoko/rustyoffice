@@ -963,7 +963,7 @@ impl State<'_> {
         // letter say theirs.
         let rtl = render::bidi::has_rtl(&shape.text);
         // In Thai or in the scripts of India too: the marks of one syllable are in others.
-        let shared = rtl || shape.text.chars().any(shares_glyphs);
+        let shared = rtl || !shape.text.is_ascii() && shape.text.chars().any(shares_glyphs);
         let mut span = false;
         s.put(b"BT ");
         // Font, group, height and expected advance of the open run.
