@@ -40,9 +40,9 @@ Voor de ruimte ervoor en erna en de inspringingen:
 Die van het document staan altijd in de balk onderaan. Voor een deel selecteert u dat.
 * Een briefhoofd maken | koptekst, logo, briefpapier
 Typ de naam en het adres.
-Als het alleen voor de eerste pagina is, vink dan {} aan.
+Als het alleen voor de eerste pagina is, vink dan {} aan en typ het op het tabblad {}.
 * De pagina's nummeren | paginanummer, voettekst
-Kies {} of {}.
+Het nummer staat er al, in het midden. Typ er ‘van’ achter en druk op {} om ook het totaal te zetten.
 * Vanaf de tweede pagina nummeren | voorblad zonder nummer, paginaverschuiving
 Zet het nummer in de voettekst.
 Vink {} aan: het voorblad blijft zonder nummer.
@@ -84,7 +84,7 @@ Kies {} en sleep de afbeelding naar haar plaats.
 * Een bijschrift bij een afbeelding zetten | figuren nummeren, lijst met afbeeldingen
 Klik op de afbeelding.
 Kies het label en typ de tekst: het nummer komt er vanzelf bij.
-Kies {} voor een lijst van allemaal.
+Zet voor een lijst van allemaal de cursor waar je die wilt en kies {}.
 * Plakken zonder kleuren of lettertypen | directe opmaak wissen, tekst zonder opmaak
 Als het al geplakt is, selecteer het dan.
 * Gegevens zwart maken voor verzending | redigeren, anonimiseren
@@ -150,7 +150,7 @@ Dubbelklik op de grafiek om hem te veranderen.
 Selecteer de cellen voordat je typt.
 Kies {}.
 * Voornaam en achternaam splitsen | tekst naar kolommen
-Selecteer de kolom.
+Staan er rechts gegevens, voeg dan eerst lege kolommen in. Selecteer de kolom met de namen.
 Vink aan wat ze scheidt.
 * Herhaalde rijen verwijderen | duplicaten, uniek
 Ga naar de lijst.
@@ -170,7 +170,8 @@ Een nummer en Enter gaan naar die dia.
 * Een afbeelding invoegen | foto, logo, bijsnijden
 Om weg te halen wat niet nodig is, selecteert u de afbeelding.
 * Notities voor de spreker schrijven | sprekersnotities, notitiepagina
-Typ onder de dia.
+Klik onder de dia op {} en typ.
+Als die plek niet te zien is:
 Om ze af te drukken, kies je {} bij {}.
 * De notities lezen tijdens het presenteren | presentatorweergave, presentatieconsole, twee schermen
 Druk op C: je ziet de notities, de klok en de volgende dia.
@@ -179,6 +180,7 @@ Vink {} aan en druk op {}.
 * Het uiterlijk van alle dia's veranderen | thema, sjabloon, achtergrond
 Om alleen de kleuren of lettertypen te veranderen:
 * Het logo op alle dia's zetten | diamodel, model
+Klik links op de eerste miniatuur: die geldt voor alle dia's.
 Om naar de dia's terug te gaan:
 * Iets laten verschijnen bij een klik | animatie, ingangseffect
 Selecteer het object en kies het effect.

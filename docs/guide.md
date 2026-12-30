@@ -129,12 +129,12 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 1. **Insert > Header…**
 2. Type the name and the address.
-3. If it is only for the first page, tick “Different First Page”. **Insert > Fields and First Page…**
+3. If it is only for the first page, tick “Different first page” and type it in the tab “First page”.
 
 ### Number the pages
 
 1. **Insert > Footer and Page Number…**
-2. Choose “Page Number” or “Page X of Y”. **Insert > Fields and First Page…**
+2. The number is already there, in the center. To add how many there are, type “of” after it and press “Pages”.
 
 ### Start numbering on the second page
 
@@ -209,7 +209,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 1. Click the picture. **Insert > Caption…**
 2. Choose the label and type the text: the number is added by itself.
-3. To list them all, choose “Table of Figures”. **Insert > Indexes, References and Citations…**
+3. To list them all, put the cursor where you want the list and choose “Table of Figures”. **Insert > Indexes, References and Citations…**
 
 ### Paste without colors or fonts
 
@@ -343,7 +343,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Split first and last names
 
-1. Select the column. **Data > Text to Columns…**
+1. If there is data on the right, insert empty columns first. Select the column with the names. **Data > Text to Columns…**
 2. Tick what separates them.
 
 ### Remove repeated rows
@@ -387,8 +387,8 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Write notes for the speaker
 
-1. **View > Notes**
-2. Type below the slide.
+1. Click below the slide, on “Click to add Notes”, and type.
+2. If that place is not in view: **View > Notes**
 3. To print them, choose “Slides with notes” in “Content”. **File > Print…** (Ctrl+P)
 
 ### Read the notes while presenting
@@ -409,7 +409,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 ### Put the logo on every slide
 
 1. **View > Slide Master**
-2. **Insert > Image…**
+2. Click the first thumbnail on the left, the one that counts for all of them. **Insert > Image…**
 3. To go back to the slides: **View > Normal**
 
 ### Make something appear on a click

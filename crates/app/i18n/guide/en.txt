@@ -40,9 +40,9 @@ For the space before and after, and the indents:
 Those of the document are always in the bar at the bottom. For those of a part, select it.
 * Add a letterhead | header, logo
 Type the name and the address.
-If it is only for the first page, tick {}.
+If it is only for the first page, tick {} and type it in the tab {}.
 * Number the pages | page number, footer
-Choose {} or {}.
+The number is already there, in the center. To add how many there are, type “of” after it and press {}.
 * Start numbering on the second page | cover without a number, page offset
 Put the number in the footer.
 Tick {}: the cover is left without a number.
@@ -84,7 +84,7 @@ Choose {} and drag the picture into place.
 * Add a caption to a picture | figure number, table of figures
 Click the picture.
 Choose the label and type the text: the number is added by itself.
-To list them all, choose {}.
+To list them all, put the cursor where you want the list and choose {}.
 * Paste without colors or fonts | clear direct formatting, unformatted text
 If it is already pasted, select it.
 * Black out data before sending | redact, anonymise
@@ -150,7 +150,7 @@ Double-click the chart to change it.
 Select the cells before typing.
 Choose {}.
 * Split first and last names | text to columns
-Select the column.
+If there is data on the right, insert empty columns first. Select the column with the names.
 Tick what separates them.
 * Remove repeated rows | duplicates, unique
 Go to the list.
@@ -170,7 +170,8 @@ A number and Enter go to that slide.
 * Add a picture | photo, logo, crop
 To take away what is not needed, select it.
 * Write notes for the speaker | speaker notes, notes page
-Type below the slide.
+Click below the slide, on {}, and type.
+If that place is not in view:
 To print them, choose {} in {}.
 * Read the notes while presenting | presenter view, presenter console, two screens
 Press C: you see the notes, the clock and the next slide.
@@ -179,6 +180,7 @@ Tick {} and press {}.
 * Change how all the slides look | theme, template, background
 To change only the colors or the fonts:
 * Put the logo on every slide | slide master
+Click the first thumbnail on the left, the one that counts for all of them.
 To go back to the slides:
 * Make something appear on a click | animation, entrance effect
 Select the object and choose the effect.
