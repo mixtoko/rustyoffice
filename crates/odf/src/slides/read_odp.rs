@@ -932,7 +932,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             let c = self.string("presentation", Some(&format!("{name}-{suffix}")), Scope::Styles, true);
             let mut n = para_props(&c);
             n.end = self.letter(&c);
-            (n.own, n.end.own) = (self.own(&ppt_kept::PARAGRAPH, &c, "style:paragraph-properties", true), self.own(&ppt_kept::LETTERS, &c, "style:text-properties", true));
+            (n.own, n.end.own) = (self.own(&ppt_kept::NUMBERED, &c, "style:paragraph-properties", true), self.own(&ppt_kept::LETTERS, &c, "style:text-properties", true));
             n
         };
         master_def.title = level("title");
@@ -955,7 +955,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         let c = self.string("graphic", Some("standard"), Scope::Styles, true);
         master_def.other = para_props(&c);
         master_def.other.end = self.letter(&c);
-        master_def.other.own = self.own(&ppt_kept::PARAGRAPH, &c, "style:paragraph-properties", true);
+        master_def.other.own = self.own(&ppt_kept::NUMBERED, &c, "style:paragraph-properties", true);
         master_def.other.end.own = self.own(&ppt_kept::LETTERS, &c, "style:text-properties", true);
         // A drawing has no styles for a title or an outline: its letters, those of the theme too, are the ordinary ones,
         // and not those of the style LibreOffice writes for when there is no other.
@@ -1563,6 +1563,9 @@ impl<'a, 'b> Odp<'a, 'b> {
             _ => return None,
         }
         let leans = slant(e).filter(|_| matches!(&*e.n, "draw:rect" | "draw:ellipse" | "draw:circle" | "draw:custom-shape")).is_some_and(|k| lean_whole(&mut f, k));
+        if !leans && slant(e).is_some() && matches!(&*e.n, "draw:rect" | "draw:ellipse" | "draw:circle" | "draw:custom-shape") {
+            p.warnings.insert("algunas formas inclinadas salen derechas".into());
+        }
         // LibreOffice never wraps the text of its oldest shapes, nor makes them grow with it.
         if matches!(&*e.n, "draw:rect" | "draw:ellipse" | "draw:circle" | "draw:polygon" | "draw:polyline" | "draw:path" | "draw:regular-polygon" | "draw:line" | "draw:connector") {
             if let Some(t) = &mut f.text {
@@ -1771,7 +1774,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         let style_chain = self.string("paragraph", e.attr("text:style-name"), b.scope, true);
         let style_chain: Vec<&El> = style_chain.into_iter().filter(|x| !x.is("style:default-style")).collect();
         let mut p = para_props(&style_chain);
-        p.own = self.own(&ppt_kept::PARAGRAPH, &style_chain, "style:paragraph-properties", false);
+        p.own = self.own(&ppt_kept::NUMBERED, &style_chain, "style:paragraph-properties", false);
         let mut all: Vec<&El> = style_chain.clone();
         all.extend(b.string.iter().copied());
         // Told only its direction, it goes on being in the middle if that is what the shape says.

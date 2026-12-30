@@ -1,6 +1,6 @@
 //! Options of an effect, over the animation pane: text by words or letters, repeats, how it starts
 //! and ends, and its sound; and the dialog to choose one among all the effects.
-use super::super::dialog::{number, Act, Content, Control, Dialog};
+use super::super::dialog::{number, whole, Act, Content, Control, Dialog};
 use super::*;
 use presentation::anim::options::{After, Options, Repeat, TextBy};
 use presentation::animation::THEME;
@@ -238,7 +238,7 @@ impl Content for EffectOptions {
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let mut o = self.o;
         if o.text != TextBy::All {
-            o.gap = number(d.text(GAP)).filter(|x| (0. ..=1000.).contains(x)).ok_or("la espera tiene que ser un tanto por ciento")?.round() as u32;
+            o.gap = whole(number(d.text(GAP)).filter(|x| (0. ..=1000.).contains(x)).ok_or("la espera tiene que ser un tanto por ciento")?)? as u32;
         }
         let sound = self.sound.change();
         let (i, k) = (self.slide, self.k);

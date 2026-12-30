@@ -721,7 +721,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             // Most specific first: layout, master placeholder and master styles.
             for x in extra.iter().rev().flatten().chain(style) {
                 if let Some(p) = x.child(&k) {
-                    let q = Paragraph { own: ppt_kept::of(&ppt_kept::PARAGRAPH, Some(p)), ..yo.ppr(p, c) };
+                    let q = Paragraph { own: ppt_kept::of_paragraph(Some(p)), ..yo.ppr(p, c) };
                     let l = yo.letter_own(p.child("defRPr"), c);
                     n.overlay(&q);
                     n.end.overlay(&l);
@@ -1359,7 +1359,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             let ppr = p.child("pPr");
             let level = num::<u8>(ppr, "lvl").unwrap_or(0).min(8);
             let k = format!("lvl{}pPr", level + 1);
-            let mut para = ppr.map(|x| Paragraph { own: ppt_kept::of(&ppt_kept::PARAGRAPH, Some(x)), ..self.ppr(x, c) }).unwrap_or_default();
+            let mut para = ppr.map(|x| Paragraph { own: ppt_kept::of_paragraph(Some(x)), ..self.ppr(x, c) }).unwrap_or_default();
             para.level = level;
             let mut base = Char::default();
             for (i, l) in lists.iter().chain(general.iter().filter(|_| loose || level > 0)).enumerate() {
@@ -1371,7 +1371,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     let q = self.ppr(x, c);
                     let mut l = self.letter(x.child("defRPr"), c, None);
                     if i < of_shape {
-                        ppt_kept::join(&ppt_kept::PARAGRAPH, &mut para.own, &ppt_kept::of(&ppt_kept::PARAGRAPH, Some(x)));
+                        ppt_kept::join(&ppt_kept::NUMBERED, &mut para.own, &ppt_kept::of_paragraph(Some(x)));
                         l.own = ppt_kept::of(&ppt_kept::LETTERS, x.child("defRPr"));
                     }
                     para.overlay(&q);
@@ -1572,9 +1572,9 @@ impl<'z, 'b> Reader<'z, 'b> {
                 _ => Align::Left,
             }),
             bullet: v,
-            margin_left: p.num("marL"),
+            margin_left: outside(p, "left").or(p.num("marL")),
             indent: p.num("indent"),
-            margin_right: p.num("marR"),
+            margin_right: outside(p, "right").or(p.num("marR")),
             line_spacing: spacing("lnSpc").map(|s| match ooxml::odf_lines::OdfLines::read(p) {
                 Some(ooxml::odf_lines::OdfLines::Least(v)) => Space::Least(v),
                 Some(ooxml::odf_lines::OdfLines::Added(v)) => Space::Added(v),
@@ -1654,6 +1654,12 @@ impl<'z, 'b> Reader<'z, 'b> {
             own: None,
         }
     }
+}
+
+/// A margin that goes out of the text box, in an ODP: here it is none (`write_pptx::ppr`).
+fn outside(p: &Node, side: &str) -> Option<Emu> {
+    let v = p.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some(super::extras::URI))?.child("odf")?.num::<Emu>(side)?;
+    (p.attr(if side == "left" { "marL" } else { "marR" }) == Some("0") && (-51_206_400..0).contains(&v)).then_some(v)
 }
 
 fn anchor(a: &str) -> TextAnchor {

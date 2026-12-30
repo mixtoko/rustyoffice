@@ -146,7 +146,8 @@ no es un archivo SVG	não é um arquivo SVG
 La conversión a ODT perdería texto: no se ha guardado.	A conversão para ODT perderia texto: não foi salvo.
 instrucción sin cerrar	instrução não fechada
 cierre de más	fechamento sobrando
-La alineación vertical de la página no se guarda en ODT.	O alinhamento vertical da página não é salvo em ODT.
+La alineación vertical de la página se guarda en ODT, pero otros programas ponen el texto arriba.	O alinhamento vertical da página é salvo em ODT, mas outros programas põem o texto no alto.
+La alineación vertical de la página no se guarda en RTF.	O alinhamento vertical da página não é salvo em RTF.
 Hay contenido incrustado de otro formato que no se ve.	Há conteúdo incorporado de outro formato que não é exibido.
 Las formas de dibujo no se guardan en ODT.	As formas de desenho não são salvas em ODT.
 Algún gráfico no se pudo guardar en ODT.	Não foi possível salvar um gráfico em ODT.
@@ -703,7 +704,8 @@ el documento está protegido: los cambios no se pueden aceptar ni rechazar hasta
 el documento está protegido: solo admite cambios que queden registrados, y este no se registra	o documento está protegido: só admite alterações registradas, e esta não é registrada
 el documento está protegido: solo se pueden poner comentarios	o documento está protegido: só é possível inserir comentários
 los sonidos al hacer clic se pierden	os sons ao clicar se perdem
-Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	As bordas que estão só na primeira página de uma seção, ou em todas menos ela, são salvas em ODT em todas.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT, pero otros programas los enseñan en todas.	As bordas que estão só na primeira página de uma seção, ou em todas menos ela, são salvas em ODT, mas outros programas as mostram em todas.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en RTF en todas.	As bordas que estão só na primeira página de uma seção, ou em todas menos ela, são salvas em RTF em todas.
 En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	Em ODT o documento não fica protegido: com outros programas qualquer pessoa pode alterá-lo.
 En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	Em ODT a proteção do documento vai sem a senha: com outros programas qualquer pessoa pode removê-la.
 En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	Em RTF a proteção do documento vai sem a senha: qualquer pessoa pode removê-la.
@@ -870,3 +872,6 @@ Las listas de validación con comas en sus valores se parten por ellas en Excel	
 Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	As mensagens das validações são cortadas: o Excel aceita no máximo 255 letras, e 32 nos títulos
 Algún filtro no se traduce: las filas que oculta siguen ocultas	Algum filtro não é convertido: as linhas que ele oculta continuam ocultas
 Los bordes de letra que no son iguales en los cuatro lados se guardan en ODT, pero en DOCX y RTF quedan como un recuadro.	As bordas de caracteres que não são iguais nos quatro lados são salvas em ODT, mas em DOCX e RTF viram uma caixa.
+el borde de color de las letras se guarda, pero otros programas no lo enseñan	o contorno colorido das letras é salvo, mas outros programas não o mostram
+en un PPTX la inclinación de las imágenes solo la enseña este programa: en los demás salen derechas	em um PPTX só este programa mostra a inclinação das imagens: nos outros elas aparecem retas
+algunas formas inclinadas salen derechas	algumas formas inclinadas aparecem retas

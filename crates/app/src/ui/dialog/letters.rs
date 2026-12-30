@@ -122,8 +122,12 @@ fn others_of(s: &str) -> Option<String> {
     let v: Vec<&str> = s.split(['&', ',', ' ', ';']).filter(|x| !x.is_empty()).collect();
     v.iter().all(|t| ff::tags(t).count() == 1).then(|| v.join("&")).filter(|s| s.len() < ff::MAX / 2)
 }
+/// What is wrong with a percentage: its decimals, or that it is out of its limits.
+fn wrong(s: &str, limits: &str) -> String {
+    number(s.trim_end_matches('%')).map(whole).and_then(Result::err).unwrap_or_else(|| limits.into())
+}
 fn seen_through(s: &str) -> Option<u8> {
-    number(s.trim_end_matches('%')).map(|v| v.round()).filter(|v| (0. ..=100.).contains(v)).map(|v| v as u8)
+    number(s.trim_end_matches('%')).filter(|v| v.fract() == 0. && (0. ..=100.).contains(v)).map(|v| v as u8)
 }
 
 /// Languages to choose from, with the one there is.
@@ -138,7 +142,7 @@ fn languages(now: u16) -> Vec<(u16, String)> {
 
 /// Width of the letters, with its sign or not.
 fn stretch(s: &str) -> Option<u16> {
-    number(s.trim_end_matches('%')).map(|v| v.round()).filter(|v| (1. ..=600.).contains(v)).map(|v| v as u16)
+    number(s.trim_end_matches('%')).filter(|v| v.fract() == 0. && (1. ..=600.).contains(v)).map(|v| v as u16)
 }
 fn points(v: f32) -> String {
     crate::regional::decimal(format!("{}", (v * 100.).round() / 100.))
@@ -198,13 +202,13 @@ impl Character {
         spacing.or(self.blank(d, SPACING).then_some(0.)).ok_or("El espacio entre letras va de -200 a 200 puntos")?;
         number(d.text(RAISE).trim_end_matches("pt")).filter(|v| v.abs() <= 200. || same(RAISE, points(raise))).ok_or("La altura va de -200 a 200 puntos")?;
         let wide = self.before.fx.unwrap_or_default().stretch;
-        stretch(d.text(STRETCH)).or(same(STRETCH, wide.to_string()).then_some(wide)).ok_or("La anchura de las letras va del 1 al 600 %")?;
+        stretch(d.text(STRETCH)).or(same(STRETCH, wide.to_string()).then_some(wide)).ok_or_else(|| wrong(d.text(STRETCH), "La anchura de las letras va del 1 al 600 %"))?;
         if let Some(f) = &self.before.features {
             sets_of(d.text(SETS)).ok_or("Los conjuntos de estilo son números del 1 al 20")?;
             others_of(d.text(OTHERS)).or(same(OTHERS, others_text(f)).then(String::new)).ok_or("Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»")?;
         }
         if self.sees_through() {
-            seen_through(d.text(SEEN_THROUGH)).ok_or("La transparencia va del 0 al 100 %")?;
+            seen_through(d.text(SEEN_THROUGH)).ok_or_else(|| wrong(d.text(SEEN_THROUGH), "La transparencia va del 0 al 100 %"))?;
         }
         Ok(self.before.changes(&self.result(d)))
     }

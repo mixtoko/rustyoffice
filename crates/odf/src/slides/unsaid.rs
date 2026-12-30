@@ -30,6 +30,9 @@ pub(super) fn slide(root: &Node, o: &mut BTreeSet<String>) {
                 if n.child("gradFill").or(n.child("pattFill")).is_some() {
                     say(o, PAINTED);
                 }
+                if ooxml::letter_fx::rim(n).is_some() {
+                    say(o, "el borde de color de las letras se guarda, pero otros programas no lo enseñan");
+                }
                 if n.child("blipFill").is_some() {
                     say(o, "las letras rellenas con una imagen quedan de un solo color");
                 }

@@ -204,3 +204,19 @@ fn the_gap_of_the_columns_that_are_not_there() {
     let all: Vec<&str> = x.split("<w:sectPr").skip(1).map(|x| x.split("<w:cols w:space=\"").nth(1).map_or("", |x| x.split('"').next().unwrap())).collect();
     assert_eq!(all, ["1300", "400", "", "200"], "{x} {odt}");
 }
+
+/// It was said that an ODT loses them, and they come back.
+#[test]
+fn where_the_text_of_a_page_goes_and_borders_of_some_pages_come_back() {
+    let section = "<w:pgBorders w:display=\"firstPage\"><w:top w:val=\"single\" w:sz=\"8\" w:space=\"4\" w:color=\"FF0000\"/></w:pgBorders>";
+    let body = format!("<w:p><w:r><w:t>a</w:t></w:r></w:p><w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/>{section}<w:vAlign w:val=\"center\"/></w:sectPr>");
+    let docx = docx(&body, "", "", "", "");
+    let odt = from_docx(&docx).unwrap();
+    assert_eq!(odt.warnings.iter().filter(|w| [unsaid::UPRIGHT, unsaid::SOME_PAGES].contains(&w.as_str())).count(), 2, "{:?}", odt.warnings);
+    let back = to_docx(&odt.bytes).unwrap().bytes;
+    let x = String::from_utf8(ooxml::Package::from_bytes(back).unwrap().part("word/document.xml").unwrap().to_vec()).unwrap();
+    assert!(x.contains("<w:vAlign w:val=\"center\"/>") && x.contains("w:display=\"firstPage\""), "{x}");
+    // An RTF has neither.
+    let rtf = to_rtf(&docx, &mut |_, _| None).unwrap().warnings;
+    assert!(rtf.iter().any(|w| w == "La alineación vertical de la página no se guarda en RTF.") && rtf.iter().any(|w| w == "Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en RTF en todas."), "{rtf:?}");
+}

@@ -57,8 +57,13 @@ fn letters_with_a_border_on_some_sides() {
     ] {
         let auto = format!(r#"<style:style style:name="T1" style:family="text"><style:text-properties {p}/></style:style>"#);
         let docx = to_docx(&odt("", &auto, r#"<text:p>uno <text:span text:style-name="T1">dos</text:span></text:p>"#, "")).unwrap();
-        assert_eq!(docx.warnings, if lost { vec![looks::SOME_SIDES.to_string()] } else { vec![] }, "{p}");
-        assert_eq!(to_rtf(&docx.bytes, &mut |_, _| None).unwrap().warnings, docx.warnings, "{p}");
+        // It is said where it is lost: not on opening it.
+        assert!(docx.warnings.is_empty(), "{:?}", docx.warnings);
+        assert_eq!(looks::uneven_in_docx(&docx.bytes), lost, "{p}");
+        assert_eq!(to_rtf(&docx.bytes, &mut |_, _| None).unwrap().warnings, if lost { vec![looks::SOME_SIDES.to_string()] } else { vec![] }, "{p}");
+        let mut e = Editor::new(docx.bytes.clone()).unwrap();
+        e.format_value((e.start(), e.final_()), &[CharFormat::Clear]).unwrap();
+        assert!(!looks::uneven_in_docx(&e.bytes().unwrap()), "{p}");
         let x = part(&from_docx(&docx.bytes).unwrap().bytes, "content.xml");
         assert!(x.contains(r##"border-bottom="1pt solid #ff0000""##) || !lost, "{x}");
         assert!(x.matches("solid #").count() == 1 || !lost, "{x}");

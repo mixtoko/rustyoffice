@@ -65,7 +65,8 @@ En ODT la numeración de líneas es la misma en todo el documento: la de cada se
 En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	RTFn dokumentuaren babesa pasahitzik gabe doa: edonork ken dezake.
 En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	ODTn dokumentuaren babesa pasahitzik gabe doa: beste programa batzuekin edonork ken dezake.
 En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	ODTn dokumentua ez da babestuta geratzen: beste programa batzuekin edonork alda dezake.
-Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Atal bateko lehen orrian bakarrik, edo hori ez beste guztietan, dauden ertzak orri guztietan gordetzen dira ODTn.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT, pero otros programas los enseñan en todas.	Atal bateko lehen orrian bakarrik, edo hori ez beste guztietan, dauden ertzak ODTn gordetzen dira, baina beste programek orri guztietan erakusten dituzte.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en RTF en todas.	Atal bateko lehen orrian bakarrik, edo hori ez beste guztietan, dauden ertzak orri guztietan gordetzen dira RTFn.
 los sonidos al hacer clic se pierden	klik egitean entzuten diren soinuak galtzen dira
 los párrafos distribuidos de lado a lado quedan justificados	aldez alde banatutako paragrafoak justifikatuta geratzen dira
 los degradados que no salen del centro cambian un poco	erditik ateratzen ez diren gradienteak apur bat aldatzen dira
@@ -305,7 +306,7 @@ No es un documento de Word.	Ez da Word dokumentu bat.
 XML dañado: {}	XML hondatua: {}
 instrucción sin cerrar	itxi gabeko agindua
 cierre de más	soberako itxiera
-La alineación vertical de la página no se guarda en ODT.	Orriaren lerrokatze bertikala ez da ODTn gordetzen.
+La alineación vertical de la página se guarda en ODT, pero otros programas ponen el texto arriba.	Orriaren lerrokatze bertikala ODTn gordetzen da, baina beste programek testua goian jartzen dute.
 Hay contenido incrustado de otro formato que no se ve.	Ikusten ez den beste formatu bateko eduki kapsulatua dago.
 Las ecuaciones se convierten en texto sencillo.	Ekuazioak testu soil bihurtzen dira.
 Las formas de dibujo no se guardan en ODT.	Marrazki-formak ez dira ODTn gordetzen.
@@ -1521,3 +1522,6 @@ Las listas de validación con comas en sus valores se parten por ellas en Excel	
 Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	Baliozkotzeen mezuak moztu egiten dira: Excelek gehienez 255 letra onartzen ditu, eta 32 tituluetan
 Algún filtro no se traduce: las filas que oculta siguen ocultas	Iragazkiren bat ez da bihurtzen: ezkutatzen dituen errenkadek ezkutuan jarraitzen dute
 Los bordes de letra que no son iguales en los cuatro lados se guardan en ODT, pero en DOCX y RTF quedan como un recuadro.	Lau aldeetan berdinak ez diren letra-ertzak ODTn gordetzen dira, baina DOCXn eta RTFn lauki oso bihurtzen dira.
+el borde de color de las letras se guarda, pero otros programas no lo enseñan	letren koloretako ertza gordetzen da, baina beste programek ez dute erakusten
+en un PPTX la inclinación de las imágenes solo la enseña este programa: en los demás salen derechas	PPTX batean programa honek bakarrik erakusten du irudien makurdura: besteetan zuzen agertzen dira
+algunas formas inclinadas salen derechas	forma makurtu batzuk zuzen agertzen dira

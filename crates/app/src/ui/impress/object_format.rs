@@ -2,7 +2,7 @@
 //! what a picture hides; shadow, transparency and corners. Only what is changed is applied, so
 //! several different objects can be set at once. One step to undo.
 use super::super::dialog::docked::{named, pair as two};
-use super::super::dialog::{number, Act, Content, Control, Dialog};
+use super::super::dialog::{number, whole, Act, Content, Control, Dialog};
 use super::super::measures;
 use super::super::writer_layout::restyle::Home;
 use super::objects::{cm, trim, EFFECTS, FRAME, PICTURE, PLACE};
@@ -496,7 +496,7 @@ impl Content for ObjectFormat {
                     }
                 }
                 if let Some(x) = self.changed(d, COLUMNS, 1.0..=16.)? {
-                    b.columns = x.round() as u8;
+                    b.columns = whole(x)? as u8;
                 }
                 if let Some(x) = self.changed_length(d, GAP, 0.0..=far)? {
                     b.gap = x;
@@ -545,7 +545,7 @@ impl Content for ObjectFormat {
                 mirror: now.3,
             }
         };
-        let transparency = self.changed(d, TRANSPARENCY, 0.0..=100.)?.map(|v| v.round() as u8);
+        let transparency = self.changed(d, TRANSPARENCY, 0.0..=100.)?.map(super::super::dialog::whole).transpose()?.map(|v| v as u8);
         let corner = self.changed_length(d, CORNER, 0.0..=far)?;
         let effects = |e: &mut Editor, i: usize, shapes: &[ShapeView]| {
             let ids: Vec<u32> = shapes.iter().map(|f| f.id).collect();

@@ -1,6 +1,6 @@
 //! Export as a picture, chosen in a dialog: this page, all of them or what is chosen; PNG, JPG or
 //! SVG; how large, how compressed and with the paper or without it.
-use super::super::dialog::{number, Act, Content, Control, Dialog};
+use super::super::dialog::{number, whole, Act, Content, Control, Dialog};
 use super::draw_cmds::DrawCmd;
 use super::objects::trim;
 use super::*;
@@ -301,7 +301,7 @@ impl Content for ImageDialog {
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let no = |id: u8, lo: u32, hi: u32| trf!("«{}» no es un valor posible: va de {} a {}", d.text(id).trim(), lo, hi);
         let measure = if self.format < 2 { self.measure(d).ok_or_else(|| no(SIZE, 1, 8000))? } else { Measure::Resolution(72.) };
-        let quality = if self.format == 1 { number(d.text(QUALITY)).filter(|q| (1. ..=100.).contains(q)).ok_or_else(|| no(QUALITY, 1, 100))? as u8 } else { 90 };
+        let quality = if self.format == 1 { whole(number(d.text(QUALITY)).filter(|q| (1. ..=100.).contains(q)).ok_or_else(|| no(QUALITY, 1, 100))?)? as u8 } else { 90 };
         let v = app.slides().ok_or("no se puede exportar")?;
         v.extra.export = Some(Job { what: self.whats[self.what], ids: self.ids.clone(), format: self.format, measure, quality, clear: self.clear, ask: true });
         Ok(())

@@ -250,7 +250,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         if let Some((own, _)) = own.as_deref().and_then(|o| o.split_once(' ')).filter(|(_, all)| Some(*all) == s.page.background.as_deref()) {
             s.page.background = super::odt_read::hex(&format!("#{own}"));
         }
-        super::typography::join_drop_caps(&mut s.blocks);
+        super::typography::join_drop_caps(&mut s.blocks, &l.doc.styles, &l.doc.default_rp);
         let width = s.page.text_width().max(72.);
         let zones = [&mut s.page.header, &mut s.page.footer].into_iter().flat_map(|z| [z.normal.as_mut(), z.first_line.as_mut(), z.even_pages.as_mut()]).flatten();
         for v in std::iter::once(&mut s.blocks).chain(zones) {
@@ -822,7 +822,7 @@ impl L<'_, '_> {
         if let Some(b) = s.child("w:pgBorders") {
             let v = table_borders(b);
             if matches!(b.attr("w:display"), Some("firstPage" | "notFirstPage")) && v.iter().flatten().flatten().next().is_some() {
-                self.doc.warn("Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.");
+                self.doc.warn(super::unsaid::SOME_PAGES);
             }
             let from_page = b.attr("w:offsetFrom") == Some("page");
             // Top, bottom, left, right, and the margin on that side.
@@ -865,7 +865,7 @@ impl L<'_, '_> {
         super::typography::docx_section(s, &mut p, &mut self.doc);
         self.line_numbers.push(super::typography::docx_numbering(s));
         if val(s, "w:vAlign").is_some_and(|v| v != "top") {
-            self.doc.warn("La alineación vertical de la página no se guarda en ODT.");
+            self.doc.warn(super::unsaid::UPRIGHT);
         }
         // Whatever is not specified is inherited from the previous section.
         for x in s.elems() {
@@ -924,7 +924,7 @@ impl L<'_, '_> {
                 let closed = self.closed_index.take();
                 let s = c.path(&["w:pPr", "w:sectPr"]);
                 // The paragraphs of an index field, from the one that opens it to the one that closes it.
-                let open = self.fields.iter().find_map(|f| super::references::word_index(&f.instr));
+                let open = self.fields.iter().find_map(|f| Some(Index { locked: is_locked(f.locked.as_deref()), ..super::references::word_index(&f.instr)? }));
                 if was || open.is_some() || closed.is_some() {
                     let closes = open.is_none() || s.is_some();
                     self.index.get_or_insert(open.or(closed).unwrap_or_default()).blocks.push(Block::P(p));
@@ -1528,7 +1528,7 @@ impl L<'_, '_> {
                     }
                     Some("end") => {
                         if let Some(c) = self.fields.pop() {
-                            self.closed_index = super::references::word_index(&c.instr).or(self.closed_index.take());
+                            self.closed_index = super::references::word_index(&c.instr).map(|x| Index { locked: is_locked(c.locked.as_deref()), ..x }).or(self.closed_index.take());
                             if self.in_instr() {
                                 // Part of the instruction of another: nothing of it is seen.
                                 let from = if c.result { c.from.min(o.len()) } else { o.len() };

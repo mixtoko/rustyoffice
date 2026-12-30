@@ -611,3 +611,22 @@ fn fields_that_are_locked_stay_locked() {
         }
     }
 }
+
+/// And so is an index, that has its own place in an ODT.
+#[test]
+fn an_index_that_is_locked_stays_locked() {
+    for (i, lock) in [("TOC \\o &quot;1-3&quot; \\h", true), ("TOC \\o &quot;1-3&quot; \\h", false), ("INDEX \\c &quot;1&quot;", true), ("BIBLIOGRAPHY", true)] {
+        let said = if lock { " w:fldLock=\"1\"" } else { "" };
+        for body in [
+            format!("<w:p><w:r><w:fldChar w:fldCharType=\"begin\"{said}/></w:r><w:r><w:instrText> {i} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>One</w:t></w:r></w:p><w:p><w:r><w:t>Two</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p><w:p/>"),
+            format!("<w:p><w:r><w:fldChar w:fldCharType=\"begin\"{said}/></w:r><w:r><w:instrText> {i} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>One</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p><w:p/>"),
+        ] {
+            let x = docx(&body, "", "", "", "");
+            let (content, back, _) = round(&x);
+            let doc = String::from_utf8(ooxml::Package::from_bytes(back).unwrap().part("word/document.xml").unwrap()).unwrap();
+            assert_eq!((doc.matches("w:fldLock=\"1\"").count(), content.matches(" ro:locked=\"true\"").count()), (lock as usize, lock as usize), "{i} {doc} {content}");
+            let rtf = String::from_utf8(super::to_rtf(&x, &mut |_, _| None).unwrap().bytes).unwrap();
+            assert_eq!(rtf.matches("\\field\\fldlock").count(), lock as usize, "{rtf}");
+        }
+    }
+}

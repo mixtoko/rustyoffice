@@ -526,6 +526,9 @@ fn the_rarer_options_and_the_hidden_rows() {
         let n = g.series().next().unwrap().values.len();
         n
     };
+    write(&mut b, OVERLAP, "10,5");
+    act(&mut b, Act::Choose(TAB, 2));
+    assert_eq!(dialog(&b).note.as_deref(), Some("Escribe un número entero"));
     write(&mut b, OVERLAP, "101");
     act(&mut b, Act::Choose(TAB, 2));
     assert!(dialog(&b).note.is_some());

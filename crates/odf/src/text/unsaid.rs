@@ -31,7 +31,14 @@ const LOST: [&str; 25] = [
     "Las reacciones a los comentarios no se guardan en ODT.",
     "La tinta se guarda en ODT como una imagen: allí ya no se puede cambiar.",
 ];
+/// Where the text of a page goes, and borders that are not in all of its pages.
+pub(super) const UPRIGHT: &str = "La alineación vertical de la página se guarda en ODT, pero otros programas ponen el texto arriba.";
+pub(super) const SOME_PAGES: &str = "Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT, pero otros programas los enseñan en todas.";
 /// What is said of an RTF, that has no place for what an ODT keeps.
+const PAGE_IN_RTF: [(&str, &str); 2] = [
+    (UPRIGHT, "La alineación vertical de la página no se guarda en RTF."),
+    (SOME_PAGES, "Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en RTF en todas."),
+];
 const IN_RTF: [(usize, &str); 11] = [
     (EFFECTS, "Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en RTF."),
     (ANIMATED, "Las animaciones de las letras no se guardan en RTF."),
@@ -51,7 +58,7 @@ pub(super) fn in_rtf(said: &str) -> Option<String> {
     if said == LOST[BORDERS] || said == LOST[LEGAL] {
         return None;
     }
-    let own = IN_RTF.iter().find(|x| LOST[x.0] == said).map(|x| x.1);
+    let own = IN_RTF.iter().find(|x| LOST[x.0] == said).map(|x| x.1).or_else(|| PAGE_IN_RTF.iter().find(|x| x.0 == said).map(|x| x.1));
     Some(own.or((said == super::separators::KEPT).then_some(super::separators::LOST)).map_or_else(|| said.replace("ODT", "RTF"), String::from))
 }
 const EFFECTS: usize = 0;
