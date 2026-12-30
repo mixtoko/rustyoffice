@@ -899,6 +899,47 @@ fn form_fields_and_tags() {
     let _ = std::fs::remove_dir_all(d);
 }
 
+/// They are found in the other formats of a text too, just opened.
+#[test]
+fn the_form_fields_of_an_odt_go_to_its_pdf() {
+    let d = dir("formulario-odt");
+    let first = d.join("f.docx");
+    std::fs::write(&first, form_docx()).unwrap();
+    let mut b = Bench::new();
+    open(&mut b, &first);
+    for name in ["f.odt", "f.fodt", "plain.odt"] {
+        let r = d.join(name);
+        if name == "plain.odt" {
+            b = Bench::new();
+            b.app.new_document();
+        }
+        // A flat file is only read: it is made from the parts of the other one.
+        if name == "f.fodt" {
+            let mut q = ooxml::Package::open(&d.join("f.odt")).unwrap();
+            let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+            let flat = c.replace("office:document-content", "office:document").replacen("<office:document ", "<office:document office:mimetype=\"application/vnd.oasis.opendocument.text\" ", 1);
+            std::fs::write(&r, flat).unwrap();
+        } else {
+            b.app.convert_to(&r).unwrap();
+        }
+        let mut o = Bench::new();
+        open(&mut o, &r);
+        o.app.make(Action::ExportPdf);
+        if name == "plain.odt" {
+            assert!(!super::extras::file_has_forms(&r) && !dialog(&o).forms);
+            continue;
+        }
+        until(&mut o, |a| a.imp.dialog.as_ref().is_some_and(|d| d.panes[0].1.contains(&Row::Forms)));
+        let output = d.join("f.pdf");
+        let Some(WindowCommand::SaveAs { id, .. }) = key(&mut o, Key::Enter, false, None) else { panic!("asks for the file") };
+        o.app.handle_event(Event::Save(id, Some(output.clone())));
+        until(&mut o, |a| a.tabs[0].conversion.is_none());
+        let t = String::from_utf8_lossy(&std::fs::read(&output).unwrap()).into_owned();
+        assert!(t.contains("/AcroForm") && t.contains("/FT/Tx") && t.contains("/FT/Btn") && t.contains("/FT/Ch"), "{name}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
 #[test]
 fn text_document_as_epub() {
     let d = dir("epub");
