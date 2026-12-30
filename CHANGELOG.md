@@ -5,6 +5,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: an ODT keeps which parts of its style a table wears (header row, total row, banded columns…), that the numbers of the lines have no distance of their own, and how far from the edge a header or a footer that is still empty will be.
+- RustyCalc: in Format cells, another line or another colour is for the borders that there are. With several cells chosen, those without a border got one, and changing the colour also changed the line.
+- RustyCalc: an ODS keeps the icons that go from the lowest value, and the distances and the pages of a header that is still empty.
+- RustyCalc: opening a CSV with a separator of your own, or changing it when saving, uses the one in the field; more than one character, or none, is refused, and so is a first row that is not a number.
+- RustyImpress and RustyDraw: slanting several shapes slants those that can and says why the others cannot. One picture among them stopped all.
+- RustyImpress and RustyDraw: with several shapes chosen, taking the bullet colour off the text's gives each one the colour of its own letters, and picking "Solid colour" again no longer paints them all like the first.
+- RustyImpress and RustyDraw: a blend asked for with 1.5 steps is refused, instead of making 2.
+- RustyImpress and RustyDraw: ODP and ODG keep a block of text centred across, the paragraph format of an empty placeholder, the font of the notes and the number of the first page.
+- All programs: Special characters no longer offers the two codes that no file can hold, U+FFFE and U+FFFF. They were lost when saving.
 - RustyImpress: moving, inserting, duplicating or deleting slides changes at once the number of each slide, and how many there are, in the panel, in the PDF, when printing and in the text that is saved for other programs. The slides that had not been edited kept the old ones.
 - RustyImpress: "Expand slide" makes the letters of a long title as small as it takes. They went out of the slide until the presentation was opened again.
 - RustyCalc: in an ODS, a merged range with a line around it keeps its right side and its bottom, also in LibreOffice. Only what its first cell said was left, as in most of the files that come from Excel.
