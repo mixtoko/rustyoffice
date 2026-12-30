@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyImpress: a long header or footer of the notes pages and handouts goes on in more lines, beside the date and the number of the page. It was written over them and went out of the paper.
+- RustyWriter: the field that says how many pages a section has (`SECTIONPAGES`) says those of its section, in the text, in headers and footers, on the screen, in the PDF and in what is saved. It said those of the whole document. In an ODT, which does not have it, and in an RTF, each section gets its own number, although they share the header.
+- RustyWriter: saving a DOCX brings up to date the title and the file name written in a paragraph that also has a locked field. All of them stayed as they were.
 - RustyCalc: a header or footer longer than the paper is wide goes on in more lines, and all its lines are printed. It went out by both sides, and only six lines were.
 - RustyCalc: opening an XLS written by LibreOffice keeps its titles to repeat and its several print areas, and any XLS whether the letters of the columns and the numbers of the rows are printed.
 - RustyWriter: the frames of an ODT that are as wide as their text, as those LibreOffice makes from the headers of a DOCX, have a letter in each line no longer.

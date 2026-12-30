@@ -36,9 +36,34 @@ pub struct Head {
     sec: u32,
     num: i64,
     first_line: bool,
+    /// The last section with something on the page.
+    until: u32,
     counts: [u32; 6],
 }
+/// The first and the last page, from 0, with something of each section, or on whose header it is.
+pub(crate) type Ranges = Vec<(u32, u32)>;
+/// Those of some pages, by the first and the last section of each one.
+pub(super) fn ranges(n: usize, pages: impl Iterator<Item = (usize, usize)>) -> Ranges {
+    let mut v = vec![(u32::MAX, 0); n];
+    for (i, (first, last)) in pages.enumerate() {
+        for r in v.iter_mut().take(last + 1).skip(first) {
+            *r = (r.0.min(i as u32), i as u32);
+        }
+    }
+    v
+}
+/// How many pages each section has.
+pub(crate) fn counts(v: &[(u32, u32)]) -> Arc<[u32]> {
+    v.iter().map(|r| if r.0 == u32::MAX { 1 } else { r.1 - r.0 + 1 }).collect()
+}
+/// The ranges of pages already closed.
+pub(crate) fn ranges_of(n: usize, pages: &[Page]) -> Ranges {
+    ranges(n, pages.iter().map(|p| p.head.sections()))
+}
 impl Head {
+    pub(super) fn sections(&self) -> (usize, usize) {
+        (self.sec as usize, self.until as usize)
+    }
     /// The section of the page, and whether it is its first one and its number is even.
     pub fn place(&self) -> (usize, bool, bool) {
         (self.sec as usize, self.first_line, self.num % 2 == 0)
@@ -139,7 +164,7 @@ impl Engine<'_> {
     }
     /// The mark that says what of a page is of its head, just drawn.
     pub(super) fn head_mark(p: &PageState, d: &DrawList) -> Head {
-        Head { sec: p.sec as u32, num: p.num, first_line: p.first_line, counts: d.counts() }
+        Head { sec: p.sec as u32, num: p.num, first_line: p.first_line, until: p.until as u32, counts: d.counts() }
     }
 
     /// After a change in the text of headers and footers: whether that of the pages stays where it
@@ -173,6 +198,7 @@ impl Engine<'_> {
             // Its height may depend on how many pages it says there are, known or not.
             for total in [1, c.count.max(1)] {
                 (self.total, self.sec, self.page_list) = (total, p.sec, vec![p.clone()]);
+                self.sections = if total == 1 { Default::default() } else { c.sections.clone() };
                 self.heights.clear();
                 self.story_boxes.clear();
                 self.rooms.clear();
@@ -197,13 +223,14 @@ impl Engine<'_> {
     /// Draws again the header and footer of these pages.
     pub fn redo_heads(&mut self, pages: &mut [Page], c: &mut Checkpoints) {
         self.total = c.count.max(1);
+        self.sections = c.sections.clone();
         for g in pages {
             let Some(s) = ((g.head.sec as usize) < self.doc.sections.len()).then(|| self.doc.shape(g.head.sec as usize)) else { continue };
             // The pages after a change may still be those of another section.
             if (s.width, s.height) != (g.width, g.height) {
                 continue;
             }
-            let p = PageState { sec: g.head.sec as usize, num: g.head.num, first_line: g.head.first_line, ..Default::default() };
+            let p = PageState { sec: g.head.sec as usize, num: g.head.num, first_line: g.head.first_line, until: g.head.until as usize, ..Default::default() };
             let d = self.head(&p, false);
             let (new, [cmds, texts, links, comments, objects, tables]) = (Self::head_mark(&p, &d), g.head.counts);
             g.below = (g.below + d.cmds.len()).saturating_sub(cmds as usize);

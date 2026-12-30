@@ -294,3 +294,35 @@ fn the_page_dialog_by_hand() {
     // And Cancel and Accept.
     assert_eq!(seen, (0..17).chain([254, 255]).collect::<Vec<_>>());
 }
+/// What is saved of the pages of each section is what is seen, without any order for it; and bringing
+/// the fields up to date takes it to the text, a step that can be undone.
+#[test]
+fn the_pages_of_each_section_are_saved_as_they_are_seen() {
+    let d = testdir::TempDir::new("section-pages-ui");
+    let path = d.join("a.docx");
+    std::fs::write(&path, crate::rtf::tests::three()).unwrap();
+    let mut b = Bench::new();
+    b.app.open(path);
+    b.wait();
+    b.app.edit_word(|_, s| Ok(s));
+    let v = vw(&mut b);
+    v.finish_layout();
+    assert_eq!(v.section_pages(), [3, 1, 2]);
+    let said = |b: Vec<u8>| {
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        ["word/header1.xml", "word/document.xml"].map(|p| String::from_utf8(q.part(p).unwrap().to_vec()).unwrap())
+    };
+    let check = |x: [String; 2], head: &str, body: &str| assert!(x[0].contains(&format!(">{head}<")) && x[1].contains(&format!(">{body}<")) && x[1].contains(">97<"), "{x:?}");
+    check(said(v.bytes().unwrap()), "3", "1");
+    check(said(v.held_bytes().unwrap()), "3", "1");
+    check(said(v.held().unwrap().bytes().unwrap()), "3", "1");
+    // One more page in the first section.
+    b.app.edit_word(|e, s| e.page_break(s));
+    b.paint();
+    vw(&mut b).finish_layout();
+    assert_eq!(vw(&mut b).section_pages()[0], 4);
+    check(said(vw(&mut b).bytes().unwrap()), "4", "1");
+    b.app.writer_layout_cmd(Am::UpdateAll);
+    b.paint();
+    check(said(vw(&mut b).bytes().unwrap()), "4", "1");
+}

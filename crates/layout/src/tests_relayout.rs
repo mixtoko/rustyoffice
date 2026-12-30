@@ -17,6 +17,13 @@ fn footer() -> Option<Arc<Vec<Block>>> {
     p.chunks = [RunContent::PageNum, RunContent::Text(" de ".into()), RunContent::PageCount].map(|content| Run { prop: prop.clone(), content }).into();
     Some(Arc::new(vec![Block::Paragraph(p)]))
 }
+/// The page and how many its section has.
+fn section_footer() -> Option<Arc<Vec<Block>>> {
+    let mut b = footer()?.to_vec();
+    let Block::Paragraph(p) = &mut b[0] else { unreachable!() };
+    p.chunks[2].content = RunContent::Field(Arc::new(document::fields::Field { kind: document::fields::parse("SECTIONPAGES").unwrap(), cached: "77".into(), case: None }));
+    Some(Arc::new(b))
+}
 pub(super) struct Dice(pub u64);
 impl Dice {
     pub fn throw(&mut self, n: usize) -> usize {
@@ -35,8 +42,23 @@ fn float(i: usize) -> Block {
 }
 /// Kinds: 0 plain, 1 with the number of pages in the footer, 2 with two sections and columns,
 /// 3 with the number of pages in the text, 4 with a logo in the header that the text goes round,
-/// 5 with tables that have text around them, 6 to 8 as 2, 4 and 5 without pages.
+/// 5 with tables that have text around them, 6 to 8 as 2, 4 and 5 without pages, 9 with the pages of
+/// each section in the footer, 10 with them in the text. In these the last one begins in the middle of a page.
 fn doc(kind: usize) -> Document {
+    if kind > 8 {
+        let mut d = doc(2);
+        d.sections[1].start = Start::Page;
+        d.sections[1].page_num_start = Some(1);
+        d.sections[2].start = Start::Continuous;
+        for s in &mut d.sections {
+            if kind == 9 {
+                s.footers[0] = section_footer();
+            } else {
+                s.blocks.insert(3, section_footer().unwrap()[0].clone());
+            }
+        }
+        return d;
+    }
     if kind > 5 {
         let mut d = doc([2, 4, 5][kind - 6]);
         d.as_web(300.);
@@ -86,7 +108,7 @@ pub(super) fn shown(p: &[Page]) -> Vec<String> {
 fn stopping_after_some_pages_and_going_on_is_the_same() {
     let stop = AtomicBool::new(false);
     let mut all = [0; 2];
-    for kind in 0..9 {
+    for kind in 0..11 {
         let mut d = doc(kind);
         let mut f = Fonts::default();
         let (mut p, mut h) = layout_editable(&d, &mut f);
@@ -139,7 +161,7 @@ fn stopping_after_some_pages_and_going_on_is_the_same() {
                     let n = h.stale().unwrap();
                     assert!(n > 0 && n <= p.len());
                     // Only the number of pages may be the one from before.
-                    if kind != 1 && kind != 3 || p.len() == q.len() && kind == 1 && h.count == q.len() {
+                    if ![1, 3, 9, 10].contains(&kind) || p.len() == q.len() && kind == 1 && h.count == q.len() || kind == 9 && h.sections == g.sections {
                         let other = (0..n).find(|i| seen[*i] != right[*i]);
                         assert!(other.is_none(), "{place}: {other:?}, before {was:?}\n{}\n{}", p[other.unwrap()].text(), q[other.unwrap()].text());
                     }
@@ -165,7 +187,7 @@ fn stopping_after_some_pages_and_going_on_is_the_same() {
 
 #[test]
 fn the_first_pages_and_then_the_rest() {
-    for kind in 0..9 {
+    for kind in 0..11 {
         let mut d = doc(kind);
         let mut f = Fonts::default();
         let whole = shown(&layout(&d, &mut f));
@@ -241,7 +263,7 @@ fn a_logo_beside_the_text_does_not_lay_out_everything_again() {
 fn a_header_is_drawn_again_alone() {
     let stop = AtomicBool::new(false);
     let mut stayed = 0;
-    for kind in 0..9 {
+    for kind in 0..11 {
         let mut d = doc(kind);
         let line = |id, words| { let Block::Paragraph(p) = para(id, words) else { unreachable!() }; Block::Paragraph(p) };
         for (i, s) in d.sections.iter_mut().enumerate() {
@@ -479,4 +501,79 @@ fn a_letter_in_a_long_table_only_measures_its_pages() {
     d.sections[0].blocks[2] = para(3, 4);
     let n = measured(&mut || assert_eq!(relayout_upto(&d, &mut f, (0, 2), 0, Some(2), &mut p, &mut h), Relaid::Whole));
     assert!(n < 250, "{n}");
+}
+
+/// Three sections of 3, 12 and 2 pages: the first page of each one is different, and the second one
+/// counts from 1 again.
+#[test]
+fn each_section_says_how_many_pages_it_has() {
+    let pages = |a: u32, n: u32| (a..a + n).map(|i| { let Block::Paragraph(mut p) = para(i, 2) else { unreachable!() }; p.prop.page_break_before = i > a; Block::Paragraph(p) }).collect::<Vec<_>>();
+    let mut d = Document { default_tab: 36., ..Default::default() };
+    for (i, n) in [3, 12, 2].into_iter().enumerate() {
+        let first = Some(Arc::new(vec![{ let Block::Paragraph(mut p) = section_footer().unwrap()[0].clone() else { unreachable!() }; p.chunks.remove(0); p.chunks.remove(0); Block::Paragraph(p) }]));
+        d.sections.push(Section { start: Start::Page, width: 300., height: 200., margin: [40., 20., 40., 20.], header_dist: 4., title_page: true, headers: [section_footer(), first, None], page_num_start: Some(1).filter(|_| i == 1), blocks: pages(i as u32 * 100 + 1, n), ..Default::default() });
+    }
+    let head = |g: &Page| g.texts.iter().filter(|t| t.source.p == 0 || t.source.p > 5000).map(|t| t.shape.text.to_string()).collect::<String>();
+    let p = layout(&d, &mut Fonts::default());
+    let seen: Vec<String> = p.iter().map(head).collect();
+    let own = |n: usize| (2..=n).map(move |i| (i, n));
+    let mut right = vec!["3".to_string()];
+    right.extend(own(3).map(|(i, n)| format!("{i} de {n}")));
+    right.push("12".into());
+    right.extend(own(12).map(|(i, n)| format!("{i} de {n}")));
+    right.extend(["2".into(), "14 de 2".into()]);
+    assert_eq!(seen, right);
+    assert_eq!(section_pages(&d, &p), [3, 12, 2]);
+}
+
+/// A page with the end of a section and the beginning of the next one is of both.
+#[test]
+fn a_shared_page_counts_for_each_section() {
+    let mut d = doc(0);
+    let all = std::mem::take(&mut d.sections[0].blocks);
+    let plain = |b: Block| { let Block::Paragraph(p) = b else { unreachable!() }; Block::Paragraph(Paragraph { prop: PropP::default(), ..p }) };
+    let said = |i| vec![plain(section_footer().unwrap()[0].clone()), plain(para(i, 1))];
+    d.sections[0].blocks = said(1);
+    let base = d.sections[0].clone();
+    let next = |start, blocks: Vec<Block>| Section { start, blocks, ..base.clone() };
+    d.sections.push(next(Start::Continuous, said(11)));
+    d.sections.push(next(Start::Continuous, said(21).into_iter().chain(all[..60].iter().cloned()).collect()));
+    d.sections.push(next(Start::Page, said(31)));
+    let p = layout(&d, &mut Fonts::default());
+    let n = p.len() - 1;
+    assert!(n > 2);
+    assert_eq!(section_pages(&d, &p), [1, 1, n as u32, 1]);
+    let said: Vec<String> = p.iter().flat_map(|g| g.text().lines().filter(|l| l.contains(" de ")).map(|l| l.trim().to_string()).collect::<Vec<_>>()).collect();
+    assert_eq!(said, ["1 de 1".to_string(), "1 de 1".into(), format!("1 de {n}"), format!("{} de 1", n + 1)]);
+}
+
+/// Going from 9 pages to 10 makes the number wider, which may take a word to another page: it is always the
+/// same that is seen, and typing with no change in the number does not lay out everything.
+#[test]
+fn a_wider_count_settles_and_typing_stays_cheap() {
+    let mut d = doc(10);
+    d.sections[1].blocks.truncate(40);
+    d.sections[1].height = 480.;
+    d.sections[1].columns = 1;
+    let mut f = Fonts::default();
+    let (mut p, mut h) = layout_editable(&d, &mut f);
+    let (mut again, mut cheap) = (0, 0);
+    let mut counts = std::collections::HashSet::new();
+    for i in 0..90 {
+        d.sections[1].blocks.push(para(1000 + i, 4));
+        let at = d.sections[1].blocks.len() - 2;
+        if relayout_upto(&d, &mut f, (1, at), 1, None, &mut p, &mut h) == Relaid::No {
+            (p, h) = layout_editable(&d, &mut f);
+            again += 1;
+        } else {
+            cheap += 1;
+        }
+        let now = section_pages(&d, &p);
+        assert!(shown(&p) == shown(&layout(&d, &mut f)), "{i}");
+        let text = p.iter().map(|g| g.text()).collect::<Vec<_>>().join("\n");
+        assert!(now.iter().all(|n| text.contains(&format!(" de {n}"))), "{i}: {now:?}");
+        counts.insert(now[1]);
+    }
+    assert!(counts.contains(&9) && counts.contains(&10), "{counts:?}");
+    assert!(again <= counts.len() * 2 && cheap > 40, "{again} {cheap} {counts:?}");
 }

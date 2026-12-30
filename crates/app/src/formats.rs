@@ -469,7 +469,10 @@ fn in_its_format(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, 
     match target_kind(target, own) {
         Some(t) => {
             let c = match t {
-                odf::Kind::Text => odf::text::from_docx(document::alt_chunk::dissolved(&ooxml).as_ref().unwrap_or(&ooxml)),
+                odf::Kind::Text => {
+                    let own = document::alt_chunk::dissolved(&ooxml);
+                    crate::rtf::to_odt(own.as_ref().unwrap_or(&ooxml))
+                }
                 odf::Kind::Sheet => {
                     let (b, unsaid) = spreadsheet::for_ods_and(&ooxml)?;
                     odf::sheets::from_xlsx(b.as_ref().unwrap_or(&ooxml)).map(|mut c| {

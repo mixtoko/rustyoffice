@@ -180,7 +180,7 @@ impl Editor {
                     if let crate::fields::LiveField::Date { picture: Some(s), time } = &f.kind {
                         pictures[*time as usize].get_or_insert_with(|| s.replace(['"', '\\'], ""));
                     }
-                    if let Some(i) = f.page_instruction() {
+                    if let Some(i) = f.page_instruction().filter(|_| !matches!(f.kind, crate::fields::LiveField::SectionPages(_))) {
                         numbers[matches!(f.kind, crate::fields::LiveField::PageTotal(_)) as usize].get_or_insert(i);
                     }
                 }

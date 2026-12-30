@@ -1895,9 +1895,9 @@ fn read_comments(c: Option<Node>, ext: Option<Node>) -> (HashMap<String, usize>,
 
 fn field_kind(i: &str) -> FieldKind {
     match i.split_whitespace().next().unwrap_or("").to_ascii_uppercase().as_str() {
-        "PAGE" | "NUMPAGES" | "SECTIONPAGES" if crate::fields::parse(i).is_some() => FieldKind::Live,
+        "PAGE" | "NUMPAGES" if crate::fields::parse(i).is_some() => FieldKind::Live,
         "PAGE" => FieldKind::Page,
-        "NUMPAGES" | "SECTIONPAGES" => FieldKind::Pages,
+        "NUMPAGES" => FieldKind::Pages,
         _ if crate::fields::parse(i).is_some() => FieldKind::Live,
         _ => FieldKind::Other,
     }

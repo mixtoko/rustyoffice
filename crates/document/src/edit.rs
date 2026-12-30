@@ -479,6 +479,8 @@ pub struct Editor {
     came_from: Option<(Selection, u64)>,
     /// How the number of each page is written, for the indexes and references (`lend_page_labels`).
     page_labels: Vec<String>,
+    /// How many pages each section has (`lend_section_pages`).
+    section_pages: Vec<u32>,
     /// Where the last paragraph asked for was, that is nearly always the next one too.
     last: std::sync::Mutex<Place>,
     /// The last selection asked for, of which version, and with its tables: see [`Self::spread`].
@@ -1584,6 +1586,7 @@ impl Editor {
             ranges: Default::default(),
             came_from: None,
             page_labels: vec![],
+            section_pages: vec![],
             last: Default::default(),
             wide: Default::default(),
         };
@@ -5107,6 +5110,8 @@ impl Editor {
             ranges: _,
             came_from: _,
             page_labels: _,
+            // Said already in the text.
+            section_pages: _,
             last: _,
             wide: _,
             typed_in: _,

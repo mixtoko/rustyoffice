@@ -91,6 +91,8 @@ impl std::ops::Deref for Parts {
 #[derive(Clone, Default)]
 struct PageState {
     sec: usize,
+    /// The last section with something on it: one may begin in the middle of a page.
+    until: usize,
     num: i64,
     first_line: bool,
     body: DrawList,
@@ -117,6 +119,27 @@ struct PageState {
     /// If some field shows them, the headings that begin on the page, and the last ones before it.
     headings: Vec<Heading>,
     earlier: Arc<Vec<Heading>>,
+}
+/// Pages just laid out, with what is needed to go on from them.
+#[derive(Default)]
+pub(crate) struct Laid {
+    pub pages: Vec<Page>,
+    pub points: Vec<Checkpoint>,
+    pub rooms: Vec<heads::Room>,
+    /// The number of pages, of the document or of a section, is written somewhere; the last, in the
+    /// text itself, that may have been laid out before knowing it.
+    pub shows_total: bool,
+    pub shows_sections: bool,
+    pub uses_total: bool,
+}
+/// How many pages there are, as the ones laid out say.
+pub(crate) struct Counted {
+    pub count: usize,
+    pub shows_total: bool,
+    pub sections: Arc<[u32]>,
+    pub shows_sections: bool,
+    /// The pages of each section as they are now, up to where they are right.
+    pub ranges: heads::Ranges,
 }
 type StoryKey = (usize, usize, bool, u32, u32);
 /// Style, outline level and text of a paragraph.
@@ -195,7 +218,7 @@ impl Checkpoint {
     /// Whether from here on everything comes out the same as from the other one.
     pub(crate) fn same(&self, o: &Checkpoint) -> bool {
         let a = |h: &Checkpoint| (h.sec, h.block, h.page_list, h.y.to_bits(), h.y_max.to_bits(), h.ceiling.to_bits(), h.floor.to_bits(), h.col, h.is_blank);
-        let p = |h: &Checkpoint| (h.page_idx.sec, h.page_idx.num, h.page_idx.first_line, h.page_idx.body.cmds.len(), h.page_idx.body.texts.len());
+        let p = |h: &Checkpoint| (h.page_idx.sec, h.page_idx.until, h.page_idx.num, h.page_idx.first_line, h.page_idx.body.cmds.len(), h.page_idx.body.texts.len());
         let t = |(x, y): (&crate::PageText, &crate::PageText)| (x.x.to_bits(), x.y.to_bits(), x.source) == (y.x.to_bits(), y.y.to_bits(), y.source) && x.shape.text == y.shape.text;
         let drawn = |x: &DrawList, y: &DrawList| (x.cmds.len(), x.objects.len(), x.texts.len()) == (y.cmds.len(), y.objects.len(), y.texts.len()) && x.texts.iter().zip(&y.texts).all(t);
         // What the end of the block before has at the foot of the page and beside the text.
@@ -274,6 +297,9 @@ pub(crate) struct Engine<'a> {
     pub uses_total: bool,
     /// The number of pages is written somewhere, headers included.
     pub shows_total: bool,
+    /// The pages of each section, once known, and whether they are written somewhere.
+    pub sections: Arc<[u32]>,
+    pub shows_sections: bool,
     /// What is laid out is of the body, its cells, its boxes and its notes, and not of a header.
     pub in_body: bool,
     page_list: Vec<PageState>,
@@ -517,6 +543,8 @@ impl<'a> Engine<'a> {
             total: total.unwrap_or(1),
             uses_total: false,
             shows_total: false,
+            sections: Default::default(),
+            shows_sections: false,
             in_body: false,
             page_list: vec![],
             sec: 0,
@@ -709,6 +737,20 @@ impl<'a> Engine<'a> {
     pub fn page_total(&self, format: &str) -> String {
         number(self.total as i64, format)
     }
+    /// How many pages the section has. In a header, the one the page is of.
+    pub fn section_pages(&self, format: &str) -> String {
+        let sec = if self.in_body { self.sec } else { self.page_value.1 };
+        number(self.sections.get(sec).copied().unwrap_or(1).into(), format)
+    }
+    /// The page that is open has something of this section.
+    fn touch(&mut self) {
+        let sec = self.sec;
+        self.page_idx().until = sec;
+    }
+    /// The pages of each section, now that all of them are open.
+    fn count_sections(&mut self) {
+        self.sections = heads::counts(&heads::ranges(self.doc.sections.len(), self.page_list.iter().map(|p| (p.sec, p.until))));
+    }
     fn new_page(&mut self) {
         self.close_columns();
         if self.doc.is_web() {
@@ -725,7 +767,7 @@ impl<'a> Engine<'a> {
         };
         let first_number = self.first_line_number();
         let earlier = self.page_list.last().map(|p| p.last_headings()).unwrap_or_default();
-        self.page_list.push(PageState { sec: self.sec, num, first_line, first_number, earlier, ..Default::default() });
+        self.page_list.push(PageState { sec: self.sec, until: self.sec, num, first_line, first_number, earlier, ..Default::default() });
         self.page_num = number(num, &self.s().page_num_format);
         self.page_value = (num, self.sec);
         let en = std::mem::replace(&mut self.in_body, false);
@@ -1578,6 +1620,7 @@ impl<'a> Engine<'a> {
                 let g = self.page_idx();
                 g.bottom = g.bottom.max(y1);
                 self.is_blank = false;
+                self.touch();
                 beginning = false;
                 if i >= at.len() {
                     if mark.is_none() {
@@ -1597,6 +1640,7 @@ impl<'a> Engine<'a> {
                         self.y += l.height + after;
                         self.y_max = self.y_max.max(self.y);
                         self.is_blank = false;
+                        self.touch();
                         // The paragraph began before.
                         self.began = None;
                     }
@@ -1892,6 +1936,7 @@ impl<'a> Engine<'a> {
         let g = self.page_idx();
         g.bottom = g.bottom.max(y);
         self.is_blank = false;
+        self.touch();
     }
 
     fn column_start(&self, block: usize) -> ColumnStart {
@@ -2255,7 +2300,7 @@ impl<'a> Engine<'a> {
         let h = c.points[k].clone();
         let (base, start) = (h.page_list - 1, (h.sec, h.block));
         let touched = (sec, block).max(c.touched.unwrap_or((0, 0)));
-        (self.total, self.more) = (c.count, more);
+        (self.total, self.sections, self.more) = (c.count, c.sections.clone(), more);
         self.resume_at(h);
         let old = std::mem::take(&mut c.points);
         self.checkpoints = Some(old[..k].to_vec());
@@ -2292,14 +2337,26 @@ impl<'a> Engine<'a> {
             }
             here
         });
-        if !right || twice || !self.same_marks(base, end) {
+        let whole = !self.cut && (c.stale().is_none() || self.found.is_none_or(|j| j >= c.fresh));
+        // The pages of each section: those of before, these and, if it does not end here, the rest.
+        let rest = if self.found.is_some() || self.cut { pages.get(end..).unwrap_or_default() } else { &[] };
+        let now = self.page_list[base..end].iter().map(|p| (p.sec, p.until));
+        let ranges = heads::ranges(self.doc.sections.len(), pages.iter().take(base).map(|p| p.head.sections()).chain(now).chain(rest.iter().map(|p| p.head.sections())));
+        let sections = heads::counts(&ranges);
+        // The pages that are not laid out again would say how many there were.
+        let miscounted = whole && (c.shows_sections || self.shows_sections) && sections != c.sections;
+        if !right || twice || miscounted || !self.same_marks(base, end) {
             c.points = old;
             return Relaid::No;
         }
         c.shows_total |= self.shows_total;
+        c.shows_sections |= self.shows_sections;
+        c.ranges = ranges;
+        if whole {
+            c.sections = sections;
+        }
         heads::add_rooms(&mut c.rooms, std::mem::take(&mut self.rooms));
         let new_items: Vec<PageState> = self.page_list.drain(base..end).collect();
-        let whole = !self.cut && (c.stale().is_none() || self.found.is_none_or(|j| j >= c.fresh));
         if self.found.is_none() && !self.cut {
             pages.truncate(end);
             c.count = end;
@@ -2347,40 +2404,51 @@ impl<'a> Engine<'a> {
     /// with the earlier ones.
     /// And the cells it had, with those of now.
     #[allow(clippy::type_complexity)]
-    pub fn rest(mut self, h: Checkpoint, count: usize, shows_total: bool) -> (Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)>, Option<crate::cells::Cells>) {
+    pub fn rest(mut self, h: Checkpoint, known: &Counted) -> (Option<Laid>, Option<crate::cells::Cells>) {
         if let Some(x) = &mut self.cells {
             x.turn();
         }
-        let done = self.rest_of(h, count, shows_total);
+        let done = self.rest_of(h, known);
         if let Some(x) = self.cells.as_mut().filter(|_| done.is_none()) {
             x.unused();
         }
         (done, self.cells)
     }
-    #[allow(clippy::type_complexity)]
-    fn rest_of(&mut self, h: Checkpoint, count: usize, shows_total: bool) -> Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)> {
+    fn rest_of(&mut self, h: Checkpoint, known: &Counted) -> Option<Laid> {
+        let count = known.count;
         let (sec, from, base) = (h.sec, h.block, h.page_list - 1);
         if !self.is_there(&h, &mut None) {
             return None;
         }
-        self.total = count;
+        (self.total, self.sections) = (count, known.sections.clone());
         self.checkpoints = Some(vec![]);
         self.resume_at(h);
         self.go_on(sec, from);
         let end = self.page_list.len();
-        if self.stopped() || self.broken || !self.ends(count, shows_total) || !self.same_marks(base, end) {
+        if self.stopped() || self.broken || !self.ends(count, known.shows_total) || !self.same_marks(base, end) {
             return None;
         }
-        let shows = shows_total || self.shows_total;
+        // The pages before the milestone, and these.
+        let mut ranges = heads::ranges(self.doc.sections.len(), self.page_list.iter().map(|p| (p.sec, p.until)).enumerate().map(|(i, p)| if i < base { (1, 0) } else { p }));
+        for (r, old) in ranges.iter_mut().zip(&known.ranges) {
+            if (old.0 as usize) < base {
+                *r = if r.0 == u32::MAX { (old.0, old.1.min(base as u32 - 1)) } else { (old.0, r.1) };
+            }
+        }
+        let (shows_total, shows_sections) = (known.shows_total || self.shows_total, known.shows_sections || self.shows_sections);
+        let sections = heads::counts(&ranges);
+        if shows_sections && sections != known.sections {
+            return None;
+        }
         let v: Vec<PageState> = self.page_list.drain(base..).collect();
         self.total = end;
         let points = self.checkpoints.take().unwrap_or_default();
         let pages = v.into_iter().map(|p| self.close(p, false)).collect();
-        Some((pages, points, shows, std::mem::take(&mut self.rooms)))
+        Some(Laid { pages, points, rooms: std::mem::take(&mut self.rooms), shows_total, shows_sections, uses_total: false })
     }
     /// The first `n` pages, in a document known to have `count`. Nothing if it ends before.
-    pub fn first(mut self, n: usize, count: usize) -> Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)> {
-        self.total = count;
+    pub fn first(mut self, n: usize, count: usize, sections: Arc<[u32]>) -> Option<Laid> {
+        (self.total, self.sections) = (count, sections);
         self.checkpoints = Some(vec![]);
         self.until = (n + 1).min(MAX_PAGES - 1);
         self.in_body = true;
@@ -2398,7 +2466,7 @@ impl<'a> Engine<'a> {
         let v = std::mem::take(&mut self.page_list);
         let points = self.checkpoints.take().unwrap_or_default();
         let pages = v.into_iter().map(|p| self.close(p, false)).collect();
-        Some((pages, points, self.shows_total, self.rooms))
+        Some(Laid { pages, points, rooms: self.rooms, shows_total: self.shows_total, shows_sections: self.shows_sections, uses_total: false })
     }
     /// Nobody waits for this any more.
     pub fn stopped(&self) -> bool {
@@ -2439,9 +2507,9 @@ impl<'a> Engine<'a> {
         Some((from, v.into_iter().map(|p| self.close(p, true)).collect()))
     }
 
-    pub fn all_with(mut self, advance: &mut dyn FnMut(Vec<Page>)) -> (Vec<Page>, bool, bool, Vec<Checkpoint>, Vec<heads::Room>) {
+    pub fn all_with(mut self, advance: &mut dyn FnMut(Vec<Page>)) -> Laid {
         if self.doc.sections.is_empty() {
-            return (vec![], false, false, vec![], vec![]);
+            return Laid::default();
         }
         self.in_body = true;
         let mut warned = false;
@@ -2457,11 +2525,12 @@ impl<'a> Engine<'a> {
         self.close_columns();
         self.notes_at_the_end(None);
         self.total = self.page_list.len();
+        self.count_sections();
         let page_list = std::mem::take(&mut self.page_list);
         let uses = self.uses_total;
         let checkpoints = self.checkpoints.take().unwrap_or_default();
         let pages = page_list.into_iter().map(|p| self.close(p, false)).collect();
-        (pages, uses, self.shows_total, checkpoints, self.rooms)
+        Laid { pages, points: checkpoints, rooms: self.rooms, shows_total: self.shows_total, shows_sections: self.shows_sections, uses_total: uses }
     }
 
     /// Joins the layers of a page and adds header, footer and notes.
