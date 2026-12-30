@@ -44,7 +44,42 @@ fn float(i: usize) -> Block {
 /// 3 with the number of pages in the text, 4 with a logo in the header that the text goes round,
 /// 5 with tables that have text around them, 6 to 8 as 2, 4 and 5 without pages, 9 with the pages of
 /// each section in the footer, 10 with them in the text. In these the last one begins in the middle of a page.
+/// 11 to 14 have a title and columns under it that end at the same height, with the text going on below:
+/// 11 two of them, 12 three of different widths with a line between them, 13 with tables that have text
+/// around them, 14 with pictures, column breaks and the number of the page.
+const KINDS: usize = 15;
+fn balanced(kind: usize) -> Document {
+    let mut d = doc(if kind == 13 { 5 } else { 2 });
+    let mut s = std::mem::take(&mut d.sections);
+    let base = Section { start: Start::Continuous, blocks: vec![], ..s[0].clone() };
+    if kind == 14 {
+        let prop = Arc::new(PropC { font: "Carlito".into(), size: 12., ..Default::default() });
+        for (i, b) in s[1].blocks.iter_mut().enumerate() {
+            let content = match i % 7 {
+                2 => super::tests_many_notes::anchored(i),
+                4 => RunContent::PageNum,
+                5 if i % 3 == 0 => RunContent::ColumnBreak,
+                _ => continue,
+            };
+            let Block::Paragraph(p) = b else { unreachable!() };
+            p.chunks.insert(i % 2, Run { prop: prop.clone(), content });
+        }
+    }
+    let title = Section { blocks: (700..712).map(|i| para(i, 1)).collect(), ..base.clone() };
+    let mut columns = Section { start: Start::Continuous, columns: 2, column_gap: 10., ..s.remove(1) };
+    if kind == 12 {
+        (columns.columns, columns.column_line, columns.column_widths) = (3, true, vec![(60., 10.), (90., 10.), (90., 0.)]);
+    }
+    // Short enough for a page, between others.
+    let small = Section { blocks: (800..809).map(|i| para(i, i as usize % 9)).collect(), ..columns.clone() };
+    let below = Section { blocks: (900..930).map(|i| para(i, 12)).collect(), ..base };
+    d.sections = vec![title, columns, below.clone(), small, below];
+    d
+}
 fn doc(kind: usize) -> Document {
+    if kind > 10 {
+        return balanced(kind);
+    }
     if kind > 8 {
         let mut d = doc(2);
         d.sections[1].start = Start::Page;
@@ -108,7 +143,7 @@ pub(super) fn shown(p: &[Page]) -> Vec<String> {
 fn stopping_after_some_pages_and_going_on_is_the_same() {
     let stop = AtomicBool::new(false);
     let mut all = [0; 2];
-    for kind in 0..11 {
+    for kind in 0..KINDS {
         let mut d = doc(kind);
         let mut f = Fonts::default();
         let (mut p, mut h) = layout_editable(&d, &mut f);
@@ -187,7 +222,7 @@ fn stopping_after_some_pages_and_going_on_is_the_same() {
 
 #[test]
 fn the_first_pages_and_then_the_rest() {
-    for kind in 0..11 {
+    for kind in 0..KINDS {
         let mut d = doc(kind);
         let mut f = Fonts::default();
         let whole = shown(&layout(&d, &mut f));
@@ -263,7 +298,7 @@ fn a_logo_beside_the_text_does_not_lay_out_everything_again() {
 fn a_header_is_drawn_again_alone() {
     let stop = AtomicBool::new(false);
     let mut stayed = 0;
-    for kind in 0..11 {
+    for kind in 0..KINDS {
         let mut d = doc(kind);
         let line = |id, words| { let Block::Paragraph(p) = para(id, words) else { unreachable!() }; Block::Paragraph(p) };
         for (i, s) in d.sections.iter_mut().enumerate() {
@@ -285,7 +320,7 @@ fn a_header_is_drawn_again_alone() {
             let mut wait = None;
             if dice.throw(3) == 0 {
                 // With part of the pages still on their way.
-                let b = 20 + dice.throw(15);
+                let b = (20 + dice.throw(15)).min(d.sections[sec].blocks.len() - 1);
                 d.sections[sec].blocks[b] = para(3000 + step, dice.throw(40));
                 if relayout_upto(&d, &mut f, (sec, b), 0, Some(1), &mut p, &mut h) == Relaid::No {
                     (p, h) = layout_editable(&d, &mut f);
@@ -335,7 +370,7 @@ fn a_header_is_drawn_again_alone() {
 
 /// Kinds of table: 0 plain, 1 with a heading that is repeated, 2 with cells of several rows, 3 with
 /// long cells that are split, 4 with rows that stay together, 5 with a table in some cells, 6 in two
-/// columns, 7 with the number of the page in some cells.
+/// columns, 7 with the number of the page in some cells, 8 in two columns that end at the same height.
 fn long_table(kind: usize, dice: &mut Dice) -> Table {
     let mut left = 0;
     let rows = (0..150usize).map(|r| {
@@ -364,7 +399,7 @@ fn long_table(kind: usize, dice: &mut Dice) -> Table {
         Row { texts: cells.iter().map(|_| TextStamp::default()).collect(), cells, header: kind == 1 && r < 2, ..Default::default() }
     });
     let mut t = super::tests::table(rows.collect());
-    t.grid = vec![if kind == 6 { 38. } else { 80. }; 3];
+    t.grid = vec![if matches!(kind, 6 | 8) { 38. } else { 80. }; 3];
     t
 }
 
@@ -373,13 +408,16 @@ fn long_table(kind: usize, dice: &mut Dice) -> Table {
 #[test]
 fn a_change_in_a_table_of_many_pages() {
     let stop = AtomicBool::new(false);
-    for kind in 0..8 {
+    for kind in 0..9 {
         let mut dice = Dice(kind as u64 + 31);
         let mut d = doc(0);
         d.sections[0].blocks.truncate(30);
         d.sections[0].blocks.insert(12, Block::Table(long_table(kind, &mut dice)));
-        if kind == 6 {
+        if matches!(kind, 6 | 8) {
             d.sections[0].columns = 2;
+        }
+        if kind == 8 {
+            d.sections.push(Section { start: Start::Continuous, columns: 1, blocks: vec![para(800, 9), para(801, 2)], ..d.sections[0].clone() });
         }
         let mut f = Fonts::default();
         let (mut p, mut h) = layout_editable(&d, &mut f);
@@ -576,4 +614,47 @@ fn a_wider_count_settles_and_typing_stays_cheap() {
     }
     assert!(counts.contains(&9) && counts.contains(&10), "{counts:?}");
     assert!(again <= counts.len() * 2 && cheap > 40, "{again} {cheap} {counts:?}");
+}
+
+/// In columns that end at the same height too, what is typed only touches its pages: at the beginning,
+/// under a title, in the middle and at the end, where they are made even again.
+#[test]
+fn typing_in_balanced_columns_does_not_lay_out_everything() {
+    for columns in [2, 3] {
+        let mut d = doc(11);
+        d.sections.truncate(3);
+        d.sections[1].columns = columns;
+        d.sections[1].blocks = (0..700).map(|i| para(i * 53 + 1, 5 + i as usize % 25)).collect();
+        let mut f = Fonts::default();
+        let (mut p, mut h) = layout_editable(&d, &mut f);
+        assert!(p.len() > 60 && h.points.len() + 9 > p.len(), "{} of {}", h.points.len(), p.len());
+        for b in [0, 3, 350, 690, 699] {
+            for words in 0..4 {
+                d.sections[1].blocks[b] = para(b as u32 * 53 + 1, 5 + b % 25 + words);
+                let before = pages::PLACED.get();
+                let r = relayout_upto(&d, &mut f, (1, b), 0, Some(2), &mut p, &mut h);
+                let placed = pages::PLACED.get() - before;
+                assert!(r != Relaid::No && placed < if b < 690 { 330 } else { 900 }, "{columns} columns, block {b}: {r:?}, {placed}");
+            }
+            let (seen, right) = (shown(&p), shown(&layout(&d, &mut f)));
+            assert!(seen[..h.stale().unwrap_or(p.len())] == right[..h.stale().unwrap_or(right.len())], "{columns} columns, block {b}");
+        }
+    }
+}
+
+/// The page of the columns that are made even says its own number, and not that of one that was
+/// only tried.
+#[test]
+fn the_number_of_the_page_in_balanced_columns() {
+    let mut d = doc(11);
+    d.sections.truncate(3);
+    d.sections[1].blocks = (0..40).map(|i| { let mut b = para(i * 53 + 1, 6); let Block::Paragraph(p) = &mut b else { unreachable!() }; p.chunks[0].content = RunContent::PageNum; b }).collect();
+    d.sections[2].blocks = vec![para(5000, 9)];
+    let p = layout(&d, &mut Fonts::default());
+    assert!(p.len() > 1);
+    for (i, g) in p.iter().enumerate() {
+        // The first one was looked at on the page before.
+        let said: Vec<&str> = g.texts.iter().skip(1).filter(|t| t.source.p % 53 == 1 && t.source.p < 40 * 53).map(|t| &*t.shape.text).collect();
+        assert!(said.iter().all(|t| *t == (i + 1).to_string()), "page {}: {said:?}", i + 1);
+    }
 }
