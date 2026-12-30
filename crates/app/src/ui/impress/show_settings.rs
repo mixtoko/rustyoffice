@@ -1,6 +1,6 @@
 //! Slide Show menu and its dialogs: show settings (which slides, loop until Esc, timings) and
 //! custom shows (named lists of slides, typed as "1, 3, 5-7").
-use super::super::dialog::{number, Act, Content, Control, Dialog};
+use super::super::dialog::{number, whole, Act, Content, Control, Dialog};
 use super::*;
 use crate::screens::{Preference, ScreenInfo};
 use presentation::edit::{CustomShow, Pointer, ShowRange, ShowSettings, KIOSK_RESTART, MAX_PAUSE, MAX_RESTART};
@@ -284,12 +284,12 @@ impl Content for SettingsDialog {
         }
         if let ShowRange::From(_) = self.s.range {
             let k = number(d.text(FROM)).filter(|x| *x >= 1. && *x <= self.n as f64).ok_or_else(|| trf!("escribe un número de diapositiva entre 1 y {}", self.n))?;
-            self.s.range = ShowRange::From(k as usize - 1);
+            self.s.range = ShowRange::From(whole(k)? as usize - 1);
         }
         if self.s.looping {
             let t = d.text(PAUSE).trim();
             let k = if t.is_empty() { Some(0.) } else { number(t) };
-            self.s.pause = k.filter(|x| (0. ..=MAX_PAUSE as f64).contains(x)).ok_or_else(|| trf!("escribe una pausa entre 0 y {} segundos", MAX_PAUSE))?.round() as u32;
+            self.s.pause = whole(k.filter(|x| (0. ..=MAX_PAUSE as f64).contains(x)).ok_or_else(|| trf!("escribe una pausa entre 0 y {} segundos", MAX_PAUSE))?)? as u32;
         }
         if let Some(ms) = &mut self.s.kiosk {
             let most = MAX_RESTART / 1000;

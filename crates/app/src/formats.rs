@@ -564,8 +564,9 @@ fn in_its_format(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, 
             if own_page_sizes(&ooxml) {
                 warnings.push("en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás".into());
             }
-            if odf::slides::measured::any_in_pptx(&ooxml) {
-                warnings.push(odf::slides::measured::ONLY_HERE.into());
+            warnings.extend(odf::slides::measured::any_in_pptx(&ooxml).into_iter().map(String::from));
+            if odf::text::uneven_in_docx(&ooxml) {
+                warnings.push(odf::text::SOME_SIDES.into());
             }
             let ooxml = inside_for_office(ooxml, &mut lost);
             lost.retain(|w| !warnings.contains(w));
@@ -575,8 +576,9 @@ fn in_its_format(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, 
         // It may have come from OpenDocument, and been saved as this since.
         None => {
             // It is said once: not when the file has them already.
-            if odf::slides::measured::first_in_pptx(&ooxml, own) {
-                lost.push(odf::slides::measured::ONLY_HERE.into());
+            lost.extend(odf::slides::measured::first_in_pptx(&ooxml, own).into_iter().map(String::from));
+            if odf::text::first_uneven_in_docx(&ooxml, own) {
+                lost.push(odf::text::SOME_SIDES.into());
             }
             Ok((inside_for_office(document::edit::for_word(ooxml)?.0, &mut lost), lost))
         }
@@ -751,6 +753,28 @@ mod tests {
         let s = e.start();
         e.write((s, s), "Hola desde ODT", &[]).unwrap();
         odf::text::from_docx(&e.bytes().unwrap()).unwrap().bytes
+    }
+
+    /// Word has one border for the four sides: it is said when a DOCX is made, once, and not on opening the ODT.
+    #[test]
+    fn uneven_borders_of_letters_are_said_in_a_docx() {
+        let d = testdir::TempDir::new("uneven-borders");
+        let (odt, out) = (d.join("a.odt"), d.join("b.docx"));
+        let mut q = Package::from_bytes(minimal_odt()).unwrap();
+        let x = String::from_utf8(q.part("content.xml").unwrap().to_vec()).unwrap();
+        let style = r##"<office:automatic-styles><style:style style:name="Uneven" style:family="text"><style:text-properties fo:border-bottom="1pt solid #ff0000"/></style:style>"##;
+        let x = x.replacen("<office:automatic-styles>", style, 1).replacen("Hola", "<text:span text:style-name=\"Uneven\">Hola</text:span>", 1);
+        assert!(x.contains("Uneven\">Hola"), "{x}");
+        q.set("content.xml", x.into_bytes());
+        std::fs::write(&odt, q.write().unwrap()).unwrap();
+        let said = |v: &[String]| v.iter().filter(|w| *w == odf::text::SOME_SIDES).count();
+        let (b, opening) = read(&odt).unwrap();
+        assert_eq!(said(&opening), 0);
+        assert_eq!(said(&for_saving(&odt, &odt, b.clone()).unwrap().1), 0);
+        let (docx, lost) = for_saving(&out, &odt, b).unwrap();
+        assert_eq!(said(&lost), 1);
+        std::fs::write(&out, &docx).unwrap();
+        assert_eq!(said(&for_saving(&out, &out, docx).unwrap().1), 0);
     }
 
     /// Other programs see an arrow without the figure.

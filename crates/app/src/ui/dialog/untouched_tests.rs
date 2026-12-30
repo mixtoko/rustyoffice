@@ -279,3 +279,27 @@ fn the_line_of_the_borders_of_several_cells() {
     let put = go(&mut b, Act::Toggle(41));
     assert!(put.iter().all(|c| c[1] == Some((line, red))), "{put:?}");
 }
+
+/// What there is no half of is refused with its decimals: it was rounded, and nothing said it.
+#[test]
+fn numbers_without_halves_are_not_rounded() {
+    type Go = fn(&mut App);
+    let go: [(&str, u8, Go); 4] = [("indent", 3, |a| a.open_format(0)), ("turn", 4, |a| a.open_format(0)), ("first page", 12, |a| a.open_sheet_print(false)), ("letters of the header", 71, |a| a.open_sheet_header(false))];
+    for (n, id, f) in go {
+        let mut b = book();
+        at(&mut b, "A2");
+        f(&mut b.app);
+        b.paint();
+        set(&mut b, id, "2,5");
+        b.app.dialog_action(Act::Accept);
+        assert_eq!(b.app.dialog.as_ref().and_then(|d| d.note.clone()).as_deref(), Some("Escribe un número entero"), "{n}");
+        set(&mut b, id, "3");
+        accept(&mut b);
+    }
+    // Nor is one below zero taken for zero.
+    let mut b = book();
+    b.app.open_sheet_print(false);
+    set(&mut b, 12, "-3");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
+}

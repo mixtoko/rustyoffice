@@ -269,6 +269,31 @@ fn notes_are_where_they_were_left() {
     assert!((5.5..6.6).contains(&y), "{a}");
 }
 
+/// LibreOffice says the letters of a whole note in the style of its paragraphs; and when it was written has no
+/// place in an XLSX.
+#[test]
+fn notes_keep_their_letters_and_their_date() {
+    let auto = "<style:style style:name=\"P1\" style:family=\"paragraph\"><style:paragraph-properties fo:text-align=\"start\"/><style:text-properties fo:font-family=\"Cambria\" fo:font-size=\"9pt\" fo:font-weight=\"bold\"/></style:style><style:style style:name=\"P2\" style:family=\"paragraph\"><style:text-properties fo:font-family=\"&apos;Liberation Sans&apos;\" fo:font-size=\"10pt\" fo:font-weight=\"normal\"/></style:style><style:style style:name=\"T1\" style:family=\"text\"><style:text-properties fo:font-weight=\"normal\"/></style:style>";
+    let note = |k: usize, inside: &str| format!("<table:table-row><table:table-cell><office:annotation draw:text-style-name=\"P{k}\"><dc:creator>Ana</dc:creator>{inside}</office:annotation></table:table-cell></table:table-row>");
+    let rows = note(1, "<dc:date>2025-03-04T00:00:00</dc:date><text:p>all bold</text:p><text:p>two</text:p>") + &note(1, "<meta:date-string>4 de marzo &amp;c</meta:date-string><text:p>half <text:span text:style-name=\"T1\">not</text:span></text:p>") + &note(2, "<text:p>usual</text:p>");
+    let (x, o) = round(&ods(auto, &format!("<table:table table:name=\"A\">{rows}</table:table>"), "", ""));
+    let c = part(&x, "xl/comments1.xml");
+    has(&c, &[" ro:date=\"2025-03-04T00:00:00\"", "mc:Ignorable=\"ro\"", "<b/>", "<rFont val=\"Cambria\"/>", "<sz val=\"9\"/>", "<comment ref=\"A3\" authorId=\"0\"><text><t xml:space=\"preserve\">usual</t></text></comment>"]);
+    assert_eq!(c.matches("<b/>").count(), 2, "{c}");
+    for o in [o.clone(), round(&o).1] {
+        let c = part(&o, "content.xml");
+        has(&c, &["<dc:date>2025-03-04T00:00:00</dc:date>", "<meta:date-string>4 de marzo &amp;c</meta:date-string>", "<office:annotation><dc:creator>Ana</dc:creator><text:p>usual</text:p>", "fo:font-weight=\"bold\"", "fo:font-size=\"9pt\""]);
+        let first = &c[c.find("<text:p>").unwrap()..c.find("</office:annotation>").unwrap()];
+        assert_eq!((first.matches("<text:p>").count(), first.matches("<text:span").count()), (2, 2), "{first}");
+    }
+    // What is written now was not then.
+    let mut e = spreadsheet::edit::Editor::new(x.clone(), false).unwrap();
+    let mut l = super::tests::workbook(&x);
+    e.set_comment(&mut l, 0, (0, 0), Some("Ana:\nall bold\ntwo more".into())).unwrap();
+    let c = part(&e.bytes(&l).unwrap(), "xl/comments1.xml");
+    assert_eq!((c.matches("ro:date").count(), c.matches("<b/>").count()), (1, 2), "{c}");
+}
+
 /// A turned picture over hidden columns, or rows, is as large as it was: in ODS its end is not in a cell.
 #[test]
 fn a_turned_picture_over_hidden_columns() {

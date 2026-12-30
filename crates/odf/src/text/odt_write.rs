@@ -369,7 +369,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     // Neither do those of a section that took whole pages: the layout of the page never had them.
     let of_section: Vec<bool> = d.sections.iter().map(|s| s.page.columns > 1 && s.page.layout.as_ref().is_some_and(|l| l.columns() != s.page.columns && l.holds(d, &s.page))).collect();
     let part_of_page = |i: usize| d.sections[i].page.columns > 1 && (sections_only || of_section[i] || d.sections[i].continuous || d.sections.get(i + 1).is_some_and(|n| n.continuous));
-    // How far the columns of a page without them will be. One for all: it does not make pages of two kinds.
+    // How far the columns of a page without them will be. One for all: it does not make pages of two kinds. The first block of a section says another.
     let mut to_come = d.sections.iter().filter(|s| s.page.columns <= 1).map(|s| s.page.column_gap);
     let to_come = to_come.next().filter(|g| to_come.all(|x| x == *g)).unwrap_or(Page::default().column_gap);
     let page_of = |i: usize| {
@@ -465,6 +465,13 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         if i > 0 && s.continuous && !columns && !part_of_page(i - 1) {
             if let Some(k) = b.find([' ', '>', '/']).filter(|_| b.starts_with("<text:") || b.starts_with("<table:")) {
                 b.insert_str(k, if d.sections[i - 1].line { " ro:section=\"continuous\" ro:line=\"true\"" } else { " ro:section=\"continuous\"" });
+            }
+        }
+        // Of several with one column, each says how far others would be if that of all is another.
+        if s.page.columns <= 1 && (s.page.column_gap - to_come).abs() > 0.05 {
+            let first = ["<text:p", "<text:h", "<table:table"].iter().filter_map(|t| b.match_indices(t).map(|m| m.0 + t.len()).find(|k| b[*k..].starts_with([' ', '>', '/']))).min();
+            if let Some(k) = first {
+                b.insert_str(k, &format!(" ro:column-gap=\"{}\"", pt(s.page.column_gap)));
             }
         }
         if columns {
@@ -1303,6 +1310,10 @@ impl OdtWriter<'_> {
             let tag = |o: &str| o[from..].find(" text:style-name=").filter(|_| o[from..].starts_with("<text:p ") || o[from..].starts_with("<text:h "));
             if let Some(k) = tag(o).filter(|_| starts || next_column) {
                 o.insert_str(from + k, if starts { " ro:starts=\"page\"" } else { " ro:starts=\"column\"" });
+            }
+            // For others it is a paragraph more; here it is put together again.
+            if let Some(k) = tag(o).filter(|_| k > 0) {
+                o.insert_str(from + k, " ro:goes-on=\"true\"");
             }
             if last && after == Some(Break::Page) && p.mark.is_none() && !p.ins.iter().any(|i| matches!(i, Ins::ChangeStart { .. })) {
                 if let Some(k) = tag(o) {

@@ -68,6 +68,26 @@ fn a_drop_cap_keeps_a_size_of_its_own() {
     }
 }
 
+/// A style given to the text after its drop cap leaves the letters as they were, and they came back in its colour.
+#[test]
+fn a_drop_cap_does_not_take_the_look_of_a_style_given_to_the_text() {
+    let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+    let frame = "<w:framePr w:dropCap=\"drop\" w:lines=\"3\" w:hSpace=\"80\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/>";
+    // The same with the style in the letters too: then there is nothing to say.
+    let body: String = ["", "<w:pStyle w:val=\"Red\"/>"].map(|style| format!("<w:p><w:pPr>{style}{frame}</w:pPr><w:r><w:t>E</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"Red\"/></w:pPr><w:r><w:t>rase</w:t></w:r></w:p>")).concat();
+    q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
+    let styles = String::from_utf8(q.part("word/styles.xml").unwrap().to_vec()).unwrap();
+    q.set("word/styles.xml", styles.replace("</w:styles>", "<w:style w:type=\"paragraph\" w:styleId=\"Red\"><w:name w:val=\"Red\"/><w:rPr><w:b/><w:color w:val=\"C00000\"/></w:rPr></w:style></w:styles>").into_bytes());
+    let odt = from_docx(&q.write().unwrap()).unwrap().bytes;
+    let c = part(&odt, "content.xml");
+    assert_eq!(c.matches("fo:font-weight=\"normal\"").count(), 1, "{c}");
+    let d = open(&to_docx(&odt).unwrap().bytes);
+    let looks: Vec<_> = paragraphs(&d).iter().map(|p| (p.text(), p.chunks[0].prop.color, p.chunks[0].prop.bold)).collect();
+    let red = looks[1].1;
+    assert!(looks[0].1 != red && !looks[0].2 && looks[1].2, "{looks:?}");
+    assert_eq!(looks[2..].iter().map(|l| (l.1, l.2)).collect::<Vec<_>>(), [(red, true); 2], "{looks:?}");
+}
+
 #[test]
 fn libreoffice_features_reach_word() {
     let styles = "<text:linenumbering-configuration text:number-lines=\"true\" text:offset=\"0.5cm\" style:num-format=\"1\" text:number-position=\"left\" text:increment=\"1\" text:restart-on-page=\"true\"/>";

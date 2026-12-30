@@ -70,7 +70,8 @@ En ODT la numeración de líneas es la misma en todo el documento: la de cada se
 En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	Em RTF a proteção do documento vai sem a palavra-passe: qualquer pessoa pode removê-la.
 En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	Em ODT a proteção do documento vai sem a palavra-passe: com outros programas qualquer pessoa pode removê-la.
 En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	Em ODT o documento não fica protegido: com outros programas qualquer pessoa pode alterá-lo.
-Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Os contornos que só estão na primeira página de uma secção, ou em todas menos ela, são guardados em ODT em todas.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT, pero otros programas los enseñan en todas.	Os contornos que só estão na primeira página de uma secção, ou em todas menos ela, são guardados em ODT, mas outros programas mostram-nos em todas.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en RTF en todas.	Os contornos que só estão na primeira página de uma secção, ou em todas menos ela, são guardados em RTF em todas.
 los sonidos al hacer clic se pierden	os sons ao clicar perdem-se
 los párrafos distribuidos de lado a lado quedan justificados	os parágrafos distribuídos de lado a lado ficam justificados
 los degradados que no salen del centro cambian un poco	os gradientes que não saem do centro mudam um pouco
@@ -313,7 +314,7 @@ No es un documento de Word.	Não é um documento do Word.
 XML dañado: {}	XML danificado: {}
 instrucción sin cerrar	instrução por fechar
 cierre de más	fecho a mais
-La alineación vertical de la página no se guarda en ODT.	O alinhamento vertical da página não é guardado em ODT.
+La alineación vertical de la página se guarda en ODT, pero otros programas ponen el texto arriba.	O alinhamento vertical da página é guardado em ODT, mas outros programas põem o texto em cima.
 Hay contenido incrustado de otro formato que no se ve.	Há conteúdo incorporado de outro formato que não é mostrado.
 Las ecuaciones se convierten en texto sencillo.	As equações são convertidas em texto simples.
 Las formas de dibujo no se guardan en ODT.	As formas de desenho não são guardadas em ODT.
@@ -1540,3 +1541,7 @@ Los tachados y los marcos incompletos de las ecuaciones se guardan en ODT como u
 Las listas de validación con comas en sus valores se parten por ellas en Excel	As listas de validação com vírgulas nos valores são divididas por elas no Excel
 Los mensajes de las validaciones se cortan: Excel los admite de 255 letras como mucho y sus títulos de 32	As mensagens das validações são cortadas: o Excel aceita no máximo 255 letras, e 32 nos títulos
 Algún filtro no se traduce: las filas que oculta siguen ocultas	Algum filtro não é convertido: as linhas que oculta continuam ocultas
+Los bordes de letra que no son iguales en los cuatro lados se guardan en ODT, pero en DOCX y RTF quedan como un recuadro.	Os limites de carateres que não são iguais nos quatro lados são guardados em ODT, mas em DOCX e RTF ficam como uma caixa.
+el borde de color de las letras se guarda, pero otros programas no lo enseñan	o contorno colorido das letras é guardado, mas outros programas não o mostram
+en un PPTX la inclinación de las imágenes solo la enseña este programa: en los demás salen derechas	num PPTX só este programa mostra a inclinação das imagens: nos outros aparecem direitas
+algunas formas inclinadas salen derechas	algumas formas inclinadas aparecem direitas

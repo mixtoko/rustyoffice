@@ -1024,29 +1024,40 @@ impl ChartDialog {
                 v => Ok(Some(v)),
             }
         };
+        // The same for what a file keeps without decimals; `50%` is what a field of percentages says.
+        let entire = |id: u8, a: f64, b: f64| -> Result<Option<Option<f64>>, String> {
+            let Some(t) = self.changed(d, id) else { return Ok(None) };
+            match field_number(t.trim().trim_end_matches('%'))?.map(whole).transpose()? {
+                Some(v) if v < a || v > b => Err(trf!("Escribe un número entre {} y {}", a, b)),
+                v => Ok(Some(v)),
+            }
+        };
         match self.tab {
             0 => {
                 let (size, under, over) = (within(BIN_SIZE, 0., f64::MAX)?, within(UNDER, f64::MIN, f64::MAX)?, within(OVER, f64::MIN, f64::MAX)?);
                 if let Some(Modern::Histogram(b) | Modern::Pareto(Some(b))) = &mut g.modern {
                     if let Some(v) = size.flatten().filter(|v| *v > 0.) {
                         if b.count.is_some() {
-                            b.count = Some(v.clamp(1., 500.) as usize);
+                            if !(1. ..=500.).contains(&v) {
+                                return Err(trf!("Escribe un número entre {} y {}", 1, 500));
+                            }
+                            b.count = Some(whole(v)? as usize);
                         } else {
                             b.width = b.width.map(|_| v);
                         }
                     }
                     (b.under, b.over) = (under.unwrap_or(b.under), over.unwrap_or(b.over));
                 }
-                let (apart, second) = (within(SPLIT_N, 0., 1000.)?, within(SPLIT_SIZE, 5., 200.)?);
-                let (gap, overlap, hole, angle) = (within(GAP, 0., 500.)?, within(OVERLAP, -100., 100.)?, within(HOLE, 1., 90.)?, within(ANGLE, 0., 360.)?);
+                let (apart, second) = (entire(SPLIT_N, 0., 1000.)?, entire(SPLIT_SIZE, 5., 200.)?);
+                let (gap, overlap, hole, angle) = (entire(GAP, 0., 500.)?, entire(OVERLAP, -100., 100.)?, entire(HOLE, 10., 90.)?, entire(ANGLE, 0., 360.)?);
                 let least = if self.group().solid.is_some() { -90. } else if self.group().kind.is_round() { 10. } else { 0. };
-                let (tilt, perspective) = (within(TILT, least, 90.)?, within(PERSPECTIVE, 0., 100.)?);
+                let (tilt, perspective) = (entire(TILT, least, 90.)?, within(PERSPECTIVE, 0., 100.)?);
                 for q in &mut g.groups {
                     if let Some(v) = tilt.filter(|_| q.tilt.is_some()) {
-                        q.tilt = Some(v.map_or(if q.is_cake() { 30. } else { Solid::SEEN.0 }, |v| v.round() as f32));
+                        q.tilt = Some(v.map_or(if q.is_cake() { 30. } else { Solid::SEEN.0 }, |v| v as f32));
                     }
                     if let (Some(v), Some(s)) = (perspective, &mut q.solid) {
-                        s.perspective = v.map_or(30, |v| (v * 2.).round() as u32);
+                        s.perspective = v.map_or(Ok(30.), |v| whole(v * 2.))? as u32;
                     }
                     if let Some(v) = gap.filter(|_| matches!(q.kind, ChartKind::Bars { .. })) {
                         q.gap = v.unwrap_or(150.) as u32;
@@ -1125,8 +1136,8 @@ impl ChartDialog {
                 }
             }
             4 => {
-                let (width, size, degree) = (within(WIDTH, 0., 100.)?, within(M_SIZE, 2., 72.)?, within(DEGREE, 2., 255.)?);
-                let (error, apart, forward) = (within(E_SIZE, 0., f64::MAX)?, within(APART, 0., 400.)?, within(FORWARD, 0., 1e6)?);
+                let (width, size, degree) = (within(WIDTH, 0., 100.)?, entire(M_SIZE, 2., 72.)?, entire(DEGREE, 2., 255.)?);
+                let (error, apart, forward) = (within(E_SIZE, 0., f64::MAX)?, entire(APART, 0., 400.)?, within(FORWARD, 0., 1e6)?);
                 let (backward, intercept, across) = (within(BACKWARD, 0., 1e6)?, within(INTERCEPT, f64::MIN, f64::MAX)?, within(E_ACROSS_SIZE, 0., f64::MAX)?);
                 let Some(s) = g.series_mut().nth(self.series) else { return Ok(()) };
                 if let (Some(p), Some(t)) = (self.point.checked_sub(1), self.changed(d, P_LABEL)) {

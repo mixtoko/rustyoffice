@@ -597,3 +597,40 @@ fn a_heading_in_a_list_says_which_one() {
     };
     assert_eq!(marks(back), marks(b));
 }
+
+/// A field that is locked says what it said, also where ODF has one like it, which would be counted again.
+#[test]
+fn fields_that_are_locked_stay_locked() {
+    for i in ["DATE \\@ &quot;d/M/yyyy&quot;", "TIME", "PAGE", "SEQ Figure \\* ARABIC", "AUTHOR", "REF m \\h", "PAGEREF m \\h", "FILENAME", "MERGEFIELD a", "SECTIONPAGES", "=1+1"] {
+        let old = format!("<w:p><w:r><w:fldChar w:fldCharType=\"begin\" w:fldLock=\"1\"/></w:r><w:r><w:instrText> {i} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>7</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>");
+        let new = format!("<w:p><w:fldSimple w:instr=\" {i} \" w:fldLock=\"1\"><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p>");
+        for (body, locked) in [(old.clone(), 1), (new, 1), (old.replace(" w:fldLock=\"1\"", ""), 0)] {
+            let x = docx(&body, "", "", "", "");
+            let (content, back, _) = round(&x);
+            let doc = String::from_utf8(ooxml::Package::from_bytes(back).unwrap().part("word/document.xml").unwrap()).unwrap();
+            assert_eq!(doc.matches("w:fldLock=\"1\"").count(), locked, "{doc}");
+            assert!(doc.contains(i) && doc.matches(">7<").count() == 1 && doc.matches("\"begin\"").count() + doc.matches("<w:fldSimple").count() == 1, "{doc}");
+            assert_eq!(content.matches("ro:locked").count(), locked, "{content}");
+            assert!(locked == 0 || i.starts_with("SEQ") || content.contains("<field:fieldmark-separator/>7<field:fieldmark-end/>"), "{content}");
+        }
+    }
+}
+
+/// And so is an index, that has its own place in an ODT.
+#[test]
+fn an_index_that_is_locked_stays_locked() {
+    for (i, lock) in [("TOC \\o &quot;1-3&quot; \\h", true), ("TOC \\o &quot;1-3&quot; \\h", false), ("INDEX \\c &quot;1&quot;", true), ("BIBLIOGRAPHY", true)] {
+        let said = if lock { " w:fldLock=\"1\"" } else { "" };
+        for body in [
+            format!("<w:p><w:r><w:fldChar w:fldCharType=\"begin\"{said}/></w:r><w:r><w:instrText> {i} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>One</w:t></w:r></w:p><w:p><w:r><w:t>Two</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p><w:p/>"),
+            format!("<w:p><w:r><w:fldChar w:fldCharType=\"begin\"{said}/></w:r><w:r><w:instrText> {i} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>One</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p><w:p/>"),
+        ] {
+            let x = docx(&body, "", "", "", "");
+            let (content, back, _) = round(&x);
+            let doc = String::from_utf8(ooxml::Package::from_bytes(back).unwrap().part("word/document.xml").unwrap()).unwrap();
+            assert_eq!((doc.matches("w:fldLock=\"1\"").count(), content.matches(" ro:locked=\"true\"").count()), (lock as usize, lock as usize), "{i} {doc} {content}");
+            let rtf = String::from_utf8(super::to_rtf(&x, &mut |_, _| None).unwrap().bytes).unwrap();
+            assert_eq!(rtf.matches("\\field\\fldlock").count(), lock as usize, "{rtf}");
+        }
+    }
+}

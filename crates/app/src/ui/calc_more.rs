@@ -325,7 +325,11 @@ impl App {
                 1 => Spread::Uniform(v.number(2)?, v.number(3)?),
                 _ => Spread::Normal(v.number(4)?, v.number(5)?),
             };
-            let decimals = if v.choice(1) == 0 || v.text(6).is_empty() { None } else { Some(v.number(6)?.clamp(0., 15.) as u8) };
+            let decimals = if v.choice(1) == 0 || v.text(6).is_empty() { None } else { Some(v.number(6).and_then(super::dialog::whole)?) };
+            if decimals.is_some_and(|n| !(0. ..=15.).contains(&n)) {
+                return Err("Los decimales van de 0 a 15".into());
+            }
+            let decimals = decimals.map(|n| n as u8);
             // Empty ones are written too.
             let (cells, ranges) = (ranges.iter().map(super::apart::size).sum(), ranges.clone());
             app.dialog_apart(cells, move |e, l| e.fill_random(l, i, &ranges, spread, decimals, seed()), |_, _| ()).map(drop)

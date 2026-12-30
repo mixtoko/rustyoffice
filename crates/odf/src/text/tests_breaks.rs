@@ -709,6 +709,36 @@ fn every_page_break_is_still_one() {
     assert_eq!((a.lines().count(), &a), (2, &b));
 }
 
+/// One in the middle of a paragraph does not make two of it: neither in a list, nor in a cell, nor in columns.
+#[test]
+fn a_break_in_the_middle_leaves_one_paragraph() {
+    let (x, y) = ("<w:r><w:t>x</w:t></w:r>", "<w:r><w:rPr><w:b/></w:rPr><w:t>y</w:t></w:r>");
+    let column = PAGE.replace("page", "column");
+    let numbering = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>";
+    let indent = "<w:pPr><w:spacing w:before=\"240\"/><w:ind w:firstLine=\"720\"/></w:pPr>";
+    let list = "<w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr>";
+    let two = "<w:sectPr><w:cols w:num=\"2\"/></w:sectPr>";
+    for (p, end, n) in [
+        (format!("<w:p>{indent}{x}{PAGE}{y}</w:p>"), "", 1),
+        (format!("<w:p>{indent}{x}{PAGE}{y}{PAGE}{x}</w:p>"), "", 2),
+        (format!("<w:p>{list}{x}{PAGE}{y}</w:p><w:p>{list}{x}</w:p>"), "", 1),
+        (cells(&[format!("<w:p>{x}{PAGE}{y}</w:p>"), said("c")]), "", 1),
+        (format!("<w:p>{indent}{x}{column}{y}</w:p>"), two, 1),
+        (format!("<w:p>{indent}{x}{column}{y}</w:p>"), "", 1),
+    ] {
+        let docx = super::tests_roundtrip::docx(&(said("a") + &p + &said("b") + end), "", "", numbering, "");
+        let odt = from_docx(&docx).unwrap().bytes;
+        assert!(part(&odt).matches(" ro:goes-on=\"true\"").count() == n, "{p}");
+        let xml = |b: Vec<u8>| String::from_utf8(Package::from_bytes(b).unwrap().part("word/document.xml").unwrap()).unwrap();
+        let back = xml(to_docx(&odt).unwrap().bytes);
+        assert_eq!(back.matches("<w:br w:type=").count(), n, "{back}");
+        assert_eq!(back.matches("</w:p>").count(), xml(docx.clone()).matches("</w:p>").count(), "{back}");
+        assert!(!back.contains("pageBreakBefore"), "{back}");
+        let [a, b] = before_and_after(docx);
+        assert_eq!(a, b, "{p}");
+    }
+}
+
 /// A paragraph with only a page break, under a page that is full: as an empty line it did not fit, and
 /// there was one page more.
 #[test]

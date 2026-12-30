@@ -1,7 +1,7 @@
 //! Tables on slides: choosing several cells by dragging over them, merging and splitting, and the
 //! dialog of style, borders, fill and margins.
 use super::super::dialog::docked::{named, narrow_rows};
-use super::super::dialog::{number, Act, Content, Control, Dialog};
+use super::super::dialog::{number, whole, Act, Content, Control, Dialog};
 use super::super::measures;
 use super::objects::{cm, obj, trim, OpO};
 use super::*;
@@ -469,7 +469,7 @@ impl Content for Split {
         vec![vec![tag("Filas"), Control::TextField { id: ROWS, width: 70. }], vec![tag(crate::lang::trc("menú", "Columnas")), Control::TextField { id: COLS, width: 70. }]]
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let n = |id: u8| number(d.text(id)).filter(|v| (1.0..=50.).contains(v)).map(|v| v.round() as usize).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(id).trim(), 1, 50));
+        let n = |id: u8| number(d.text(id)).filter(|v| (1.0..=50.).contains(v)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(id).trim(), 1, 50)).and_then(whole).map(|v| v as usize);
         let (r, c, id, cell) = (n(ROWS)?, n(COLS)?, self.id, self.cell);
         app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.split_cell(v.current, id, cell, r, c));
         Ok(())

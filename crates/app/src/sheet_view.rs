@@ -1755,7 +1755,7 @@ impl SheetView {
     }
     /// The note of a cell, or all that was said there.
     pub fn comment_of(&self, h: &Sheet, p: (u32, u32)) -> Option<String> {
-        h.threads.get(&p).map(|t| crate::ui::told(t)).or_else(|| h.comments.get(&p).cloned())
+        h.threads.get(&p).map(|t| crate::ui::told(t)).or_else(|| h.comments.get(&p).map(|t| t.chars().take(4000).collect()))
     }
     pub fn link_at(&self, x: f32, y: f32) -> Option<String> {
         self.whole_link_at(x, y, spreadsheet::eval::LINK_OVER).map(|k| k.target)

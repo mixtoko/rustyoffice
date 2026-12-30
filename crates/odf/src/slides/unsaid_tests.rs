@@ -22,6 +22,7 @@ fn what_an_odp_goes_without_is_told() {
         (format!("<a:ln w=\"50000\"><a:gradFill>{stops}</a:gradFill></a:ln>"), plain(), "degradado o con trama se guardan"),
         (String::new(), text("", &format!("><a:gradFill>{stops}</a:gradFill>")), "degradado o con trama se guardan"),
         (String::new(), text("", "><a:blipFill><a:tile/></a:blipFill>"), "con una imagen"),
+        (String::new(), text("", &format!("><a:ln w=\"12700\">{red}</a:ln>")), "borde de color"),
         (String::new(), text("algn=\"dist\"", ">"), "distribuidos"),
         (format!("<a:gradFill>{stops}<a:path path=\"circle\"><a:fillToRect r=\"100000\" b=\"100000\"/></a:path></a:gradFill>"), plain(), "del centro"),
     ] {
@@ -29,6 +30,11 @@ fn what_an_odp_goes_without_is_told() {
         assert!(w.len() == 1 && w[0].contains(what), "{what}: {w:?}");
     }
     let centred = format!("<a:gradFill>{stops}<a:path path=\"circle\"><a:fillToRect l=\"50000\" t=\"50000\" r=\"50000\" b=\"50000\"/></a:path></a:gradFill><a:ln cmpd=\"sng\">{red}</a:ln>");
+    // Letters that are only their outline are so in ODF too, and a line of nothing is none.
+    for ln in [format!("><a:ln w=\"12700\">{red}</a:ln><a:noFill/>"), "><a:ln w=\"12700\"><a:noFill/></a:ln>".into()] {
+        let w = told("", &text("", &ln));
+        assert!(w.is_empty(), "{w:?}");
+    }
     let w = told(&centred, &text("algn=\"just\"", &format!(" u=\"sng\"><a:uFill>{red}</a:uFill>")));
     assert!(w.is_empty(), "{w:?}");
 }

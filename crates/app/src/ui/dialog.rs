@@ -762,6 +762,10 @@ pub(super) fn paint_looks(o: &mut Vec<Command>, v: &[Vec<CellLook>], c: Rect, t:
 pub(super) fn number(s: &str) -> Option<f64> {
     s.trim().replace(',', ".").parse::<f64>().ok().filter(|x| x.is_finite())
 }
+/// For what there is no half of: a number with decimals is refused, not rounded without saying it.
+pub(super) fn whole(x: f64) -> Result<f64, String> {
+    if x.fract() == 0. { Ok(x) } else { Err("Escribe un número entero".into()) }
+}
 /// An amount typed in a field, as in a cell: with the separators of the thousands of the locale, a
 /// percentage or a currency. Dates, only where they are asked for with the calendar of the workbook.
 pub(super) fn quantity(s: &str, dates: Option<bool>) -> Option<f64> {

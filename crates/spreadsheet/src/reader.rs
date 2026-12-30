@@ -636,7 +636,8 @@ impl ReadState<'_> {
     }
 
     fn comments(&self, p: &mut Package, h: &mut Sheet) {
-        let crop = |s: &str| s.trim().chars().take(4000).collect::<String>();
+        // All that Excel lets a note have: what is not read would go when it is changed.
+        let crop = |s: &str| s.trim().chars().take(crate::notes::MAX_TEXT).collect::<String>();
         for r in self.rels.values().filter(|r| r.kind == "comments") {
             let Ok(n) = p.xml(&r.target) else { continue };
             let authors: Vec<&str> = n.child("authors").iter().flat_map(|a| a.all_items("author")).map(|a| a.text.trim()).collect();

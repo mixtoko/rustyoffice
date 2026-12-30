@@ -45,6 +45,31 @@ fn letters_keep_what_word_does_not_have() {
     }
 }
 
+/// Word has one border for the four sides of some letters: an ODT with others keeps them, and says so for the rest.
+#[test]
+fn letters_with_a_border_on_some_sides() {
+    for (p, lost) in [
+        (r##"loext:border-top="none" loext:border-bottom="1pt solid #ff0000" loext:border-left="none" loext:border-right="none""##, true),
+        (r##"fo:border-bottom="1pt solid #ff0000""##, true),
+        (r##"loext:border-bottom="1pt solid #ff0000" loext:padding="0.1cm""##, true),
+        (r##"loext:border="1pt solid #ff0000""##, false),
+        (r##"fo:border="1pt solid #ff0000" fo:padding="0.1cm""##, false),
+    ] {
+        let auto = format!(r#"<style:style style:name="T1" style:family="text"><style:text-properties {p}/></style:style>"#);
+        let docx = to_docx(&odt("", &auto, r#"<text:p>uno <text:span text:style-name="T1">dos</text:span></text:p>"#, "")).unwrap();
+        // It is said where it is lost: not on opening it.
+        assert!(docx.warnings.is_empty(), "{:?}", docx.warnings);
+        assert_eq!(looks::uneven_in_docx(&docx.bytes), lost, "{p}");
+        assert_eq!(to_rtf(&docx.bytes, &mut |_, _| None).unwrap().warnings, if lost { vec![looks::SOME_SIDES.to_string()] } else { vec![] }, "{p}");
+        let mut e = Editor::new(docx.bytes.clone()).unwrap();
+        e.format_value((e.start(), e.final_()), &[CharFormat::Clear]).unwrap();
+        assert!(!looks::uneven_in_docx(&e.bytes().unwrap()), "{p}");
+        let x = part(&from_docx(&docx.bytes).unwrap().bytes, "content.xml");
+        assert!(x.contains(r##"border-bottom="1pt solid #ff0000""##) || !lost, "{x}");
+        assert!(x.matches("solid #").count() == 1 || !lost, "{x}");
+    }
+}
+
 #[test]
 fn what_is_changed_is_not_undone_by_what_was_kept() {
     let auto = r#"<style:style style:name="T1" style:family="text"><style:text-properties fo:font-weight="300" style:text-blinking="true"/></style:style>"#;
