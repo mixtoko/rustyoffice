@@ -439,7 +439,7 @@ fn what_will_be_typed_fits_in_a_field() {
     let list = field("<w:dropDownList><w:listItem w:displayText=\"No\" w:value=\"1\"/><w:listItem w:displayText=\"In the afternoon, from five\" w:value=\"2\"/></w:dropDownList>");
     let text = field("<w:text/>");
     let cell = |s: &str| format!("<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr><w:p>{s}</w:p></w:tc>");
-    let body = format!("<w:p>{text}</w:p><w:p>{list}</w:p><w:p>{text}<w:r><w:t xml:space=\"preserve\"> and </w:t></w:r></w:p><w:tbl><w:tblGrid><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr>{}{}</w:tr></w:tbl>", cell(&text), cell(""));
+    let body = format!("<w:p>{text}</w:p><w:p>{list}</w:p><w:p>{text}<w:r><w:t xml:space=\"preserve\"> and </w:t></w:r></w:p><w:p>{text}<w:r><w:t xml:space=\"preserve\"> </w:t></w:r></w:p><w:p><w:r><w:t xml:space=\"preserve\">Name: </w:t></w:r>{text}<w:r><w:t xml:space=\"preserve\"> </w:t></w:r></w:p><w:tbl><w:tblGrid><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr>{}{}</w:tr></w:tbl>", cell(&text), cell(""));
     let mut q = document::blank::template();
     q.set("word/document.xml", format!("<w:document {ns}><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
     let e = document::edit::Editor::from_package(q).unwrap();
@@ -448,6 +448,7 @@ fn what_will_be_typed_fits_in_a_field() {
     let b = create_with(&p, &Options { forms: Arc::new(f), ..Default::default() }, &Default::default()).unwrap();
     let s = String::from_utf8_lossy(&b).into_owned();
     let wide: Vec<f32> = s.split("/Rect[").skip(1).map(|x| x.split(']').next().unwrap().split(' ').map(|x| x.parse().unwrap()).collect::<Vec<f32>>()).map(|r| r[2] - r[0]).collect();
-    assert_eq!(wide.len(), 4, "{wide:?}");
-    assert!(wide[0] > 150. && wide[1] > 100. && wide[2] < 40. && (60. ..=100.).contains(&wide[3]), "{wide:?}");
+    assert_eq!(wide.len(), 6, "{wide:?}");
+    // A space after it, as the one put with a new field, does not take its room.
+    assert!(wide[0] > 150. && wide[1] > 100. && wide[2] < 40. && wide[3] > 150. && wide[4] > 150. && (60. ..=100.).contains(&wide[5]), "{wide:?}");
 }

@@ -150,8 +150,17 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
         }
         let right = bbox[0] + bbox[2];
         let follows = |t: &&layout::PageText| t.y < bbox[1] + bbox[3] && t.y + t.h > bbox[1] && t.x + t.w > right + 0.5;
+        // Where what is seen of it begins: the spaces after the field do not take its room.
+        let seen = |t: &layout::PageText| {
+            let all = &*t.shape.text;
+            let own = t.source.p == f.end.p && !t.source.fixed && t.is_level() && t.source.begin < b && b < t.until();
+            let from = if own { t.byte_of(b) } else { 0 };
+            let rest = all.get(from..).unwrap_or(all);
+            let blank = rest.len() - rest.trim_start().len();
+            (blank < rest.len()).then(|| if own { t.x + t.shape.x_of(from + blank) * t.size } else { t.x })
+        };
         // Only the first ones: each one looks at the whole page.
-        let next = if v.len() < MAX_NAMED { pages[page].texts.iter().filter(follows).map(|t| t.x).min_by(f32::total_cmp) } else { Some(right) };
+        let next = if v.len() < MAX_NAMED { pages[page].texts.iter().filter(follows).filter_map(seen).min_by(f32::total_cmp) } else { Some(right) };
         // Nor out of its cell, or into the margin.
         let cells = pages[page].tables.iter().flat_map(|t| &t.cells).map(|c| c.bbox);
         let cell = cells.filter(|c| c[0] <= bbox[0] + 1. && right <= c[0] + c[2] + 1. && c[1] <= bbox[1] + 1. && bbox[1] < c[1] + c[3]).map(|c| c[0] + c[2]).min_by(f32::total_cmp);
