@@ -5,7 +5,7 @@ use crate::table::side;
 use crate::{Checkpoints, Relaid, DrawList, Page, After, SourcePos};
 use render::{Fonts, Command, Dash};
 use document::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
 mod drop_cap;
@@ -14,6 +14,7 @@ mod frames;
 pub(crate) mod heads;
 mod letterhead;
 mod line_numbers;
+pub(crate) mod page_fields;
 mod rows;
 pub(crate) mod linked;
 
@@ -31,6 +32,8 @@ pub(crate) struct Piece {
     pub tied: bool,
     /// The row of a table inside a cell, still to be drawn (`table::drawn`).
     pub row: Option<Box<crate::table::LaidTable>>,
+    /// If what it says depends on its page, how to lay it out again on another one.
+    pub page: Option<Box<page_fields::Paged>>,
 }
 #[derive(Clone, PartialEq)]
 struct Excluded {
@@ -146,10 +149,10 @@ type StoryKey = (usize, usize, bool, u32, u32);
 type Heading = (String, Option<u8>, String);
 
 impl PageState {
-    /// The heading a field shows.
-    fn heading(&self, r: &document::fields::StyleRef) -> Option<&str> {
+    /// The heading a field shows: the first or the last one of the page, or the one before it.
+    fn heading(&self, r: &document::fields::StyleRef, last: bool) -> Option<&str> {
         let is = |h: &&Heading| r.is(&h.0, h.1);
-        let here = if r.last { self.headings.iter().rev().find(is) } else { self.headings.iter().find(is) };
+        let here = if last { self.headings.iter().rev().find(is) } else { self.headings.iter().find(is) };
         here.or_else(|| self.earlier.iter().find(is)).map(|h| h.2.as_str())
     }
     /// The last ones there are at its end, one of each style.
@@ -313,13 +316,19 @@ pub(crate) struct Engine<'a> {
     is_blank: bool,
     y_max: f32,
     limit: Option<f32>,
-    remaining_notes: Vec<Piece>,
+    remaining_notes: VecDeque<Piece>,
     heights: HashMap<(usize, usize, bool), f32>,
     /// What they leave for the text.
     pub rooms: Vec<heads::Room>,
     /// Something laid out does not depend only on its text: it shows the number of the page, a
     /// field, a note or a comment.
     pub varies: bool,
+    /// Something laid out since this was last cleared shows the number of its page.
+    pub says_page: bool,
+    /// Some piece has to be laid out again if it goes to another page.
+    any_paged: bool,
+    /// The next line has all its atoms, whatever they take: whether it is the last one of its paragraph.
+    pub(crate) whole_line: Option<bool>,
     /// Room for the pieces of a text, kept from one to the next.
     pub chunks: Vec<(usize, usize, bool, bool)>,
     /// The cells already laid out, while a change is.
@@ -555,10 +564,13 @@ impl<'a> Engine<'a> {
             is_blank: true,
             y_max: 0.,
             limit: None,
-            remaining_notes: vec![],
+            remaining_notes: VecDeque::new(),
             heights: HashMap::new(),
             rooms: vec![],
             varies: false,
+            says_page: false,
+            any_paged: false,
+            whole_line: None,
             chunks: vec![],
             over: doc.background,
             cells: None,
@@ -768,8 +780,7 @@ impl<'a> Engine<'a> {
         let first_number = self.first_line_number();
         let earlier = self.page_list.last().map(|p| p.last_headings()).unwrap_or_default();
         self.page_list.push(PageState { sec: self.sec, until: self.sec, num, first_line, first_number, earlier, ..Default::default() });
-        self.page_num = number(num, &self.s().page_num_format);
-        self.page_value = (num, self.sec);
+        self.say_page();
         let en = std::mem::replace(&mut self.in_body, false);
         let (hc, hp) = (self.story_height(false), self.story_height(true));
         self.in_body = en;
@@ -789,8 +800,15 @@ impl<'a> Engine<'a> {
         self.col = 0;
         self.is_blank = true;
         self.limit = None;
-        let rest = std::mem::take(&mut self.remaining_notes);
-        self.set_notes(rest);
+        // Only what fits is taken out: the rest may go through many pages.
+        let mut rest = std::mem::take(&mut self.remaining_notes);
+        while let Some(p) = rest.pop_front() {
+            if let Some(p) = self.place_note(p) {
+                rest.push_front(p);
+                break;
+            }
+        }
+        self.remaining_notes = rest;
         if self.watch {
             self.began = Some(self.column_start(0)).filter(|_| self.remaining_notes.is_empty() && self.drop.is_none());
         }
@@ -809,15 +827,21 @@ impl<'a> Engine<'a> {
 
     fn set_notes(&mut self, v: Vec<Piece>) {
         for p in v {
-            let fits = self.page_idx().notes_height + p.height <= (self.floor - self.ceiling) * 0.8;
-            if self.remaining_notes.is_empty() && (fits || self.page_idx().notes.is_empty()) {
-                let g = self.page_idx();
-                g.notes_height += p.height;
-                g.notes.push(p);
-            } else {
-                self.remaining_notes.push(p);
-            }
+            let left = if self.remaining_notes.is_empty() { self.place_note(p) } else { Some(p) };
+            self.remaining_notes.extend(left);
         }
+    }
+    /// Puts a piece of a note at the foot of the page, saying its number: given back if it does not fit.
+    fn place_note(&mut self, p: Piece) -> Option<Piece> {
+        let fits = self.page_idx().notes_height + p.height <= (self.floor - self.ceiling) * 0.8;
+        if !fits && !self.page_idx().notes.is_empty() {
+            return Some(p);
+        }
+        let p = crate::table::drawn(self.on_this_page(p));
+        let g = self.page_idx();
+        g.notes_height += p.height;
+        g.notes.push(p);
+        None
     }
     fn measure_notes(&mut self, v: &[usize]) -> Vec<Piece> {
         let s = self.s();
@@ -826,7 +850,8 @@ impl<'a> Engine<'a> {
         for i in v {
             let Some(n) = self.doc.notes.get(*i).filter(|n| !self.at_the_end(n)) else { continue };
             self.note_now = self.marks.is_some().then_some(*i);
-            o.append(&mut self.stack_up(&n.blocks, w));
+            // The rows of a table are drawn in their page.
+            o.append(&mut self.stack_waiting(&n.blocks, w));
             self.note_now = None;
         }
         o
@@ -877,6 +902,7 @@ impl<'a> Engine<'a> {
                     }
                     Block::Table(t) if t.float.is_some() && self.stack_table(t, ant, &b[i + 1..], w, used, (paper, story), &mut beside, &mut v) => {}
                     Block::Table(t) => {
+                        let mut parts = page_fields::Parts::new(t, w);
                         let mut t = self.measure_table(t, w);
                         let mut borders = vec![];
                         let n = t.rows.len();
@@ -889,6 +915,7 @@ impl<'a> Engine<'a> {
                             if story {
                                 z.d.tables.extend(t.on_page(i, 0.));
                             }
+                            z.page = self.part_of(&mut parts, &t, i);
                             let mut notes = vec![];
                             Engine::paint_row(&mut t, i, &mut z.d, &mut borders, &mut notes, 0., false);
                             z.d.cmds.append(&mut borders);
@@ -925,18 +952,30 @@ impl<'a> Engine<'a> {
         // With a limit, the text is taken in growing pieces: only what reaches it is shaped.
         let mut budget = if room.is_finite() { 16 << 10 } else { usize::MAX };
         let mut ls: Vec<Line> = vec![];
+        let before = std::mem::take(&mut self.says_page);
+        let start = beside.as_ref().map_or(0., |b| b.0);
         let drawn = beside.as_mut().map_or(vec![], |(y, boxes)| self.stack_floats(p, *y, space.0, w, boxes));
+        let beside_says = std::mem::take(&mut self.says_page);
+        let mut says = beside_says;
+        // The lines that depend on the page.
+        let mut kept: Vec<page_fields::Kept> = vec![];
+        let mut fields: Option<Arc<page_fields::Fields>> = None;
+        let atoms;
         let around = beside.filter(|(y, boxes)| boxes.iter().any(|e| e.bbox[1] + e.bbox[3] > *y));
         // How far down each line goes to pass an object.
         let mut gaps: Vec<f32> = vec![];
         loop {
             let (mut at, complete) = self.atoms_upto(p, budget);
+            let shown = std::mem::take(&mut self.says_page);
+            says |= shown;
+            kept.clear();
             let pictures = around.is_some() && at.iter().any(is_inline);
             let mut i = 0;
             let mut height = space.0;
             ls.clear();
             gaps.clear();
             loop {
+                let mut limits = (0., w);
                 let (l, j) = match &around {
                     _ if at.is_empty() => {
                         if let Some((y, boxes)) = &around {
@@ -956,11 +995,17 @@ impl<'a> Engine<'a> {
                         let ends = |_: &Self, y: f32, h: f32| boxes.iter().map(|e| [e.bbox[1], e.bbox[1] + e.bbox[3]]).filter(|[a, b]| *a < y + h && *b > y + 0.01).map(|e| e[1]).reduce(f32::min);
                         let (free, _, l, j) = self.line_around(p, &mut at, i, y, w, 0., pictures, &band, &ends);
                         gaps.push(free.0 - y);
+                        limits = (free.1, free.2);
                         height += free.0 - y;
                         (l, j)
                     }
                     None => self.line(p, &mut at, i, 0., w, w),
                 };
+                // An object with text shows it when it is drawn: those that hang from the line, later.
+                let inside = std::mem::take(&mut self.says_page);
+                if inside || beside_says && ls.is_empty() || self.in_body && !at.is_empty() && (shown || l.floats.iter().any(|f| page_fields::has_text(&f.0.drawing))) && fields.get_or_insert_with(|| page_fields::Fields::of(p, self.doc)).in_atoms(p, &at[i..j]) {
+                    kept.push(page_fields::Kept { line: ls.len(), atoms: i..j.min(at.len()), room: limits });
+                }
                 height += l.height;
                 ls.push(l);
                 i = j;
@@ -970,6 +1015,7 @@ impl<'a> Engine<'a> {
             }
             // The lines are those of the whole text if more atoms than the next one were left.
             if complete || i + 1 < at.len() {
+                atoms = page_fields::Atoms::of_lines(if kept.is_empty() { vec![] } else { at }, &kept);
                 break;
             }
             budget = budget.saturating_mul(4);
@@ -982,6 +1028,8 @@ impl<'a> Engine<'a> {
         // A gradient goes over all the lines, and each one is drawn on its own.
         let whole: f32 = if p.prop.gradient.is_some() { ls.iter().map(|l| l.height).sum() } else { 0. };
         let mut above = 0.;
+        let own = (!kept.is_empty()).then(|| (Arc::new(p.clone()), fields.unwrap_or_else(|| page_fields::Fields::of(p, self.doc))));
+        let mut kept = kept.into_iter().zip(atoms).peekable();
         for (k, l) in ls.into_iter().enumerate() {
             let part = if whole > 0. { (above, (whole - above - l.height).max(0.)) } else { (0., 0.) };
             above += l.height;
@@ -990,13 +1038,25 @@ impl<'a> Engine<'a> {
                 let tied = k > 0 && v.last().is_some_and(|z| z.tied);
                 v.push(Piece { height, tied, ..Default::default() });
             }
-            self.stack_line(p, l, &e, (k == 0, k + 1 == n), part, w, &mut done, v);
+            let (first, drawn_yet, ends) = (v.len(), done, (k == 0, k + 1 == n));
+            let again = kept.next_if(|x| x.0.line == k);
+            let sure = again.is_some() && (says || l.floats.is_empty());
+            self.stack_line(p, l, &e, ends, part, w, &mut done, v);
+            let hanging = std::mem::take(&mut self.says_page);
+            says |= sure || hanging;
+            if let (Some(x), Some(p)) = (again.filter(|_| sure || hanging), &own) {
+                self.keep_line(p, (x.1, x.0.room), &e, ends, part, w, drawn_yet, &mut v[first..]);
+            }
         }
+        self.says_page = before || says;
         if !drawn.is_empty() {
             if let Some(z) = v.get_mut(from) {
                 let text = std::mem::take(&mut z.d);
                 drawn.into_iter().for_each(|(d, x, y)| z.d.put(d, x, y));
                 z.d.put(text, 0., 0.);
+                if let Some(p) = own.as_ref().filter(|_| beside_says) {
+                    self.keep_beside(&p.0, start, space.0, w, z);
+                }
             }
         }
     }
@@ -1249,6 +1309,8 @@ impl<'a> Engine<'a> {
                     };
                 let mut spills = false;
                 for p in ps {
+                    // The text of a chain is laid out once for all its boxes.
+                    let p = crate::table::drawn(self.on_this_page(p));
                     // The space after the last line may be past it.
                     let past = |low: f32| y + low > h + 0.5;
                     spills |= past(p.height) && (p.d.objects.iter().any(|o| past(o.bbox[1] + o.bbox[3])) || p.d.texts.iter().any(|t| past(t.y + t.h) && !t.shape.text.is_empty()));
@@ -1398,8 +1460,9 @@ impl<'a> Engine<'a> {
     /// What a field about the headings of the page shows.
     pub(crate) fn heading_shown(&self, f: &document::fields::Field, r: &document::fields::StyleRef) -> String {
         let found = match &self.closing {
-            Some((headings, earlier)) => PageState { headings: headings.clone(), earlier: earlier.clone(), ..Default::default() }.heading(r).map(String::from),
-            None => self.page_list.last().and_then(|p| p.heading(r)).map(String::from),
+            Some((headings, earlier)) => PageState { headings: headings.clone(), earlier: earlier.clone(), ..Default::default() }.heading(r, r.last).map(String::from),
+            // In the text it is the one that it is under, as in LibreOffice.
+            None => self.page_list.last().and_then(|p| p.heading(r, true)).map(String::from),
         };
         found.map_or_else(|| f.cached.clone(), |t| f.of_heading(&t))
     }
@@ -1432,7 +1495,11 @@ impl<'a> Engine<'a> {
             self.new_page();
         }
         let (mut before, mut after) = spaces(p, ant, next, self.doc.add_spacing);
+        self.says_page = false;
         let mut at = self.atoms(p);
+        // Only what says the page is written again if it goes to another one.
+        let says = std::mem::take(&mut self.says_page);
+        let mut fresh = page_fields::Fresh::new(self.page_list.len());
         // One with a break inside goes on where that says, and what follows it with it.
         if p.prop.keep_next && !self.is_blank && !at.iter().any(|a| matches!(a.kind, Kind::PageBreak | Kind::ColumnBreak)) {
             let (h, last) = self.chain_height(p, ant, rest);
@@ -1484,6 +1551,10 @@ impl<'a> Engine<'a> {
                 let mut yy = y;
                 let cap = self.s().height;
                 loop {
+                    if says {
+                        let moved = self.freshen(p, &mut fresh, &mut at, i, k, w);
+                        shift(moved, &mut i, &mut k, &mut ls);
+                    }
                     let x0 = self.drop_cap_left(p, ls.len());
                     let (l, j) = self.line(p, &mut at, k, x0, w, w);
                     let h = l.height;
@@ -1502,6 +1573,10 @@ impl<'a> Engine<'a> {
                 let pictures = at[k..].iter().any(is_inline);
                 let rtl = p.prop.rtl;
                 loop {
+                    if says {
+                        let moved = self.freshen(p, &mut fresh, &mut at, i, k, w);
+                        shift(moved, &mut i, &mut k, &mut ls);
+                    }
                     let drop = self.drop_cap_left(p, ls.len());
                     let ((y2, _, _, mut other), guide, l, j) = self.line_around(p, &mut at, k, yy, w, drop, pictures, &|e, y, h| e.band_within(y, h, (0., w), rtl), &|e, y, h| e.end_beside(y, h));
                     let mut h = l.height;
@@ -1515,6 +1590,10 @@ impl<'a> Engine<'a> {
                         // A picture that does not fit there starts the next line.
                         if y3 != y2 || at[k..].iter().find(|a| a.width > 0.).is_some_and(|x| is_inline(x) && x.width > b - a + 0.5) {
                             break;
+                        }
+                        if says {
+                            let moved = self.freshen(p, &mut fresh, &mut at, i, k, w);
+                            shift(moved, &mut i, &mut k, &mut ls);
                         }
                         let (l, j) = self.line(p, &mut at, k, a, b, w);
                         h = h.max(l.height);
@@ -1807,9 +1886,14 @@ impl<'a> Engine<'a> {
             }
             self.is_blank = true;
         }
+        // The last row that began a page.
+        let mut top = start.filter(|_| !repeat_header && parted.is_none());
         // Safety net: each new page places at least something.
         while i < t.rows.len() {
             self.measure_rows(&mut t, &mut how.measuring, i);
+            if self.any_paged && i >= header && parted != Some(i) && self.measure_again(&mut t, &how.measuring, i) && top == Some(i) {
+                Engine::begins(&mut t, i);
+            }
             if self.broken {
                 return from;
             }
@@ -1848,6 +1932,7 @@ impl<'a> Engine<'a> {
                         }
                         self.is_blank = true;
                     } else if parted != Some(i) {
+                        top = Some(i);
                         Engine::begins(&mut t, i);
                     }
                     continue;
@@ -1896,6 +1981,7 @@ impl<'a> Engine<'a> {
                 }
                 self.is_blank = true;
             } else if parted != Some(i) {
+                top = Some(i);
                 Engine::begins(&mut t, i);
             }
         }
@@ -1917,6 +2003,9 @@ impl<'a> Engine<'a> {
     fn row(&mut self, t: &mut crate::table::LaidTable, x: f32, i: usize, borders: &mut Vec<Command>, heading: HeadRow) {
         let mut d = DrawList::default();
         let (mut b, mut notes) = (vec![], vec![]);
+        if self.any_paged {
+            self.row_on_this_page(&mut t.rows[i]);
+        }
         Engine::paint_row(t, i, &mut d, &mut b, &mut notes, 0., heading != HeadRow::No);
         d.tables.extend(t.on_page(i, 0.));
         let y = self.y;
@@ -2139,6 +2228,7 @@ impl<'a> Engine<'a> {
             self.col = 0;
             if let Some(n) = s.page_num_start.filter(|_| self.is_blank) {
                 self.page_idx().num = n;
+                self.say_page();
             }
         } else {
             // A page break right before: the page it opened is the one of this section.
@@ -2222,8 +2312,7 @@ impl<'a> Engine<'a> {
         self.sec = h.sec.min(self.doc.sections.len().saturating_sub(1));
         self.grid = self.s().grid;
         (self.y, self.y_max, self.ceiling, self.floor, self.col, self.is_blank) = (h.y, h.y_max, h.ceiling, h.floor, h.col, h.is_blank);
-        self.page_num = number(self.page_idx().num, &self.s().page_num_format);
-        self.page_value = (self.page_idx().num, self.sec);
+        self.say_page();
         // Header and footer heights, needed to place the notes.
         self.story_height(false);
         self.story_height(true);
@@ -2526,6 +2615,9 @@ impl<'a> Engine<'a> {
                 let v = self.page_list[..FIRST].to_vec();
                 let v = v.into_iter().map(|p| self.close(p, true)).collect();
                 advance(v);
+                // Back to the page where the text was.
+                (self.in_body, self.closing) = (true, None);
+                self.say_page();
             }
         }
         self.close_columns();
@@ -2758,7 +2850,14 @@ trait Pipe: Sized {
 }
 impl<T> Pipe for Vec<T> {}
 
+/// The atoms from the first one of the page on are `moved` from where they were.
+fn shift(moved: isize, i: &mut usize, k: &mut usize, ls: &mut [(Line, f32, usize)]) {
+    if moved != 0 {
+        ls.iter_mut().map(|l| &mut l.2).chain([i, k]).for_each(|n| *n = n.saturating_add_signed(moved));
+    }
+}
 /// What a paragraph of a stack has above its first line and under the last one.
+#[derive(Clone, Debug)]
 struct Edges {
     before: f32,
     after: f32,
@@ -2791,7 +2890,7 @@ fn spaces(p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, add: boo
 }
 
 /// What a paragraph has of its box above and below: what is drawn there and its gap to the text.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct Ends {
     top: Option<Side>,
     bottom: Option<Side>,

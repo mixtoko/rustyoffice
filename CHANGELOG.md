@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: a `STYLEREF` field in the text shows the heading it is under. It showed the first one of its page.
+- RustyWriter: the table of contents and the references to a page say the right one for a heading that begins with a page break. They said the page before.
 - RustyWriter: in an ODT, two page breaks in a row, or one where a page begins, leave their empty page; one of them was lost. A paragraph with only a page break takes no more room than on the screen: under a full page it made another one, and with a mark after it, a line in the next page.
 - RustyWriter: in an ODT, a section break that goes on in the same page is still one when RustyWriter opens it again. The borders and the space of what was before and after it were joined.
 - RustyWriter: in an ODT, different headers for odd and even pages go on being so when there are none yet, or only that of the even pages. Asking for them no longer puts empty headers where there are none, which took an envelope to two pages.
@@ -13,7 +15,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: a shape turned about a quarter is, when the workbook is opened again, as it was on the screen after changing the widths or heights of its cells or putting rows before it, in XLSX and ODS. It came back wider, or shorter.
 - RustyCalc: something over the cells that begins or ends in a column that was made narrower, or below the last row in use, has the same place and size in an ODS.
 - RustyCalc: a turned shape or picture over hidden rows or columns goes on hidden with them in an ODS, and is what it was when they are shown again. Hiding rows, or a filter, left it in sight once the file was opened again.
-- RustyWriter: the number of the page written in the text is the right one on the page where columns end at the same height. It could be that of the next page.
+- RustyWriter: the number of the page written in the text is that of the page where it is seen. In a paragraph, a table row, a footnote, a frame or a text box that went to the next page, whole or in part, it was that of the page before, and in repeated table headings always that of the first one.
 - RustyImpress: mirroring the title or another text that is in the place of its layout does it. Nothing happened.
 - RustyImpress: after changing the layout of a slide, putting it back as it was, joining several texts or changing the outline of a shape, the text that was made smaller to fit does so again. It went out of its box, or changed its size when the file was opened.
 - RustyImpress: a title with a field that says the title of the slide does not grow each time the presentation is opened.

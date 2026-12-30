@@ -52,9 +52,13 @@ impl Engine<'_> {
                 self.new_page();
             }
         }
-        let (d, w, h) = self.frame_box(f, b, self.col_width());
+        self.says_page = false;
+        let (mut d, mut w, mut h) = self.frame_box(f, b, self.col_width());
         if f.with_text() && !self.is_blank && self.y + h > self.background() && h < self.floor - self.ceiling {
             self.next_column();
+            if std::mem::take(&mut self.says_page) {
+                (d, w, h) = self.frame_box(f, b, self.col_width());
+            }
         }
         let s = self.s();
         let at = Boxes {

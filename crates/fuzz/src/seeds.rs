@@ -1586,7 +1586,40 @@ pub fn docx() -> Vec<Vec<u8>> {
     let docx = q.write().expect("the seed of the fields");
     let sections = sections().expect("the seed of the named sections");
     let foreign = foreign().expect("the seed of what other programs leave");
-    vec![foreign, word_only().expect("the seed of what only a DOCX says"), zones().expect("the seed of the protected document"), sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, contents().expect("the seed of the tables of contents"), fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+    vec![page_numbers().expect("the seed of the numbers of the pages"), foreign, word_only().expect("the seed of what only a DOCX says"), zones().expect("the seed of the protected document"), sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, contents().expect("the seed of the tables of contents"), fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+}
+
+/// The number of the page where it is known late: in a long paragraph, in rows inside a cell, joined and whole,
+/// in turned text, in notes that wait for the next pages and in a box, on pages of a few lines.
+fn page_numbers() -> Option<Vec<u8>> {
+    let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().ok()?).ok()?;
+    let field = |f: &str| format!("<w:fldSimple w:instr=\" {f} \"><w:r><w:t>1</w:t></w:r></w:fldSimple><w:r><w:t xml:space=\"preserve\"> hoja </w:t></w:r>");
+    let text = |n: usize| (0..n).map(|i| field(["PAGE", "PAGE \\* roman", "PAGE \\* ArabicDash"][i % 3])).collect::<String>();
+    let p = |n: usize| format!("<w:p>{}</w:p>", text(n));
+    let row = |whole: bool, cells: &[(&str, String)]| {
+        let cells: String = cells.iter().map(|(say, t)| format!("<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/>{say}</w:tcPr>{t}</w:tc>")).collect();
+        format!("<w:tr><w:trPr>{}</w:trPr>{cells}</w:tr>", if whole { "<w:cantSplit/>" } else { "" })
+    };
+    let table = |rows: String| format!("<w:tbl><w:tblPr><w:tblW w:w=\"4000\" w:type=\"dxa\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"2000\"/></w:tblGrid>{rows}</w:tbl>");
+    let joined: String = (0..5).map(|i| row(i % 2 == 0, &[(if i == 0 { "<w:vMerge w:val=\"restart\"/>" } else { "<w:vMerge/>" }, if i == 0 { p(4) } else { "<w:p/>".into() }), ("", p(3))])).collect();
+    let inner = table(joined + &row(true, &[("<w:textDirection w:val=\"btLr\"/>", p(1)), ("", p(9))]));
+    let deeper = table(row(false, &[("", format!("{inner}{}", p(1))), ("", p(20))]));
+    let shape = format!("<w:p><w:r><w:pict xmlns:v=\"urn:schemas-microsoft-com:vml\"><v:rect style=\"width:150pt;height:60pt\"><v:textbox><w:txbxContent>{}{}</w:txbxContent></v:textbox></v:rect></w:pict></w:r></w:p>", p(3), table(row(false, &[("", p(1)), ("", p(1))])));
+    let marks: String = (1..5).map(|i| format!("<w:r><w:footnoteReference w:id=\"{i}\"/></w:r>")).collect();
+    let notes: String = (1..5).map(|i| format!("<w:footnote w:id=\"{i}\">{}{}</w:footnote>", p(12), if i == 2 { deeper.clone() + "<w:p/>" } else { String::new() })).collect();
+    let body = format!("{}{}<w:p>{}{marks}</w:p>{shape}{}", p(60), table(row(false, &[("", format!("{deeper}{}", p(2))), ("", p(5))])), text(2), p(2));
+    let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
+    let page = "<w:sectPr><w:pgSz w:w=\"7000\" w:h=\"4000\"/><w:pgMar w:top=\"600\" w:right=\"600\" w:bottom=\"600\" w:left=\"600\" w:header=\"200\" w:footer=\"200\"/><w:pgNumType w:start=\"7\"/></w:sectPr>";
+    q.set("word/document.xml", format!("{X}<w:document {ns}><w:body>{body}{page}</w:body></w:document>").into_bytes());
+    q.set("word/footnotes.xml", format!("{X}<w:footnotes {ns}>{notes}</w:footnotes>").into_bytes());
+    let mut change = |n: &str, from: &str, to: &str| {
+        let x = String::from_utf8(q.part(n).ok()?).ok()?;
+        q.set(n, x.replacen(from, to, 1).into_bytes());
+        Some(())
+    };
+    change("word/_rels/document.xml.rels", "</Relationships>", "<Relationship Id=\"rId88\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes\" Target=\"footnotes.xml\"/></Relationships>")?;
+    change("[Content_Types].xml", "</Types>", "<Override PartName=\"/word/footnotes.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml\"/></Types>")?;
+    q.write().ok()
 }
 
 /// What only a PPTX says and its ODP carries along: letters, lines, effects, clicks, places and settings.
