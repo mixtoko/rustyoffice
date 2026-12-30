@@ -360,7 +360,7 @@ pub(crate) struct Engine<'a> {
     start_row: Option<rows::AtRow>,
     pub stop: Option<&'a std::sync::atomic::AtomicBool>,
     /// While a section with balanced columns is laid out: the state at the first block of the last page.
-    last_page: Option<Option<ColumnStart>>,
+    last_page: Option<ColumnStart>,
     /// A drop cap waiting for its paragraph.
     pub(crate) drop: Option<drop_cap::Pending>,
     /// Lines in a row ending with a hyphen: paragraph, where the next line starts, and how many.
@@ -1967,6 +1967,10 @@ impl<'a> Engine<'a> {
         if v.last().is_some_and(|h| h.page_list == n) || !self.remaining_notes.is_empty() || self.limit.is_some() || self.drop.is_some() {
             return false;
         }
+        // Its columns are balanced from the block where that began: going on from another one would not be the same.
+        if self.last_page.as_ref().is_some_and(|m| if m.0 == n { m.6 != block } else { self.watch }) {
+            return false;
+        }
         let whole = self.began.as_ref().filter(|b| b.0 == n).zip(last);
         let page = whole.map_or(self.page_list.last(), |(b, _)| b.1.as_ref());
         // Tables with text around them may go back over what is on the page.
@@ -1986,9 +1990,6 @@ impl<'a> Engine<'a> {
         }
         self.checkpoints.as_mut().expect("hay hitos").push(h);
         false
-    }
-    fn body(&mut self, b: &'a [Block]) {
-        self.body_from(b, 0, false);
     }
     fn body_from(&mut self, b: &'a [Block], from: usize, points: bool) {
         // Tables with a place of their own are not in between.
@@ -2035,8 +2036,8 @@ impl<'a> Engine<'a> {
                 self.remember_start(a, i, last);
                 last = matches!(x, Block::Paragraph(p) if p.prop.frame.is_none() && self.drop.is_none()).then_some(i);
             }
-            if self.last_page.as_ref().is_some_and(|m| m.as_ref().map_or(1, |m| m.0) < self.page_list.len()) && self.col == 0 && self.remaining_notes.is_empty() {
-                self.last_page = Some(Some(self.column_start(i)));
+            if row.is_none() && self.last_page.as_ref().is_some_and(|m| m.0 < self.page_list.len()) && self.col == 0 && self.remaining_notes.is_empty() {
+                self.last_page = Some(self.column_start(i));
             }
             #[cfg(test)]
             PLACED.set(PLACED.get() + 1);
@@ -2121,8 +2122,6 @@ impl<'a> Engine<'a> {
 
     fn section(&mut self, i: usize) {
         let s = self.doc.shape(i);
-        // Its text; the rest is how it is seen.
-        let text = &self.doc.sections[i].blocks;
         if i > 0 && !self.page_list.is_empty() {
             self.sec = i - 1;
             self.grid = self.doc.sections[i - 1].grid;
@@ -2158,49 +2157,56 @@ impl<'a> Engine<'a> {
                 self.page_idx().first_line = true;
             }
         }
-        let balance = s.columns > 1 && self.doc.sections.get(i + 1).is_some_and(|q| q.start == Start::Continuous);
+        self.section_text(0, true);
+    }
+    /// The text of the section from a block on, with its columns balanced if they are to be.
+    fn section_text(&mut self, from: usize, points: bool) {
+        let i = self.sec;
+        let text = &self.doc.sections[i].blocks;
+        let balance = self.s().columns > 1 && self.doc.sections.get(i + 1).is_some_and(|q| q.start == Start::Continuous);
         if !balance {
-            self.body_from(text, 0, true);
+            self.body_from(text, from, points);
             return;
         }
         // Balanced columns: look for the smallest height at which everything fits.
-        let mut snapshot = self.column_start(0);
-        self.last_page = Some(None);
-        self.body(text);
-        if self.cut {
-            self.last_page = None;
+        // The page may have begun with the end of a block that goes on in another column, or of a table.
+        let inside = self.col > 0 || self.start_row.is_some();
+        self.last_page = Some(if inside { ColumnStart::default() } else { self.column_start(from) });
+        self.body_from(text, from, points);
+        let last = self.last_page.take();
+        if self.is_over() {
             return;
         }
-        let last = self.last_page.take().flatten();
-        if self.page_list.len() > snapshot.0 {
-            // Only what is on the last page is balanced, from the first block that starts there.
-            match last {
-                Some(m) if m.0 == self.page_list.len() => snapshot = m,
-                _ => return,
-            }
-        }
+        // Only what is on the last page is balanced, from the first block that starts there.
+        let Some(snapshot) = last.filter(|m| m.0 == self.page_list.len()) else { return };
         let from = snapshot.6;
+        let number = (self.page_num.clone(), self.page_value);
         let go_back = |m: &mut Self| {
             m.page_list.truncate(snapshot.0);
             if let (Some(u), Some(f)) = (m.page_list.last_mut(), &snapshot.1) {
                 *u = f.clone();
             }
             (m.y, m.ceiling, m.floor, m.is_blank, m.col, m.y_max) = (snapshot.2, snapshot.3, snapshot.4, snapshot.5, 0, snapshot.2);
+            (m.page_num, m.page_value) = number.clone();
             m.limit = None;
             m.remaining_notes.clear();
         };
         let (mut a, mut b) = (snapshot.2, self.background());
+        // A height that needs another page is not enough, whatever comes after.
+        let until = std::mem::replace(&mut self.until, snapshot.0 + 1);
         for _ in 0..9 {
             go_back(self);
             let m = (a + b) / 2.;
             self.limit = Some(m);
             self.body_from(text, from, false);
+            (self.cut, self.drop) = (false, None);
             if self.page_list.len() > snapshot.0 || self.y_max > m + 20. {
                 a = m;
             } else {
                 b = m;
             }
         }
+        self.until = until;
         go_back(self);
         self.limit = Some(b);
         self.body_from(text, from, false);
@@ -2229,9 +2235,9 @@ impl<'a> Engine<'a> {
     fn go_on(&mut self, sec: usize, block: usize) {
         let doc = self.doc;
         let mut from = Some(block);
-        if let Some(s) = doc.sections.get(sec) {
+        if sec < doc.sections.len() {
             from = None;
-            self.body_from(&s.blocks, block, true);
+            self.section_text(block, true);
             for i in sec + 1..doc.sections.len() {
                 if self.is_over() {
                     return;
@@ -2489,7 +2495,7 @@ impl<'a> Engine<'a> {
         let mut at = Some(block);
         if let Some(s) = self.doc.sections.get(sec) {
             at = None;
-            self.body_from(&s.blocks, block.min(s.blocks.len()), false);
+            self.section_text(block.min(s.blocks.len()), false);
             for i in sec + 1..n_sections {
                 if self.page_list.len() >= self.until {
                     break;

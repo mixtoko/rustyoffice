@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: the number of the page written in the text is the right one on the page where columns end at the same height. It could be that of the next page.
 - RustyImpress: mirroring the title or another text that is in the place of its layout does it. Nothing happened.
 - RustyImpress: after changing the layout of a slide, putting it back as it was, joining several texts or changing the outline of a shape, the text that was made smaller to fit does so again. It went out of its box, or changed its size when the file was opened.
 - RustyImpress: a title with a field that says the title of the slide does not grow each time the presentation is opened.
@@ -35,6 +36,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Numbers written with Arabic or Persian digits are read from left to right. They came out backwards, `321` for `123`, on the screen and on paper.
 - PDF: text in Hindi, Thai and other scripts of India and south-east Asia, or with accents that are added to a letter, is copied and found as it was written. Vowels and marks were missing or were others.
 - A space after an emoji is as wide as the others.
+
+### Changed
+- RustyWriter: typing in columns that end at the same height, or in a section that begins in the middle of a page, only lays out the pages that change, as in the rest of the text. Each key laid out the whole document.
 
 ## [0.14.3-beta] - 2026-12-30
 
