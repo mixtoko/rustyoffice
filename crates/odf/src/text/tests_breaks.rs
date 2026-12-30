@@ -806,6 +806,21 @@ fn a_drop_cap_in_the_title_of_an_index() {
     assert!(back.contains("w:dropCap=\"drop\"") && back.contains(">ndex</w:t>"), "{back}");
 }
 
+/// And so may its first entry: the letter is a paragraph before the field, but not of the title.
+#[test]
+fn a_drop_cap_in_the_first_entry_of_an_index() {
+    let cap = "<w:p><w:pPr><w:framePr w:dropCap=\"drop\" w:lines=\"3\" w:hSpace=\"0\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"800\" w:lineRule=\"exact\"/></w:pPr><w:r><w:rPr><w:sz w:val=\"96\"/></w:rPr><w:t>O</w:t></w:r></w:p>";
+    let index = format!("<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Bibliographies\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>{}{cap}<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> BIBLIOGRAPHY </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>ne</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p></w:sdtContent></w:sdt>", said("Index"));
+    let docx = super::tests_roundtrip::docx(&(said("x") + &index + &said("y")), "", "", "", "");
+    let odt = from_docx(&docx).unwrap().bytes;
+    assert!(part(&odt).contains("style:drop-cap") && part(&odt).contains(">Index</text:index-title-template>"), "{}", part(&odt));
+    let back = String::from_utf8(Package::from_bytes(to_docx(&odt).unwrap().bytes).unwrap().part("word/document.xml").unwrap()).unwrap();
+    let at = ["w:dropCap=\"drop\"", ">O</w:t>", "\"begin\"", ">ne</w:t>"].map(|x| back.find(x).unwrap());
+    assert!(at.is_sorted(), "{back}");
+    let [a, b] = before_and_after(docx);
+    assert_eq!(a, b);
+}
+
 /// One that says so with paper of another size cannot: Word and the program leave it in the next page.
 #[test]
 fn a_section_with_another_paper_begins_a_page() {
