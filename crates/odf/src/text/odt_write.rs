@@ -1319,12 +1319,17 @@ impl OdtWriter<'_> {
         }
         let tp = if empty { self.text_props(&p.pc) } else { String::new() } + &super::typography::odt_hyphens(pp);
         let off = p.list.as_ref().is_some_and(|l| l.list == NO_LIST) && p.style.as_ref().is_some_and(|s| self.in_lists.contains(s));
-        let name = if a.is_empty() && h.is_empty() && tp.is_empty() && master_page.is_none() && !off {
+        let outline = pp.outline.or_else(|| p.style.as_ref().and_then(|s| self.outlines.get(s)).copied()).filter(|n| (1..=10).contains(n));
+        // LibreOffice does not number a heading in a list if its format does not say which list it is.
+        let own = p.list.as_ref().filter(|l| outline.is_some() && !l.unnumbered && l.list != NO_LIST && Some(l.list) != self.outline).and_then(|l| self.lists.get(l.list));
+        let name = if a.is_empty() && h.is_empty() && tp.is_empty() && master_page.is_none() && !off && own.is_none() {
             style.clone()
         } else {
             let mut mp = master_page.as_ref().map(|m| format!(" style:master-page-name=\"{}\"", xml_escape(&m.0))).unwrap_or_default();
             if off {
                 mp.push_str(" style:list-style-name=\"\"");
+            } else if let Some(l) = own {
+                let _ = write!(mp, " style:list-style-name=\"{}\"", xml_escape(l));
             }
             let mut c = self.shade(pp);
             if !a.is_empty() || !h.is_empty() {
@@ -1336,7 +1341,6 @@ impl OdtWriter<'_> {
             self.pool().set("paragraph", "P", Some(&style), &mp, &c)
         };
         let marker = self.marker(p, ins).map(|m| format!(" loext:marker-style-name=\"{m}\"")).unwrap_or_default();
-        let outline = pp.outline.or_else(|| p.style.as_ref().and_then(|s| self.outlines.get(s)).copied()).filter(|n| (1..=10).contains(n));
         match outline {
             Some(n) => {
                 // With chapters numbered, LibreOffice numbers every heading, also a paragraph that only
