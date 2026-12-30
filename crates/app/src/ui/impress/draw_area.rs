@@ -407,7 +407,8 @@ impl Content for AreaDialog {
                 if k != self.kind && matches!(k, GRADIENT | HATCH) {
                     d.set(ANGLE, &trim(if k == GRADIENT { self.gradient.angle } else { self.angle }));
                 }
-                (self.kind, self.vague) = (k, false);
+                // Of a plain colour already, each in its own: it is choosing the colour what makes them alike.
+                (self.kind, self.vague) = (k, self.vague && k == 1 && k == self.kind);
             }
             Act::Choose(SPREAD, k) => self.gradient.spread = SPREADS[k as usize % SPREADS.len()],
             Act::Choose(LINES, k) => self.crossed = k == 1,

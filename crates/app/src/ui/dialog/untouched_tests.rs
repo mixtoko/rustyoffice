@@ -234,3 +234,48 @@ fn letters_of_the_header() {
     let h = b.app.sheet_view().unwrap().sheet().unwrap().print.header.clone();
     assert_eq!(h, "&L&\"Arial,Bold\"&14&KFF0000Uno&C&12&K0000FF&\"-,Italic\"&P de &N&R&D &T");
 }
+
+/// Another line or another colour is for the borders that there are: a cell without one gets none, and what
+/// was not chosen of each stays as it was.
+#[test]
+fn the_line_of_the_borders_of_several_cells() {
+    use ::spreadsheet::styles::Stroke;
+    use ::spreadsheet::{BorderSide as S, Restyle};
+    let r = Range::read("F20:F23").unwrap();
+    let sides = |b: &mut Bench| -> Vec<[Option<(Stroke, u32)>; 5]> {
+        let v = b.app.sheet_view().unwrap();
+        let h = v.sheet().unwrap();
+        (r.f0..=r.f1).map(|f| v.workbook.styles.border(v.workbook.styles.style(h.style(f, r.c0)))).map(|b| [b.left, b.right, b.up, b.bottom, b.diag]).collect()
+    };
+    let (green, blue, red) = (0x00FF00, 0x0000FF, 0x123456);
+    let mut b = book();
+    b.app.edit(|e, v| {
+        e.style(&mut v.workbook, 0, r, &|f, _| match f - r.f0 {
+            0 => vec![Restyle::Border(S::Left, Some((Stroke::Medium, green))), Restyle::Border(S::DiagUp, Some((Stroke::Thin, blue)))],
+            2 => vec![Restyle::Border(S::Left, Some((Stroke::Double, blue))), Restyle::Border(S::Right, Some((Stroke::Thin, blue)))],
+            3 => vec![Restyle::Border(S::DiagDown, Some((Stroke::Thin, green)))],
+            _ => vec![],
+        })
+    });
+    let was = sides(&mut b);
+    assert_eq!(was[1], [None; 5]);
+    let go = |b: &mut Bench, a: Act| {
+        b.app.sheet_view().unwrap().choose(r);
+        b.app.open_format(3);
+        b.app.dialog_action(a);
+        accept(b);
+        sides(b)
+    };
+    let painted = go(&mut b, Act::Color(49, Some(red)));
+    let mut want = was.clone();
+    (want[0][0], want[0][4], want[2][0]) = (Some((Stroke::Medium, red)), Some((Stroke::Thin, red)), Some((Stroke::Double, red)));
+    assert_eq!(painted, want);
+    let lined = go(&mut b, Act::Choose(48, 0));
+    let line = lined[0][0].unwrap().0;
+    assert!(line != Stroke::Medium);
+    (want[0][0], want[0][4], want[2][0]) = (Some((line, red)), Some((line, red)), Some((line, red)));
+    assert_eq!(lined, want);
+    // One that is put is for all.
+    let put = go(&mut b, Act::Toggle(41));
+    assert!(put.iter().all(|c| c[1] == Some((line, red))), "{put:?}");
+}

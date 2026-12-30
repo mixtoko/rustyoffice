@@ -80,6 +80,11 @@ mod equations;
 pub(super) mod action;
 mod comments;
 pub(super) mod place_shape;
+/// Dialogs of what is chosen with the mouse, for the tests that go through them all: of a clip, between two
+/// shapes, and leaning.
+#[cfg(test)]
+pub(super) const OUT_OF_MENUS: [Action; 3] =
+    [Action::Impress(Op::Extra(extra::OpX::MediaOptions)), Action::Impress(Op::Extra(extra::OpX::Obj(objects::OpO::Curve(curve_edit::CurveCmd::Blend)))), Action::Impress(Op::Extra(extra::OpX::Obj(objects::OpO::Curve(curve_edit::CurveCmd::Slant))))];
 #[cfg(test)]
 mod many_tests;
 mod curve_edit;
@@ -1026,12 +1031,13 @@ impl App {
         });
     }
     pub(super) fn paragraph_format(&mut self, x: impl Fn(&[(usize, u8)]) -> ParaFormat) {
-        self.paragraph_formats(|act| vec![x(act)]);
+        self.paragraph_formats(|act, _| vec![x(act)]);
     }
-    /// Several changes of the same paragraphs, as one step to undo.
-    fn paragraph_formats(&mut self, x: impl Fn(&[(usize, u8)]) -> Vec<ParaFormat>) {
+    /// Several changes of the same paragraphs, as one step to undo. `x` is told the level and the list of those of
+    /// each shape, and the colour of their letters when there are several shapes.
+    fn paragraph_formats(&mut self, x: impl Fn(&[(usize, u8)], Option<u32>) -> Vec<ParaFormat>) {
         if self.sheet_view().is_some() {
-            self.shape_paragraphs(x);
+            self.shape_paragraphs(|now| x(now, None));
             return;
         }
         let ids = self.affected();
@@ -1053,13 +1059,16 @@ impl App {
                 let cells = v.table_bodies(*id).into_iter().flatten();
                 data.extend(cells.filter_map(|b| v.tv_of(*id, b).map(|t| (*id, b, 0, t.paragraphs.len().saturating_sub(1), t.paragraphs.iter().map(|p| (p.level, p.bullet)).collect()))));
             }
-            let room: Vec<_> = data.iter().map(|(id, body, a, b, _)| v.tv_of(*id, *body).map_or(vec![], |t| paragraph::room_for_numbers(t, *a, *b))).collect();
+            let room: Vec<_> = data
+                .iter()
+                .map(|(id, body, a, b, _)| v.tv_of(*id, *body).map_or((vec![], None), |t| (paragraph::room_for_numbers(t, *a, *b), t.paragraphs.get(*a).map(|p| p.letter.color))))
+                .collect();
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
             let mut changed = vec![];
             e.at_once(|e| {
-                for ((id, body, a, b, act), room) in data.iter().zip(&room) {
+                for ((id, body, a, b, act), (room, letters)) in data.iter().zip(&room) {
                     let mut c = *body;
-                    let all = x(act);
+                    let all = x(act, *letters);
                     let widen = all.iter().any(|f| matches!(f, ParaFormat::Number(..) | ParaFormat::Bullet(2))) && !all.iter().any(|f| matches!(f, ParaFormat::Indent { .. }));
                     for f in all {
                         c = e.paragraphs(i, *id, c, *a, *b, f, act)?;
@@ -1403,7 +1412,7 @@ impl App {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_color(v.current, &ids, false, c));
             }
             Action::Backspace => return self.impress_op(Op::DeleteShapes),
-            Action::HAlign(_) | Action::Indent(_) | Action::ListText(_) | Action::LineRule(_) => self.paragraph_formats(|now| paragraph::paragraph_asked(a, now).into_iter().collect()),
+            Action::HAlign(_) | Action::Indent(_) | Action::ListText(_) | Action::LineRule(_) => self.paragraph_formats(|now, _| paragraph::paragraph_asked(a, now).into_iter().collect()),
             Action::Size(d) if self.grow_slide_letters(d) => {}
             _ => {
                 let x = self.slides().map(|v| v.appearance())?;

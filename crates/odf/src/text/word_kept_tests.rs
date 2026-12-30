@@ -147,3 +147,28 @@ fn the_picture_of_a_bullet() {
     has(&part(&back.bytes, "word/numbering.xml"), &["<w:numPicBullet w:numPicBulletId=\"0\">", "width:12.0pt;height:11.0pt", "<w:lvlPicBulletId w:val=\"0\"/>"]);
     has(&part(&back.bytes, "word/_rels/numbering.xml.rels"), &["media/"]);
 }
+
+/// The boxes of the style of a table, which ODF does not have, and the usual ones not said.
+#[test]
+fn a_table_says_which_parts_of_its_style_it_wears() {
+    let table = |look: &str| format!("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/>{look}</w:tblPr><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>");
+    let own = "<w:tblLook w:val=\"0660\" w:firstRow=\"1\" w:lastRow=\"1\" w:firstColumn=\"0\" w:lastColumn=\"0\" w:noHBand=\"1\" w:noVBand=\"1\"/>";
+    has(&quiet(&table(own)).1, &[own]);
+    has(&quiet(&table("<w:tblLook w:val=\"0660\"/>")).1, &["w:tblLook w:val=\"0660\""]);
+    for usual in ["<w:tblLook w:val=\"04A0\"/>", "<w:tblLook w:val=\"04A0\" w:firstRow=\"1\" w:lastRow=\"0\" w:firstColumn=\"1\" w:lastColumn=\"0\" w:noHBand=\"0\" w:noVBand=\"1\"/>"] {
+        assert!(!quiet(&table(usual)).0.contains("tblLook"));
+    }
+}
+
+/// The distance that Word works out is not the one LibreOffice begins with.
+#[test]
+fn the_numbers_of_the_lines_keep_a_distance_of_nothing() {
+    let of = |d: &str| {
+        let s = format!("<w:p><w:r><w:t>a</w:t></w:r></w:p><w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:lnNumType w:countBy=\"5\"{d} w:restart=\"continuous\"/></w:sectPr>");
+        body(&s).1
+    };
+    let number = |x: &str| x[x.find("<w:lnNumType").unwrap_or_else(|| panic!("{x}"))..].split('>').next().unwrap().to_string();
+    let (none, some) = (number(&of("")), number(&of(" w:distance=\"400\"")));
+    assert!(!none.contains("w:distance=") || none.contains("w:distance=\"0\""), "{none}");
+    assert!(some.contains("w:distance=\"400\"") || some.contains("w:distance=\"401\"") || some.contains("w:distance=\"399\""), "{some}");
+}

@@ -4512,15 +4512,20 @@ impl Ods {
         p.margins[5] = p.margins[3];
         let has = |k: &str| ["odd", "even", "first"].iter().any(|w| p.header_footer.contains(&format!("<{w}{k}>")));
         let (has_header, has_footer) = (has("Header"), has("Footer"));
+        let said = page_setup.and_then(|d| d.child("page-layout-properties"));
+        let edge = |k: &str| said.and_then(|x| x.attr(k)).and_then(points).filter(|v| (0. ..720.).contains(v));
         if has_header {
             p.margins[2] += header_height.0;
         } else {
-            p.margins[4] = p.margins[4].min(21.6);
+            p.margins[4] = edge("header").unwrap_or(p.margins[4].min(super::header_footer::USUAL_EDGE));
         }
         if has_footer {
             p.margins[3] += header_height.1;
         } else {
-            p.margins[5] = p.margins[5].min(21.6);
+            p.margins[5] = edge("footer").unwrap_or(p.margins[5].min(super::header_footer::USUAL_EDGE));
+        }
+        if p.header_footer.is_empty() {
+            p.header_footer = said.map(super::header_footer::only_different).unwrap_or_default();
         }
         Some(p)
     }

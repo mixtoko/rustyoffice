@@ -4,7 +4,7 @@
 //! and what cannot be is refused or said, and never closes the program or spoils the file.
 use super::*;
 use crate::ui::dialog::{Act, Is, Told};
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 #[derive(Clone, PartialEq, Debug)]
 enum Do {
@@ -62,10 +62,48 @@ fn act(w: &mut Walk, x: &Do) -> bool {
     w.settle();
     true
 }
+/// What opens a dialog that no menu gives as it is, in the place of the order.
+type Opener = fn(&mut App);
+thread_local! {
+    static OPENER: std::cell::Cell<Option<Opener>> = const { std::cell::Cell::new(None) };
+}
+fn order(w: &mut Walk, a: Action) {
+    match OPENER.get() {
+        Some(f) => f(&mut w.app),
+        None => {
+            w.app.open_without_button(a);
+        }
+    }
+    w.settle();
+}
+/// Those of the right button, of the panels and of what has to be chosen with the mouse.
+const NAMED: &[(&str, Opener)] = {
+    use crate::ui::data::DataAction;
+    use crate::ui::data_tools::Tool;
+    use crate::ui::shared::Cmd;
+    &[
+        ("effects", |a| _ = a.make(Action::Shared(Cmd::Filter))),
+        ("recolor", |a| _ = a.make(Action::Shared(Cmd::Recolor))),
+        ("map", |a| _ = a.make(Action::Shared(Cmd::ImageMap))),
+        ("cut-out", |a| _ = a.make(Action::Shared(Cmd::CutOut))),
+        ("media", |a| _ = a.make(crate::ui::impress::OUT_OF_MENUS[0])),
+        ("blend", |a| _ = a.make(crate::ui::impress::OUT_OF_MENUS[1])),
+        ("slant", |a| _ = a.make(crate::ui::impress::OUT_OF_MENUS[2])),
+        ("pivot-design", |a| _ = a.make(Action::Data(DataAction::DDesign))),
+        ("slicer-settings", |a| _ = a.make(Action::Data(DataAction::Tool(Tool::SlicerSettings)))),
+        ("slicers", |a| _ = a.make(Action::Data(DataAction::Tool(Tool::Slicers)))),
+        ("timelines", |a| _ = a.make(Action::Data(DataAction::Tool(Tool::Timelines)))),
+        ("paste", |a| {
+            if let Some((c, of)) = a.internal.as_ref().map(|c| (c.1.clone(), c.2)) {
+                a.open_paste_special(c, of);
+            }
+        }),
+        ("style", |a| _ = a.make(Action::WriterLayout(crate::ui::writer_layout::Am::ShownStyle(1, false)))),
+    ]
+};
 /// The dialog of an order, there where a way leads.
 fn to(w: &mut Walk, a: Action, p: &[(Do, bool)]) -> Option<Shown> {
-    w.app.open_without_button(a);
-    w.settle();
+    order(w, a);
     for (x, _) in p {
         if !act(w, x) {
             return None;
@@ -140,6 +178,96 @@ fn apart(want: &[Told], got: &[Told]) -> Vec<String> {
 /// Every part of the file but what says when it was saved: with the styles, the settings and the lists.
 fn whole(b: &[u8]) -> Parts {
     parts(b).into_iter().filter(|(n, _)| !["docProps", "docprops", "_rels", "[Content", "[content"].iter().any(|s| n.contains(s))).map(|(n, b)| if n.ends_with(".xml") { let t = plain(&String::from_utf8_lossy(&b)).into_bytes(); (n, t) } else { (n, b) }).collect()
+}
+/// What each cell, row and column wears, in the place of its number in the list of formats: two files may have
+/// them in another order.
+fn worn(b: &[u8]) -> Parts {
+    let mut m = said(b);
+    let all = parts(b);
+    let Some(styles) = all.iter().find(|p| p.0 == "xl/styles.xml").and_then(|(_, b)| ooxml::xml::Node::read(b).ok()) else { return m };
+    let list = |k: &str| -> Vec<&ooxml::xml::Node> { styles.child(k).map(|l| l.children.iter().collect()).unwrap_or_default() };
+    let (fonts, fills, borders, numbers) = (list("fonts"), list("fills"), list("borders"), list("numFmts"));
+    let looks: Vec<String> = list("cellXfs").iter().map(|x| {
+        let n = |k: &str| x.attr(k).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+        let code = numbers.iter().find(|f| f.attr("numFmtId") == x.attr("numFmtId")).and_then(|f| f.attr("formatCode")).map_or_else(|| n("numFmtId").to_string(), str::to_string);
+        let of = |v: &[&ooxml::xml::Node], k: &str| v.get(n(k)).map(|e| format!("{e:?}")).unwrap_or_default();
+        format!("{} {} {} {code} {:?}", of(&fonts, "fontId"), of(&fills, "fillId"), of(&borders, "borderId"), x.children).replace(['"', '<', '>'], "'")
+    }).collect();
+    for (_, b) in m.iter_mut().filter(|(n, _)| n.starts_with("xl/worksheets/sheet")) {
+        let t = String::from_utf8_lossy(b);
+        let mut o = String::new();
+        for x in t.split_inclusive('>') {
+            let key = if x.starts_with("<c ") || x.starts_with("<row ") { " s=\"" } else if x.starts_with("<col ") { " style=\"" } else { "\0" };
+            match x.find(key).map(|i| i + key.len()).and_then(|i| Some((i, i + x[i..].find('"')?))) {
+                Some((i, j)) => {
+                    let look = x[i..j].parse::<usize>().ok().and_then(|n| looks.get(n));
+                    o.extend([&x[..i], look.map_or(&x[i..j], |l| l.as_str()), &x[j..]]);
+                }
+                None => o.push_str(x),
+            }
+        }
+        *b = o.into_bytes();
+    }
+    m
+}
+/// Every detail of the format of each cell, by its name.
+fn details(b: &[u8]) -> BTreeMap<String, BTreeMap<String, String>> {
+    fn into(o: &mut BTreeMap<String, String>, at: &str, n: &ooxml::xml::Node) {
+        o.extend(n.attributes().map(|(k, v)| (format!("{at}@{k}"), v.to_string())));
+        for (k, c) in n.children.iter().enumerate() {
+            // Those that go one after another, by their place; the rest have a name of their own.
+            let same = n.children.iter().filter(|x| x.name == c.name).count() > 1;
+            let at = if same { format!("{at}/{}{k}", c.name) } else { format!("{at}/{}", c.name) };
+            o.insert(at.clone(), String::new());
+            into(o, &at, c);
+        }
+    }
+    let all = parts(b);
+    let read = |n: &str| all.iter().find(|p| p.0 == n).and_then(|(_, b)| ooxml::xml::Node::read(b).ok());
+    let (Some(styles), Some(sheet)) = (read("xl/styles.xml"), read("xl/worksheets/sheet1.xml")) else { return Default::default() };
+    let look = |s: usize| {
+        let mut o = BTreeMap::new();
+        let Some(x) = styles.child("cellXfs").and_then(|l| l.children.get(s)) else { return o };
+        for (list, id) in [("fonts", "fontId"), ("fills", "fillId"), ("borders", "borderId")] {
+            let k = x.attr(id).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+            if let Some(n) = styles.child(list).and_then(|l| l.children.get(k)) {
+                into(&mut o, list, n);
+            }
+        }
+        let id = x.attr("numFmtId").unwrap_or("0");
+        let code = styles.child("numFmts").and_then(|l| l.children.iter().find(|f| f.attr("numFmtId") == Some(id))).and_then(|f| f.attr("formatCode")).unwrap_or(id);
+        o.insert("number".into(), code.into());
+        for c in &x.children {
+            into(&mut o, &c.name, c);
+        }
+        o
+    };
+    let rows = sheet.child("sheetData").map(|d| d.children.iter()).into_iter().flatten();
+    rows.flat_map(|r| r.children.iter()).filter_map(|c| Some((c.attr("r")?.to_string(), look(c.attr("s").and_then(|s| s.parse().ok()).unwrap_or(0))))).collect()
+}
+/// What several cells had changed at once that one by one was left as it was, or came out in another way.
+fn beyond(was: &[u8], ones: &[u8], once: &[u8]) -> Vec<String> {
+    let (was, ones, once) = (details(was), details(ones), details(once));
+    let none = BTreeMap::new();
+    let changed = |to: &BTreeMap<String, BTreeMap<String, String>>, cell: &str| -> Vec<String> {
+        let (a, b) = (was.get(cell).unwrap_or(&none), to.get(cell).unwrap_or(&none));
+        a.keys().chain(b.keys()).filter(|k| a.get(*k) != b.get(*k)).cloned().collect()
+    };
+    let known: BTreeSet<String> = ones.keys().flat_map(|c| changed(&ones, c)).collect();
+    let mut o = vec![];
+    for cell in once.keys() {
+        let show = |m: &BTreeMap<String, BTreeMap<String, String>>, k: &str| m.get(cell).and_then(|x| x.get(k)).cloned();
+        for k in changed(&once, cell) {
+            if !known.contains(&k) {
+                o.push(format!("MORE {cell} {k}: {:?} → {:?}", show(&was, &k), show(&once, &k)));
+            }
+        }
+        for k in known.iter().filter(|k| show(&ones, k) != show(&once, k)) {
+            o.push(format!("OTHER {cell} {k}: was {:?}, one by one {:?}, at once {:?}", show(&was, k), show(&ones, k), show(&once, k)));
+        }
+    }
+    o.dedup();
+    o
 }
 /// What is typed in the fields for numbers.
 const ODD: &[&str] = &["", "0", "-5", "99999999999", "1e30", "1,5", "1.5", "2 cm", "10 pt", "50%", "abc", "nan"];
@@ -319,8 +447,7 @@ impl One<'_> {
     fn each(&mut self, p: &[(Do, bool)]) {
         let a = self.order.1;
         let mut w = self.c.open();
-        w.app.open_without_button(a);
-        w.settle();
+        order(&mut w, a);
         // What each step leaves in its control.
         let mut left: Vec<Option<Told>> = vec![];
         for (x, _) in p {
@@ -334,9 +461,10 @@ impl One<'_> {
         if let Err(e) = accept(&mut w) {
             return self.say(&title, p, format!("REFUSED {e}"));
         }
-        let Ok(all) = w.file().map(|b| said(&b)) else { return self.say(&title, p, "SAVE".into()) };
+        let Ok(file) = w.file() else { return self.say(&title, p, "SAVE".into()) };
+        let all = worn(&file);
         if p.iter().all(|x| x.1) {
-            if let Some(l) = unlike(&self.base.parts, &all) {
+            if let Some(l) = unlike(&self.base.parts, &said(&file)) {
                 self.say(&title, p, format!("UNTOUCHED {l}"));
             }
             return;
@@ -347,8 +475,7 @@ impl One<'_> {
                 w.app.key(Key::Esc, Mods::default(), None);
             }
             w.keys(keys);
-            w.app.open_without_button(a);
-            w.settle();
+            order(&mut w, a);
             for ((x, way), left) in p.iter().zip(&left) {
                 let now = front(&w).and_then(|s| s.told.into_iter().find(|t| t.id == x.id()));
                 let (Some(now), Some(left)) = (now, left) else { return cancel(&mut w) };
@@ -379,7 +506,12 @@ impl One<'_> {
                 })
                 .collect()
         };
-        match w.file().map(|b| unlike(&bare(said(&b)), &bare(all))) {
+        if let (Ok(ones), Ok(was)) = (w.file(), self.c.open().file()) {
+            for l in beyond(&was, &ones, &file) {
+                self.say(&title, p, l);
+            }
+        }
+        match w.file().map(|b| unlike(&bare(worn(&b)), &bare(all))) {
             Ok(Some(l)) => self.say(&title, p, format!("SEVERAL (one by one / at once) {l}")),
             Err(e) => self.say(&title, p, format!("SAVE {e}")),
             _ => {}
@@ -499,6 +631,18 @@ const QUIET: &[&str] = &["Escuchar", "Reproducir", "Grabar", "Descargar", "Impri
 /// Orders of `LEAVES` that do open a dialog about the document.
 const THESE: &[&str] = &["SheetPrint", "SheetPaper", "ShowSettings"];
 
+/// The same with pictures that have something in them: a colour that the sweep chooses, and others.
+fn coloured(b: Vec<u8>) -> Vec<u8> {
+    let all: Vec<String> = parts(&b).into_iter().map(|p| p.0).filter(|n| n.contains("/media/") && n.ends_with(".png")).collect();
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let im = image::RgbaImage::from_fn(60, 40, |x, y| image::Rgba(if (10..40).contains(&x) && (8..30).contains(&y) { [0x12, 0x34, 0x56, 255] } else { [200 + (x % 50) as u8, 220, 4 * y as u8, 255] }));
+    let png = crate::clip::encode_png(&im).unwrap();
+    for n in all {
+        q.set(&n, png.clone());
+    }
+    q.write().unwrap()
+}
+
 /// `KEPT_DIR=`, `KEPT_PLACES=` and `KEPT_NAME=` as in `kept_orders`; `OPTION_KNOWN=` a folder with what other
 /// places have already gone through, not to do it again.
 #[test]
@@ -519,6 +663,7 @@ fn every_option() {
         let alone = if kind == "writer" { interop::writer::alone(sample) } else { None };
         let b = alone.unwrap_or_else(|| samples(kind).into_iter().find(|s| s.name == sample).unwrap_or_else(|| panic!("no {sample}")).ooxml);
         let b = if own == "odg" { odf::slides::from_pptx_drawing(&b).unwrap().bytes } else { b };
+        let b = if std::env::var_os("OPTION_NAMED").is_some() { coloured(b) } else { b };
         std::fs::write(&file, b).unwrap();
         let c = Case { file, keys };
         let was = whole(&c.open().file().unwrap());
@@ -533,7 +678,7 @@ fn every_option() {
         let (mut n, mut done, mut said) = (0, 0, 0);
         for (name, a) in c.open().orders() {
             let s = format!("{a:?}");
-            if !name.contains(&named) && !s.contains(&named) || LEAVES.iter().any(|x| s.contains(x)) && !THESE.iter().any(|x| s.contains(x)) {
+            if std::env::var_os("OPTION_NAMED").is_some() || !name.contains(&named) && !s.contains(&named) || LEAVES.iter().any(|x| s.contains(x)) && !THESE.iter().any(|x| s.contains(x)) {
                 continue;
             }
             // A mark once for each dialog, among those that run at a time.
@@ -550,6 +695,23 @@ fn every_option() {
             let r = one.all(&mut known);
             eprintln!("-- [{p}] {name} ({s}) «{}»: {} controls, {} changed, {} to look at, {:.0?}", f.title, r.0, r.1, one.said, t.elapsed());
             (n, done, said) = (n + r.0, done + r.1, said + one.said);
+        }
+        for (name, f) in NAMED.iter().filter(|_| std::env::var_os("OPTION_NAMED").is_some()) {
+            OPENER.set(Some(*f));
+            WITH_STYLES.set(*name == "style");
+            let base = Base { parts: super::said(&c.open().file().unwrap()), drawn: base.drawn.clone(), far: base.far.clone() };
+            let a = Action::Undo;
+            let mut w = c.open();
+            if let Ok(Some(f)) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| to(&mut w, a, &[]))) {
+                let mut one = One { c: &c, base: &base, d: &d, place: p.into(), order: (name.to_string(), a), said: 0, was: &was, singles: &[] };
+                let r = one.all(&mut known);
+                eprintln!("-- [{p}] {name} «{}»: {} controls, {} changed, {} to look at, {:.0?}", f.title, r.0, r.1, one.said, t.elapsed());
+                (n, done, said) = (n + r.0, done + r.1, said + one.said);
+            } else {
+                eprintln!("-- [{p}] {name}: none {:?}", w.app.tabs[w.app.current].note);
+            }
+            OPENER.set(None);
+            WITH_STYLES.set(false);
         }
         eprintln!("== [{p}] {n} controls, {done} changed, {said} to look at, {:.0?}", t.elapsed());
     }

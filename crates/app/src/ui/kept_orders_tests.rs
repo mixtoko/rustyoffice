@@ -34,10 +34,14 @@ const PLACES: &[(&str, &str, &str, &[&str])] = &[
 const FEW: usize = 2;
 
 type Parts = BTreeMap<String, Vec<u8>>;
+thread_local! {
+    /// Whether the styles of a text are part of it, for what changes nothing else.
+    static WITH_STYLES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 /// What of a file says what the document is: not when it was saved, nor lists, styles and pictures that
 /// nothing uses any more.
 fn said(b: &[u8]) -> Parts {
-    let mut m: Parts = parts(b).into_iter().filter(|(n, _)| !["word/numbering", "word/styles", "word/theme", "word/fontTable", "[content", "customxml/", "word/settings", "xl/styles", "xl/theme", "xl/calcChain", "_rels", "[Content", "media/", "docProps", "customXml/", "ppt/presProps"].iter().any(|s| n.contains(s))).collect();
+    let mut m: Parts = parts(b).into_iter().filter(|(n, _)| WITH_STYLES.get() && n.contains("word/styles") || !["word/numbering", "word/styles", "word/theme", "word/fontTable", "[content", "customxml/", "word/settings", "xl/styles", "xl/theme", "xl/calcChain", "_rels", "[Content", "media/", "docProps", "customXml/", "ppt/presProps"].iter().any(|s| n.contains(s))).collect();
     for b in m.values_mut() {
         *b = plain(&String::from_utf8_lossy(b)).into_bytes();
     }
@@ -184,11 +188,15 @@ fn apart(a: &Page, b: &Page) -> usize {
 }
 
 impl Walk {
-    /// Presses keys as they are called: `^+Right`, `F2`, `'text`.
+    /// Presses keys as they are called: `^+Right`, `F2`, `'text`; `@0,2` chooses those objects.
     pub(super) fn keys(&mut self, s: &str) {
         for k in s.split_whitespace() {
             if let Some(t) = k.strip_prefix('\'') {
                 self.typed(t);
+                continue;
+            }
+            if let Some(v) = k.strip_prefix('@') {
+                self.choose(&v.split(',').map(|n| n.parse().unwrap()).collect::<Vec<usize>>());
                 continue;
             }
             let name = k.trim_start_matches(['^', '+', '!']);
@@ -211,6 +219,24 @@ impl Walk {
                 c => Key::Char(c.chars().next().unwrap()),
             };
             self.app.key(key, mods, None);
+        }
+        self.settle();
+    }
+    /// Chooses those of the objects there are, by their place.
+    fn choose(&mut self, which: &[usize]) {
+        self.settle();
+        let i = self.app.current;
+        let ids: Vec<u32> = match &mut self.app.tabs[i].view {
+            View::Sheet(v) => return v.pick(which.iter().map(|k| ::spreadsheet::objects_many::Item::Object(*k)).collect()),
+            View::Slides(v) => {
+                v.sel = which.iter().filter_map(|k| v.shapes().get(*k)).map(|s| s.id).collect();
+                return;
+            }
+            View::Word(v) => v.with_editor(|e| (0..5000).filter(|id| e.object_info(*id).is_some()).collect()).unwrap_or_default(),
+            _ => return,
+        };
+        for id in which.iter().filter_map(|k| ids.get(*k)) {
+            self.app.choose_object(*id);
         }
         self.settle();
     }

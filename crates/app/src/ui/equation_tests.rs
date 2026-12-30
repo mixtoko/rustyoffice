@@ -73,3 +73,45 @@ fn the_end_of_a_line_is_after_its_equation() {
     let t = &texts[0];
     assert!(t.starts_with("Sea ") && t.ends_with('!') && t.chars().count() == 6, "{t:?}");
 }
+
+/// What is typed by halves, or nothing, does not close anything: it is saved and undone as any other change.
+#[test]
+fn equations_written_by_halves() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.app.make(Action::Equation);
+    b.app.paste("x");
+    b.app.make(Action::CloseEquation(true));
+    b.app.key(Key::Left, Mods { shift: true, ..Mods::default() }, None);
+    let was = b.app.tabs[b.app.current].bytes().unwrap();
+    let long = ["{".repeat(20_000), "x^{".repeat(5_000), "sqrt ".repeat(5_000)];
+    for s in ["", "{", "}", "over over", "sqrt{", "left ( x", "x over", "\"", "año & <b>"].into_iter().chain(long.iter().map(|s| s.as_str())) {
+        b.app.make(Action::Equation);
+        assert!(b.app.equation.is_some(), "{s:.20}");
+        b.app.equation.as_mut().unwrap().field.all();
+        b.app.key(Key::Delete, Mods::default(), None);
+        b.app.paste(s);
+        b.paint();
+        b.app.make(Action::CloseEquation(true));
+        b.paint();
+        assert!(equations(&mut b).len() <= 1, "{s:.20}");
+        let now = b.app.tabs[b.app.current].bytes().unwrap();
+        if now != was {
+            b.app.make(Action::Undo);
+            b.paint();
+        }
+        assert!(b.app.tabs[b.app.current].bytes().unwrap() == was, "{s:.20}");
+        b.app.key(Key::Home, Mods::default(), None);
+        b.app.key(Key::Right, Mods { shift: true, ..Mods::default() }, None);
+    }
+    // Accepted as it is, and left: nothing to undo.
+    let steps = |b: &mut Bench| b.app.appearance().map(|a| a.can);
+    let before = steps(&mut b);
+    for accept in [true, false] {
+        b.app.make(Action::Equation);
+        assert!(b.app.equation.is_some());
+        b.app.make(Action::CloseEquation(accept));
+        b.paint();
+        assert!(b.app.tabs[b.app.current].bytes().unwrap() == was && steps(&mut b) == before);
+    }
+}

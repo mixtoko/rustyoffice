@@ -27,7 +27,8 @@ fn by_code(s: &str) -> Option<char> {
     if !(2..=6).contains(&h.len()) || !h.chars().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
-    u32::from_str_radix(h, 16).ok().and_then(char::from_u32).filter(|c| !c.is_control())
+    // The last two have no place in a file.
+    u32::from_str_radix(h, 16).ok().and_then(char::from_u32).filter(|c| !c.is_control() && !matches!(c, '\u{fffe}' | '\u{ffff}'))
 }
 /// What the grid shows for a search: recent first, then the table.
 fn list(query: &str, recent: &[char]) -> Vec<char> {
@@ -312,5 +313,36 @@ mod tests {
         let mut t = vec![];
         document::paragraphs(&v.editor().unwrap().doc.sections[0].blocks, &mut |p| t.push(p.text()));
         assert_eq!(t, ["Ω"]);
+    }
+
+    /// By its code goes any that has a place in a file, all of the list among them, and the rest are not offered.
+    #[test]
+    fn every_one_is_kept() {
+        for n in ["0", "1", "8", "b", "c", "1f", "7f", "85", "fffe", "ffff", "d800", "110000", "-1", "+41", "fffffffff"] {
+            assert_eq!(by_code(n), None, "{n}");
+            assert_eq!(by_code(&format!("U+{n}")), None, "{n}");
+        }
+        let all: String = SPECIAL_CHARS.iter().map(|c| c.0).chain(['\u{10fffd}', '\u{e000}', '\u{fffd}', '&', '<', ']']).collect();
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        for c in all.chars() {
+            b.app.insert_char(c);
+        }
+        let text = |b: &mut Bench| {
+            let Some(View::Word(v)) = b.app.view() else { panic!() };
+            v.editor().unwrap().logical(v.cursor_pos().unwrap().p)
+        };
+        assert_eq!(text(&mut b), all);
+        let dir = testdir::TempDir::new("special-chars");
+        for ext in ["docx", "odt"] {
+            let r = dir.join(format!("all.{ext}"));
+            b.app.save_to(b.app.tabs[b.app.current].id, r.clone());
+            b.wait();
+            let mut c = Bench::new();
+            c.app.open(r);
+            c.wait();
+            c.app.prepare_word().unwrap();
+            assert_eq!(text(&mut c), all, "{ext}");
+        }
     }
 }

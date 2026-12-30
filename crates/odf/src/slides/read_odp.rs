@@ -1268,6 +1268,14 @@ impl<'a, 'b> Odp<'a, 'b> {
                         t.wrap = Some(prop(&custom, "style:graphic-properties", "draw:auto-grow-width") != Some("true"));
                     }
                     f.empty = e.attr("presentation:placeholder") == Some("true") && f.text.as_ref().is_none_or(|t| t.paragraphs.iter().all(|p| p.text().is_empty()));
+                    // Out of a list for having nothing to be seen, unless it says that it has to be so.
+                    if let ([w], Some(q)) = (f.text.iter_mut().filter(|_| f.empty).flat_map(|t| &mut t.paragraphs).collect::<Vec<_>>().as_mut_slice(), tb.child("text:p")) {
+                        w.bullet = if q.attr("ro:list") == Some("none") { Some(Bullet::Nothing) } else { None };
+                        // Nor the margins of being out of it.
+                        if (w.bullet.is_none(), w.margin_left, w.indent) == (true, Some(0), Some(0)) {
+                            (w.margin_left, w.indent) = (None, None);
+                        }
+                    }
                     if placeholder.is_none() && f.fill.is_none() {
                         f.fill = Some(Fill::Nothing);
                     }
@@ -1566,7 +1574,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                 if !said {
                     t.margins = None;
                 }
-                if !(e.is("draw:custom-shape") && t.places()) {
+                let asked = t.centered && prop(&custom, "style:graphic-properties", "ro:centered") == Some("true");
+                if !(e.is("draw:custom-shape") && (asked || t.places())) {
                     f.text = None;
                 }
             } else if placeholder.is_some() && t.paragraphs.iter().all(|p| p.text().is_empty()) && e.attr("presentation:placeholder") == Some("true") {
