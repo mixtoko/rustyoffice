@@ -262,6 +262,23 @@ fn points_and_bubbles() {
     }
 }
 
+/// The places of the points, or the sizes of the bubbles, whose column was deleted are still those that are seen.
+#[test]
+fn points_whose_cells_are_gone_stay() {
+    let two = "<c:valAx><c:axId val=\"1\"/><c:scaling/><c:axPos val=\"b\"/><c:crossAx val=\"2\"/></c:valAx><c:valAx><c:axId val=\"2\"/><c:scaling/><c:axPos val=\"l\"/><c:crossAx val=\"1\"/></c:valAx>";
+    for (xs, sizes) in [("#REF!", "'Datos 1'!$D$2:$D$4"), ("'Datos 1'!$B$2:$B$4", "'Datos 1'!#REF!")] {
+        let one = format!("<c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>{}{}", numbers("xVal", xs, &[1., 3., 2.]), numbers("yVal", "'Datos 1'!$C$2:$C$4", &[7., 8., 9.]));
+        let bubbles = format!("<c:plotArea><c:bubbleChart>{one}{}</c:ser>{AX}</c:bubbleChart>{two}</c:plotArea>", numbers("bubbleSize", sizes, &[10., 20., 30.]));
+        let points = format!("<c:plotArea><c:scatterChart><c:scatterStyle val=\"lineMarker\"/>{one}</c:ser>{AX}</c:scatterChart>{two}</c:plotArea>");
+        for (body, sizes) in [(bubbles, 3), (points, 0)] {
+            let (n, g) = round(&part(&body), SHEET);
+            let s = &g.groups[0].series[0];
+            assert_eq!((&s.xs[..], &s.values[..]), (&[1., 3., 2.][..], &[Some(7.), Some(8.), Some(9.)][..]));
+            assert_eq!(n.find("bubbleSize").map(ooxml::chart::numbers).unwrap_or_default(), [Some(10.), Some(20.), Some(30.)][..sizes]);
+        }
+    }
+}
+
 /// LibreOffice does not repeat in each series of bubbles the places that are those of the first.
 #[test]
 fn bubbles_share_their_places() {

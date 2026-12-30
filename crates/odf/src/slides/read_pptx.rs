@@ -1144,12 +1144,12 @@ impl<'z, 'b> Reader<'z, 'b> {
                 // Its shadow and its outline are those of the shape.
                 super::table_style::each_letter(&mut cu, |l| (l.shadow, l.outline, l.own) = (None, None, ppt_kept::bare(&l.own)));
                 // The paint of a fontwork is that of its letters (of the first one that has it).
-                let rpr = tx.all_items("p").flat_map(|p| p.children.iter()).filter(|r| r.is("r")).filter_map(|r| r.child("rPr"));
-                let color = cu.paragraphs.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, l) = r { l.color } else { None });
+                let rpr = tx.all_items("p").flat_map(|p| p.children.iter()).filter(|r| r.is("r") || r.is("fld")).filter_map(|r| r.child("rPr"));
+                let color = cu.paragraphs.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, l) | Run::Field(_, _, l) = r { l.color } else { None });
                 let painted: Vec<&Node> = rpr.collect();
                 let boxed = f.fill.as_ref().is_some_and(|r| *r != Fill::Nothing) || f.line.as_ref().is_some_and(|l| l.color.is_some());
                 let mut paints = vec![];
-                for (r, t) in painted.iter().zip(cu.paragraphs.iter().flat_map(|p| &p.runs).filter_map(|r| if let Run::Text(_, l) = r { Some(l.color) } else { None })) {
+                for (r, t) in painted.iter().zip(cu.paragraphs.iter().flat_map(|p| &p.runs).filter_map(|r| if let Run::Text(_, l) | Run::Field(_, _, l) = r { Some(l.color) } else { None })) {
                     let v = (self.fill(r, c, &part.rels, None), t);
                     if !paints.contains(&v) {
                         paints.push(v);

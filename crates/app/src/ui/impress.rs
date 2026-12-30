@@ -333,6 +333,7 @@ pub(super) struct TextPos {
 
 pub struct SlidesView {
     read_cells: Vec<Arc<Page>>,
+    read_says: presentation::Says,
     hidden_items: Vec<bool>,
     read_sections: Vec<(usize, String)>,
     read_scale: ooxml::drawing_scale::Scale,
@@ -379,6 +380,7 @@ impl SlidesView {
     pub fn from_read(p: presentation::Presentation) -> SlidesView {
         SlidesView {
             read_cells: p.pages.into_iter().map(Arc::new).collect(),
+            read_says: p.says,
             hidden_items: p.hidden_items,
             read_sections: p.sections,
             read_scale: p.scale,
@@ -414,7 +416,7 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![] });
+        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![], says: Default::default() });
         v.editor = Some(e);
         v
     }

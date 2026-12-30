@@ -674,6 +674,9 @@ pub struct Sheet {
     pub(crate) formulas: Shared<Vec<(u32, u16, Formula)>>,
     pub(crate) bases: std::collections::HashMap<u32, (u32, u16, Box<str>)>,
     pub(crate) col_styles: Vec<(u32, u32, u16)>,
+    /// Empty cells of the file without a style, where nothing else had one (the first `MAX_BARE`):
+    /// they would hide the style given later to their column or their row.
+    pub(crate) bare: Arc<Vec<(u32, u16)>>,
     pub height: Axis,
     /// Height of the rows of the file that do not say it, when those that are not in it are hidden.
     pub(crate) listed_height: Option<f32>,
@@ -781,6 +784,7 @@ impl Default for Sheet {
             formulas: Default::default(),
             bases: Default::default(),
             col_styles: vec![],
+            bare: Default::default(),
             height: Axis::new(20., vec![]),
             listed_height: None,
             fixed_heights: vec![],

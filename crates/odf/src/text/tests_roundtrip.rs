@@ -571,3 +571,25 @@ fn an_underlined_tab_stays_underlined() {
     let lined: usize = doc.split("<w:r>").filter(|r| r.contains("<w:u ")).map(|r| r.matches("<w:tab/>").count()).sum();
     assert_eq!((lined, doc.matches("<w:tab/>").count()), (2, 3), "{doc}");
 }
+
+/// LibreOffice leaves a heading without its number if its format does not say the list it is in.
+#[test]
+fn a_heading_in_a_list_says_which_one() {
+    let item = |t: &str, more: &str| format!(r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>{more}</w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>"#);
+    let body = [item("a", ""), item("b", "<w:outlineLvl w:val=\"1\"/>"), item("c", "")].concat();
+    let b = docx(&body, "", "", LIST, "");
+    let (content, back, _) = round(&b);
+    let name = content.split("<text:h text:style-name=\"").nth(1).unwrap().split('"').next().unwrap();
+    let list = content.split("<text:list ").nth(1).unwrap().split("text:style-name=\"").nth(1).unwrap().split('"').next().unwrap();
+    let style = content.split(&format!("style:name=\"{name}\"")).nth(1).unwrap().split('>').next().unwrap();
+    assert!(style.contains(&format!("style:list-style-name=\"{list}\"")), "{content}");
+    // It is still the same list.
+    assert_eq!(content.matches("<text:list ").count(), 1);
+    let marks = |b: Vec<u8>| {
+        let e = document::edit::Editor::new(b).unwrap();
+        let mut v = vec![];
+        document::paragraphs(&e.doc.sections[0].blocks, &mut |p| v.push(p.mark.as_ref().map(|m| m.text.to_string())));
+        v
+    };
+    assert_eq!(marks(back), marks(b));
+}

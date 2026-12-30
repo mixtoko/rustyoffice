@@ -755,3 +755,45 @@ fn even_pages_apart_stay_without_a_header() {
         assert_eq!(a, b, "{refs}");
     }
 }
+
+/// The first page apart, with a header and a footer that nobody has written: their line pushes the text all the same.
+#[test]
+fn an_empty_header_of_the_first_page_stays() {
+    let page = r#"<w:pgSz w:w="8000" w:h="6000"/><w:pgMar w:top="600" w:right="600" w:bottom="0" w:left="600" w:header="100" w:footer="0" w:gutter="0"/><w:titlePg/>"#;
+    let last = format!(r#"<w:sectPr><w:headerReference w:type="first" r:id="rId7"/><w:footerReference w:type="first" r:id="rId8"/>{page}</w:sectPr>"#);
+    let mut q = Package::from_bytes(with_header(&(said("a").repeat(30) + &last))).unwrap();
+    for (part, k) in [("word/header7.xml", "hdr"), ("word/footer8.xml", "ftr")] {
+        q.set(part, format!(r#"<w:{k} xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p/></w:{k}>"#).into_bytes());
+    }
+    let docx = q.write().unwrap();
+    let odt = from_docx(&docx).unwrap().bytes;
+    let back = Editor::new(to_docx(&odt).unwrap().bytes).unwrap();
+    assert!(back.doc.sections[0].title_page && back.doc.sections[0].headers[1].is_some());
+    let [a, b] = before_and_after(docx);
+    assert_eq!(a, b);
+    // Asked for in a document that had none at all.
+    let none = Package::from_bytes(with_header(&(said("a").repeat(30) + "<w:sectPr>" + &page.replace("<w:titlePg/>", "") + "</w:sectPr>"))).unwrap().write().unwrap();
+    let mut e = Editor::new(to_docx(&from_docx(&none).unwrap().bytes).unwrap().bytes).unwrap();
+    assert!(!e.doc.sections[0].title_page);
+    let at = e.start();
+    e.title_page((at, at), true).unwrap();
+    let docx = e.bytes().unwrap();
+    let [a, b] = before_and_after(docx);
+    assert_eq!(a, b);
+}
+
+/// A paragraph with only the number of a note, whose mark has large letters: the number does not take them.
+#[test]
+fn a_note_by_itself_keeps_its_letters() {
+    let body = r#"<w:p><w:pPr><w:rPr><w:b/><w:sz w:val="64"/></w:rPr></w:pPr><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="2"/></w:r></w:p>"#;
+    let notes = r#"<w:footnote w:id="2"><w:p><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t>Below</w:t></w:r></w:p></w:footnote>"#;
+    let docx = super::tests_roundtrip::docx(body, "", "", "", "");
+    let mut q = Package::from_bytes(docx).unwrap();
+    let rels = String::from_utf8(q.part("word/_rels/document.xml.rels").unwrap()).unwrap();
+    q.set("word/_rels/document.xml.rels", rels.replace("</Relationships>", r#"<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"#).into_bytes());
+    q.set("word/footnotes.xml", format!(r#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">{notes}</w:footnotes>"#).into_bytes());
+    let docx = q.write().unwrap();
+    let [a, b] = before_and_after(docx);
+    assert!(a.contains("Below"), "{a}");
+    assert_eq!(a, b);
+}

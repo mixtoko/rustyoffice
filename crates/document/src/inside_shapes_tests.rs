@@ -182,3 +182,20 @@ fn a_list_in_a_shape_counts_the_same_after_typing() {
         }
     }
 }
+
+/// The letters of WordArt show no number: in a list over all the text, the next one was missing.
+#[test]
+fn a_list_does_not_count_wordart() {
+    for (warp, numbers) in [("textNoShape", 5), ("textPlain", 3)] {
+        let art = wsp(0, 0, 0, TEXT).replace("<wps:bodyPr anchor=\"ctr\"/>", &format!("<wps:bodyPr><a:prstTxWarp prst=\"{warp}\"/></wps:bodyPr>"));
+        let p = "<w:p><w:r><w:t>x</w:t></w:r></w:p>";
+        let mut e = editor_with(&format!("{p}{}{p}", drawing(&art)));
+        let mut last = e.start().p;
+        while let Some(p) = e.neighbor(last, 1) {
+            last = p;
+        }
+        let s = (e.start(), TextPos { p: last, i: 1 });
+        e.paragraphs_with(s, &ParaFormat::List(Some(true))).unwrap();
+        assert_eq!(part(&mut e, "word/document.xml").matches("<w:numPr>").count(), numbers, "{warp}");
+    }
+}

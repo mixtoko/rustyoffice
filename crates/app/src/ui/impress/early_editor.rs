@@ -45,13 +45,14 @@ impl App {
 }
 
 /// From now on the slides of the tab are those of the editor.
-pub(super) fn edit_with(p: &mut Tab, e: Editor) {
+pub(super) fn edit_with(p: &mut Tab, mut e: Editor) {
     let View::Slides(v) = &mut p.view else { return };
     // If what was read does not match the editor, everything is drawn from the editor.
     if e.num() != v.read_cells.len() {
         v.read_cells.clear();
         v.thumbnails.clear();
     }
+    e.set_says(v.read_says);
     v.editor = Some(e);
     v.sheet = None;
     names::tell(p);

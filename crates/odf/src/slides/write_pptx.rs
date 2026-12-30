@@ -541,6 +541,14 @@ fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> Stri
                 n.indent = Some(0);
             }
             level_style(&mut x, "a:lvl1pPr", &n, &mut ctx);
+            // The others would take the bullets of the text, and a subtitle of an ODP has none.
+            if n.bullet == Some(Bullet::Nothing) {
+                for (i, b) in master_def.body.iter().enumerate().take(9).skip(1) {
+                    let left = b.margin_left.map(|m| (m + b.indent.unwrap_or(0)).max(0));
+                    let deeper = Paragraph { align: n.align, bullet: Some(Bullet::Nothing), margin_left: left, indent: Some(0), ..Default::default() };
+                    level_style(&mut x, &format!("a:lvl{}pPr", i + 1), &deeper, &mut ctx);
+                }
+            }
             x.raw("</a:lstStyle>");
             empty_paragraph(&mut x);
             x.raw("</p:txBody></p:sp>");
