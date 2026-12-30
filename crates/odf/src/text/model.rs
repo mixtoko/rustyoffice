@@ -966,12 +966,17 @@ impl Paragraph {
         let (from, to) = (k - own as usize, k + 1 + own as usize);
         let after = &self.ins[to..];
         // What only begins there belongs to what follows.
-        let alone = after.iter().all(|i| match i {
-            Ins::BookmarkStart(n) => after.iter().any(|x| matches!(x, Ins::BookmarkEnd(m) if m == n)),
-            Ins::CommentStart(n) => after.iter().any(|x| matches!(x, Ins::CommentEnd(m) if m == n)),
-            Ins::BookmarkEnd(_) | Ins::CommentEnd(_) | Ins::LinkEnd => true,
-            _ => false,
-        });
+        let only = after.iter().all(|i| matches!(i, Ins::BookmarkStart(_) | Ins::CommentStart(_) | Ins::BookmarkEnd(_) | Ins::CommentEnd(_) | Ins::LinkEnd));
+        // There may be thousands of them.
+        let alone = only && {
+            let marks: HashSet<_> = after.iter().filter_map(|i| if let Ins::BookmarkEnd(n) = i { Some(n) } else { None }).collect();
+            let comments: HashSet<_> = after.iter().filter_map(|i| if let Ins::CommentEnd(n) = i { Some(n) } else { None }).collect();
+            after.iter().all(|i| match i {
+                Ins::BookmarkStart(n) => marks.contains(n),
+                Ins::CommentStart(n) => comments.contains(n),
+                _ => true,
+            })
+        };
         if alone {
             self.ins[from..].rotate_left(to - from);
         }
