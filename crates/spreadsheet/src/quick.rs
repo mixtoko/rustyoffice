@@ -66,7 +66,9 @@ impl Editor {
         self.may_merge(&l.sheets[i], r)?;
         self.joined(l, |e, l| {
             // What there was merged inside gives way.
-            e.unmerge(l, i, &[r])?;
+            if l.sheets[i].merged.iter().any(|m| crate::areas::inside(*m, r)) {
+                e.put_merged_as_tall(l, i, r, vec![])?;
+            }
             let h = l.sheets[i].clone();
             let (mut change, mut moves) = (vec![], Vec::<Range>::new());
             for p in pieces(r, across) {

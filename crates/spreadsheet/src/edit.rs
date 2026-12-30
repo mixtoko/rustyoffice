@@ -2086,6 +2086,23 @@ impl Editor {
     }
     /// What is merged inside `r` is now `v`, that does not overlap; nothing else is changed.
     pub(crate) fn put_merged(&mut self, l: &mut Workbook, i: usize, r: Range, v: Vec<Range>) -> R<()> {
+        let before = self.id;
+        self.put_merged_as_tall(l, i, r, v)?;
+        // A long text has now another width to fit in: the row is as tall as it will be when the file is opened.
+        let mut rows: Vec<u32> = vec![];
+        for (f, _) in l.sheets[i].in_range(r) {
+            if rows.last() != Some(&f) {
+                rows.push(f);
+            }
+            if rows.len() > 5000 {
+                break;
+            }
+        }
+        self.heights_since(l, i, rows.into_iter(), before);
+        Ok(())
+    }
+    /// The same, with the rows as tall as they are.
+    pub(crate) fn put_merged_as_tall(&mut self, l: &mut Workbook, i: usize, r: Range, v: Vec<Range>) -> R<()> {
         self.whole(l, (i, r), |s, l| {
             let h = Arc::make_mut(&mut l.sheets[i]);
             h.merged.retain(|m| !crate::areas::inside(*m, r));
