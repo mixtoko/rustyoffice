@@ -4,8 +4,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
-## [0.14.5-beta] - 2026-12-30
-
 ### Fixed
 - Dialogs refuse decimals where only whole numbers are kept, instead of rounding them without saying so: copies, lines of a drop cap, first page of a sheet, seconds between passes of a show, percentages of charts and others.
 - RustyWriter: a drop cap no longer takes the colour, font or bold of a style given only to its paragraph when it goes to ODT.
@@ -22,33 +20,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in an ODT, sections of a single column keep the space for when they have more also when each has its own.
 - RustyCalc: the notes of an ODS keep the letters that all of the note has, and when it was written. Changing a few words of a note leaves the rest with its letters.
 - RustyCalc: a note of more than 4,000 characters is no longer cut when it is changed.
-- RustyWriter: in an ODT, a page break inside a table cell, or before a mark of an index, stays where it was when it is opened again. The table, or what came next, went lower.
-- RustyWriter: a drop cap keeps its height and goes with its paragraph when a list, a style or more space is put over several paragraphs, and an ODT keeps the size given to it.
-- RustyImpress: in an ODP, the footer, the date or the number of one slide keep the shape they are changed to. They were a box again.
-- RustyWriter: a column break in a text with a single column begins a page in what is saved as ODT, also in LibreOffice, and does nothing in an ODT that has one, as there.
-- RustyCalc: the empty cells that a file says one by one go on taking the style of their column or row after inserting, deleting or moving rows and columns.
-- RustyCalc: `KURT` and `SKEW` of a range without numbers give `#DIV/0!`, as Excel and LibreOffice do, and not `#NUM!`.
-- RustyWriter: a drop cap is as tall as the lines beside it, whatever the size of the mark at the end of the paragraph. In an ODT, which does not keep that size, it was another when opened again.
-- RustyCalc: a text that wraps in a hidden column no longer makes its row very tall when the workbook is opened.
-- RustyImpress and RustyDraw: ODP and ODG keep the letter and paragraph format given to a shape or a text box with no words yet, and the names of the sets of colours and fonts of the design. In ODG, its two fonts too.
-- RustyImpress: in an ODP, a letter by letter effect that just appears keeps its delay between letters. It came back as none.
-- RustyWriter: in an ODT, a text of one column keeps the space that is set for when it has more.
-- Transparencies with decimals are kept in ODS, ODP and ODG, also in charts. They were rounded to the whole percent.
-- Links to files are shown with their spaces when they are edited, and not with `%20`. Where they lead does not change.
-- RustyWriter: a column wider than what fits in the page says how much of it is seen, and the shadow of a paragraph with no borders puts them, as it is drawn around them.
-- RustyWriter and RustyImpress: accepting Image map with a polygon still open closes it and asks where it leads, instead of leaving it out.
-- RustyCalc: Lists to fill in says when there are more, or longer, than are kept. The rest was left out.
-- RustyWriter: an ODT keeps which parts of its style a table wears (header row, total row, banded columns…), that the numbers of the lines have no distance of their own, and how far from the edge a header or a footer that is still empty will be.
-- RustyCalc: in Format cells, another line or another colour is for the borders that there are. With several cells chosen, those without a border got one, and changing the colour also changed the line.
-- RustyCalc: an ODS keeps the icons that go from the lowest value, and the distances and the pages of a header that is still empty.
-- RustyCalc: opening a CSV with a separator of your own, or changing it when saving, uses the one in the field; more than one character, or none, is refused, and so is a first row that is not a number.
-- RustyImpress and RustyDraw: slanting several shapes slants those that can and says why the others cannot. One picture among them stopped all.
-- RustyImpress and RustyDraw: with several shapes chosen, taking the bullet colour off the text's gives each one the colour of its own letters, and picking "Solid colour" again no longer paints them all like the first.
-- RustyImpress and RustyDraw: a blend asked for with 1.5 steps is refused, instead of making 2.
-- RustyImpress and RustyDraw: ODP and ODG keep a block of text centred across, the paragraph format of an empty placeholder, the font of the notes and the number of the first page.
-- All programs: Special characters no longer offers the two codes that no file can hold, U+FFFE and U+FFFF. They were lost when saving.
-- RustyImpress: moving, inserting, duplicating or deleting slides changes at once the number of each slide, and how many there are, in the panel, in the PDF, when printing and in the text that is saved for other programs. The slides that had not been edited kept the old ones.
-- RustyImpress: "Expand slide" makes the letters of a long title as small as it takes. They went out of the slide until the presentation was opened again.
+
+## [0.14.5-beta] - 2026-12-30
+
+### Fixed
 - RustyCalc: in an ODS, a merged range with a line around it keeps its right side and its bottom, also in LibreOffice. Only what its first cell said was left, as in most of the files that come from Excel.
 - RustyCalc: in an ODS, a scatter or bubble chart whose column of X values, or of sizes, is deleted keeps them. The points were put at 1, 2, 3…
 - RustyCalc: accepting Standard filter, Row height, Column width, Table design or Validation as they open changes nothing. The filter hid the rows with something in the column of the cursor, and the sizes were made all the same.
