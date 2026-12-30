@@ -535,6 +535,28 @@ fn several_paragraphs_that_are_not_alike() {
     assert!(lost.matches("w:space").count() <= 1, "{lost}");
 }
 
+/// The shadow is that of a box: with no line it brings one, and it goes away with the last.
+#[test]
+fn a_shadow_has_a_box() {
+    use crate::ui::dialog::paragraph as pa;
+    let mut b = opened("<w:p><w:r><w:t>a</w:t></w:r></w:p>");
+    let mut form = |acts: &[Act]| {
+        b.app.open_para_form(3);
+        b.paint();
+        for a in acts {
+            act(&mut b, *a);
+        }
+        accept(&mut b);
+        xml(&mut b)
+    };
+    let x = form(&[Act::Toggle(pa::BOX_SHADOW)]);
+    assert_eq!((x.matches("w:shadow=\"1\"").count(), x.matches("w:val=\"single\"").count()), (4, 4), "{x}");
+    let x = form(&[Act::Toggle(pa::SIDE), Act::Toggle(pa::SIDE + 1), Act::Toggle(pa::SIDE + 2)]);
+    assert_eq!(x.matches("w:shadow=\"1\"").count(), 1, "{x}");
+    let x = form(&[Act::Toggle(pa::SIDE + 3), Act::Toggle(pa::SIDE)]);
+    assert!(x.contains("<w:top ") && !x.contains("w:shadow=\"1\""), "{x}");
+}
+
 const CELLS: &str = r#"<w:tbl><w:tblPr><w:tblW w:w="4000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:trPr><w:trHeight w:val="600" w:hRule="atLeast"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/><w:tcMar><w:left w:w="300" w:type="dxa"/></w:tcMar></w:tcPr><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr><w:tr><w:trPr><w:trHeight w:val="900" w:hRule="exact"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/><w:tcMar><w:top w:w="100" w:type="dxa"/><w:start w:w="60" w:type="dxa"/></w:tcMar></w:tcPr><w:p><w:r><w:t>b</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl><w:p/>"#;
 
 /// The cells chosen have other margins and their rows other heights: only what is typed goes to them.

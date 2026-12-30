@@ -3,6 +3,7 @@
 use super::dialog::{Act, Content, Control, Dialog};
 use super::impress::action::file_address;
 use super::*;
+use crate::file_link::{seen, written};
 use document::edit::{RefKind, Selection};
 use std::path::{Path, PathBuf};
 
@@ -33,6 +34,8 @@ struct LinkDialog {
     bookmark: usize,
     /// Folder of the document: files are named from it when they can.
     folder: Option<PathBuf>,
+    /// The address that was there.
+    was: String,
 }
 
 impl App {
@@ -62,9 +65,9 @@ impl App {
         };
         let new = at.0 == at.1 && now.is_empty();
         let address = if matches!(kind, Kind::Web | Kind::File) { now } else { String::new() };
-        let d = LinkDialog { at, new, kind, headings, bookmarks, heading: heading.unwrap_or(0), bookmark: bookmark.unwrap_or(0), folder };
+        let d = LinkDialog { at, new, kind, headings, bookmarks, heading: heading.unwrap_or(0), bookmark: bookmark.unwrap_or(0), folder, was: address.clone() };
         let focus = if matches!(kind, Kind::Web | Kind::File) { ADDRESS } else { PLACE };
-        self.open_dialog(Box::new(d), vec![(TEXT, String::new()), (ADDRESS, address)], focus);
+        self.open_dialog(Box::new(d), vec![(TEXT, String::new()), (ADDRESS, if kind == Kind::File { seen(&address) } else { address })], focus);
     }
 }
 
@@ -115,7 +118,7 @@ impl Content for LinkDialog {
     }
     fn receive(&mut self, _: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
         if let Ok(p) = x.downcast::<PathBuf>() {
-            d.set(ADDRESS, &file_address(&p, self.folder.as_deref()));
+            d.set(ADDRESS, &seen(&file_address(&p, self.folder.as_deref())));
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
@@ -128,6 +131,7 @@ impl Content for LinkDialog {
             Kind::Web => app.dialog_edit_word(|e| e.set_link(at, &address, &text(""))),
             Kind::File if address.is_empty() => app.dialog_edit_word(|e| e.remove_link(at)),
             Kind::File => {
+                let address = written(&address, &self.was);
                 let name = address.rsplit(['/', '\\']).next().unwrap_or(&address).replace("%20", " ");
                 app.dialog_edit_word(|e| e.set_file_link(at, &address, &text(&name)))
             }
@@ -244,7 +248,10 @@ mod tests {
         assert_eq!((text(&b).as_str(), target(&b).as_deref()), ("Uno|Dos|ver mis cuentas.ods|", Some("file:///a/mis%20cuentas.ods")));
         // Edited, it is a file; without an address, there is no link.
         open(&mut b);
-        assert_eq!(b.app.dialog.as_ref().unwrap().text(ADDRESS), "file:///a/mis%20cuentas.ods");
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(ADDRESS), "file:///a/mis cuentas.ods");
+        act(&mut b, Act::Accept);
+        assert_eq!(target(&b).as_deref(), Some("file:///a/mis%20cuentas.ods"));
+        open(&mut b);
         b.app.dialog.as_mut().unwrap().set(ADDRESS, "");
         act(&mut b, Act::Accept);
         assert_eq!((text(&b).as_str(), target(&b)), ("Uno|Dos|ver mis cuentas.ods|", None));

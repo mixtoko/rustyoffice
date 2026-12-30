@@ -519,7 +519,7 @@ fn with_line(g: Option<&Node>, fill: Option<&str>, line: String) -> String {
 fn solid(c: &str, opacity: Option<&str>) -> String {
     let alpha = opacity.and_then(|v| v.trim().trim_end_matches('%').parse::<f64>().ok()).filter(|v| (0. ..100.).contains(v));
     match alpha {
-        Some(v) => format!("<a:solidFill><a:srgbClr val=\"{c}\"><a:alpha val=\"{}\"/></a:srgbClr></a:solidFill>", (v * 1000.) as i64),
+        Some(v) => format!("<a:solidFill><a:srgbClr val=\"{c}\"><a:alpha val=\"{}\"/></a:srgbClr></a:solidFill>", (v * 1000.).round() as i64),
         None => format!("<a:solidFill><a:srgbClr val=\"{c}\"/></a:solidFill>"),
     }
 }

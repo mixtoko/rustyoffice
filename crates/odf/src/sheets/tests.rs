@@ -1794,7 +1794,7 @@ fn the_looks_of_shapes_go_to_ods() {
     let b = spreadsheet::blank::template("Hoja1").write().unwrap();
     let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
     let mut e = Editor::new(b, false).unwrap();
-    let made = Shape { fill: Some(0x0000FF), opacity: (0.4, 0.7), dash: Some("lgDash"), ..Shape::new("rect") };
+    let made = Shape { fill: Some(0x0000FF), opacity: (0.4, 0.7035), dash: Some("lgDash"), ..Shape::new("rect") };
     e.insert_shape(&mut l, 0, [20., 20., 100., 60.], &made).unwrap();
     let gs = |v: &[(u32, &str, u32)]| v.iter().map(|(p, c, a)| format!("<a:gs pos=\"{p}\"><a:srgbClr val=\"{c}\">{}</a:srgbClr></a:gs>", if *a < 100_000 { format!("<a:alpha val=\"{a}\"/>") } else { String::new() })).collect::<String>();
     let (whole, half) = (100_000, 50_000);
@@ -1824,7 +1824,7 @@ fn the_looks_of_shapes_go_to_ods() {
     for _ in 0..2 {
         let w = workbook(&back);
         let s: Vec<&Shape> = w.sheets[0].objects.iter().filter_map(|o| if let Content::Shape(s) = &o.content { Some(&**s) } else { None }).collect();
-        assert_eq!((s[0].fill, s[0].opacity, s[0].dash), (Some(0xFF), (0.4, 0.7), Some("lgDash")));
+        assert_eq!((s[0].fill, s[0].opacity, s[0].dash), (Some(0xFF), (0.4, 0.7035), Some("lgDash")));
         let g = |k: usize| s[k].look.as_ref().unwrap().child("gradFill").unwrap();
         let stops = |k: usize| g(k).child("gsLst").unwrap().children.iter().map(|s| {
             let c = &s.children[0];

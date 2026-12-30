@@ -1,6 +1,7 @@
 //! Comments and hyperlinks of a cell: menu, dialogs and always-visible notes.
 use super::*;
 use super::super::shared::threads::Place;
+use crate::file_link::seen;
 use ::spreadsheet::{letters, Range};
 
 /// Rows of the field for a comment.
@@ -145,7 +146,7 @@ impl App {
         let (target, tip) = h.link_at(p.0, p.1).map_or((None, String::new()), |x| (Some(x.target.clone()), x.tip.clone()));
         let text = v.workbook.visible(&h, p.0, p.1);
         let d = Hyperlink { sheet, cell: p, existing: target.is_some(), text: text.clone(), target: target.clone().unwrap_or_default(), tip: tip.clone() };
-        self.open_dialog(Box::new(d), vec![(1, text), (2, target.unwrap_or_default()), (3, tip)], field);
+        self.open_dialog(Box::new(d), vec![(1, text), (2, target.as_deref().map(seen).unwrap_or_default()), (3, tip)], field);
     }
     /// Notes that are always shown, next to their cell.
     pub(in super::super) fn paint_pinned_comments(&mut self, o: &mut Vec<Command>, t: &Theme) {
@@ -231,6 +232,7 @@ impl App {
                 Ok(_) | Err(Refusal::Missing | Refusal::NoFolder) => {}
                 Err(e) => return Err(e.message().into()),
             }
+            return Ok(crate::file_link::written(&t, ""));
         }
         Ok(t)
     }
@@ -272,16 +274,17 @@ impl Content for Hyperlink {
     }
     fn receive(&mut self, app: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
         if let Ok(p) = x.downcast::<std::path::PathBuf>() {
-            d.set(2, &crate::ui::impress::action::file_address(&p, app.folder().as_deref()));
+            d.set(2, &seen(&crate::ui::impress::action::file_address(&p, app.folder().as_deref())));
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let tip: String = d.text(3).trim().chars().take(255).collect();
-        if self.existing && d.text(2) == self.target && d.text(1) == self.text && tip == self.tip.trim() {
+        let same = self.existing && d.text(2) == seen(&self.target);
+        if same && d.text(1) == self.text && tip == self.tip.trim() {
             return Ok(());
         }
         // Only what is written now: one that came with the document stays, whatever it is.
-        let target = if self.existing && d.text(2) == self.target { self.target.clone() } else { app.link_target(d.text(2))? };
+        let target = if same { self.target.clone() } else { app.link_target(d.text(2))? };
         let t = d.text(1).trim().to_string();
         // With no text, the cell shows the address.
         let text = match (t.is_empty(), self.text.is_empty()) {

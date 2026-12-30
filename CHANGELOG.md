@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyImpress and RustyDraw: ODP and ODG keep the letter and paragraph format given to a shape or a text box with no words yet, and the names of the sets of colours and fonts of the design. In ODG, its two fonts too.
+- RustyImpress: in an ODP, a letter by letter effect that just appears keeps its delay between letters. It came back as none.
+- RustyWriter: in an ODT, a text of one column keeps the space that is set for when it has more.
+- Transparencies with decimals are kept in ODS, ODP and ODG, also in charts. They were rounded to the whole percent.
+- Links to files are shown with their spaces when they are edited, and not with `%20`. Where they lead does not change.
+- RustyWriter: a column wider than what fits in the page says how much of it is seen, and the shadow of a paragraph with no borders puts them, as it is drawn around them.
+- RustyWriter and RustyImpress: accepting Image map with a polygon still open closes it and asks where it leads, instead of leaving it out.
+- RustyCalc: Lists to fill in says when there are more, or longer, than are kept. The rest was left out.
 - RustyWriter: an ODT keeps which parts of its style a table wears (header row, total row, banded columns…), that the numbers of the lines have no distance of their own, and how far from the edge a header or a footer that is still empty will be.
 - RustyCalc: in Format cells, another line or another colour is for the borders that there are. With several cells chosen, those without a border got one, and changing the colour also changed the line.
 - RustyCalc: an ODS keeps the icons that go from the lowest value, and the distances and the pages of a header that is still empty.

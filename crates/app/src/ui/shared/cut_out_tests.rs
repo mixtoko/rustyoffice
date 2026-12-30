@@ -113,6 +113,19 @@ fn lines_are_taken_back_and_the_result_is_seen() {
     b.app.dialog_action(Act::Button(BACK));
     b.wait_for(|e| matches!(e, Event::Shared(Message::CutOut(_, _, Reply::Seen { lines: 0, .. }))));
     assert_eq!(seen(&b, 0.5, 0.5)[3], 255);
+    // All of them at once; and what was going away stays with the first brush.
+    for from in [0.4, 0.5] {
+        draw(&mut b, (from, 0.4), (from + 0.1, 0.6));
+        wait(&mut b);
+    }
+    assert_eq!(seen(&b, 0.5, 0.5)[3], 0);
+    b.app.dialog_action(Act::Button(RESTART));
+    b.wait_for(|e| matches!(e, Event::Shared(Message::CutOut(_, _, Reply::Seen { lines: 0, .. }))));
+    assert_eq!((seen(&b, 0.5, 0.5)[3], seen(&b, 0.95, 0.05)[3]), (255, 0));
+    b.app.dialog_action(Act::Button(KEEP));
+    draw(&mut b, (0.91, 0.05), (0.97, 0.12));
+    wait(&mut b);
+    assert_eq!(seen(&b, 0.95, 0.05)[3], 255);
     b.app.dialog_action(Act::Cancel);
     assert!(b.app.dialog.is_none() && b.app.shared.board.is_none());
     assert_eq!(opacity(&mut b), [255; 3]);

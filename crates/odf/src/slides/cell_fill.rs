@@ -85,7 +85,7 @@ pub(crate) fn to_odf(sp: &Node, theme: &Theme, b: &Rect, named: &mut BTreeMap<St
     let name = pattern_name(prst, &h);
     named.entry(name.clone()).or_insert_with(|| hatch::odf_def(&name, &h));
     let under = bg.map_or("false".into(), |c| format!("true\" draw:fill-color=\"{}", write_odp::hex(c.rgb)));
-    let see = bg.filter(|c| c.alpha < 0.999).map_or(String::new(), |c| format!(" draw:opacity=\"{}%\"", (c.alpha * 100.).round()));
+    let see = bg.filter(|c| c.alpha < 0.999).map_or(String::new(), |c| format!(" draw:opacity=\"{}%\"", crate::percent(c.alpha as f64)));
     Some(format!(" draw:fill=\"hatch\" draw:fill-hatch-name=\"{name}\" draw:fill-hatch-solid=\"{under}\"{see}"))
 }
 /// The attributes of the fill of one that has a picture. `path`: where it is in the ODS; `own`: its size.
@@ -93,7 +93,7 @@ pub(crate) fn picture_to_odf(f: &Node, b: &Rect, path: &str, own: Option<(i64, i
     let area = if matches!(f.attr("rotWithShape"), Some("0" | "false")) { pictures::around(b) } else { [b.w, b.h] };
     let tile = f.child("tile").map(|t| pictures::from_pptx(t, own)).or_else(|| pictures::once(f.path(&["stretch", "fillRect"])?, area));
     let name = place(named, "fill-image", &format!("xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\">", dom::xml_escape(path)));
-    let see = f.path(&["blip", "alphaModFix"]).and_then(|a| a.num::<f32>("amt")).filter(|a| (0. ..99_900.).contains(a)).map_or(String::new(), |a| format!(" draw:opacity=\"{}%\"", (a / 1000.).round()));
+    let see = f.path(&["blip", "alphaModFix"]).and_then(|a| a.num::<f32>("amt")).filter(|a| (0. ..99_900.).contains(a)).map_or(String::new(), |a| format!(" draw:opacity=\"{}%\"", crate::percent(a as f64 / 100_000.)));
     format!(" draw:fill=\"bitmap\" draw:fill-image-name=\"{name}\"{see}{}", pictures::to_odf(tile.as_ref(), None, b))
 }
 /// The place of a fill with a picture, that is not known until the pictures are read.

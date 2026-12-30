@@ -508,9 +508,16 @@ impl Content for Form {
             Act::Toggle(i) if (SIDE..SIDE + 4).contains(&i) => {
                 let b = &mut p.borders[(i - SIDE) as usize];
                 *b = if b.is_some() { None } else { Some(self.side) };
+                p.border_shadow &= p.borders.iter().any(Option::is_some);
             }
             Act::Toggle(BETWEEN) => p.border_between = if p.border_between.is_some() { None } else { Some(Side { space: 1., ..self.side }) },
-            Act::Toggle(BOX_SHADOW) => p.border_shadow = !p.border_shadow,
+            // It is the shadow of a box: without one there would be nothing to see, nor to save.
+            Act::Toggle(BOX_SHADOW) => {
+                p.border_shadow = !p.border_shadow;
+                if p.border_shadow && p.borders.iter().all(Option::is_none) {
+                    p.borders = [Some(self.side); 4];
+                }
+            }
             Act::Button(ALL) => p.borders = [Some(self.side); 4],
             Act::Button(NONE) => (p.borders, p.border_between, p.border_shadow) = ([None; 4], None, false),
             Act::Choose(STROKE, i) => {

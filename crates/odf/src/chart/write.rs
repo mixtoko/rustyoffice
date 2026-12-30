@@ -508,7 +508,7 @@ impl W<'_> {
     /// `draw:fill` and its colour.
     fn fill(&self, sp: Option<&Node>, default: Option<Color>) -> String {
         let of = |c: Color, a: f64| {
-            let alpha = if a < 1. { format!(" draw:opacity=\"{}%\"", (a * 100.).round()) } else { String::new() };
+            let alpha = if a < 1. { format!(" draw:opacity=\"{}%\"", crate::percent(a as f64)) } else { String::new() };
             format!(" draw:fill=\"solid\" draw:fill-color=\"{}\"{alpha}", hex(c))
         };
         if let Some(s) = sp {
@@ -538,7 +538,7 @@ impl W<'_> {
             let _ = write!(o, " svg:stroke-width=\"{}\"", cm(w / 12_700.));
         }
         if a < 1. {
-            let _ = write!(o, " svg:stroke-opacity=\"{}%\"", (a * 100.).round());
+            let _ = write!(o, " svg:stroke-opacity=\"{}%\"", crate::percent(a as f64));
         }
         o
     }

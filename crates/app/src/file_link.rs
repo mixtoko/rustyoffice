@@ -15,6 +15,22 @@ const OTHERS: &[&str] = &[
 ];
 const MAX_LINKS: usize = 40;
 
+/// The address of a link as it is read in a dialog: one to a file, with its spaces.
+pub fn seen(address: &str) -> String {
+    if !ooxml::is_safe_link(address) && ooxml::is_file_link(address) { address.replace("%20", " ") } else { address.to_string() }
+}
+/// What was written in a dialog that began with `was`, as it is kept: what was not touched stays as it came.
+pub fn written(typed: &str, was: &str) -> String {
+    let typed = typed.trim();
+    if !was.is_empty() && typed == seen(was).trim() {
+        was.to_string()
+    } else if !ooxml::is_safe_link(typed) && ooxml::is_file_link(typed) {
+        typed.replace(' ', "%20")
+    } else {
+        typed.to_string()
+    }
+}
+
 #[derive(Debug, PartialEq, Clone)]
 pub enum Refusal {
     /// It is not something that points to a file.
@@ -305,6 +321,16 @@ fn unescape(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A file is read with its spaces and kept as an address; what nobody touched, as it came.
+    #[test]
+    fn read_and_kept() {
+        for (was, read) in [("sub%20dir/a%20b.pdf", "sub dir/a b.pdf"), ("a b.pdf", "a b.pdf"), ("file:///x/a%2520b%23.pdf", "file:///x/a%2520b%23.pdf"), ("https://a.example/x%20y", "https://a.example/x%20y"), ("mailto:ana@a.example?subject=a%20b", "mailto:ana@a.example?subject=a%20b")] {
+            assert_eq!((seen(was).as_str(), written(read, was).as_str()), (read, was));
+        }
+        assert_eq!(written(" other dir/c.pdf ", "a%20b.pdf"), "other%20dir/c.pdf");
+        assert_eq!(written("https://a.example/x y", ""), "https://a.example/x y");
+    }
 
     /// What is shown is what is read, or it is not read.
     #[cfg(unix)]

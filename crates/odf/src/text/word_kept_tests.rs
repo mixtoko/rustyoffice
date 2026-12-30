@@ -182,3 +182,17 @@ fn the_place_of_a_header_that_is_not_there() {
         assert!((of("w:header=\"") - header).abs() < 2 && (of("w:footer=\"") - footer).abs() < 2 && (of("w:top=\"") - 1417).abs() < 2, "{x}");
     }
 }
+/// How far apart the columns will be is said before there are any, if all the pages say the same.
+#[test]
+fn the_gap_of_the_columns_that_are_not_there() {
+    let page = |gap: u32| format!("<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1417\" w:right=\"1134\" w:bottom=\"1417\" w:left=\"1134\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/><w:cols w:space=\"{gap}\"/></w:sectPr>");
+    let words = "<w:p><w:r><w:t>a</w:t></w:r></w:p>";
+    for gap in [1300, 0] {
+        let (odt, x, _) = body(&format!("{words}{}", page(gap)));
+        assert!(x.contains(&format!("<w:cols w:space=\"{gap}\"/>")), "{x}");
+        assert!(!odt.contains("style:columns"), "{odt}");
+    }
+    assert!(!body(&format!("{words}{}", page(720))).1.contains("w:cols"));
+    let x = body(&format!("<w:p><w:pPr>{}</w:pPr></w:p>{words}{}", page(1300), page(400))).1;
+    assert!(!x.contains("w:cols"), "{x}");
+}

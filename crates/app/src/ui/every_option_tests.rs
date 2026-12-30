@@ -620,6 +620,9 @@ impl One<'_> {
                         self.alone(&title, &p, |o| o.odd(&p, &t, x));
                     }
                 }
+                if !tried {
+                    eprintln!("~~ [{}] {title} | {:?} {:?} «{}» {}", self.place, t.kind, t.name, t.now, if t.kind == Is::Button { "not to be pressed".into() } else { format!("{} to choose", t.options) });
+                }
                 done += tried as usize;
             }
         }

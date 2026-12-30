@@ -107,7 +107,7 @@ fn a_link_to_a_file() {
     b.app.dialog_action(Act::Button(21));
     let Some(WindowCommand::Files(id, what)) = b.app.books_file() else { panic!("asks for a file") };
     b.app.handle_event(Event::Files(id, what, vec![t.join("sub dir/a.pdf")]));
-    assert_eq!(b.app.dialog.as_ref().unwrap().text(2), "sub%20dir/a.pdf");
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(2), "sub dir/a.pdf");
     assert_eq!(accept(&mut b), None);
     assert_eq!((target(&mut b, "A1").as_deref(), shown(&mut b, "A1").as_str()), (Some("sub%20dir/a.pdf"), "sub dir/a.pdf"));
     // Neither programs, nor what says it is not one, nor other computers, nor other schemes.

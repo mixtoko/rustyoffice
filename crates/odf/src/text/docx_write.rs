@@ -1871,6 +1871,8 @@ impl DocxWriter<'_> {
             o.push_str(&c);
         } else if p.columns > 1 {
             let _ = write!(o, "<w:cols w:num=\"{}\" w:space=\"{}\"{}/>", p.columns, tw(p.column_gap), if p.col_separator { " w:sep=\"1\"" } else { "" });
+        } else if (p.column_gap - Page::default().column_gap).abs() > 0.05 {
+            let _ = write!(o, "<w:cols w:space=\"{}\"/>", tw(p.column_gap));
         }
         if p.header.first_line.is_some() || p.footer.first_line.is_some() {
             o.push_str("<w:titlePg/>");

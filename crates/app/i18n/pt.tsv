@@ -8,6 +8,7 @@ Escribir y editar documentos de texto	Escrever e editar documentos de texto
 Hacer cuentas, tablas y gráficos	Cálculos, tabelas e gráficos
 Hoja de cálculo	Folha de cálculo
 Hojas de cálculo	Folhas de cálculo
+La columna no cabe entera en la página: se ve de {} cm	A coluna não cabe inteira na página: vê-se com {} cm
 Nueva hoja	Nova folha de cálculo
 Nueva presentación	Nova apresentação
 Nuevo texto	Novo documento
@@ -17,6 +18,7 @@ Textos	Documentos de texto
 contenido::Textos	Textos
 Abrir…	Abrir…
 Aquí saldrán los documentos que abras	Os documentos que abrir aparecerão aqui
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Cabem no máximo {0} listas, cada uma com {1} textos de {2} letras
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Esse ficheiro já não está no mesmo sítio: remova-o da lista com ×
 No está · {}	Não encontrado · {}
 Recientes	Recentes

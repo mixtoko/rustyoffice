@@ -309,6 +309,12 @@ fn own_colors(v: &mut [Shape], own: &Master, master: &Master) {
         }
     }
 }
+/// How the theme calls its colours and its letters, if it is not as nearly all of them, and the fonts of the headings and of the text.
+fn theme_names(c: &Layers) -> Option<[String; 4]> {
+    let of = c.format.as_ref()?.node.child("themeElements")?;
+    let [colors, letters] = ["clrScheme", "fontScheme"].map(|k| of.child(k).and_then(|n| n.attr("name")).unwrap_or("").chars().take(MAX_THEME_NAME).collect());
+    Some([colors, letters, c.theme.major.clone(), c.theme.minor.clone()])
+}
 /// Theme with the colours in the order given by the master's colour map.
 fn with_map(t: &Theme, m: Option<&Node>) -> Theme {
     let mut r = t.clone();
@@ -649,7 +655,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             self.p.new_shapes = d.and_then(|d| super::new_shapes::NewShapes::from_pptx(self.fill(&d, c, &Default::default(), None), d.child("ln").and_then(|l| self.line(l, c, None))));
         }
         let name = c.layout.as_ref().and_then(|d| d.node.child("cSld")?.attr("name")).filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| ooxml::numbered("Patrón", n));
-        let mut master_def = Master { name: format!("{name} {n}"), colors: c.format.as_ref().map(|_| c.theme.colors), own: [&c.master, &c.layout].into_iter().find_map(|m| ppt_kept::of(&ppt_kept::MASTER, m.as_ref().map(|m| &m.node))), ..Default::default() };
+        let mut master_def = Master { name: format!("{name} {n}"), colors: c.format.as_ref().map(|_| c.theme.colors), theme: theme_names(c), own: [&c.master, &c.layout].into_iter().find_map(|m| ppt_kept::of(&ppt_kept::MASTER, m.as_ref().map(|m| &m.node))), ..Default::default() };
         let layers: Vec<Rc<Part>> = [c.layout.clone(), c.master.clone()].into_iter().flatten().collect();
         master_def.background = layers.iter().find_map(|p| p.node.path(&["cSld", "bg"]).map(|_| p.clone())).and_then(|p| self.background(&p, c));
         let ve = |n: &Node| !matches!(n.attr("showMasterSp"), Some("0" | "false"));
@@ -1131,6 +1137,9 @@ impl<'z, 'b> Reader<'z, 'b> {
                 f.empty = true;
             }
             if f.placeholder.is_none() && cu.paragraphs.iter().all(|p| p.runs.is_empty()) {
+                if matches!(f.kind, Kind::Geom { .. } | Kind::Custom(_)) {
+                    cu.waiting = cu.paragraphs.first().filter(|p| p.align != Some(Align::Center) || tx.child("p").is_some_and(says_letters)).map(super::model::to_come);
+                }
                 cu.paragraphs.clear();
             }
             if cu.paragraphs.is_empty() {
@@ -1167,7 +1176,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     f.look.shadow = Some(d);
                 }
             }
-            if !cu.paragraphs.is_empty() || f.placeholder.is_some() || matches!(f.kind, Kind::Geom { .. } | Kind::Custom(_)) && (cu.centered || cu.places()) {
+            if !cu.paragraphs.is_empty() || f.placeholder.is_some() || matches!(f.kind, Kind::Geom { .. } | Kind::Custom(_)) && (cu.centered || cu.waiting.is_some() || cu.places()) {
                 f.text = Some(Box::new(cu));
             }
         } else if f.placeholder.is_some() {
@@ -1903,4 +1912,10 @@ fn wrap(n: Node) -> Node {
     let mut e = Node::default();
     e.children.push(n);
     e
+}
+
+/// Whether a paragraph without words says of them more than what every new shape does: its side and its language.
+fn says_letters(p: &Node) -> bool {
+    p.child("pPr").is_some_and(|x| !x.children.is_empty() || x.attributes().any(|a| a.0 != "algn"))
+        || p.child("endParaRPr").is_some_and(|x| !x.children.is_empty() || x.attributes().any(|a| !matches!(a.0, "lang" | "altLang" | "dirty" | "err")))
 }

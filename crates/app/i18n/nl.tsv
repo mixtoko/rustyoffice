@@ -6,6 +6,7 @@ Escribir y editar documentos de texto	Tekstdocumenten schrijven en bewerken
 Hacer cuentas, tablas y gráficos	Berekeningen, tabellen en diagrammen
 Hoja de cálculo	Werkblad
 Hojas de cálculo	Werkbladen
+La columna no cabe entera en la página: se ve de {} cm	De kolom past niet helemaal op de pagina: ze wordt {} cm breed getoond
 Nueva hoja	Nieuw werkblad
 Nueva presentación	Nieuwe presentatie
 Nuevo texto	Nieuwe tekst
@@ -15,6 +16,7 @@ Textos	Teksten
 contenido::Textos	Tekst
 Abrir…	Openen…
 Aquí saldrán los documentos que abras	Documenten die u opent, verschijnen hier
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Er passen hoogstens {0} lijsten, elk met {1} teksten van {2} letters
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Dat bestand staat niet meer op zijn plaats: verwijder het uit de lijst met ×
 No está · {}	Ontbreekt · {}
 Recientes	Recent
