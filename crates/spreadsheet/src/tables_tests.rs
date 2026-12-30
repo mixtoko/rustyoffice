@@ -639,3 +639,18 @@ fn the_totals_of_some_days() {
         assert_eq!(l.visible(&l.sheets[0], 3, 0), t, "{x:?}");
     }
 }
+
+/// The names that a table puts in empty cells with large letters make their row grow, and it is undone.
+#[test]
+fn a_table_with_large_letters_in_its_names() {
+    let (mut l, mut e) = book(&[&["", ""], &["1", "2"]]);
+    e.style(&mut l, 0, Range::read("A1").unwrap(), &|_, _| vec![crate::stylize::Restyle::Size(40.)]).unwrap();
+    let was = l.sheets[0].height.size(0);
+    e.create_table(&mut l, 0, Range::read("A1:B2").unwrap(), true, None).unwrap();
+    let grown = l.sheets[0].height.size(0);
+    assert!(grown > was + 10., "{was} {grown}");
+    let again = Workbook::from_package(&mut ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap(), &mut |_| {}).unwrap();
+    assert!((again.sheets[0].height.size(0) - grown).abs() < 1.);
+    e.undo(&mut l, false).unwrap();
+    assert!((l.sheets[0].height.size(0) - was).abs() < 0.01 && l.sheets[0].tables.is_empty());
+}
