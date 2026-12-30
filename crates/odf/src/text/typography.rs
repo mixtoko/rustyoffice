@@ -340,6 +340,8 @@ pub fn odt_word_letters(p: &mut Paragraph) {
     }
     p.pp.cap.now("style:length", &n.to_string());
 }
+/// Between the numbers of the lines and the text, where Word says nothing.
+const USUAL_DISTANCE: f32 = 18.;
 /// `text:linenumbering-configuration` from `office:styles`.
 pub fn odt_line_numbering(styles: &E) -> Option<LineNumbering> {
     let l = styles.child("text:linenumbering-configuration")?;
@@ -350,7 +352,8 @@ pub fn odt_line_numbering(styles: &E) -> Option<LineNumbering> {
     Some(LineNumbering {
         count_by: l.attr("text:increment").and_then(|v| v.parse().ok()).unwrap_or(5).clamp(1, 100),
         start: 1,
-        distance: l.attr("text:offset").and_then(length).unwrap_or(0.).clamp(0., 200.),
+        // With no distance of its own in Word, unless another program has given it one.
+        distance: l.attr("text:offset").and_then(length).filter(|v| l.attr("ro:distance") != Some("auto") || (v - USUAL_DISTANCE).abs() > 0.1).unwrap_or(0.).clamp(0., 200.),
         restart_on_page: l.attr("text:restart-on-page") == Some("true"),
     })
 }
@@ -423,9 +426,9 @@ pub fn odt_default_hyphens(d: &Doc) -> &'static str {
 }
 pub fn odt_line_numbering_xml(d: &Doc) -> String {
     let Some(l) = d.line_numbering else { return String::new() };
-    let offset = if l.distance > 0. { l.distance } else { 18. };
+    let (offset, auto) = if l.distance > 0. { (l.distance, "") } else { (USUAL_DISTANCE, " ro:distance=\"auto\"") };
     format!(
-        "<text:linenumbering-configuration text:number-lines=\"true\" text:offset=\"{}\" style:num-format=\"1\" text:number-position=\"left\" text:increment=\"{}\" text:restart-on-page=\"{}\" text:count-empty-lines=\"true\"/>",
+        "<text:linenumbering-configuration text:number-lines=\"true\" text:offset=\"{}\" style:num-format=\"1\" text:number-position=\"left\" text:increment=\"{}\" text:restart-on-page=\"{}\" text:count-empty-lines=\"true\"{auto}/>",
         pt(offset),
         l.count_by.max(1),
         l.restart_on_page

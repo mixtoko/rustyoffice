@@ -19,7 +19,7 @@ pub(super) struct PanelCsv {
     /// The start of the file, which is what the preview needs, and its size.
     bytes: Vec<u8>,
     size: u64,
-    o: Options,
+    pub(super) o: Options,
     /// Start of the file in the chosen encoding, for the preview.
     sample: String,
     view: Vec<Vec<String>>,
@@ -260,12 +260,18 @@ impl App {
         if !p.output {
             p.redo(false);
         }
-        let other_sep_char = p.other.text.bytes().next();
-        if p.o.sep == 0 && p.o.cuts.is_none() {
-            match other_sep_char.filter(u8::is_ascii) {
-                Some(c) => p.o.sep = c,
-                None => return self.notify("Escribe el separador, un solo carácter"),
+        // One of its own is what the field says now, whole.
+        if p.o.cuts.is_none() && !SEPARATORS.iter().any(|x| x.0 == p.o.sep) {
+            let mut typed = p.other.text.chars();
+            match (typed.next(), typed.next()) {
+                (Some(c), None) if c.is_ascii() && c != '"' => p.o.sep = c as u8,
+                _ => return self.notify("Escribe el separador, un solo carácter"),
             }
+        }
+        let row = p.row.text.trim();
+        if !p.output && row.parse::<u32>().map_or(true, |n| n == 0) {
+            let e = trf!("«{}» no es un valor posible: va de {} a {}", row, 1, u32::MAX);
+            return self.notify(e);
         }
         let Some(Panel::Csv(p)) = self.data.panel.take() else { return };
         if p.output {

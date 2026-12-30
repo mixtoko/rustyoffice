@@ -737,3 +737,83 @@ fn what_only_a_presentation_of_powerpoint_has() {
         b = super::from_pptx(&back).unwrap();
     }
 }
+/// The shape `S`, as it comes back from an ODP and from an ODG.
+fn returned(s: &str) -> [String; 2] {
+    let d = deck(s);
+    [super::from_pptx(&d), super::from_pptx_drawing(&d)].map(|o| {
+        let x = part(&super::to_pptx(&o.unwrap().bytes).unwrap().bytes, "ppt/slides/slide1.xml");
+        x.split("<p:sp>").find(|s| s.contains("name=\"S\"")).unwrap_or_else(|| panic!("no shape in {s}: {x}")).to_string()
+    })
+}
+/// The text as a block in the middle of what has none yet, and of a place of the layout.
+#[test]
+fn a_block_in_the_middle() {
+    let filled = format!("{RECT}<a:solidFill><a:srgbClr val=\"FFCC00\"/></a:solidFill>");
+    let one = |ph: &str, body: &str, t: &str| shape("", if ph.is_empty() { &filled } else { "" }, body, t).replace("<p:nvPr/>", &format!("<p:nvPr>{ph}</p:nvPr>"));
+    let (words, on) = ("<a:r><a:t>Hi</a:t></a:r>", " anchorCtr=\"1\"");
+    let (title, text) = ("<p:ph type=\"title\"/>", "<p:ph type=\"body\" idx=\"1\"/>");
+    for (ph, t) in [("", ""), ("", words), (title, words), (text, words)] {
+        for (k, x) in returned(&one(ph, on, t)).into_iter().enumerate() {
+            assert!(x.contains(on), "{ph} {t} {k}: {x}");
+        }
+        // The one that did not ask for it does not get it.
+        for x in returned(&one(ph, "", t)) {
+            assert!(!x.contains("anchorCtr"), "{ph} {t}: {x}");
+        }
+    }
+    // A drawing has no places without anything in them.
+    kept(&one(text, on, ""), &["draw:textarea-horizontal-align=\"center\""], &[on]);
+}
+
+/// What is said of a place that is still empty is for what is written in it.
+#[test]
+fn an_empty_place_keeps_its_paragraph_and_its_letters() {
+    let mut e = presentation::edit::Editor::blank();
+    e.new_slide(Some(0), 1).unwrap();
+    let b = e.bytes().unwrap();
+    // The title or the body of the second slide, and what is read of it.
+    let of = |body: bool, ppr: &str, rpr: &str| {
+        let b = relayout(&b, &|n, x| {
+            if n != "ppt/slides/slide2.xml" {
+                return x;
+            }
+            let at = if body { x.rfind("<a:p>") } else { x.find("<a:p>") }.unwrap();
+            let end = at + x[at..].find("</a:p>").unwrap();
+            format!("{}<a:p>{ppr}<a:endParaRPr lang=\"es-ES\"{rpr}/>{}", &x[..at], &x[end..])
+        });
+        let x = part(&super::to_pptx(&super::from_pptx(&b).unwrap().bytes).unwrap().bytes, "ppt/slides/slide2.xml");
+        let at = if body { x.rfind("<a:p>") } else { x.find("<a:p>") }.unwrap();
+        x[at..at + x[at..].find("</a:p>").unwrap()].to_string()
+    };
+    let x = of(true, "<a:pPr algn=\"r\"/>", " sz=\"3300\" b=\"1\"");
+    for w in ["algn=\"r\"", "sz=\"3300\"", "b=\"1\""] {
+        assert!(x.contains(w), "{w}: {x}");
+    }
+    // It has the bullet of its master, and it is not said to have none.
+    assert!(!x.contains("buNone") && !x.contains("marL"), "{x}");
+    let x = of(false, "<a:pPr algn=\"r\"><a:lnSpc><a:spcPct val=\"150000\"/></a:lnSpc></a:pPr>", "");
+    assert!(x.contains("algn=\"r\"") && x.contains("<a:spcPct val=\"150000\"/>"), "{x}");
+    let x = of(true, "<a:pPr><a:buNone/></a:pPr>", "");
+    assert!(x.contains("<a:buNone/>"), "{x}");
+    let x = of(true, "<a:pPr lvl=\"1\"><a:buChar char=\"→\"/></a:pPr>", "");
+    assert!(x.contains("lvl=\"1\"") && x.contains("<a:buChar char=\"→\"/>"), "{x}");
+    let x = of(true, "", "");
+    assert!(!x.contains("<a:pPr"), "{x}");
+}
+
+/// The letters of the notes are chosen before writing any, and a drawing counts its pages from where it is told.
+#[test]
+fn what_is_said_once_for_all_of_them() {
+    let mut e = presentation::edit::Editor::blank();
+    let mut n = e.notes_page();
+    (n.letters, n.font) = (16., Some("Georgia".into()));
+    e.set_notes_page(&n).unwrap();
+    let back = super::to_pptx(&super::from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes;
+    let n = presentation::edit::Editor::new(back).unwrap().notes_page();
+    assert_eq!((n.letters, n.font.as_deref()), (16., Some("Georgia")));
+    let b = relayout(&presentation::edit::Editor::blank().bytes().unwrap(), &|n, x| if n == "ppt/presentation.xml" { x.replacen("<p:presentation ", "<p:presentation firstSlideNum=\"7\" ", 1) } else { x });
+    for o in [super::from_pptx(&b), super::from_pptx_drawing(&b)] {
+        let x = part(&super::to_pptx(&o.unwrap().bytes).unwrap().bytes, "ppt/presentation.xml");
+        assert!(x.contains("firstSlideNum=\"7\""), "{x}");
+    }
+}

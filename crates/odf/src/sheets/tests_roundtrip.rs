@@ -45,8 +45,29 @@ pub(super) fn has(s: &str, all: &[&str]) {
 #[test]
 fn margins_without_a_header_are_those_of_the_sheet() {
     let m = |more: &str| sheet(&format!("<sheetData/><pageMargins left=\"0.5\" right=\"0.5\" top=\"1\" bottom=\"1.5\" header=\"0.25\" footer=\"0.5\"/>{more}")).1;
-    has(&m(""), &["top=\"1\" bottom=\"1.5\" header=\"0.3\" footer=\"0.3\""]);
-    has(&m("<headerFooter><oddHeader>&amp;CH</oddHeader></headerFooter>"), &["top=\"1\" bottom=\"1.5\" header=\"0.25\" footer=\"0.3\""]);
+    has(&m(""), &["top=\"1\" bottom=\"1.5\" header=\"0.25\" footer=\"0.5\""]);
+    has(&m("<headerFooter><oddHeader>&amp;CH</oddHeader></headerFooter>"), &["top=\"1\" bottom=\"1.5\" header=\"0.25\" footer=\"0.5\""]);
+}
+
+/// That some pages have others is asked for before writing anything in them.
+#[test]
+fn a_header_with_nothing_in_it_keeps_its_boxes() {
+    let of = |a: &str| sheet(&format!("<sheetData/><headerFooter{a}/>")).1;
+    for a in [" differentOddEven=\"1\"", " differentFirst=\"1\"", " differentOddEven=\"1\" differentFirst=\"1\""] {
+        has(&of(a), &[&format!("<headerFooter{a}/>")]);
+    }
+    assert!(!of("").contains("headerFooter"));
+}
+
+#[test]
+fn icons_from_the_least_of_all() {
+    let old = "<iconSet iconSet=\"3Flags\"><cfvo type=\"min\"/><cfvo type=\"num\" val=\"3\"/><cfvo type=\"max\"/></iconSet>";
+    let x14 = "<x14:cfvo type=\"min\"/><x14:cfvo type=\"num\"><xm:f>4</xm:f></x14:cfvo><x14:cfvo type=\"max\"/>";
+    let (_, x, _) = sheet(&format!(
+        "<sheetData/><conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"iconSet\" priority=\"1\">{old}</cfRule></conditionalFormatting>\
+         <extLst><ext uri=\"{{78C0D931-6437-407d-A8EE-F0AAD7539E65}}\"><x14:conditionalFormattings><x14:conditionalFormatting><x14:cfRule type=\"iconSet\" priority=\"3\" id=\"{{1}}\"><x14:iconSet iconSet=\"3Stars\">{x14}</x14:iconSet></x14:cfRule><xm:sqref>C1:C9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"
+    ));
+    has(&x, &["<cfvo type=\"min\"", "<cfvo type=\"max\"", x14]);
 }
 
 #[test]

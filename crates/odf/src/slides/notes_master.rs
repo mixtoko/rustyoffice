@@ -143,6 +143,10 @@ fn corners(size: (Emu, Emu)) -> [Rect; 4] {
 pub fn says_something(m: &NotesMaster) -> bool {
     m.number || m.date.is_some() || !m.header.is_empty() || !m.footer.is_empty()
 }
+/// Whether its notes have letters of their own, for when there are some.
+pub fn is_dressed(m: &NotesMaster) -> bool {
+    m.letters != 1200 || m.font.is_some()
+}
 /// Names of what is declared for the notes and the handouts.
 const NAMES: [&str; 3] = ["notes-header", "notes-footer", "notes-date"];
 /// The same for handouts that say something else.

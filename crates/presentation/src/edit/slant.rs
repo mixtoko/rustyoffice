@@ -67,25 +67,42 @@ fn lean(x: &mut Tree, f: &mut Elem, s: Slant, c: Pt, pa: &str, depth: usize) -> 
 }
 
 impl Editor {
-    /// Makes shapes lean around `c`, in the coordinates of the page.
-    pub fn slant_shapes(&mut self, i: usize, ids: &[u32], s: Slant, c: (f32, f32)) -> R<()> {
+    /// Makes shapes lean around `c`, in the coordinates of the page. Those that cannot stay as they are, and
+    /// why the first of them cannot is what it gives; if none can, it is an error.
+    pub fn slant_shapes(&mut self, i: usize, ids: &[u32], s: Slant, c: (f32, f32)) -> R<Option<String>> {
         if s == Slant::default() {
-            return Ok(());
+            return Ok(None);
         }
         if !(s.across.abs() <= MAX_SLANT && s.down.abs() <= MAX_SLANT) {
             return Err("ese ángulo no vale".into());
         }
-        self.free(i, ids)?;
+        let mut why = None;
+        let mut free = vec![];
+        for id in ids {
+            match self.free(i, &[*id]) {
+                Ok(()) => free.push(*id),
+                Err(e) => why = why.or(Some(e)),
+            }
+        }
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
-            for id in ids {
+            let mut some = false;
+            for id in &free {
                 let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
-                lean(&mut x.0, &mut f, s, (c.0 as f64, c.1 as f64), &pa, MAX_DEPTH)?;
-                *Self::shape_mut(&mut x.0, *id)? = f;
+                match lean(&mut x.0, &mut f, s, (c.0 as f64, c.1 as f64), &pa, MAX_DEPTH) {
+                    Ok(()) => {
+                        *Self::shape_mut(&mut x.0, *id)? = f;
+                        some = true;
+                    }
+                    Err(e) => why = why.take().or(Some(e)),
+                }
+            }
+            if !some {
+                return Err(why.take().unwrap_or_default());
             }
             stroke::reconnect(&mut x.0);
-            Ok(())
+            Ok(why)
         })
     }
 }
@@ -150,10 +167,21 @@ mod tests {
         let loose: Vec<[f32; 4]> = v.iter().map(|id| if *id == l { e.site_of(0, l).unwrap().0 } else { e.curve(0, *id).unwrap().bounds().map(|x| x as f32) }).collect();
         assert!(grouped.iter().zip(&loose).all(|(a, b)| near(*a, *b)), "{grouped:?} {loose:?}");
         assert!(whole[2] > 100. && whole[3] > 100., "{whole:?}");
-        // What cannot lean is said, and nothing is left half done.
+        // What cannot lean is said, and the others do it.
+        let r = v[0];
         let p = e.insert_image(0, vec![1], "png", 100, 50).unwrap();
-        let was = xml(&mut e);
-        assert!(e.slant_shapes(0, &[r, p], s, (0., 0.)).is_err());
+        let (was, place, held) = (xml(&mut e), box_of(&mut e, r), e.site_of(0, p).unwrap().0);
+        assert!(e.slant_shapes(0, &[p], s, (0., 0.)).is_err());
         assert_eq!(xml(&mut e), was);
+        assert!(e.slant_shapes(0, &[p, r], s, (0., 0.)).unwrap().is_some());
+        assert!(!near(box_of(&mut e, r), place) && near(e.site_of(0, p).unwrap().0, held));
+        assert!(e.undo(false));
+        assert_eq!(xml(&mut e), was);
+        // The same with one that is protected.
+        let other = v[1];
+        e.set_lock(0, &[other], Some(true), None).unwrap();
+        let held = e.site_of(0, other).unwrap().0;
+        assert!(e.slant_shapes(0, &[other, r], s, (0., 0.)).unwrap().is_some());
+        assert!(!near(box_of(&mut e, r), place) && near(e.site_of(0, other).unwrap().0, held));
     }
 }
