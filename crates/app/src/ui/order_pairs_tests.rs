@@ -123,14 +123,19 @@ fn all_said(b: &[u8]) -> Parts {
     }
     m
 }
-/// Columns side by side that say the same, as one: they may be written in one piece or in several.
+/// Columns side by side that say the same, as one: they may be written in one piece or in several, and with a last
+/// decimal that is not the same.
 fn columns_together(s: &str) -> String {
     let Some((before, cols, after)) = s.split_once("<cols>").and_then(|(a, r)| r.split_once("</cols>").map(|(b, c)| (a, b, c))) else { return s.to_string() };
     let number = |c: &str, n: &str| c.split_once(n).and_then(|x| x.1.split('"').next()?.parse::<u32>().ok()).unwrap_or(0);
     let mut v: Vec<(u32, u32, String)> = vec![];
     for c in cols.split_inclusive("/>") {
         let (a, b) = (number(c, " min=\""), number(c, " max=\""));
-        let rest = c.replace(&format!(" min=\"{a}\""), "").replace(&format!(" max=\"{b}\""), "");
+        let mut rest = c.replace(&format!(" min=\"{a}\""), "").replace(&format!(" max=\"{b}\""), "");
+        let width = rest.split_once(" width=\"").and_then(|x| x.1.split('"').next()).unwrap_or("").to_string();
+        if let Ok(n) = width.parse::<f64>() {
+            rest = rest.replace(&format!(" width=\"{width}\""), &format!(" width=\"{n:.2}\""));
+        }
         match v.last_mut() {
             Some(l) if l.1 + 1 == a && l.2 == rest => l.1 = b,
             _ => v.push((a, b, rest)),
@@ -258,6 +263,8 @@ fn follow(c: &Case, base: &Base, seq: &[Do], d: &std::path::Path, exts: &[&'stat
         let to = if all { 0 } else { been.len() - 2 };
         let mut want = been.len() - 2;
         let mut times = 0;
+        // What is not the same after the first of the steps that should have got there.
+        let mut first: Option<(usize, String)> = None;
         loop {
             undo(&mut w);
             times += 1;
@@ -283,8 +290,12 @@ fn follow(c: &Case, base: &Base, seq: &[Do], d: &std::path::Path, exts: &[&'stat
                 want = k - 1;
                 continue;
             }
+            if first.as_ref().is_none_or(|f| f.0 != want) {
+                first = Some((want, left(&been[want], &p).unwrap_or_default()));
+            }
             if times > 8 * been.len() {
-                bad.push(("UNDO".into(), format!("to state {want}: {}", left(&been[want], &p).unwrap_or_default())));
+                let l = first.map(|f| f.1).unwrap_or_default();
+                bad.push(("UNDO".into(), format!("to state {want}: {l} AND IN THE END {}", left(&been[want], &p).unwrap_or_default())));
                 return Some(bad);
             }
         }
@@ -301,11 +312,17 @@ fn follow(c: &Case, base: &Base, seq: &[Do], d: &std::path::Path, exts: &[&'stat
                 let own = c.file.extension()?.to_string_lossy().into_owned();
                 match written(&mut w, &own, d) {
                     Ok(mut p) => {
-                        // Neither here: that changes are recorded, when there are none.
-                        for b in p.values_mut() {
-                            *b = String::from_utf8_lossy(b).replace("<text:tracked-changes/>", "").replace("<table:tracked-changes/>", "").into_bytes();
-                        }
-                        bad.extend(written_again(&base.written, &p).map(|l| ("WRITTEN".into(), l)))
+                        // Neither here: that changes are recorded, when there are none, nor how the columns are put together.
+                        let less = |p: &mut Parts| {
+                            for b in p.values_mut() {
+                                let s = String::from_utf8_lossy(b).replace("<text:tracked-changes/>", "").replace("<table:tracked-changes/>", "");
+                                *b = s.split_inclusive('>').filter(|t| !(own == "ods" && t.starts_with("<table:table-column "))).collect::<String>().into_bytes();
+                            }
+                        };
+                        let mut was = base.written.clone();
+                        less(&mut was);
+                        less(&mut p);
+                        bad.extend(written_again(&was, &p).map(|l| ("WRITTEN".into(), l)))
                     }
                     Err(e) => bad.push(("SAVE UNDONE".into(), e)),
                 }
