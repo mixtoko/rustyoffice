@@ -1436,8 +1436,16 @@ fn own_letters(f: &Shape, m: &Shape) -> bool {
     let runs = a.paragraphs.iter().flat_map(|p| &p.runs).any(|r| other!(letter(r), of_master, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, outline, shadow));
     runs || a.paragraphs.iter().any(|p| p.level != model.level || other!(p, model, bullet, align, margin_left, indent, margin_right, line_spacing, before, after, rtl)) || other!(a, b, anchor, margins, columns) || (a.turn, a.vertical) != (b.turn, b.vertical)
 }
+/// Whether the outline of one of a slide is not that of the master.
+fn own_outline(f: &Shape, m: &Shape) -> bool {
+    match (&f.kind, &m.kind) {
+        (Kind::Geom { prst: a, aj: x }, Kind::Geom { prst: b, aj: y }) => a != b || x != y,
+        (Kind::Custom(_), Kind::Geom { .. }) => true,
+        _ => false,
+    }
+}
 /// Whether one of them has something that the one of the master cannot say for it: other words, another
-/// place, other letters, a fill or a line, or an effect; or there is none in the master, that would show nothing. It goes as
+/// place, another outline, other letters, a fill or a line, or an effect; or there is none in the master, that would show nothing. It goes as
 /// an ordinary shape.
 fn stands_alone(f: &Shape, master: Option<&Master>, alive: &std::collections::HashSet<u32>) -> bool {
     if own_words(f, master) {
@@ -1456,7 +1464,7 @@ fn stands_alone(f: &Shape, master: Option<&Master>, alive: &std::collections::Ha
     let near = |a: Emu, b: Emu| (a - b).abs() < 12_700;
     let (a, b) = (&f.bbox, &m.bbox);
     let place = near(a.x, b.x) && near(a.y, b.y) && near(a.w, b.w) && near(a.h, b.h) && a.rot == b.rot;
-    !place || own_letters(f, m) || f.fill.is_some() && f.fill != m.fill || f.line.is_some() && f.line != m.line || f.id.is_some_and(|i| alive.contains(&i))
+    !place || own_outline(f, m) || own_letters(f, m) || f.fill.is_some() && f.fill != m.fill || f.line.is_some() && f.line != m.line || f.id.is_some_and(|i| alive.contains(&i))
 }
 /// Whether the footer or the date written in a master is not what its slides show, which have another
 /// one: LibreOffice would show that of the master in all of them.
