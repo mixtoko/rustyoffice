@@ -679,6 +679,29 @@ fn over_all_the_rows_hidden() {
     assert_eq!([0, 3, 100, spreadsheet::MAX_ROWS - 1].map(|r| h.height.size(r)), [0.; 4]);
     assert_eq!(bbox(h, &h.objects[0].anchor)[1], 0.);
 }
+/// What is turned over hidden rows is not seen under them, and is what it was when they are shown again.
+#[test]
+fn turned_over_hidden_rows() {
+    use super::tests::workbook;
+    use spreadsheet::{edit::Editor, objects::bbox, shapes::Shape};
+    for turn in [30., 60., 90.] {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.insert_shape(&mut l, 0, [200., 200., 120., 70.], &Shape { rotation: turn, ..Shape::new("rect") }).unwrap();
+        let place = |l: &spreadsheet::Workbook| bbox(&l.sheets[0], &l.sheets[0].objects[0].anchor);
+        let near = |a: [f64; 4], b: [f64; 4]| assert!(a.iter().zip(b).all(|(a, b)| (a - b).abs() < 2.), "{turn}: {a:?} {b:?}");
+        let was = place(&l);
+        e.show_rows(&mut l, 0, true, &[(4, 40)], false).unwrap();
+        let hidden = place(&l);
+        assert!(hidden[2].min(hidden[3]) < 1.);
+        let b = to_xlsx(&from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes).unwrap().bytes;
+        let mut l = workbook(&b);
+        near(place(&l), hidden);
+        Editor::from_package(ooxml::Package::from_bytes(b).unwrap()).unwrap().show_rows(&mut l, 0, true, &[(4, 40)], true).unwrap();
+        near(place(&l), was);
+    }
+}
 /// Over hidden columns there is nothing of it to see, and all of it when they are shown again.
 #[test]
 fn over_hidden_columns() {

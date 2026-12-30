@@ -958,6 +958,29 @@ impl Paragraph {
         let plain = p.borders.is_none() && p.frame.is_none() && p.page_break_before != Some(true) && self.list.is_none() && self.counted.is_none() && self.mark.is_none() && self.before.is_none();
         self.ins.is_empty() && plain && matches!(before, Some(Block::P(q)) if q.pp.frame.is_none() && !q.ins.iter().any(|i| matches!(i, Ins::Break(Break::Page | Break::Column, _))))
     }
+    /// Marks that nobody sees, alone after the last page break, go before it: in ODF what comes after a break is
+    /// another paragraph, and they would have a line in the next page.
+    fn marks_before_break(&mut self) {
+        let Some(k) = self.ins.iter().rposition(|i| matches!(i, Ins::Break(Break::Page, _))) else { return };
+        let own = k > 0 && matches!((&self.ins[k - 1], self.ins.get(k + 1)), (Ins::ChangeStart { .. }, Some(Ins::ChangeEnd(_))));
+        let (from, to) = (k - own as usize, k + 1 + own as usize);
+        let after = &self.ins[to..];
+        // What only begins there belongs to what follows.
+        let only = after.iter().all(|i| matches!(i, Ins::BookmarkStart(_) | Ins::CommentStart(_) | Ins::BookmarkEnd(_) | Ins::CommentEnd(_) | Ins::LinkEnd));
+        // There may be thousands of them.
+        let alone = only && {
+            let marks: HashSet<_> = after.iter().filter_map(|i| if let Ins::BookmarkEnd(n) = i { Some(n) } else { None }).collect();
+            let comments: HashSet<_> = after.iter().filter_map(|i| if let Ins::CommentEnd(n) = i { Some(n) } else { None }).collect();
+            after.iter().all(|i| match i {
+                Ins::BookmarkStart(n) => marks.contains(n),
+                Ins::CommentStart(n) => comments.contains(n),
+                _ => true,
+            })
+        };
+        if alone {
+            self.ins[from..].rotate_left(to - from);
+        }
+    }
     /// The paragraph split at its page and column breaks, which in ODF go between paragraphs:
     /// break before, content and break after. Empty pieces are removed.
     pub fn chunks(&self) -> Vec<(Option<Break>, &[Ins], Option<Break>)> {
@@ -974,6 +997,9 @@ impl Paragraph {
                 let own = k > begin && matches!((&self.ins[k - 1], self.ins.get(k + 1)), (Ins::ChangeStart { .. }, Some(Ins::ChangeEnd(_))));
                 if k - own as usize > begin {
                     v.push((before.take(), &self.ins[begin..k - own as usize], None));
+                } else if before.is_some() {
+                    // Nothing between two of them: a page, or a column, of its own.
+                    v.push((before.take(), &[], None));
                 }
                 before = Some(*s);
                 begin = k + 1 + own as usize;
@@ -1114,6 +1140,45 @@ pub struct HeaderSet {
     pub first_line: Option<Vec<Block>>,
     pub even_pages: Option<Vec<Block>>,
 }
+impl HeaderSet {
+    /// Whether some page has one.
+    pub fn shown(&self) -> bool {
+        self.normal.is_some() || [&self.first_line, &self.even_pages].into_iter().flatten().any(|b| !b.is_empty())
+    }
+}
+/// A page break that was at the end of a paragraph (`ro:ends`) is there and not in the next one, if that one still
+/// has it: another program may have taken it away.
+pub fn own_breaks(b: &mut [Block]) {
+    let mut ended: Option<usize> = None;
+    for k in 0..=b.len() {
+        if matches!(b.get(k), Some(Block::Open(_) | Block::Close(_))) {
+            continue;
+        }
+        let said = match b.get_mut(k) {
+            Some(Block::P(p)) => Some(p),
+            Some(Block::T(t)) => {
+                t.rows.iter_mut().flat_map(|r| &mut r.cells).for_each(|c| own_breaks(&mut c.blocks));
+                match t.rows.first_mut().and_then(|r| r.cells.first_mut()).and_then(|c| c.blocks.first_mut()) {
+                    Some(Block::P(p)) => Some(p),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        if let Some(i) = ended.take() {
+            match said.filter(|p| p.pp.page_break_before == Some(true)) {
+                Some(p) => p.pp.page_break_before = None,
+                None => {
+                    if let Block::P(p) = &mut b[i] {
+                        p.ins.pop();
+                    }
+                }
+            }
+        }
+        // That of `fo:break-after` has no letters.
+        ended = matches!(b.get(k), Some(Block::P(p)) if matches!(p.ins.last(), Some(Ins::Break(Break::Page, Some(_))))).then_some(k);
+    }
+}
 /// The name of a page style, without what cannot be in one.
 pub fn page_style_name(n: &str) -> Option<String> {
     let n: String = n.chars().filter(|c| !c.is_control()).take(200).collect();
@@ -1224,6 +1289,8 @@ pub struct Section {
     /// Continues on the same page as the previous one (only the columns change).
     pub continuous: bool,
     pub blocks: Vec<Block>,
+    /// Its last paragraph, empty after a floating table, is a line that is seen: another one ends the section in Word.
+    pub line: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -1518,6 +1585,38 @@ impl Doc {
         };
         by_id.values().filter_map(|s| Some((s.id.clone(), level(s).filter(|n| *n > 0)?))).collect()
     }
+    /// The paragraphs as ODF can have their page breaks, that it only has between two of them.
+    pub fn breaks_for_odf(&mut self) {
+        let mut ended = false;
+        for (i, s) in self.sections.iter_mut().enumerate() {
+            let mut starts = i == 0 || !s.continuous;
+            let old = std::mem::take(&mut s.blocks);
+            s.blocks.reserve(old.len());
+            for mut b in old {
+                if let Block::P(p) = &mut b {
+                    p.marks_before_break();
+                    let v = p.chunks();
+                    // One that begins with a break where a page does: that page is left empty.
+                    let blank = v[0].0 == Some(Break::Page) && (starts || ended || p.pp.page_break_before == Some(true));
+                    ended = v.last().is_some_and(|c| c.2.is_some());
+                    if blank {
+                        let mut first = Paragraph { ins: vec![], before: None, mark: None, ..p.clone() };
+                        // The number, if it has one, is of what is written.
+                        if first.list.take().is_some() || first.counted.take().is_some() {
+                            first.list = Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true });
+                        }
+                        p.pp.page_break_before = None;
+                        s.blocks.push(Block::P(first));
+                    }
+                }
+                starts &= matches!(b, Block::Open(_) | Block::Close(_));
+                if matches!(b, Block::T(_) | Block::Index(_)) {
+                    ended = false;
+                }
+                s.blocks.push(b);
+            }
+        }
+    }
     /// Text of all the body paragraphs, to check conversions.
     pub fn texts(&self) -> Vec<String> {
         let mut v = vec![];
@@ -1538,7 +1637,7 @@ impl Doc {
             let Block::P(p) = b else { return (false, false) };
             let v = p.chunks();
             let ends = v.last().is_some_and(|c| c.2.is_some());
-            (ends, ends && v.len() == 1 && v[0].1.is_empty() && p.list.is_none())
+            (ends, ends && v.len() == 1 && v[0].0.is_none() && v[0].1.is_empty() && p.list.is_none())
         }
         let b = &self.sections[i].blocks;
         if self.sections.get(i + 1).is_some_and(|n| n.continuous) || super::named_sections::whole(b).is_some() {

@@ -668,7 +668,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
             let _ = write!(common, "<style:style style:name=\"{n}-outline{0}\" style:display-name=\"{shown}-outline{0}\" style:family=\"presentation\"{parent}>{graphic}{1}</style:style>", k + 1, level_props(&without_margin, &mut ctx, true));
         }
         let _ = write!(common, "<style:style style:name=\"{n}-notes\" style:display-name=\"{shown}-notes\" style:family=\"presentation\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/><style:paragraph-properties fo:margin-left=\"0cm\" fo:text-indent=\"0cm\"/><style:text-properties fo:font-size=\"{}pt\"{}/></style:style>", p.notes_master.as_ref().map_or(12., |m| m.letters as f32 / 100.), p.notes_master.as_ref().and_then(|m| m.font.as_ref()).map(|f| format!(" fo:font-family=\"{}\"", xml_escape(&quotes(f)))).unwrap_or_default());
-        let _ = write!(common, "<style:style style:name=\"{n}-background\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"/></style:style><style:style style:name=\"{n}-backgroundobjects\" style:family=\"presentation\"/>");
+        let _ = write!(common, "<style:style style:name=\"{n}-background\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"/></style:style><style:style style:name=\"{n}-backgroundobjects\" style:family=\"presentation\"><style:graphic-properties fo:padding-top=\"0.127cm\" fo:padding-bottom=\"0.127cm\" fo:padding-left=\"0.254cm\" fo:padding-right=\"0.254cm\"/></style:style>");
     }
     let standard = standard_letters(p, &mut ctx);
     let own = super::object_styles::to_odf(&p.object_styles, &ctx.named.all, &ctx.named.usual);
@@ -1419,8 +1419,25 @@ fn foot_of<'a>(f: &Shape, master: Option<&'a Master>) -> Option<&'a Shape> {
     let class = f.placeholder.map(|m| m.class).filter(|c| matches!(c, Class::Footer | Class::Number | Class::Date))?;
     master?.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == class))
 }
+/// Whether the text of one of a slide says to look as that of the master, `m`, does not.
+fn own_letters(f: &Shape, m: &Shape) -> bool {
+    let (Some(a), Some(b)) = (&f.text, &m.text) else { return false };
+    macro_rules! other {
+        ($a:expr, $b:expr, $($k:ident),*) => { false $(|| $a.$k.is_some() && $a.$k != $b.$k)* };
+    }
+    let empty = Paragraph::default();
+    let model = b.paragraphs.first().unwrap_or(&empty);
+    let letter = |r: &Run| {
+        let (Run::Text(_, c) | Run::Field(_, _, c) | Run::Break(c) | Run::Equation(_, c)) = r;
+        c.clone()
+    };
+    let mut of_master = model.runs.first().map(letter).unwrap_or_default();
+    of_master.overlay(&model.end);
+    let runs = a.paragraphs.iter().flat_map(|p| &p.runs).any(|r| other!(letter(r), of_master, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, outline, shadow));
+    runs || a.paragraphs.iter().any(|p| p.level != model.level || other!(p, model, bullet, align, margin_left, indent, margin_right, line_spacing, before, after, rtl)) || other!(a, b, anchor, margins, columns) || (a.turn, a.vertical) != (b.turn, b.vertical)
+}
 /// Whether one of them has something that the one of the master cannot say for it: other words, another
-/// place, a fill or a line, or an effect; or there is none in the master, that would show nothing. It goes as
+/// place, other letters, a fill or a line, or an effect; or there is none in the master, that would show nothing. It goes as
 /// an ordinary shape.
 fn stands_alone(f: &Shape, master: Option<&Master>, alive: &std::collections::HashSet<u32>) -> bool {
     if own_words(f, master) {
@@ -1439,7 +1456,7 @@ fn stands_alone(f: &Shape, master: Option<&Master>, alive: &std::collections::Ha
     let near = |a: Emu, b: Emu| (a - b).abs() < 12_700;
     let (a, b) = (&f.bbox, &m.bbox);
     let place = near(a.x, b.x) && near(a.y, b.y) && near(a.w, b.w) && near(a.h, b.h) && a.rot == b.rot;
-    !place || f.fill.is_some() && f.fill != m.fill || f.line.is_some() && f.line != m.line || f.id.is_some_and(|i| alive.contains(&i))
+    !place || own_letters(f, m) || f.fill.is_some() && f.fill != m.fill || f.line.is_some() && f.line != m.line || f.id.is_some_and(|i| alive.contains(&i))
 }
 /// Whether the footer or the date written in a master is not what its slides show, which have another
 /// one: LibreOffice would show that of the master in all of them.

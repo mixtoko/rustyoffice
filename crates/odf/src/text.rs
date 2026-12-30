@@ -136,6 +136,7 @@ fn from_docx_inside(ooxml: &[u8], say: Option<InSection>) -> ConvResult {
     doc.fit_odf();
     letter_features::into_names(&mut doc);
     doc.ends_before();
+    doc.breaks_for_odf();
     if doc.changed_breaks(true) {
         doc.warn(changes::BREAKS);
     }

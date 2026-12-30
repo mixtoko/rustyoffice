@@ -224,8 +224,9 @@ fn page_breaks_between_paras() {
     let b = odt_write::write(&d).unwrap();
     let v = odt_read::read(&b).unwrap();
     assert_eq!(v.texts(), d.texts());
-    let breaks: Vec<bool> = v.sections[0].blocks.iter().map(|b| matches!(b, model::Block::P(p) if p.pp.page_break_before == Some(true))).collect();
-    assert_eq!(breaks, vec![false, true, false, true]);
+    // That of `q` is at its end, where it was.
+    let breaks: Vec<_> = v.sections[0].blocks.iter().filter_map(|b| if let model::Block::P(p) = b { Some((p.pp.page_break_before == Some(true), matches!(p.ins[..], [model::Ins::Break(model::Break::Page, _)]))) } else { None }).collect();
+    assert_eq!(breaks, [(false, false), (true, false), (false, true), (false, false)]);
 }
 
 #[test]

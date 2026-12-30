@@ -429,6 +429,7 @@ impl Engine<'_> {
                 }
                 RunContent::PageNum => {
                     self.varies = true;
+                    self.says_page |= self.in_body;
                     let s = self.page_num.clone();
                     self.text(&s, &t.prop, source, &mut v)
                 }
@@ -478,6 +479,7 @@ impl Engine<'_> {
                 }
                 RunContent::Field(c) => {
                     self.varies = true;
+                    self.says_page |= self.in_body && matches!(c.kind, document::fields::LiveField::PageAt { .. });
                     let s = match &c.kind {
                         document::fields::LiveField::StyleRef(r) => self.heading_shown(c, r),
                         document::fields::LiveField::PageAt { after: 0, format } => self.page_at(0, *format),
@@ -566,6 +568,7 @@ impl Engine<'_> {
     /// Lays out the line that starts at atom `i`. `x0` and `x1`: limits relative to the column.
     pub(crate) fn line(&mut self, p: &Paragraph, v: &mut Vec<Atom>, i: usize, x0: f32, x1: f32, col_width: f32) -> (Line, usize) {
         let pr = &p.prop;
+        let whole = self.whole_line.take();
         // Right to left, the line is laid out from the right edge, as if mirrored.
         let (x0, x1) = if pr.rtl { ((col_width - x1).max(0.), col_width - x0) } else { (x0, x1) };
         let first_line = i == 0;
@@ -591,7 +594,7 @@ impl Engine<'_> {
             }
         };
         // Where the words end at the latest: before the margin, by what is added to the spaces so far.
-        let mut limit = right;
+        let mut limit = if whole.is_some() { f32::INFINITY } else { right };
         let mut leaders: Vec<(f32, f32, char, usize)> = vec![];
         let mut forced_end = false;
         let mut manual_break = false;
@@ -615,7 +618,7 @@ impl Engine<'_> {
                 }
                 Kind::Tab => {
                     let (until, leader) = self.tab_stop(pr, v, j, x, right);
-                    if until > right + 0.5 && j > i && x > left + 1. && cut.is_some() {
+                    if whole.is_none() && until > right + 0.5 && j > i && x > left + 1. && cut.is_some() {
                         // Does not fit: moves to the next line.
                         break;
                     }
@@ -633,7 +636,7 @@ impl Engine<'_> {
                     // Left by an earlier layout: it only counts if the line ends here.
                     pos.push(x);
                     j += 1;
-                    if v.get(j).is_some_and(|n| x + n.width <= right + 0.05) {
+                    if v.get(j).is_some_and(|n| whole.is_some() || x + n.width <= right + 0.05) {
                         cut = Some(j);
                         continue;
                     }
@@ -736,7 +739,7 @@ impl Engine<'_> {
         pos.truncate(j - i);
         self.count_hyphen(p, &v[i..j], j);
         leaders.retain(|l| l.3 < j);
-        let last = j >= v.len();
+        let last = whole.unwrap_or(j >= v.len());
         let at = &v[i..j];
         // Usable width, without the trailing spaces.
         let mut useful = at.len();
@@ -747,7 +750,7 @@ impl Engine<'_> {
         let excess = right - end;
         let mut extra = 0.;
         let mut moves = 0.;
-        if (shrunk > 0 || wider < 0.) && excess < 0. {
+        if (shrunk > 0 || wider < 0. || whole.is_some()) && excess < 0. {
             let n = at[after_tab.max(i) - i..useful].iter().filter(|a| matches!(a.kind, Kind::Space(_))).count();
             extra = excess / n.max(1) as f32;
         }

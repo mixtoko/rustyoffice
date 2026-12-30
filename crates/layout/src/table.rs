@@ -3,6 +3,7 @@ use crate::pages::{Engine, Piece};
 use crate::DrawList;
 use render::{Command, Dash};
 use std::collections::VecDeque;
+use std::sync::Arc;
 use document::*;
 
 #[derive(Clone, Debug)]
@@ -56,6 +57,12 @@ impl LaidRow {
         };
         let cell = |(a, b): (&LaidCell, &LaidCell)| a.height.to_bits() == b.height.to_bits() && a.pieces.len() == b.pieces.len() && a.pieces.iter().zip(&b.pieces).all(piece);
         self.height.to_bits() == o.height.to_bits() && self.cells.len() == o.cells.len() && self.cells.iter().zip(&o.cells).all(cell)
+    }
+    pub(crate) fn pieces(&self) -> impl Iterator<Item = &Piece> {
+        self.cells.iter().flat_map(|c| &c.pieces)
+    }
+    pub(crate) fn pieces_mut(&mut self) -> impl Iterator<Item = &mut Piece> {
+        self.cells.iter_mut().flat_map(|c| &mut c.pieces)
     }
     /// The notes its text refers to.
     pub fn notes(&self) -> Vec<usize> {
@@ -236,6 +243,56 @@ impl Measuring<'_> {
     }
 }
 
+/// The rows that are joined to row `i`, that one included.
+pub(crate) fn joined(shown: &[&Row], i: usize) -> std::ops::Range<usize> {
+    let goes_on = |i: usize| shown.get(i).is_some_and(|f| f.cells.iter().any(|c| c.union == UnionV::Continue));
+    let (mut a, mut b) = (i, i + 1);
+    while a > 0 && goes_on(a) {
+        a -= 1;
+    }
+    while goes_on(b) {
+        b += 1;
+    }
+    a..b
+}
+/// Some rows of a table that are joined, with those above and below them, but without their text: what
+/// measuring one of them again looks at.
+#[derive(Debug)]
+pub(crate) struct Around {
+    rows: Vec<Row>,
+    /// How high they are, and which of `rows` the first one is.
+    heights: Vec<f32>,
+    first: usize,
+    widths: Arc<[f32]>,
+    x: f32,
+    rtl: bool,
+}
+impl Around {
+    pub(crate) fn new(shown: &[&Row], joined: std::ops::Range<usize>, laid: &LaidTable, widths: Arc<[f32]>) -> Self {
+        let bare = |r: &&Row| Row {
+            before: r.before,
+            cells: r.cells.iter().map(|c| Cell { columns: c.columns, union: c.union, blocks: vec![], background: c.background, borders: c.borders, margin: c.margin, vertical: c.vertical, turn: 0, width: c.width }).collect(),
+            height: r.height,
+            exact: r.exact,
+            rtl: r.rtl,
+            ..Default::default()
+        };
+        let first = joined.start.min(1);
+        let heights = laid.rows[joined.clone()].iter().map(|r| r.height).collect();
+        Self { rows: shown[joined.start - first..(joined.end + 1).min(shown.len())].iter().map(bare).collect(), heights, first, widths, x: laid.x, rtl: laid.rtl }
+    }
+    /// The table with row `i` of them measured, and its place in it.
+    pub(crate) fn measure(&self, e: &mut Engine, row: &Row, i: usize) -> (LaidTable, usize) {
+        let mut shown: Vec<&Row> = self.rows.iter().collect();
+        shown[self.first + i] = row;
+        let m = Measuring { shown, an: self.widths.to_vec(), total: self.widths.iter().sum(), to: 0, step: STEP, varies: false, careful: false };
+        let mut rows = vec![LaidRow::default(); self.first];
+        rows.append(&mut e.rows_between(&m, self.first, self.first + self.heights.len()));
+        rows[self.first..].iter_mut().zip(&self.heights).for_each(|(r, h)| r.height = *h);
+        (LaidTable { x: self.x, rows, borders: vec![], p: 0, rtl: self.rtl }, self.first + i)
+    }
+}
+
 impl Engine<'_> {
     pub(crate) fn measure_table(&mut self, t: &Table, disp: f32) -> LaidTable {
         let (mut l, mut m) = self.table_plan(t, disp);
@@ -283,6 +340,16 @@ impl Engine<'_> {
         // What says the number of its page was to be measured where the table begins.
         self.broken |= m.varies && m.careful;
         t.rows.splice(from..m.to, rows);
+    }
+    /// A row that was measured on another page and says its number, as it is on this one: nothing if it
+    /// has a part in others.
+    pub(crate) fn measure_again(&mut self, t: &mut LaidTable, m: &Measuring, i: usize) -> bool {
+        if m.goes_on(i) || m.goes_on(i + 1) || !t.rows[i].pieces().any(|z| self.is_of_another(z)) {
+            return false;
+        }
+        let Some(row) = self.rows_between(m, i, i + 1).pop() else { return false };
+        t.rows[i] = row;
+        true
     }
     fn rows_between(&mut self, m: &Measuring, from: usize, to: usize) -> Vec<LaidRow> {
         #[cfg(test)]
@@ -343,7 +410,13 @@ impl Engine<'_> {
                 let across = (c.w - k.margin[1] - k.margin[3]).max(4.);
                 let outside = self.over;
                 self.over = k.background.or(outside);
-                let p = self.turned_cell(k, room, (f.height + below > 0., f.height > 0. && f.exact), across);
+                let said = (f.height + below > 0., f.height > 0. && f.exact);
+                let before = std::mem::take(&mut self.says_page);
+                let mut p = self.turned_cell(k, room, said, across);
+                if self.says_page {
+                    self.keep_turned(k, room, said, across, &mut p);
+                }
+                self.says_page |= before;
                 self.over = outside;
                 c.height = p.height + c.margin[0] + c.margin[2];
                 (c.pieces, c.vertical) = (VecDeque::from([p]), Vertical::Top);
@@ -402,7 +475,7 @@ impl Engine<'_> {
 
     /// The text of a cell turned a quarter, `across` wide and at least `room` high, which the
     /// document may have said, and be exact.
-    fn turned_cell(&mut self, k: &Cell, room: f32, (said, exact): (bool, bool), across: f32) -> Piece {
+    pub(crate) fn turned_cell(&mut self, k: &Cell, room: f32, (said, exact): (bool, bool), across: f32) -> Piece {
         self.in_cell = true;
         let mut length = room.max(4.);
         // One inside another does not measure: each level would double the work.

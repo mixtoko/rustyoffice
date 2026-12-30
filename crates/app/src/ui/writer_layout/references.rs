@@ -112,7 +112,7 @@ impl App {
             let mut out = None;
             let mut pages = (v.paragraph_pages(), v.page_labels(), v.section_pages());
             let from = v.editor().map_or(0, |e| e.step_mark());
-            for _ in 0..2 {
+            for _ in 0..4 {
                 v.edit(fonts, |e, s| {
                     e.lend_page_labels(pages.1.clone());
                     e.lend_section_pages(pages.2.clone());

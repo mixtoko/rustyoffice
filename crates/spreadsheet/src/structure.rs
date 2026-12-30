@@ -1269,8 +1269,8 @@ impl Editor {
             let moves = |r: Range| whole_after(r, op) != Some(r);
             let point = |p: &crate::Point| moves(Range::single(p.row, p.col));
             let object = |a: &crate::Anchor| match a {
-                crate::Anchor::TwoCell(a, b) => point(a) || point(b),
-                crate::Anchor::OneCell(a, ..) => point(a),
+                crate::Anchor::TwoCell(a, b) | crate::Anchor::OnSide(a, b) => point(a) || point(b),
+                crate::Anchor::OneCell(a, ..) | crate::Anchor::OneCellOnSide(a, ..) => point(a),
                 crate::Anchor::Absolute(..) => false,
             };
             if h.merged.iter().any(|m| moves(*m)) || h.links.iter().any(|x| moves(x.range)) || h.comments.keys().any(|p| moves(Range::single(p.0, p.1))) || h.tables.iter().any(|t| moves(t.range)) || h.filter.as_ref().is_some_and(|g| moves(g.range)) || h.objects.iter().any(|o| object(&o.anchor)) {

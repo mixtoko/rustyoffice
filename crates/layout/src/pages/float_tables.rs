@@ -67,7 +67,7 @@ impl<'a> Engine<'a> {
         Paper::of(s, left, w, top)
     }
     /// The table drawn in one piece, at the corner.
-    fn whole_table(t: &mut LaidTable) -> (DrawList, Vec<usize>, f32) {
+    pub(super) fn whole_table(t: &mut LaidTable) -> (DrawList, Vec<usize>, f32) {
         let (mut d, mut borders, mut notes, mut y) = (DrawList::default(), vec![], vec![], 0.);
         for i in 0..t.rows.len() {
             Engine::paint_row(t, i, &mut d, &mut borders, &mut notes, y, false);
@@ -87,7 +87,11 @@ impl<'a> Engine<'a> {
         if beside.len() >= MAX_BESIDE || paper.is_none() && f.v.0 != RelativeTo::Text {
             return false;
         }
+        let source = t;
+        let before = std::mem::take(&mut self.says_page);
         let mut t = self.measure_table(t, w);
+        let says = std::mem::replace(&mut self.says_page, before);
+        self.says_page |= says;
         t.x = 0.;
         let (wide, high) = (t.borders.last().copied().unwrap_or(0.), t.rows.iter().map(|r| r.height).sum::<f32>());
         let start = used + spaces(q, ant, None, self.doc.add_spacing).0;
@@ -115,6 +119,9 @@ impl<'a> Engine<'a> {
         // Nothing of it goes to another page than the text it hangs from.
         let mut z = Piece { notes, floating: true, tied: true, ..Default::default() };
         z.d.put(d, x, y - used);
+        if says {
+            self.keep_around(source, w, (x, y - used), &mut z);
+        }
         v.push(z);
         true
     }
@@ -143,7 +150,6 @@ impl<'a> Engine<'a> {
         a.fixed.retain(|f| f.0 != block);
         a.fixed.push((block, at));
         page.exclusions.extend(a.fixed.iter().filter_map(|f| Some(f.1.as_ref()?.1.clone())));
-        let (num, sec) = (page.num, page.sec);
         self.page_list.truncate(a.page);
         // Those taken of what is laid out again.
         if let Some(v) = &mut self.checkpoints {
@@ -152,8 +158,7 @@ impl<'a> Engine<'a> {
         *self.page_list.last_mut()? = page;
         (self.y, self.ceiling, self.floor, self.is_blank, self.col, self.y_max) = (start.2, start.3, start.4, start.5, a.col, a.y_max);
         self.remaining_notes.clear();
-        self.page_num = document::number(num, &self.doc.sections[sec].page_num_format);
-        self.page_value = (num, sec);
+        self.say_page();
         Some(start.6)
     }
     /// The text pushed aside took a table from `block` on, and its paragraph, to another page: the one

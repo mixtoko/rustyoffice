@@ -710,3 +710,30 @@ fn contents_of_a_long_document_have_the_pages_it_leaves() {
     assert_eq!(last, &format!("Capítulo 69\t{pages}"));
     assert!(!t.iter().any(|t| t.ends_with("\t?")));
 }
+/// A heading with a page break before its words is in the page of its words, for the contents and for a
+/// reference to its page.
+#[test]
+fn a_heading_after_a_break_of_its_own_is_in_the_next_page() {
+    let mut b = headings();
+    b.app.edit_word(|e, s| {
+        let p = e.titles()[1].0;
+        let at = document::edit::TextPos { p, i: 0 };
+        e.write((at, at), "\u{c}", &[])?;
+        Ok(s)
+    });
+    b.paint();
+    assert_eq!(vw(&mut b).pages.len(), 2);
+    b.app.writer_layout_cmd(Am::Reference);
+    b.paint();
+    write(&mut b, "do");
+    change(&mut b, 2);
+    b.paint();
+    accept(&mut b);
+    let said = |b: &mut Bench| texts(b).into_iter().find(|t| t.starts_with("Ver ")).unwrap();
+    assert_eq!(said(&mut b), "Ver 2");
+    let o = document::edit::TocOptions { levels: 1, ..Default::default() };
+    b.app.edit_with_pages(|e, s, page| Ok((e.put_toc(s, &o, page)?, ())));
+    key(&mut b, Key::F9);
+    let t = texts(&mut b);
+    assert!(t.iter().any(|t| t.ends_with("Dos\t2")), "{t:?}");
+}

@@ -222,7 +222,7 @@ pub fn borrowed(p: &Page, even: bool) -> String {
     let mut o = vec![];
     let first = p.header.first_line.is_some() || p.footer.first_line.is_some();
     for (k, c) in [("h", &p.header), ("f", &p.footer)] {
-        if c.normal.is_none() && c.even_pages.is_none() && c.first_line.is_none() {
+        if !c.shown() && c.first_line.is_none() {
             o.push(k.to_string());
         } else if c.normal.is_some() {
             if even && c.even_pages.is_none() {
@@ -249,7 +249,7 @@ pub fn give_back(said: &str, k: &str, c: &mut HeaderSet) {
     let empty = |b: &Option<Vec<Block>>| b.iter().flatten().all(|b| matches!(b, Block::P(p) if p.ins.is_empty()));
     for w in said.split(' ').filter_map(|w| w.strip_prefix(k)) {
         match w {
-            "" if empty(&c.normal) && empty(&c.even_pages) && empty(&c.first_line) => *c = HeaderSet::default(),
+            "" if empty(&c.normal) && empty(&c.even_pages) && empty(&c.first_line) => *c = HeaderSet { even_pages: c.even_pages.is_some().then(Vec::new), ..Default::default() },
             "e" if c.even_pages == c.normal => c.even_pages = None,
             "1" if c.first_line == c.normal => c.first_line = None,
             "n" if empty(&c.normal) => c.normal = None,

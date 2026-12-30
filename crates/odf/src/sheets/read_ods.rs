@@ -633,7 +633,10 @@ struct Sheet {
 
 /// See `Floating::start`.
 fn hidden_start(m: &Node) -> Option<(u32, u32, f64, f64)> {
-    let mut v = m.attr("ro:start")?.split(' ');
+    hidden_corner(m, "ro:start")
+}
+fn hidden_corner(m: &Node, k: &str) -> Option<(u32, u32, f64, f64)> {
+    let mut v = m.attr(k)?.split(' ');
     let (f, c) = (v.next()?.parse().ok()?, v.next()?.parse().ok()?);
     let mut far = || v.next()?.parse::<f64>().ok().filter(|v| (0. ..10_000.).contains(v));
     Some((f, c, far()?, far()?)).filter(|_| f < MAX_ROWS && c < MAX_COLS)
@@ -667,7 +670,8 @@ struct Floating {
     h: f64,
     /// The row and the column where it begins, and how far inside, if one of them is hidden.
     start: Option<(u32, u32, f64, f64)>,
-    /// Cell where it ends, if it resizes with the cells, and the position inside it.
+    /// Cell where it ends, if it resizes with the cells, and the position inside it. Of something turned, only if
+    /// nothing is seen of the cells under it.
     end: Option<(u32, u32, f64, f64)>,
     /// How much it is turned, in degrees, and whether the file said where it ends. A line that did
     /// has it too, with no turn.
@@ -2020,6 +2024,8 @@ impl Ods {
                 Ev::Text => {}
             }
         }
+        // Those after the last one are as the sheet says, and not as that one.
+        h.heights.push((st.row, st.y, h.default_height.map_or(self.row_height, |a| a.0)));
         if h.outline.0.folded && st.row < MAX_ROWS {
             st.pending_items.push((st.row, 1, RowFormat { folded: true, ..Default::default() }));
         }
@@ -2947,7 +2953,7 @@ impl Ods {
             h: size.1,
             start: hidden_start(m),
             // Turned, it is as big as it says, and not up to a cell.
-            end: end.filter(|_| turn == 0.),
+            end: if turn == 0. { end } else { hidden_corner(m, "ro:end") },
             turn: (turn != 0.).then_some((turn, end.is_some())),
             flip: (picture && over("horizontal"), picture && over("vertical")),
             name: m.attr("name").unwrap_or("").chars().take(250).collect(),
@@ -3070,6 +3076,7 @@ impl Ods {
         let end = m.attr("end-cell-address").filter(|_| cell.is_some() && m.attr("x").is_some() && m.attr("transform").is_none()).and_then(|d| formulas::read_ref_odf(d).ok());
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.).max(0.);
         let end = end.and_then(|e| Some((e.a.row?.0, e.a.col?.0, pt("end-x"), pt("end-y"))));
+        let end = end.or_else(|| hidden_corner(m, "ro:end").filter(|_| r.turn != 0.));
         let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
         h.floating.push(Floating {
             cell,
@@ -3336,6 +3343,14 @@ impl Ods {
                 Some((a, b)) => place(a) + "<mc:Fallback>" + &place(b),
                 None => place(body),
             };
+            // Over hidden cells it goes on being there, with nothing to see, until they are shown.
+            if let (Some(a), Some(b), true) = (m.start, m.end, turn != 0.) {
+                let far = |p: (u32, u32, f64, f64)| (Self::column_x(h, p.1) + p.2.min(Self::column_x(h, p.1 + 1) - Self::column_x(h, p.1)), Self::row_y(h, p.0) + p.3.min(Self::row_y(h, p.0 + 1) - Self::row_y(h, p.0)));
+                let (p, q) = (far(a), far(b));
+                if b.0 >= a.0 && b.1 >= a.1 && (q.0 - p.0 <= 1. || q.1 - p.1 <= 1.) {
+                    return format!("<xdr:twoCellAnchor>{}{}{body}<xdr:clientData/></xdr:twoCellAnchor>", point("from", a), point("to", b));
+                }
+            }
             return format!("<xdr:twoCellAnchor{hold}>{}{}{body}<xdr:clientData/></xdr:twoCellAnchor>", point("from", at(x, y)), point("to", at(x + w, y + t)));
         }
         // Over hidden rows or columns it would begin after where it ends: it is left where it says.

@@ -653,8 +653,7 @@ fn the_number_of_the_page_in_balanced_columns() {
     let p = layout(&d, &mut Fonts::default());
     assert!(p.len() > 1);
     for (i, g) in p.iter().enumerate() {
-        // The first one was looked at on the page before.
-        let said: Vec<&str> = g.texts.iter().skip(1).filter(|t| t.source.p % 53 == 1 && t.source.p < 40 * 53).map(|t| &*t.shape.text).collect();
+        let said: Vec<&str> = g.texts.iter().filter(|t| t.source.p % 53 == 1 && t.source.p < 40 * 53).map(|t| &*t.shape.text).collect();
         assert!(said.iter().all(|t| *t == (i + 1).to_string()), "page {}: {said:?}", i + 1);
     }
 }

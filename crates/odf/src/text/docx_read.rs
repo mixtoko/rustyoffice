@@ -859,7 +859,7 @@ impl L<'_, '_> {
     fn section(&mut self, s: Option<&E>, blocks: Vec<Block>, headers: &mut [Option<String>; 6]) -> Section {
         let Some(s) = s else {
             self.line_numbers.push(None);
-            return Section { page: word_page(), continuous: false, blocks };
+            return Section { page: word_page(), continuous: false, blocks, line: false };
         };
         let mut p = self.basic_page(s);
         super::typography::docx_section(s, &mut p, &mut self.doc);
@@ -909,7 +909,7 @@ impl L<'_, '_> {
             Some("evenPage") => Some(false),
             _ => None,
         };
-        Section { page: p, continuous, blocks }
+        Section { page: p, continuous, blocks, line: false }
     }
 
     // ---------- Body ----------
@@ -946,11 +946,13 @@ impl L<'_, '_> {
                     Some(Block::Index(_)) => c.attr("ro:end").is_some(),
                     b => p.only_ends(b),
                 };
+                let line = only_closer && matches!(&blocks[..], [.., Block::T(t), Block::P(q)] if t.float.is_some() && q.ins.is_empty());
                 if !only_closer {
                     blocks.push(Block::P(p));
                 }
                 if let Some(s) = s {
-                    let s = self.section(Some(s), std::mem::take(blocks), headers);
+                    let mut s = self.section(Some(s), std::mem::take(blocks), headers);
+                    s.line = line;
                     self.doc.sections.push(s);
                 }
             }
