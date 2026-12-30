@@ -607,6 +607,7 @@ fn fields_that_are_locked_stay_locked() {
             assert_eq!(doc.matches("w:fldLock=\"1\"").count(), locked, "{doc}");
             assert!(doc.contains(i) && doc.matches(">7<").count() == 1 && doc.matches("\"begin\"").count() + doc.matches("<w:fldSimple").count() == 1, "{doc}");
             assert_eq!(content.matches("ro:locked").count(), locked, "{content}");
+            assert!(locked == 0 || i.starts_with("SEQ") || content.contains("<field:fieldmark-separator/>7<field:fieldmark-end/>"), "{content}");
         }
     }
 }

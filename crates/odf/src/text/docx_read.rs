@@ -1232,7 +1232,7 @@ impl L<'_, '_> {
                     let other = other.map(|f| super::forms::locked(f, x.attr("w:fldLock")));
                     let is = other.is_some();
                     o.extend(other.map(|f| Ins::FormStart(Box::new(f))));
-                    match self.kind(instr).filter(|k| !self.in_index(k)) {
+                    match self.kind(instr).filter(|k| !self.in_index(k) && !(is && stays(k, x.attr("w:fldLock")))) {
                         Some(mut c) => {
                             if let Field::Property(_, f) | Field::Variable(_, f) = &mut c {
                                 *f = x.attr("ro:format").filter(|f| f.len() <= 1000).map(String::from);
@@ -1510,6 +1510,9 @@ impl L<'_, '_> {
                             self.warn_field(&instr, known || other.is_some());
                             let Some(c) = self.fields.last_mut() else { continue };
                             let other = other.map(|f| super::forms::locked(f, c.locked.as_deref()));
+                            if other.is_some() && c.kind.as_ref().is_some_and(|k| stays(k, lock.as_deref())) {
+                                c.kind = None;
+                            }
                             if c.kind.is_some() {
                                 c.more = other;
                             } else if c.form.is_none() {
@@ -2448,6 +2451,11 @@ pub(super) fn with_path(field: &str) -> bool {
     w.next().is_some_and(|n| n.eq_ignore_ascii_case("FILENAME")) && w.any(|x| x.eq_ignore_ascii_case("\\p"))
 }
 use super::forms::is_locked;
+/// If it goes as the text that it shows, inside what says which one it is: LibreOffice would count it
+/// again. The numbers of the captions are still counted, for those that come next and the indexes.
+fn stays(f: &Field, lock: Option<&str>) -> bool {
+    is_locked(lock) && !matches!(f, Field::Sequence(_))
+}
 /// The instruction of a field; that of a date that is locked, as the fixed one that OpenDocument has.
 fn as_locked<'a>(instr: &'a str, lock: Option<&str>) -> std::borrow::Cow<'a, str> {
     let name = instr.split_whitespace().next().unwrap_or("").to_ascii_uppercase();
