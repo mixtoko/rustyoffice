@@ -576,6 +576,11 @@ impl SlidesView {
     fn relayout(&mut self, id: u32, f: &mut Fonts) {
         #[cfg(test)]
         many_tests::ALONE.set(many_tests::ALONE.get() + 1);
+        // The title may be said in others.
+        if self.editor.as_ref().is_some_and(|e| e.title_is_said()) && self.shape(id).is_some_and(|s| matches!(s.placeholder.as_deref(), Some("title" | "ctrTitle"))) {
+            self.sheet = None;
+            return self.ensure(f);
+        }
         let (Some(e), Some(h)) = (&mut self.editor, &mut self.sheet) else { return };
         let show = e.version(h.i);
         let Some(k) = h.shapes.iter().position(|x| x.id == id) else { return };
