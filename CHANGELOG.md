@@ -4,6 +4,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+- RustyImpress: moving, inserting, duplicating or deleting slides changes at once the number of each slide, and how many there are, in the panel, in the PDF, when printing and in the text that is saved for other programs. The slides that had not been edited kept the old ones.
+- RustyImpress: "Expand slide" makes the letters of a long title as small as it takes. They went out of the slide until the presentation was opened again.
+- RustyCalc: in an ODS, a merged range with a line around it keeps its right side and its bottom, also in LibreOffice. Only what its first cell said was left, as in most of the files that come from Excel.
+- RustyCalc: in an ODS, a scatter or bubble chart whose column of X values, or of sizes, is deleted keeps them. The points were put at 1, 2, 3…
+- RustyCalc: unmerging cells, or merging each row, makes the rows as tall as their text needs. It was cut until the workbook was opened again.
+- RustyWriter: what is typed, or a field that is inserted, beside or in place of a picture that hangs below its line is not as low as the picture. It happened next to any picture of an ODT written by LibreOffice.
+- RustyWriter: in an ODT, a first page with its own header and footer, still empty, goes on being so in a document that had none.
+- RustyWriter: in an ODT, a paragraph with only the number of a note keeps the size of that number.
+- RustyWriter: in an ODT with sections, a list put over several of them does not skip a number where one ends.
+
 ## [0.14.4-beta] - 2026-12-30
 
 ### Fixed
