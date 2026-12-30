@@ -16,6 +16,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in an ODT with sections, a list put over several of them does not skip a number where one ends.
 - RustyWriter: a list put over all the text does not count the letters of a WordArt, which show no number.
 - RustyWriter: in an ODT, LibreOffice shows the number of a heading that was put in a list. It left it without one, and the next ones with another.
+- RustyCalc: a style given to a whole column or row also reaches the empty cells that an ODS says one by one. They lost it when the workbook was opened again.
+- RustyImpress and RustyDraw: the text of a line stays in its middle after aligning it and saving in ODP or ODG.
 
 ## [0.14.4-beta] - 2026-12-30
 
