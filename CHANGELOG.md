@@ -108,17 +108,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Windows: the first document after installing opens without waiting for all the fonts of the system to be read, which took seconds. It waits only for those it uses, and the rest are read meanwhile.
 - AI agents can add text, tables, pictures and charts at the end of a document that has notes, a header or a footer without saying after which paragraph. It was refused.
 - Equations: in an ODT, the lines of Word aligned at a sign no longer have an ∧ and a question mark in LibreOffice, and what goes between the parts of a parenthesis is kept. It became a vertical line. An & of LibreOffice is its ∧.
-- RustyCalc: the validations that Excel keeps apart, as those with a list in another sheet, are there: their list is shown and what is typed is checked. They were not read, so another one could be set over them, and they stayed behind when their cells were cut or copied.
-- RustyCalc: the text of a shape linked to a cell, the ranges to consolidate, the parameters of a query and the sparklines follow the cells that they name when rows, columns or cells are moved, or a sheet gets another name. They went on naming the old place. The sparklines and the linked shapes of a copied sheet show the cells of the copy.
-- RustyCalc: cutting the source of a pivot table, or cells named in a calculated column of a table, is followed by them also when no formula uses those cells.
-- RustyCalc: a conditional format or a validation that is cut to another sheet goes on looking at the cells that were not cut. It looked at those of the new sheet.
-- RustyCalc: deleting rows with sparklines or notes leaves nothing of them in the XLSX. What was left could not be read by Excel.
-- RustyWriter: a freeform shape made in Word keeps its line when it is cut and pasted, or when the changes beside it are accepted or rejected. Its first point was deleted, and the shape could not be drawn any more.
-- RustyWriter: a drawing canvas of Word is saved in an ODT with all its shapes, texts and pictures. It was left empty without a word.
-- RustyWriter: a horizontal line of Word has its width in an ODT. It was so narrow that it was not seen.
-- RustyWriter: a check box of Word with signs of its own keeps them in an ODT and back.
-- RustyWriter: saving a DOCX as ODT says when ActiveX controls, online videos, the parts of a master document, or the content controls around pictures, rows and cells do not get there. It was not said.
-- RustyCalc: opening a flat ODS (`.fods`), or one that has lost its pictures, says when the one that fills a shape is not kept. It became a colour without a word.
 
 ## [0.14.2-beta] - 2026-12-29
 
