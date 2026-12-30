@@ -629,11 +629,20 @@ impl Editor {
     /// The connectors that are moved to these boxes, and which of their ends lets go: those of shapes that stay.
     pub(super) fn let_go(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> Vec<(u32, [bool; 2])> {
         let mut o = vec![];
-        for (id, c) in bboxes {
-            let ends = self.joins(i, *id).map(|u| u.is_some_and(|u| !bboxes.iter().any(|b| b.0 == u.shape)));
-            let moved = ends.contains(&true) && self.site_of(i, *id).is_some_and(|(b, ..)| (0..4).any(|k| (b[k] - c[k]).abs() > 0.05));
-            if moved {
-                o.push((*id, ends));
+        let Ok(x) = self.xml(i) else { return o };
+        let Some(t) = scoped(&x.0) else { return o };
+        // Once for all of them: there may be thousands.
+        let places: HashMap<u32, [f32; 4]> = bboxes.iter().copied().collect();
+        let sites = label::sites_of(&x.0.root);
+        let stays: std::collections::HashSet<u32> = t.elems().filter(|e| !places.contains_key(&e.id)).filter_map(cnv).collect();
+        for e in t.elems() {
+            let Some(c) = places.get(&e.id) else { continue };
+            let ends = joins_of(e, &sites).map(|u| u.is_some_and(|u| stays.contains(&u.0)));
+            if !ends.contains(&true) {
+                continue;
+            }
+            if xf_of(e).is_some_and(|g| [g.x, g.y, g.w, g.h].iter().zip(c).any(|(a, b)| (a - b).abs() > 0.05)) {
+                o.push((e.id, ends));
             }
         }
         o
