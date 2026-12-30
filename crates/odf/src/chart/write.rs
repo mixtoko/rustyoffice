@@ -91,6 +91,8 @@ struct W<'a> {
     data: Data<'a>,
     table: Vec<Column>,
     ranges: Vec<String>,
+    /// How many names the points have that are in no cell.
+    names_apart: Option<usize>,
     /// The levels over the categories, from the nearest.
     levels: Vec<Vec<String>>,
     /// Texts of cells and of levels that may still be read, and bytes of fields to write.
@@ -289,7 +291,7 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         Data::Sheets(h) if series.iter().all(|s| s.n.child("val").or(s.n.child("yVal")).and_then(formula).is_some_and(|f| address(f, h).is_some())) && !series.is_empty() => data,
         _ => Data::Own,
     };
-    let mut w = W { theme, st: Styles::default(), data, table: vec![], ranges: vec![], levels: vec![], texts: ooxml::chart::extras::MAX_TEXTS, fields: std::rc::Rc::new(extras::FIELDS_TEXT.into()), text: part.child("txPr") };
+    let mut w = W { theme, st: Styles::default(), data, table: vec![], ranges: vec![], names_apart: None, levels: vec![], texts: ooxml::chart::extras::MAX_TEXTS, fields: std::rc::Rc::new(extras::FIELDS_TEXT.into()), text: part.child("txPr") };
     w.table.push(Column { title: String::new(), title_range: None, range: None, cells: Cells::Texts(vec![]) });
     let mut x = String::new();
 
@@ -426,6 +428,8 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
             Data::Own if v.is_empty() => None,
             Data::Own => Some(format!("local-table.$A$2:.$A${}", v.len() + 1)),
         };
+        // Its cells are gone, or it never had any: only here is it known which ones they were.
+        w.names_apart = (categories.is_none() && !v.is_empty()).then(|| v.len());
         w.levels = ooxml::chart::extras::levels(c, &mut w.texts);
         // Dates are numbers, for whoever puts them in their place.
         let days = main_axis(area, first).filter(|a| a.is("dateAx") || a.is("catAx") && flag(a, "auto") == Some(true)).map(|_| values_of(c)).filter(|d| d.len() == v.len() && d.iter().any(Option::is_some) && !base.is_xy());
@@ -700,6 +704,8 @@ impl W<'_> {
         }
         if let Some(c) = categories {
             let _ = write!(x, "<chart:categories table:cell-range-address=\"{}\"/>", escaped(c));
+        } else if let Some(n) = self.names_apart.filter(|_| name == "primary-x") {
+            let _ = write!(x, "<chart:categories ro:cells=\"local-table.$A$2:.$A${}\"/>", n + 1);
         }
         for (e, class) in [("majorGridlines", "major"), ("minorGridlines", "minor")] {
             if let Some(g) = n.and_then(|n| n.child(e)) {

@@ -899,3 +899,15 @@ fn a_chart_that_is_not_read_is_said_in_texts_and_slides() {
     assert!(c.warnings.iter().any(|w| w == TOO_MANY), "{:?}", c.warnings);
     same(&crate::slides::from_pptx(&c.bytes).unwrap().bytes);
 }
+
+/// The names whose column was deleted are still those that are seen: they came back as numbers.
+#[test]
+fn names_whose_cells_are_gone_stay() {
+    for f in ["'Datos 1'!#REF!", "#REF!"] {
+        let one = format!("<c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>{}{}</c:ser>", strings("cat", f, &["Grape", "Pear", "Fig"]), numbers("val", "'Datos 1'!$C$2:$C$4", &[7., 8., 9.]));
+        let p = part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{one}{AX}</c:barChart>{}</c:plotArea>", axes("")));
+        let (_, g) = round(&p, SHEET);
+        let s = &g.groups[0].series[0];
+        assert_eq!((&s.categories[..], &s.values[..]), (&["Grape".to_string(), "Pear".into(), "Fig".into()][..], &[Some(7.), Some(8.), Some(9.)][..]));
+    }
+}

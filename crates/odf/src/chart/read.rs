@@ -398,7 +398,7 @@ fn usual(doc: &Node, ch: &Node, data: Data, room: &mut usize) -> Option<Part> {
     // The first group sets the main axes.
     done.light_sort_by_key(|k| k.1);
     let axes: Vec<&Node> = area.all_items("axis").take(8).collect();
-    let categories = axes.iter().find_map(|a| a.child("categories")).and_then(|c| c.attr("cell-range-address"));
+    let categories = axes.iter().find_map(|a| a.child("categories")).and_then(|c| c.attr("cell-range-address").or(c.attr("ro:cells")));
     r.dated = axes.iter().find(|a| a.attr("dimension") == Some("x")).filter(|_| !base.is_xy()).and_then(|a| {
         let code = r.format(a);
         let kind = a.attr("axis-type");
