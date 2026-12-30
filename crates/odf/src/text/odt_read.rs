@@ -1329,7 +1329,11 @@ impl<'a> Reader<'a> {
                 bands[i / 2] = [band(first, pl), band(rest, next_layout)];
                 (dist, margin, [pad(first), pad(rest)])
             } else {
-                let e = ends(self, pl, mg[i], kind, if set.normal.is_some() { &set.normal } else { &set.first_line }, &None);
+                let mut e = ends(self, pl, mg[i], kind, if set.normal.is_some() { &set.normal } else { &set.first_line }, &None);
+                // Nor does the line of one that is not there take any room.
+                if (if i == 0 { header } else { footer }).is_some_and(|e| e.attr("ro:none") == Some("true")) && empty(&set.normal) {
+                    e.1 = mg[i] + area(pl, kind).0;
+                }
                 // That of the even pages, if it is taller, only pushes the text of its pages: it takes the gap with it.
                 if let Some(t) = tall(self, &set.even_pages).filter(|_| set.normal.is_some()) {
                     even_gap = if e.0 + t > e.1 - area(pl, kind).1 { area(pl, kind).1 } else { 0. };
@@ -1486,8 +1490,12 @@ impl<'a> Reader<'a> {
                 self.set(v);
             }
             _ if super::references::odf_index(c).is_some() => {
-                let first = c.child("text:index-body").and_then(|b| b.elems().next());
-                if let Some(p) = first.and_then(|x| if x.is("text:index-title") { x.elems().next() } else { Some(x) }) {
+                // Its first paragraph may be in its title, and in a list.
+                let mut first = c.child("text:index-body").and_then(|b| b.elems().next());
+                while let Some(x) = first.filter(|x| ["text:index-title", "text:list", "text:list-item", "text:list-header"].iter().any(|n| x.is(n))) {
+                    first = x.elems().next();
+                }
+                if let Some(p) = first {
                     self.new_page(p);
                 }
                 let (props, cols) = self.section_columns(c);
