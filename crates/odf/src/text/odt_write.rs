@@ -363,13 +363,16 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     // Neither do those of a section that took whole pages: the layout of the page never had them.
     let of_section: Vec<bool> = d.sections.iter().map(|s| s.page.columns > 1 && s.page.layout.as_ref().is_some_and(|l| l.columns() != s.page.columns && l.holds(d, &s.page))).collect();
     let part_of_page = |i: usize| d.sections[i].page.columns > 1 && (sections_only || of_section[i] || d.sections[i].continuous || d.sections.get(i + 1).is_some_and(|n| n.continuous));
+    // How far the columns of a page without them will be. One for all: it does not make pages of two kinds.
+    let mut to_come = d.sections.iter().filter(|s| s.page.columns <= 1).map(|s| s.page.column_gap);
+    let to_come = to_come.next().filter(|g| to_come.all(|x| x == *g)).unwrap_or(Page::default().column_gap);
     let page_of = |i: usize| {
         let mut p = d.sections[i].page.clone();
         if part_of_page(i) {
             (p.columns, p.col_separator, p.col_widths) = (1, false, vec![]);
         }
         if p.columns <= 1 {
-            p.column_gap = Page::default().column_gap;
+            p.column_gap = to_come;
         }
         if of_section[i] {
             super::page_layout::seen_now(d, &mut p);
@@ -977,6 +980,9 @@ impl OdtWriter<'_> {
             if !on && (dist - usual_edge(margin)).abs() > 0.05 {
                 let _ = write!(pages, " ro:{name}=\"{}\"", pt(dist));
             }
+        }
+        if p.columns <= 1 && (p.column_gap - Page::default().column_gap).abs() > 0.05 {
+            let _ = write!(pages, " ro:column-gap=\"{}\"", pt(p.column_gap));
         }
         pages.push_str(if p.rtl { " style:writing-mode=\"rl-tb\"" } else { word_kept::page_to_odf(&p.word) });
         if p.grid > 0. {

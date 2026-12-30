@@ -92,6 +92,11 @@ mod tests {
     }
 }
 
+/// A part of one as a percentage, with the hundredths that OpenDocument allows. LibreOffice rounds them.
+pub(crate) fn percent(part: f64) -> f64 {
+    (part * 10_000.).round() / 100.
+}
+
 /// A picture of a white pixel and a dark one.
 #[cfg(test)]
 pub(crate) fn two_pixels() -> Vec<u8> {

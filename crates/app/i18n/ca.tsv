@@ -8,6 +8,7 @@ Escribir y editar documentos de texto	Escriviu i editeu documents de text
 Hacer cuentas, tablas y gráficos	Càlculs, taules i diagrames
 Hoja de cálculo	Full de càlcul
 Hojas de cálculo	Fulls de càlcul
+La columna no cabe entera en la página: se ve de {} cm	La columna no cap sencera a la pàgina: es veu de {} cm
 Nueva hoja	Full de càlcul nou
 Nueva presentación	Presentació nova
 Nuevo texto	Document nou
@@ -17,6 +18,7 @@ Textos	Documents de text
 contenido::Textos	Textos
 Abrir…	Obre…
 Aquí saldrán los documentos que abras	Aquí apareixeran els documents que obriu
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Com a màxim hi caben {0} llistes, cadascuna amb {1} textos de {2} lletres
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Aquest fitxer ja no és al seu lloc: traieu-lo de la llista amb ×
 No está · {}	No hi és · {}
 Recientes	Recents

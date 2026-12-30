@@ -5,9 +5,11 @@ Hoja de cálculo	Planilha
 Hojas de cálculo	Planilhas
 Nueva hoja	Nova planilha
 Aquí saldrán los documentos que abras	Os documentos que você abrir aparecerão aqui
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Cabem no máximo {0} listas, cada uma com {1} textos de {2} letras
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Esse arquivo não está mais no mesmo lugar: remova-o da lista com ×
 Abre un Word, un Excel o un PowerPoint	Abra um arquivo Word, Excel ou PowerPoint
 Abrir archivo	Abrir arquivo
+La columna no cabe entera en la página: se ve de {} cm	A coluna não cabe inteira na página: aparece com {} cm
 Nuevo libro	Nova planilha
 Pulsa Ctrl+O o arrastra aquí tus archivos	Pressione Ctrl+O ou arraste seus arquivos para cá
 Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo con Ctrl+Mayús+N	Pressione Ctrl+O, arraste seus arquivos para cá ou crie um novo com Ctrl+Shift+N

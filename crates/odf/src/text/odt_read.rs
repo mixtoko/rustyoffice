@@ -1225,6 +1225,9 @@ impl<'a> Reader<'a> {
                 let v = |k: &str| x.attr(k).and_then(length).unwrap_or(0.);
                 p.grid = Some(v("style:layout-grid-base-height") + v("style:layout-grid-ruby-height")).filter(|v| GRID.contains(v)).unwrap_or(0.);
             }
+            if let Some(v) = x.attr("ro:column-gap").and_then(length).filter(|v| (0. ..1584.).contains(v)) {
+                p.column_gap = v;
+            }
             if let Some(c) = x.child("style:columns") {
                 p.columns = c.attr("fo:column-count").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 16);
                 p.column_gap = c.attr("fo:column-gap").and_then(length).unwrap_or(p.column_gap);

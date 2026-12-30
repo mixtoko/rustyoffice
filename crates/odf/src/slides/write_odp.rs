@@ -610,7 +610,10 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
         let _ = write!(master_pages, "<style:master-page style:name=\"{n}\" style:display-name=\"{shown}\" style:page-layout-name=\"PM{}\" draw:style-name=\"{style}\"{}{}>", u.layout + 1, u.repeats.as_ref().map_or(String::new(), |r| format!(" ro:repeats=\"{r}\"")), ppt_kept::attr(&master_def.own));
         if let Some(c) = &master_def.colors {
             let v: String = THEME.iter().zip(c).map(|(n, c)| format!("<loext:color loext:name=\"{}\" loext:color=\"{}\"/>", n.1, hex(*c))).collect();
-            let _ = write!(master_pages, "<loext:theme loext:name=\"{0}\"><loext:theme-colors loext:name=\"{0}\">{v}</loext:theme-colors></loext:theme>", xml_escape(&master_def.name));
+            // ODF has no place for how each of them is called, nor a drawing for the letters of its headings.
+            let names = master_def.theme.iter().flatten().zip([" ro:colors", " ro:letters", " ro:headings"]).filter(|(n, k)| !n.is_empty() && if *k == " ro:headings" { drawing } else { *n != "Office" });
+            let names: String = names.map(|(n, k)| format!("{k}=\"{}\"", xml_escape(n))).collect();
+            let _ = write!(master_pages, "<loext:theme loext:name=\"{0}\"{names}><loext:theme-colors loext:name=\"{0}\">{v}</loext:theme-colors></loext:theme>", xml_escape(&master_def.name));
         }
         let mut has_title = false;
         let mut has_body = false;
@@ -881,11 +884,11 @@ pub(crate) fn gradient_parts(g: &Gradient, runs: Option<&str>) -> Option<(String
     let veil = if stops.iter().any(|x| (x.1.alpha - begin.alpha).abs() > 0.004) {
         let mut d = format!("draw:style=\"{style}\" draw:start=\"{}%\" draw:end=\"{}%\" draw:angle=\"{}deg\" draw:border=\"{border}%\">", (begin.alpha * 100.).round(), (end.alpha * 100.).round(), (angle * 10.).round() / 10.);
         for (p, c) in &stops {
-            let _ = write!(d, "<loext:opacity-stop svg:offset=\"{}\" svg:stop-opacity=\"{}\"/>", p.clamp(0., 1.), (c.alpha * 1000.).round() / 1000.);
+            let _ = write!(d, "<loext:opacity-stop svg:offset=\"{}\" svg:stop-opacity=\"{}\"/>", p.clamp(0., 1.), (c.alpha * 10_000.).round() / 10_000.);
         }
         Some(Ok(d))
     } else {
-        (begin.alpha < 1.).then(|| Err((begin.alpha * 100.).round()))
+        (begin.alpha < 1.).then(|| Err(crate::percent(begin.alpha as f64) as f32))
     };
     Some((whole, veil))
 }
@@ -895,7 +898,7 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
         Fill::Solid(c) => {
             let mut s = format!(" draw:fill=\"solid\" draw:fill-color=\"{}\"{}", hex(c.rgb), said("fill", c.rgb));
             if c.alpha < 1. {
-                let _ = write!(s, " draw:opacity=\"{}%\"", (c.alpha * 100.).round());
+                let _ = write!(s, " draw:opacity=\"{}%\"", crate::percent(c.alpha as f64));
             }
             s
         }
@@ -908,7 +911,7 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
                 Some(c) => {
                     let _ = write!(s, " draw:fill-hatch-solid=\"true\" draw:fill-color=\"{}\"{}", hex(c.rgb), said("fill", c.rgb));
                     if c.alpha < 1. {
-                        let _ = write!(s, " draw:opacity=\"{}%\"", (c.alpha * 100.).round());
+                        let _ = write!(s, " draw:opacity=\"{}%\"", crate::percent(c.alpha as f64));
                     }
                 }
                 None => s += " draw:fill-hatch-solid=\"false\"",
@@ -925,7 +928,7 @@ fn image_attrs(middle: usize, alpha: f32, tile: &str, ctx: &mut Ctx) -> String {
     if !ctx.com.images.iter().any(|x| x.0 == n) {
         ctx.com.images.push((n.clone(), h.clone()));
     }
-    let see = if alpha < 0.999 { format!(" draw:opacity=\"{}%\"", (alpha.max(0.) * 100.).round()) } else { String::new() };
+    let see = if alpha < 0.999 { format!(" draw:opacity=\"{}%\"", crate::percent(alpha.max(0.) as f64)) } else { String::new() };
     format!(" draw:fill=\"bitmap\" draw:fill-image-name=\"{n}\"{see}{tile}")
 }
 
@@ -942,7 +945,7 @@ fn line_attrs(l: &Line, ctx: &mut Ctx) -> String {
     }
     let _ = write!(s, " svg:stroke-color=\"{}\"{} svg:stroke-width=\"{}\"", hex(c.rgb), said("stroke", c.rgb), cm(l.width));
     if c.alpha < 1. {
-        let _ = write!(s, " svg:stroke-opacity=\"{}%\"", (c.alpha * 100.).round());
+        let _ = write!(s, " svg:stroke-opacity=\"{}%\"", crate::percent(c.alpha as f64));
     }
     if let Some(c) = l.cap {
         let _ = write!(s, " svg:stroke-linecap=\"{}\"", CAPS[c as usize % 3].1);
@@ -1172,8 +1175,8 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
         } else {
             let _ = write!(s, " fo:color=\"{}\"{}", hex(c.rgb), said("char", c.rgb));
         }
-        if c.alpha < 0.996 {
-            let _ = write!(s, " loext:opacity=\"{}%\"", (c.alpha * 100.).round().max(1.));
+        if c.alpha < 0.999 {
+            let _ = write!(s, " loext:opacity=\"{}%\"", crate::percent((c.alpha as f64).max(0.01)));
         }
     }
     if let Some(o) = l.outline {
@@ -1780,7 +1783,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let est = ctx.graphic(format!(" style:parent-style-name=\"standard\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t))));
             let (tag, shape_xml) = path_shape(c, &f.bbox);
             let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{}{shape_xml}>{listener}", position(&f.bbox));
-            paragraphs(o, &t.paragraphs, ctx, false, &[]);
+            of_shape(o, &t, ctx);
             let _ = write!(o, "{description}</{tag}>");
         }
         _ => {
@@ -1827,22 +1830,36 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let est = ctx.graphic(format!(" style:parent-style-name=\"standard\">{}{pp}{tp}", super::look::graphic_properties(&g, Some(&t))));
             if text_box {
                 let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}><draw:text-box>", position(&f.bbox));
-                paragraphs(o, &t.paragraphs, ctx, false, &[]);
+                of_shape(o, &t, ctx);
                 let _ = write!(o, "</draw:text-box>{listener}{description}</draw:frame>");
                 return;
             }
             if let Some((tag, more)) = plain {
                 let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{}{more}>{listener}", position(&f.bbox));
-                paragraphs(o, &t.paragraphs, ctx, false, &[]);
+                of_shape(o, &t, ctx);
                 let _ = write!(o, "{description}</{tag}>");
                 return;
             }
             let turn = super::groups::mirrored_turn(f.bbox.rot, f.bbox.fh != f.bbox.fv);
             let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{est}\"{layer}{}>{listener}", position(&Rect { rot: turn, ..f.bbox }));
-            paragraphs(o, &t.paragraphs, ctx, false, &[]);
+            of_shape(o, &t, ctx);
             o.push_str(&odf_geometry(f));
             let _ = write!(o, "{description}</draw:custom-shape>");
         }
+    }
+}
+
+/// The paragraphs of a shape; in one without words, the one that says how they will be.
+fn of_shape(o: &mut String, t: &Body, ctx: &mut Ctx) {
+    let from = o.len();
+    match t.waiting.as_deref().filter(|_| t.paragraphs.is_empty()) {
+        Some(p) => {
+            paragraphs(o, std::slice::from_ref(p), ctx, false, &[]);
+            if let Some(at) = o[from..].find("<text:p") {
+                o.insert_str(from + at + "<text:p".len(), " ro:waiting=\"true\"");
+            }
+        }
+        None => paragraphs(o, &t.paragraphs, ctx, false, &[]),
     }
 }
 

@@ -6,6 +6,7 @@ Escribir y editar documentos de texto	Idatzi eta editatu testu-dokumentuak
 Hacer cuentas, tablas y gráficos	Egin kalkuluak, taulak eta diagramak
 Hoja de cálculo	Kalkulu-orria
 Hojas de cálculo	Kalkulu-orriak
+La columna no cabe entera en la página: se ve de {} cm	Zutabea ez da osorik sartzen orrian: {} cm-koa ikusten da
 Nueva hoja	Kalkulu-orri berria
 Nueva presentación	Aurkezpen berria
 Nuevo texto	Testu berria
@@ -15,6 +16,7 @@ Textos	Testuak
 contenido::Textos	Testuak
 Abrir…	Ireki…
 Aquí saldrán los documentos que abras	Hemen agertuko dira irekitzen dituzun dokumentuak
+Como mucho caben {0} listas, cada una con {1} textos de {2} letras	Gehienez {0} zerrenda sartzen dira, bakoitza {2} letrako {1} testurekin
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Fitxategi hori jada ez dago bere lekuan: kendu zerrendatik × sakatuta
 No está · {}	Falta da · {}
 Recientes	Azkenak

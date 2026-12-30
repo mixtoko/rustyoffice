@@ -590,6 +590,10 @@ pub fn color(s: &str) -> Option<u32> {
 
 /// `PT3S`, `PT0.5S`, `1s`, `0.75s`, `PT1M2S`.
 pub fn duration_ms(s: &str) -> Option<u32> {
+    Some(duration(s)? as u32)
+}
+/// The same, also of less than a millisecond.
+pub fn duration(s: &str) -> Option<f64> {
     let s = s.trim();
     if let Some(r) = s.strip_prefix("PT").or(s.strip_prefix("P0DT")) {
         let mut ms = 0f64;
@@ -606,10 +610,10 @@ pub fn duration_ms(s: &str) -> Option<u32> {
             }
             n.clear();
         }
-        return Some(ms.clamp(0., 3.6e6) as u32);
+        return Some(ms.clamp(0., 3.6e6));
     }
     let (v, f) = if let Some(v) = s.strip_suffix("ms") { (v, 1.) } else if let Some(v) = s.strip_suffix('s') { (v, 1000.) } else { (s, 1000.) };
-    v.trim().parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| (v * f).clamp(0., 3.6e6) as u32)
+    v.trim().parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| (v * f).clamp(0., 3.6e6))
 }
 
 /// ODF angle in degrees (without a unit, tenths of a degree as LibreOffice used to write).
@@ -978,6 +982,8 @@ impl<'a, 'b> Odp<'a, 'b> {
         if let Some(c) = m.path(&["loext:theme", "loext:theme-colors"]) {
             let one = |n: &str| c.all_items("loext:color").find(|x| x.attr("loext:name") == Some(n)).and_then(|x| x.attr("loext:color")).and_then(color);
             master_def.colors = Some(THEME.map(|(_, n, usual)| one(n).unwrap_or(usual)));
+            let name = |k: &str| m.child("loext:theme").and_then(|t| t.attr(k)).unwrap_or("").chars().take(MAX_THEME_NAME).collect();
+            master_def.theme = Some(["ro:colors", "ro:letters", "ro:headings"].map(name));
         }
         master_def
     }
@@ -1575,7 +1581,15 @@ impl<'a, 'b> Odp<'a, 'b> {
                     t.margins = None;
                 }
                 let asked = t.centered && prop(&custom, "style:graphic-properties", "ro:centered") == Some("true");
-                if !(e.is("draw:custom-shape") && (asked || t.places())) {
+                let waits = e.find("text:p").is_some_and(|p| p.attr("ro:waiting") == Some("true"));
+                t.waiting = t.paragraphs.first().filter(|_| waits).map(super::model::to_come);
+                if e.is("draw:custom-shape") && (asked || t.places()) {
+                } else if t.waiting.is_some() {
+                    // The oldest shapes say the rest without anybody having asked for it.
+                    if !e.is("draw:custom-shape") {
+                        **t = Body { waiting: t.waiting.take(), anchor: t.anchor, ..Default::default() };
+                    }
+                } else {
                     f.text = None;
                 }
             } else if placeholder.is_some() && t.paragraphs.iter().all(|p| p.text().is_empty()) && e.attr("presentation:placeholder") == Some("true") {

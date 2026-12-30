@@ -39,6 +39,10 @@ impl Content for FillLists {
         if let Some(l) = typed.lines().find(|l| !l.trim().is_empty() && fill::clean(l).is_empty()) {
             return Err(trf!("Una lista necesita al menos dos textos: {}", l.trim().chars().take(40).collect::<String>()));
         }
+        if fill::over(&typed) {
+            let (lists, texts, letters) = fill::MOST;
+            return Err(trf!("Como mucho caben {0} listas, cada una con {1} textos de {2} letras", lists, texts, letters));
+        }
         settings::change(|a| if text.is_empty() { a.remove(crate::regional::LISTS) } else { a.set_lines(crate::regional::LISTS, &text) })?;
         fill::set_own(&text);
         self.go_back(app);
@@ -85,6 +89,12 @@ mod tests {
         };
         write(&mut b, "Yema,Clara\nsola");
         assert!(b.app.dialog.as_ref().unwrap().note.as_deref().is_some_and(|n| n.contains("sola")));
+        // What does not fit is said, and not left out.
+        let long = "a".repeat(256);
+        for much in [format!("uno,dos,{long}"), "x,y\n".repeat(201), (0..1001).map(|k| format!("t{k},")).collect()] {
+            write(&mut b, &much);
+            assert!(b.app.dialog.as_ref().unwrap().note.as_deref().is_some_and(|n| n.contains("255")));
+        }
         write(&mut b, "Yema; Clara ,Cáscara\n\n");
         // Back to the preferences, with what had been changed in them.
         assert!(b.app.dialog.is_none());

@@ -36,6 +36,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: a blend asked for with 1.5 steps is refused, instead of making 2.
 - RustyImpress and RustyDraw: ODP and ODG keep a block of text centred across, the paragraph format of an empty placeholder, the font of the notes and the number of the first page.
 - All programs: Special characters no longer offers the two codes that no file can hold, U+FFFE and U+FFFF. They were lost when saving.
+- RustyImpress and RustyDraw: ODP and ODG keep the letter and paragraph format given to a shape or a text box with no words yet, and the names of the sets of colours and fonts of the design. In ODG, the font of the headings too.
+- RustyImpress: in an ODP, a letter by letter effect that just appears keeps its delay between letters. It came back as none.
+- RustyWriter: in an ODT, a text of one column keeps the space that is set for when it has more.
+- Transparencies with decimals are kept in ODS, ODP and ODG, also in charts. They were rounded to the whole percent.
+- Links to files are shown with their spaces when they are edited, and not with `%20`. Where they lead does not change.
+- RustyWriter: a column wider than what fits in the page says how much of it is seen, and the shadow of a paragraph with no borders puts them, as it is drawn around them.
+- RustyWriter and RustyImpress: accepting Image map with a polygon still open closes it and asks where it leads, instead of leaving it out.
+- RustyCalc: Lists to fill in says when there are more, or longer, than are kept. The rest was left out.
 
 ## [0.14.4-beta] - 2026-12-30
 

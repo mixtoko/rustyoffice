@@ -168,13 +168,13 @@ fn finely(v: Emu) -> String {
 pub fn odf_style(l: &Look, picture: bool) -> String {
     let mut o = String::new();
     if let Some(s) = &l.shadow {
-        let _ = write!(o, " draw:shadow=\"visible\" draw:shadow-offset-x=\"{}\" draw:shadow-offset-y=\"{}\" draw:shadow-color=\"#{:06x}\" draw:shadow-opacity=\"{}%\"", finely(s.dx), finely(s.dy), s.color.rgb & 0xFF_FFFF, (s.color.alpha * 100.).round());
+        let _ = write!(o, " draw:shadow=\"visible\" draw:shadow-offset-x=\"{}\" draw:shadow-offset-y=\"{}\" draw:shadow-color=\"#{:06x}\" draw:shadow-opacity=\"{}%\"", finely(s.dx), finely(s.dy), s.color.rgb & 0xFF_FFFF, crate::percent(s.color.alpha as f64));
         if s.blur > 0 {
             let _ = write!(o, " loext:shadow-blur=\"{}\"", cm(s.blur));
         }
     }
     if let Some((c, r)) = &l.glow {
-        let _ = write!(o, " loext:glow-radius=\"{}\" loext:glow-color=\"#{:06x}\" loext:glow-transparency=\"{}%\"", cm(*r), c.rgb & 0xFF_FFFF, ((1. - c.alpha) * 100.).round());
+        let _ = write!(o, " loext:glow-radius=\"{}\" loext:glow-color=\"#{:06x}\" loext:glow-transparency=\"{}%\"", cm(*r), c.rgb & 0xFF_FFFF, crate::percent(1. - c.alpha as f64));
     }
     if let Some(r) = &l.soft {
         let _ = write!(o, " loext:softedge-radius=\"{}\"", cm(*r));
@@ -223,7 +223,7 @@ pub fn letters_glow(v: &str) -> Option<String> {
 /// `style:text-properties` for it.
 pub fn odf_letters(extras: &[(String, String)]) -> String {
     let Some((r, c, a)) = super::extras::get(extras, super::extras::LETTERS).and_then(letters_parts) else { return String::new() };
-    format!("<style:text-properties loext:glow-text-radius=\"{}\" loext:glow-text-color=\"#{c:06x}\" loext:glow-text-transparency=\"{}%\"/>", cm(r), (100. - a).round())
+    format!("<style:text-properties loext:glow-text-radius=\"{}\" loext:glow-text-color=\"#{c:06x}\" loext:glow-text-transparency=\"{}%\"/>", cm(r), crate::percent(1. - a as f64 / 100.))
 }
 /// Attributes of the shape itself.
 pub fn odf_own(l: &Look) -> String {
