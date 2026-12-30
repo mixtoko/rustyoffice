@@ -379,7 +379,7 @@ impl Editor {
         })
     }
 
-    /// Takes away the paragraphs of the cells another one covers, those of the drop caps and those that are
+    /// Takes away the paragraphs of the cells another one covers, those of the drop caps, those of WordArt and those that are
     /// there only to end a section of an ODF document, which are as low as they can be: nobody sees their
     /// number, but in a list they would be counted.
     pub(super) fn drop_covered(&self, v: &mut Vec<u32>) {
@@ -392,7 +392,8 @@ impl Editor {
             if x.is("p") && x.attr("end").is_some() && x.child("r").is_none() {
                 covered.insert(x.id);
             }
-            if x.is("tc") && table_layout::vmerge(x) == Some(false) {
+            let art = |x: &Elem| x.is("wsp") && x.child("bodyPr").and_then(|b| b.child("prstTxWarp")).and_then(|w| w.attr("prst")).is_some_and(|p| p != "textNoShape");
+            if x.is("tc") && table_layout::vmerge(x) == Some(false) || art(x) {
                 x.walk(&mut |p| if p.is("p") { covered.insert(p.id); });
             }
         });
