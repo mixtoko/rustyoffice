@@ -1680,6 +1680,10 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             }
             if let Some(t) = f.text.as_ref().filter(|t| t.margins.is_some() || t.wrap.is_some()) {
                 g += &(body_attrs(t, false, false) + &margins(t));
+                // When it says nothing, its text goes where its paragraphs do.
+                if t.centered && t.wrap == Some(false) && t.paragraphs.iter().any(|p| p.align != Some(Align::Center)) {
+                    g += " draw:textarea-horizontal-align=\"center\"";
+                }
             }
             super::curved::to_odf(&mut g, f);
             let length = super::extras::get(&f.extras, "measure").map(MeasureLook::read);

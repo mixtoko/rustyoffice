@@ -271,6 +271,15 @@ fn connectors_join_a_round_shape_where_they_did() {
     kept(&to(5), &["draw:start-glue-point=\"4\"", "<draw:glue-point draw:id=\"4\" svg:x=\"3.536cm\" svg:y=\"3.536cm\"/>", "draw:glue-points=\""], &["idx=\"5\""]);
 }
 
+/// The words of a line stay in its middle whatever the side of their paragraph.
+#[test]
+fn the_text_of_a_line_stays_in_its_middle() {
+    let line = |side: &str| shape("", r#"<a:prstGeom prst="line"><a:avLst/></a:prstGeom>"#, r#" wrap="none" anchorCtr="1""#, &format!(r#"<a:pPr algn="{side}"/><a:r><a:t>Words here</a:t></a:r>"#));
+    for side in ["l", "ctr", "r"] {
+        kept(&line(side), &["Words here"], &["anchorCtr=\"1\"", "wrap=\"none\"", &format!("algn=\"{side}\"")]);
+    }
+}
+
 #[test]
 fn a_group_gradient_goes_across_its_shapes() {
     let half = |x: u32| format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="{0}" name="H"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="{x}" y="0"/><a:ext cx="1000000" cy="1000000"/></a:xfrm>{RECT}<a:grpFill/></p:spPr></p:sp>"#, x / 1000 + 5);
