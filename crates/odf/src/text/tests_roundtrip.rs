@@ -63,6 +63,10 @@ fn a_number_looks_as_the_mark_of_its_paragraph() {
     };
     let wanted = vec![(true, false, None), (false, false, None), (false, true, Some("FF0000".to_string())), (false, false, None)];
     assert_eq!(marks(&odt), wanted);
+    // Also its capitals: in a list of letters, `a)` is seen as `A)`.
+    let capitals = from_docx(&docx(&(item("<w:caps/>", "<w:caps/>") + &item("", "<w:smallCaps/>") + &item("<w:smallCaps/>", "")), "", "", LIST, "")).unwrap().bytes;
+    let seen: Vec<_> = odt_read::read(&capitals).unwrap().sections[0].blocks.iter().filter_map(|b| if let model::Block::P(p) = b { Some((p.pc.caps == Some(true), p.pc.small_caps == Some(true))) } else { None }).collect();
+    assert_eq!(seen, [(true, false), (false, false), (false, true)]);
     // LibreOffice only looks at the mark with a rule of the document.
     has(&part(&odt, "settings.xml"), &["ApplyParagraphMarkFormatToNumbering\" config:type=\"boolean\">true"]);
     // A single span over the whole text gives its look to the number, as there.
