@@ -446,13 +446,8 @@ impl App {
             return self.notify("elige un cuadro con texto");
         }
         self.with_slides(|v, f| {
-            let i = v.current;
-            let e = v.editor.as_mut().ok_or("no se puede editar")?;
-            e.set_text_frame(i, &ids, c)?;
-            for id in ids {
-                e.refit(i, id, f)?;
-            }
-            Ok(())
+            v.editor.as_mut().ok_or("no se puede editar")?.set_text_frame(v.current, &ids, c)?;
+            v.fit_again(&ids, f)
         });
     }
     /// What the box of a value says.

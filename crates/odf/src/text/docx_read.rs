@@ -752,7 +752,9 @@ impl L<'_, '_> {
         let level = level.min(8);
         // Numbers with the same abstract format are one count, that all go on with. One that starts
         // over opens another, and those that come next follow that one.
-        let fresh = changes.iter().any(|c| c.0 == 0) && self.begun.insert(num.to_string());
+        // While there is nothing of its first level, the deeper ones that were being counted go on.
+        let goes_on = !changes.iter().any(|c| c.0 == level) && self.last_inst.get(&list).and_then(|i| self.counts.get(i)).is_some_and(|c| c[..=level as usize].iter().skip(1).any(|n| n.is_some()));
+        let fresh = !goes_on && changes.iter().any(|c| c.0 == 0) && self.begun.insert(num.to_string());
         let inst = match self.last_inst.get(&list) {
             Some(i) if !fresh => *i,
             _ => {

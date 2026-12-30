@@ -76,3 +76,21 @@ fn groups_are_undone_beside_what_is_not_one() {
     let v = slides(&mut b);
     assert_eq!((v.sel.len(), v.editor.as_ref().unwrap().undo_steps()), (5, steps + 1));
 }
+
+/// The title of a new presentation has no place of its own: mirroring it did nothing.
+#[test]
+fn one_in_the_place_of_its_layout_is_mirrored() {
+    for across in [true, false] {
+        let mut b = Bench::new();
+        b.open("t.pptx", &Editor::blank().bytes().unwrap());
+        b.app.prepare_slides().unwrap();
+        b.paint();
+        let title = slides(&mut b).shapes()[0].id;
+        let place = slides(&mut b).shapes()[0].bbox;
+        slides(&mut b).sel = vec![title];
+        b.app.make(Action::Impress(Op::Drawing(OpD::Flip(across))));
+        let (now, _, h, v) = slides(&mut b).editor.as_mut().unwrap().site_of(0, title).expect("its own place");
+        assert_eq!((h, v), (across, !across));
+        assert!((0..4).all(|k| (now[k] - place[k]).abs() < 0.1), "{now:?} {place:?}");
+    }
+}

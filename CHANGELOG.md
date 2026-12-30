@@ -5,6 +5,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyImpress: mirroring the title or another text that is in the place of its layout does it. Nothing happened.
+- RustyImpress: after changing the layout of a slide, putting it back as it was, joining several texts or changing the outline of a shape, the text that was made smaller to fit does so again. It went out of its box, or changed its size when the file was opened.
+- RustyImpress: a title with a field that says the title of the slide does not grow each time the presentation is opened.
+- RustyImpress: typing a letter in a list of a dialog with nothing chosen no longer closes the program.
+- RustyImpress and RustyDraw: a text upside down, a title with another outline and one read from right to left, the points of a subtitle, and light letters over a dark background of one slide alone are the same in an ODP. A line without paint is no longer seen in one.
+- RustyCalc: undoing an order that changed nothing, such as filling a series of one cell, leaves no column wider, and what comes after it is undone whole.
+- RustyCalc: the row of the names of a new table grows when their letters are large.
+- RustyCalc: a chart whose names were in a deleted column keeps them in an ODS, and so do the sizes of its bubbles when they are typed values. A shape over hidden rows stays in its place, and one that ends where a cell begins does not reach it.
+- Charts whose letters have no size of their own look the same in ODT, ODS and ODP: in a small chart they were larger, and some names and series were not seen.
+- RustyWriter: a list put over cells that were merged downwards, or over a paragraph with a drop cap, counts only what is seen. It went over a number.
+- RustyWriter: typing in a shape with a numbered list does not change its numbers.
+- RustyWriter: in an ODT, a list that goes on at its second level keeps its numbers, an underlined tab goes on being underlined, and a page or column break at the end of a paragraph keeps its line.
+- RustyWriter: in an ODT, the first pages without header or footer do not get an empty one, and the margin under a tall header is the same when it is opened again.
 - RustyImpress: a long header or footer of the notes pages and handouts goes on in more lines, beside the date and the number of the page. It was written over them and went out of the paper.
 - RustyWriter: the field that says how many pages a section has (`SECTIONPAGES`) says those of its section, in the text, in headers and footers, on the screen, in the PDF and in what is saved. It said those of the whole document. In an ODT, which does not have it, and in an RTF, each section gets its own number, although they share the header.
 - RustyWriter: saving a DOCX brings up to date the title and the file name written in a paragraph that also has a locked field. All of them stayed as they were.

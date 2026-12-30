@@ -637,6 +637,12 @@ impl SlidesView {
             self.relayout(id, f);
         }
     }
+    /// The same with several, as part of the change just made to them.
+    fn fit_again(&mut self, ids: &[u32], f: &mut Fonts) -> Result<(), String> {
+        let i = self.current;
+        let e = self.editor.as_mut().ok_or("no se puede editar")?;
+        ids.iter().try_for_each(|id| e.refit(i, *id, f).map(|_| ()))
+    }
     pub fn is_modified(&self) -> bool {
         self.editor.as_ref().is_some_and(|e| e.is_modified()) || self.notes_field.as_ref().is_some_and(|c| self.shown_notes.as_ref().is_none_or(|n| n.1.text != c.text))
     }

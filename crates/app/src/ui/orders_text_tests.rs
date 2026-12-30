@@ -4,7 +4,7 @@
 use super::*;
 
 /// The parts of a file, without the dates of when it was saved.
-fn parts(b: &[u8]) -> Vec<(String, Vec<u8>)> {
+pub(super) fn parts(b: &[u8]) -> Vec<(String, Vec<u8>)> {
     let Ok(mut p) = ooxml::Package::from_bytes(b.to_vec()) else { return vec![("text".into(), b.to_vec())] };
     let names: Vec<String> = p.names().map(String::from).collect();
     let mut v: Vec<_> = names.into_iter().filter(|n| !n.starts_with("docProps/")).map(|n| (n.clone(), p.part(&n).unwrap_or_default())).collect();
@@ -54,7 +54,7 @@ impl Walk {
         self.app.key(k, Mods { ctrl, ..Default::default() }, None);
         self.settle();
     }
-    fn file(&mut self) -> Result<Vec<u8>, String> {
+    pub(super) fn file(&mut self) -> Result<Vec<u8>, String> {
         let i = self.app.current;
         self.app.tabs.get_mut(i).ok_or("no tab")?.bytes()
     }
@@ -104,7 +104,7 @@ impl Walk {
 }
 
 /// Nothing like this pixel is around it in the other image.
-fn far(a: &[u32], b: &[u32], w: usize, x: usize, y: usize) -> bool {
+pub(super) fn far(a: &[u32], b: &[u32], w: usize, x: usize, y: usize) -> bool {
     let p = a[y * w + x];
     if p == b[y * w + x] {
         return false;
