@@ -309,11 +309,11 @@ fn own_colors(v: &mut [Shape], own: &Master, master: &Master) {
         }
     }
 }
-/// How the theme calls its colours and its letters, if it is not as nearly all of them, and the font of the headings.
-fn theme_names(c: &Layers) -> Option<[String; 3]> {
+/// How the theme calls its colours and its letters, if it is not as nearly all of them, and the fonts of the headings and of the text.
+fn theme_names(c: &Layers) -> Option<[String; 4]> {
     let of = c.format.as_ref()?.node.child("themeElements")?;
     let [colors, letters] = ["clrScheme", "fontScheme"].map(|k| of.child(k).and_then(|n| n.attr("name")).unwrap_or("").chars().take(MAX_THEME_NAME).collect());
-    Some([colors, letters, c.theme.major.clone()])
+    Some([colors, letters, c.theme.major.clone(), c.theme.minor.clone()])
 }
 /// Theme with the colours in the order given by the master's colour map.
 fn with_map(t: &Theme, m: Option<&Node>) -> Theme {

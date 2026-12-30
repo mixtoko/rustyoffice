@@ -788,8 +788,8 @@ pub struct Master {
     pub other: Level,
     /// Colours of its theme, in the order of the files (`THEME`).
     pub colors: Option<[u32; 12]>,
-    /// How its theme calls its colours and its letters, and the font it gives to the headings.
-    pub theme: Option<[String; 3]>,
+    /// How its theme calls its colours and its letters, and the fonts it gives to the headings and to the text.
+    pub theme: Option<[String; 4]>,
     /// What only PowerPoint says of it.
     pub own: Own,
 }

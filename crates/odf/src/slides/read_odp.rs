@@ -983,7 +983,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             let one = |n: &str| c.all_items("loext:color").find(|x| x.attr("loext:name") == Some(n)).and_then(|x| x.attr("loext:color")).and_then(color);
             master_def.colors = Some(THEME.map(|(_, n, usual)| one(n).unwrap_or(usual)));
             let name = |k: &str| m.child("loext:theme").and_then(|t| t.attr(k)).unwrap_or("").chars().take(MAX_THEME_NAME).collect();
-            master_def.theme = Some(["ro:colors", "ro:letters", "ro:headings"].map(name));
+            master_def.theme = Some(["ro:colors", "ro:letters", "ro:headings", "ro:text"].map(name));
         }
         master_def
     }

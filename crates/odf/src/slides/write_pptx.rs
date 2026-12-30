@@ -1671,7 +1671,7 @@ fn theme(master_def: &Master, p: &Pres) -> String {
     let said = |k: usize| master_def.theme.as_ref().map(|t| &*t[k]).filter(|n| !n.is_empty());
     let [color_set, letter_set] = [0, 1].map(|k| super::dom::xml_escape(said(k).unwrap_or("Office")));
     let major = super::dom::xml_escape(said(2).or(master_def.title.end.font.as_deref()).unwrap_or("Calibri Light"));
-    let minor = super::dom::xml_escape(master_def.body.first().and_then(|c| c.end.font.as_deref()).or(master_def.other.end.font.as_deref()).unwrap_or("Calibri"));
+    let minor = super::dom::xml_escape(said(3).or(master_def.body.first().and_then(|c| c.end.font.as_deref()).or(master_def.other.end.font.as_deref())).unwrap_or("Calibri"));
     let own = master_def.colors.unwrap_or(THEME.map(|t| t.2));
     let c: String = THEME.iter().zip(own).map(|((k, ..), v)| format!("<a:{k}><a:srgbClr val=\"{:06X}\"/></a:{k}>", v & 0xFF_FFFF)).collect();
     let solid = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";

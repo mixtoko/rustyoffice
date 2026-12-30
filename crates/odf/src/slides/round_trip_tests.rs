@@ -876,6 +876,12 @@ fn a_theme_is_called_as_it_was() {
         }
         assert_eq!(presentation::edit::Editor::new(back).unwrap().colors_and_fonts(0), Some(([0x102030; 12], "Georgia".into(), "Verdana".into())));
     }
+    // Of a drawing that was one already, too.
+    let again = |b: &[u8]| super::to_pptx(&super::from_pptx_drawing(b).unwrap().bytes).unwrap().bytes;
+    let mut e = presentation::edit::Editor::new(again(&presentation::edit::Editor::blank().bytes().unwrap())).unwrap();
+    e.set_colors_and_fonts("Grays", [0x102030; 12], "Georgia", "Verdana").unwrap();
+    let back = again(&again(&e.bytes().unwrap()));
+    assert_eq!(presentation::edit::Editor::new(back).unwrap().colors_and_fonts(0), Some(([0x102030; 12], "Georgia".into(), "Verdana".into())));
 }
 /// A transparency of less than one in a hundred, or between two of them.
 #[test]
@@ -891,5 +897,10 @@ fn a_transparency_has_its_decimals() {
     }
     for x in returned(&shape("", &format!("{RECT}{slope}"), "", "")) {
         assert_eq!(x.matches("<a:alpha val=\"31400\"/>").count(), 2, "{x}");
+    }
+    // Two that are nearly the same are two.
+    for x in returned(&shape("", &format!("{RECT}{}", slope.replacen("31400", "31750", 1)), "", "")) {
+        let at = |a: &str| x.find(&format!("<a:alpha val=\"{a}\"/>"));
+        assert!(at("31750").is_some() && at("31750") < at("31400"), "{x}");
     }
 }

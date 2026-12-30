@@ -610,8 +610,8 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
         let _ = write!(master_pages, "<style:master-page style:name=\"{n}\" style:display-name=\"{shown}\" style:page-layout-name=\"PM{}\" draw:style-name=\"{style}\"{}{}>", u.layout + 1, u.repeats.as_ref().map_or(String::new(), |r| format!(" ro:repeats=\"{r}\"")), ppt_kept::attr(&master_def.own));
         if let Some(c) = &master_def.colors {
             let v: String = THEME.iter().zip(c).map(|(n, c)| format!("<loext:color loext:name=\"{}\" loext:color=\"{}\"/>", n.1, hex(*c))).collect();
-            // ODF has no place for how each of them is called, nor a drawing for the letters of its headings.
-            let names = master_def.theme.iter().flatten().zip([" ro:colors", " ro:letters", " ro:headings"]).filter(|(n, k)| !n.is_empty() && if *k == " ro:headings" { drawing } else { *n != "Office" });
+            // ODF has no place for how each of them is called, nor a drawing for the letters of its headings and its text.
+            let names = master_def.theme.iter().flatten().zip([" ro:colors", " ro:letters", " ro:headings", " ro:text"]).enumerate().filter(|(k, (n, _))| !n.is_empty() && if *k > 1 { drawing } else { *n != "Office" }).map(|x| x.1);
             let names: String = names.map(|(n, k)| format!("{k}=\"{}\"", xml_escape(n))).collect();
             let _ = write!(master_pages, "<loext:theme loext:name=\"{0}\"{names}><loext:theme-colors loext:name=\"{0}\">{v}</loext:theme-colors></loext:theme>", xml_escape(&master_def.name));
         }
@@ -881,8 +881,8 @@ pub(crate) fn gradient_parts(g: &Gradient, runs: Option<&str>) -> Option<(String
         let _ = write!(d, "<loext:gradient-stop svg:offset=\"{}\" loext:color-type=\"rgb\" loext:color-value=\"{}\"/>", p.clamp(0., 1.), hex(c.rgb));
     }
     let whole = d;
-    let veil = if stops.iter().any(|x| (x.1.alpha - begin.alpha).abs() > 0.004) {
-        let mut d = format!("draw:style=\"{style}\" draw:start=\"{}%\" draw:end=\"{}%\" draw:angle=\"{}deg\" draw:border=\"{border}%\">", (begin.alpha * 100.).round(), (end.alpha * 100.).round(), (angle * 10.).round() / 10.);
+    let veil = if stops.iter().any(|x| (x.1.alpha - begin.alpha).abs() > 0.000_05) {
+        let mut d = format!("draw:style=\"{style}\" draw:start=\"{}%\" draw:end=\"{}%\" draw:angle=\"{}deg\" draw:border=\"{border}%\">", crate::percent(begin.alpha as f64), crate::percent(end.alpha as f64), (angle * 10.).round() / 10.);
         for (p, c) in &stops {
             let _ = write!(d, "<loext:opacity-stop svg:offset=\"{}\" svg:stop-opacity=\"{}\"/>", p.clamp(0., 1.), (c.alpha * 10_000.).round() / 10_000.);
         }
