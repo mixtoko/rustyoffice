@@ -29,6 +29,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in an ODT, sections of a single column keep the space for when they have more also when each has its own.
 - RustyCalc: the notes of an ODS keep the letters that all of the note has, and when it was written. Changing a few words of a note leaves the rest with its letters.
 - RustyCalc: a note of more than 4,000 characters is no longer cut when it is changed.
+- RustyCalc: deleting the sheet of a table leaves `#REF!` in the formulas that named it, and undoing it brings them back. They kept the name of a table that was not there.
+- RustyCalc: how a sheet is seen, by pages or not, is saved also when nothing else in it has changed.
+- RustyWriter: a note put with the cursor inside a citation goes after it. It was lost when the citations were updated, or in an ODT.
+- RustyWriter: a heading in a cell covered by one merged from above takes no number, as in Word: the ones after it changed when an ODT was opened again.
+- RustyWriter: in an ODT, borders of the page that do not fit in its margins leave the text where it was, instead of taking it to one page more.
+- RustyWriter: in an ODT, a page or column break that begins the text does not make an empty paragraph before it, with its own line number.
+- RustyWriter: in an ODT, a drop cap in the first entry of an index is still one when it is opened again.
+- RustyImpress: in an ODP, a title from right to left whose master aligns it on the left is still on the left.
 
 ## [0.14.5-beta] - 2026-12-30
 
