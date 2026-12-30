@@ -587,7 +587,7 @@ fn a_column_break_by_itself_leaves_its_line() {
 }
 
 /// A DOCX with header `rId7`, of the words and lines given, and footer `rId8`.
-fn with_header(body: &str) -> Vec<u8> {
+pub(super) fn with_header(body: &str) -> Vec<u8> {
     let part = |k: &str| format!(r#"<w:{k} xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>Mine</w:t><w:br/><w:t>and</w:t><w:br/><w:t>more</w:t></w:r></w:p></w:{k}>"#).into_bytes();
     let mut p = Package::from_bytes(super::tests_roundtrip::docx(body, "", "", "", "")).unwrap();
     let rels = String::from_utf8(p.part("word/_rels/document.xml.rels").unwrap()).unwrap();

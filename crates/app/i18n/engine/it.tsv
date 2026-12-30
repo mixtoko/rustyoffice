@@ -1545,3 +1545,6 @@ Los bordes de letra que no son iguales en los cuatro lados se guardan en ODT, pe
 el borde de color de las letras se guarda, pero otros programas no lo enseñan	il contorno colorato delle lettere si conserva, ma gli altri programmi non lo mostrano
 en un PPTX la inclinación de las imágenes solo la enseña este programa: en los demás salen derechas	in un PPTX solo questo programma mostra l'inclinazione delle immagini: negli altri sono diritte
 algunas formas inclinadas salen derechas	alcune forme inclinate appaiono diritte
+Las guías fonéticas que están sobre una parte de un campo se pierden.	Le guide fonetiche sopra una parte di un campo vanno perse.
+Las guías fonéticas que están sobre algo más que texto, como un campo, no se guardan en RTF.	Le guide fonetiche sopra qualcosa di più del testo, come un campo, non vengono salvate in RTF.
+Los encabezados y pies de una sección que empieza a mitad de página se guardan en ODT, pero otros programas enseñan los de la sección anterior.	Le intestazioni e i piè di pagina di una sezione che inizia a metà pagina vengono salvati in ODT, ma altri programmi mostrano quelli della sezione precedente.

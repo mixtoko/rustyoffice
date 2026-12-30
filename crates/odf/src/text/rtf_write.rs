@@ -1047,6 +1047,8 @@ impl<'a> RtfWriter<'a> {
                     if !base_text.is_empty() && base_text.iter().all(|i| matches!(i, Ins::Text { .. })) {
                         self.guided(r, base_text, base);
                         under = at + n;
+                    } else {
+                        self.warn("Las guías fonéticas que están sobre algo más que texto, como un campo, no se guardan en RTF.");
                     }
                 }
                 Ins::RubyEnd => {}

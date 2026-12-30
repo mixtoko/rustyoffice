@@ -388,6 +388,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     // The page of each section. LibreOffice only sees a first page where the style changes: for two in
     // a row with a different one (each letter of a mail merge) there is a second style like the first.
     let mut names: Vec<String> = vec![];
+    // The page style with the headers of those that go on in the same page with others.
+    let mut heads: Vec<Option<String>> = vec![];
     let mut twin: HashMap<String, String> = HashMap::new();
     for i in 0..d.sections.len() {
         let p = page_of(i);
@@ -402,7 +404,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
                     t
                 }
             };
-        } else if i > 0 && d.sections[i].continuous {
+        }
+        heads.push(d.heads_change(i).then(|| m.clone()));
+        if i > 0 && d.sections[i].continuous {
             m = names.last().cloned().unwrap_or(m);
         }
         names.push(m);
@@ -452,6 +456,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         // The title of an index was all that there was in it: the page is of what goes on.
         if s.blocks.is_empty() && d.sections.get(i + 1).is_some_and(|n| n.continuous) {
             body.push_str(&b);
+            if heads[i + 1].is_none() {
+                heads[i + 1] = heads[i].take();
+            }
             continue;
         }
         if e.master_page.is_some() {
@@ -468,10 +475,12 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             }
         }
         // Of several with one column, each says how far others would be if that of all is another.
-        if s.page.columns <= 1 && (s.page.column_gap - to_come).abs() > 0.05 {
+        let gap = (s.page.columns <= 1 && (s.page.column_gap - to_come).abs() > 0.05).then(|| format!(" ro:column-gap=\"{}\"", pt(s.page.column_gap)));
+        let heads = heads[i].as_ref().map(|m| format!(" ro:heads=\"{}\"", xml_escape(m)));
+        if gap.is_some() || heads.is_some() {
             let first = ["<text:p", "<text:h", "<table:table"].iter().filter_map(|t| b.match_indices(t).map(|m| m.0 + t.len()).find(|k| b[*k..].starts_with([' ', '>', '/']))).min();
             if let Some(k) = first {
-                b.insert_str(k, &format!(" ro:column-gap=\"{}\"", pt(s.page.column_gap)));
+                b.insert_str(k, &[gap, heads].into_iter().flatten().collect::<String>());
             }
         }
         if columns {
