@@ -1368,6 +1368,12 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, of: &Paragraph, def: Option<&Char>
         rpr(x, "a:defRPr", d, ctx);
     }
     let mut ext = super::tabs::to_pptx(p);
+    // OOXML has no margins that go out.
+    for (k, m) in [("left", p.margin_left), ("right", p.margin_right)] {
+        if let Some(m) = m.filter(|m| *m < 0) {
+            let _ = write!(ext, " {k}=\"{}\"", m.max(-51_206_399));
+        }
+    }
     // Hundredths of a point, as the rest of them.
     if let Some((k, v)) = match p.line_spacing {
         Some(Space::Least(v)) => Some(("least", v)),
@@ -1382,7 +1388,8 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, of: &Paragraph, def: Option<&Char>
         let _ = write!(x.0, "<a:extLst><a:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\"{ext}/></a:ext></a:extLst>", super::extras::URI);
     }
     let _ = write!(x.0, "</{tag}>");
-    ppt_kept::put(&ppt_kept::PARAGRAPH, &p.own, begin, &mut x.0, &mut |_| None);
+    let rule = if matches!(p.bullet, Some(Bullet::Num { .. })) { &ppt_kept::NUMBERED } else { &ppt_kept::PARAGRAPH };
+    ppt_kept::put(rule, &p.own, begin, &mut x.0, &mut |_| None);
 }
 
 /// OpenSymbol bullets do not exist in Office.

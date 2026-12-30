@@ -698,3 +698,5 @@ fn a_few_orders_are_kept() {
 
 #[path = "every_option_tests.rs"]
 mod every_option;
+#[path = "order_pairs_tests.rs"]
+mod order_pairs;

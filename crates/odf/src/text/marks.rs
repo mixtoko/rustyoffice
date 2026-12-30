@@ -22,6 +22,8 @@ pub fn of_number(c: &PropC) -> PropC {
         italic: c.italic,
         italic_complex: c.italic_complex,
         color: c.color.clone(),
+        caps: c.caps,
+        small_caps: c.small_caps,
         ..Default::default()
     }
 }
@@ -47,9 +49,9 @@ pub fn told(p: &Paragraph, ins: &[Ins], style: &PropC) -> Option<PropC> {
         return None;
     }
     // What the text says and the mark does not is as in the style.
-    let usual = PropC { bold: Some(false), italic: Some(false), color: Some("auto".into()), size: Some(10.), ..Default::default() };
+    let usual = PropC { bold: Some(false), italic: Some(false), color: Some("auto".into()), size: Some(10.), caps: Some(false), small_caps: Some(false), ..Default::default() };
     macro_rules! back { ($($c:ident),*) => { $( if text.$c.is_some() && mark.$c.is_none() { mark.$c = style.$c.clone().or(usual.$c.clone()); } )* } }
-    back!(font, font_east_asia, font_complex, size, size_complex, bold, bold_complex, italic, italic_complex, color);
+    back!(font, font_east_asia, font_complex, size, size_complex, bold, bold_complex, italic, italic_complex, color, caps, small_caps);
     (!mark.empty()).then_some(mark)
 }
 

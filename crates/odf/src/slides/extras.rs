@@ -12,7 +12,7 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
-pub const KEYS: [&str; 32] = [DASHES, WAYS, EVEN, STYLE, super::equations::KEY, FIGURES, ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+pub const KEYS: [&str; 33] = [BESIDE, DASHES, WAYS, EVEN, STYLE, super::equations::KEY, FIGURES, ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
 /// What only PowerPoint says of a shape (`ppt_kept`): not one of `KEYS`, in a PPTX it goes in its place.
 pub(super) const OWN: &str = "ppt";
 /// The name of its style (`object_styles`).
@@ -33,6 +33,8 @@ pub(super) const LEANS: &str = "leans";
 pub(super) const MEASURED: &str = "measured";
 /// The letters of its length (`measured`).
 pub(super) const FIGURES: &str = "figures";
+/// What somebody wrote beside its length, or instead of it (`measured`).
+pub(super) const BESIDE: &str = "beside";
 /// What the line of a caption is made from (`caption`).
 pub(super) const CAPTION: &str = "caption";
 /// How big its arrowheads are, exactly (`tips`).

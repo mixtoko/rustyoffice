@@ -1,6 +1,7 @@
 //! What ODF says of a dimension line and is not drawn here: it goes along with the shape while its look is
 //! the one that was read.
-use super::extras::{FIGURES, MEASURED};
+use super::dom::{El, Node};
+use super::extras::{BESIDE, FIGURES, MEASURED};
 use super::letters::{put, valid_value};
 use super::model::{Char, Color, Shape, Under};
 use ooxml::drawing_scale::{MeasureLetters, Unit};
@@ -8,31 +9,46 @@ use std::io::{Read, Seek};
 
 /// What is said of them in a file of Office.
 pub const ONLY_HERE: &str = "en un PPTX las líneas de cota solo tienen su medida en este programa: en los demás son flechas sin cifra";
-/// Whether the slides of a PPTX have any.
-pub fn any_in_pptx(b: &[u8]) -> bool {
-    ooxml::archive(b).is_ok_and(|mut z| any_in(&mut z, &[]))
+pub const LEAN_ONLY_HERE: &str = "en un PPTX la inclinación de las imágenes solo la enseña este programa: en los demás salen derechas";
+/// The attribute that says each in an extension of ours, and what is said of it.
+const SAID: [(&[u8], &str); 2] = [(b" measure=\"", ONLY_HERE), (b" leans=\"", LEAN_ONLY_HERE)];
+/// What the slides of a PPTX have and other programs do not see.
+pub fn any_in_pptx(b: &[u8]) -> Vec<&'static str> {
+    ooxml::archive(b).map(|mut z| told(any_in(&mut z, &[]))).unwrap_or_default()
 }
-/// Whether a PPTX has any and the one there was `before` had none.
-pub fn first_in_pptx(b: &[u8], before: &std::path::Path) -> bool {
-    let (Ok(mut now), before) = (ooxml::archive(b), std::fs::File::open(before).map(zip::ZipArchive::new)) else { return false };
-    let Ok(Ok(mut before)) = before else { return any_in(&mut now, &[]) };
+/// The same, but for what there was `before` too.
+pub fn first_in_pptx(b: &[u8], before: &std::path::Path) -> Vec<&'static str> {
+    let (Ok(mut now), before) = (ooxml::archive(b), std::fs::File::open(before).map(zip::ZipArchive::new)) else { return vec![] };
+    let Ok(Ok(mut before)) = before else { return told(any_in(&mut now, &[])) };
     // The slides that are as they were have nothing new, and almost all are: they are not read.
     let there: Vec<(u32, u64)> = slides(&before).into_iter().filter_map(|k| before.by_index_raw(k).ok().map(|p| (p.crc32(), p.size()))).collect();
-    any_in(&mut now, &there) && !any_in(&mut before, &[])
+    let now = any_in(&mut now, &there);
+    if now == [false; 2] {
+        return vec![];
+    }
+    let had = any_in(&mut before, &[]);
+    told([0, 1].map(|k| now[k] && !had[k]))
+}
+fn told(any: [bool; 2]) -> Vec<&'static str> {
+    SAID.iter().zip(any).filter(|x| x.1).map(|x| x.0 .1).collect()
 }
 fn slides<R: Read + Seek>(z: &zip::ZipArchive<R>) -> Vec<usize> {
     (0..z.len()).filter(|k| z.name_for_index(*k).is_some_and(|n| n.is_ok_and(|n| n.starts_with("ppt/slides/") && n.ends_with(".xml")))).collect()
 }
 /// Looks in the slides that are not among those `known`.
-fn any_in<R: Read + Seek>(z: &mut zip::ZipArchive<R>, known: &[(u32, u64)]) -> bool {
-    slides(z).into_iter().any(|k| {
+fn any_in<R: Read + Seek>(z: &mut zip::ZipArchive<R>, known: &[(u32, u64)]) -> [bool; 2] {
+    let mut any = [false; 2];
+    for k in slides(z) {
         if !known.is_empty() && z.by_index_raw(k).is_ok_and(|p| known.contains(&(p.crc32(), p.size()))) {
-            return false;
+            continue;
         }
         let mut x = vec![];
         let read = z.by_index(k).is_ok_and(|p| p.take(MOST).read_to_end(&mut x).is_ok());
-        read && memchr::memmem::find(&x, b" measure=\"").is_some() && memchr::memmem::find(&x, b"urn:rustyoffice:odf").is_some()
-    })
+        if read && memchr::memmem::find(&x, b"urn:rustyoffice:odf").is_some() {
+            any.iter_mut().zip(SAID).for_each(|(a, s)| *a |= memchr::memmem::find(&x, s.0).is_some());
+        }
+    }
+    any
 }
 /// Bytes looked at in each slide.
 const MOST: u64 = 256 << 20;
@@ -89,6 +105,50 @@ pub(super) fn letters(f: &Shape) -> Char {
         ..Default::default()
     }
 }
+
+/// What is written beside the length, with it said as `LENGTH`; or instead of it, without.
+pub(super) fn words_from_odf(e: &El) -> Option<String> {
+    fn walk(e: &El, o: &mut String) {
+        for n in &e.h {
+            match n {
+                Node::T(t) => t.chars().for_each(|c| match c {
+                    LENGTH | PARAGRAPH => {}
+                    ' ' | '\t' | '\n' | '\r' if o.ends_with([' ', PARAGRAPH]) || o.is_empty() => {}
+                    ' ' | '\t' | '\n' | '\r' => o.push(' '),
+                    c => o.push(c),
+                }),
+                Node::E(x) if x.is("text:measure") => o.push(LENGTH),
+                Node::E(x) if x.is("text:s") => o.extend(std::iter::repeat_n(' ', x.attr("text:c").and_then(|c| c.parse().ok()).unwrap_or(1).min(100))),
+                Node::E(x) if x.is("text:tab") || x.is("text:line-break") => o.push(' '),
+                Node::E(x) => walk(x, o),
+            }
+        }
+    }
+    let mut o = String::new();
+    for (k, p) in e.h.iter().filter_map(|n| if let Node::E(p) = n { Some(p) } else { None }).filter(|p| p.is("text:p")).enumerate() {
+        if k > 0 {
+            o.push(PARAGRAPH);
+        }
+        walk(p, &mut o);
+        if o.len() > MOST_WORDS {
+            return None;
+        }
+    }
+    // The number and its unit are two fields, with a blank between them: they are said again.
+    if let (Some(a), Some(b)) = (o.find(LENGTH), o.rfind(LENGTH)) {
+        let between = o[a..b].replace(LENGTH, "");
+        o.replace_range(a..b + LENGTH.len_utf8(), &(LENGTH.to_string() + between.trim()));
+    }
+    (!o.replace(LENGTH, "").trim().is_empty()).then_some(o)
+}
+/// The paragraphs of the length: `field` is how it is said.
+pub(super) fn words_to_odf(f: &Shape, field: &str) -> String {
+    let words = super::extras::get(&f.extras, BESIDE).unwrap_or("\u{2063}");
+    words.split(PARAGRAPH).map(|p| format!("<text:p>{}</text:p>", p.split(LENGTH).enumerate().map(|(k, t)| super::write_odp::odf_text(t, &mut (k == 0))).collect::<Vec<_>>().join(field))).collect()
+}
+const LENGTH: char = ooxml::drawing_scale::LENGTH;
+const PARAGRAPH: char = '\u{2029}';
+const MOST_WORDS: usize = 1000;
 
 /// Whether the line goes on the other side of the points it measures.
 pub(super) fn is_below<'a>(prop: impl Fn(&str) -> Option<&'a str>) -> bool {

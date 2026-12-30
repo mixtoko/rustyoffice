@@ -2,7 +2,7 @@
 //! numbers to choose, superscript and subscript.
 use super::super::dialog::docked::named;
 use super::super::dialog::letters::Unlike;
-use super::super::dialog::{number, Act, Content, Control, Dialog};
+use super::super::dialog::{number, whole, Act, Content, Control, Dialog};
 use super::super::measures;
 use super::objects::{cm, obj, trim, OpO};
 use super::*;
@@ -406,7 +406,7 @@ impl Content for Paragraph {
         let mut v = vec![];
         // The list first: it sets indents of its own, which the ones written here change.
         if self.list != self.before.2 || self.numbered() && changed(START) || self.list == OTHER && changed(OWN) {
-            let number = |kind| Ok::<_, String>(ParaFormat::Number(kind, value(START, 32_767.)?.round().max(1.) as u32));
+            let number = |kind| Ok::<_, String>(ParaFormat::Number(kind, whole(value(START, 32_767.)?)?.max(1.) as u32));
             let of_file = self.file.flatten();
             v.extend(match self.list {
                 0 => Some(ParaFormat::Bullet(0)),

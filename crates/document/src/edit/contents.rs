@@ -482,10 +482,10 @@ impl Editor {
         let first = now.and_then(|z| self.tree.root.find(z.parent)?.children.get(z.i)).and_then(|h| if let Child::E(x) = h { Some(x.id) } else { None });
         self.text_width(first.unwrap_or(sel.1.p))
     }
-    /// Where a new index goes: before the paragraph at the cursor.
+    /// Where a new index goes: before the paragraph at the cursor, and before its drop cap.
     pub(super) fn index_place(&self, sel: Selection) -> R<(u32, usize)> {
         let body = self.tree.root.child("body").map(|b| b.id).ok_or("el documento no tiene cuerpo")?;
-        let (parent, i, _) = self.place(sel.1.p)?;
+        let (parent, i, _) = self.place(self.cap_and_rest(sel.1.p, true).map_or(sel.1.p, |c| c.0))?;
         if parent != body {
             return Err("el índice va fuera de tablas y cuadros".into());
         }

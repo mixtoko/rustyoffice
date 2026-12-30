@@ -56,6 +56,25 @@ fn put_renamed_and_taken_away() {
     assert_eq!(body(&mut e), before);
 }
 
+/// The big letter is a paragraph of its own in the file, and goes in the section with the rest of it.
+#[test]
+fn a_drop_cap_goes_in_with_its_paragraph() {
+    let mut e = editor_with(&["a", "bcd", "e"].map(p).concat());
+    let b = at(&e, "bcd");
+    e.set_drop_cap((b, b), Some(DropCapSettings { lines: 3, letters: 1, distance: 4. })).unwrap();
+    let before = body(&mut e);
+    let (big, rest) = (at(&e, "b"), at(&e, "cd"));
+    for s in [(rest, rest), (big, big), (big, rest)] {
+        e.insert_named_section(s, &named("Uno", false, false)).unwrap();
+        for p in [big.p, rest.p] {
+            assert!(e.named_section_at(p).is_some(), "{s:?}");
+        }
+        assert!(e.named_section_at(at(&e, "a").p).is_none() && e.named_section_at(at(&e, "e").p).is_none());
+        e.undo(false).unwrap();
+        assert_eq!(body(&mut e), before);
+    }
+}
+
 #[test]
 fn hidden_and_shown() {
     let mut e = five();

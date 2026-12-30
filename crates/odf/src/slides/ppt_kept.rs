@@ -28,7 +28,8 @@ pub(crate) const NONE: Rule = Rule { name: "", attrs: &[], whole: &[], inside: &
 
 const FILLS: [&str; 6] = ["a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill"];
 /// Children of which there is only one.
-const ONE_OF: [&[&str]; 10] = [
+const ONE_OF: [&[&str]; 11] = [
+    &["a:buFontTx", "a:buFont"],
     &["a:custGeom", "a:prstGeom"],
     &FILLS,
     &["a:effectLst", "a:effectDag"],
@@ -67,6 +68,13 @@ const LETTERS_OF: Rule = Rule { name: "a:rPr", attrs: &["kumimoji", "altLang", "
 
 static NUMBER: Rule = Rule { name: "a:buAutoNum", attrs: &["type"], there: true, ..NONE };
 pub(super) static PARAGRAPH: Rule = Rule { name: "a:pPr", attrs: &["algn", "eaLnBrk", "fontAlgn", "latinLnBrk", "hangingPunct"], inside: &[&NUMBER], ..NONE };
+
+/// Of one with a number, whose font ODF takes from the letters.
+pub(super) static NUMBERED: Rule = Rule { name: "a:pPr", attrs: &["algn", "eaLnBrk", "fontAlgn", "latinLnBrk", "hangingPunct"], whole: &["a:buFont"], inside: &[&NUMBER], ..NONE };
+/// Those of a paragraph.
+pub(super) fn of_paragraph(p: Option<&Node>) -> Own {
+    of(if p.is_some_and(|p| p.child("buAutoNum").is_some()) { &NUMBERED } else { &PARAGRAPH }, p)
+}
 
 static HEAD: Rule = Rule { name: "a:headEnd", attrs: &["w", "len"], there: true, ..NONE };
 static TAIL: Rule = Rule { name: "a:tailEnd", ..HEAD_OF };

@@ -611,7 +611,7 @@ impl CfRule {
             4 => {
                 d.kind = "top10".into();
                 let n = number(t(COUNT)).filter(|n| *n >= 1. && *n <= if self.pct { 100. } else { 1000. }).ok_or("Escribe cuántos, de 1 a 1000 (o a 100 %)")?;
-                (d.range, d.pct, d.bottom) = (n.round(), self.pct, self.op % 2 == 1);
+                (d.range, d.pct, d.bottom) = (whole(n)?, self.pct, self.op % 2 == 1);
             }
             5 => {
                 d.kind = "aboveAverage".into();

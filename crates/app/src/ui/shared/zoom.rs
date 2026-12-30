@@ -261,7 +261,7 @@ impl Content for Ask {
         if !(25. ..=400.).contains(&n) {
             return Err("El zoom va del 25 al 400 %".into());
         }
-        app.set_zoom(Choice::Percent(n.round() as u16));
+        app.set_zoom(Choice::Percent(crate::ui::dialog::whole(n)? as u16));
         Ok(())
     }
 }

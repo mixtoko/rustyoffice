@@ -278,6 +278,7 @@ impl App {
                     if !d.is_same(2) && !(1. ..=20.).contains(&letters) {
                         return Err("La letra capital tiene de 1 a 20 letras".into());
                     }
+                    crate::ui::dialog::whole(lines.into()).and(crate::ui::dialog::whole(letters.into()))?;
                     let distance = d.length(3, 0. ..=200.)?;
                     Some(DropCapSettings { lines: lines as u8, letters: letters as u8, distance })
                 } else {

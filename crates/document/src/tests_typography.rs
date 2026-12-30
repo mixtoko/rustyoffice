@@ -62,6 +62,30 @@ fn drop_cap_made_changed_and_removed() {
     assert_eq!(texts(&e), ["Antes", "Erase una vez un rey", "Después"]);
 }
 
+/// A table or an index does not go between a drop cap and the rest of its paragraph, which is one for who reads it.
+#[test]
+fn nothing_goes_in_after_a_drop_cap() {
+    let mut e = with(&(p("Antes") + &p("Erase una vez un rey") + &p("Después")));
+    let s = nth(&e, 1);
+    e.set_drop_cap((s, s), Some(DropCapSettings { lines: 3, letters: 1, distance: 6. })).unwrap();
+    let (cap, rest) = (nth(&e, 1), nth(&e, 2));
+    for at in [cap, TextPos { i: 1, ..cap }, rest, TextPos { i: 4, ..rest }] {
+        for table in [true, false] {
+            let r = if table { e.insert_table((at, at), 1, 1) } else { e.insert_bibliography((at, at), "Fuentes") };
+            r.unwrap();
+            let v = texts(&e);
+            let k = v.iter().position(|t| t == "E").unwrap();
+            assert_eq!(v[k + 1], "rase una vez un rey", "{at:?} {v:?}");
+            // An index goes before the paragraph; a table, only at its start.
+            assert_eq!(k > 1, !table || at == cap, "{at:?} {v:?}");
+            assert_eq!(e.drop_cap_frame(rest.p), Some(cap.p));
+            while texts(&e).len() > 4 {
+                e.undo(false).unwrap();
+            }
+        }
+    }
+}
+
 #[test]
 fn hyphenation_switches() {
     let mut e = with(&(p("uno") + &p("dos")));

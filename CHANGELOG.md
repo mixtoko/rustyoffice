@@ -4,6 +4,32 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+- RustyWriter: a shape made in Word that is deleted with tracked changes is seen struck out until the change is accepted, as any other. It vanished, and in an ODT so did all those of what was deleted, when it was opened again.
+- RustyWriter: with one of its windows open (Page, Table, Section, Drop cap…), the keys and the buttons behind it wait until it is closed.
+- RustyWriter: the numbers of the lines of a section that begins in the middle of a page are those of that section. It had none, or went on with those of the section before it.
+- RustyWriter: putting paragraphs in a named section takes along the drop cap of the first one. It was left outside, as a paragraph of its own. A table or an index no longer goes in between a drop cap and the rest of its text.
+- RustyWriter: in an ODT, a page break followed by a column break keeps the page left empty; a section in the same page with paper of another size begins a new one, as is seen; and an index whose title is in a list, or has a drop cap, stays in its page and keeps it.
+- RustyWriter: in an ODT, a first page with its own empty header does not push the text of the other pages, which have none.
+- RustyWriter: in an ODT, the letters of a list whose text is in capitals, or in small capitals, are so too when it is opened again.
+- RustyCalc: undoing a number format also undoes it in the axes of a chart, when its cells were empty, and in the numbers it keeps of them, which are the ones other programs show. In a scatter chart, words across are counted again after undoing numbers written over them, and an empty cell among numbers no longer keeps its old one.
+- Dialogs refuse decimals where only whole numbers are kept, instead of rounding them without saying so: copies, lines of a drop cap, first page of a sheet, seconds between passes of a show, percentages of charts and others.
+- RustyWriter: a drop cap no longer takes the colour, font or bold of a style given only to its paragraph when it goes to ODT.
+- RustyWriter: saving as ODT no longer says that the vertical alignment of the page and the borders of only some pages are lost: they are kept, and it says that other programs do not show them.
+- RustyImpress: an ODP keeps the paragraph margins that go out of the text box, and the font of the numbers of a list from a PPTX.
+- RustyImpress: saving as ODP says that other programs do not show the coloured outline of letters; saving as PPTX, that they do not show slanted pictures; and opening an ODP, that some slanted shapes are upright.
+- RustyWriter: saving as DOCX or RTF says that the letters of an ODT with a border on some sides only get a box.
+- RustyWriter: an index that is locked stays locked in ODT and RTF.
+- RustyCalc: the notes of an XLS come with their letters.
+- RustyWriter: in an ODT, a page or column break in the middle of a paragraph no longer makes two of it when it is opened again.
+- RustyWriter: a field that is locked (Ctrl+F11 in Word) stays locked, and with its format, in ODT and RTF. LibreOffice changed the date of a letter to that of today.
+- RustyWriter: opening an ODT with letters that have a border on some sides only says that in DOCX and RTF it becomes a box.
+- RustyImpress and RustyDraw: a line or a connector with no words yet keeps the letter format given to it in ODP and ODG.
+- RustyDraw: what is written beside the length of a dimension line, or instead of it, is seen and is kept in ODG.
+- RustyWriter: in an ODT, sections of a single column keep the space for when they have more also when each has its own.
+- RustyCalc: the notes of an ODS keep the letters that all of the note has, and when it was written. Changing a few words of a note leaves the rest with its letters.
+- RustyCalc: a note of more than 4,000 characters is no longer cut when it is changed.
+
 ## [0.14.5-beta] - 2026-12-30
 
 ### Fixed

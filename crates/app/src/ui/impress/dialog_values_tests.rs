@@ -355,3 +355,33 @@ fn what_is_chosen_is_there_again() {
     let wrong = every_change(&std::env::var("DIALOG").unwrap_or_default());
     assert!(wrong.is_empty(), "{} wrong\n{}", wrong.len(), wrong.join("\n"));
 }
+
+/// What there is no half of is refused with its decimals: it was rounded, and nothing said it.
+#[test]
+fn numbers_without_halves_are_not_rounded() {
+    // The case, the field, and what has to be marked for it to be there.
+    for (name, id, first) in [("format of a shape", 46, None), ("format of a text box", 27, None), ("show settings", 16, Some(Act::Toggle(12)))] {
+        let c = cases().into_iter().find(|c| c.name == name).unwrap();
+        let mut found = false;
+        for page in 0..c.pages.map_or(1, |p| p.1) {
+            let mut b = Bench::new();
+            let k = (c.make)(&mut b);
+            assert!(open(&mut b, &c, k, page));
+            if let Some(a) = first {
+                change(&mut b, id, &Change::Do(a));
+            }
+            if !values(&b).iter().any(|v| v.id == id) {
+                continue;
+            }
+            found = true;
+            for (typed, refused) in [("2,5", true), ("3", false)] {
+                change(&mut b, id, &Change::Write(typed.into()));
+                b.app.dialog_action(Act::Accept);
+                b.paint();
+                let note = b.app.dialog.as_ref().and_then(|d| d.note.clone());
+                assert_eq!(note.as_deref(), refused.then_some("Escribe un número entero"), "{name} {id} {typed}");
+            }
+        }
+        assert!(found, "{name} {id}");
+    }
+}

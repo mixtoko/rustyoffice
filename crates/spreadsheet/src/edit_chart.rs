@@ -315,23 +315,26 @@ impl Editor {
     /// shows what the file says. What another program wrote stays, unless its cell has changed.
     pub(crate) fn sync_axes(&mut self, l: &Workbook) {
         let mut seen = crate::SheetsSeen::new();
+        let restyled = |h: usize, f: u32, c: u32| self.k.get(h).is_some_and(|k| k.all || k.cells.get((f, c)).is_some_and(|b| b & STYLE != 0));
+        let mut all_changes = vec![];
         for (i, h) in l.sheets.iter().enumerate() {
             let mut changes = vec![];
             for (k, g) in h.charts() {
                 let old = [&g.x, &g.y, &g.y2];
-                let mut new = l.axis_formats_seen(g, i, &mut seen);
+                let mut new = l.axis_formats_seen(g, i, &mut seen, &restyled);
                 for (x, old) in new.iter_mut().zip(old) {
-                    let restyled = |p: &(usize, u32, u32)| self.k.get(p.0).is_some_and(|k| k.all || k.cells.get((p.1, p.2)).is_some_and(|b| b & STYLE != 0));
                     // Without code in the file, or with one that is no longer that of the cell.
-                    *x = x.take().filter(|x| restyled(&x.0) || !old.linked && x.1 != "General");
+                    *x = x.take().filter(|x| restyled(x.0 .0, x.0 .1, x.0 .2) || !old.linked && x.1 != "General");
                 }
                 if new.iter().any(Option::is_some) {
                     changes.push((k, new));
                 }
             }
-            if changes.is_empty() {
-                continue;
+            if !changes.is_empty() {
+                all_changes.push((i, changes));
             }
+        }
+        for (i, changes) in all_changes {
             // A chart that cannot be written keeps what it had.
             let all: Vec<ChartAt> = changes.iter().map(|c| c.0).collect();
             let Ok(parts) = self.chart_parts(l, i, &all) else { continue };
@@ -551,6 +554,18 @@ mod tests {
         assert_eq!(now(&mut e, &l).as_deref(), Some("0.00"));
         e.undo(&mut l, false).unwrap();
         assert_eq!(now(&mut e, &l).as_deref(), Some("General"));
+        // Also when it is given to a cell that is not there, and there is none again.
+        let (mut l, mut e) = book();
+        for r in ["A1:B5", "A1:C5"] {
+            e.insert_chart(&mut l, 0, Range::read(r).unwrap(), 2).unwrap();
+        }
+        e.write(&mut l, 0, (1..5).map(|f| (f, 1, String::new())).collect()).unwrap();
+        let now = |e: &mut Editor, l: &Workbook| [0, 1].map(|k| of(&saved(l, e), k).y.format.clone().unwrap_or_default());
+        assert_eq!(now(&mut e, &l), ["General"; 2]);
+        e.style(&mut l, 0, cells, &|_, _| vec![crate::Restyle::Format("0.00".into())]).unwrap();
+        assert_eq!(now(&mut e, &l), ["0.00"; 2]);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(now(&mut e, &l), ["General"; 2]);
     }
     #[test]
     fn an_axis_writes_its_numbers_as_the_cells_do() {
@@ -593,6 +608,37 @@ mod tests {
         }
         e.style(&mut l, 0, Range::read("B2:C5").unwrap(), &|_, _| vec![crate::Restyle::Format("0%".into())]).unwrap();
         assert_eq!(codes(&mut e, &l), ["0%"; 3]);
+        // Also with nothing in the first cell, and once undone.
+        let (mut l, mut e) = book();
+        e.write(&mut l, 0, vec![(1, 1, String::new())]).unwrap();
+        e.insert_chart(&mut l, 0, Range::read("A1:B5").unwrap(), 2).unwrap();
+        assert_eq!(codes(&mut e, &l), ["General"]);
+        e.style(&mut l, 0, Range::read("B2:B2").unwrap(), &|_, _| vec![crate::Restyle::Format("0%".into())]).unwrap();
+        assert_eq!(codes(&mut e, &l), ["0%"]);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(codes(&mut e, &l), ["General"]);
+    }
+    /// Words where a chart has its numbers across are counted, also once numbers written over them are undone.
+    #[test]
+    fn words_across_are_counted_again() {
+        let (mut l, mut e) = book();
+        e.write(&mut l, 0, (1..5).map(|f| (f, 0, (f * 10).to_string())).collect()).unwrap();
+        e.insert_chart(&mut l, 0, Range::read("A1:B5").unwrap(), preset::SCATTER).unwrap();
+        let across = |e: &mut Editor, l: &Workbook| {
+            let x = String::from_utf8(ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap().part("xl/charts/chart1.xml").unwrap()).unwrap();
+            let x = x.split("<c:xVal>").nth(1).unwrap().split("</c:xVal>").next().unwrap().to_string();
+            x.split("<c:v>").skip(1).map(|t| t.split('<').next().unwrap().to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(across(&mut e, &l), ["10", "20", "30", "40"]);
+        e.write(&mut l, 0, (1..5).map(|f| (f, 0, format!("w{f}"))).collect()).unwrap();
+        assert_eq!(across(&mut e, &l), ["1", "2", "3", "4"]);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(across(&mut e, &l), ["10", "20", "30", "40"]);
+        e.undo(&mut l, true).unwrap();
+        assert_eq!(across(&mut e, &l), ["1", "2", "3", "4"]);
+        e.undo(&mut l, false).unwrap();
+        e.write(&mut l, 0, vec![(2, 0, String::new())]).unwrap();
+        assert_eq!(across(&mut e, &l), ["10", "30", "40"]);
     }
     /// The cells of the chart have formulas, and what changes is what they ask for: opened again, so
     /// that nothing is known to be of this session.

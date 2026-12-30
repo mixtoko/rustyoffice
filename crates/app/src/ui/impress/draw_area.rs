@@ -1,7 +1,7 @@
 //! The area dialog: what fills the chosen shapes. A colour, a gradient of up to ten, lines, points
 //! or a picture.
 use super::super::dialog::docked::{named, narrow_rows};
-use super::super::dialog::{Act, Content, Control, Dialog};
+use super::super::dialog::{whole, Act, Content, Control, Dialog};
 use super::super::measures;
 use super::super::writer_layout::restyle::Home;
 use super::draw_style::{changed, tag};
@@ -475,7 +475,8 @@ impl Content for AreaDialog {
         // Nothing for all of them: at most, how much is seen through them.
         if self.vague {
             let Some(t) = changed(d, &[], TRANSPARENCY, 0., 100.)?.filter(|t| self.kind == 1 && (self.several || trim(*t) != trim(self.transparency * 100.))) else { return Ok(()) };
-            return app.restyle(self.home, &self.shapes, &|e, i, s| e.set_transparency(i, &ids(s), t.round() as u8));
+            let t = whole(t.into())? as u8;
+            return app.restyle(self.home, &self.shapes, &|e, i, s| e.set_transparency(i, &ids(s), t));
         }
         if let Some((fill, transparency)) = self.look(d)? {
             // Left blank, each one keeps its own.

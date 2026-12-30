@@ -110,7 +110,7 @@ impl HeaderFooter {
         let size = match size.as_str() {
             "" => None,
             t if t == shown(was.size) => was.size,
-            t => Some(number(t).map(|n| n as f32).filter(|n| (1. ..=400.).contains(n)).ok_or("El tamaño de letra va de 1 a 400")?.round()),
+            t => Some(whole(number(t).filter(|n| (1. ..=400.).contains(n)).ok_or("El tamaño de letra va de 1 a 400")?)? as f32),
         };
         Ok(Run { font: (!font.is_empty()).then(|| font.clone()), size, ..was.clone() })
     }

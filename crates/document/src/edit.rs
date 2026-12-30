@@ -4845,6 +4845,12 @@ impl Editor {
             before = line.iter().all(|p| self.struck(*p, 0)) || cur.i == 0 && !self.seen_before(cur.p);
             cur.p = if before { *first } else { *last };
         }
+        // Nor between a drop cap and the rest of its paragraph.
+        if let Some((cap, rest)) = self.cap_and_rest(cur.p, true) {
+            empty = false;
+            before &= cur.p == cap;
+            cur.p = if before { cap } else { rest };
+        }
         self.step(sel, false, |e| {
             let width = e.text_width(cur.p).max(72.);
             let w = (width * 20. / cols as f32) as i32;

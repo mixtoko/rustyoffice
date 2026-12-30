@@ -63,8 +63,50 @@ pub fn docx_paragraph(x: &E, r: &mut PropP) {
     }
 }
 
+/// What the letters of a style are, with those it comes from over `usual`.
+fn letters_of(styles: &[Style], id: Option<&str>, usual: &PropC) -> PropC {
+    let mut chain: Vec<&Style> = vec![];
+    let mut at = id;
+    while let Some(s) = at.and_then(|i| styles.iter().find(|s| s.id == i)).filter(|s| chain.len() < 40 && !chain.iter().any(|x| x.id == s.id)) {
+        chain.push(s);
+        at = s.parent.as_deref();
+    }
+    let mut o = usual.clone();
+    chain.iter().rev().for_each(|s| o.over(&s.pc));
+    o
+}
+/// The letters of a frame of another style than the paragraph they go into say what its style
+/// gives them and that of the paragraph does not.
+fn keep_looks(f: &mut Paragraph, p: &Paragraph, styles: &[Style], usual: &PropC) {
+    if f.style == p.style {
+        return;
+    }
+    let (was, will) = (letters_of(styles, f.style.as_deref(), usual), letters_of(styles, p.style.as_deref(), usual));
+    let plain = PropC {
+        color: Some("auto".into()),
+        bold: Some(false),
+        italic: Some(false),
+        underline: Some(Sub::No),
+        strike: Some(0),
+        small_caps: Some(false),
+        caps: Some(false),
+        char_spacing: Some(0.),
+        shadow: Some(false),
+        shape_outline: Some(false),
+        ..Default::default()
+    };
+    for i in &mut f.ins {
+        let Ins::Text { style, pc, .. } = i else { continue };
+        let of_letters = letters_of(styles, style.as_deref(), &PropC::default());
+        if pc.color.is_none() && of_letters.color.is_none() && was.color != will.color {
+            pc.color_theme = was.color_theme;
+        }
+        macro_rules! m { ($($c:ident),*) => { $( if pc.$c.is_none() && of_letters.$c.is_none() && was.$c != will.$c { pc.$c = was.$c.clone().or(plain.$c.clone()); } )* } }
+        m!(font, bold, italic, underline, underline_color, strike, color, small_caps, caps, char_spacing, shape_outline, shadow);
+    }
+}
 /// Word's frame paragraphs go into the paragraph after them, as its drop cap.
-pub fn join_drop_caps(v: &mut Vec<Block>) {
+pub fn join_drop_caps(v: &mut Vec<Block>, styles: &[Style], usual: &PropC) {
     let mut i = 0;
     while i + 1 < v.len() {
         let frame = matches!(&v[i], Block::P(p) if p.pp.drop_cap.is_some_and(|d| d.letters == 0));
@@ -78,8 +120,9 @@ pub fn join_drop_caps(v: &mut Vec<Block>) {
             i += 1;
             continue;
         }
-        let Block::P(f) = v.remove(i) else { continue };
+        let Block::P(mut f) = v.remove(i) else { continue };
         let Block::P(p) = &mut v[i] else { continue };
+        keep_looks(&mut f, p, styles, usual);
         let size = f.ins.iter().find_map(|x| if let Ins::Text { pc, .. } = x { pc.size } else { None });
         let height = if let Some(LineRule::Exact(h)) = f.pp.line_spacing { Some(h) } else { None };
         // What was deleted takes no room in it.
@@ -118,6 +161,12 @@ pub fn join_drop_caps(v: &mut Vec<Block>) {
     }
     if let Some(Block::P(p)) = v.last_mut() {
         p.pp.drop_cap = p.pp.drop_cap.filter(|d| d.letters > 0);
+    }
+    for b in v {
+        if let Block::Index(x) = b {
+            join_drop_caps(&mut x.title, styles, usual);
+            join_drop_caps(&mut x.blocks, styles, usual);
+        }
     }
 }
 

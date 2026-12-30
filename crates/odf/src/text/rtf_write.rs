@@ -396,6 +396,9 @@ impl<'a> RtfWriter<'a> {
         }
         if let Some(Some(x)) = &c.border {
             o.push_str("\\chbrdr");
+            if ["bottom", "left", "right"].iter().any(|s| c.kept.was(&format!("loext:border-{s}")) != c.kept.was("loext:border-top")) {
+                self.warn(super::looks::SOME_SIDES);
+            }
             self.border(&mut o, x);
         } else if matches!(c.border, Some(None)) {
             // Over that of the paragraph or of a style of letters.
@@ -783,7 +786,7 @@ impl<'a> RtfWriter<'a> {
         escape(&super::references::index_instruction(x).0, &mut i);
         // Of who inserted all that it shows.
         let c = super::deletions::of_index(x).map_or(String::new(), |m| self.told(&m) + " ");
-        self.prefix = format!("{{\\field{{\\*\\fldinst{{{c}{i}}}}}{{\\fldrslt ");
+        self.prefix = format!("{{\\field{}{{\\*\\fldinst{{{c}{i}}}}}{{\\fldrslt ", if x.locked { "\\fldlock" } else { "" });
         let n = x.blocks.len();
         if n > 1 {
             self.blocks(&x.blocks[..n - 1], End::Par);
@@ -1148,7 +1151,8 @@ impl<'a> RtfWriter<'a> {
         if let FormKind::Field(i) = &f.kind {
             let mut t = String::new();
             escape(i, &mut t);
-            return format!("{{\\field{{\\*\\fldinst{{{change} {t} }}}}{{\\fldrslt ");
+            let lock = if f.lock == "field" { "\\fldlock" } else { "" };
+            return format!("{{\\field{lock}{{\\*\\fldinst{{{change} {t} }}}}{{\\fldrslt ");
         }
         if !f.old {
             self.warn("Los controles de contenido se guardan en RTF como campos de formulario.");
