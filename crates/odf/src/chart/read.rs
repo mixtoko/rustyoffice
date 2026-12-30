@@ -563,7 +563,8 @@ impl<'a> R<'a> {
         let v: Vec<&Node> = v.iter().rev().filter_map(|n| self.props(n, "text-properties")).collect();
         let a = |k: &str| v.iter().find_map(|t| t.attr(k));
         let mut o = format!("<a:{tag}");
-        if let Some(s) = a("fo:font-size").or(a("font-size")).filter(|s| !s.ends_with('%')).and_then(points).filter(|s| (1. ..=400.).contains(s)) {
+        let unsaid = v.iter().find(|t| t.attr("fo:font-size").is_some()).is_some_and(|t| t.attr("ro:font-size") == Some("auto"));
+        if let Some(s) = a("fo:font-size").or(a("font-size")).filter(|s| !unsaid && !s.ends_with('%')).and_then(points).filter(|s| (1. ..=400.).contains(s)) {
             let _ = write!(o, " sz=\"{}\"", (s * 100.).round() as i64);
         }
         if let Some(b) = a("font-weight") {
@@ -622,10 +623,11 @@ impl<'a> R<'a> {
                 let own: Vec<&Node> = [*t].into_iter().chain(q.child("span")).collect();
                 // Office makes bold the titles that do not say it.
                 // Nor do they have there the size of LibreOffice, 13 points.
+                let auto = own.iter().any(|n| self.props(n, "text-properties").is_some_and(|t| t.attr("ro:font-size") == Some("auto")));
                 let run = |tag: &str| {
                     let mut r = self.run_of(&own, tag);
                     for (k, usual) in [(" b=\"", " b=\"0\""), (" sz=\"", " sz=\"1300\"")] {
-                        if !r.contains(k) {
+                        if !r.contains(k) && !(auto && k.starts_with(" sz")) {
                             r.insert_str("<a:".len() + tag.len(), usual);
                         }
                     }

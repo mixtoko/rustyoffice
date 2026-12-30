@@ -552,8 +552,12 @@ impl W<'_> {
         let last = |k: &str| v.iter().rev().find_map(|n| n.attr(k));
         let points = |v: &[Node]| v.iter().rev().find_map(|n| n.attr("sz")).and_then(|s| s.parse::<f64>().ok()).filter(|s| (100. ..=40_000.).contains(s)).map(|s| s / 100.);
         // A title is larger than the rest unless it says its size.
-        let size = points(&v[common..]).or(points(&v[..common]).map(|s| if size > 10. { s * 1.2 } else { s })).unwrap_or(size);
-        let mut o = format!(" fo:font-size=\"{0}pt\" style:font-size-asian=\"{0}pt\" style:font-size-complex=\"{0}pt\"", short(size));
+        let said = points(&v[common..]).or(points(&v[..common]).map(|s| if size > 10. { s * 1.2 } else { s }));
+        let mut o = format!(" fo:font-size=\"{0}pt\" style:font-size-asian=\"{0}pt\" style:font-size-complex=\"{0}pt\"", short(said.unwrap_or(size)));
+        // It goes with the size of the chart: small ones have smaller letters.
+        if said.is_none() {
+            o += " ro:font-size=\"auto\"";
+        }
         if let Some(b) = last("b") {
             o += if matches!(b, "1" | "true") { " fo:font-weight=\"bold\"" } else { " fo:font-weight=\"normal\"" };
         }

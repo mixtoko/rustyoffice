@@ -420,7 +420,7 @@ fn an_axis_without_a_line_keeps_its_labels() {
 fn the_font_of_a_title_survives() {
     let p = part(&format!("<c:title><c:tx><c:rich><a:p><a:r><a:t>Sales</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>{}{AX}</c:barChart>{}</c:plotArea>", ser(0, ""), axes("")));
     let o = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
-    let o = o.replace("<text:p>Sales</text:p>", "<text:p><text:span text:style-name=\"T1\">Sales</text:span></text:p>").replacen("</office:automatic-styles>", "<style:style style:name=\"T1\" style:family=\"text\"><style:text-properties fo:font-family=\"Carlito\" fo:font-weight=\"bold\" fo:color=\"#404040\"/></style:style></office:automatic-styles>", 1);
+    let o = o.replace(" ro:font-size=\"auto\"", "").replace("<text:p>Sales</text:p>", "<text:p><text:span text:style-name=\"T1\">Sales</text:span></text:p>").replacen("</office:automatic-styles>", "<style:style style:name=\"T1\" style:family=\"text\"><style:text-properties fo:font-family=\"Carlito\" fo:font-weight=\"bold\" fo:color=\"#404040\"/></style:style></office:automatic-styles>", 1);
     let n = Node::read(to_ooxml(&Node::read(o.as_bytes()).unwrap(), SHEET).unwrap().xml.as_bytes()).unwrap();
     let r = n.find("title").and_then(|t| t.find("r")).and_then(|r| r.child("rPr")).unwrap();
     assert_eq!((r.attr("b"), r.find("latin").and_then(|l| l.attr("typeface")), r.find("srgbClr").and_then(|c| c.attr("val"))), (Some("1"), Some("Carlito"), Some("404040")), "{o}");
@@ -449,7 +449,7 @@ fn letters_go_both_ways() {
     let h = there_and_back(&g);
     let all = |g: &ooxml::chart::Chart| [&g.title_font, &g.legend_font, &g.x.title_font, &g.x.font, &g.y.font, &g.series().next().unwrap().labels.font].map(Font::clone);
     assert_eq!(all(&h), all(&g));
-    assert_eq!((h.y.title_font.bold, h.y.title_font.size), (Some(true), Some(10.)));
+    assert_eq!((h.y.title_font.bold, h.y.title_font.size), (Some(true), None));
     // What the whole chart says is for all, and more in the title.
     g.font = Font { size: Some(20.), bold: Some(false), ..Default::default() };
     g.title_font = Font::default();
@@ -601,7 +601,7 @@ fn what_is_not_said_is_as_in_libreoffice() {
     assert!(there.contains(" ro:unsaid=\"color font\""), "{there}");
     // The first point is half a category away, unless nothing says so.
     assert!(!g.from_the_axis());
-    let theirs = there.replace(" ro:unsaid=\"color font\"", "").replace(" loext:major-origin=\"0.5\"", "").replace(" fo:font-size=\"18pt\"", "");
+    let theirs = there.replace(" ro:unsaid=\"color font\"", "").replace(" loext:major-origin=\"0.5\"", "").replace(" fo:font-size=\"18pt\"", "").replace(" ro:font-size=\"auto\"", "");
     let read = |x: &str| engine(&Node::read(to_ooxml(&Node::read(x.as_bytes()).unwrap(), SHEET).unwrap().xml.as_bytes()).unwrap(), &Theme::default());
     let g = read(&theirs);
     assert_eq!((g.font.color, g.font.name.as_deref(), g.title_font.size), (Some(0), Some("Liberation Sans"), Some(13.)));
@@ -910,4 +910,12 @@ fn names_whose_cells_are_gone_stay() {
         let s = &g.groups[0].series[0];
         assert_eq!((&s.categories[..], &s.values[..]), (&["Grape".to_string(), "Pear".into(), "Fig".into()][..], &[Some(7.), Some(8.), Some(9.)][..]));
     }
+}
+
+/// Letters whose size nobody says are smaller in a small chart: written with ten points, they did not fit.
+#[test]
+fn letters_without_a_size_go_with_the_chart() {
+    let body = format!("<c:plotArea><c:lineChart>{}{AX}</c:lineChart>{}</c:plotArea><c:legend><c:legendPos val=\"b\"/></c:legend>", ser(0, ""), axes(""));
+    let (_, g) = round(&part(&body), SHEET);
+    assert_eq!((g.font.size, g.legend_font.size), (None, None));
 }
