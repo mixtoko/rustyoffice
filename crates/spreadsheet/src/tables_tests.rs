@@ -654,3 +654,33 @@ fn a_table_with_large_letters_in_its_names() {
     e.undo(&mut l, false).unwrap();
     assert!((l.sheets[0].height.size(0) - was).abs() < 0.01 && l.sheets[0].tables.is_empty());
 }
+
+/// What named a table is `#REF!` once its sheet is deleted, and comes back with it.
+#[test]
+fn the_table_of_a_deleted_sheet_is_a_broken_reference() {
+    let b = crate::blank::template("Hoja1").write().unwrap();
+    let mut l = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::new(b, false).unwrap();
+    e.write(&mut l, 0, [(0, 0, "Uno"), (0, 1, "Dos"), (1, 0, "1"), (1, 1, "2"), (2, 0, "7")].map(|x| (x.0, x.1, x.2.to_string())).to_vec()).unwrap();
+    let t = e.create_table(&mut l, 0, Range::read("A1:B3").unwrap(), true, None).unwrap();
+    e.add_sheet(&mut l, 0).unwrap();
+    e.write(&mut l, 1, vec![(0, 0, format!("=SUMA({t}[Uno])")), (1, 0, format!("=FILAS({t})")), (2, 0, format!("=\"{t}\"")), (3, 0, "=A1+1".into())]).unwrap();
+    let said = |l: &Workbook| {
+        let h = l.sheets.last().unwrap();
+        (0..4).map(|f| (h.formula(f, 0).unwrap(), l.visible(h, f, 0))).collect::<Vec<_>>()
+    };
+    let was = said(&l);
+    assert_eq!(was.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["8", "2", &t, "9"]);
+    let one = |f: &str, v: &str| (f.to_string(), v.to_string());
+    let lost = [one("SUM(#REF!)", "#¡REF!"), one("ROWS(#REF!)", "#¡REF!"), was[2].clone(), one("A1+1", "#¡REF!")];
+    for _ in 0..2 {
+        e.remove_sheet(&mut l, 0).unwrap();
+        assert_eq!(said(&l), lost);
+        let b = e.bytes(&l).unwrap();
+        assert_eq!(said(&Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap()), lost);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!((said(&l), l.sheets[0].tables.len()), (was.clone(), 1));
+    }
+    e.undo(&mut l, true).unwrap();
+    assert_eq!(said(&l), lost);
+}
