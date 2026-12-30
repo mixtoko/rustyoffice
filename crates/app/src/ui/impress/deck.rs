@@ -267,14 +267,14 @@ impl App {
             DeckCmd::Gallery => self.open_art_gallery(),
             DeckCmd::Properties => self.open_slide_properties(),
             DeckCmd::Reset => {
-                self.with_slides(|v, _| {
+                self.with_slides(|v, f| {
                     if v.in_master() {
                         return Err("Esto se hace en las diapositivas: cierra antes la vista de patrón".into());
                     }
                     v.leave_text();
                     v.sel.clear();
                     let slides = v.picked();
-                    v.editor.as_mut().ok_or("no se puede editar")?.reset_slides(&slides)
+                    v.editor.as_mut().ok_or("no se puede editar")?.reset_slides(&slides, f)
                 });
             }
             DeckCmd::GoTo => self.open_go_to_slide(),

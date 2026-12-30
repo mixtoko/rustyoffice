@@ -61,8 +61,17 @@ impl Editor {
         })
     }
     /// The same layout for all of them.
-    pub fn change_layouts(&mut self, slides: &[usize], k: usize) -> R<()> {
-        self.group(|e| slides.iter().try_for_each(|i| e.change_layout(*i, k)))
+    pub fn change_layouts(&mut self, slides: &[usize], k: usize, f: &mut Fonts) -> R<()> {
+        self.group(|e| slides.iter().try_for_each(|i| {
+            e.change_layout(*i, k)?;
+            e.refit_placeholders(*i, f)
+        }))
+    }
+    /// In another place, or with letters of another size, what is written has to fit again.
+    fn refit_placeholders(&mut self, i: usize, f: &mut Fonts) -> R<()> {
+        let t = tree_mut(&mut self.touch(i)?.0.root).ok_or("diapositiva sin formas")?;
+        let ids: Vec<u32> = t.elems().filter(|s| s.is("sp") && placeholder_of(s).is_some_and(|p| !matches!(p.0.as_str(), "dt" | "ftr" | "sldNum" | "hdr"))).map(|s| s.id).collect();
+        ids.into_iter().try_for_each(|id| self.refit(i, id, f).map(|_| ()))
     }
     /// The same background for all of them, with its picture once.
     pub fn set_backgrounds(&mut self, slides: &[usize], f: Background) -> R<()> {
@@ -79,7 +88,7 @@ impl Editor {
     }
     /// Puts the placeholders of some slides back: the place, the size and the look that their layout
     /// says, and those that were deleted. What is written stays, with its levels and its links.
-    pub fn reset_slides(&mut self, slides: &[usize]) -> R<()> {
+    pub fn reset_slides(&mut self, slides: &[usize], f: &mut Fonts) -> R<()> {
         self.group(|e| {
             for &i in slides {
                 let k = e.layout_of(i).ok_or("la diapositiva no tiene diseño")?;
@@ -93,6 +102,7 @@ impl Editor {
                     Ok(())
                 })?;
                 e.change_layout(i, k)?;
+                e.refit_placeholders(i, f)?;
             }
             Ok(())
         })
@@ -121,7 +131,7 @@ mod tests {
     #[test]
     fn a_layout_and_a_background_for_several() {
         let mut e = four();
-        e.change_layouts(&[1, 3], 3).unwrap();
+        e.change_layouts(&[1, 3], 3, &mut Fonts::default()).unwrap();
         assert_eq!([1, 2, 3].map(|i| e.layout_of(i)), [Some(3), Some(1), Some(3)]);
         assert!(e.undo(false));
         assert_eq!([1, 2, 3].map(|i| e.layout_of(i)), [Some(1); 3], "one step");
@@ -152,12 +162,31 @@ mod tests {
         e.delete_shapes(1, &[text]).unwrap();
         let before = xml(&mut e, 1);
         assert!(before.contains("b=\"1\"") && before.contains("FF0000"), "{before}");
-        e.reset_slides(&[1, 2]).unwrap();
+        e.reset_slides(&[1, 2], &mut f).unwrap();
         let x = xml(&mut e, 1);
         assert!(x.contains("Un título") && x.contains("lang=") && !x.contains("b=\"1\"") && !x.contains("FF0000") && !x.contains("a:xfrm><a:off x=\"1"), "{x}");
         assert_eq!(id(&mut e, &mut f, "title").unwrap().1, place);
         assert_eq!(e.draw(1, &mut f).unwrap().1.len(), 2, "the deleted one is back");
         assert!(e.undo(false));
         assert_eq!(xml(&mut e, 1), before, "one step");
+    }
+
+    /// A text that had been made smaller to fit went out of its box, and with another size when it was opened again.
+    #[test]
+    fn what_is_put_back_fits_again() {
+        let (mut e, mut f) = (four(), Fonts::default());
+        let text = |e: &mut Editor, f: &mut Fonts| e.draw(1, f).unwrap().1.pop().unwrap();
+        let s = text(&mut e, &mut f);
+        let at = BodyPos::default();
+        let body = e.write(1, s.id, s.text.unwrap().body, at, at, &["Several words for a line"; 12].join("\n"), &[]).unwrap().0;
+        assert!(e.refit(1, s.id, &mut f).unwrap() && body > 0);
+        for reset in [true, false] {
+            let before = xml(&mut e, 1);
+            if reset { e.reset_slides(&[1], &mut f) } else { e.change_layouts(&[1], 0, &mut f) }.unwrap();
+            let t = text(&mut e, &mut f).text.unwrap();
+            assert!(t.scale < 1. && t.height <= t.bbox[3] + 0.5, "{reset}: {} {} {:?}", t.scale, t.height, t.bbox);
+            assert!(e.undo(false));
+            assert_eq!(xml(&mut e, 1), before, "one step");
+        }
     }
 }
