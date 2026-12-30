@@ -486,6 +486,11 @@ impl Engine<'_> {
                             self.shows_total = true;
                             self.page_total(format)
                         }
+                        document::fields::LiveField::SectionPages(format) => {
+                            self.uses_total |= self.in_body;
+                            self.shows_sections = true;
+                            self.section_pages(format)
+                        }
                         document::fields::LiveField::PageAt { after, format } => {
                             self.uses_total |= self.in_body;
                             self.shows_total = true;

@@ -207,6 +207,8 @@ pub struct ParaProps {
     pub alignment: Option<u8>,
     pub keep_next: bool,
     pub keep_lines: bool,
+    /// Its lines are not numbered.
+    pub no_line_numbers: bool,
     pub page_break_before: bool,
     /// Its lines follow the grid of the page.
     pub grid: Option<bool>,
@@ -263,6 +265,7 @@ impl ParaProps {
                 0x4600 => self.style = w,
                 0x2403 | 0x2461 => self.alignment = Some(b),
                 0x2405 => self.keep_lines = b != 0,
+                0x240C => self.no_line_numbers = b != 0,
                 0x2406 => self.keep_next = b != 0,
                 0x2407 => self.page_break_before = b != 0,
                 0x2431 => self.widow_control = Some(b != 0),
@@ -445,6 +448,11 @@ pub struct Sec {
     /// The height of its grid, and whether lines follow it.
     pub grid: u16,
     pub on_grid: bool,
+    /// Which lines are numbered (0: none), from which number, how far from the text and when they start again.
+    pub line_numbers: (u16, u16, u16, u8),
+    /// Each column and what comes after it, if they are not the same.
+    pub uneven: Vec<(u16, u16)>,
+    pub same_columns: bool,
 }
 impl Default for Sec {
     fn default() -> Self {
@@ -467,6 +475,9 @@ impl Default for Sec {
             line: false,
             grid: 0,
             on_grid: false,
+            line_numbers: (0, 0, 0, 0),
+            uneven: vec![],
+            same_columns: true,
         }
     }
 }
@@ -499,6 +510,19 @@ impl Sec {
                 0xD234..=0xD237 => self.borders[s as usize - 0xD234] = brc(d.get(1..).unwrap_or(&[])),
                 0x522F => self.from_page = w >> 5 & 7 == 1,
                 0x3019 => self.line = b != 0,
+                0x3013 => self.line_numbers.3 = b,
+                0x5015 => self.line_numbers.0 = w,
+                0x501B => self.line_numbers.1 = w,
+                0x9016 => self.line_numbers.2 = w,
+                0x3005 => self.same_columns = b != 0,
+                // The column, and its width or the space after it.
+                0xF203 | 0xF204 if b < 45 && d.len() >= 3 => {
+                    if self.uneven.len() <= b as usize {
+                        self.uneven.resize(b as usize + 1, (0, 0));
+                    }
+                    let c = &mut self.uneven[b as usize];
+                    *(if s == 0xF203 { &mut c.0 } else { &mut c.1 }) = u16_(d, 1);
+                }
                 0x5032 => self.on_grid = w != 0,
                 0x9031 => self.grid = w,
                 _ => {}
@@ -540,6 +564,12 @@ mod tests {
         s.apply(&[0x2B, 0x70, 24, 11, 14, 24, 0x35, 0xD2, 8, 0x7F, 0x60, 0, 0, 24, 11, 24, 0, 0x2F, 0x52, 0x20, 0, 0x19, 0x30, 1]);
         assert_eq!((s.borders[0].kind, s.borders[1], s.borders[2]), (11, Border { thickness: 24, kind: 11, color: Some(0x7F6000), space: 24 }, Border::default()));
         assert!(s.from_page && s.line);
+        // Lines numbered of five in five from the third, starting again in each section, and two columns of their own width.
+        let mut s = Sec::default();
+        s.apply(&[0x15, 0x50, 5, 0, 0x1B, 0x50, 2, 0, 0x16, 0x90, 100, 0, 0x13, 0x30, 1, 0x0B, 0x50, 1, 0, 0x05, 0x30, 0, 0x03, 0xF2, 0, 0xB8, 11, 0x04, 0xF2, 0, 100, 0, 0x03, 0xF2, 1, 0xD0, 7, 0x03, 0xF2, 200, 1, 1]);
+        assert_eq!((s.line_numbers, s.uneven.clone(), s.same_columns), ((5, 2, 100, 1), vec![(3000, 100), (2000, 0)], false));
+        let x = super::super::output::sect_pr(&s, &Default::default(), false);
+        assert!(x.contains("<w:lnNumType w:countBy=\"5\" w:start=\"2\" w:distance=\"100\" w:restart=\"newSection\"/>") && x.contains("<w:cols w:num=\"2\" w:space=\"720\" w:equalWidth=\"0\"><w:col w:w=\"3000\" w:space=\"100\"/><w:col w:w=\"2000\"/></w:cols>"), "{x}");
         // Cells that are not there.
         r.apply(0xD62F, &[11, 0, 255, 255, 0, 0, 0, 0, 8, 1, 0, 0]);
         r.apply(0xD62F, &[11, 9, 3, 15, 0, 0, 0]);

@@ -420,6 +420,9 @@ fn ppr(o: &mut String, p: &ParaProps) {
     }
 }
 fn ppr2(o: &mut String, p: &ParaProps) {
+    if p.no_line_numbers {
+        o.push_str("<w:suppressLineNumbers/>");
+    }
     if p.borders.iter().any(|b| b.is_some()) {
         o.push_str("<w:pBdr>");
         for (k, et) in [(0, "top"), (3, "left"), (2, "bottom"), (1, "right"), (4, "between")] {
@@ -504,7 +507,7 @@ fn ppr2(o: &mut String, p: &ParaProps) {
     }
 }
 
-fn sect_pr(s: &Sec, areas: &[Option<String>; 6], even_pages: bool) -> String {
+pub(super) fn sect_pr(s: &Sec, areas: &[Option<String>; 6], even_pages: bool) -> String {
     let mut o = String::from("<w:sectPr>");
     // Even header, odd header, even footer, odd footer, first page (header and footer).
     for (j, et, t) in [(1, "headerReference", "default"), (0, "headerReference", "even"), (4, "headerReference", "first"), (3, "footerReference", "default"), (2, "footerReference", "even"), (5, "footerReference", "first")] {
@@ -524,6 +527,11 @@ fn sect_pr(s: &Sec, areas: &[Option<String>; 6], even_pages: bool) -> String {
         ["top", "left", "bottom", "right"].iter().zip(&s.borders).for_each(|(t, b)| border(&mut o, t, b));
         o.push_str("</w:pgBorders>");
     }
+    let (by, start, distance, restart) = s.line_numbers;
+    if by > 0 {
+        let restart = ["newPage", "newSection", "continuous"].get(restart as usize).unwrap_or(&"newPage");
+        let _ = write!(o, "<w:lnNumType w:countBy=\"{by}\" w:start=\"{start}\" w:distance=\"{distance}\" w:restart=\"{restart}\"/>");
+    }
     const FORMATS: [&str; 5] = ["decimal", "upperRoman", "lowerRoman", "upperLetter", "lowerLetter"];
     let fmt = FORMATS.get(s.page_num_format as usize).copied().unwrap_or("decimal");
     if s.page_num_start.is_some() || fmt != "decimal" {
@@ -537,7 +545,21 @@ fn sect_pr(s: &Sec, areas: &[Option<String>; 6], even_pages: bool) -> String {
         o.push_str("/>");
     }
     if s.columns > 1 {
-        let _ = write!(o, "<w:cols w:num=\"{}\" w:space=\"{}\"{}/>", s.columns.min(45), s.between, if s.line { " w:sep=\"1\"" } else { "" });
+        let _ = write!(o, "<w:cols w:num=\"{}\" w:space=\"{}\"{}", s.columns.min(45), s.between, if s.line { " w:sep=\"1\"" } else { "" });
+        // Only if the width of every one is known.
+        if let Some(v) = s.uneven.get(..s.columns as usize).filter(|v| !s.same_columns && v.iter().all(|c| c.0 > 0)) {
+            o.push_str(" w:equalWidth=\"0\">");
+            for (width, after) in v {
+                let _ = write!(o, "<w:col w:w=\"{width}\"");
+                if *after > 0 {
+                    let _ = write!(o, " w:space=\"{after}\"");
+                }
+                o.push_str("/>");
+            }
+            o.push_str("</w:cols>");
+        } else {
+            o.push_str("/>");
+        }
     }
     if s.first_line {
         o.push_str("<w:titlePg/>");

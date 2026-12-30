@@ -118,11 +118,21 @@ pub const UNREAD: &str = "Hay texto eliminado que no se ha podido leer.";
 
 /// DOCX to ODT, in memory. Checked by reading the result back: if text were lost, it fails.
 pub fn from_docx(ooxml: &[u8]) -> ConvResult {
-    crate::allowance::whole(|| from_docx_inside(ooxml))
+    from_docx_counted(ooxml, None)
 }
-fn from_docx_inside(ooxml: &[u8]) -> ConvResult {
+/// What a field that ODF does not have says in a section, by the number of this and its instruction.
+pub type InSection<'a> = &'a dyn Fn(usize, &str) -> Option<String>;
+/// The same, with what the fields about each section say: a header that several of them share has a
+/// single result in a DOCX, and in ODF each one has its own.
+pub fn from_docx_counted(ooxml: &[u8], say: Option<InSection>) -> ConvResult {
+    crate::allowance::whole(|| from_docx_inside(ooxml, say))
+}
+fn from_docx_inside(ooxml: &[u8], say: Option<InSection>) -> ConvResult {
     let work = crate::objects::Work::begin();
     let mut doc = docx_read::read(ooxml)?;
+    if let Some(f) = say {
+        forms::say_in_sections(&mut doc, f);
+    }
     doc.fit_odf();
     letter_features::into_names(&mut doc);
     doc.ends_before();
@@ -176,15 +186,18 @@ pub type PaintChart<'a> = &'a mut dyn FnMut(&ooxml::chart::Chart, (f32, f32)) ->
 
 /// DOCX to RTF. Its charts go as pictures, which `paint` makes.
 pub fn to_rtf(ooxml: &[u8], paint: PaintChart) -> ConvResult {
-    to_rtf_checked(ooxml, paint, None)
+    to_rtf_checked(ooxml, paint, None, None)
 }
 /// The same and, if there are tracked changes, whether `again`, which makes a DOCX of the RTF, gives
 /// them back: [`changes::NOT_THE_SAME`] says it if it does not.
-pub fn to_rtf_checked(ooxml: &[u8], paint: PaintChart, again: Option<fn(&[u8]) -> Option<Vec<u8>>>) -> ConvResult {
-    crate::allowance::whole(|| to_rtf_inside(ooxml, paint, again))
+pub fn to_rtf_checked(ooxml: &[u8], paint: PaintChart, again: Option<fn(&[u8]) -> Option<Vec<u8>>>, say: Option<InSection>) -> ConvResult {
+    crate::allowance::whole(|| to_rtf_inside(ooxml, paint, again, say))
 }
-fn to_rtf_inside(ooxml: &[u8], paint: PaintChart, again: Option<fn(&[u8]) -> Option<Vec<u8>>>) -> ConvResult {
+fn to_rtf_inside(ooxml: &[u8], paint: PaintChart, again: Option<fn(&[u8]) -> Option<Vec<u8>>>, say: Option<InSection>) -> ConvResult {
     let mut doc = docx_read::read_painting(ooxml, Some(paint))?;
+    if let Some(f) = say {
+        forms::say_in_sections(&mut doc, f);
+    }
     let was = again.filter(|_| doc.has_changes()).map(|f| (f, [true, false].map(|a| doc.decided(a))));
     doc.ends_before();
     protection::said_in_rtf(&mut doc);

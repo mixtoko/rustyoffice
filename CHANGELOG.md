@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: the number of the page written in the text is the right one on the page where columns end at the same height. It could be that of the next page.
 - RustyImpress: mirroring the title or another text that is in the place of its layout does it. Nothing happened.
 - RustyImpress: after changing the layout of a slide, putting it back as it was, joining several texts or changing the outline of a shape, the text that was made smaller to fit does so again. It went out of its box, or changed its size when the file was opened.
 - RustyImpress: a title with a field that says the title of the slide does not grow each time the presentation is opened.
@@ -24,6 +25,26 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress: the footer, the date or the number of one slide with letters, size, colour or alignment of its own keeps them in an ODP. They became those of the master.
 - RustyCalc: a shape turned about a quarter is, when the workbook is opened again, as it was on the screen after changing the widths or heights of its cells or putting rows before it, in XLSX and ODS. It came back wider, or shorter.
 - RustyCalc: something over the cells that begins or ends in a column that was made narrower, or below the last row in use, has the same place and size in an ODS.
+- RustyImpress: a long header or footer of the notes pages and handouts goes on in more lines, beside the date and the number of the page. It was written over them and went out of the paper.
+- RustyWriter: the field that says how many pages a section has (`SECTIONPAGES`) says those of its section, in the text, in headers and footers, on the screen, in the PDF and in what is saved. It said those of the whole document. In an ODT, which does not have it, and in an RTF, each section gets its own number, although they share the header.
+- RustyWriter: saving a DOCX brings up to date the title and the file name written in a paragraph that also has a locked field. All of them stayed as they were.
+- RustyCalc: a header or footer longer than the paper is wide goes on in more lines, and all its lines are printed. It went out by both sides, and only six lines were.
+- RustyCalc: opening an XLS written by LibreOffice keeps its titles to repeat and its several print areas, and any XLS whether the letters of the columns and the numbers of the rows are printed.
+- RustyWriter: the frames of an ODT that are as wide as their text, as those LibreOffice makes from the headers of a DOCX, have a letter in each line no longer.
+- RustyWriter: opening a DOC keeps the numbers of the lines and the columns of different widths.
+- RustyWriter: a footnote with something taller than the page is seen from its beginning, and not from its end.
+- RustyCalc: a column wider than the paper, or a row taller than it, goes on in the next pages when printing and in the PDF. What did not fit in the first one was lost. Fitting the sheet in a number of pages counts them.
+- RustyCalc: titles that take the whole page are no longer repeated in the ones after it, where they left the rows that came next out of the paper.
+- RustyCalc: printed at a small scale, the first column of a page no longer leaves its text in the PDF of the page before, where it was found and copied twice.
+- RustyWriter: a table row of an exact height taller than the page goes on in the next one. The rest of its text was lost.
+- RustyWriter and RustyImpress: a row grows until the turned text of its cells fits, instead of writing it over the next cell.
+- RustyWriter: a footnote in the heading of a table that is repeated in each page is at the foot of the first one only.
+- Numbers written with Arabic or Persian digits are read from left to right. They came out backwards, `321` for `123`, on the screen and on paper.
+- PDF: text in Hindi, Thai and other scripts of India and south-east Asia, or with accents that are added to a letter, is copied and found as it was written. Vowels and marks were missing or were others.
+- A space after an emoji is as wide as the others.
+
+### Changed
+- RustyWriter: typing in columns that end at the same height, or in a section that begins in the middle of a page, only lays out the pages that change, as in the rest of the text. Each key laid out the whole document.
 
 ## [0.14.3-beta] - 2026-12-30
 

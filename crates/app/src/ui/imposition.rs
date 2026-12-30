@@ -146,15 +146,43 @@ fn edges(page: &NotesPage, number: i64, f: &mut Fonts) -> Vec<Command> {
     };
     let number = if page.number { number.to_string() } else { String::new() };
     let mut o = vec![];
-    for (t, right, y) in [(&page.header, false, 34.), (&date, true, 34.), (&page.footer, false, h - 26.), (&number, true, h - 26.)] {
-        if !t.is_empty() {
-            let shape = f.shape_text(&face, t);
-            let x = if right { w - 40. - shape.width * size } else { 40. };
-            o.push(Command::Text { x, y, size, color: 0x404040, shape, rotation: 0. });
+    for (left, right, y, top) in [(&page.header, &date, 34., 8.), (&page.footer, &number, h - 26., h - 50.)] {
+        // What is on the right takes what it needs, up to half the page, and the left has the rest.
+        let all = w - 80.;
+        let needs = f.width(&face, right) * size;
+        let half = if needs > 0. { needs.min(all / 2.) } else { 0. };
+        for (t, w, right) in [(left, if needs > 0. { all - half - 16. } else { all }, false), (right, half, true)] {
+            if t.is_empty() {
+                continue;
+            }
+            let x = |width: f32| if right { 40. + all - width } else { 40. };
+            if !t.contains('\n') && f.width(&face, t) * size <= w + 0.01 {
+                let shape = f.shape_text(&face, t);
+                o.push(Command::Text { x: x(shape.width * size), y, size, color: 0x404040, shape, rotation: 0. });
+                continue;
+            }
+            // In several lines, with smaller letters if they are many.
+            // More letters than those do not fit even with the smallest.
+            let t: String = t.chars().take(5000).collect();
+            let mut run = [crate::text::Run { text: t, face: face.clone(), size, color: 0x404040, underline: false, strike: false, rise: 0. }];
+            let lines = loop {
+                let v = crate::text::compose(&run, Some(w), f32::MAX, f);
+                if v.iter().map(|l| l.height()).sum::<f32>() <= ROOM || run[0].size <= 3.5 {
+                    break v;
+                }
+                run[0].size -= 0.5;
+            };
+            let mut y = top;
+            for l in &lines {
+                l.paint(&run, x(l.width), y + l.asc, &mut o);
+                y += l.height();
+            }
         }
     }
     o
 }
+/// The most that a header or a footer of several lines takes.
+const ROOM: f32 = 42.;
 
 /// The notes of a slide, with their place on the paper: down to its foot if they do not fit in their box.
 fn written(notes: &[Notes], page: &NotesPage, slide: usize, f: &mut Fonts) -> Option<(super::impress::rich::Rich, [f32; 4])> {
@@ -622,6 +650,28 @@ mod tests {
         assert_eq!(seen, long);
         assert_eq!((0..4).map(|k| src.place(k)).collect::<Vec<_>>(), [0, 1, n - 2, n - 1]);
         assert!(texts(n - 1, &mut f).iter().any(|t| t.1 == "last") && src.page(n, &mut f).is_none());
+    }
+    /// The one on the right is not written over, nothing leaves the paper and no word is missing.
+    #[test]
+    fn long_headers_have_several_lines() {
+        use presentation::edit::FooterDate;
+        let mut f = Fonts::default();
+        let (w, h) = sheet();
+        for n in [3, 25, 60, 150] {
+            let words: Vec<String> = (0..n).map(|i| format!("word{i}")).collect();
+            let page = NotesPage { header: words.join(" "), footer: words.join(" "), date: Some(FooterDate::Fixed("30 December 2026".into())), number: true, ..Default::default() };
+            for of in [notes_edges(&page, 0, &mut f), edges(&page.of_handouts(), 1, &mut f)] {
+                let t: Vec<(f32, f32, f32, f32, String)> = of.iter().filter_map(|c| if let Command::Text { x, y, size, shape, .. } = c { Some((*x, *y, x + shape.width * size - if shape.text.ends_with(' ') { size * 0.2 } else { 0. }, *size, shape.text.trim().to_string())) } else { None }).collect();
+                assert!(t.iter().all(|t| t.0 >= 39. && t.2 <= w - 39. && (t.1 > 6. && t.1 < EDGE || t.1 > h - EDGE && t.1 < h - 6.)), "{n}: {t:?}");
+                for head in [true, false] {
+                    let own: Vec<_> = t.iter().filter(|t| (t.1 < EDGE) == head).collect();
+                    let all: Vec<&str> = own.iter().flat_map(|t| t.4.split(' ')).filter(|s| s.starts_with("word")).collect();
+                    assert_eq!(all, words);
+                    let right = own.iter().find(|t| !t.4.contains("word")).unwrap();
+                    assert!(own.iter().filter(|t| t.4.contains("word")).all(|t| t.2 < right.0), "{n}: {own:?}");
+                }
+            }
+        }
     }
 
     #[test]

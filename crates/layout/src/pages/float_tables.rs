@@ -237,6 +237,7 @@ impl<'a> Engine<'a> {
                 top += t.rows[i].height;
             }
             self.page_idx().body.put(d, x, y);
+            self.touch();
             let notes = self.measure_notes(&notes);
             self.set_notes(notes);
         } else {

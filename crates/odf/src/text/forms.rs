@@ -2,7 +2,7 @@
 //! LibreOffice (`loext:content-control` and `field:fieldmark`).
 use std::borrow::Cow;
 use super::dom::E;
-use super::model::{Form, FormKind, Ins};
+use super::model::{each_block, Block, Doc, PropC, Form, FormKind, Ins};
 use super::dom::xml_escape;
 use super::word_kept::{put_from, WordKept, CONTROL};
 use std::fmt::Write as _;
@@ -77,6 +77,43 @@ pub fn other(instr: &str) -> Option<Form> {
     let i = instr.trim();
     let fits = !i.is_empty() && i.len() < ooxml::condition::MAX_INSTRUCTION && ooxml::condition::unmarked(i) == i;
     fits.then(|| Form { kind: FormKind::Field(i.into()), old: true, ..Default::default() })
+}
+/// One that stays as it is, if `w:fldLock` says so.
+pub fn locked(f: Form, lock: Option<&str>) -> Form {
+    if lock.is_none_or(|l| matches!(l, "0" | "false" | "off")) { f } else { Form { lock: "field".into(), ..f } }
+}
+/// Puts in the fields of each section what `say` gives for them, but in those that are locked.
+pub fn say_in_sections(d: &mut Doc, say: super::InSection) {
+    for (i, s) in d.sections.iter_mut().enumerate() {
+        let (h, f) = (&mut s.page.header, &mut s.page.footer);
+        for b in [Some(&mut s.blocks), h.normal.as_mut(), h.first_line.as_mut(), h.even_pages.as_mut(), f.normal.as_mut(), f.first_line.as_mut(), f.even_pages.as_mut()].into_iter().flatten() {
+            each_block(b, true, &mut |b, _| if let Block::P(p) = b { say_in(&mut p.ins, i, say) }, &|_| false);
+        }
+    }
+}
+fn say_in(ins: &mut Vec<Ins>, section: usize, say: super::InSection) {
+    let mut k = 0;
+    while k < ins.len() {
+        let new = match &ins[k] {
+            Ins::FormStart(f) if f.lock.is_empty() => if let FormKind::Field(x) = &f.kind { say(section, x) } else { None },
+            _ => None,
+        };
+        k += 1;
+        let Some(mut new) = new else { continue };
+        // With the letters that it had, if there were any.
+        let end = k + ins[k..].iter().position(|i| matches!(i, Ins::FormEnd | Ins::FormStart(_))).unwrap_or(0);
+        if !ins[k..end].iter().any(|i| matches!(i, Ins::Text { t, .. } if !t.is_empty())) {
+            ins.insert(k, Ins::Text { t: new, style: None, pc: PropC::default() });
+            continue;
+        }
+        for i in &mut ins[k..end] {
+            if let Ins::Text { t, .. } = i {
+                if !t.is_empty() {
+                    *t = std::mem::take(&mut new);
+                }
+            }
+        }
+    }
 }
 /// If the field in `ins[at]` is all that there is in one of those, which says more than it.
 pub fn whole_field(ins: &[Ins], at: usize) -> bool {

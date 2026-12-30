@@ -313,7 +313,7 @@ pub fn to_xlsx(b: &[u8]) -> ConvResult {
             let _ = write!(names, " localSheetId=\"{p}\"");
         }
         names.push_str(if n.hidden { " hidden=\"1\">" } else { ">" });
-        xml_escape(&mut names, f);
+        xml_escape(&mut names, crate::xls::output::printed_name(&n.name, f));
         names.push_str("</definedName>");
     }
     if !names.is_empty() {
