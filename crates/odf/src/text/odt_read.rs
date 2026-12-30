@@ -551,6 +551,7 @@ impl<'a> Reader<'a> {
             self.sections.pop();
         }
         self.doc.sections = std::mem::take(&mut self.sections);
+        self.doc.sections.iter_mut().for_each(|s| super::model::own_breaks(&mut s.blocks));
         super::index_source::unmarked(&mut self.doc.sections);
         super::index_source::chapters(&mut self.doc);
         super::typography::settle_hyphenation(&mut self.doc);
@@ -1258,6 +1259,7 @@ impl<'a> Reader<'a> {
             let line = x.and_then(borders_of).and_then(|b| b[i / 2].clone().flatten()).map_or(0., |l| l.space + l.whole());
             own.map_or(mg[i], |m| m.max(0.) + line)
         };
+        let empty = |b: &Option<Vec<Block>>| b.iter().flatten().all(|b| matches!(b, Block::P(p) if p.ins.is_empty()));
         // Of the header and the footer of this page and of the next one, from where to where they go.
         let mut bands = [[None; 2]; 2];
         let mut same = true;
@@ -1305,6 +1307,15 @@ impl<'a> Reader<'a> {
             let any = set.normal.is_some() || set.first_line.as_ref().is_some_and(|b| !b.is_empty());
             p.margin[i] = margin;
             *(if i == 0 { &mut p.header_dist } else { &mut p.footer_dist }) = if any { dist } else { (mg[i] / 2.).min(35.4) };
+            let said = if i == 0 { header } else { footer };
+            if next.is_none() && said.is_some_and(|e| e.attr("ro:none") == Some("true")) && empty(&set.normal) {
+                set.normal = None;
+            }
+        }
+        if m.attr("ro:even") == Some("true") {
+            for c in [&mut p.header, &mut p.footer] {
+                c.even_pages.get_or_insert_default();
+            }
         }
         if let (Some(_), Some(a), Some(b), true) = (next, pl, next_layout, same) {
             if let Some((f, l)) = super::page_layout::First::read(style_name(m), a, b, padded) {
@@ -1384,6 +1395,9 @@ impl<'a> Reader<'a> {
     }
 
     fn in_body(&mut self, c: &'a E) {
+        if c.attr("ro:section") == Some("continuous") {
+            self.cut_columns();
+        }
         match c.n.as_str() {
             "text:p" | "text:h" | "table:table" => {
                 self.new_page(c);
@@ -1770,8 +1784,11 @@ impl<'a> Reader<'a> {
                 _ => {}
             }
         }
+        if e.attr("ro:ends") == Some("page") && !self.in_styles && !matches!(ins.last(), Some(Ins::Break(Break::Page, _))) {
+            ins.push(Ins::Break(Break::Page, Some(Box::new((None, pc.clone())))));
+        }
         if auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-before")) == Some("column") {
-            ins.insert(0, Ins::Break(Break::Column, None));
+            ins.insert(0, Ins::Break(Break::Column, Some(Box::new((None, pc.clone())))));
         }
         self.pointed.caption_marks(&mut ins);
         // The number of a list looks as the text, if a single span covers it all, and as the mark.

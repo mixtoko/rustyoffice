@@ -450,6 +450,13 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             e.paragraph(&Paragraph::default(), &mut p);
             b = p + &b;
         }
+        // One that goes on in the same page and has no columns is nothing in ODF, but its first paragraph
+        // does not join the borders nor the space of the one before.
+        if i > 0 && s.continuous && !columns && !part_of_page(i - 1) {
+            if let Some(k) = b.find([' ', '>', '/']).filter(|_| b.starts_with("<text:") || b.starts_with("<table:")) {
+                b.insert_str(k, " ro:section=\"continuous\"");
+            }
+        }
         if columns {
             // As in Word: only when something goes on below, on the same page.
             let balanced = d.sections.get(i + 1).map_or(ends, |n| n.continuous);
@@ -1032,8 +1039,10 @@ impl OdtWriter<'_> {
         let kept = p.layout.as_ref().filter(|l| p.first.is_none() && l.holds(self.d, p));
         let mut own = p.clone();
         let fill = super::header_back::take_page_fill(&mut own);
-        let any = |c: &HeaderSet| c.normal.is_some() || c.first_line.as_ref().is_some_and(|b| !b.is_empty());
-        let (header, footer) = (any(&own.header), any(&own.footer));
+        let (header, footer) = (own.header.shown(), own.footer.shown());
+        // Other headers for the even pages, when there are none at all: only this program can say it.
+        let sets = || self.d.sections.iter().flat_map(|s| [&s.page.header, &s.page.footer]).filter(|c| c.even_pages.is_some());
+        let even = if sets().next().is_some() && !sets().any(HeaderSet::shown) { " ro:even=\"true\"" } else { "" };
         let m = p.margin;
         let usage = match p.side {
             Some(true) => " style:page-usage=\"right\"",
@@ -1060,7 +1069,7 @@ impl OdtWriter<'_> {
             let _ = write!(pages, "<style:style style:name=\"dp{i}\" style:family=\"drawing-page\"><style:drawing-page-properties draw:background-size=\"{}\"{look}/></style:style>", if whole { "full" } else { "border" });
             filled = format!(" draw:style-name=\"dp{i}\"");
         }
-        let _ = write!(master_pages, "<style:master-page style:name=\"{}\"{label} style:page-layout-name=\"pm{i}\"{filled}{}>", xml_escape(&name), follows.map(|f| format!(" style:next-style-name=\"{}\"", xml_escape(&f))).unwrap_or_default());
+        let _ = write!(master_pages, "<style:master-page style:name=\"{}\"{label} style:page-layout-name=\"pm{i}\"{filled}{even}{}>", xml_escape(&name), follows.map(|f| format!(" style:next-style-name=\"{}\"", xml_escape(&f))).unwrap_or_default());
         let before = self.in_styles;
         self.in_styles = true;
         self.area = (p.text_width().max(1.), (p.height - m[0] - m[2]).max(1.));
@@ -1070,7 +1079,9 @@ impl OdtWriter<'_> {
             }
             let empty = vec![Block::P(Paragraph::default())];
             let normal = c.normal.as_ref().unwrap_or(&empty);
-            let _ = write!(master_pages, "<style:{base}>");
+            // One that is only there because the others need it.
+            let none = if c.normal.is_none() && c.even_pages.as_ref().is_some_and(|b| !b.is_empty()) { " ro:none=\"true\"" } else { "" };
+            let _ = write!(master_pages, "<style:{base}{none}>");
             self.blocks(normal, master_pages);
             let _ = write!(master_pages, "</style:{base}>");
             if let Some(b) = &c.even_pages {
@@ -1254,7 +1265,15 @@ impl OdtWriter<'_> {
             }
             let last = k + 1 == n;
             self.followed = last && followed;
+            let from = o.len();
             self.single_para(p, &pp, ins, o, before == Some(Break::Column));
+            // The break that the next one will say was at the end of this one: there it takes less room
+            // than an empty line.
+            if last && after == Some(Break::Page) && p.mark.is_none() && !p.ins.iter().any(|i| matches!(i, Ins::ChangeStart { .. })) {
+                if let Some(k) = o[from..].find(" text:style-name=").filter(|_| o[from..].starts_with("<text:p ") || o[from..].starts_with("<text:h ")) {
+                    o.insert_str(from + k, " ro:ends=\"page\"");
+                }
+            }
             if last {
                 self.brk = after;
             }

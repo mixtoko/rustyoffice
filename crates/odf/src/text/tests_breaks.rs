@@ -622,3 +622,119 @@ fn a_first_section_without_header_has_none() {
     let refs = xml.split("<w:sectPr").skip(1).map(|s| s.split("</w:sectPr>").next().unwrap().matches("Reference ").count()).collect::<Vec<_>>();
     assert_eq!(refs, [0, 2, 2], "{xml}");
 }
+
+/// The pages of a DOCX, with the first letter of each word and where it is, and those of the same after ODT.
+fn before_and_after(docx: Vec<u8>) -> [String; 2] {
+    let back = to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes;
+    [docx, back].map(|b| {
+        let mut e = Editor::new(b).unwrap();
+        let v = layout::layout(&mut e.doc, &mut render::Fonts::default());
+        let seen = |c: &render::Command| match c {
+            render::Command::Text { y, shape, .. } => Some(format!(" {}@{y:.1}", shape.text)),
+            render::Command::Rect { y, h, .. } if *y > 0. => Some(format!(" [{y:.1}+{h:.1}]")),
+            _ => None,
+        };
+        v.iter().map(|p| p.commands.iter().filter_map(seen).collect::<String>() + "\n").collect()
+    })
+}
+fn said(t: &str) -> String {
+    format!("<w:p><w:r><w:t>{t}</w:t></w:r></w:p>")
+}
+const PAGE: &str = "<w:r><w:br w:type=\"page\"/></w:r>";
+
+/// Page breaks one after another, or where a page begins: each one leaves its page, and one with only a mark
+/// after it no line.
+#[test]
+fn every_page_break_is_still_one() {
+    let mark = "<w:bookmarkStart w:id=\"1\" w:name=\"m\"/><w:bookmarkEnd w:id=\"1\"/>";
+    let (x, y) = ("<w:r><w:t>x</w:t></w:r>", "<w:r><w:t>y</w:t></w:r>");
+    for (p, pages) in [
+        (format!("<w:p>{PAGE}{PAGE}</w:p>"), 3),
+        (format!("<w:p>{x}{PAGE}{PAGE}{PAGE}{y}</w:p>"), 4),
+        (format!("<w:p>{x}{PAGE}</w:p><w:p>{PAGE}{y}</w:p>"), 3),
+        (format!("<w:p><w:pPr><w:pageBreakBefore/></w:pPr>{PAGE}{y}</w:p>"), 3),
+        (format!("<w:p>{PAGE}{mark}</w:p>"), 2),
+        (format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p>{PAGE}</w:p>{}</w:tc></w:tr></w:tbl>", said("c")), 1),
+    ] {
+        let [a, b] = before_and_after(super::tests_roundtrip::docx(&(said("a") + &p + &said("b")), "", "", "", ""));
+        assert_eq!(a, b, "{p}");
+        assert_eq!(a.lines().count(), pages, "{p}");
+    }
+    let [a, b] = before_and_after(super::tests_roundtrip::docx(&format!("<w:p>{PAGE}{y}</w:p>"), "", "", "", ""));
+    assert_eq!((a.lines().count(), &a), (2, &b));
+}
+
+/// A paragraph with only a page break, under a page that is full: as an empty line it did not fit, and
+/// there was one page more.
+#[test]
+fn a_page_break_alone_takes_no_line() {
+    let full = (0..50).map(|k| said(&format!("l{k}"))).collect::<String>();
+    let mut fuller = 0;
+    for last in 0..20 {
+        let more = (0..last).map(|_| "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"100\" w:lineRule=\"exact\"/></w:pPr><w:r><w:t>m</w:t></w:r></w:p>").collect::<String>();
+        let alone = format!("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"720\" w:lineRule=\"auto\"/></w:pPr>{PAGE}</w:p>");
+        let docx = super::tests_roundtrip::docx(&(full.clone() + &more + &alone + &said("b")), "", "", "", "");
+        // As it was, and as another program writes it.
+        let mut q = Package::from_bytes(from_docx(&docx).unwrap().bytes).unwrap();
+        let x = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+        q.set("content.xml", x.replace(" ro:ends=\"page\"", "").into_bytes());
+        let mut e = Editor::new(to_docx(&q.write().unwrap()).unwrap().bytes).unwrap();
+        let without = layout::layout(&mut e.doc, &mut render::Fonts::default()).len();
+        let [a, b] = before_and_after(docx);
+        assert_eq!(a, b, "{last}");
+        fuller += (without > a.lines().count()) as usize;
+    }
+    assert!(fuller > 0);
+    // If another program takes away the break of the next paragraph, it is not left in this one.
+    let docx = super::tests_roundtrip::docx(&format!("{}<w:p>{PAGE}</w:p>{}", said("a"), said("b")), "", "", "", "");
+    let mut q = Package::from_bytes(from_docx(&docx).unwrap().bytes).unwrap();
+    let x = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    assert!(x.contains(" ro:ends=\"page\"") && x.contains(" fo:break-before=\"page\""), "{x}");
+    q.set("content.xml", x.replace(" fo:break-before=\"page\"", "").into_bytes());
+    let back = to_docx(&q.write().unwrap()).unwrap().bytes;
+    let xml = String::from_utf8(Package::from_bytes(back).unwrap().part("word/document.xml").unwrap()).unwrap();
+    assert!(!xml.contains("w:type=\"page\"") && !xml.contains("pageBreakBefore"), "{xml}");
+}
+
+/// A section that goes on in the same page is nothing in ODF, but what it begins with does not join the
+/// borders of what was before.
+#[test]
+fn a_section_in_the_same_page_is_still_one() {
+    let sect = "<w:sectPr><w:type w:val=\"continuous\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1417\" w:right=\"1701\" w:bottom=\"1417\" w:left=\"1701\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr>";
+    let look = "<w:pBdr><w:top w:val=\"single\" w:sz=\"8\" w:space=\"14\" w:color=\"FF0000\"/><w:bottom w:val=\"single\" w:sz=\"8\" w:space=\"14\" w:color=\"FF0000\"/></w:pBdr><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"FFFF00\"/>";
+    let body = format!("{}<w:p><w:pPr>{look}{sect}</w:pPr><w:r><w:t>x</w:t></w:r></w:p><w:p><w:pPr>{look}</w:pPr><w:r><w:t>y</w:t></w:r></w:p>{}{sect}", said("a"), said("b"));
+    let docx = super::tests_roundtrip::docx(&body, "", "", "", "");
+    let odt = from_docx(&docx).unwrap();
+    assert!(odt.warnings.is_empty(), "{:?}", odt.warnings);
+    let xml = String::from_utf8(Package::from_bytes(to_docx(&odt.bytes).unwrap().bytes).unwrap().part("word/document.xml").unwrap()).unwrap();
+    assert_eq!(xml.matches("w:val=\"continuous\"").count(), 1, "{xml}");
+    let [a, b] = before_and_after(docx);
+    assert_eq!(a, b);
+}
+
+/// Other headers for the even pages, also with none, or with only that of those pages.
+#[test]
+fn even_pages_apart_stay_without_a_header() {
+    let settings = "<w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:evenAndOddHeaders/></w:settings>";
+    let sect = |refs: &str| format!("<w:sectPr>{refs}<w:pgSz w:w=\"8000\" w:h=\"6000\"/><w:pgMar w:top=\"600\" w:right=\"600\" w:bottom=\"600\" w:left=\"600\" w:header=\"300\" w:footer=\"300\" w:gutter=\"0\"/></w:sectPr>");
+    for refs in ["", "<w:headerReference w:type=\"even\" r:id=\"rId7\"/>"] {
+        let body = format!("{}<w:p>{PAGE}</w:p>{}{}", said("a"), said("b"), sect(refs));
+        let mut q = Package::from_bytes(with_header(&body)).unwrap();
+        let rels = String::from_utf8(q.part("word/_rels/document.xml.rels").unwrap()).unwrap();
+        if !rels.contains("/settings\"") {
+            q.set("word/_rels/document.xml.rels", rels.replace("</Relationships>", "<Relationship Id=\"rId99\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"settings.xml\"/></Relationships>").into_bytes());
+        }
+        q.set("word/settings.xml", settings.into());
+        let docx = q.write().unwrap();
+        assert!(Editor::new(docx.clone()).unwrap().doc.even_and_odd_headers);
+        let back = to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes;
+        assert!(Editor::new(back.clone()).unwrap().doc.even_and_odd_headers, "{refs}");
+        // And saved again.
+        let again = to_docx(&from_docx(&back).unwrap().bytes).unwrap().bytes;
+        let e = Editor::new(again).unwrap();
+        assert!(e.doc.even_and_odd_headers && e.doc.sections[0].headers[0].is_none(), "{refs}");
+        assert_eq!(e.doc.sections[0].headers[2].is_some(), !refs.is_empty());
+        let [a, b] = before_and_after(docx);
+        assert_eq!(a, b, "{refs}");
+    }
+}

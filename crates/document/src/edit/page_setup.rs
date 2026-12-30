@@ -353,14 +353,11 @@ impl Editor {
             if !on || self.doc.sections.iter().any(|s| (if footer { &s.footers } else { &s.headers })[2].is_some()) {
                 continue;
             }
-            for (k, p) in self.section_starts().into_iter().enumerate() {
-                // One that takes the usual ones from the section before takes these too.
-                let rel = match self.usual_story(p, footer) {
-                    Some(r) => self.copied_story(footer, &r)?,
-                    None if k == 0 => self.empty_story(footer)?,
-                    None => continue,
-                };
-                new_items.push((p, footer, rel));
+            for p in self.section_starts() {
+                // One that takes the usual ones from the section before takes these too. Where there are
+                // none, an empty one would push the text of a page with no margins.
+                let Some(r) = self.usual_story(p, footer) else { continue };
+                new_items.push((p, footer, self.copied_story(footer, &r)?));
             }
         }
         self.as_one(|e| {
