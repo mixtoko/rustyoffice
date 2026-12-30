@@ -236,7 +236,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
             open = super::named_sections::left_open(&open, &s.blocks);
             match s.blocks.split_last() {
                 // A named section cannot hold it.
-                Some((Block::P(p), rest)) if open.is_empty() && !p.only_ends(rest.last()) => {
+                Some((Block::P(p), rest)) if open.is_empty() && !p.only_ends(rest.last()) && !s.line => {
                     e.then = true;
                     e.blocks(rest, &mut body, &mut rels);
                     e.paragraph(p, &mut body, &mut rels, Some(&sect));

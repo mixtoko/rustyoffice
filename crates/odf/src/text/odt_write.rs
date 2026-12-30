@@ -454,7 +454,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         // does not join the borders nor the space of the one before.
         if i > 0 && s.continuous && !columns && !part_of_page(i - 1) {
             if let Some(k) = b.find([' ', '>', '/']).filter(|_| b.starts_with("<text:") || b.starts_with("<table:")) {
-                b.insert_str(k, " ro:section=\"continuous\"");
+                b.insert_str(k, if d.sections[i - 1].line { " ro:section=\"continuous\" ro:line=\"true\"" } else { " ro:section=\"continuous\"" });
             }
         }
         if columns {

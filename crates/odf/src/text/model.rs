@@ -1284,6 +1284,8 @@ pub struct Section {
     /// Continues on the same page as the previous one (only the columns change).
     pub continuous: bool,
     pub blocks: Vec<Block>,
+    /// Its last paragraph, empty after a floating table, is a line that is seen: another one ends the section in Word.
+    pub line: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

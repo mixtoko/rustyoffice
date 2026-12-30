@@ -526,7 +526,7 @@ impl<'a> Reader<'a> {
         let first_line = self.master_pages.iter().find(|m| m.attr("style:name") == Some("Standard")).or(self.master_pages.first()).and_then(|m| m.attr("style:name")).unwrap_or("Standard").to_string();
         self.doc.mirrored = self.master_page(&first_line).and_then(|m| self.usage(m)) == Some("mirrored");
         self.page = self.page_of(&first_line);
-        self.sections.push(Section { page: self.page.clone(), continuous: false, blocks: vec![] });
+        self.sections.push(Section { page: self.page.clone(), continuous: false, blocks: vec![], line: false });
         for c in body.elems() {
             self.in_body(c);
         }
@@ -1399,10 +1399,10 @@ impl<'a> Reader<'a> {
         let s = self.sections.last_mut().unwrap();
         if s.blocks.is_empty() {
             let c = s.continuous;
-            *s = Section { page, continuous: continuous && c, blocks: vec![] };
+            *s = Section { page, continuous: continuous && c, blocks: vec![], line: false };
             return;
         }
-        self.sections.push(Section { page, continuous, blocks: vec![] });
+        self.sections.push(Section { page, continuous, blocks: vec![], line: false });
     }
 
     fn starts_page(&self, c: &E) -> bool {
@@ -1440,6 +1440,9 @@ impl<'a> Reader<'a> {
 
     fn in_body(&mut self, c: &'a E) {
         if c.attr("ro:section") == Some("continuous") {
+            if let Some(s) = self.sections.last_mut().filter(|_| c.attr("ro:line") == Some("true")) {
+                s.line = true;
+            }
             self.cut_columns();
         }
         match c.n.as_str() {

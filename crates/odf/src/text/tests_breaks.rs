@@ -712,6 +712,23 @@ fn a_section_in_the_same_page_is_still_one() {
     assert_eq!(a, b);
 }
 
+/// The empty line that a table with its own place hangs from is still one when a section ends after it, and is
+/// not one when it is what ends the section.
+#[test]
+fn a_section_after_a_floating_table() {
+    let sect = "<w:sectPr><w:type w:val=\"continuous\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1417\" w:right=\"1701\" w:bottom=\"1417\" w:left=\"1701\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr>";
+    let table = "<w:tbl><w:tblPr><w:tblpPr w:horzAnchor=\"margin\" w:tblpX=\"4000\" w:vertAnchor=\"text\" w:tblpY=\"100\"/><w:tblW w:w=\"2000\" w:type=\"dxa\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>";
+    let mut seen = vec![];
+    for line in ["", "<w:p/>"] {
+        let body = format!("{}{table}{line}<w:p><w:pPr>{sect}</w:pPr></w:p>{}{sect}", said("a"), said("b"));
+        let docx = super::tests_roundtrip::docx(&body, "", "", "", "");
+        let [a, b] = before_and_after(docx);
+        assert_eq!(a, b, "{line}");
+        seen.push(a);
+    }
+    assert_ne!(seen[0], seen[1]);
+}
+
 /// Other headers for the even pages, also with none, or with only that of those pages.
 #[test]
 fn even_pages_apart_stay_without_a_header() {
