@@ -143,7 +143,6 @@ impl<'a> Engine<'a> {
         a.fixed.retain(|f| f.0 != block);
         a.fixed.push((block, at));
         page.exclusions.extend(a.fixed.iter().filter_map(|f| Some(f.1.as_ref()?.1.clone())));
-        let (num, sec) = (page.num, page.sec);
         self.page_list.truncate(a.page);
         // Those taken of what is laid out again.
         if let Some(v) = &mut self.checkpoints {
@@ -152,8 +151,7 @@ impl<'a> Engine<'a> {
         *self.page_list.last_mut()? = page;
         (self.y, self.ceiling, self.floor, self.is_blank, self.col, self.y_max) = (start.2, start.3, start.4, start.5, a.col, a.y_max);
         self.remaining_notes.clear();
-        self.page_num = document::number(num, &self.doc.sections[sec].page_num_format);
-        self.page_value = (num, sec);
+        self.say_page();
         Some(start.6)
     }
     /// The text pushed aside took a table from `block` on, and its paragraph, to another page: the one

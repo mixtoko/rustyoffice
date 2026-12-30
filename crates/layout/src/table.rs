@@ -57,6 +57,12 @@ impl LaidRow {
         let cell = |(a, b): (&LaidCell, &LaidCell)| a.height.to_bits() == b.height.to_bits() && a.pieces.len() == b.pieces.len() && a.pieces.iter().zip(&b.pieces).all(piece);
         self.height.to_bits() == o.height.to_bits() && self.cells.len() == o.cells.len() && self.cells.iter().zip(&o.cells).all(cell)
     }
+    pub(crate) fn pieces(&self) -> impl Iterator<Item = &Piece> {
+        self.cells.iter().flat_map(|c| &c.pieces)
+    }
+    pub(crate) fn pieces_mut(&mut self) -> impl Iterator<Item = &mut Piece> {
+        self.cells.iter_mut().flat_map(|c| &mut c.pieces)
+    }
     /// The notes its text refers to.
     pub fn notes(&self) -> Vec<usize> {
         self.cells.iter().flat_map(|c| &c.pieces).flat_map(|p| p.notes.iter().copied()).collect()
@@ -284,6 +290,16 @@ impl Engine<'_> {
         self.broken |= m.varies && m.careful;
         t.rows.splice(from..m.to, rows);
     }
+    /// A row that was measured on another page and says its number, as it is on this one: nothing if it
+    /// has a part in others.
+    pub(crate) fn measure_again(&mut self, t: &mut LaidTable, m: &Measuring, i: usize) -> bool {
+        if m.goes_on(i) || m.goes_on(i + 1) || !t.rows[i].pieces().any(|z| self.is_of_another(z)) {
+            return false;
+        }
+        let Some(row) = self.rows_between(m, i, i + 1).pop() else { return false };
+        t.rows[i] = row;
+        true
+    }
     fn rows_between(&mut self, m: &Measuring, from: usize, to: usize) -> Vec<LaidRow> {
         #[cfg(test)]
         MEASURED.set(MEASURED.get() + to - from);
@@ -343,7 +359,13 @@ impl Engine<'_> {
                 let across = (c.w - k.margin[1] - k.margin[3]).max(4.);
                 let outside = self.over;
                 self.over = k.background.or(outside);
-                let p = self.turned_cell(k, room, (f.height + below > 0., f.height > 0. && f.exact), across);
+                let said = (f.height + below > 0., f.height > 0. && f.exact);
+                let before = std::mem::take(&mut self.says_page);
+                let mut p = self.turned_cell(k, room, said, across);
+                if self.says_page {
+                    self.keep_turned(k, room, said, across, &mut p);
+                }
+                self.says_page |= before;
                 self.over = outside;
                 c.height = p.height + c.margin[0] + c.margin[2];
                 (c.pieces, c.vertical) = (VecDeque::from([p]), Vertical::Top);
@@ -402,7 +424,7 @@ impl Engine<'_> {
 
     /// The text of a cell turned a quarter, `across` wide and at least `room` high, which the
     /// document may have said, and be exact.
-    fn turned_cell(&mut self, k: &Cell, room: f32, (said, exact): (bool, bool), across: f32) -> Piece {
+    pub(crate) fn turned_cell(&mut self, k: &Cell, room: f32, (said, exact): (bool, bool), across: f32) -> Piece {
         self.in_cell = true;
         let mut length = room.max(4.);
         // One inside another does not measure: each level would double the work.

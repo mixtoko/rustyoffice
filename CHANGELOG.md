@@ -8,7 +8,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: typing in columns that end at the same height, or in a section that begins in the middle of a page, only lays out the pages that change, as in the rest of the text. Each key laid out the whole document.
 
 ### Fixed
-- RustyWriter: the number of the page written in the text is the right one on the page where columns end at the same height. It could be that of the next page.
+- RustyWriter: the number of the page written in the text is that of the page where it is seen. In a paragraph, a table row, a footnote, a frame or a text box that went to the next page, whole or in part, it was that of the page before, and in repeated table headings always that of the first one.
+- RustyWriter: a `STYLEREF` field in the text shows the heading it is under. It showed the first one of its page.
+- RustyWriter: the table of contents and the references to a page say the right one for a heading that begins with a page break. They said the page before.
 - RustyImpress: a long header or footer of the notes pages and handouts goes on in more lines, beside the date and the number of the page. It was written over them and went out of the paper.
 - RustyWriter: the field that says how many pages a section has (`SECTIONPAGES`) says those of its section, in the text, in headers and footers, on the screen, in the PDF and in what is saved. It said those of the whole document. In an ODT, which does not have it, and in an RTF, each section gets its own number, although they share the header.
 - RustyWriter: saving a DOCX brings up to date the title and the file name written in a paragraph that also has a locked field. All of them stayed as they were.

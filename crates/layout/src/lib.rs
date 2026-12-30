@@ -648,6 +648,8 @@ mod tests_relayout;
 #[cfg(test)]
 mod tests_many_notes;
 #[cfg(test)]
+mod tests_page_fields;
+#[cfg(test)]
 mod layout_object_tests;
 #[cfg(test)]
 mod tests_letters;
