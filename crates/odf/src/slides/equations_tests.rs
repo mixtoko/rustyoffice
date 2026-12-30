@@ -217,3 +217,75 @@ fn copied_to_the_other_programs() {
         assert!(w.graphic.contains("xmlns:m="), "{}", w.graphic);
     }
 }
+
+/// One alone in a list is an object in ODF, which has neither a bullet nor lines: here it comes back to its
+/// place, with its bullet.
+#[test]
+fn one_alone_in_a_list_comes_back_as_it_was() {
+    let sheet = "ppt/slides/slide2.xml";
+    let math = r#"<a14:m xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main"><m:oMathPara xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:oMath><m:r><m:t>x+y</m:t></m:r></m:oMath></m:oMathPara></a14:m>"#;
+    let with = |nv: &str, place: &str, body: &str, pp: &str| {
+        let mut e = Editor::blank();
+        e.new_slide(Some(0), 1).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+        let x = String::from_utf8(q.part(sheet).unwrap()).unwrap();
+        let (a, b) = (x.find("<p:sp>").unwrap(), x.rfind("</p:sp>").unwrap() + 7);
+        let sp = format!("<p:sp><p:nvSpPr><p:cNvPr id=\"9\" name=\"Mine\"/><p:cNvSpPr/><p:nvPr>{nv}</p:nvPr></p:nvSpPr><p:spPr>{place}</p:spPr><p:txBody><a:bodyPr{body}/><a:lstStyle/><a:p>{pp}{math}</a:p></p:txBody></p:sp>");
+        q.set(sheet, format!("{}{sp}{}", &x[..a], &x[b..]).into_bytes());
+        q.write().unwrap()
+    };
+    let place = r#"<a:xfrm><a:off x="1000000" y="900000"/><a:ext cx="5000000" cy="2000000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>"#;
+    let marks = |b: &[u8]| {
+        let x = entry(b, sheet);
+        let k = x.find("<a14:m").unwrap();
+        let pp = x[..k].rfind("<a:pPr").map_or("", |i| &x[i..k]);
+        let of = |k: &str| pp.split(k).nth(1).and_then(|v| v.split(['"', '/']).next()).unwrap_or("").to_string();
+        (of("char=\""), of("buAutoNum type=\""), of("startAt=\""), of("marL=\""), of(" indent=\""), of("lvl=\""))
+    };
+    for (nv, place, body, pp, bullet) in [
+        ("", place, " anchor=\"t\"", "<a:pPr marL=\"342900\" indent=\"-342900\"><a:buFont typeface=\"Arial\"/><a:buChar char=\"\u{2022}\"/></a:pPr>", "\u{2022}"),
+        ("", place, " anchor=\"b\"", "<a:pPr marL=\"457200\" indent=\"-457200\" lvl=\"1\"><a:buFont typeface=\"Arial\"/><a:buAutoNum type=\"arabicPeriod\" startAt=\"3\"/></a:pPr>", "arabicPeriod"),
+        ("", place, " anchor=\"t\"", "", ""),
+        // With the bullet of its master.
+        ("<p:ph idx=\"1\"/>", "", "", "", "\u{2022}"),
+    ] {
+        let first = with(nv, place, body, pp);
+        let odp = from_pptx(&first).unwrap();
+        let c = entry(&odp.bytes, "content.xml");
+        assert_eq!((c.matches("./Formula 1").count(), c.matches(" ro:alone=").count()), (1, 1), "{c}");
+        assert_eq!(odp.warnings.iter().filter(|w| w.contains("ecuaciones que van solas")).count(), usize::from(!bullet.is_empty()), "{:?}", odp.warnings);
+        let back = to_pptx(&odp.bytes).unwrap().bytes;
+        assert_eq!(seen(&back), seen(&first), "{pp}");
+        let m = marks(&back);
+        assert!(bullet == m.0 || bullet == m.1, "{m:?}");
+        if !pp.is_empty() {
+            assert_eq!(m, marks(&first));
+        }
+        // Again it is the same.
+        let again = from_pptx(&back).unwrap().bytes;
+        assert_eq!(entry(&again, "content.xml"), entry(&from_pptx(&to_pptx(&again).unwrap().bytes).unwrap().bytes, "content.xml"));
+        // Moved in another program, it goes with its object; with another size, the object is what counts.
+        let edited = |from: &str, by: f32| {
+            let at = c.find(" ro:alone=").unwrap();
+            let i = c[..at].rfind(from).unwrap() + from.len();
+            let end = i + c[i..].find("cm\"").unwrap();
+            let v: f32 = c[i..end].parse().unwrap();
+            let mut q = ooxml::Package::from_bytes(odp.bytes.clone()).unwrap();
+            q.set("content.xml", format!("{}{}{}", &c[..i], v + by, &c[end..]).into_bytes());
+            seen(&to_pptx(&q.write().unwrap()).unwrap().bytes)
+        };
+        let (was, moved) = (seen(&first), edited("svg:x=\"", 2.54));
+        assert!((moved[0].2[0] - was[0].2[0] - 72).abs() <= 1 && (moved[0].2[1] - was[0].2[1]).abs() <= 1, "{moved:?} {was:?}");
+        assert_eq!(edited("svg:height=\"", 0.3).len(), 1);
+    }
+    // Whatever is said there, the document opens.
+    let c = with("", place, "", "<a:pPr><a:buChar char=\"-\"/></a:pPr>");
+    let odp = from_pptx(&c).unwrap().bytes;
+    let x = entry(&odp, "content.xml");
+    let said = x.split(" ro:alone=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    for bad in ["", ";", ";;;", &said.replace(' ', "  "), &said.replace("c - ", "c  "), &said.replace("c - ", "a x&lt; "), &said.replace(';', " 9;"), &said.replacen(|c: char| c.is_ascii_digit(), "99999999999999999999", 1), &"9 ".repeat(100_000)] {
+        let mut q = ooxml::Package::from_bytes(odp.clone()).unwrap();
+        q.set("content.xml", x.replace(&said, bad).into_bytes());
+        assert_eq!(seen(&to_pptx(&q.write().unwrap()).unwrap().bytes).len(), 1, "{bad:.60}");
+    }
+}

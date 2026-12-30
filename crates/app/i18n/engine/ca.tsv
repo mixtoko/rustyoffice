@@ -1548,3 +1548,6 @@ algunas formas inclinadas salen derechas	algunes formes inclinades surten dretes
 Las guías fonéticas que están sobre una parte de un campo se pierden.	Les guies fonètiques que estan sobre una part d'un camp es perden.
 Las guías fonéticas que están sobre algo más que texto, como un campo, no se guardan en RTF.	Les guies fonètiques que estan sobre alguna cosa més que text, com un camp, no es desen en RTF.
 Los encabezados y pies de una sección que empieza a mitad de página se guardan en ODT, pero otros programas enseñan los de la sección anterior.	Les capçaleres i els peus d'una secció que comença a mitja pàgina es desen en ODT, però altres programes mostren els de la secció anterior.
+las viñetas de las ecuaciones que van solas se guardan, pero otros programas no las enseñan	les vinyetes de les equacions que van soles es desen, però altres programes no les mostren
+el pie de las diapositivas cuyo patrón no tiene sitio para él se pierde	el peu de les diapositives el patró de les quals no té lloc per a ell es perd
+las miniaturas de otras páginas puestas en una diapositiva se pierden	les miniatures d’altres pàgines posades en una diapositiva es perden

@@ -485,3 +485,51 @@ fn an_odp_with_only_its_title_slide_keeps_the_footer_to_come() {
     let one = new(&mut e, 0);
     assert_eq!(e.footer(one), Footer::default());
 }
+
+/// The colours of a gradient that are of the theme are still of it, whichever way it runs.
+#[test]
+fn a_gradient_keeps_the_colours_of_the_theme() {
+    let stops = r#"<a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="40000"><a:srgbClr val="12AB34"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"><a:lumMod val="75000"/></a:schemeClr></a:gs>"#;
+    for (way, turn) in [(r#"<a:lin ang="2700000" scaled="0"/>"#, ""), (r#"<a:path path="circle"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path>"#, ""), (r#"<a:lin ang="0" scaled="0"/>"#, " rot=\"5400000\" flipH=\"1\"")] {
+        let mut q = ooxml::Package::from_bytes(presentation::edit::Editor::blank().bytes().unwrap()).unwrap();
+        let name = "ppt/slides/slide1.xml";
+        let x = String::from_utf8(q.part(name).unwrap()).unwrap();
+        let sp = format!("<p:sp><p:nvSpPr><p:cNvPr id=\"9\" name=\"g\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm{turn}><a:off x=\"900000\" y=\"900000\"/><a:ext cx=\"2000000\" cy=\"2000000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:gradFill rotWithShape=\"1\"><a:gsLst>{stops}</a:gsLst>{way}</a:gradFill></p:spPr></p:sp></p:spTree>");
+        q.set(name, x.replacen("</p:spTree>", &sp, 1).into_bytes());
+        let odp = super::from_pptx(&q.write().unwrap()).unwrap().bytes;
+        assert_eq!(part(&odp, "styles.xml").matches(" ro:theme=").count(), 2);
+        let back = super::to_pptx(&odp).unwrap().bytes;
+        let x = part(&back, name);
+        let list = x.split("<a:gsLst>").nth(1).unwrap().split("</a:gsLst>").next().unwrap();
+        assert!(list.matches("schemeClr val=\"accent1\"").count() == 1 && list.matches("schemeClr val=\"accent2\"><a:lumMod val=\"75000\"/>").count() == 1 && list.contains("12AB34"), "{list}");
+        // One that is seen as another colour is not that of the theme.
+        let mut q = ooxml::Package::from_bytes(odp).unwrap();
+        let s = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+        let i = s.find(" ro:theme=").unwrap() - 8;
+        q.set("styles.xml", format!("{}#00ff00{}", &s[..i], &s[i + 7..]).into_bytes());
+        let x = part(&super::to_pptx(&q.write().unwrap()).unwrap().bytes, name);
+        assert!(x.contains("<a:srgbClr val=\"00FF00\"/>") && x.matches("<a:schemeClr val=\"accent").count() == 1, "{x}");
+    }
+}
+
+/// What a slide has and a PPTX has no place for is said.
+#[test]
+fn what_is_lost_of_a_page_is_said() {
+    let decl = r#"<presentation:footer-decl presentation:name="f1">Helios</presentation:footer-decl>"#;
+    let page = |decl: &str, attributes: &str, shapes: &str, shown: &str| {
+        let d = String::from_utf8(deck("", decl, attributes, shapes)).unwrap().replace("presentation:display-date-time=", &format!("presentation:display-footer=\"{shown}\" presentation:display-date-time="));
+        super::to_pptx(d.as_bytes()).unwrap().warnings
+    };
+    let quoted = r#" presentation:use-footer-name="f1""#;
+    let says = |v: &[String], w: &str| v.iter().any(|x| x.contains(w));
+    let v = page(decl, quoted, "", "true");
+    assert!(says(&v, "pie de las diapositivas"), "{v:?}");
+    for v in [page(decl, quoted, "", "false"), page(decl, "", "", "true"), page("", "", "", "true")] {
+        assert!(v.is_empty(), "{v:?}");
+    }
+    let v = page("", "", r#"<draw:page-thumbnail svg:x="1cm" svg:y="1cm" svg:width="6cm" svg:height="4cm" draw:page-number="1"/>"#, "true");
+    assert!(says(&v, "miniaturas"), "{v:?}");
+    // That of its notes is not one of those.
+    let v = page("", "", r#"<presentation:notes><draw:page-thumbnail svg:width="6cm" svg:height="4cm" draw:page-number="1"/></presentation:notes>"#, "true");
+    assert!(v.is_empty(), "{v:?}");
+}
