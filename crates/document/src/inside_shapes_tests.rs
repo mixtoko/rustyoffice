@@ -158,3 +158,27 @@ fn also_in_a_header() {
     e.undo(false);
     assert!(has(&mut e));
 }
+
+/// What is typed is read alone, next to what there was: the numbers in its shapes went on from there.
+#[test]
+fn a_list_in_a_shape_counts_the_same_after_typing() {
+    let (mut e, s, ..) = open(&drawing(&wsp(0, 0, 0, TEXT)));
+    let numbers = |e: &Editor| {
+        let mut v = vec![];
+        crate::paragraphs(&e.doc.sections[0].blocks, &mut |p| if let Some(m) = &p.mark { v.push((p.id, m.text.clone())) });
+        v
+    };
+    let mut ids = vec![];
+    crate::paragraphs(&e.doc.sections[0].blocks, &mut |p| ids.push(p.id));
+    let all = (s.0, TextPos { p: ids[2], i: 4 });
+    for from in [1, 0] {
+        e.paragraphs_with((TextPos { p: ids[from], i: 0 }, all.1), &ParaFormat::List(Some(true))).unwrap();
+        let had = numbers(&e);
+        assert_eq!(had.len(), 3 - from);
+        for p in ids[from..].iter().copied().chain([ids[0]]) {
+            let at = TextPos { p, i: 0 };
+            e.write((at, at), "x", &[]).unwrap();
+            assert_eq!(numbers(&e), had, "{from}");
+        }
+    }
+}

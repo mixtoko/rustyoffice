@@ -1653,7 +1653,11 @@ impl Editor {
         }
         let mut refs = vec![];
         let mut body = self.tree.root.child("body")?.childless();
-        for x in before.iter().chain(after) {
+        for (i, x) in before.iter().chain(after).enumerate() {
+            if i == before.len() {
+                let again = self.e(crate::reader::COUNT_AGAIN, &[]);
+                body.children.push(Child::E(again));
+            }
             let mut x = (*x).clone();
             x.walk_mut(&mut |e| {
                 if is_note(e) {
