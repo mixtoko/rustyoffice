@@ -1,5 +1,5 @@
 //! Copies set apart, and the format painter.
-use super::super::dialog::{number, Act, Content, Control, Dialog};
+use super::super::dialog::{number, whole, Act, Content, Control, Dialog};
 use super::super::measures::{self, CM};
 use super::objects::{cm, trim};
 use super::*;
@@ -169,7 +169,7 @@ impl Content for Duplicate {
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let n = |id: u8, a: f64, b: f64| number(d.text(id)).filter(|v| (a..=b).contains(v)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(id).trim(), trim(a as f32), trim(b as f32)));
         let away = |id: u8| measures::between(d.text(id), -140. * CM..=140. * CM);
-        let (copies, x, y, turn) = (n(COPIES, 1., 100.)?.round() as usize, away(RIGHT)?, away(DOWN)?, n(TURN, -360., 360.)? as f32);
+        let (copies, x, y, turn) = (whole(n(COPIES, 1., 100.)?)? as usize, away(RIGHT)?, away(DOWN)?, n(TURN, -360., 360.)? as f32);
         let series = Series { copies, step: (x, y), turn, grow: (away(WIDER)?, away(TALLER)?), colors: self.colored.then_some(self.colors) };
         app.with_slides(|v, f| {
             v.ensure(f);

@@ -207,17 +207,23 @@ impl Content for Print {
             }
             ::spreadsheet::input::number(&t, 0., false).map(|n| Some(n.0 as f32)).ok_or_else(|| "Escribe un número".to_string())
         };
+        let count = |id: u8| -> Result<Option<u32>, String> {
+            let same = self.was.2.iter().any(|f| f.0 == id && f.1 == d.text(id));
+            match num(id)?.map(f64::from).map(whole).transpose()? {
+                Some(n) if !same && !(0. ..=32_767.).contains(&n) => Err(trf!("Escribe un número entre {} y {}", 0, 32_767)),
+                n => Ok(n.map(|n| n as u32)),
+            }
+        };
         let (fit, scale) = match self.mode {
             1 => (None, num(SCALE)?.ok_or("Escribe la escala")? / 100.),
             2 => {
-                let p = |id| num(id).map(|n| n.map_or(0, |n| n.round().max(0.) as u32));
-                (Some((p(WIDTH)?, p(HEIGHT)?)), 1.)
+                (Some((count(WIDTH)?.unwrap_or(0), count(HEIGHT)?.unwrap_or(0))), 1.)
             }
             _ => (None, 1.),
         };
         let (rows, cols) = (read_rows(&form::typed(app, d.text(ROWS)))?, read_columns(&form::typed(app, d.text(COLUMNS)))?);
         let i = self.sheet;
-        let look = PageLook { first_page: num(FIRST)?.map(|n| n.round().max(0.) as u32), ..self.look };
+        let look = PageLook { first_page: count(FIRST)?, ..self.look };
         let side = |id: u8, was: f32, range| if measures::kept(d.text(id), was) == Some(was) { Ok(was) } else { measures::between(d.text(id), range) };
         let mut on = PaperSetup { paper: (side(PAPER_WIDTH, self.on.paper.0, PAPER_SIDES)?, side(PAPER_HEIGHT, self.on.paper.1, PAPER_SIDES)?), ..self.on };
         // One of the list is exactly of its size, if it was chosen now.
