@@ -3424,7 +3424,8 @@ impl App {
         if let (Drag::Selection, Some(View::Word(v))) = (&a, self.tabs.get_mut(self.current).map(|p| &mut p.view)) {
             v.settle_ranges();
         }
-        if a != Drag::No && self.use_brush() {
+        // What is dragged on the way there is not what it is for.
+        if a == Drag::Selection && self.use_brush() {
             return None;
         }
         let still = (x - self.pressed.0).abs() < 4. && (y - self.pressed.1).abs() < 4.;

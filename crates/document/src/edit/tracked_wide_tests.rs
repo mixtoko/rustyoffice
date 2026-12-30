@@ -384,6 +384,12 @@ pub(super) struct Edit {
     pub make: Do,
     pub recorded: bool,
 }
+/// Taken to one of its places, that many sixths on.
+fn dragged(e: &mut Editor, s: Selection, k: usize, copies: bool) -> R<Selection> {
+    let v = places(e);
+    let to = v[v.len() * k / 6];
+    e.move_words(s, to, copies)
+}
 pub(super) fn keys(e: &mut Editor, mut s: Selection, t: &str) -> R<Selection> {
     for c in t.chars() {
         s = e.write(s, &c.to_string(), &[])?;
@@ -591,7 +597,7 @@ pub(super) fn edits() -> Vec<Edit> {
     add("bookmark", Any, |e, s| e.set_bookmark(s, "marca"));
     v
 }
-/// Replacing from one paragraph to another. Apart: in a sweep they go after the others, so that a few of all
+/// Replacing from one paragraph to another, and dragging. Apart: in a sweep they go after the others, so that a few of all
 /// of those are always the same few.
 fn line_edits() -> Vec<Edit> {
     use On::*;
@@ -603,6 +609,13 @@ fn line_edits() -> Vec<Edit> {
     add("two ends are one", Caret, |e, s| find(e, s, "\\n\\n+", "\\n", true, false));
     add("one line of each letter", Caret, |e, s| find(e, s, "([a-c])", "$1\\n", true, false));
     add("lines the other way round", Caret, |e, s| find(e, s, "(\\w*)\\n(\\w*)", "$2\\n$1", true, false));
+    // As with the mouse, somewhere in between: in a field, a link, a cell or a text box.
+    add("drag to the first part", Selection, |e, s| dragged(e, s, 1, false));
+    add("drag to the second part", Selection, |e, s| dragged(e, s, 2, false));
+    add("drag to the third part", Selection, |e, s| dragged(e, s, 3, false));
+    add("drag to the fourth part", Selection, |e, s| dragged(e, s, 4, false));
+    add("drag to the last part", Selection, |e, s| dragged(e, s, 5, false));
+    add("drag a copy to the middle", Selection, |e, s| dragged(e, s, 3, true));
     add("spaces are lines", Caret, |e, s| find(e, s, " ", "^p^px", false, false));
     v
 }
@@ -938,7 +951,7 @@ fn what_went_wrong_once() {
         ("text box", "0:0-0:3", &["column break", "cut", "enter", "enter and letters", "hide", "page break", "paste a paragraph", "paste a table of html", "paste cells", "picture", "section break"]),
         ("text box", "0:0-2:0", &["paste it all"]),
         ("text box", "0:1-0:1", &["delete", "delete a word", "delete and letter", "delete three times"]),
-        ("text box", "0:1-0:2", &["delete the selection", "drag to the start"]),
+        ("text box", "0:1-0:2", &["delete the selection", "drag to the start", "drag to the third part"]),
         ("text box", "0:1-0:3", &["enter twice and backspace", "tab"]),
         ("text box", "0:1-2:0", &["drag to the end", "paste a paragraph"]),
         ("text box", "0:2-0:2", &["backspace", "backspace a word", "backspace and letter", "dashes to line"]),
@@ -974,7 +987,7 @@ fn what_went_wrong_once() {
         ("marks of others", "2:0-2:0", &["index"]),
         ("comment and bookmark in a word", "0:4-0:5", &["bibliography", "index", "contents", "figures"]),
     ];
-    let (docs, edits) = (bodies(), edits());
+    let (docs, edits) = (bodies(), edits().into_iter().chain(line_edits()).collect::<Vec<_>>());
     let mut wrong = vec![];
     for (body, places, names) in CASES {
         let (name, body) = docs.iter().find(|b| b.0 == *body).unwrap();

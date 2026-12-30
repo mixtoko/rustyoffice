@@ -88,7 +88,7 @@ impl SheetView {
                         if !inside(area, c[0] + c[2] / 2., c[1] + c[3] / 2.) {
                             continue;
                         }
-                        let collapsed = e.collapsed(rows).contains(&r);
+                        let collapsed = h.folded(rows, r);
                         button(o, c, if collapsed { "+" } else { "−" }, OutlineButton::Group(rows, r), &mut buttons);
                     }
                 }

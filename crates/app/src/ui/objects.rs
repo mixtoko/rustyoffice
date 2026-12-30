@@ -227,7 +227,8 @@ impl App {
         let dragging = matches!(self.dnd, Drag::Object { .. });
         if dragging {
             self.dnd = Drag::No;
-            if let Some(v) = self.sheet_view() {
+            // The key may have gone to another document.
+            for v in self.tabs.iter_mut().filter_map(|p| if let View::Sheet(v) = &mut p.view { Some(v) } else { None }) {
                 v.picked.ghosts.clear();
                 v.picked.line = None;
                 v.picked.sites.clear();

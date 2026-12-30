@@ -17,6 +17,17 @@ fn dash_of(name: &str) -> usize {
     DASHES.iter().position(|d| d.1 == near).unwrap_or(0)
 }
 
+/// Moves an object, or a copy of it that is `id` from then on, in one step.
+fn leave(e: &mut Editor, s: Selection, id: &mut u32, copy: bool, to: impl FnOnce(&mut Editor, Selection, u32) -> Result<Selection, String>) -> Result<Selection, String> {
+    e.as_one(|e| {
+        let mut s = s;
+        if copy {
+            let (after, new) = e.duplicate_objects(s, &[*id])?;
+            (s, *id) = (after, *new.first().ok_or("no se encuentra el objeto")?);
+        }
+        to(e, s, *id)
+    })
+}
 const SCALE: &str = "Escala (% del original)";
 const TURN: &str = "Giro (grados)";
 pub(super) const FITS_TEXT: &str = "Ajustar el alto al texto";
@@ -437,7 +448,32 @@ impl App {
             t.until = (x, y);
         }
     }
+    /// Where the drag says that the chosen one goes, in the window: its box and its angle.
+    #[cfg(test)]
+    pub(in crate::ui) fn object_goes(&mut self) -> Option<(u32, [f32; 5])> {
+        let (t, m) = (self.writer_layout.drag_obj?, self.mods);
+        let (ov, c) = self.selected_box()?;
+        let (n, turn) = t.result(c, ov.turn, m, self.is_image(ov.id))?;
+        // One in line goes where its text does.
+        let at = if ov.floating { [n[0], n[1]] } else { [f32::NAN; 2] };
+        (ov.floating || t.handle.is_some()).then_some((ov.id, [at[0], at[1], n[2], n[3], turn]))
+    }
+    /// Where the chosen one is.
+    #[cfg(test)]
+    pub(in crate::ui) fn object_is(&mut self) -> Option<(u32, [f32; 5])> {
+        let (ov, n) = self.selected_box()?;
+        Some((ov.id, [n[0], n[1], n[2], n[3], ov.turn]))
+    }
     pub(in crate::ui) fn layout_release(&mut self, x: f32, y: f32) {
+        let inside = crate::inside(self.content, x, y);
+        let seen = self.vw_layout().filter(|_| inside).map(|v| v.seen_from().1);
+        self.layout_let_go(x, y);
+        // What was dragged is where the mouse is: the view does not go off to the cursor.
+        if let (Some(v), Some(y)) = (self.vw_layout(), seen) {
+            v.scroll_to(true, y);
+        }
+    }
+    fn layout_let_go(&mut self, x: f32, y: f32) {
         if self.ruler_release(x, y) {
             return;
         }
@@ -675,19 +711,17 @@ impl App {
             }
             let before = self.vw_layout().and_then(|v| v.version());
             let mut left = id;
-            self.edit_word(|e, s| {
-                e.as_one(|e| {
-                    let mut s = s;
-                    if copy {
-                        let (after, new) = e.duplicate_objects(s, &[id])?;
-                        (s, left) = (after, *new.first().ok_or("no se encuentra el objeto")?);
-                    }
-                    e.move_object_to(s, left, y[0], p, y[1])
-                })
-            });
+            self.edit_word(|e, s| leave(e, s, &mut left, copy, |e, s, id| e.move_object_to(s, id, y[0], p, y[1])));
             let Some(v) = self.vw_layout().filter(|v| v.version() != before) else { return None };
-            let far = v.find_object(left, to.0).map_or(f32::MAX, |o| if o.page_idx == to.0 { (o.bbox[0] - to.1).hypot(o.bbox[1] - to.2) } else { 10_000. });
+            let there = v.find_object(left, to.0);
+            let far = there.map_or(f32::MAX, |o| if o.page_idx == to.0 { (o.bbox[0] - to.1).hypot(o.bbox[1] - to.2) } else { 10_000. });
             if far < 2. || k == TRIES || best.is_some_and(|b| (b.1, b.2) == (p, y)) {
+                // What the text goes round does not hang from it below its body: there it is placed from the page.
+                if there.is_some_and(|o| o.page_idx == to.0 && to.2 > o.bbox[1] + 2. && (o.bbox[0] - to.1).abs() < 2.) {
+                    self.in_word(|v, f| if v.undo(f, false) { Ok(()) } else { Err("no se puede editar".into()) })?;
+                    left = id;
+                    self.edit_word(|e, s| leave(e, s, &mut left, copy, |e, s, id| e.move_object_on_page(s, id, y[0], p, to.2).or_else(|_| e.move_object_to(s, id, y[0], p, y[1]))));
+                }
                 return Some(left);
             }
             if best.is_none_or(|b| far < b.0) {

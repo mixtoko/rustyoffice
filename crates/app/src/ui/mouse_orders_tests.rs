@@ -47,6 +47,36 @@ thread_local! {
 /// What a move may take, in seconds of processor: these programs are compiled without most of what makes them fast.
 const MOVE: f64 = 0.4;
 
+/// What a drag shows: where each thing goes, as five numbers with its angle.
+fn goes(w: &mut Walk) -> (&'static str, Vec<[f32; 5]>) {
+    match w.app.dnd {
+        Drag::Impress => ("slides", w.app.dragged_to().into_iter().map(|t| t.1).collect()),
+        Drag::WriterLayout => ("text", w.app.object_goes().into_iter().map(|t| t.1).collect()),
+        Drag::Object { .. } => ("sheet", w.app.sheet_view().map(|v| v.picked.ghosts.iter().map(|g| { let b = g.0.map(|x| x as f32); [b[0], b[1], b[2], b[3], g.1] }).collect()).unwrap_or_default()),
+        Drag::Fill(_) | Drag::Cells { .. } => ("cells", w.app.sheet_view().and_then(|v| v.fill).map(|r| [r.f0 as f32, r.c0 as f32, r.f1 as f32, r.c1 as f32, 0.]).into_iter().collect()),
+        _ => ("", vec![]),
+    }
+}
+/// What has not been left where it was shown. It may be higher, if what is written in it needs so.
+fn elsewhere(w: &mut Walk, kind: &str, to: &[[f32; 5]]) -> Option<String> {
+    if to.is_empty() || w.app.tabs.len() != 1 {
+        return None;
+    }
+    let is: Vec<[f32; 5]> = match kind {
+        "slides" => w.app.slides()?.shapes().iter().map(|f| [f.bbox[0], f.bbox[1], f.bbox[2], f.bbox[3], f.rotation]).collect(),
+        "text" => w.app.object_is().into_iter().map(|t| t.1).collect(),
+        "sheet" => {
+            let v = w.app.sheet_view()?;
+            let picks = v.picks();
+            picks.iter().filter_map(|i| v.sheet()?.item_box(*i)).map(|b| { let b = b.map(|x| x as f32); [b[0], b[1], b[2], b[3], 0.] }).collect()
+        }
+        _ => w.app.ranges().iter().map(|r| [r.f0 as f32, r.c0 as f32, r.f1 as f32, r.c1 as f32, 0.]).collect(),
+    };
+    let near = |a: &[f32; 5], b: &[f32; 5]| (0..4).all(|k| a[k].is_nan() || (a[k] - b[k]).abs() < 1.5 || k == 3 && b[3] > a[3]) && (kind == "sheet" || (a[4] - b[4] + 180.).rem_euclid(360.) - 180. < 1.);
+    let lost: Vec<_> = to.iter().filter(|a| !is.iter().any(|b| near(a, b))).collect();
+    (!lost.is_empty()).then(|| format!("{lost:.1?} is not in {is:.1?}"))
+}
+
 impl Gesture {
     pub(super) fn said(&self) -> String {
         let (x, y) = self.at;
@@ -163,7 +193,16 @@ impl Gesture {
                     moved(w, a + 3., b + 3.);
                     w.app.release(a + 3., b + 3.);
                 } else {
+                    let (kind, to) = goes(w);
+                    // What is refused is said.
+                    let k = w.app.current;
+                    w.app.tabs[k].note = None;
                     w.app.release(a, b);
+                    let refused = w.app.tabs[k].note.is_some();
+                    w.settle();
+                    if let Some(l) = (!refused && !matches!(end, Ends::Both | Ends::Key(_))).then(|| elsewhere(w, kind, &to)).flatten() {
+                        return vec![(format!("DROP {kind}"), l)];
+                    }
                 }
             }
         }
@@ -469,4 +508,66 @@ const SHORT: &[&str] = &["writer/table/^Home Down ^Right ^+Right", "writer/pictu
 #[test]
 fn a_few_mouse_orders() {
     a_few("mouse_orders::mouse_orders", SHORT, 6);
+}
+
+/// What each move takes in a big file, with what it paints, and letting go, in milliseconds of processor. Compiled as
+/// the program is: `COST_FILE=big.docx cargo test --release -p app moves_in_a_big_file -- --ignored --nocapture`.
+/// With `COST_KEYS` those keys are pressed first, and with `COST_CLICK=x,y` it is clicked there.
+#[test]
+#[ignore = "run apart, with a big file"]
+fn moves_in_a_big_file() {
+    let Some(file) = std::env::var_os("COST_FILE") else { return };
+    let keys = std::env::var("COST_KEYS").unwrap_or_default();
+    let click = std::env::var("COST_CLICK").ok().and_then(|s| s.split_once(',').map(|(a, b)| (a.parse::<f32>().unwrap(), b.parse::<f32>().unwrap())));
+    let mut w = Walk::new(|_| {}, (1280, 860), false);
+    w.app.open(file.into());
+    w.settle();
+    w.keys(&keys);
+    if let Some((x, y)) = click {
+        w.app.move_to(x, y);
+        w.app.press(x, y, Mods::default(), 1);
+        w.app.release(x, y);
+    }
+    w.settle();
+    let ms = |t: &testdir::CpuTimer| t.elapsed().as_secs_f64() * 1e3;
+    let mut hover = vec![];
+    for k in 0..60 {
+        let t = testdir::CpuTimer::start();
+        if w.app.move_to(20. + 20. * k as f32, 200. + 9. * k as f32).0 {
+            w.paint(1.);
+        }
+        hover.push(ms(&t));
+    }
+    hover.sort_by(f64::total_cmp);
+    println!("@@ hover: {:.1} usual, {:.1} worst", hover[30], hover[59]);
+    for (kind, at) in places(&mut w) {
+        for (x, y) in [at[0], at[at.len() / 2]] {
+            let (x, y) = (x as f32, y as f32);
+            let was = recover::version(&w.app.tabs[0]);
+            w.app.move_to(x, y);
+            let t = testdir::CpuTimer::start();
+            w.app.press(x, y, Mods::default(), 1);
+            w.paint(1.);
+            let (pressed, held, mut v) = (ms(&t), w.app.dnd != Drag::No, vec![]);
+            for k in 1..=30 {
+                let t = testdir::CpuTimer::start();
+                if w.app.move_to(x + 3. * k as f32, y + 4. * k as f32).0 {
+                    w.paint(1.);
+                }
+                v.push(ms(&t));
+            }
+            let t = testdir::CpuTimer::start();
+            w.app.release(x + 90., y + 120.);
+            w.paint(1.);
+            let left = ms(&t);
+            v.sort_by(f64::total_cmp);
+            println!("@@ {kind} {x},{y}{}: {:.1} usual, {:.1} worst, press {pressed:.1}, let go {left:.1}", if held { "" } else { " (nothing held)" }, v[15], v[29]);
+            w.settle();
+            w.app.key(Key::Esc, Mods::default(), None);
+            if recover::version(&w.app.tabs[0]) != was {
+                undo(&mut w);
+            }
+            w.settle();
+        }
+    }
 }

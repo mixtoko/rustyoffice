@@ -5,6 +5,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: the button of a group of rows or columns that a file brings hidden, without saying that it is folded, opens it with one click instead of two.
+- Choosing something else with the keyboard with the button of the mouse still down, as with select all, gives up what was being dragged. It was done to everything: changing the height of a row changed all of them.
+- RustyCalc: a range dragged beyond the edge of the window is left where it was being shown, not some rows further.
+- RustyWriter: letting go of a picture, a shape or a table after moving, sizing or turning it no longer takes the view to where the cursor is.
+- RustyWriter: a picture or a shape that the text goes round, moved below the last line that fits in the page, stays where it is left. It went back up.
+- RustyWriter: with tracked changes, a text that has a text box cannot be dropped inside that box. Accepting the change lost both.
+- RustyImpress and RustyDraw: a connector dragged on its own goes with the mouse, and lets go of the shapes that stay, as in PowerPoint. It went back to its place.
+- RustyWriter: a paragraph that begins or ends with two page breaks, as a blank page leaves it, does not stop the document from being saved in ODT.
+- RustyCalc: filling down, up or to a side several chosen ranges that share a cell, or the same one twice, no longer leaves a workbook that cannot be saved.
+- RustyWriter: a picture dragged from a header, a footer or a note to the text, or the other way, is still that picture. It was seen as one that cannot be opened, or as another one.
+- The format brush paints what is chosen next, not what was chosen when a bar at the side, the border of a column or a shape is dragged on the way there.
+- Escape while choosing text with the format brush puts the brush away without painting, also with Shift held.
 - On Linux, the library that talks to the screen readers (zbus and zvariant) is up to date: another program of the same session could close that connection or use up memory (RUSTSEC-2026-0740 and RUSTSEC-2026-0741).
 - RustyCalc: Escape with the button of the mouse still down leaves everything as it was when what is dragged is a range, the fill, the width of a column, the height of a row, the tab of a sheet, the bar of a split window, a page break, a box around objects, a timeline or a control. It was dropped all the same on letting the button go.
 - RustyWriter: Escape also gives up the drag of the border of a table column and of the selected text.

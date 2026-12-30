@@ -897,6 +897,7 @@ impl Editor {
     #[allow(clippy::type_complexity)]
     pub(crate) fn change_unrecorded(&mut self, l: &mut Workbook, all: Vec<(usize, Vec<(u32, u32, Option<Content>, Option<u16>)>)>) -> R<Vec<Snapshot>> {
         self.wait_graph(l);
+        let all: Vec<_> = all.into_iter().map(|(i, v)| (i, once(v))).collect();
         for (i, v) in &all {
             self.allowed(l, *i, v.iter().map(|x| (x.0, x.1, x.2.is_some())))?;
         }
@@ -2777,6 +2778,28 @@ fn arrays_astray(x: &Sheet, y: &Sheet) -> HashSet<(u32, u32)> {
 /// How many rows have something in the longest sheet, if there are arrays that want to know.
 fn rows_in_use(l: &Workbook, arrays: &[Pos]) -> Option<u32> {
     (!arrays.is_empty()).then(|| l.sheets.iter().map(|h| h.rows_in_use()).max().unwrap_or(0))
+}
+
+/// Each cell once, with the last thing said of it: ranges that are chosen may share some.
+fn once(v: Vec<crate::cells::Change>) -> Vec<crate::cells::Change> {
+    if v.windows(2).all(|w| (w[0].0, w[0].1) < (w[1].0, w[1].1)) || v.windows(2).all(|w| (w[0].1, w[0].0) < (w[1].1, w[1].0)) {
+        return v;
+    }
+    let mut at = std::collections::HashMap::with_capacity(v.len());
+    let mut o: Vec<crate::cells::Change> = Vec::with_capacity(v.len());
+    for x in v {
+        match at.entry((x.0, x.1)) {
+            std::collections::hash_map::Entry::Vacant(e) => {
+                e.insert(o.len());
+                o.push(x);
+            }
+            std::collections::hash_map::Entry::Occupied(e) => {
+                let k = &mut o[*e.get()];
+                (k.2, k.3) = (x.2.or(k.2.take()), x.3.or(k.3));
+            }
+        }
+    }
+    o
 }
 
 /// First difference between what is visible and what has been saved.

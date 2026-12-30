@@ -196,7 +196,7 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
         v.sort_unstable();
         v
     };
-    let k = d.roll(30);
+    let k = d.roll(35);
     println!("== {k} in {i}, {f} {c} {n} {r:?}");
     // Some cannot be done, and then nothing changes.
     let done: Result<(), String> = match k {
@@ -226,6 +226,16 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
         13 => e.sort(l, i, Range { f0: 1, c0: 0, f1: 8, c1: 6 }, c, n > 0),
         14 => e.show_rows(l, i, true, &[(f, f + 1)], n > 0),
         15 => e.write(l, i, vec![(f, c, d.one(&["5", "", "hola", "=A1*2", "=SUMA(Uno!A1:B4)", "texto largo que no cabe"]).to_string())]),
+        // What the mouse does: moved or copied somewhere else, and filled to any side.
+        30..=32 => {
+            let (tf, tc) = (d.roll(12) as u32, d.roll(7) as u32);
+            e.drag_cells(l, i, r, Range { f0: tf, c0: tc, f1: tf + r.f1 - r.f0, c1: tc + r.c1 - r.c0 }, n < 0).map(drop)
+        }
+        33 | 34 => {
+            let by = 1 + d.roll(4) as u32;
+            let to = [Range { f1: r.f1 + by, ..r }, Range { f0: r.f0.saturating_sub(by), ..r }, Range { c1: r.c1 + by, ..r }, Range { c0: r.c0.saturating_sub(by), ..r }][d.roll(4)];
+            e.fill_in(l, i, r, to)
+        }
         27..=29 => {
             let x = d.one(&ARRAYS);
             e.write(l, i, vec![(f, c, x.to_string())])

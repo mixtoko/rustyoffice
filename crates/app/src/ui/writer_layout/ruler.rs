@@ -325,6 +325,12 @@ impl App {
         d.at = (x, y);
         true
     }
+    /// Where the marks of the first line, the left and the right are across the window, and 90 points on.
+    #[cfg(test)]
+    pub(super) fn ruler_marks(&mut self) -> [f32; 4] {
+        let Some((page, Some((p, s)))) = self.ruled() else { panic!("no ruler") };
+        [p.place(s, p.left + p.first), p.place(s, p.left), p.end(s), p.place(s, 90.)].map(|x| page.x + x * page.k)
+    }
     pub(super) fn ruler_release(&mut self, x: f32, y: f32) -> bool {
         let Some(mut d) = self.writer_layout.ruler.drag.take() else { return false };
         d.at = (x, y);
