@@ -70,7 +70,8 @@ En ODT la numeración de líneas es la misma en todo el documento: la de cada se
 En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	In RTF the protection of the document goes without its password: anyone can lift it.
 En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	In ODT the protection of the document goes without its password: with other programs anyone can lift it.
 En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	In ODT the document is not protected: with other programs anyone can change it.
-Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Borders that are only on the first page of a section, or on all but that one, are saved in ODT on every page.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT, pero otros programas los enseñan en todas.	Borders that are only on the first page of a section, or on all but that one, are saved in ODT, but other programs show them on every page.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en RTF en todas.	Borders that are only on the first page of a section, or on all but that one, are saved in RTF on every page.
 los sonidos al hacer clic se pierden	the sounds of clicks are lost
 los párrafos distribuidos de lado a lado quedan justificados	paragraphs distributed from side to side become justified
 los degradados que no salen del centro cambian un poco	gradients that do not start from the center change a little
@@ -313,7 +314,7 @@ No es un documento de Word.	Not a Word document.
 XML dañado: {}	damaged XML: {}
 instrucción sin cerrar	unclosed instruction
 cierre de más	extra closing tag
-La alineación vertical de la página no se guarda en ODT.	Vertical page alignment is not saved in ODT.
+La alineación vertical de la página se guarda en ODT, pero otros programas ponen el texto arriba.	Vertical page alignment is saved in ODT, but other programs put the text at the top.
 Hay contenido incrustado de otro formato que no se ve.	There is embedded content of another format that is not shown.
 Las ecuaciones se convierten en texto sencillo.	Equations are converted to plain text.
 Las formas de dibujo no se guardan en ODT.	Drawing shapes are not saved in ODT.

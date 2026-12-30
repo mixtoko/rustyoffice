@@ -65,7 +65,8 @@ En ODT la numeración de líneas es la misma en todo el documento: la de cada se
 En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	W RTF ochrona dokumentu jest zapisywana bez hasła: każdy może ją usunąć.
 En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	W ODT ochrona dokumentu jest zapisywana bez hasła: w innych programach każdy może ją usunąć.
 En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	W ODT dokument nie jest chroniony: w innych programach każdy może go zmienić.
-Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Obramowania tylko na pierwszej stronie sekcji albo na wszystkich poza nią są zapisywane w ODT na wszystkich stronach.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT, pero otros programas los enseñan en todas.	Obramowania tylko na pierwszej stronie sekcji albo na wszystkich poza nią są zapisywane w ODT, ale inne programy pokazują je na wszystkich stronach.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en RTF en todas.	Obramowania tylko na pierwszej stronie sekcji albo na wszystkich poza nią są zapisywane w RTF na wszystkich stronach.
 los sonidos al hacer clic se pierden	dźwięki kliknięcia zostają utracone
 los párrafos distribuidos de lado a lado quedan justificados	akapity rozłożone od brzegu do brzegu stają się wyjustowane
 los degradados que no salen del centro cambian un poco	gradienty, które nie wychodzą ze środka, nieco się zmieniają
@@ -305,7 +306,7 @@ No es un documento de Word.	To nie jest dokument programu Word.
 XML dañado: {}	uszkodzony XML: {}
 instrucción sin cerrar	niezamknięta instrukcja
 cierre de más	nadmiarowy znacznik zamykający
-La alineación vertical de la página no se guarda en ODT.	Wyrównanie strony w pionie nie jest zapisywane w ODT.
+La alineación vertical de la página se guarda en ODT, pero otros programas ponen el texto arriba.	Wyrównanie strony w pionie jest zapisywane w ODT, ale inne programy umieszczają tekst u góry.
 Hay contenido incrustado de otro formato que no se ve.	Dokument zawiera osadzoną zawartość w innym formacie, która nie jest wyświetlana.
 Las ecuaciones se convierten en texto sencillo.	Formuły są przekształcane w zwykły tekst.
 Las formas de dibujo no se guardan en ODT.	Kształty rysunkowe nie są zapisywane w ODT.

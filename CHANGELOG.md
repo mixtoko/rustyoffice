@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- Dialogs refuse decimals where only whole numbers are kept, instead of rounding them without saying so: copies, lines of a drop cap, first page of a sheet, seconds between passes of a show, percentages of charts and others.
+- RustyWriter: a drop cap no longer takes the colour, font or bold of a style given only to its paragraph when it goes to ODT.
+- RustyWriter: saving as ODT no longer says that the vertical alignment of the page and the borders of only some pages are lost: they are kept, and it says that other programs do not show them.
 - RustyImpress: an ODP keeps the paragraph margins that go out of the text box, and the font of the numbers of a list from a PPTX.
 - RustyImpress: saving as ODP says that other programs do not show the coloured outline of letters; saving as PPTX, that they do not show slanted pictures; and opening an ODP, that some slanted shapes are upright.
 - RustyWriter: in an ODT, a page or column break in the middle of a paragraph no longer makes two of it when it is opened again.
