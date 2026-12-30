@@ -18,6 +18,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in an ODT, LibreOffice shows the number of a heading that was put in a list. It left it without one, and the next ones with another.
 - RustyCalc: a style given to a whole column or row also reaches the empty cells that an ODS says one by one. They lost it when the workbook was opened again.
 - RustyImpress and RustyDraw: the text of a line stays in its middle after aligning it and saving in ODP or ODG.
+- RustyImpress: in an ODP, the lines of a subtitle that are moved to a deeper level do not get bullets, which were gone when it was opened again.
+- RustyImpress and RustyDraw: a Fontwork that only has a field, such as the date, keeps its colours in ODP and ODG. It turned black.
 
 ## [0.14.4-beta] - 2026-12-30
 

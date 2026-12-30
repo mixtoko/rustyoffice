@@ -271,6 +271,27 @@ fn connectors_join_a_round_shape_where_they_did() {
     kept(&to(5), &["draw:start-glue-point=\"4\"", "<draw:glue-point draw:id=\"4\" svg:x=\"3.536cm\" svg:y=\"3.536cm\"/>", "draw:glue-points=\""], &["idx=\"5\""]);
 }
 
+/// A subtitle has no bullets, neither in its first level nor in the ones it is moved to.
+#[test]
+fn a_subtitle_has_no_bullets_in_any_level() {
+    let o = super::from_pptx(&presentation::edit::Editor::blank().bytes().unwrap()).unwrap().bytes;
+    let l = part(&super::to_pptx(&o).unwrap().bytes, "ppt/slideLayouts/slideLayout1.xml");
+    let l = l.split("type=\"subTitle\"").nth(1).unwrap();
+    for i in 1..10 {
+        let level = l.split(&format!("<a:lvl{i}pPr")).nth(1).unwrap_or_else(|| panic!("{i}: {l}")).split("</a:lvl").next().unwrap();
+        assert!(level.contains("<a:buNone/>") && level.contains("algn=\"ctr\"") && level.contains("indent=\"0\""), "{i}: {level}");
+    }
+}
+
+/// A fontwork that only has a field, such as the date, is painted as the field was.
+#[test]
+fn a_field_paints_its_fontwork() {
+    let paint = r#"<a:rPr lang="es-ES"><a:ln w="12700"><a:solidFill><a:srgbClr val="112233"/></a:solidFill></a:ln><a:solidFill><a:srgbClr val="C9211E"/></a:solidFill></a:rPr>"#;
+    let field = format!(r#"<a:fld id="{{1D8BD707-D9CF-40AE-B4C6-C98DA3205C09}}" type="datetime1">{paint}<a:t>1/1/2026</a:t></a:fld>"#);
+    let art = shape("", RECT, "", &field).replace("<a:bodyPr/>", r#"<a:bodyPr><a:prstTxWarp prst="textCircle"><a:avLst/></a:prstTxWarp></a:bodyPr>"#);
+    kept(&art, &["draw:fill-color=\"#c9211e\"", "svg:stroke-color=\"#112233\""], &["<a:srgbClr val=\"C9211E\"/>", "<a:srgbClr val=\"112233\"/>"]);
+}
+
 /// The words of a line stay in its middle whatever the side of their paragraph.
 #[test]
 fn the_text_of_a_line_stays_in_its_middle() {
