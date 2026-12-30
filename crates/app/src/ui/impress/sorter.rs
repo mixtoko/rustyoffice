@@ -654,4 +654,39 @@ mod tests {
         b.key(Key::PageDown, false);
         assert_eq!(b.app.slides().unwrap().picked(), [1]);
     }
+    /// What the slides that were read say of their place and of how many there are, before any was changed.
+    #[test]
+    fn a_slide_in_another_place_says_its_number() {
+        use presentation::edit::{BodyPos, Editor, TextField};
+        let d = testdir::TempDir::new("numbers-moved");
+        let mut e = Editor::blank();
+        for i in 0..3 {
+            if i > 0 {
+                e.new_slide(Some(i - 1), 0).unwrap();
+            }
+            let t = e.insert_text_box(i, [10., 10., 300., 40.]).unwrap();
+            let (b, p) = e.write(i, t, 0, BodyPos::default(), BodyPos::default(), "N", &[]).unwrap();
+            let (b, p) = e.insert_field(i, t, b, p, p, TextField::Number, &[]).unwrap();
+            let (b, p) = e.write(i, t, b, p, p, "T", &[]).unwrap();
+            e.insert_field(i, t, b, p, p, TextField::Count, &[]).unwrap();
+        }
+        let f = d.join("a.pptx");
+        std::fs::write(&f, e.bytes().unwrap()).unwrap();
+        let mut b = Bench::new();
+        b.app.open(f);
+        b.wait();
+        b.paint();
+        let said = |b: &mut Bench| {
+            let v = b.app.slides().unwrap();
+            v.every(false, &mut Fonts::default()).iter().filter_map(|p| p.text().split_whitespace().find(|w| w.starts_with('N')).map(String::from)).collect::<Vec<_>>()
+        };
+        assert_eq!(said(&mut b), ["N1T3", "N2T3", "N3T3"]);
+        b.app.make(Action::Impress(Op::New(3)));
+        assert_eq!(said(&mut b), ["N1T4", "N3T4", "N4T4"]);
+        b.app.make(Action::Undo);
+        assert_eq!(said(&mut b), ["N1T3", "N2T3", "N3T3"]);
+        b.app.slides().unwrap().go_to(2).unwrap();
+        b.app.make(super::super::deck::deck(super::super::deck::DeckCmd::MoveTo(true)));
+        assert_eq!(said(&mut b), ["N1T3", "N2T3", "N3T3"]);
+    }
 }

@@ -43,13 +43,13 @@ fn put_said(x: &mut Tree, now: &Now, number: i64) -> bool {
 }
 
 impl Editor {
-    /// Leaves them in the package as they are now; `aside` gets what there was. Only in what has changed, or
-    /// everywhere if there are more or fewer slides, or the file or the author are others.
+    /// Leaves them in the package as they are now; `aside` gets what there was. Only in what has changed or is
+    /// in another place, or everywhere if there are more or fewer slides, or the file or the author are others.
     pub(super) fn say_fields(&mut self, aside: &mut Vec<(String, Option<links::Change>)>) {
         let all = self.names_changed || self.num() != self.originals.len();
         let now = Now { count: self.num(), path: self.q.path.as_deref().map(String::from), author: self.q.author.clone() };
         let first = self.reader.first;
-        let mut parts: Vec<(String, i64)> = self.state.slides.iter().enumerate().filter(|(_, d)| all || d.changed || d.fresh).map(|(i, d)| (d.part.clone(), first + i as i64)).collect();
+        let mut parts: Vec<(String, i64)> = self.state.slides.iter().enumerate().filter(|(i, d)| all || d.changed || d.fresh || self.originals.get(*i) != Some(&d.part)).map(|(i, d)| (d.part.clone(), first + i as i64)).collect();
         if all || self.state.generation > 0 {
             let of = |q: &mut Package, p: &str, kind: &str| q.relationships(p).into_values().filter(|r| r.kind == kind && !r.external).map(|r| r.target).collect::<Vec<_>>();
             for m in of(&mut self.q, &self.pres_part, "slideMaster") {
