@@ -1549,3 +1549,17 @@ fn widths_without_a_change_do_not_follow() {
     e.grow_widths(&mut l, 0, &[(1, 1, 300.)]).unwrap();
     assert_eq!((l.sheets[0].width.size(1), e.can().0), (was, false));
 }
+/// Each row looks only at the ranges it meets, however many there are in the sheet.
+#[test]
+fn many_merged_ranges_do_not_slow_the_heights() {
+    let mut q = crate::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let n = 5000;
+    e.write(&mut l, 0, (0..n).flat_map(|f| (0..18).map(move |c| (f, c, "x".to_string()))).collect()).unwrap();
+    std::sync::Arc::make_mut(&mut l.sheets[0]).merged = (0..300_000).map(|k| Range { f0: k, c0: 20, f1: k, c1: 21 }).collect();
+    let t = std::time::Instant::now();
+    e.grow_rows(&mut l, 0, (0..n).collect());
+    let took = t.elapsed();
+    assert!(took.as_secs() < 2, "{took:?}");
+}

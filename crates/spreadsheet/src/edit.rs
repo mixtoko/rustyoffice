@@ -2040,7 +2040,16 @@ impl Editor {
         let mut was = vec![];
         rows.light_sort();
         rows.dedup();
+        // The merged ranges, from the last one to begin: those that each row meets are taken from the end.
+        let (first, last) = (rows.first().copied().unwrap_or(0), rows.last().copied().unwrap_or(0));
+        let mut coming: Vec<Range> = l.sheets[i].merged.iter().filter(|r| r.f0 <= last && r.f1 >= first).copied().collect();
+        coming.sort_unstable_by_key(|r| std::cmp::Reverse(r.f0));
+        let mut met: Vec<Range> = vec![];
         for f in rows {
+            while let Some(r) = coming.pop_if(|r| r.f0 <= f) {
+                met.push(r);
+            }
+            met.retain(|r| r.f1 >= f);
             let h = &l.sheets[i];
             let current = h.height.size(f) as f32;
             if current == 0. || h.fixed_heights.binary_search(&f).is_ok() {
@@ -2049,7 +2058,7 @@ impl Editor {
             let mut t = 0f32;
             for c in h.row(f).iter().filter(|c| c.kind != Kind::Blank) {
                 let col = c.col as u32;
-                match h.merged_at(f, col) {
+                match met.iter().find(|r| r.contains(f, col)) {
                     Some(r) if r.f1 > r.f0 => {}
                     Some(r) => t = t.max(crate::reader::auto_height(&l.styles, &l.texts, h, c, h.width.pos(r.c1 + 1) - h.width.pos(r.c0))),
                     None => t = t.max(crate::reader::auto_height(&l.styles, &l.texts, h, c, h.width.size(col))),
