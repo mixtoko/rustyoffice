@@ -756,8 +756,9 @@ fn txo_text(d: &[u8], content: &[&[u8]]) -> Str {
     let mut runs: Vec<(u16, u16)> = last.map_or(vec![], |s| s.chunks_exact(8).take(u16_(d, 12) as usize / 8).map(|b| (u16_(b, 0), u16_(b, 2))).collect());
     if o.contains("\r\n") {
         let u: Vec<u16> = o.encode_utf16().collect();
+        let ends: Vec<usize> = u.windows(2).enumerate().filter(|w| w.1 == [13, 10]).map(|w| w.0 + 2).collect();
         for r in &mut runs {
-            r.0 -= u[..u.len().min(r.0 as usize)].windows(2).filter(|w| *w == [13, 10]).count() as u16;
+            r.0 -= ends.partition_point(|e| *e <= r.0 as usize) as u16;
         }
     }
     Str { text: o.replace("\r\n", "\n").replace('\r', "\n"), runs }

@@ -115,7 +115,10 @@ fn uneven_in<R: std::io::Read + std::io::Seek>(z: &mut zip::ZipArchive<R>) -> bo
 }
 fn uneven_letters(x: &[u8]) -> bool {
     use memchr::memmem::{find, find_iter, rfind};
+    // Those of some letters are near: a file made on purpose is not read whole for each of them.
+    const NEAR: usize = 1 << 16;
     find_iter(x, b"<ro:odf ").any(|at| {
+        let (start, x) = (at.saturating_sub(NEAR), &x[..x.len().min(at + NEAR)]);
         let Some(own) = x[at..].iter().position(|c| *c == b'>').and_then(|n| std::str::from_utf8(&x[at..at + n]).ok()) else { return false };
         // What it was goes before the bar.
         let was = own.split('&').map(|g| g.trim_start_matches("amp;")).find(|g| g.contains("loext:border-top=")).map_or("", |g| g.split('|').next().unwrap_or(""));
@@ -124,7 +127,7 @@ fn uneven_letters(x: &[u8]) -> bool {
             return false;
         }
         // Whoever took the border away, or put another, left nothing uneven.
-        let from = rfind(&x[..at], b"<w:rPr").unwrap_or(at);
+        let from = rfind(&x[start..at], b"<w:rPr").map_or(at, |n| start + n);
         let end = find(&x[at..], b"</w:rPr>").map_or(x.len(), |n| at + n);
         find(&x[from..end], b"<w:bdr ").is_some_and(|b| !x[from + b..end].starts_with(b"<w:bdr w:val=\"n"))
     })
@@ -342,4 +345,19 @@ pub fn level_text(format: &str, level: usize) -> Option<String> {
     }
     o.push_str(rest);
     (o.chars().count() <= 200).then_some(o)
+}
+
+#[cfg(test)]
+mod tests {
+    /// Of a file made on purpose, with many and none with its letters around, only what is near is read.
+    #[test]
+    fn uneven_letters_do_not_read_all_for_each() {
+        let one = "<ro:odf a=\"loext:border-top=1|\"/>";
+        let x = one.repeat(150_000);
+        let t = std::time::Instant::now();
+        assert!(!super::uneven_letters(x.as_bytes()));
+        assert!(t.elapsed().as_secs() < 30, "{:?}", t.elapsed());
+        let real = format!("<w:rPr><w:bdr w:val=\"single\"/>{one}</w:rPr>");
+        assert!(super::uneven_letters((x + &real).as_bytes()));
+    }
 }
