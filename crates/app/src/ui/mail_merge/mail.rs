@@ -61,7 +61,7 @@ pub(super) fn write(m: &Mail, dir: &Path, p: &Template, d: &Data, rows: &[usize]
         } else {
             let (ext, mime, bytes) = match m.how {
                 How::Pdf => ("pdf", "application/pdf", pdf::create(&threads::pages(b, &mut fonts)?, &subject, stop).ok_or("cancelado")?),
-                How::Odt => ("odt", "application/vnd.oasis.opendocument.text", odf::text::from_docx(&b)?.bytes),
+                How::Odt => ("odt", "application/vnd.oasis.opendocument.text", crate::rtf::to_odt(&b)?.bytes),
                 _ => ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", document::edit::for_word(b)?.0),
             };
             let name = format!("{}.{ext}", name.with(d, *row));

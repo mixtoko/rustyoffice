@@ -476,8 +476,9 @@ impl Editor {
         let (w, h) = (w.max(least), h.max(least));
         let ends = |[x, y, w, h]: [f64; 4]| (point(&sheet, x, y), point(&sheet, x.max(0.) + w, y.max(0.) + h));
         let (from, to) = ends([x, y, w, h]);
-        // What the file says of a shape on its side.
-        let (from_said, to_said) = if ooxml::on_its_side(shape.rotation as f64) { ends(crate::objects_many::on_its_side([x, y, w, h])) } else { (from, to) };
+        // Other cells are said of a shape on its side.
+        let side = ooxml::on_its_side(shape.rotation.into());
+        let place = Anchor::TwoCell(from, to).lying(&sheet, crate::objects_many::Hold::Cells, side);
         self.theme_for(shape.every_color())?;
         // Bent letters bring their own look.
         let next = if shape.warp.is_none() && ink.is_none() { self.usual_shape(shape) } else { None };
@@ -502,10 +503,13 @@ impl Editor {
                 let cell = |k: &str, p: &crate::Point| format!("<xdr:{k}><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:{k}>", p.col, (p.dx * EMU) as i64, p.row, (p.dy * EMU) as i64);
                 let mut e = a.from_text(&format!(
                     "<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{}{}{}<xdr:clientData/></xdr:twoCellAnchor>",
-                    cell("from", &from_said),
-                    cell("to", &to_said),
+                    cell("from", &from),
+                    cell("to", &to),
                     ink.map_or_else(|| shape.xml(id, &ooxml::numbered("Forma", id), (w, h)), |s| ink_xml(s, id))
                 ));
+                if side {
+                    crate::objects_many::put_anchor(a, &mut e, &place, &sheet, None);
+                }
                 if let (Some(next), Some(x)) = (&next, crate::equations::held_mut(&mut e, |e| e.is("sp") || e.is("cxnSp"))) {
                     next.put(a, x);
                     next.put_letters(a, x);
@@ -521,7 +525,7 @@ impl Editor {
             // As it will be read from the file.
             let written = shape.text_written().filter(|_| !shape.line);
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::TwoCell(from, to), content: Content::Shape(painted.unwrap_or_else(|| Shape { written, fill: shape.fill.map(plain), border: shape.border.map(plain), color: plain(shape.color), ..shape.clone() }).into()), n, art: false, hidden: false });
+            h.objects.push(Object { anchor: place, content: Content::Shape(painted.unwrap_or_else(|| Shape { written, fill: shape.fill.map(plain), border: shape.border.map(plain), color: plain(shape.color), ..shape.clone() }).into()), n, art: false, hidden: false });
             Ok(h.objects.len() - 1)
         })
     }

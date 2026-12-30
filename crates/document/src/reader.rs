@@ -29,6 +29,9 @@ pub(crate) struct Within {
     count: [i64; 2],
 }
 const MAX_NESTING: usize = 40;
+/// What goes between what was and what is, when some paragraphs are read alone: the lists in the
+/// shapes of the second count as those of the first, not after them.
+pub(crate) const COUNT_AGAIN: &str = "countAgain";
 
 #[derive(PartialEq)]
 enum FieldKind {
@@ -332,6 +335,7 @@ impl DocReader<'_> {
             }
             "ins" | "moveTo" | "customXml" | "smartTag" => self.blocks_in(x, est, v),
             "altChunk" => self.alt_chunk(x, v),
+            COUNT_AGAIN if self.alone => drop(self.n.own_count()),
             "oMathPara" => {
                 let mut p = Paragraph::default();
                 let prop = Arc::new(self.e.paragraph(None, est).1);
@@ -1895,9 +1899,9 @@ fn read_comments(c: Option<Node>, ext: Option<Node>) -> (HashMap<String, usize>,
 
 fn field_kind(i: &str) -> FieldKind {
     match i.split_whitespace().next().unwrap_or("").to_ascii_uppercase().as_str() {
-        "PAGE" | "NUMPAGES" | "SECTIONPAGES" if crate::fields::parse(i).is_some() => FieldKind::Live,
+        "PAGE" | "NUMPAGES" if crate::fields::parse(i).is_some() => FieldKind::Live,
         "PAGE" => FieldKind::Page,
-        "NUMPAGES" | "SECTIONPAGES" => FieldKind::Pages,
+        "NUMPAGES" => FieldKind::Pages,
         _ if crate::fields::parse(i).is_some() => FieldKind::Live,
         _ => FieldKind::Other,
     }

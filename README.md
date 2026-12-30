@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress and RustyDraw](docs/images/hero.png)
 
-> **Status: beta.** v0.14.3-beta is the latest release. RustyOffice handles everyday documents, and what was planned for 1.0.0 is in: from here on, the work is on faults. Keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
+> **Status: beta.** v0.14.4-beta is the latest release. RustyOffice handles everyday documents, and what was planned for 1.0.0 is in: from here on, the work is on faults. Keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
 
 ## In a minute
 - **What it is:** a text processor, a spreadsheet, presentations and drawings in one small program that opens at once. Free software, for Windows, macOS and Linux, without an account and without sending your documents anywhere.
@@ -66,10 +66,10 @@ What is only opened can be edited too: saving it offers the modern format instea
 | 50 slides with photos (pptx) | **RustyOffice** | **0.02 s** | **0.12 s** | **51 MB** | 0 |
 | | LibreOffice | 1.33 s | 1.65 s | 276 MB | 0 |
 
-| Size | RustyOffice 0.14.3-beta | LibreOffice 26.8.3 (Arch package) |
+| Size | RustyOffice 0.14.4-beta | LibreOffice 26.8.3 (Arch package) |
 |---|---:|---:|
-| Download | 24.2 MiB (`.tar.gz`) | 148.6 MiB |
-| Installed | 48.7 MiB | 424.5 MiB, plus the system libraries it needs |
+| Download | 24.3 MiB (`.tar.gz`) | 148.6 MiB |
+| Installed | 48.9 MiB | 424.5 MiB, plus the system libraries it needs |
 
 <details>
 <summary>How this was measured</summary>
@@ -123,7 +123,7 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 
 - Masters and layouts, eight built-in designs, slides imported from other presentations, photo albums.
 - About 120 shapes, curves with point editing, groups edited from inside, guides, align and distribute.
-- 21 transitions, entrance, exit and emphasis effects, motion paths, triggers, audio, and videos that play inside their slide.
+- 22 transitions, entrance, exit and emphasis effects, motion paths, triggers, audio, and videos that play inside their slide.
 - A presenter console with notes, timer and thumbnails; laser pointer, pen and highlighter during the show.
 
 [Everything RustyImpress does](docs/features.md#rustyimpress)
@@ -179,11 +179,11 @@ The interface comes in **twelve languages**. RustyOffice starts in the system's 
 | **German** | ✓ | ✓ | spelling, hyphenation, synonyms | Germany |
 | **Italian** | ✓ | ✓ | spelling, hyphenation, synonyms | Italy |
 | **Portuguese** | ✓ (Portugal and Brazil) | ✓ | spelling, hyphenation, synonyms | Portugal, Brazil |
-| **Dutch** | ✓ | in English | spelling, hyphenation | Netherlands |
-| **Polish** | ✓ | in English | spelling, hyphenation, synonyms | Poland |
+| **Dutch** | ✓ | ✓ | spelling, hyphenation | Netherlands |
+| **Polish** | ✓ | ✓ | spelling, hyphenation, synonyms | Poland |
 | **Catalan and Valencian** | ✓ | ✓ | spelling, hyphenation, synonyms | Spain |
-| **Galician** | ✓ | in Spanish | spelling, hyphenation, synonyms | Spain |
-| **Basque** | ✓ | in Spanish | the system's, if it has one | Spain |
+| **Galician** | ✓ | ✓ | spelling, hyphenation, synonyms | Spain |
+| **Basque** | ✓ | names in English, help in Basque | the system's, if it has one | Spain |
 
 Dictionaries for Aragonese, Croatian, Czech, Danish, Greek, Hungarian, Norwegian, Occitan, Romanian, Russian, Slovak, Slovenian, Swedish and Ukrainian can be downloaded too, from *Tools > Language > Languages and Dictionaries*. Arabic, Hebrew, Persian and Urdu are written from right to left in every app.
 
@@ -204,10 +204,10 @@ Pre-release packages are on the [releases page](https://github.com/mixtoko/rusty
 #### Windows (10 and 11, x64 or Arm64)
 - **Installer:** run `rustyoffice-VERSION-windows-x64-setup.exe` (or `-arm64-`). It installs for your user only, with no administrator rights, and adds RustyOffice, RustyWriter, RustyCalc, RustyImpress and RustyDraw to the Start menu. The installer is not code-signed yet, so SmartScreen may say the publisher is unknown: click *More info*, then *Run anyway*. Uninstall it from *Settings > Apps*.
 - **MSI package**, for administrators and unattended installations: `msiexec /i rustyoffice-VERSION-windows-x64.msi /qn` installs for the current user; add `ALLUSERS=1` (from an administrator's console) to install for everyone, and `ADDLOCAL=Main` to leave RustyOffice out of "Open with". Opened with a double click, it asks what to install. A newer `.msi` replaces the previous one, in the same scope; `msiexec /x FILE.msi /qn` uninstalls it. The installer and the MSI package cannot be installed at the same time.
-- **Portable:** unzip `rustyoffice-VERSION-windows-x64.zip` anywhere and run `rustyoffice.exe`. `rustyoffice.exe --component rustywriter` (or `rustycalc`, `rustyimpress`) opens a component directly.
+- **Portable:** unzip `rustyoffice-VERSION-windows-x64.zip` anywhere and run `rustyoffice.exe`. `rustyoffice.exe --component rustywriter` (or `rustycalc`, `rustyimpress`, `rustydraw`) opens a component directly.
 
 #### macOS (11 Big Sur or later, Apple silicon and Intel)
-Open `rustyoffice-VERSION-macos-universal.dmg` and drag **RustyOffice** to *Applications*. One app holds the whole suite: it opens the launcher, and documents open in RustyWriter, RustyCalc or RustyImpress windows.
+Open `rustyoffice-VERSION-macos-universal.dmg` and drag **RustyOffice** to *Applications*. One app holds the whole suite: it opens the launcher, and documents open in RustyWriter, RustyCalc, RustyImpress or RustyDraw windows.
 
 RustyOffice is signed ad hoc but not by an Apple Developer ID, so Gatekeeper blocks it the first time:
 - **macOS 14 and earlier:** Control-click (or right-click) RustyOffice in *Applications*, choose *Open*, then *Open* again.
@@ -254,7 +254,7 @@ RustyOffice is a beta: it handles everyday documents, but expect rough edges. Wh
 **What there is not**
 - Macros never run. They are kept when saving in the same family of formats, except those of `.xlsb` and the old binary formats.
 - No databases, no connections to them, and no writing several people at once.
-- In RustyCalc, no chart sheets, no picture behind the cells and no calculated items in pivot tables (calculated fields, yes). Charts on maps and 3D models are not made.
+- In RustyCalc, no chart sheets, no picture behind the cells and no calculated items in pivot tables (calculated fields, yes). Charts on maps and 3D models are not made. Comments kept in view over the cells are not printed there: they can go at the end.
 - [What to do in each case](docs/coming-from-office.md#what-there-is-not).
 
 **PDF and e-books**

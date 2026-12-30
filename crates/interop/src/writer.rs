@@ -639,3 +639,8 @@ pub fn samples() -> Vec<Sample> {
         None => made(FEATURES),
     })
 }
+/// Only the document of a feature: making them all takes seconds.
+pub fn alone(name: &str) -> Option<Vec<u8>> {
+    let k = FEATURES.iter().position(|f| f.0 == name)?;
+    made(&FEATURES[k..=k]).ok()
+}

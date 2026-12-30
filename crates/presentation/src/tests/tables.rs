@@ -231,3 +231,18 @@ fn a_word_that_fills_its_box() {
     let got = least("Una Fuente Que No Hay");
     assert!(got < real * 0.9 && got > real * 0.8, "{got} {real}");
 }
+/// Turned text that needs more lines than there is room for across makes its row taller, and is not over the cell beside it.
+#[test]
+fn a_row_grows_with_its_turned_text() {
+    let cell = |text: &str, pr: &str| format!("<a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:rPr sz='1200'/><a:t>{text}</a:t></a:r></a:p></a:txBody><a:tcPr {pr}/></a:tc>");
+    let words = "word ".repeat(40);
+    for way in ["vert", "vert270"] {
+        let rows = format!("<a:tr h='508000'>{}{}</a:tr><a:tr h='254000'>{}{}</a:tr>", cell("a", ""), cell(&words, &format!("vert='{way}'")), cell("b", ""), cell("c", ""));
+        let s = format!("<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id='4' name='t'/></p:nvGraphicFramePr><p:xfrm><a:off x='0' y='0'/><a:ext cx='1524000' cy='762000'/></p:xfrm><a:graphic><a:graphicData><a:tbl><a:tblPr/><a:tblGrid><a:gridCol w='762000'/><a:gridCol w='762000'/></a:tblGrid>{rows}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>");
+        let v = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+        let xs: Vec<f32> = v.iter().filter_map(|c| if let Command::Text { x, rotation, .. } = c { (*rotation != 0.).then_some(*x) } else { None }).collect();
+        assert!(xs.len() > 2 && xs.iter().all(|x| (60. ..=120.).contains(x)), "{way}: {xs:?}");
+        let y = |t: &str| v.iter().find_map(|c| if let Command::Text { y, shape, .. } = c { (shape.text.trim() == t).then_some(*y) } else { None }).unwrap();
+        assert!(y("b") - y("a") > 200., "{way}: {} {}", y("a"), y("b"));
+    }
+}

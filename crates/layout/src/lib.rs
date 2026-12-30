@@ -375,6 +375,10 @@ pub struct Checkpoints {
     /// Pages of the last whole layout, and whether they say how many there are.
     count: usize,
     shows_total: bool,
+    /// The same of each section, and the pages where each one is now.
+    sections: Arc<[u32]>,
+    shows_sections: bool,
+    ranges: pages::heads::Ranges,
     /// The last change did not reach the pages that are not right, nor what `pending` gave for them.
     apart: bool,
     cells: Option<cells::Cells>,
@@ -416,7 +420,7 @@ impl Checkpoints {
     }
     /// What another thread needs to lay out the pages that are not right.
     pub fn pending(&self) -> Pending {
-        Pending { far: self.cells.as_ref().map(|_| self.far.clone()), from: self.fresh.checked_sub(1).map(|i| self.points[i].clone()), marks: self.marks.clone(), count: self.count, shows_total: self.shows_total }
+        Pending { far: self.cells.as_ref().map(|_| self.far.clone()), from: self.fresh.checked_sub(1).map(|i| self.points[i].clone()), marks: self.marks.clone(), known: pages::Counted { count: self.count, shows_total: self.shows_total, sections: self.sections.clone(), shows_sections: self.shows_sections, ranges: self.ranges.clone() } }
     }
     /// Puts in its place what `Pending::layout` made. Nothing that matters can have changed since.
     pub fn complete(&mut self, pages: &mut Vec<Page>, r: Rest) {
@@ -436,6 +440,8 @@ impl Checkpoints {
         self.points.extend(h.points);
         pages::heads::add_rooms(&mut self.rooms, h.rooms);
         (self.fresh, self.valid, self.touched, self.count, self.shows_total) = (self.points.len(), usize::MAX, None, pages.len(), h.shows_total);
+        (self.ranges, self.shows_sections) = (pages::heads::ranges_of(self.ranges.len(), pages), h.shows_sections);
+        self.sections = pages::heads::counts(&self.ranges);
     }
 }
 /// The part of a document that is still to be laid out.
@@ -443,8 +449,7 @@ pub struct Pending {
     far: Option<Arc<std::sync::Mutex<cells::Cells>>>,
     from: Option<pages::Checkpoint>,
     marks: Option<Vec<String>>,
-    count: usize,
-    shows_total: bool,
+    known: pages::Counted,
 }
 /// Pages for `Checkpoints::complete`.
 pub struct Rest {
@@ -470,12 +475,12 @@ impl Pending {
             // If another one has them, without them.
             let mut kept = self.far.as_ref().and_then(|x| x.try_lock().ok());
             m.cells = kept.as_mut().map(|x| std::mem::take(&mut **x));
-            let (done, cells) = m.rest(h, self.count, self.shows_total);
+            let (done, cells) = m.rest(h, &self.known);
             if let (Some(k), Some(x)) = (&mut kept, cells) {
                 **k = x;
             }
-            if let Some((pages, points, shows_total, rooms)) = done {
-                return Some(Rest { from: Some(n), pages, points: Checkpoints { points, shows_total, rooms, ..Default::default() } });
+            if let Some(l) = done {
+                return Some(Rest { from: Some(n), pages: l.pages, points: Checkpoints { points: l.points, shows_total: l.shows_total, shows_sections: l.shows_sections, rooms: l.rooms, ..Default::default() } });
             }
         }
         let (pages, points) = settle(d, f, true, &mut |_| {}, Some(stop));
@@ -505,13 +510,15 @@ pub fn layout_first(d: &Document, f: &mut Fonts, n: usize, pages: &mut [Page]) -
         return None;
     }
     let mut f = f.of_document(d.fonts.as_ref());
-    let (v, points, shows_total, rooms) = pages::Engine::new(d, &mut f, None).first(n, count)?;
-    let valid = v.len();
-    if valid == 0 || points.is_empty() {
+    let ranges = pages::heads::ranges_of(d.sections.len(), pages);
+    let sections = pages::heads::counts(&ranges);
+    let l = pages::Engine::new(d, &mut f, None).first(n, count, sections.clone())?;
+    let valid = l.pages.len();
+    if valid == 0 || l.points.is_empty() {
         return None;
     }
-    pages.iter_mut().zip(v).for_each(|(p, x)| *p = x);
-    Some(Checkpoints { fresh: points.len(), points, valid, count, shows_total, rooms, ..Default::default() })
+    pages.iter_mut().zip(l.pages).for_each(|(p, x)| *p = x);
+    Some(Checkpoints { fresh: l.points.len(), points: l.points, valid, count, shows_total: l.shows_total, sections, shows_sections: l.shows_sections, ranges, rooms: l.rooms, ..Default::default() })
 }
 /// The most times a document is laid out for its notes numbered by page to settle: a longer mark
 /// may move a line, and with it a note, to another page.
@@ -521,10 +528,12 @@ fn settle(d: &Document, f: &mut Fonts, editable: bool, advance: &mut dyn FnMut(V
     // The first guess is that each page has one.
     let first = |_: &document::Note| document::number(d.note_rules[0].start, &d.note_rules[0].format);
     let mut marks: Option<Vec<String>> = d.notes_by_page().then(|| d.notes.iter().map(first).collect());
-    let mut total = None;
+    // How many pages there are, as the text says: those of the last time, of each section too.
+    let mut told: Option<(usize, Arc<[u32]>)> = None;
     let mut round = 0;
     loop {
-        let mut m = pages::Engine::new(d, &mut f, total);
+        let mut m = pages::Engine::new(d, &mut f, told.as_ref().map(|t| t.0));
+        m.sections = told.as_ref().map(|t| t.1.clone()).unwrap_or_default();
         // Only on the screen while it is edited.
         m.straight = if editable { d.straight } else { 0 };
         m.marks = marks.clone();
@@ -532,23 +541,30 @@ fn settle(d: &Document, f: &mut Fonts, editable: bool, advance: &mut dyn FnMut(V
         if editable {
             m.checkpoints = Some(vec![]);
         }
-        let (p, uses_total, shows_total, mut points, rooms) = if round == 0 { m.all_with(advance) } else { m.all_with(&mut |_| {}) };
+        let mut l = if round == 0 { m.all_with(advance) } else { m.all_with(&mut |_| {}) };
         round += 1;
-        let next = marks.as_ref().map(|_| d.marks_by_page(p.iter().map(|p| &p.notes[..])));
-        let settled = next == marks || round >= ROUNDS;
-        if settled && (!uses_total || total.is_some()) || stop.is_some_and(|s| s.load(Relaxed)) {
-            let count = p.len();
+        let next = marks.as_ref().map(|_| d.marks_by_page(l.pages.iter().map(|p| &p.notes[..])));
+        let ranges = pages::heads::ranges_of(d.sections.len(), &l.pages);
+        let now = (l.pages.len(), pages::heads::counts(&ranges));
+        // Another number may be wider and move a line to another page, and back the next time.
+        let true_now = !l.uses_total || told.as_ref().is_some_and(|t| t.0 == now.0 && (!l.shows_sections || t.1 == now.1));
+        if next == marks && true_now || round >= ROUNDS || stop.is_some_and(|s| s.load(Relaxed)) {
             // The text says another number of pages: it cannot be continued.
-            if uses_total && total != Some(count) {
-                points.clear();
+            if !true_now {
+                l.points.clear();
             }
-            return (p, Checkpoints { fresh: points.len(), points, valid: usize::MAX, marks, count, shows_total, rooms, ..Default::default() });
+            return (l.pages, Checkpoints { fresh: l.points.len(), points: l.points, valid: usize::MAX, marks, count: now.0, shows_total: l.shows_total, sections: now.1, shows_sections: l.shows_sections, ranges, rooms: l.rooms, ..Default::default() });
         }
-        if uses_total {
-            total = Some(p.len());
+        if l.uses_total {
+            told = Some(now);
         }
         marks = next;
     }
+}
+/// How many pages each section has, as `SECTIONPAGES` says: those with something of it, although
+/// they begin or end with another.
+pub fn section_pages(d: &Document, pages: &[Page]) -> Vec<u32> {
+    pages::heads::counts(&pages::heads::ranges_of(d.sections.len(), pages)).to_vec()
 }
 /// Updates the pages after changing a single body paragraph. If everything has to be laid out
 /// again it returns `false`, and the pages stay as they were.
@@ -617,7 +633,7 @@ pub fn redo_heads(d: &Document, f: &mut Fonts, pages: &mut [Page], h: &mut Check
 pub fn preview(d: &Document, f: &mut Fonts, from: usize, n: usize, h: &Checkpoints) -> Option<(usize, Vec<Page>)> {
     let mut f = f.of_document(d.fonts.as_ref());
     let mut m = pages::Engine::new(d, &mut f, None);
-    (m.marks, m.total) = (h.marks.clone(), h.count.max(1));
+    (m.marks, m.total, m.sections) = (h.marks.clone(), h.count.max(1), h.sections.clone());
     m.preview(from, n, &h.points)
 }
 
@@ -631,6 +647,8 @@ mod tests_float_tables;
 mod tests_relayout;
 #[cfg(test)]
 mod tests_many_notes;
+#[cfg(test)]
+mod tests_page_fields;
 #[cfg(test)]
 mod layout_object_tests;
 #[cfg(test)]
@@ -655,3 +673,5 @@ mod tests_linked;
 mod tests_turned;
 #[cfg(test)]
 mod tests_effects;
+#[cfg(test)]
+mod tests_on_paper;

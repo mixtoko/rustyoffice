@@ -52,9 +52,13 @@ impl Engine<'_> {
                 self.new_page();
             }
         }
-        let (d, w, h) = self.frame_box(f, b, self.col_width());
+        self.says_page = false;
+        let (mut d, mut w, mut h) = self.frame_box(f, b, self.col_width());
         if f.with_text() && !self.is_blank && self.y + h > self.background() && h < self.floor - self.ceiling {
             self.next_column();
+            if std::mem::take(&mut self.says_page) {
+                (d, w, h) = self.frame_box(f, b, self.col_width());
+            }
         }
         let s = self.s();
         let at = Boxes {
@@ -72,6 +76,7 @@ impl Engine<'_> {
         g.body.put(d, x, y);
         g.bottom = g.bottom.max(y + h);
         g.exclusions.push(Excluded { bbox: [x - k[0], y - k[1], w + 2. * k[0], h + 2. * k[1]], whole: f.fitting == Wrap::TopAndBottom, side: WrapSide::Both, contour: None });
+        self.touch();
     }
 
     /// Takes the frames out of a header or a footer: they are drawn where they say, from the

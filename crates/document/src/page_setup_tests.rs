@@ -98,6 +98,9 @@ fn borders_and_line_between_columns() {
 fn even_and_odd() {
     let mut e = editor_with(&p("uno"));
     let s = (e.start(), e.start());
+    for footer in [false, true] {
+        e.set_header_text(s, footer, &HeaderText { zones: ["a".into(), String::new(), String::new()], more: false }).unwrap();
+    }
     e.even_and_odd_headers(s, true).unwrap();
     assert!(e.doc.even_and_odd_headers);
     assert!(e.doc.sections[0].headers[2].is_some() && e.doc.sections[0].footers[2].is_some());
@@ -108,6 +111,16 @@ fn even_and_odd() {
     // Undo puts it back, with its headers.
     e.undo(false).unwrap();
     assert!(e.doc.even_and_odd_headers);
+}
+/// Where there is no header the even pages have none either: an empty one pushed the text of an envelope, which
+/// has no margins, to another page.
+#[test]
+fn even_pages_apart_with_no_header_have_none() {
+    let mut e = Editor::blank();
+    let s = e.start();
+    e.even_and_odd_headers((s, s), true).unwrap();
+    assert!(e.doc.even_and_odd_headers);
+    assert!(e.doc.sections.iter().all(|s| s.headers.iter().chain(&s.footers).all(Option::is_none)));
 }
 
 #[test]

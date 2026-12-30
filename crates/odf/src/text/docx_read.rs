@@ -752,7 +752,9 @@ impl L<'_, '_> {
         let level = level.min(8);
         // Numbers with the same abstract format are one count, that all go on with. One that starts
         // over opens another, and those that come next follow that one.
-        let fresh = changes.iter().any(|c| c.0 == 0) && self.begun.insert(num.to_string());
+        // While there is nothing of its first level, the deeper ones that were being counted go on.
+        let goes_on = !changes.iter().any(|c| c.0 == level) && self.last_inst.get(&list).and_then(|i| self.counts.get(i)).is_some_and(|c| c[..=level as usize].iter().skip(1).any(|n| n.is_some()));
+        let fresh = !goes_on && changes.iter().any(|c| c.0 == 0) && self.begun.insert(num.to_string());
         let inst = match self.last_inst.get(&list) {
             Some(i) if !fresh => *i,
             _ => {
@@ -857,7 +859,7 @@ impl L<'_, '_> {
     fn section(&mut self, s: Option<&E>, blocks: Vec<Block>, headers: &mut [Option<String>; 6]) -> Section {
         let Some(s) = s else {
             self.line_numbers.push(None);
-            return Section { page: word_page(), continuous: false, blocks };
+            return Section { page: word_page(), continuous: false, blocks, line: false };
         };
         let mut p = self.basic_page(s);
         super::typography::docx_section(s, &mut p, &mut self.doc);
@@ -907,7 +909,7 @@ impl L<'_, '_> {
             Some("evenPage") => Some(false),
             _ => None,
         };
-        Section { page: p, continuous, blocks }
+        Section { page: p, continuous, blocks, line: false }
     }
 
     // ---------- Body ----------
@@ -944,11 +946,13 @@ impl L<'_, '_> {
                     Some(Block::Index(_)) => c.attr("ro:end").is_some(),
                     b => p.only_ends(b),
                 };
+                let line = only_closer && matches!(&blocks[..], [.., Block::T(t), Block::P(q)] if t.float.is_some() && q.ins.is_empty());
                 if !only_closer {
                     blocks.push(Block::P(p));
                 }
                 if let Some(s) = s {
-                    let s = self.section(Some(s), std::mem::take(blocks), headers);
+                    let mut s = self.section(Some(s), std::mem::take(blocks), headers);
+                    s.line = line;
                     self.doc.sections.push(s);
                 }
             }
@@ -1225,6 +1229,7 @@ impl L<'_, '_> {
                     let known = self.kind(instr).is_some();
                     let other = if known && !says_more(instr) { None } else { self.other_field(instr) };
                     self.warn_field(instr, known || other.is_some());
+                    let other = other.map(|f| super::forms::locked(f, x.attr("w:fldLock")));
                     let is = other.is_some();
                     o.extend(other.map(|f| Ins::FormStart(Box::new(f))));
                     match self.kind(instr).filter(|k| !self.in_index(k)) {
@@ -1503,6 +1508,7 @@ impl L<'_, '_> {
                             let other = if known && !says_more(&instr) || link.is_some() { None } else { self.other_field(&instr) };
                             self.warn_field(&instr, known || other.is_some());
                             let Some(c) = self.fields.last_mut() else { continue };
+                            let other = other.map(|f| super::forms::locked(f, c.locked.as_deref()));
                             if c.kind.is_some() {
                                 c.more = other;
                             } else if c.form.is_none() {

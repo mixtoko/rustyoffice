@@ -238,7 +238,7 @@ impl<'a> Engine<'a> {
                     Block::Table(t) => {
                         let x = &Block::Table(Table { float: None, ..t.clone() });
                         // Its rows go whole.
-                        for r in self.stack_up(std::slice::from_ref(x), f.width()) {
+                        for r in self.stack_waiting(std::slice::from_ref(x), f.width()) {
                             f.makes_room(r.height);
                             f.put(vec![r]);
                         }
@@ -253,7 +253,10 @@ impl<'a> Engine<'a> {
     }
     fn flow_paragraph(&mut self, p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, f: &mut Flow) {
         let e = super::Edges::of(super::spaces(p, ant, next, self.doc.add_spacing), p, ant, next);
+        self.says_page = false;
         let mut at = self.atoms(p);
+        let says = std::mem::take(&mut self.says_page);
+        let own = says.then(|| (std::sync::Arc::new(p.clone()), super::page_fields::Fields::of(p, self.doc)));
         let (mut i, mut first) = (0, true);
         loop {
             let w = f.width();
@@ -263,17 +266,24 @@ impl<'a> Engine<'a> {
                 let w = f.width();
                 (l, j) = self.line(p, &mut at, i, 0., w, w);
             }
+            let says_it = self.in_body && !at.is_empty() && own.as_ref().is_some_and(|(_, f)| f.in_atoms(p, &at[i..j]));
+            let atoms = if says_it { at[i..j].to_vec() } else { vec![] };
             // Always forwards.
             i = j.max(i + 1);
             let last = i >= at.len();
             let column = l.brk == Some(Break::Column);
             let mut v = vec![];
-            self.stack_line(p, l, &e, (first, last), (0., 0.), f.width(), &mut 0, &mut v);
+            let w = f.width();
+            self.stack_line(p, l, &e, (first, last), (0., 0.), w, &mut 0, &mut v);
+            if let Some(p) = own.as_ref().filter(|_| !atoms.is_empty()) {
+                self.keep_line(p, (super::page_fields::Atoms::of(atoms), (0., w)), &e, (first, last), (0., 0.), w, 0, &mut v);
+            }
             f.put(v);
             first = false;
             if last {
                 break;
             }
+            self.says_page |= says;
             // A column break goes to the next box.
             if column {
                 f.next();

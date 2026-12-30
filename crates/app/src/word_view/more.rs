@@ -575,15 +575,7 @@ impl WordView {
     }
     /// Page of each paragraph (the first one it appears on), from 1.
     pub fn paragraph_pages(&self) -> HashMap<u32, usize> {
-        let mut m = HashMap::new();
-        for (i, g) in self.pages.iter().enumerate() {
-            for t in &g.texts {
-                if t.source.p != 0 {
-                    m.entry(t.source.p).or_insert(i + 1);
-                }
-            }
-        }
-        m
+        first_pages(&self.pages)
     }
     /// Page for the status bar: that of the cursor while it is in sight, otherwise the one on top.
     pub fn shown_page(&self) -> usize {
@@ -598,6 +590,21 @@ impl WordView {
     }
 }
 
+/// Page of each paragraph, from 1: the first one with some of its words, that one after a page break at
+/// its beginning. One with none, where it is.
+fn first_pages(pages: &[layout::Page]) -> HashMap<u32, usize> {
+    let mut m: HashMap<u32, (usize, bool)> = HashMap::new();
+    for (i, g) in pages.iter().enumerate() {
+        for t in g.texts.iter().filter(|t| t.source.p != 0) {
+            let words = t.following == After::Tab || !t.shape.text.is_empty();
+            let at = m.entry(t.source.p).or_insert((i + 1, words));
+            if words && !at.1 {
+                *at = (i + 1, true);
+            }
+        }
+    }
+    m.into_iter().map(|(p, at)| (p, at.0)).collect()
+}
 /// The dashed line under each commented text, up to the right side of the page. Replies share it.
 pub(super) fn balloon_lines(g: &layout::Page, k: f32) -> Vec<Command> {
     let shared = |b: &layout::Balloon| b.data.parent.is_some_and(|p| g.balloons.iter().any(|x| x.comment == p));

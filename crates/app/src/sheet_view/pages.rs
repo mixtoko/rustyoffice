@@ -26,6 +26,8 @@ struct Planned {
     titles: (Option<(u32, u32)>, Option<(u32, u32)>),
     /// Points per sheet pixel.
     z: f32,
+    /// Where it starts in a row or a column larger than the paper.
+    part: Option<(f64, f64)>,
     /// The number printed on it, and whether it is the first of its sheet.
     number: usize,
     first: bool,
@@ -104,7 +106,7 @@ impl SheetPages {
         }
         // A workbook with nothing in it still prints one page, with the header of its first sheet.
         if let (true, false, Some((sheet, _))) = (plan.is_empty(), selection || cancel.load(Relaxed), first.first().copied()) {
-            plan.push(Planned { sheet, range: Range { f0: 0, c0: 0, f1: 0, c1: 0 }, titles: (None, None), z: 0.75, number: 0, first: false, blank: true, comments: vec![] });
+            plan.push(Planned { sheet, range: Range { f0: 0, c0: 0, f1: 0, c1: 0 }, titles: (None, None), z: 0.75, part: None, number: 0, first: false, blank: true, comments: vec![] });
             first.iter_mut().skip(1).for_each(|x| x.1 = 1);
         }
         // Numbered one sheet after another.
@@ -195,7 +197,7 @@ impl Inner {
         } else if p.blank {
             Page { width: h.print.paper.0, height: h.print.paper.1, ..Default::default() }
         } else {
-            a.view.on_paper(&h, p.range, p.titles, p.z, &mut a.fonts)
+            a.view.on_paper_from(&h, &h.print, p.range, p.titles, p.z, p.part, &mut a.fonts)
         };
         // Only title rows and columns are looked at again on other pages.
         if a.view.effects.len() > 20_000 {
@@ -233,6 +235,8 @@ pub(super) fn letterhead(styles: &spreadsheet::styles::Styles, im: &spreadsheet:
             let mut lines: Vec<(f32, f32, Vec<_>)> = vec![];
             // The picture: its line, and how far in it.
             let mut picture = None;
+            // What would go out of the paper goes on in the next line.
+            let room = (im.paper.0 - im.margin[0] - im.margin[1]).max(72.);
             for r in &runs {
                 if let (true, Some(g)) = (r.picture, logo) {
                     if lines.is_empty() {
@@ -252,15 +256,32 @@ pub(super) fn letterhead(styles: &spreadsheet::styles::Styles, im: &spreadsheet:
                     if j > 0 || lines.is_empty() {
                         lines.push((size, 0., vec![]));
                     }
-                    let shape = f.shape_text(&face, l.trim_end_matches('\r'));
-                    let line = lines.last_mut().expect("just added");
-                    let x = line.1;
-                    line.0 = line.0.max(size);
-                    line.1 += shape.width * size;
-                    line.2.push((x, size, r, shape));
+                    let l = l.trim_end_matches('\r');
+                    let shape = f.shape_text(&face, l);
+                    let before = lines.last().map_or(0., |l| l.1);
+                    let parts = if before + shape.width * size <= room {
+                        vec![shape]
+                    } else {
+                        if before > 0. {
+                            lines.push((size, 0., vec![]));
+                        }
+                        let starts = crate::ui::wrap_text(f, &face, l, room, size);
+                        let ends = starts.iter().skip(1).copied().chain([l.len()]);
+                        starts.iter().zip(ends).take(50).map(|(a, b)| f.shape_text(&face, l[*a..b].trim_end())).collect()
+                    };
+                    for (n, shape) in parts.into_iter().enumerate() {
+                        if n > 0 {
+                            lines.push((size, 0., vec![]));
+                        }
+                        let line = lines.last_mut().expect("just added");
+                        let x = line.1;
+                        line.0 = line.0.max(size);
+                        line.1 += shape.width * size;
+                        line.2.push((x, size, r, shape));
+                    }
                 }
             }
-            lines.truncate(6);
+            lines.truncate(50);
             // The header hangs from its margin and the footer stands on its own.
             // A picture stands on the line of the text, and makes room for itself above it.
             let above = |n: usize, height: f32| picture.filter(|g| g.0 == n).map_or(0., |g| (g.3.1 - height * 0.8).max(0.));
@@ -316,7 +337,7 @@ impl Artist {
         let im = &h.print;
         let (wide, tall) = ((im.paper.0 - im.margin[0] - im.margin[1] - COMMENT.2).max(50.), (im.paper.1 - im.margin[2] - im.margin[3]).max(50.));
         let face = self.fonts.find("Carlito", false, false);
-        let new = |comments| Planned { sheet, range: Range { f0: 0, c0: 0, f1: 0, c1: 0 }, titles: (None, None), z: 0.75, number: 0, first: false, blank: false, comments };
+        let new = |comments| Planned { sheet, range: Range { f0: 0, c0: 0, f1: 0, c1: 0 }, titles: (None, None), z: 0.75, part: None, number: 0, first: false, blank: false, comments };
         let (mut lines, mut y) = (vec![], 0.);
         for (cell, text) in h.comments.iter().filter(|c| printed(c.0 .0, c.0 .1)) {
             let text = text.trim_end().replace('\r', "").replace('\t', "    ");
@@ -363,13 +384,22 @@ impl Artist {
                         return true;
                     }
                     let range = Range { f0: *f0, c0: *c0, f1: *f1, c1: *c1 };
-                    let titles = (titles.filter(|t| t.1 < *f0), title_cols.filter(|t| t.1 < *c0));
+                    let titles = SheetView::titles_on(&h, range, (titles, title_cols), (k, self.view.wider));
                     if out_of(solid, range) {
+                        continue;
+                    }
+                    let parts = SheetView::parts_of(&h, range, (k, self.view.wider));
+                    if parts.len() > 1 {
+                        for part in parts {
+                            if plan.len() < MAX_PAGES && self.view.prints_part(&h, range, titles, z, part, &mut self.fonts) {
+                                plan.push(Planned { sheet, range, titles, z, part: Some(part), number: 0, first: false, blank: false, comments: vec![] });
+                            }
+                        }
                         continue;
                     }
                     // Pages that would be blank are not used.
                     if self.view.prints(&h, range, titles, z, solid, &mut self.fonts) {
-                        plan.push(Planned { sheet, range, titles, z, number: 0, first: false, blank: false, comments: vec![] });
+                        plan.push(Planned { sheet, range, titles, z, part: None, number: 0, first: false, blank: false, comments: vec![] });
                     } else {
                         blank += 1;
                     }
@@ -398,6 +428,13 @@ impl SheetView {
             p.commands.iter().any(|o| !matches!(o, Command::Clip { .. } | Command::EndClip) && !(background && matches!(o, Command::Rect { .. })))
         }
     }
+    /// The same for a part of a row or a column larger than the paper.
+    fn prints_part(&mut self, h: &Arc<Sheet>, range: Range, titles: (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, part: (f64, f64), f: &mut Fonts) -> bool {
+        let background = !h.print.gridlines && !h.print.headings;
+        let titles = if background { (None, None) } else { titles };
+        let p = self.on_paper_from(h, &h.print, range, titles, z, Some(part), f);
+        p.commands.iter().any(|o| !matches!(o, Command::Clip { .. } | Command::EndClip) && !(background && matches!(o, Command::Rect { .. })))
+    }
     /// Which of these pages, in the order they are printed, are not, for they would be blank.
     pub(super) fn blank_pages(&self, h: &Arc<Sheet>, pages: &[Range], titles: [Option<(u32, u32)>; 2], z: f32, wider: f64, f: &mut Fonts) -> Vec<usize> {
         // Those with a doubt are drawn, in a view of their own: this one keeps what is on the screen.
@@ -417,7 +454,7 @@ impl SheetView {
             });
             // Where the last thing is would only save drawing some of them, and costs more to find.
             let solid = (!h.print.gridlines && !h.print.headings).then_some(Some(r));
-            !v.prints(h, r, (titles[0].filter(|t| t.1 < r.f0), titles[1].filter(|t| t.1 < r.c0)), z, solid, f)
+            !v.prints(h, r, SheetView::titles_on(h, r, (titles[0], titles[1]), (z / 0.75, wider)), z, solid, f)
         };
         pages.iter().enumerate().filter(|p| blank(*p.1)).map(|p| p.0).collect()
     }

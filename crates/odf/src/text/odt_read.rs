@@ -275,6 +275,8 @@ struct Reader<'a> {
     /// The columns of the section of the text being read, and how many they are.
     columns: Option<(&'a E, u32)>,
     size_cache: HashMap<String, f32>,
+    /// To measure the frames that are as wide as their text, if there are any.
+    measures: Option<Box<render::Fonts>>,
     cells: usize,
     /// Tables inside cells: their widths in percent are not of the page.
     in_cell: usize,
@@ -419,6 +421,7 @@ impl<'a> Reader<'a> {
             page: Page::default(),
             columns: None,
             size_cache: HashMap::new(),
+            measures: None,
             cells: 0,
             in_cell: 0,
             shades: Default::default(),
@@ -523,7 +526,7 @@ impl<'a> Reader<'a> {
         let first_line = self.master_pages.iter().find(|m| m.attr("style:name") == Some("Standard")).or(self.master_pages.first()).and_then(|m| m.attr("style:name")).unwrap_or("Standard").to_string();
         self.doc.mirrored = self.master_page(&first_line).and_then(|m| self.usage(m)) == Some("mirrored");
         self.page = self.page_of(&first_line);
-        self.sections.push(Section { page: self.page.clone(), continuous: false, blocks: vec![] });
+        self.sections.push(Section { page: self.page.clone(), continuous: false, blocks: vec![], line: false });
         for c in body.elems() {
             self.in_body(c);
         }
@@ -551,6 +554,7 @@ impl<'a> Reader<'a> {
             self.sections.pop();
         }
         self.doc.sections = std::mem::take(&mut self.sections);
+        self.doc.sections.iter_mut().for_each(|s| super::model::own_breaks(&mut s.blocks));
         super::index_source::unmarked(&mut self.doc.sections);
         super::index_source::chapters(&mut self.doc);
         super::typography::settle_hyphenation(&mut self.doc);
@@ -714,6 +718,47 @@ impl<'a> Reader<'a> {
         let t = e.child("style:text-properties").and_then(|t| t.attr("fo:font-size")).and_then(|s| size(s, base)).unwrap_or(base);
         self.size_cache.insert(n.to_string(), t);
         t
+    }
+    /// How wide some paragraphs are if none of their lines is broken, up to the text of a usual page.
+    fn width_of_text(&mut self, blocks: &[Block]) -> f32 {
+        const MOST: f32 = 450.;
+        let mut fonts = self.measures.take().unwrap_or_default();
+        let mut most = 0f32;
+        for b in blocks {
+            let Block::P(p) = b else {
+                most = MOST;
+                break;
+            };
+            let (size, usual) = (p.style.as_deref().map(|n| self.size_of_run(n, 0)), self.doc.default_rp.clone());
+            let mut line = p.pp.left.unwrap_or(0.) + p.pp.first_line.unwrap_or(0.).max(0.);
+            for i in &p.ins {
+                match i {
+                    Ins::Text { t, pc, .. } | Ins::Field { text: t, pc, .. } => {
+                        let of = |k: fn(&PropC) -> Option<bool>| k(pc).or(k(&p.pc)).or(k(&usual)).unwrap_or(false);
+                        let name = pc.font.as_deref().or(p.pc.font.as_deref()).or(usual.font.as_deref()).unwrap_or("Liberation Serif");
+                        let face = fonts.find(name, of(|c| c.bold), of(|c| c.italic));
+                        // More letters than those do not fit in a line anyway.
+                        let end = t.char_indices().nth(2000).map_or(t.len(), |c| c.0);
+                        line += fonts.width(&face, &t[..end]) * pc.size.or(p.pc.size).or(size).or(usual.size).unwrap_or(12.);
+                    }
+                    Ins::Tab { .. } => line += 36.,
+                    Ins::Break(..) => {
+                        most = most.max(line);
+                        line = 0.;
+                    }
+                    Ins::Image(i) => line += i.width,
+                    Ins::TextBox(b) => line += b.width,
+                    _ => {}
+                }
+                if line >= MOST {
+                    break;
+                }
+            }
+            most = most.max(line);
+        }
+        self.measures = Some(fonts);
+        // A little more, for what is lost in rounding.
+        (most + 0.5).min(MOST)
     }
     /// Effective left indent of a common style (tabs count from it).
     fn left_of(&self, n: Option<&str>) -> f32 {
@@ -1247,7 +1292,9 @@ impl<'a> Reader<'a> {
         let ends = |l: &Self, pl: Option<&E>, own: f32, kind: &str, h: &Option<Vec<Block>>, even: &Option<Vec<Block>>| -> (f32, f32, Option<f32>) {
             let Some(t) = tall(l, h) else { return (own, own, None) };
             let (height, sep) = area(pl, kind);
-            (own, own + height.max(t.max(tall(l, even).unwrap_or(0.)) + sep), Some(t))
+            // With no gap to keep, one that grows pushes the text by itself: its margin stays as it was.
+            let grown = if sep == 0. && next.is_none() && own + height > 0. { 0. } else { t.max(tall(l, even).unwrap_or(0.)) + sep };
+            (own, own + height.max(grown), Some(t))
         };
         let next_layout = next.and_then(|s| s.attr("style:page-layout-name")).and_then(|l| self.layout(l));
         let next_margin = |k: &str, i: usize| {
@@ -1256,6 +1303,7 @@ impl<'a> Reader<'a> {
             let line = x.and_then(borders_of).and_then(|b| b[i / 2].clone().flatten()).map_or(0., |l| l.space + l.whole());
             own.map_or(mg[i], |m| m.max(0.) + line)
         };
+        let empty = |b: &Option<Vec<Block>>| b.iter().flatten().all(|b| matches!(b, Block::P(p) if p.ins.is_empty()));
         // Of the header and the footer of this page and of the next one, from where to where they go.
         let mut bands = [[None; 2]; 2];
         let mut same = true;
@@ -1303,6 +1351,15 @@ impl<'a> Reader<'a> {
             let any = set.normal.is_some() || set.first_line.as_ref().is_some_and(|b| !b.is_empty());
             p.margin[i] = margin;
             *(if i == 0 { &mut p.header_dist } else { &mut p.footer_dist }) = if any { dist } else { (mg[i] / 2.).min(35.4) };
+            let said = if i == 0 { header } else { footer };
+            if next.is_none() && said.is_some_and(|e| e.attr("ro:none") == Some("true")) && empty(&set.normal) {
+                set.normal = None;
+            }
+        }
+        if m.attr("ro:even") == Some("true") {
+            for c in [&mut p.header, &mut p.footer] {
+                c.even_pages.get_or_insert_default();
+            }
         }
         if let (Some(_), Some(a), Some(b), true) = (next, pl, next_layout, same) {
             if let Some((f, l)) = super::page_layout::First::read(style_name(m), a, b, padded) {
@@ -1342,10 +1399,10 @@ impl<'a> Reader<'a> {
         let s = self.sections.last_mut().unwrap();
         if s.blocks.is_empty() {
             let c = s.continuous;
-            *s = Section { page, continuous: continuous && c, blocks: vec![] };
+            *s = Section { page, continuous: continuous && c, blocks: vec![], line: false };
             return;
         }
-        self.sections.push(Section { page, continuous, blocks: vec![] });
+        self.sections.push(Section { page, continuous, blocks: vec![], line: false });
     }
 
     fn starts_page(&self, c: &E) -> bool {
@@ -1382,6 +1439,12 @@ impl<'a> Reader<'a> {
     }
 
     fn in_body(&mut self, c: &'a E) {
+        if c.attr("ro:section") == Some("continuous") {
+            if let Some(s) = self.sections.last_mut().filter(|_| c.attr("ro:line") == Some("true")) {
+                s.line = true;
+            }
+            self.cut_columns();
+        }
         match c.n.as_str() {
             "text:p" | "text:h" | "table:table" => {
                 self.new_page(c);
@@ -1768,8 +1831,11 @@ impl<'a> Reader<'a> {
                 _ => {}
             }
         }
+        if e.attr("ro:ends") == Some("page") && !self.in_styles && !matches!(ins.last(), Some(Ins::Break(Break::Page, _))) {
+            ins.push(Ins::Break(Break::Page, Some(Box::new((None, pc.clone())))));
+        }
         if auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-before")) == Some("column") {
-            ins.insert(0, Ins::Break(Break::Column, None));
+            ins.insert(0, Ins::Break(Break::Column, Some(Box::new((None, pc.clone())))));
         }
         self.pointed.caption_marks(&mut ins);
         // The number of a list looks as the text, if a single span covers it all, and as the mark.
@@ -2621,6 +2687,9 @@ impl<'a> Reader<'a> {
             });
             let border = sides.or(line.as_deref()).and_then(border);
             let padding = ["top", "right", "bottom", "left"].map(|side| self.padding_of(g, side));
+            // One without a width is as wide as its text, up to that of the page.
+            let own_width = ["svg:width", "fo:min-width", "style:rel-width"].iter().any(|k| f.attr(k).is_some());
+            let width = if own_width || t.attr("fo:min-width").is_none() { width } else { width.max(self.width_of_text(&blocks) + padding[1] + padding[3]) };
             let name = if link.is_some() { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
             let fill = if self.has_rich_fill(f) { self.shape_of(f).filter(|s| s.fill.is_some()).map(Box::new) } else { None };
             let background = background.filter(|_| fill.is_none());

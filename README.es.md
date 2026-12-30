@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress y RustyDraw](docs/images/hero.png)
 
-> **Estado: beta.** La v0.14.3-beta es la última versión. RustyOffice sirve para los documentos de cada día, y ya tiene lo previsto para la 1.0.0: desde aquí se trabaja en los fallos. Guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
+> **Estado: beta.** La v0.14.4-beta es la última versión. RustyOffice sirve para los documentos de cada día, y ya tiene lo previsto para la 1.0.0: desde aquí se trabaja en los fallos. Guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
 
 Las capturas están en inglés; la interfaz sale en español si el sistema está en español.
 
@@ -68,10 +68,10 @@ Lo que solo se abre también se puede editar: al guardarlo se ofrece el formato 
 | 50 diapositivas con fotos (pptx) | **RustyOffice** | **0,02 s** | **0,12 s** | **51 MB** | 0 |
 | | LibreOffice | 1,33 s | 1,65 s | 276 MB | 0 |
 
-| Tamaño | RustyOffice 0.14.3-beta | LibreOffice 26.8.3 (paquete de Arch) |
+| Tamaño | RustyOffice 0.14.4-beta | LibreOffice 26.8.3 (paquete de Arch) |
 |---|---:|---:|
-| Descarga | 24,2 MiB (`.tar.gz`) | 148,6 MiB |
-| Instalado | 48,7 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
+| Descarga | 24,3 MiB (`.tar.gz`) | 148,6 MiB |
+| Instalado | 48,9 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
 
 <details>
 <summary>Cómo se ha medido</summary>
@@ -125,7 +125,7 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 
 - Patrones y diseños, ocho diseños de serie, diapositivas importadas de otras presentaciones, álbumes de fotos.
 - Unas 120 formas, curvas con edición de puntos, grupos que se editan por dentro, guías, alinear y distribuir.
-- 21 transiciones, efectos de entrada, salida y énfasis, trayectorias, desencadenantes, sonido y vídeos que se ven dentro de su diapositiva.
+- 22 transiciones, efectos de entrada, salida y énfasis, trayectorias, desencadenantes, sonido y vídeos que se ven dentro de su diapositiva.
 - Consola del presentador con notas, cronómetro y miniaturas; puntero láser, lápiz y rotulador durante el pase.
 
 [Todo lo que hace RustyImpress](docs/features.es.md#rustyimpress)
@@ -181,11 +181,11 @@ La interfaz está en **doce idiomas**. RustyOffice arranca en el del sistema; se
 | **Alemán** | ✓ | ✓ | ortografía, división de palabras y sinónimos | Alemania |
 | **Italiano** | ✓ | ✓ | ortografía, división de palabras y sinónimos | Italia |
 | **Portugués** | ✓ (Portugal y Brasil) | ✓ | ortografía, división de palabras y sinónimos | Portugal, Brasil |
-| **Neerlandés** | ✓ | en inglés | ortografía y división de palabras | Países Bajos |
-| **Polaco** | ✓ | en inglés | ortografía, división de palabras y sinónimos | Polonia |
+| **Neerlandés** | ✓ | ✓ | ortografía y división de palabras | Países Bajos |
+| **Polaco** | ✓ | ✓ | ortografía, división de palabras y sinónimos | Polonia |
 | **Catalán y valenciano** | ✓ | ✓ | ortografía, división de palabras y sinónimos | España |
-| **Gallego** | ✓ | en español | ortografía, división de palabras y sinónimos | España |
-| **Euskera** | ✓ | en español | el del sistema, si lo hay | España |
+| **Gallego** | ✓ | ✓ | ortografía, división de palabras y sinónimos | España |
+| **Euskera** | ✓ | nombres en inglés, ayuda en euskera | el del sistema, si lo hay | España |
 
 También se pueden descargar, desde *Herramientas > Idioma > Idiomas y diccionarios*, los diccionarios de aragonés, checo, croata, danés, eslovaco, esloveno, griego, húngaro, noruego, occitano, rumano, ruso, sueco y ucraniano. El árabe, el hebreo, el persa y el urdu se escriben de derecha a izquierda en todas las aplicaciones.
 
@@ -206,10 +206,10 @@ Los paquetes preliminares están en la [página de versiones](https://github.com
 #### Windows (10 y 11, x64 o Arm64)
 - **Instalador:** ejecuta `rustyoffice-VERSIÓN-windows-x64-setup.exe` (o `-arm64-`). Se instala solo para tu usuario, sin permisos de administrador, y añade RustyOffice, RustyWriter, RustyCalc, RustyImpress y RustyDraw al menú Inicio. El instalador todavía no está firmado, así que SmartScreen puede decir que el editor es desconocido: pulsa *Más información* y luego *Ejecutar de todas formas*. Se desinstala desde *Configuración > Aplicaciones*.
 - **Paquete MSI**, para administradores e instalaciones desatendidas: `msiexec /i rustyoffice-VERSIÓN-windows-x64.msi /qn` lo instala para tu usuario; añade `ALLUSERS=1` (desde una consola de administrador) para instalarlo para todos, y `ADDLOCAL=Main` para que RustyOffice no aparezca en "Abrir con". Con doble clic pregunta qué instalar. Un `.msi` más nuevo sustituye al anterior del mismo ámbito; `msiexec /x ARCHIVO.msi /qn` lo desinstala. El instalador y el paquete MSI no pueden estar instalados a la vez.
-- **Portátil:** descomprime `rustyoffice-VERSIÓN-windows-x64.zip` donde quieras y ejecuta `rustyoffice.exe`. `rustyoffice.exe --component rustywriter` (o `rustycalc`, `rustyimpress`) abre directamente un programa.
+- **Portátil:** descomprime `rustyoffice-VERSIÓN-windows-x64.zip` donde quieras y ejecuta `rustyoffice.exe`. `rustyoffice.exe --component rustywriter` (o `rustycalc`, `rustyimpress`, `rustydraw`) abre directamente un programa.
 
 #### macOS (11 Big Sur o posterior, Apple silicon e Intel)
-Abre `rustyoffice-VERSIÓN-macos-universal.dmg` y arrastra **RustyOffice** a *Aplicaciones*. Una sola app lleva toda la suite: abre el lanzador, y los documentos se abren en ventanas de RustyWriter, RustyCalc o RustyImpress.
+Abre `rustyoffice-VERSIÓN-macos-universal.dmg` y arrastra **RustyOffice** a *Aplicaciones*. Una sola app lleva toda la suite: abre el lanzador, y los documentos se abren en ventanas de RustyWriter, RustyCalc, RustyImpress o RustyDraw.
 
 RustyOffice lleva una firma ad hoc, pero no la de un Apple Developer ID, así que Gatekeeper la bloquea la primera vez:
 - **macOS 14 y anteriores:** pulsa con Control (o con el botón derecho) RustyOffice en *Aplicaciones*, elige *Abrir* y luego *Abrir* otra vez.
@@ -256,7 +256,7 @@ RustyOffice es una beta: sirve para los documentos de cada día, pero aún tiene
 **Lo que no hay**
 - Las macros nunca se ejecutan. Se conservan al guardar en la misma familia de formatos, salvo las de `.xlsb` y los formatos binarios antiguos.
 - No hay bases de datos, ni conexiones a ellas, ni se puede escribir varios a la vez.
-- En RustyCalc no hay hojas de gráfico, ni imagen de fondo en la hoja, ni elementos calculados en las tablas dinámicas (campos calculados, sí). No se hacen gráficos de mapa ni modelos 3D.
+- En RustyCalc no hay hojas de gráfico, ni imagen de fondo en la hoja, ni elementos calculados en las tablas dinámicas (campos calculados, sí). No se hacen gráficos de mapa ni modelos 3D. Los comentarios que se dejan a la vista sobre las celdas no se imprimen ahí: pueden salir al final.
 - [Qué hacer en cada caso](docs/coming-from-office.es.md#lo-que-no-hay).
 
 **PDF y libros electrónicos**

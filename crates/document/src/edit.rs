@@ -479,6 +479,8 @@ pub struct Editor {
     came_from: Option<(Selection, u64)>,
     /// How the number of each page is written, for the indexes and references (`lend_page_labels`).
     page_labels: Vec<String>,
+    /// How many pages each section has (`lend_section_pages`).
+    section_pages: Vec<u32>,
     /// Where the last paragraph asked for was, that is nearly always the next one too.
     last: std::sync::Mutex<Place>,
     /// The last selection asked for, of which version, and with its tables: see [`Self::spread`].
@@ -1584,6 +1586,7 @@ impl Editor {
             ranges: Default::default(),
             came_from: None,
             page_labels: vec![],
+            section_pages: vec![],
             last: Default::default(),
             wide: Default::default(),
         };
@@ -1653,7 +1656,11 @@ impl Editor {
         }
         let mut refs = vec![];
         let mut body = self.tree.root.child("body")?.childless();
-        for x in before.iter().chain(after) {
+        for (i, x) in before.iter().chain(after).enumerate() {
+            if i == before.len() {
+                let again = self.e(crate::reader::COUNT_AGAIN, &[]);
+                body.children.push(Child::E(again));
+            }
             let mut x = (*x).clone();
             x.walk_mut(&mut |e| {
                 if is_note(e) {
@@ -4537,7 +4544,10 @@ impl Editor {
     }
     pub fn paragraphs_with(&mut self, sel: Selection, f: &ParaFormat) -> R<Selection> {
         let style = if let ParaFormat::Style(k) = f { Some(self.style_id(k)?) } else { None };
-        let v = self.selected_paragraphs(sel);
+        let mut v = self.selected_paragraphs(sel);
+        if let ParaFormat::List(Some(_)) = f {
+            self.drop_covered(&mut v);
+        }
         let num = match f {
             ParaFormat::List(Some(n)) => Some(self.list(*n, v.first().copied())?),
             _ => None,
@@ -5107,6 +5117,8 @@ impl Editor {
             ranges: _,
             came_from: _,
             page_labels: _,
+            // Said already in the text.
+            section_pages: _,
             last: _,
             wide: _,
             typed_in: _,

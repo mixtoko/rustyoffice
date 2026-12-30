@@ -17,16 +17,23 @@ pub(crate) struct ParaBidi {
     levels: Vec<u8>,
 }
 impl ParaBidi {
+    /// That of a place alone, for what is resolved on its own inside it.
+    pub fn only(level: u8) -> Self {
+        Self { base: level, levels: vec![] }
+    }
     pub fn level(&self, i: usize) -> u8 {
         self.levels.get(i).copied().unwrap_or(self.base)
     }
 }
 
+/// Whether it is right to left or has text that is.
+pub(crate) fn has_levels(p: &Paragraph) -> bool {
+    p.prop.rtl || p.chunks.iter().any(|t| matches!(&t.content, RunContent::Text(s) if bidi::has_rtl(s)))
+}
 /// The levels of `p`, if it is right to left or has right-to-left text; `None` (and nothing
 /// else done) for the rest.
 pub(crate) fn paragraph_levels(p: &Paragraph) -> Option<ParaBidi> {
-    let has = p.chunks.iter().any(|t| matches!(&t.content, RunContent::Text(s) if bidi::has_rtl(s)));
-    if !has && !p.prop.rtl {
+    if !has_levels(p) {
         return None;
     }
     // What is not text takes one byte, as in `logical`, with the class it has for the

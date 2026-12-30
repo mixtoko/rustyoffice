@@ -149,6 +149,10 @@ struct DocxWriter<'a> {
     /// Written already, with the pages that each is for and its name.
     headers: Vec<(Vec<Block>, u8, String)>,
     even_pages: bool,
+    /// Whether a section already written has headers, and footers: the ones after it would take them.
+    had_header: [bool; 2],
+    /// The same, one for the pages that have no other.
+    had_usual: [bool; 2],
     /// Relationships of the footnotes and endnotes (their images and links).
     notes_rels: Rels,
     endnotes_rels: Rels,
@@ -204,6 +208,8 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         end: String::new(),
         parts: vec![],
         headers: vec![],
+        had_header: [false; 2],
+        had_usual: [false; 2],
         even_pages: d.sections.iter().any(|s| s.page.header.even_pages.is_some() || s.page.footer.even_pages.is_some()),
         notes_rels: Rels::default(),
         endnotes_rels: Rels::default(),
@@ -230,7 +236,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
             open = super::named_sections::left_open(&open, &s.blocks);
             match s.blocks.split_last() {
                 // A named section cannot hold it.
-                Some((Block::P(p), rest)) if open.is_empty() && !p.only_ends(rest.last()) => {
+                Some((Block::P(p), rest)) if open.is_empty() && !p.only_ends(rest.last()) && !s.line => {
                     e.then = true;
                     e.blocks(rest, &mut body, &mut rels);
                     e.paragraph(p, &mut body, &mut rels, Some(&sect));
@@ -1059,7 +1065,7 @@ impl DocxWriter<'_> {
                         Break::Page => "<w:br w:type=\"page\"/>",
                         Break::Column => "<w:br w:type=\"column\"/>",
                     };
-                    let r = letters.as_ref().filter(|_| *s == Break::Line).map_or_else(String::new, |l| rpr(&l.1, l.0.as_deref().map(|s| self.id(s)).as_deref()));
+                    let r = letters.as_ref().map_or_else(String::new, |l| rpr(&l.1, l.0.as_deref().map(|s| self.id(s)).as_deref()));
                     self.run(o, &r, x);
                 }
                 Ins::Field { field: f @ (Field::IndexEntry { .. } | Field::TocEntry { .. }), pc, .. } => {
@@ -1792,16 +1798,24 @@ impl DocxWriter<'_> {
         }
         o.push('>');
         let start = o.len();
-        let has_header = self.d.sections.iter().any(|s| s.page.header.normal.is_some() || s.page.header.first_line.is_some());
-        let has_footer = self.d.sections.iter().any(|s| s.page.footer.normal.is_some() || s.page.footer.first_line.is_some());
+        let has_header = self.d.sections.iter().any(|s| s.page.header.shown() || s.page.header.first_line.is_some());
+        let has_footer = self.d.sections.iter().any(|s| s.page.footer.shown() || s.page.footer.first_line.is_some());
         for (footer, c, any) in [(false, &p.header, has_header), (true, &p.footer, has_footer)] {
-            if !any {
+            // The first ones without any say nothing: an empty one would take its place in the page.
+            let none = !c.shown() && c.first_line.is_none();
+            if !any || none && !self.had_header[footer as usize] {
                 continue;
             }
+            self.had_header[footer as usize] = true;
             let tag = if footer { "footerReference" } else { "headerReference" };
             let empty: Vec<Block> = vec![];
             let normal = c.normal.as_deref().unwrap_or(&empty);
-            let mut refs = vec![("default", normal, 0)];
+            let mut refs = vec![];
+            // Where there was none before, not saying it is enough: an empty one would push the text.
+            if c.normal.is_some() || c.even_pages.as_ref().is_none_or(Vec::is_empty) || self.had_usual[footer as usize] {
+                refs.push(("default", normal, 0));
+                self.had_usual[footer as usize] = true;
+            }
             if self.even_pages {
                 refs.push(("even", c.even_pages.as_deref().unwrap_or(normal), c.even_pages.is_some() as u8));
             }

@@ -251,7 +251,8 @@ impl Editor {
         let name = tables::free_name(label("Tabla"), &|n| l.name_taken(n, None));
         let id = ooxml::parts::free_number(l.sheets.iter().flat_map(|h| h.tables.iter().map(|t| t.id as i64)), 1, i32::MAX as i64) as u32;
         let style = style.map(String::from);
-        self.whole(l, (i, r), |s, l| {
+        let before = self.version();
+        let name = self.whole(l, (i, r), |s, l| {
             let mut r = r;
             if !header {
                 // A row of names on top: the cells move down.
@@ -310,7 +311,10 @@ impl Editor {
             v.push(t);
             s.swap_tables(l, i, v);
             Ok(name.clone())
-        })
+        })?;
+        // Names put in cells that were empty may have larger letters.
+        self.heights_since(l, i, std::iter::once(r.f0), before);
+        Ok(name)
     }
 
     /// Typing in the header of a table or right next to it. `None`: like anywhere else.

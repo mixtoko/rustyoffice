@@ -602,6 +602,12 @@ pub enum Anchor {
     OneCell(Point, f64, f64),
     /// Stays there whatever the cells do: left, top, width and height in pixels.
     Absolute(f64, f64, f64, f64),
+    /// Between two cells and turned so much that it lies on its side: the cells, as in the file, are those of
+    /// the box with its width and its height exchanged, and it is that one that grows with them.
+    OnSide(Point, Point),
+    /// Lying on its side, it moves with the cell where that box begins, and keeps its size: that of before
+    /// turning it.
+    OneCellOnSide(Point, f64, f64),
 }
 #[derive(Clone, Debug)]
 pub struct Object {
