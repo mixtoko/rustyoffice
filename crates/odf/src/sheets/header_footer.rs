@@ -26,6 +26,15 @@ impl Texts {
     pub fn any(&self, k: usize) -> bool {
         !self.usual[k].is_empty() || [&self.even, &self.first].iter().any(|p| p.as_ref().is_some_and(|p| !p[k].is_empty()))
     }
+    /// That there are others for some pages, while none of them has anything in it.
+    pub fn different(&self) -> &'static str {
+        match (self.any(0) || self.any(1), &self.even, &self.first) {
+            (true, ..) | (_, None, None) => "",
+            (_, Some(_), None) => " ro:different=\"even\"",
+            (_, None, Some(_)) => " ro:different=\"first\"",
+            _ => " ro:different=\"even first\"",
+        }
+    }
     /// The content of the master page.
     pub fn odf(&self, regions: &mut dyn FnMut(&str) -> String) -> String {
         let mut o = String::new();
@@ -41,6 +50,15 @@ impl Texts {
         }
         o
     }
+}
+
+/// From the edge of the paper to a header or a footer, in points, if nothing is said: that of Excel.
+pub const USUAL_EDGE: f64 = 21.6;
+/// The `headerFooter` of a sheet without any, from what [`Texts::different`] wrote.
+pub fn only_different(page: &Node) -> String {
+    let said = page.attr("different").unwrap_or("");
+    let on: String = [("even", "differentOddEven"), ("first", "differentFirst")].iter().filter(|k| said.split(' ').any(|x| x == k.0)).map(|k| format!(" {}=\"1\"", k.1)).collect();
+    if on.is_empty() { on } else { format!("<headerFooter{on}/>") }
 }
 
 /// `headerFooter` of a master page. `text` reads a header with Excel's codes.

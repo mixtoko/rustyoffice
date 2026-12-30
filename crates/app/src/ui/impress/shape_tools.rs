@@ -9,7 +9,7 @@ use presentation::edit::{Slant, StepLook, Steps, MAX_SLANT};
 const STEPS: u8 = 10;
 const COLORS: u8 = 11;
 const GROUPED: u8 = 12;
-const ACROSS: u8 = 13;
+pub(super) const ACROSS: u8 = 13;
 const DOWN: u8 = 14;
 
 /// What was chosen the last time is what is offered.
@@ -44,14 +44,17 @@ impl App {
     }
     /// Around the middle of all of them. Says whether it could be done.
     pub(super) fn slant(&mut self, ids: &[u32], s: Slant) -> bool {
-        self.with_slides(|v, f| {
+        let done = self.with_slides(|v, f| {
             v.ensure(f);
             v.leave_text();
-            let Some(b) = v.box_around(ids) else { return Ok(()) };
+            let Some(b) = v.box_around(ids) else { return Ok(None) };
             let c = (b[0] + b[2] / 2., b[1] + b[3] / 2.);
             v.editor.as_mut().ok_or("no se puede editar")?.slant_shapes(v.current, ids, s, c)
-        })
-        .is_some()
+        });
+        if let Some(Some(e)) = &done {
+            self.notify(trf!("Se han inclinado las demás: {}", crate::lang::tr(e)));
+        }
+        done.is_some()
     }
 }
 impl SlidesView {
@@ -122,7 +125,7 @@ impl Content for Blend {
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let most = presentation::blend::MAX_STEPS;
-        let steps = number(d.text(STEPS)).filter(|v| (1. ..=most as f64).contains(v)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(STEPS).trim(), 1, most))?.round() as usize;
+        let steps = number(d.text(STEPS)).filter(|v| (1. ..=most as f64).contains(v) && v.fract() == 0.).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(STEPS).trim(), 1, most))? as usize;
         let how = *self;
         app.with_slides(|v, f| {
             v.ensure(f);
@@ -187,9 +190,11 @@ mod tests {
         let (mut b, ids) = bench(&[("rect", [100., 100., 80., 60.]), ("ellipse", [400., 300., 80., 60.])]);
         assert!(b.app.menu_with(curve(CurveCmd::Blend)).is_some());
         b.app.make(curve(CurveCmd::Blend));
-        b.app.dialog.as_mut().unwrap().set(STEPS, "0");
-        b.app.dialog_action(Act::Accept);
-        assert!(b.app.dialog.is_some(), "not a number of steps");
+        for s in ["0", "1,5", "2.4", "abc", ""] {
+            b.app.dialog.as_mut().unwrap().set(STEPS, s);
+            b.app.dialog_action(Act::Accept);
+            assert!(b.app.dialog.is_some(), "«{s}» is not a number of steps");
+        }
         b.app.dialog.as_mut().unwrap().set(STEPS, "3");
         b.app.dialog_action(Act::Toggle(GROUPED));
         b.app.dialog_action(Act::Accept);

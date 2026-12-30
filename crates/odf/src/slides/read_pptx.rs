@@ -1167,7 +1167,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     f.look.shadow = Some(d);
                 }
             }
-            if !cu.paragraphs.is_empty() || f.placeholder.is_some() || matches!(f.kind, Kind::Geom { .. } | Kind::Custom(_)) && cu.places() {
+            if !cu.paragraphs.is_empty() || f.placeholder.is_some() || matches!(f.kind, Kind::Geom { .. } | Kind::Custom(_)) && (cu.centered || cu.places()) {
                 f.text = Some(Box::new(cu));
             }
         } else if f.placeholder.is_some() {

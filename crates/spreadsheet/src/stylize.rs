@@ -38,6 +38,8 @@ pub enum Restyle {
     Borders([Option<bool>; 4]),
     /// A side with its line style and its color, or no border.
     Border(BorderSide, Option<(Stroke, u32)>),
+    /// The line, the colour or both of a side, only where there is one.
+    BorderLine(BorderSide, Option<Stroke>, Option<u32>),
     /// All the borders of another style, at that position of `cellXfs`.
     BordersOf(u16),
     Indent(u32),
@@ -59,6 +61,7 @@ impl Restyle {
         match self {
             Restyle::Color(c) | Restyle::Fill(c) => *c,
             Restyle::Border(_, b) => b.map(|b| b.1),
+            Restyle::BorderLine(_, _, c) => *c,
             _ => None,
         }
     }
@@ -71,6 +74,19 @@ pub enum BorderSide {
     Down,
     DiagDown,
     DiagUp,
+}
+impl BorderSide {
+    /// Its element, and for a diagonal the attribute that shows it.
+    fn names(self) -> (&'static str, Option<&'static str>) {
+        match self {
+            BorderSide::Left => ("left", None),
+            BorderSide::Right => ("right", None),
+            BorderSide::Up => ("top", None),
+            BorderSide::Down => ("bottom", None),
+            BorderSide::DiagDown => ("diagonal", Some("diagonalDown")),
+            BorderSide::DiagUp => ("diagonal", Some("diagonalUp")),
+        }
+    }
 }
 /// Name of the underline in the XML, unless it is the usual one.
 pub(crate) fn underline_name(double: bool, accounting: bool) -> Option<&'static str> {
@@ -457,14 +473,7 @@ impl Sheets {
             }
             Border(side, t) => {
                 let mut b = self.elem("borders", num(&x, "borderId")).or_else(|| self.elem("borders", 0)).ok_or("estilos dañados")?;
-                let (n, diag) = match side {
-                    BorderSide::Left => ("left", None),
-                    BorderSide::Right => ("right", None),
-                    BorderSide::Up => ("top", None),
-                    BorderSide::Down => ("bottom", None),
-                    BorderSide::DiagDown => ("diagonal", Some("diagonalDown")),
-                    BorderSide::DiagUp => ("diagonal", Some("diagonalUp")),
-                };
+                let (n, diag) = side.names();
                 // Both diagonals share the line style: removing one does not delete the other.
                 let another = diag.map(|d| if d == "diagonalDown" { "diagonalUp" } else { "diagonalDown" });
                 let remaining = another.is_some_and(|o| matches!(b.attr(o).as_deref(), Some("1" | "true")));
@@ -483,6 +492,23 @@ impl Sheets {
                 let i = self.put("borders", b)?;
                 x.set_attr("borderId", &i.to_string());
                 x.set_attr("applyBorder", "1");
+            }
+            BorderLine(side, line, color) => {
+                let mut b = self.elem("borders", num(&x, "borderId")).or_else(|| self.elem("borders", 0)).ok_or("estilos dañados")?;
+                let (n, diag) = side.names();
+                let on = diag.is_none_or(|d| matches!(b.attr(d).as_deref(), Some("1" | "true")));
+                if let Some(e) = b.child_mut(n).filter(|e| on && e.attr("style").is_some_and(|s| s != "none")) {
+                    if let Some(k) = line {
+                        e.set_attr("style", border_style_name(*k));
+                    }
+                    if let Some(c) = color {
+                        e.remove("color");
+                        e.children.insert(0, Child::E(self.tree.from_text(&format!("<{pre}color{}/>", sml_text(*c)))));
+                    }
+                    let i = self.put("borders", b)?;
+                    x.set_attr("borderId", &i.to_string());
+                    x.set_attr("applyBorder", "1");
+                }
             }
             BordersOf(k) => {
                 let of = self.elem("cellXfs", *k as usize).map_or(0, |o| num(&o, "borderId"));

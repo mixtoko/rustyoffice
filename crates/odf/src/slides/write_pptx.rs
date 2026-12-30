@@ -127,7 +127,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let has_notes = p.slides.iter().any(|l| !l.notes.is_empty());
     let mut notes_ids = String::new();
     // Its header, footer, date and number are also those of the handouts, with notes or without.
-    if has_notes || p.notes_master.as_ref().is_some_and(super::notes_master::says_something) {
+    if has_notes || p.notes_master.as_ref().is_some_and(|m| super::notes_master::says_something(m) || super::notes_master::is_dressed(m)) {
         let k = n_master + 1;
         s.part("ppt/notesMasters/notesMaster1.xml", Some(&format!("{CT}.notesMaster+xml")), &notes_master(p))?;
         let mut r = Rels::default();
@@ -1157,11 +1157,10 @@ fn without_own(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                 Some(t) if role == Role::Normal && waiting_letters(f).is_some() => {
                     x.raw("<p:txBody>");
                     box_of(x, t, true, "a:bodyPr");
-                    x.raw("<a:p>");
                     if let Some(p) = waiting_letters(f) {
-                        rpr(x, "a:endParaRPr", &p.end, None);
+                        paragraph(x, &p, ctx);
                     }
-                    x.raw("</a:p></p:txBody>");
+                    x.raw("</p:txBody>");
                 }
                 t if f.placeholder.is_some() && role != Role::Layout => {
                     x.raw("<p:txBody>");

@@ -972,6 +972,12 @@ impl OdtWriter<'_> {
         if p.gutter > 0. {
             let _ = write!(pages, " loext:margin-gutter=\"{}\"", pt(p.gutter));
         }
+        // Where a header or a footer that is not there yet will be, if it is not the usual place.
+        for (on, name, dist, margin) in [(header, "header", p.header_dist, top), (footer, "footer", p.footer_dist, bottom)] {
+            if !on && (dist - usual_edge(margin)).abs() > 0.05 {
+                let _ = write!(pages, " ro:{name}=\"{}\"", pt(dist));
+            }
+        }
         pages.push_str(if p.rtl { " style:writing-mode=\"rl-tb\"" } else { word_kept::page_to_odf(&p.word) });
         if p.grid > 0. {
             let rows = ((p.height - m[0] - m[2]) / p.grid).floor().max(1.);
@@ -2661,6 +2667,10 @@ pub(super) fn letter_attrs(c: &PropC) -> String {
     super::letter_features::to_odf(&mut o, c);
     word_kept::letters_to_odf(&c.word, &mut o);
     o
+}
+/// From the edge of the paper to a header or a footer, where nothing says it: half the margin, or that of Word.
+pub(super) fn usual_edge(margin: f32) -> f32 {
+    (margin / 2.).min(35.4)
 }
 /// Those of `style:paragraph-properties`.
 pub(super) fn paragraph_attrs(p: &PropP, page_num: Option<u32>, no_shrink: bool) -> String {

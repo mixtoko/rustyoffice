@@ -538,13 +538,14 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         lines += &ppt_kept::attr(own).replacen(" ro:ppt=", &format!(" ro:ppt{k}="), 1);
     }
     lines += &super::guides::colors_attr(&p.guides);
+    lines += &p.first.map_or(String::new(), |n| format!(" ro:first-number=\"{n}\""));
     let (open, close) = if drawing {
         (format!("<office:drawing{lines}>"), "</office:drawing>".to_string())
     } else {
         let name = |k: usize| p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1)));
         let show = super::show::to_odp(&p.show, &name);
         let sections = super::sections::write(&p.slides, &p.empty_sections, &|k| name(k).unwrap_or_default());
-        (format!("<office:presentation{lines}{}>{footers}", p.first.map_or(String::new(), |n| format!(" ro:first-number=\"{n}\""))), format!("{sections}{show}</office:presentation>"))
+        (format!("<office:presentation{lines}>{footers}"), format!("{sections}{show}</office:presentation>"))
     };
     let before = format!(
         "{HEADER}<office:document-content {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body>{open}",
@@ -1564,6 +1565,9 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         let pres = pres_style(m.class, ctx);
         let t = f.text.clone().unwrap_or_default();
         g += &(body_attrs(&t, true, t.vertical && !t.upwards) + &margins(&t));
+        if t.centered && !t.vertical {
+            g += " draw:textarea-horizontal-align=\"center\"";
+        }
         // One with text that does not fit as its master says so itself.
         if !ctx.in_master && !matches!(t.fitting, Some(Wrap::Shrink(..))) && !(f.empty && t.fitting.is_none()) && ctx.p.masters.get(ctx.master).is_some_and(|x| shrinks(x, m.class)) {
             g += " draw:fit-to-size=\"false\" style:shrink-to-fit=\"false\"";
@@ -1592,14 +1596,17 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             Kind::Chart(i) => o.push_str(&super::charts::object(*i)),
             _ => {
                 o.push_str("<draw:text-box>");
-                // Not in a list: it has nothing to be seen, and it is read as the first of them.
+                let body = matches!(m.class, Class::Body | Class::Object);
                 let waiting = waiting_letters(f).filter(|_| !ctx.in_master);
-                if let Some(p) = waiting {
-                    let tp = font_attrs(&p.end, ctx);
-                    let _ = write!(o, "<text:p text:style-name=\"{}\"/>", ctx.auto.set("paragraph", "P", format!("><style:text-properties{tp}/>")));
+                // Not in a list if it says nothing of one: it has nothing to be seen, and it is read as the first of them.
+                if let Some(p) = &waiting {
+                    let from = o.len();
+                    paragraphs(o, std::slice::from_ref(p), ctx, body && p.bullet.is_some() || p.level > 0, &[]);
+                    if p.bullet == Some(Bullet::Nothing) && p.level == 0 {
+                        o.insert_str(from + "<text:p".len(), " ro:list=\"none\"");
+                    }
                 }
                 if !f.empty {
-                    let body = matches!(m.class, Class::Body | Class::Object);
                     let level = |k: usize| -> Option<Paragraph> {
                         let master_def = ctx.p.masters.get(ctx.master)?;
                         match m.class {
@@ -1866,7 +1873,9 @@ pub(super) fn place(f: &Shape) -> String {
         },
         _ => grows_from(t, upright_box),
     };
-    format!(" draw:textarea-horizontal-align=\"{across}\"{}", body_attrs(t, text_box, false))
+    // Every shape without text is as this one, and it does not mean that it was asked for.
+    let asked = if t.centered && t.paragraphs.iter().all(|p| p.runs.is_empty()) { " ro:centered=\"true\"" } else { "" };
+    format!(" draw:textarea-horizontal-align=\"{across}\"{}{asked}", body_attrs(t, text_box, false))
 }
 /// Those of a path.
 pub(super) fn path_place(f: &Shape) -> String {

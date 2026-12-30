@@ -172,6 +172,13 @@ pub(super) fn page_looks(w: &Node, fit: bool) -> [String; 3] {
         _ => {}
     }
     props.push_str(" style:writing-mode=\"lr-tb\"");
+    // What is said of a header that is not there yet.
+    for (k, (name, now, margin)) in [("header", header, up), ("footer", footer, bottom)].into_iter().enumerate() {
+        if !texts.any(k) && (now - margin.min(super::header_footer::USUAL_EDGE)).abs() > 0.05 {
+            props.push_str(&format!(" ro:{name}=\"{}\"", cm(now)));
+        }
+    }
+    props.push_str(texts.different());
     // The height goes from the margin of the header to that of the sheet.
     let zone = |k: usize, height: f64| {
         if !texts.any(k) {
