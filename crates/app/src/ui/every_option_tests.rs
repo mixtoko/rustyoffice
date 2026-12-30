@@ -523,7 +523,7 @@ fn every_option() {
         let c = Case { file, keys };
         let was = whole(&c.open().file().unwrap());
         let (parts, drawn) = base_of(&mut c.open()).unwrap();
-        let mut base = Base { parts, drawn, far: HashMap::new() };
+        let mut base = Base { written: Parts::new(), parts, drawn, far: HashMap::new() };
         for ext in others(own) {
             let (o, _) = again(&mut c.open(), ext, &d).unwrap();
             let f = base.drawn.far(&o);
@@ -640,7 +640,7 @@ fn several_at_once() {
             singles = (1..=n).map(|k| &*"Tab ".repeat(k).leak()).collect();
         }
         let b = c.open().file().unwrap();
-        let base = Base { parts: said(&b), drawn: Drawn { pages: vec![] }, far: HashMap::new() };
+        let base = Base { written: Parts::new(), parts: said(&b), drawn: Drawn { pages: vec![] }, far: HashMap::new() };
         let was = whole(&b);
         let mut known = HashSet::new();
         let (mut n, mut done, mut told) = (0, 0, 0);
