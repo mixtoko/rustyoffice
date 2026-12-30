@@ -47,6 +47,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in an ODT, sections of a single column keep the space for when they have more also when each has its own.
 - RustyCalc: the notes of an ODS keep the letters that all of the note has, and when it was written. Changing a few words of a note leaves the rest with its letters.
 - RustyCalc: a note of more than 4,000 characters is no longer cut when it is changed.
+- On Linux, the library that talks to the screen readers (zbus and zvariant) is up to date: another program of the same session could close that connection or use up memory (RUSTSEC-2026-0740 and RUSTSEC-2026-0741).
 
 ## [0.14.5-beta] - 2026-12-30
 
