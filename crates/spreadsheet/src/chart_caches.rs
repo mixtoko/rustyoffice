@@ -290,13 +290,13 @@ fn refresh(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u6
         }
         now.push(x);
     }
-    // Texts where numbers are asked for are counted: 1, 2, 3… The numbers there were there before do not stay.
+    // Texts where numbers are asked for are counted: 1, 2, 3… Among numbers, an empty cell is a point without one.
     if numbers && matches!(parent, "cat" | "xVal") && now.iter().any(Option::is_none) {
-        let texts = (r.f0..=r.f1).flat_map(|f| (r.c0..=r.c1).map(move |c| (f, c))).any(|(f, c)| of(f, c).is_none() && !l.visible(h, f, c).is_empty());
-        if !texts {
-            return None;
+        let text = |(k, f, c): (usize, u32, u32)| now[k].is_none() && !l.visible(h, f, c).is_empty();
+        let cells = (r.f0..=r.f1).flat_map(|f| (r.c0..=r.c1).map(move |c| (f, c))).enumerate().map(|(k, (f, c))| (k, f, c));
+        if now.iter().all(Option::is_none) || cells.into_iter().any(text) {
+            now = (1..=now.len()).map(|n| Some(n.to_string())).collect();
         }
-        now.iter_mut().enumerate().for_each(|(k, x)| *x = Some((k + 1).to_string()));
     }
     let kind = if numbers { "numCache" } else if e.is("datalabelsRange") { "dlblRangeCache" } else { "strCache" };
     renew(e.child_mut(kind)?, now, numbers, true, t)
