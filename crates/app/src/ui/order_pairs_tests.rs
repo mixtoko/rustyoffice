@@ -300,7 +300,13 @@ fn follow(c: &Case, base: &Base, seq: &[Do], d: &std::path::Path, exts: &[&'stat
             if !base.written.is_empty() {
                 let own = c.file.extension()?.to_string_lossy().into_owned();
                 match written(&mut w, &own, d) {
-                    Ok(p) => bad.extend(written_again(&base.written, &p).map(|l| ("WRITTEN".into(), l))),
+                    Ok(mut p) => {
+                        // Neither here: that changes are recorded, when there are none.
+                        for b in p.values_mut() {
+                            *b = String::from_utf8_lossy(b).replace("<text:tracked-changes/>", "").replace("<table:tracked-changes/>", "").into_bytes();
+                        }
+                        bad.extend(written_again(&base.written, &p).map(|l| ("WRITTEN".into(), l)))
+                    }
                     Err(e) => bad.push(("SAVE UNDONE".into(), e)),
                 }
             }
