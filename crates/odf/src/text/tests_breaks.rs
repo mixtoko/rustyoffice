@@ -659,7 +659,11 @@ fn a_column_break_without_columns() {
     let k = x.find("w:type=\"column\"").unwrap();
     assert!(x.matches("w:type=\"column\"").count() == 1 && x.find("tres").unwrap() < k && k < x.find("cuatro").unwrap(), "{x}");
     let column = "<w:p><w:r><w:t>x</w:t></w:r></w:p><w:p><w:r><w:br w:type=\"column\"/><w:t>y</w:t></w:r></w:p>";
-    // With one, the page is still another.
+    // With one, the page is still another, and Word has the same as before.
+    let docx = super::tests_roundtrip::docx(column, "", "", "", "");
+    let back = Package::from_bytes(to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes).unwrap().part("word/document.xml").unwrap();
+    let back = String::from_utf8(back.to_vec()).unwrap();
+    assert!(back.contains("w:type=\"column\"") && !back.contains("pageBreakBefore"), "{back}");
     let [a, b] = before_and_after(super::tests_roundtrip::docx(column, "", "", "", ""));
     assert_eq!((a.lines().count(), &a), (2, &b));
     for (columns, own, other) in [("", "page", "column"), ("<w:cols w:num=\"2\"/>", "column", "page")] {

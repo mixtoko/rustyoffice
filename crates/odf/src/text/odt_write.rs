@@ -1276,7 +1276,8 @@ impl OdtWriter<'_> {
             let starts = self.in_cell > 0 && k == 0 && before == Some(Break::Page);
             let mut before = before.filter(|_| !starts).or(self.brk.take());
             // In Word the next column of a text with only one is the next page, and in ODF it would be nothing.
-            if one_column && before == Some(Break::Column) {
+            let next_column = one_column && before == Some(Break::Column);
+            if next_column {
                 before = Some(Break::Page);
             }
             if before == Some(Break::Page) {
@@ -1289,8 +1290,8 @@ impl OdtWriter<'_> {
             // The break that the next one will say was at the end of this one: there it takes less room
             // than an empty line.
             let tag = |o: &str| o[from..].find(" text:style-name=").filter(|_| o[from..].starts_with("<text:p ") || o[from..].starts_with("<text:h "));
-            if let Some(k) = tag(o).filter(|_| starts) {
-                o.insert_str(from + k, " ro:starts=\"page\"");
+            if let Some(k) = tag(o).filter(|_| starts || next_column) {
+                o.insert_str(from + k, if starts { " ro:starts=\"page\"" } else { " ro:starts=\"column\"" });
             }
             if last && after == Some(Break::Page) && p.mark.is_none() && !p.ins.iter().any(|i| matches!(i, Ins::ChangeStart { .. })) {
                 if let Some(k) = tag(o) {

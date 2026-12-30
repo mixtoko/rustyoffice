@@ -1843,7 +1843,9 @@ impl<'a> Reader<'a> {
         if e.attr("ro:starts") == Some("page") && self.in_cell > 0 {
             ins.insert(0, Ins::Break(Break::Page, Some(Box::new((None, pc.clone())))));
         }
-        if auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-before")) == Some("column") && !one_column {
+        if auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-before")) == Some("column") && !one_column
+            || e.attr("ro:starts") == Some("column") && !self.in_styles && self.in_cell == 0 && pp.page_break_before.take_if(|b| *b).is_some()
+        {
             ins.insert(0, Ins::Break(Break::Column, Some(Box::new((None, pc.clone())))));
         }
         self.pointed.caption_marks(&mut ins);
