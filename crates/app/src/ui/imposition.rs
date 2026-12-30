@@ -162,7 +162,9 @@ fn edges(page: &NotesPage, number: i64, f: &mut Fonts) -> Vec<Command> {
                 continue;
             }
             // In several lines, with smaller letters if they are many.
-            let mut run = [crate::text::Run { text: t.to_string(), face: face.clone(), size, color: 0x404040, underline: false, strike: false, rise: 0. }];
+            // More letters than those do not fit even with the smallest.
+            let t: String = t.chars().take(5000).collect();
+            let mut run = [crate::text::Run { text: t, face: face.clone(), size, color: 0x404040, underline: false, strike: false, rise: 0. }];
             let lines = loop {
                 let v = crate::text::compose(&run, Some(w), f32::MAX, f);
                 if v.iter().map(|l| l.height()).sum::<f32>() <= ROOM || run[0].size <= 3.5 {
