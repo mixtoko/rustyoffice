@@ -1559,7 +1559,12 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             Kind::Chart(_) => position(&f.bbox),
             _ => position(&bbox),
         };
-        let _ = write!(o, "<draw:frame{name} presentation:style-name=\"{est}\"{layer}{place} presentation:class=\"{}\"{marc} presentation:user-transformed=\"true\">", odf_class(m.class));
+        // A frame is a rectangle for the others.
+        let outline = match &f.kind {
+            Kind::Geom { prst, aj } if prst != "rect" => format!(" ro:shape=\"{}{}\"", xml_escape(prst), aj.iter().map(|a| format!(" {}", a.1)).collect::<String>()),
+            _ => String::new(),
+        };
+        let _ = write!(o, "<draw:frame{name} presentation:style-name=\"{est}\"{layer}{place}{outline} presentation:class=\"{}\"{marc} presentation:user-transformed=\"true\">", odf_class(m.class));
         // Images and tables inside a placeholder.
         match &f.kind {
             Kind::Image { middle, .. } => {

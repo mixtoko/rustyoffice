@@ -508,3 +508,34 @@ fn points_in_a_subtitle_keep_their_margins() {
     assert!(was.iter().any(|w| w.1.contains("two")), "{was:?}");
     assert_eq!(places(&crate::slides::to_pptx(&from_pptx(&b).unwrap().bytes).unwrap().bytes), was);
 }
+
+/// A centred title that is only told to be read from right to left goes on being centred.
+#[test]
+fn a_centred_title_from_right_to_left_stays_centred() {
+    let (mut e, mut f) = (presentation::edit::Editor::blank(), render::Fonts::default());
+    let s = e.draw(0, &mut f).unwrap().1.remove(0);
+    let (body, zero) = (s.text.unwrap().body, presentation::edit::BodyPos { p: 0, i: 0 });
+    e.write(0, s.id, body, zero, zero, "Title", &[]).unwrap();
+    let at = |b: &[u8]| {
+        let mut e = presentation::edit::Editor::new(b.to_vec()).unwrap();
+        e.draw(0, &mut Fonts::default()).unwrap().0.commands.iter().find_map(|c| if let render::Command::Text { x, .. } = c { Some(x.round()) } else { None }).unwrap()
+    };
+    let was = at(&e.bytes().unwrap());
+    e.paragraphs(0, s.id, body, 0, 0, presentation::edit::ParaFormat::Direction(true, 1), &[]).unwrap();
+    let b = e.bytes().unwrap();
+    assert_eq!((at(&b), at(&crate::slides::to_pptx(&from_pptx(&b).unwrap().bytes).unwrap().bytes)), (was, was));
+}
+
+/// A title that is an ellipse goes on being one: its text is wrapped inside it.
+#[test]
+fn a_placeholder_keeps_its_outline() {
+    let (mut e, mut f) = (presentation::edit::Editor::blank(), render::Fonts::default());
+    let s = e.draw(0, &mut f).unwrap().1.remove(0);
+    for prst in ["ellipse", "roundRect"] {
+        e.change_outline(0, &[s.id], prst).unwrap();
+        let b = e.bytes().unwrap();
+        let back = crate::slides::to_pptx(&from_pptx(&b).unwrap().bytes).unwrap().bytes;
+        let xml = String::from_utf8(ooxml::Package::from_bytes(back).unwrap().part("ppt/slides/slide1.xml").unwrap()).unwrap();
+        assert!(xml.contains(&format!("prst=\"{prst}\"")), "{xml}");
+    }
+}
