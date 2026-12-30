@@ -164,7 +164,7 @@ WriterLayout(PageFormat)	configurar páxina; estilo de páxina; tamaño do papel
 WriterLayout(PageNumbers)	comezar a numeración noutra páxina; números romanos
 Ribbon(Part(Turned))	horizontal; apaisado; vertical; folla apaisada; páxina apaisada
 WriterLayout(TurnPage)	unha páxina horizontal
-Writer(DifferentFirst)	primeira páxina diferente
+Writer(DifferentFirst)	primeira páxina distinta
 Ribbon(Part(PageNumber(true)))	numerar páxinas; numeración de páxinas; pór número ás páxinas
 Writer(SectionBreak)	sección nova; salto manual
 WriterLayout(AutoText)	texto automático; elementos rápidos

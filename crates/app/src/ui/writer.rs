@@ -374,8 +374,8 @@ impl App {
                     op("Página X de Y", "", Action::WriterLayout(super::writer_layout::Am::PageXOfY)),
                     op("Formato de los números de página…", "", Action::WriterLayout(super::writer_layout::Am::PageNumbers)),
                     rule(),
-                    op(format!("{}{}", if first_line { "✓ " } else { "     " }, crate::lang::tr("Primera página distinta")), "", f(Extra::DifferentFirst)),
-                    op(format!("{}{}", if even_pages { "✓ " } else { "     " }, crate::lang::tr("Pares e impares distintos")), "", Action::WriterLayout(super::writer_layout::Am::EvenOdd)),
+                    op(format!("{}{}", if first_line { "✓ " } else { "     " }, crate::lang::tr("Primera página diferente")), "", f(Extra::DifferentFirst)),
+                    op(format!("{}{}", if even_pages { "✓ " } else { "     " }, crate::lang::tr("Pares e impares diferentes")), "", Action::WriterLayout(super::writer_layout::Am::EvenOdd)),
                     op(format!("{}{}", if linked == Some(true) { "✓ " } else { "     " }, crate::lang::tr("Vincular a la sección anterior")), "", f(Extra::LinkPrevious)).only_if(linked.is_some()),
                 ]);
                 v

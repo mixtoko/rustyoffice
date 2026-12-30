@@ -546,7 +546,7 @@ const EDGE_WRITER: &[Set] = &[
     set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "", Action::OpenHeaderFooter(false)), Small(ic::FOOTER, "", Action::OpenHeaderFooter(true)), SmallBoth(ic::PAGE_NUMBER, "Número de página", part(Part::PageNumberHere), PAGE_NUMBERS)]),
     set("Insertar", ic::FIELD, 5, &[Big(ic::DAYS, "Fecha", wr(Wr::TextField(2))), Big(ic::FIELD, "Campos", wr(Wr::FieldsMenu)), Big(ic::PICTURE, "", Action::Image)]),
     set("Navegación", ic::NAVIGATOR, 4, &[Big(ic::HEADER, "Ir al encabezado", part(Part::Edge(false))), Big(ic::FOOTER, "Ir al pie de página", part(Part::Edge(true))), Big(ic::LINK, "Vincular a la sección anterior", wr(Wr::LinkPrevious))]),
-    set("Opciones", ic::GEAR, 3, &[Small(ic::COVER, "Primera página diferente", wr(Wr::DifferentFirst)), Small(ic::READING, "Pares e impares distintos", wl(Am::EvenOdd))]),
+    set("Opciones", ic::GEAR, 3, &[Small(ic::COVER, "Primera página diferente", wr(Wr::DifferentFirst)), Small(ic::READING, "Pares e impares diferentes", wl(Am::EvenOdd))]),
     set("Posición", ic::MARGINS, 2, &[Big(ic::MARGINS, "Formato de página", wl(Am::PageFormat))]),
     set("Cerrar", ic::REJECT, 7, &[Big(ic::REJECT, "Cerrar encabezado y pie", wr(Wr::ExitHeaderFooter))]),
 ];

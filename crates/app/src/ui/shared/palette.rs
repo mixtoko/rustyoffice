@@ -405,6 +405,20 @@ mod tests {
             assert_eq!(b.app.dialog.as_ref().expect(asked).title_text(), "Tabla de datos");
         }
     }
+    /// The order and the box of its dialog have the same name, and the one it had before still finds it.
+    #[test]
+    fn the_first_page_is_called_the_same_everywhere() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.paint();
+        let p = Palette { items: b.app.every_order(), ..Default::default() };
+        let order = Action::Writer(crate::ui::writer::Extra::DifferentFirst);
+        assert_eq!(p.items.iter().find(|i| i.order == order).unwrap().text.split("   (").next(), Some("Primera página diferente"));
+        for asked in ["primera página diferente", "primera página distinta"] {
+            p.find(asked);
+            assert_eq!(p.chosen(), Some(order), "{asked}");
+        }
+    }
     /// By what Excel, Word or LibreOffice call it, with our name and its menu in the list.
     #[test]
     fn finds_by_the_name_of_other_programs() {

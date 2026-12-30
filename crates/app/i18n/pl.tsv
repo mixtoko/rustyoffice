@@ -960,7 +960,6 @@ no se pudo preparar la conversión: {}	nie udało się przygotować konwersji: {
 no se pudo iniciar LibreOffice: {}	nie udało się uruchomić LibreOffice: {}
 no se pudo abrir: {}	nie udało się otworzyć: {}
 no se ha guardado: {}	nie zapisano: {}
-Primera página distinta	Inna pierwsza strona
 No se ha impreso: {}	Nie wydrukowano: {}
 Sin impresoras: {}	Brak drukarek: {}
  × {} copias	 × kopie: {}
@@ -1541,7 +1540,7 @@ Exportadas {} diapositivas como {}-N.png	Wyeksportowane slajdy: {}, jako {}-N.pn
 Este tiempo en todas	Ten czas na wszystkich
 Pasar al hacer clic	Zmień po kliknięciu
 Pasar sola a los {} s	Zmień po {} s
-Pares e impares distintos	Różne strony parzyste i nieparzyste
+Pares e impares diferentes	Różne strony parzyste i nieparzyste
 Página X de Y	Strona X z Y
      Bordes de página…	     Krawędzie strony…
      Formato de página…	     Format strony…

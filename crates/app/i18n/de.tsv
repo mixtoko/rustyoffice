@@ -981,7 +981,6 @@ no se pudo preparar la conversión: {}	die Konvertierung konnte nicht vorbereite
 no se pudo iniciar LibreOffice: {}	LibreOffice konnte nicht gestartet werden: {}
 no se pudo abrir: {}	konnte nicht geöffnet werden: {}
 no se ha guardado: {}	nicht gespeichert: {}
-Primera página distinta	Erste Seite anders
 No se ha impreso: {}	Nicht gedruckt: {}
 Sin impresoras: {}	Keine Drucker: {}
  × {} copias	 × {} Exemplare
@@ -1580,7 +1579,7 @@ Exportadas {} diapositivas como {}-N.png	{} Folien als {}-N.png exportiert
 Este tiempo en todas	Diese Zeit auf allen Folien
 Pasar al hacer clic	Bei Mausklick wechseln
 Pasar sola a los {} s	Nach {} s wechseln
-Pares e impares distintos	Gerade und ungerade Seiten unterschiedlich
+Pares e impares diferentes	Gerade und ungerade Seiten unterschiedlich
 Página X de Y	Seite X von Y
      Bordes de página…	     Seitenumrandung…
      Formato de página…	     Seitenformat…

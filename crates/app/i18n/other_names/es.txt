@@ -202,7 +202,8 @@ WriterLayout(PageFormat)	configurar página; estilo de página; margen de encuad
 WriterLayout(PageNumbers)	empezar la numeración en otra página; primera página de la numeración; iniciar en; números romanos; reiniciar la numeración de páginas
 Ribbon(Part(Turned))	horizontal; apaisado; vertical; orientación de la página; hoja apaisada; página apaisada
 WriterLayout(TurnPage)	una página horizontal; girar solo una página
-Writer(DifferentFirst)	primera página diferente; quitar el número de la portada; encabezado diferente en la primera página
+Writer(DifferentFirst)	primera página distinta; quitar el número de la portada; encabezado diferente en la primera página
+WriterLayout(EvenOdd)	pares e impares distintos; páginas pares e impares diferentes; encabezado distinto en páginas pares
 Ribbon(Part(PageNumber(true)))	numerar páginas; numeración de páginas; paginar; número de página abajo; poner número a las páginas
 Writer(SectionBreak)	sección nueva; salto manual; insertar salto
 WriterLayout(AutoText)	autotexto; elementos rápidos; bloques de creación

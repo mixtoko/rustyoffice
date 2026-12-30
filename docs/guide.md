@@ -129,7 +129,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 1. **Insert > Header…**
 2. Type the name and the address.
-3. If it is only for the first page, tick “Different first page” and type it in the tab “First page”.
+3. If it is only for the first page, tick “Different First Page” and type it in the tab “First page”.
 
 ### Number the pages
 

@@ -139,7 +139,7 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 ### Numerar desde la segunda página
 
 1. Pon el número en el pie. **Insertar > Pie y número de página…**
-2. Marca «Primera página distinta»: la portada se queda sin número. **Insertar > Campos y primera página…**
+2. Marca «Primera página diferente»: la portada se queda sin número. **Insertar > Campos y primera página…**
 3. Para que la segunda sea la 1, escribe 0 en «Empezar en (vacío: seguir)». **Formato > Formato de página…** (Mayús+Alt+P)
 
 ### Hacer un índice

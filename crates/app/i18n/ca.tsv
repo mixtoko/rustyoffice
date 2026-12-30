@@ -981,7 +981,6 @@ no se pudo preparar la conversión: {}	no s'ha pogut preparar la conversió: {}
 no se pudo iniciar LibreOffice: {}	no s'ha pogut iniciar LibreOffice: {}
 no se pudo abrir: {}	no s'ha pogut obrir: {}
 no se ha guardado: {}	no s'ha desat: {}
-Primera página distinta	Primera pàgina diferent
 No se ha impreso: {}	No s'ha imprès: {}
 Sin impresoras: {}	No hi ha impressores: {}
  × {} copias	 × {} còpies
@@ -1580,7 +1579,7 @@ Exportadas {} diapositivas como {}-N.png	S'han exportat {} diapositives com a {}
 Este tiempo en todas	Aquest temps a totes les diapositives
 Pasar al hacer clic	Avança en fer clic
 Pasar sola a los {} s	Avança després de {} s
-Pares e impares distintos	Pàgines senars i parells diferents
+Pares e impares diferentes	Pàgines senars i parells diferents
 Página X de Y	Pàgina X de Y
      Bordes de página…	     Vores de la pàgina…
      Formato de página…	     Format de la pàgina…

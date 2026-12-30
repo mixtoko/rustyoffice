@@ -981,7 +981,6 @@ no se pudo preparar la conversión: {}	impossible de préparer la conversion : 
 no se pudo iniciar LibreOffice: {}	impossible de démarrer LibreOffice : {}
 no se pudo abrir: {}	impossible d'ouvrir : {}
 no se ha guardado: {}	non enregistré : {}
-Primera página distinta	Première page différente
 No se ha impreso: {}	Non imprimé : {}
 Sin impresoras: {}	Aucune imprimante : {}
  × {} copias	 × {} copies
@@ -1580,7 +1579,7 @@ Exportadas {} diapositivas como {}-N.png	{} diapos exportées en {}-N.png
 Este tiempo en todas	Ce minutage sur toutes les diapos
 Pasar al hacer clic	Avancer au clic
 Pasar sola a los {} s	Avancer après {} s
-Pares e impares distintos	Pages paires et impaires différentes
+Pares e impares diferentes	Pages paires et impaires différentes
 Página X de Y	Page X sur Y
      Bordes de página…	     Bordures de page…
      Formato de página…	     Format de page…
