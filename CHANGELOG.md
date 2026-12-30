@@ -4,66 +4,69 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+## [0.14.6-beta] - 2026-12-30
+
 ### Fixed
 - RustyCalc: when all the rows from one on are hidden at once, one that gets something in it, like the results of an array, is still hidden when the workbook is opened again.
 - RustyWriter: a phonetic guide over a citation, a merge field or another field is kept in ODT. It was lost without a word; one over only a part of the field, which ODT cannot have, is lost still, and it is said when saving. Saving as RTF says that it does not keep those over more than text.
 - RustyWriter: in an ODT, a section that begins in the middle of a page keeps its own headers and footers, and its different first page. When it was opened again it had those of the section before. Saving says that other programs show those.
 - RustyWriter: in an ODT, a watermark in a page with no margin above or below stays where it was. It moved some points when the document was opened again.
 - RustyCalc: the button of a group of rows or columns that a file brings hidden, without saying that it is folded, opens it with one click instead of two.
+- RustyWriter: a picture dragged from a header, a footer or a note to the text, or the other way, is still that picture. It was seen as one that cannot be opened, or as another one.
+- RustyCalc: filling down, up or to a side several chosen ranges that share a cell, or the same one twice, no longer leaves a workbook that cannot be saved.
+- RustyWriter: a paragraph that begins or ends with two page breaks, as a blank page leaves it, does not stop the document from being saved in ODT.
+- RustyWriter: with tracked changes, a text that has a text box cannot be dropped inside that box. Accepting the change lost both.
+- RustyWriter: a shape made in Word that is deleted with tracked changes is seen struck out until the change is accepted, as any other. It vanished, and in an ODT so did all those of what was deleted, when it was opened again.
+- RustyCalc: deleting the sheet of a table leaves `#REF!` in the formulas that named it, and undoing it brings them back. They kept the name of a table that was not there.
 - Choosing something else with the keyboard with the button of the mouse still down, as with select all, gives up what was being dragged. It was done to everything: changing the height of a row changed all of them.
-- RustyCalc: a range dragged beyond the edge of the window is left where it was being shown, not some rows further.
+- RustyCalc: a drag no longer goes on in another sheet or workbook when the keyboard goes to it half way: the fill, the moved range or the new width ended up there.
+- RustyCalc: Escape with the button of the mouse still down leaves everything as it was when what is dragged is a range, the fill, the width of a column, the height of a row, the tab of a sheet, the bar of a split window, a page break, a box around objects, a timeline or a control. It was dropped all the same on letting the button go.
+- RustyWriter: a note put with the cursor inside a citation goes after it. It was lost when the citations were updated, or in an ODT.
+- RustyWriter: a field that is locked (Ctrl+F11 in Word) stays locked, and with its format, in ODT and RTF. LibreOffice changed the date of a letter to that of today.
+- RustyCalc: a note of more than 4,000 characters is no longer cut when it is changed.
+- RustyWriter: with one of its windows open (Page, Table, Section, Drop cap…), the keys and the buttons behind it wait until it is closed.
 - RustyWriter: letting go of a picture, a shape or a table after moving, sizing or turning it no longer takes the view to where the cursor is.
 - RustyWriter: a picture or a shape that the text goes round, moved below the last line that fits in the page, stays where it is left. It went back up.
-- RustyWriter: with tracked changes, a text that has a text box cannot be dropped inside that box. Accepting the change lost both.
-- RustyImpress and RustyDraw: a connector dragged on its own goes with the mouse, and lets go of the shapes that stay, as in PowerPoint. It went back to its place.
-- RustyWriter: a paragraph that begins or ends with two page breaks, as a blank page leaves it, does not stop the document from being saved in ODT.
-- RustyCalc: filling down, up or to a side several chosen ranges that share a cell, or the same one twice, no longer leaves a workbook that cannot be saved.
-- RustyWriter: a picture dragged from a header, a footer or a note to the text, or the other way, is still that picture. It was seen as one that cannot be opened, or as another one.
-- The format brush paints what is chosen next, not what was chosen when a bar at the side, the border of a column or a shape is dragged on the way there.
-- Escape while choosing text with the format brush puts the brush away without painting, also with Shift held.
-- On Linux, the library that talks to the screen readers (zbus and zvariant) is up to date: another program of the same session could close that connection or use up memory (RUSTSEC-2026-0740 and RUSTSEC-2026-0741).
-- RustyCalc: Escape with the button of the mouse still down leaves everything as it was when what is dragged is a range, the fill, the width of a column, the height of a row, the tab of a sheet, the bar of a split window, a page break, a box around objects, a timeline or a control. It was dropped all the same on letting the button go.
 - RustyWriter: Escape also gives up the drag of the border of a table column and of the selected text.
-- RustyImpress and RustyDraw: Escape also gives up the drag of a guide, of one of the shapes of a group (it left the group, and the shape moved), of the size, turn or slant of several, and of the other handles.
-- RustyCalc: a drag no longer goes on in another sheet or workbook when the keyboard goes to it half way: the fill, the moved range or the new width ended up there.
-- RustyCalc: a folded group of columns is saved as folded, and one click on its button opens it. The button had to be pressed twice after opening the file.
-- RustyCalc: a hidden row that is shown by giving it a height, dragging its border or in its dialog, is counted again by the subtotals that leave out the hidden ones.
-- RustyCalc: deleting the sheet of a table leaves `#REF!` in the formulas that named it, and undoing it brings them back. They kept the name of a table that was not there.
-- RustyCalc: how a sheet is seen, by pages or not, is saved also when nothing else in it has changed.
-- RustyWriter: a note put with the cursor inside a citation goes after it. It was lost when the citations were updated, or in an ODT.
 - RustyWriter: a heading in a cell covered by one merged from above takes no number, as in Word: the ones after it changed when an ODT was opened again.
 - RustyWriter: in an ODT, borders of the page that do not fit in its margins leave the text where it was, instead of taking it to one page more.
 - RustyWriter: in an ODT, a page or column break that begins the text does not make an empty paragraph before it, with its own line number.
 - RustyWriter: in an ODT, a drop cap in the first entry of an index is still one when it is opened again.
 - RustyWriter: a picture, an object, an equation or a field put with the cursor after the letter of a drop cap goes with the text. It was in the frame of the letter, where it is not seen.
-- RustyImpress: in an ODP, a title from right to left whose master aligns it on the left is still on the left.
 - RustyWriter: in an ODT, a page break inserted with tracked changes before several paragraphs that are all deleted is still there when it is opened again.
 - RustyWriter: the lines of the endnotes are not numbered in the margin, as in Word: only those of the text.
-- RustyImpress: a field with the title of the slide follows it while it is typed.
-- RustyWriter: a shape made in Word that is deleted with tracked changes is seen struck out until the change is accepted, as any other. It vanished, and in an ODT so did all those of what was deleted, when it was opened again.
-- RustyWriter: with one of its windows open (Page, Table, Section, Drop cap…), the keys and the buttons behind it wait until it is closed.
 - RustyWriter: the numbers of the lines of a section that begins in the middle of a page are those of that section. It had none, or went on with those of the section before it.
 - RustyWriter: putting paragraphs in a named section takes along the drop cap of the first one. It was left outside, as a paragraph of its own. A table or an index no longer goes in between a drop cap and the rest of its text.
 - RustyWriter: in an ODT, a page break followed by a column break keeps the page left empty; a section in the same page with paper of another size begins a new one, as is seen; and an index whose title is in a list, or has a drop cap, stays in its page and keeps it.
 - RustyWriter: in an ODT, a first page with its own empty header does not push the text of the other pages, which have none.
 - RustyWriter: in an ODT, the letters of a list whose text is in capitals, or in small capitals, are so too when it is opened again.
-- RustyCalc: undoing a number format also undoes it in the axes of a chart, when its cells were empty, and in the numbers it keeps of them, which are the ones other programs show. In a scatter chart, words across are counted again after undoing numbers written over them, and an empty cell among numbers no longer keeps its old one.
-- Dialogs refuse decimals where only whole numbers are kept, instead of rounding them without saying so: copies, lines of a drop cap, first page of a sheet, seconds between passes of a show, percentages of charts and others.
 - RustyWriter: a drop cap no longer takes the colour, font or bold of a style given only to its paragraph when it goes to ODT.
 - RustyWriter: saving as ODT no longer says that the vertical alignment of the page and the borders of only some pages are lost: they are kept, and it says that other programs do not show them.
-- RustyImpress: an ODP keeps the paragraph margins that go out of the text box, and the font of the numbers of a list from a PPTX.
-- RustyImpress: saving as ODP says that other programs do not show the coloured outline of letters; saving as PPTX, that they do not show slanted pictures; and opening an ODP, that some slanted shapes are upright.
 - RustyWriter: saving as DOCX or RTF says that the letters of an ODT with a border on some sides only get a box.
 - RustyWriter: an index that is locked stays locked in ODT and RTF.
-- RustyCalc: the notes of an XLS come with their letters.
 - RustyWriter: in an ODT, a page or column break in the middle of a paragraph no longer makes two of it when it is opened again.
-- RustyWriter: a field that is locked (Ctrl+F11 in Word) stays locked, and with its format, in ODT and RTF. LibreOffice changed the date of a letter to that of today.
 - RustyWriter: opening an ODT with letters that have a border on some sides only says that in DOCX and RTF it becomes a box.
+- RustyWriter: in an ODT, sections of a single column keep the space for when they have more also when each has its own.
+- RustyCalc: the button of a group of rows or columns that a file brings hidden, without saying that it is folded, opens it with one click instead of two.
+- RustyCalc: a range dragged beyond the edge of the window is left where it was being shown, not some rows further.
+- RustyCalc: a folded group of columns is saved as folded, and one click on its button opens it. The button had to be pressed twice after opening the file.
+- RustyCalc: a hidden row that is shown by giving it a height, dragging its border or in its dialog, is counted again by the subtotals that leave out the hidden ones.
+- RustyCalc: how a sheet is seen, by pages or not, is saved also when nothing else in it has changed.
+- RustyCalc: undoing a number format also undoes it in the axes of a chart, when its cells were empty, and in the numbers it keeps of them, which are the ones other programs show. In a scatter chart, words across are counted again after undoing numbers written over them, and an empty cell among numbers no longer keeps its old one.
+- RustyCalc: the notes of an XLS come with their letters.
+- RustyCalc: the notes of an ODS keep the letters that all of the note has, and when it was written. Changing a few words of a note leaves the rest with its letters.
+- RustyImpress and RustyDraw: a connector dragged on its own goes with the mouse, and lets go of the shapes that stay, as in PowerPoint. It went back to its place.
+- RustyImpress and RustyDraw: Escape also gives up the drag of a guide, of one of the shapes of a group (it left the group, and the shape moved), of the size, turn or slant of several, and of the other handles.
+- RustyImpress: in an ODP, a title from right to left whose master aligns it on the left is still on the left.
+- RustyImpress: a field with the title of the slide follows it while it is typed.
+- RustyImpress: an ODP keeps the paragraph margins that go out of the text box, and the font of the numbers of a list from a PPTX.
+- RustyImpress: saving as ODP says that other programs do not show the coloured outline of letters; saving as PPTX, that they do not show slanted pictures; and opening an ODP, that some slanted shapes are upright.
 - RustyImpress and RustyDraw: a line or a connector with no words yet keeps the letter format given to it in ODP and ODG.
 - RustyDraw: what is written beside the length of a dimension line, or instead of it, is seen and is kept in ODG.
-- RustyWriter: in an ODT, sections of a single column keep the space for when they have more also when each has its own.
-- RustyCalc: the notes of an ODS keep the letters that all of the note has, and when it was written. Changing a few words of a note leaves the rest with its letters.
-- RustyCalc: a note of more than 4,000 characters is no longer cut when it is changed.
+- The format brush paints what is chosen next, not what was chosen when a bar at the side, the border of a column or a shape is dragged on the way there.
+- Escape while choosing text with the format brush puts the brush away without painting, also with Shift held.
+- On Linux, the library that talks to the screen readers (zbus and zvariant) is up to date: another program of the same session could close that connection or use up memory (RUSTSEC-2026-0740 and RUSTSEC-2026-0741).
+- Dialogs refuse decimals where only whole numbers are kept, instead of rounding them without saying so: copies, lines of a drop cap, first page of a sheet, seconds between passes of a show, percentages of charts and others.
 
 ## [0.14.5-beta] - 2026-12-30
 
@@ -3483,6 +3486,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.14.6-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.6-beta
 [0.14.5-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.5-beta
 [0.14.4-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.4-beta
 [0.14.3-beta]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.14.3-beta
