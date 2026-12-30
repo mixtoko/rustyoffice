@@ -1473,13 +1473,14 @@ impl<'a> Reader<'a> {
                 let mut b = self.block(c);
                 let v = &mut self.sections.last_mut().unwrap().blocks;
                 // The one before it was only there for its break to leave a page.
-                if let ([Block::P(was)], Some(Block::P(p))) = (&v[..], b.first_mut()) {
+                if let (Some(Block::P(was)), Some(Block::P(p))) = (v.last(), b.first_mut()) {
                     let column = matches!(p.ins.first(), Some(Ins::Break(Break::Column, _)));
-                    if was.only_page && was.ins.is_empty() && (column || p.pp.page_break_before.take_if(|b| *b).is_some()) {
+                    if was.only_page && was.ins.is_empty() && (column || p.pp.page_break_before == Some(true)) {
+                        p.pp.page_break_before = was.pp.page_break_before;
                         if !column {
                             p.ins.insert(0, Ins::Break(Break::Page, None));
                         }
-                        v.clear();
+                        v.pop();
                     }
                 }
                 put_after(v, c, b);

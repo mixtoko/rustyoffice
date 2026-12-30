@@ -705,13 +705,21 @@ fn every_page_break_is_still_one() {
         assert_eq!((a.lines().count(), &a), (2, &b), "{first}");
     }
     // Nor does it make a paragraph more, which would have a number in its margin.
-    for first in [PAGE, column] {
-        let numbered = super::tests_roundtrip::docx(&format!("<w:p>{first}{y}</w:p>{}<w:sectPr><w:lnNumType w:countBy=\"1\"/></w:sectPr>", said("b")), "", "", "", "");
+    let before = "<w:p><w:pPr><w:pageBreakBefore/></w:pPr>";
+    for (p, pages) in [
+        (format!("<w:p>{PAGE}{y}</w:p>"), 2),
+        (format!("<w:p>{column}{y}</w:p>"), 2),
+        (format!("<w:p>{x}{PAGE}</w:p><w:p>{column}{y}</w:p>"), 3),
+        (format!("<w:p>{x}{PAGE}</w:p><w:p>{PAGE}{y}</w:p>"), 3),
+        (said("x") + before + column + y + "</w:p>", 3),
+        (said("x") + before + PAGE + y + "</w:p>", 3),
+    ] {
+        let numbered = super::tests_roundtrip::docx(&(p.clone() + &said("b") + "<w:sectPr><w:lnNumType w:countBy=\"1\"/></w:sectPr>"), "", "", "", "");
         let back = to_docx(&from_docx(&numbered).unwrap().bytes).unwrap().bytes;
         let paragraphs = |b: &[u8]| Editor::new(b.to_vec()).unwrap().doc.sections[0].blocks.len();
-        assert_eq!((paragraphs(&numbered), paragraphs(&back)), (2, 2), "{first}");
+        assert_eq!(paragraphs(&numbered), paragraphs(&back), "{p}");
         let [a, b] = before_and_after(numbered);
-        assert_eq!((a.lines().count(), &a), (2, &b), "{first}");
+        assert_eq!((a.lines().count(), &a), (pages, &b), "{p}");
     }
     // With columns, the second one of the next page.
     let [a, b] = before_and_after(super::tests_roundtrip::docx(&format!("<w:p>{x}{PAGE}</w:p><w:p>{column}{y}</w:p><w:sectPr><w:cols w:num=\"2\"/></w:sectPr>"), "", "", "", ""));

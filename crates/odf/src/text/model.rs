@@ -1610,7 +1610,7 @@ impl Doc {
                     let blank = v[0].0.is_some() && (starts || ended || p.pp.page_break_before == Some(true));
                     ended = v.last().is_some_and(|c| c.2.is_some());
                     if blank {
-                        let mut first = Paragraph { ins: vec![], before: None, mark: None, only_page: starts && p.pp.page_break_before != Some(true), ..p.clone() };
+                        let mut first = Paragraph { ins: vec![], before: None, mark: None, only_page: true, ..p.clone() };
                         // The number, if it has one, is of what is written.
                         if first.list.take().is_some() || first.counted.take().is_some() {
                             first.list = Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true });
