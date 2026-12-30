@@ -1824,10 +1824,12 @@ impl<'a> Reader<'a> {
                 move_tabs(&mut b.pp, pad);
             }
         }
+        // There, a break of column does nothing.
+        let one_column = !self.in_styles && self.in_cell == 0 && self.sections.last().is_none_or(|s| s.page.columns <= 1);
         if let Some(s) = auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-after")) {
             match s {
                 "page" => ins.push(Ins::Break(Break::Page, None)),
-                "column" => ins.push(Ins::Break(Break::Column, None)),
+                "column" if !one_column => ins.push(Ins::Break(Break::Column, None)),
                 _ => {}
             }
         }
@@ -1841,7 +1843,7 @@ impl<'a> Reader<'a> {
         if e.attr("ro:starts") == Some("page") && self.in_cell > 0 {
             ins.insert(0, Ins::Break(Break::Page, Some(Box::new((None, pc.clone())))));
         }
-        if auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-before")) == Some("column") {
+        if auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-before")) == Some("column") && !one_column {
             ins.insert(0, Ins::Break(Break::Column, Some(Box::new((None, pc.clone())))));
         }
         self.pointed.caption_marks(&mut ins);

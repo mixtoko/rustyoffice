@@ -650,6 +650,24 @@ fn cells(v: &[String]) -> String {
 
 /// Page breaks one after another, or where a page begins: each one leaves its page, and one with only a mark
 /// after it no line.
+/// In a text of a single column, a break of column is one of page in Word and nothing in ODF.
+#[test]
+fn a_column_break_without_columns() {
+    let auto = r#"<style:style style:name="B" style:family="paragraph"><style:paragraph-properties fo:break-before="column"/></style:style><style:style style:name="A" style:family="paragraph"><style:paragraph-properties fo:break-after="column"/></style:style><style:style style:name="S" style:family="section"><style:section-properties><style:columns fo:column-count="2" fo:column-gap="0.5cm"/></style:section-properties></style:style>"#;
+    let body = r#"<text:p text:style-name="B">uno</text:p><text:p text:style-name="A">dos</text:p><text:section text:style-name="S" text:name="s"><text:p>tres</text:p><text:p text:style-name="B">cuatro</text:p></text:section><text:p text:style-name="B">cinco</text:p>"#;
+    let x = String::from_utf8(Package::from_bytes(to_docx(&odt("", auto, body, "")).unwrap().bytes).unwrap().part("word/document.xml").unwrap().to_vec()).unwrap();
+    let k = x.find("w:type=\"column\"").unwrap();
+    assert!(x.matches("w:type=\"column\"").count() == 1 && x.find("tres").unwrap() < k && k < x.find("cuatro").unwrap(), "{x}");
+    let column = "<w:p><w:r><w:t>x</w:t></w:r></w:p><w:p><w:r><w:br w:type=\"column\"/><w:t>y</w:t></w:r></w:p>";
+    // With one, the page is still another.
+    let [a, b] = before_and_after(super::tests_roundtrip::docx(column, "", "", "", ""));
+    assert_eq!((a.lines().count(), &a), (2, &b));
+    for (columns, own, other) in [("", "page", "column"), ("<w:cols w:num=\"2\"/>", "column", "page")] {
+        let c = part(&from_docx(&super::tests_roundtrip::docx(&format!("{column}<w:p><w:pPr><w:sectPr>{columns}</w:sectPr></w:pPr></w:p>"), "", "", "", "")).unwrap().bytes);
+        assert!(c.contains(&format!("fo:break-before=\"{own}\"")) && !c.contains(&format!("fo:break-before=\"{other}\"")), "{c}");
+    }
+}
+
 #[test]
 fn every_page_break_is_still_one() {
     let mark = "<w:bookmarkStart w:id=\"1\" w:name=\"m\"/><w:bookmarkEnd w:id=\"1\"/>";

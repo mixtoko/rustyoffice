@@ -145,6 +145,8 @@ struct OdtWriter<'a> {
     style_lists: HashMap<String, ListRef>,
     /// How many cells it is in, one inside another.
     in_cell: usize,
+    /// The text being written has a single column.
+    one_column: bool,
     names: HashMap<String, String>,
     fonts: BTreeSet<String>,
     /// Sequences used (captions), declared at the start of the text.
@@ -331,6 +333,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         master_page: None,
         brk: None,
         in_cell: 0,
+        one_column: false,
         master_pages: vec![],
         open_comments: HashMap::new(),
         label_styles: String::new(),
@@ -408,6 +411,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             e.master_page = Some((names[i].clone(), s.page.page_num_start));
         }
         let columns = part_of_page(i);
+        e.one_column = s.page.columns <= 1;
         // With columns it is a section of its own: a named one that crosses it is cut in two.
         let whole = super::named_sections::whole(&s.blocks).filter(|_| columns);
         let after = super::named_sections::left_open(&open, &s.blocks);
@@ -1230,6 +1234,12 @@ impl OdtWriter<'_> {
     }
 
     fn paragraph(&mut self, p: &Paragraph, o: &mut String) {
+        // Not in what hangs from it.
+        let one_column = std::mem::take(&mut self.one_column);
+        self.pieces(p, one_column && self.in_cell == 0, o);
+        self.one_column = one_column;
+    }
+    fn pieces(&mut self, p: &Paragraph, one_column: bool, o: &mut String) {
         let followed = std::mem::take(&mut self.followed);
         let chunks = p.chunks();
         let n = chunks.len();
@@ -1264,7 +1274,11 @@ impl OdtWriter<'_> {
             let mut pp = p.pp.clone();
             // Before the first paragraph of a cell it would be of the table, and there it does nothing.
             let starts = self.in_cell > 0 && k == 0 && before == Some(Break::Page);
-            let before = before.filter(|_| !starts).or(self.brk.take());
+            let mut before = before.filter(|_| !starts).or(self.brk.take());
+            // In Word the next column of a text with only one is the next page, and in ODF it would be nothing.
+            if one_column && before == Some(Break::Column) {
+                before = Some(Break::Page);
+            }
             if before == Some(Break::Page) {
                 pp.page_break_before = Some(true);
             }
