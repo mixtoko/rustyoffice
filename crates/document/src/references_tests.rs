@@ -330,6 +330,41 @@ fn citations_and_bibliography() {
     assert!(e.set_source((s, s), &Source::default()).is_err());
 }
 
+/// The text of a citation is written again: a note put inside it goes after it, and stays.
+#[test]
+fn a_note_inside_a_citation_goes_after_it() {
+    for simple in [false, true] {
+        let mut e = editor_with(&p("Según  y más"));
+        let a = nth(&e, 0);
+        e.set_source(at(a, 0), &source("Ruiz", "Ruiz, Luis", "Zeta", "2001")).unwrap();
+        e.insert_citation(at(a, 6), &cite("Ruiz")).unwrap();
+        if simple {
+            let field = "<w:p><w:r><w:t xml:space=\"preserve\">Según </w:t></w:r><w:fldSimple w:instr=\" CITATION Ruiz \"><w:r><w:t>(Ruiz, 2001)</w:t></w:r></w:fldSimple><w:r><w:t xml:space=\"preserve\"> y más</w:t></w:r></w:p>";
+            e = editor_with(field);
+            let a = nth(&e, 0);
+            e.set_source(at(a, 0), &source("Ruiz", "Ruiz, Luis", "Zeta", "2001")).unwrap();
+        }
+        let a = nth(&e, 0);
+        let was = texts(&e)[0].clone();
+        e.insert_note(at(a, 9), false).unwrap();
+        // What there is before the note.
+        let before = |e: &Editor| {
+            let v = &e.paragraph(nth(e, 0)).unwrap().chunks;
+            let k = v.iter().position(|c| matches!(c.content, crate::RunContent::Note(_))).expect("no note");
+            v[..k].iter().map(|c| c.content.len()).sum::<usize>()
+        };
+        assert_eq!(before(&e), "Según (Ruiz, 2001)".len());
+        e.set_source(at(a, 0), &source("Ruiz", "Ruiz, Luis", "Zeta", "2002")).unwrap();
+        e.update_all(at(a, 0), &|_| Some(1)).unwrap();
+        let now = texts(&e)[0].clone();
+        assert!(now.starts_with("Según (Ruiz, 2002)") && now.ends_with(" y más") && before(&e) == "Según (Ruiz, 2002)".len(), "{now:?}");
+        while e.can().0 && texts(&e)[0] != was {
+            e.undo(false);
+        }
+        assert_eq!(texts(&e)[0], was);
+    }
+}
+
 /// A citation goes apart from the word before it, and the heading above is the title of the list.
 #[test]
 fn a_citation_after_a_word_and_a_bibliography_under_its_heading() {
