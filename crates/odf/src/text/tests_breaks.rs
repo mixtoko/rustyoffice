@@ -975,3 +975,34 @@ fn a_border_out_of_the_paper_leaves_the_text_as_it_was() {
     assert!(x.contains("fo:margin-right=\"0pt\"") && x.contains("fo:padding-right=\"4pt\"") && x.contains("fo:border-bottom=\"none\""), "{x}");
     assert_eq!(look(&to_docx(&odt).unwrap().bytes), look(&first));
 }
+
+/// Several breaks at the end of what is written, in a cell or not, do not stop it from being saved.
+#[test]
+fn several_breaks_at_the_end_of_a_paragraph() {
+    let (x, y) = ("<w:r><w:t>x</w:t></w:r>", "<w:r><w:t>y</w:t></w:r>");
+    let mut wrong = vec![];
+    for (a, b, c, d) in [(x, 2, y, 0), (x, 2, "", 0), ("", 2, y, 0), (x, 3, y, 1), (x, 1, y, 2), ("", 1, "", 0), (x, 1, "", 0)] {
+        for after in ["", "<w:p/>", "<w:p><w:r><w:t>z</w:t></w:r></w:p>"] {
+            for first in [Some(true), Some(false), None] {
+                let p = format!("<w:p>{a}{}{c}{}</w:p>{after}", PAGE.repeat(b), PAGE.repeat(d));
+                let t = match first {
+                    Some(true) => cells(&[p, said("c")]),
+                    Some(false) => cells(&[said("c"), p]),
+                    None => p,
+                };
+                let docx = super::tests_roundtrip::docx(&(said("a") + &t + &said("b")), "", "", "", "");
+                let name = format!("{}|{b}|{}|{d}|{after}|{first:?}", !a.is_empty(), !c.is_empty());
+                match from_docx(&docx) {
+                    Err(e) => wrong.push(format!("{name}: {e}")),
+                    Ok(_) => {
+                        let [a, b] = before_and_after(docx);
+                        if a != b {
+                            wrong.push(format!("{name}: {a} / {b}"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}

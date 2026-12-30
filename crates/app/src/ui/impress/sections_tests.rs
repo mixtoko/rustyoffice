@@ -204,3 +204,98 @@ fn the_sorter_shows_the_sections() {
     b.key(Key::Down, false);
     assert_eq!(b.app.slides().unwrap().current, 4);
 }
+/// In the panel and in the sorter, one or several, hidden or not and with folded sections: those that are dragged go
+/// together to the gap that is shown, the rest keep their order, each section stays in one piece, and undoing it leaves
+/// all as it was.
+#[test]
+fn slides_go_where_the_drag_says() {
+    let mut b = four();
+    for i in [1, 4] {
+        b.app.slides().unwrap().go_to(i).unwrap();
+        b.app.make(Action::Impress(Op::Hide));
+    }
+    let mut seed = 7u64;
+    let mut dice = |n: usize| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) as usize % n
+    };
+    type State = (Vec<(u64, bool)>, Vec<(usize, String)>);
+    let state = |b: &mut Bench| -> State {
+        let h = heads(b);
+        let v = b.app.slides().unwrap();
+        ((0..8).map(|i| (v.show(i), v.hidden(i))).collect(), h)
+    };
+    let mut moved = 0;
+    for round in 0..160 {
+        let sorter = round % 2 == 1;
+        b.app.make(Action::Impress(Op::Mode(u8::from(sorter))));
+        if round % 10 < 2 {
+            b.app.make(section(SectionCmd::FoldAll(round % 20 < 2)));
+        }
+        b.paint();
+        let was = state(&mut b);
+        let v = b.app.slides().unwrap();
+        (v.scroll_off, v.extra.grid.scroll_off) = (0., 0.);
+        b.paint();
+        let v = b.app.slides().unwrap();
+        let (r, g) = (v.position.panel, v.extra.grid);
+        let area = if sorter { g.area } else { r };
+        let mut thumbs: std::collections::BTreeMap<usize, (f32, f32)> = Default::default();
+        for y in (0..area[3] as i32).step_by(9) {
+            for x in (0..area[2] as i32).step_by(if sorter { 15 } else { 60 }) {
+                let p = (area[0] + x as f32 + 5., area[1] + y as f32);
+                if let Some(i) = if sorter { v.grid_thumb_at(p.0, p.1) } else { v.thumb_at(p.0, p.1) } {
+                    thumbs.insert(i, p);
+                }
+            }
+        }
+        let seen: Vec<usize> = thumbs.keys().copied().collect();
+        if seen.is_empty() {
+            continue;
+        }
+        let mut picked = vec![];
+        for k in 0..1 + dice(3) {
+            let i = seen[dice(seen.len())];
+            let p = thumbs[&i];
+            b.app.press(p.0, p.1, Mods { ctrl: k > 0, ..Default::default() }, 1);
+            b.app.release(p.0, p.1);
+            picked = b.app.slides().unwrap().picked();
+        }
+        let from = picked[dice(picked.len())];
+        let Some(p) = thumbs.get(&from).copied() else { continue };
+        let to = (area[0] + dice(area[2] as usize) as f32, area[1] + 25. + dice(area[3] as usize - 50) as f32);
+        b.app.move_to(p.0, p.1);
+        b.app.press(p.0, p.1, Mods::default(), 1);
+        b.app.move_to((p.0 + to.0) / 2., (p.1 + to.1) / 2.);
+        b.app.move_to(to.0, to.1);
+        b.paint();
+        let Gesture::Mini { de, a, moved: true } = b.app.slides().unwrap().gesture else { continue };
+        if de != from {
+            // The click had scrolled the panel.
+            b.app.key(Key::Esc, Mods::default(), None);
+            b.app.release(to.0, to.1);
+            continue;
+        }
+        b.app.release(to.0, to.1);
+        let now = state(&mut b);
+        let mut order: Vec<usize> = (0..a).filter(|i| !picked.contains(i)).collect();
+        order.extend(&picked);
+        order.extend((a..8).filter(|i| !picked.contains(i)));
+        assert_eq!(now.0, order.iter().map(|i| was.0[*i]).collect::<Vec<_>>(), "round {round}: {picked:?} to {a}, sorter {sorter}");
+        let v = b.app.slides().unwrap();
+        assert_eq!(v.show(v.current), was.0[from].0, "round {round}: {picked:?} by {from} to {a}");
+        let mut names: Vec<&String> = now.1.iter().map(|h| &h.1).collect();
+        let n = names.len();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), n, "round {round}: {:?}", now.1);
+        if now != was {
+            moved += 1;
+            b.app.make(Action::Undo);
+            assert_eq!(state(&mut b), was, "round {round} undone: {picked:?} to {a}");
+            b.app.make(Action::Redo);
+            assert_eq!(state(&mut b), now, "round {round} done again");
+        }
+    }
+    assert!(moved > 40, "{moved}");
+}

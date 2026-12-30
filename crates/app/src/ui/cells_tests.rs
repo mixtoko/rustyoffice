@@ -694,3 +694,30 @@ fn a_totals_row_from_table_design_adds_up() {
         assert_eq!(row(&mut b), ("".into(), "".into()));
     }
 }
+/// Dragged beyond the edge the sheet scrolls under the range, which is left where it was being shown.
+#[test]
+fn dragged_beyond_the_edge() {
+    for m in [Mods::default(), CTRL] {
+        let mut b = book(&[("A1", "uno"), ("B2", "dos")]);
+        select(&mut b, "A1:B2");
+        b.paint();
+        let c = view(&mut b).bbox(r("A1:B2"));
+        let (body, from) = (view(&mut b).body(), (c[0] + 20., c[1] + c[3] - 1.));
+        for to in [(from.0 + 60., body[1] + body[3] + 40.), (body[0] + body[2] + 30., from.1 + 60.), (body[0] + body[2] + 30., body[1] + body[3] + 30.)] {
+            b.app.move_to(from.0, from.1);
+            b.app.press(from.0, from.1, m, 1);
+            assert!(matches!(b.app.dnd, Drag::Cells { .. }));
+            for k in 1..=6 {
+                b.app.move_to(to.0, to.1 + (k % 2) as f32);
+                b.paint();
+            }
+            let shown = view(&mut b).fill.unwrap();
+            b.app.release(to.0, to.1);
+            assert_eq!(view(&mut b).selection().unwrap().0, shown, "{to:?}");
+            b.app.make(Action::Undo);
+            select(&mut b, "A1:B2");
+            view(&mut b).shift(-1e6, -1e6);
+            b.paint();
+        }
+    }
+}

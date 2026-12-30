@@ -903,6 +903,29 @@ mod tests {
     fn show(l: &Workbook, a: &str) -> String {
         l.visible(&l.sheets[0], r(a).f0, r(a).c0)
     }
+    /// Several ranges filled at once, with cells in common, out of order or the same one twice.
+    #[test]
+    fn filled_ranges_that_share_cells() {
+        for v in [&["B1:B4", "A5:A6"][..], &["A5:A6", "A5:A6"], &["A5:A6", "A6:A8"], &["A6:A8", "A5:A6", "B1:B6"], &["A2:B3", "A1:B4"]] {
+            for side in [Side::Down, Side::Up, Side::Left, Side::Right] {
+                let cells = [("A1", "Zona"), ("B1", "Fruta"), ("A2", "Norte"), ("B2", "Uva"), ("A3", "Sur"), ("B3", "=1+1"), ("A4", "4"), ("B4", "Pera"), ("A5", "Este"), ("B5", "Uva")];
+                let (mut l, mut e) = workbook(&cells, "");
+                let all = |l: &Workbook| (0..9).flat_map(|f| (0..3).map(move |c| (f, c))).map(|(f, c)| l.visible(&l.sheets[0], f, c)).collect::<Vec<_>>();
+                let was = all(&l);
+                e.fill_sides(&mut l, 0, &v.iter().map(|x| r(x)).collect::<Vec<_>>(), side).unwrap();
+                let now = all(&l);
+                let b = e.bytes(&l).unwrap_or_else(|x| panic!("{v:?} {side:?}: {x}"));
+                assert_eq!(all(&Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap()), now);
+                if now == was {
+                    continue;
+                }
+                e.undo(&mut l, false);
+                assert_eq!(all(&l), was, "{v:?} {side:?}");
+                e.undo(&mut l, true);
+                assert_eq!(all(&l), now, "{v:?} {side:?}");
+            }
+        }
+    }
     /// Also in a sheet that has columns with a style and no width of their own.
     #[test]
     fn the_width_of_the_columns_that_say_nothing() {

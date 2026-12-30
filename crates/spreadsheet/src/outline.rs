@@ -161,6 +161,16 @@ pub(crate) fn runs_of(v: impl Iterator<Item = (u32, f32)>) -> Vec<Run> {
     o
 }
 
+impl crate::Sheet {
+    /// Whether the group of a summary is folded: it says so, or all of it is hidden and not by a filter, as in the
+    /// files that do not say it.
+    pub fn folded(&self, rows: bool, summary: u32) -> bool {
+        let e = &self.outline;
+        let axis = if rows { &self.height } else { &self.width };
+        e.collapsed(rows).contains(&summary) || e.from_summary(rows, summary).is_some_and(|(a, b)| axis.pos(b + 1) - axis.pos(a) == 0. && !(rows && (a..=b).any(|f| self.filtered(f))))
+    }
+}
+
 impl Editor {
     /// Shows or hides rows or columns `a..=b`, keeping the size they had.
     pub(crate) fn show(&mut self, l: &mut Workbook, i: usize, rows: bool, a: u32, b: u32, show: bool) {
@@ -281,8 +291,8 @@ impl Editor {
         let e = &l.sheets[i].outline;
         let Some(g) = e.from_summary(rows, summary) else { return Err("Aquí no hay ningún grupo".into()) };
         let n = e.axis(rows).level(summary) + 1;
-        let collapsed = e.collapsed(rows).contains(&summary);
-        self.fold(l, i, rows, g, n, !collapsed)
+        let folded = l.sheets[i].folded(rows, summary);
+        self.fold(l, i, rows, g, n, !folded)
     }
     fn fold(&mut self, l: &mut Workbook, i: usize, rows: bool, g: (u32, u32), n: u8, fold: bool) -> R<()> {
         let focus = if rows { Range { f0: g.0, c0: 0, f1: g.1, c1: MAX_COLS - 1 } } else { Range { f0: 0, c0: g.0, f1: MAX_ROWS - 1, c1: g.1 } };
@@ -641,6 +651,22 @@ mod tests {
         assert_eq!(n.sheets[0].outline.collapsed_cols, [3].into());
         Editor::new(b, false).unwrap().group_button(&mut n, 0, false, 3).unwrap();
         assert!(n.sheets[0].width.size(1) > 0. && n.sheets[0].width.size(3) > 0.);
+    }
+    /// Hidden without saying it is folded, as other programs may leave it.
+    #[test]
+    fn a_hidden_group_opens_with_one_click() {
+        for rows in [false, true] {
+            let (mut l, mut e) = workbook(&["a;b;c;d", "1;2;3;4", "5;6;7;8", "9;10;11;12"]);
+            e.group(&mut l, 0, rows, 1, 2, true).unwrap();
+            e.show_rows(&mut l, 0, rows, &[(1, 2)], false).unwrap();
+            assert!(l.sheets[0].outline.collapsed(rows).is_empty() && l.sheets[0].folded(rows, 3));
+            e.group_button(&mut l, 0, rows, 3).unwrap();
+            assert!(!l.sheets[0].folded(rows, 3));
+            let h = &l.sheets[0];
+            assert!(if rows { h.height.size(1) } else { h.width.size(1) } > 0.);
+            e.group_button(&mut l, 0, rows, 3).unwrap();
+            assert!(l.sheets[0].folded(rows, 3));
+        }
     }
     #[test]
     fn group_fold_and_save() {

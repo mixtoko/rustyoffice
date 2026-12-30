@@ -201,6 +201,55 @@ fn points_of_a_shape() {
     assert!(v(&mut b).shapes().is_empty() && !v(&mut b).editing_points());
 }
 
+/// Also in a shape that is turned, or in a group that is: the point goes to the mouse, the others stay where they are
+/// seen, and undoing it leaves the shape as it was.
+#[test]
+fn points_of_what_is_turned() {
+    for (prst, turn, grouped) in [("star5", 0., false), ("star5", 40., false), ("wave", 130., false), ("rect", 250., true), ("wave", 0., true), ("rightArrow", 90., true)] {
+        let mut b = bench(true);
+        let id = insert(&mut b, prst, [200., 150., 200., 120.]);
+        b.app.with_slides(|v, _| {
+            let e = v.editor.as_mut().unwrap();
+            e.rotate_shapes(0, &[(id, [200., 150., 200., 120.], turn)])?;
+            if grouped {
+                let other = e.insert_shape(0, 0, [450., 300., 60., 60.])?;
+                let g = e.group_shapes(0, &[(id, [200., 150., 200., 120.]), (other, [450., 300., 60., 60.])])?;
+                e.rotate_shapes(0, &[(g, [200., 150., 310., 210.], 30.)])?;
+                v.sel = vec![g];
+            }
+            Ok(())
+        });
+        b.paint();
+        if grouped {
+            b.app.make(Action::Impress(Op::Extra(OpX::Obj(OpO::EnterGroup))));
+            b.paint();
+        }
+        v(&mut b).sel = vec![id];
+        order(&mut b, CurveCmd::Points);
+        assert!(v(&mut b).editing_points(), "{prst}");
+        let nodes = |b: &mut Bench| -> Vec<(f32, f32)> { shape(b).contours.iter().flat_map(|c| &c.nodes).map(|n| (n.p.0 as f32, n.p.1 as f32)).collect() };
+        for k in 0..nodes(&mut b).len().min(6) {
+            let was = nodes(&mut b);
+            let box0 = v(&mut b).shape(id).unwrap().bbox;
+            let to = (was[k].0 + 25., was[k].1 - 35.);
+            drag(&mut b, was[k], to, Mods::default());
+            let now = nodes(&mut b);
+            let say = format!("{prst} {turn} {grouped}, point {k}");
+            assert_eq!(now.len(), was.len(), "{say}");
+            for (i, (a, z)) in was.iter().zip(&now).enumerate() {
+                let should = if i == k { to } else { *a };
+                // Two may be in the same place, the first and the last.
+                let same = (a.0 - was[k].0).hypot(a.1 - was[k].1) < 1.;
+                assert!((should.0 - z.0).hypot(should.1 - z.1) < 1. || same, "{say}: {i} was {a:?}, is {z:?}, should be {should:?}");
+            }
+            b.app.make(Action::Undo);
+            b.paint();
+            let back = v(&mut b).shape(id).unwrap().bbox;
+            assert!(back.iter().zip(box0).all(|(a, z)| (a - z).abs() < 0.1), "{say} undone: {box0:?} {back:?}");
+            assert!(nodes(&mut b).iter().zip(&was).all(|(a, z)| (a.0 - z.0).hypot(a.1 - z.1) < 0.2), "{say} undone");
+        }
+    }
+}
 #[test]
 fn a_frame_takes_points_and_a_click_outside_leaves() {
     let mut b = bench(true);

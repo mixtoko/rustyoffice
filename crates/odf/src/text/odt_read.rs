@@ -3367,8 +3367,14 @@ fn put_after(v: &mut Vec<Block>, e: &E, mut b: Vec<Block>) {
     if e.attr("ro:goes-on") == Some("true") {
         if let (Some(Block::P(p)), Some(Block::P(next))) = (v.last_mut(), b.first_mut()) {
             let breaks = matches!(next.ins.first(), Some(Ins::Break(Break::Page | Break::Column, _)));
-            if p.mark.is_none() && next.before.is_none() && (breaks || next.pp.page_break_before == Some(true)) {
-                if !breaks {
+            // With nothing in it, the break it has is the one at its end.
+            let page = next.pp.page_break_before == Some(true);
+            if p.mark.is_none() && next.before.is_none() && (breaks || page) {
+                if page {
+                    // Two in a row at its start: the first one was also in it.
+                    if p.ins.is_empty() && !p.only_page && p.pp.page_break_before.take_if(|b| *b).is_some() {
+                        p.ins.push(Ins::Break(Break::Page, None));
+                    }
                     p.ins.push(Ins::Break(Break::Page, None));
                 }
                 p.ins.append(&mut next.ins);

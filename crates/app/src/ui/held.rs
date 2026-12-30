@@ -10,7 +10,7 @@ impl App {
             Drag::Impress => return self.drop_gesture(),
             Drag::WriterLayout => return self.drop_layout_drag(),
             Drag::Text => {
-                if let Some(v) = self.vw_layout() {
+                for v in self.tabs.iter_mut().filter_map(|p| if let View::Word(v) = &mut p.view { Some(v) } else { None }) {
                     v.leave_drop();
                 }
             }
@@ -22,15 +22,31 @@ impl App {
                     (v.overlay.dragged, v.timelines.ghost, v.held.sliding) = (None, None, None);
                 }
             }
+            // The brush would paint what is being chosen.
+            Drag::Selection => return self.brush.take().is_some(),
             _ => return false,
         }
         self.dnd = Drag::No;
         true
     }
     /// What there is under what is dragged: once it is another document, sheet or slide, or that one has changed,
-    /// what was held is no longer there.
-    pub(super) fn held_of(&self) -> Option<(u64, u64, usize)> {
-        if matches!(self.dnd, Drag::No | Drag::Selection) { None } else { self.pasted_at() }
+    /// what was held is no longer there. Nor is it what is dragged when something else has been chosen.
+    pub(super) fn held_of(&mut self) -> Option<(Option<(u64, u64, usize)>, u64)> {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        if matches!(self.dnd, Drag::No | Drag::Selection) {
+            return None;
+        }
+        let mut h = DefaultHasher::new();
+        match self.tabs.get(self.current).map(|p| &p.view) {
+            Some(View::Sheet(v)) => format!("{:?} {:?}", v.selections(), v.picks()).hash(&mut h),
+            Some(View::Slides(v)) => (&v.sel, v.picked()).hash(&mut h),
+            Some(View::Word(v)) => format!("{:?}", v.current_selection()).hash(&mut h),
+            _ => {}
+        }
+        if self.dnd == Drag::WriterLayout {
+            self.all_chosen().iter().for_each(|o| o.id.hash(&mut h));
+        }
+        Some((self.pasted_at(), h.finish()))
     }
 }
 
@@ -227,5 +243,32 @@ mod tests {
                 b.app.make(Action::Undo);
             }
         }
+    }
+    /// With Ctrl+A half way, all is chosen: it is not all that changes.
+    #[test]
+    fn what_is_chosen_half_way_is_not_what_is_dragged() {
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        b.app.edit(|e, v| {
+            for x in [300., 500.] {
+                e.insert_shape(&mut v.workbook, 0, [x, 60., 80., 40.], &::spreadsheet::shapes::Shape::new("rect"))?;
+            }
+            Ok(())
+        }).unwrap();
+        b.paint();
+        let high = |b: &mut Bench| b.app.sheet_view().unwrap().sheet().unwrap().height.pos(100);
+        let was = high(&mut b);
+        let r = ::spreadsheet::Range::single(0, 0);
+        let v = b.app.sheet_view().unwrap();
+        v.choose(r);
+        let [x, y, _, h] = v.bbox(r);
+        with_a_key(&mut b, (x - 8., y + 3. * h), (x - 8., y + 4.5 * h), Key::Char('a'), true);
+        assert_eq!(high(&mut b), was);
+        let boxes = |b: &mut Bench| b.app.sheet_view().unwrap().sheet().unwrap().objects.iter().map(|o| format!("{:?}", o.anchor)).collect::<Vec<_>>();
+        let (was, z) = (boxes(&mut b), b.app.sheet_view().unwrap().zoom());
+        let at = (x + 340. * z, y + 80. * z);
+        with_a_key(&mut b, at, (at.0 + 60., at.1 + 70.), Key::Char('a'), true);
+        let now = boxes(&mut b);
+        assert_eq!(now[1], was[1]);
     }
 }
