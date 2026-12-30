@@ -70,9 +70,8 @@ fn a_locked_date_does_not_change() {
         let x = String::from_utf8(q.part("content.xml").unwrap().to_vec()).unwrap();
         assert!(x.contains("text:fixed=\"true\">1999</text:date>"), "{x}");
         let again = Editor::new(odf::text::to_docx(&o.bytes).unwrap().bytes).unwrap();
-        let mut t = vec![];
-        all_paragraphs(&again.doc, &mut |p| t.push(p.text()));
-        assert!(t.iter().any(|t| t.contains("1999")), "{t:?}");
+        let t = shown(&again);
+        assert!(t[0] == "1999" && t[1] != "1999", "{t:?}");
     }
 }
 
