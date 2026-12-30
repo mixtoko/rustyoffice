@@ -4,14 +4,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
-## [0.14.6-beta] - 2026-12-30
-
 ### Fixed
 - RustyCalc: when all the rows from one on are hidden at once, one that gets something in it, like the results of an array, is still hidden when the workbook is opened again.
 - RustyWriter: a phonetic guide over a citation, a merge field or another field is kept in ODT. It was lost without a word; one over only a part of the field, which ODT cannot have, is lost still, and it is said when saving. Saving as RTF says that it does not keep those over more than text.
 - RustyWriter: in an ODT, a section that begins in the middle of a page keeps its own headers and footers, and its different first page. When it was opened again it had those of the section before. Saving says that other programs show those.
 - RustyWriter: in an ODT, a watermark in a page with no margin above or below stays where it was. It moved some points when the document was opened again.
-- RustyCalc: the button of a group of rows or columns that a file brings hidden, without saying that it is folded, opens it with one click instead of two.
+
+## [0.14.6-beta] - 2026-12-30
+
+### Fixed
 - RustyWriter: a picture dragged from a header, a footer or a note to the text, or the other way, is still that picture. It was seen as one that cannot be opened, or as another one.
 - RustyCalc: filling down, up or to a side several chosen ranges that share a cell, or the same one twice, no longer leaves a workbook that cannot be saved.
 - RustyWriter: a paragraph that begins or ends with two page breaks, as a blank page leaves it, does not stop the document from being saved in ODT.
