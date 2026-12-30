@@ -65,14 +65,26 @@ impl SlidesView {
         // They are placed on the paper, where the page of the master is centred.
         let (kp, px, py) = fit(look.size, [0., 0., sheet().0, sheet().1]);
         let z = p.canvas[2] / look.size.0 / kp;
-        for mut c in notes_edges(&look, self.current, f) {
-            scale_cmd(&mut c, z, p.canvas[0] - px * z, p.canvas[1] - py * z);
-            if let Command::Text { y, size, .. } = &mut c {
-                let top = p.canvas[1] + *size;
-                *y = y.clamp(top, (p.canvas[1] + p.canvas[3] - *size / 2.).max(top));
+        let mut edges = notes_edges(&look, self.current, f);
+        edges.iter_mut().for_each(|c| scale_cmd(c, z, p.canvas[0] - px * z, p.canvas[1] - py * z));
+        // Whole inside the page, all the lines of the header together, and those of the footer.
+        let (top, foot) = (p.canvas[1], p.canvas[1] + p.canvas[3]);
+        let (mut down, mut up) = (0f32, 0f32);
+        for c in &edges {
+            if let Command::Text { y, size, .. } = c {
+                if *y < (top + foot) / 2. {
+                    down = down.max(top + size - y);
+                } else {
+                    up = up.max(y - (foot - size / 2.));
+                }
             }
-            o.push(c);
         }
+        for c in &mut edges {
+            if let Command::Text { y, .. } = c {
+                *y += if *y < (top + foot) / 2. { down } else { -up };
+            }
+        }
+        o.extend(edges);
         o
     }
 }

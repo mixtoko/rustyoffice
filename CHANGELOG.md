@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyImpress: a long header or footer of the notes pages and handouts goes on in more lines, beside the date and the number of the page. It was written over them and went out of the paper.
 - RustyCalc: a header or footer longer than the paper is wide goes on in more lines, and all its lines are printed. It went out by both sides, and only six lines were.
 - RustyCalc: opening an XLS written by LibreOffice keeps its titles to repeat and its several print areas, and any XLS whether the letters of the columns and the numbers of the rows are printed.
 - RustyWriter: the frames of an ODT that are as wide as their text, as those LibreOffice makes from the headers of a DOCX, have a letter in each line no longer.

@@ -110,6 +110,28 @@ fn notes_page_places_slide_and_notes_on_a_page() {
     assert_eq!(b.app.slides().unwrap().editor.as_mut().unwrap().notes(0), "Hola");
 }
 
+/// The notes page on the screen has the whole of a long header and footer, as it is printed.
+#[test]
+fn long_header_of_the_notes_page() {
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.paint();
+    b.app.make(Action::Impress(Op::Mode(4)));
+    b.paint();
+    let words: Vec<String> = (0..60).map(|i| format!("word{i}")).collect();
+    let look = presentation::NotesPage { header: words.join(" "), footer: words.join(" "), number: true, ..b.app.slides().unwrap().notes_page() };
+    b.app.slides().unwrap().editor.as_mut().unwrap().set_notes_page(&look).unwrap();
+    b.paint();
+    let theme = crate::LIGHT;
+    let v = b.app.slides().unwrap();
+    let (page, slide) = (v.position.canvas, v.position.oy);
+    let o = v.notes_page_edges(&mut render::Fonts::default(), &theme);
+    let t: Vec<(f32, f32, f32, String)> = o.iter().filter_map(|c| if let render::Command::Text { x, y, size, shape, .. } = c { Some((*x, *y, x + shape.width * size, shape.text.trim().to_string())) } else { None }).collect();
+    assert!(t.iter().all(|t| t.0 > page[0] && t.2 < page[0] + page[2] && t.1 > page[1] && t.1 < page[1] + page[3]), "{page:?} {t:?}");
+    let all = |up: bool| t.iter().filter(|t| (t.1 < slide) == up).flat_map(|t| t.3.split(' ')).filter(|s| s.starts_with("word")).map(String::from).collect::<Vec<_>>();
+    assert_eq!((all(true), all(false)), (words.clone(), words));
+}
+
 #[test]
 fn long_notes_and_outline_lines_wrap() {
     let long = "palabra ".repeat(60);
