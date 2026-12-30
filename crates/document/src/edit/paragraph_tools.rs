@@ -301,6 +301,10 @@ impl Editor {
                 let Some(now) = e.paragraph(p).map(|x| x.prop.clone()) else { continue };
                 let change = ParaChange { before: Some((now.before + d).max(0.)), after: Some((now.after + d).max(0.)), ..Default::default() };
                 let (pp, i, mut x) = e.place(p)?;
+                // The space of a drop cap is that of the paragraph it begins.
+                if super::lists::is_drop_cap(&x) {
+                    continue;
+                }
                 let tracks = e.doc.track_changes && !e.is_new(&x);
                 if x.child("pPr").is_none() {
                     let q = e.e("pPr", &[]);

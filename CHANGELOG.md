@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: in an ODT, a page break inside a table cell, or before a mark of an index, stays where it was when it is opened again. The table, or what came next, went lower.
+- RustyWriter: a drop cap keeps its height and goes with its paragraph when a list, a style or more space is put over several paragraphs, and an ODT keeps the size given to it.
+- RustyImpress: in an ODP, the footer, the date or the number of one slide keep the shape they are changed to. They were a box again.
+- RustyWriter: a column break in a text with a single column begins a page in what is saved as ODT, also in LibreOffice, and does nothing in an ODT that has one, as there.
+- RustyCalc: the empty cells that a file says one by one go on taking the style of their column or row after inserting, deleting or moving rows and columns.
+- RustyCalc: `KURT` and `SKEW` of a range without numbers give `#DIV/0!`, as Excel and LibreOffice do, and not `#NUM!`.
+- RustyWriter: a drop cap is as tall as the lines beside it, whatever the size of the mark at the end of the paragraph. In an ODT, which does not keep that size, it was another when opened again.
+- RustyCalc: a text that wraps in a hidden column no longer makes its row very tall when the workbook is opened.
 - RustyImpress and RustyDraw: ODP and ODG keep the letter and paragraph format given to a shape or a text box with no words yet, and the names of the sets of colours and fonts of the design. In ODG, its two fonts too.
 - RustyImpress: in an ODP, a letter by letter effect that just appears keeps its delay between letters. It came back as none.
 - RustyWriter: in an ODT, a text of one column keeps the space that is set for when it has more.

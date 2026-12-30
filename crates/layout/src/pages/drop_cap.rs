@@ -42,8 +42,10 @@ impl Engine<'_> {
         }
         let prop = p.chunks.iter().find(|t| matches!(&t.content, RunContent::Text(s) if !s.trim().is_empty())).map_or(&p.end, |t| &t.prop).clone();
         let face = self.face_of(&prop);
-        let line = self.empty_height(next);
-        let body = next.chunks.iter().find(|t| matches!(t.content, RunContent::Text(_))).map_or(next.end.size, |t| t.prop.size);
+        // That of its letters: the mark of its end may have another size, and an ODT does not keep it.
+        let letters = next.chunks.iter().find(|t| matches!(t.content, RunContent::Text(_))).map_or(&next.end, |t| &t.prop).clone();
+        let line = self.height_of(&letters, &next.prop);
+        let body = letters.size;
         let lines = d.lines.max(1) as usize;
         // The capitals span from the top of the capitals of the first line to the last baseline.
         let size = ((lines - 1) as f32 * line / CAP + body).clamp(4., 600.);

@@ -361,6 +361,28 @@ fn the_footer_of_one_slide_keeps_its_own_look() {
     }
 }
 
+/// The footer of a slide given another outline was a rectangle again when an ODP was opened.
+#[test]
+fn the_footer_of_one_slide_keeps_its_own_outline() {
+    use presentation::edit::*;
+    let mut e = Editor::blank();
+    e.set_footer(&[0], &Footer { text: Some("Helios".into()), number: false, date: None }, false).unwrap();
+    let name = "ppt/slides/slide1.xml";
+    let own = super::tests::relayout(&e.bytes().unwrap(), &|f, x| {
+        if f != name {
+            return x;
+        }
+        let i = x.find("type=\"ftr\"").unwrap();
+        let (a, b) = (x[i..].find("<p:spPr").unwrap() + i, x[i..].find("<p:txBody>").unwrap() + i);
+        format!("{}<p:spPr><a:prstGeom prst=\"ellipse\"><a:avLst/></a:prstGeom></p:spPr>{}", &x[..a], &x[b..])
+    });
+    let odp = super::from_pptx(&own).unwrap();
+    assert!(odp.warnings.is_empty(), "{:?}", odp.warnings);
+    let back = part(&super::to_pptx(&odp.bytes).unwrap().bytes, name);
+    let foot = back[..back.find("Helios").unwrap()].rsplit("<p:sp>").next().unwrap();
+    assert!(foot.contains("prst=\"ellipse\"") && foot.contains("type=\"ftr\""), "{back}");
+}
+
 /// LibreOffice shows the name of the page in the field of its title.
 #[test]
 fn the_field_of_the_title_shows_it_in_libreoffice() {

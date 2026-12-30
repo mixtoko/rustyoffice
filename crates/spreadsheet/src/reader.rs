@@ -1028,9 +1028,11 @@ pub(crate) fn auto_height(styles: &Styles, texts: &SharedStrings, h: &Sheet, c: 
     let px = t * 96. / 72.;
     let line = px * 1.25 + 1.7;
     let (a, n) = ((c.datum >> 24) as usize, (c.datum & 0xFF_FFFF) as usize);
+    // In a hidden column there is nothing to wrap: each letter would take a line.
+    let wraps = e.wrap_text && width > 0. || e.rotation != 0;
     let s = match c.kind {
-        Kind::Inline if e.wrap_text || e.rotation != 0 => h.texts.get(a..a + n).unwrap_or(""),
-        Kind::SharedStr if e.wrap_text || e.rotation != 0 => texts.get(c.datum as usize),
+        Kind::Inline if wraps => h.texts.get(a..a + n).unwrap_or(""),
+        Kind::SharedStr if wraps => texts.get(c.datum as usize),
         _ => return if t > 11. { line } else { 0. },
     };
     // Calibri is narrower than Arial and its lines are taller.

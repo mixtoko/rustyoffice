@@ -191,6 +191,10 @@ fn new_functions() {
     // Checked against LibreOffice (tools/compare_formulas.py).
     near("KURT(A1:A8)", 7.562_007_295_517_99);
     near("SKEW(A1:A8)", 2.726_268_714_977_25);
+    // Fewer than four, or than three, are none too.
+    for f in ["KURT(Z1:Z9)", "SKEW(Z1:Z9)", "_xlfn.SKEW.P(Z1:Z9)", "KURT(A1:A3)", "SKEW(A1:A2)"] {
+        assert_eq!(calc(&h, f), Some(Error(DIV0)), "{f}");
+    }
     near("TRIMMEAN(A1:A8,0.3)", 5.1675);
     near("_xlfn.PERCENTILE.EXC(A1:A8,0.3)", 0.7035);
     near("_xlfn.RANK.AVG(7.5,A1:A8)", 3.5);
