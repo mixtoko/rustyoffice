@@ -425,7 +425,9 @@ impl Spelled {
         let n = options.len();
         let find = |s: &str, from: usize| (0..n).map(|k| (from + k) % n).find(|k| crate::lang::tr(options[*k].as_ref()).trim_start_matches(['✓', ' ']).to_lowercase().starts_with(s));
         let first: String = s.chars().take(1).collect();
-        let k = find(&s, now + (s.chars().count() == 1) as usize).or_else(|| s.chars().all(|c| first.starts_with(c)).then(|| find(&first, now + 1)).flatten());
+        // With none chosen (`usize::MAX`), from the first one.
+        let next = now.wrapping_add(1);
+        let k = find(&s, if s.chars().count() == 1 || now == usize::MAX { next } else { now }).or_else(|| s.chars().all(|c| first.starts_with(c)).then(|| find(&first, next)).flatten());
         self.0 = Some((list, s, std::time::Instant::now()));
         k
     }

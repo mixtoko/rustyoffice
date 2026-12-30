@@ -244,3 +244,16 @@ fn a_name_with_spaces_is_spelled_in_a_list() {
     }
     assert_eq!(now, 1);
 }
+/// The list of what several shapes do not share: a letter closed the program.
+#[test]
+fn a_list_with_nothing_chosen_is_spelled() {
+    let v = ["None", "Solid colour", "Gradient"];
+    let of = |keys: &[&str]| {
+        let mut s = crate::ui::dialog::Spelled::default();
+        keys.iter().map(|c| s.find(1, c, &v, usize::MAX)).collect::<Vec<_>>()
+    };
+    assert_eq!(of(&["3"]), [None]);
+    assert_eq!(of(&["n"]), [Some(0)]);
+    assert_eq!(of(&["s", "o"]), [Some(1), Some(1)]);
+    assert_eq!(of(&["g", "g"]), [Some(2), Some(2)]);
+}
