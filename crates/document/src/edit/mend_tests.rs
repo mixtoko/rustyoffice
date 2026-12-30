@@ -275,3 +275,28 @@ fn libreoffice_opens_them() {
         assert!(x.contains(if what.contains("chart") { "<draw:object" } else if what.contains("shape") { "<draw:custom-shape" } else { "<draw:image" }), "{what}");
     }
 }
+
+/// A picture hangs below its line, as those of LibreOffice do: that is where it is, and not how the letters
+/// written after it, or in its place, are.
+#[test]
+fn letters_are_not_as_low_as_the_picture_beside_them() {
+    for field in [false, true] {
+        for place in ["after", "instead", "next paragraph"] {
+            let (mut e, s) = with_picture();
+            let before = TextPos { i: "Antes ".len() as u32, ..s.1 };
+            assert!(before.i < s.1.i);
+            e.format_value((before, s.1), &[CharFormat::Raise(-30.), CharFormat::Bold(true)]).unwrap();
+            let s = match place {
+                "after" => (s.1, s.1),
+                "instead" => (before, s.1),
+                _ => e.split((s.1, s.1)).unwrap(),
+            };
+            if field { e.insert_field(s, links::NewField::Page, 1, 1) } else { e.write(s, "x", &[]) }.unwrap();
+            let b = e.bytes().unwrap();
+            let x = String::from_utf8(ooxml::Package::from_bytes(b).unwrap().part("word/document.xml").unwrap().to_vec()).unwrap();
+            let pictures = (place != "instead") as usize;
+            assert_eq!(x.matches("<w:position").count(), pictures, "{field} {place} {x}");
+            assert!(x.matches("<w:b ").count() > pictures, "{x}");
+        }
+    }
+}
