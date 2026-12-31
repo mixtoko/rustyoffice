@@ -63,7 +63,7 @@ fn those_that_did_not_end() {
         }
     }
     // The same many times, as a column of them is.
-    for f in ["=SUM(XMATCH(A1:A100000,A1:A100000,1))", "=SUM(XMATCH(A1:A100000,A1:A100000,-1,-1))", "=SUM(COMBIN(SEQUENCE(200000),100000))", "=SUM(LEN(ASC(SEQUENCE(1000000))))", "=SUM(WORKDAY(SEQUENCE(20000),1000000))", "=SUM(NETWORKDAYS(SEQUENCE(20000),2000000))"] {
+    for f in ["=SUM(XMATCH(A1:A100000,A1:A100000,1))", "=SUM(XMATCH(A1:A100000,A1:A100000,-1,-1))", "=SUM(COMBIN(SEQUENCE(200000),100000))", "=SUM(COUPNUM(2,SEQUENCE(1000000,1,10),2))", "=SUM(DURATION(2,SEQUENCE(20000,1,900000),0.1,0.1,4))", "=SUM(LEN(ASC(SEQUENCE(1000000))))", "=SUM(WORKDAY(SEQUENCE(20000),1000000))", "=SUM(NETWORKDAYS(SEQUENCE(20000),2000000))"] {
         let (_, t) = given(&mut l, &mut e, f);
         assert!(t < 2 * MOST, "{f}: {t:?}");
     }
@@ -112,6 +112,30 @@ fn weeks_of_the_year() {
             assert_eq!(crate::eval::cell_value(&l, &l.sheets[0], i, 5), Value::Txt(is.as_str().into()), "{d}");
         }
         e.undo(&mut l, false).unwrap();
+    }
+}
+
+/// The last coupon not after settlement, looked for from maturity back.
+#[test]
+fn coupons_one_by_one() {
+    let (mut l, mut e) = start();
+    // From the ends of the months, too.
+    for maturity in [45_351, 45_322, 45_412, 45_366, 46_446] {
+        for settle in (44_000..45_300).step_by(37).chain([45_291, 45_322, 45_337, 45_260]).filter(|d| *d < maturity) {
+            for step in [3, 6, 12] {
+                let (y, m, d, _) = ooxml::format::date(maturity, false);
+                let last = ooxml::format::date(maturity + 1, false).1 != m;
+                let back = |k: i64| {
+                    let n = y * 12 + m as i64 - 1 - k * step;
+                    let day = if last { 31 } else { d };
+                    (0..4).find_map(|r| ooxml::format::series(n.div_euclid(12), n.rem_euclid(12) as u32 + 1, day - r, false)).unwrap() as i64
+                };
+                let k = (1..).find(|k| back(*k) <= settle).unwrap();
+                for (f, x) in [("COUPNUM", k), ("COUPPCD", back(k)), ("COUPNCD", back(k - 1))] {
+                    assert_eq!(given(&mut l, &mut e, &format!("={f}({settle},{maturity},{})", 12 / step)).0, Some(Value::Num(x as f64)), "{f} {settle} {maturity} {step}");
+                }
+            }
+        }
     }
 }
 
