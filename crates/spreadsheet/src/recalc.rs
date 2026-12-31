@@ -362,6 +362,11 @@ fn cells(g: Range) -> impl Iterator<Item = (u32, u32)> {
     (g.f0..=g.f1).flat_map(move |f| (g.c0..=g.c1).map(move |c| (f, c)))
 }
 
+thread_local!(static WORKED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) });
+/// Cells that the calculations of this thread have read: how much one takes is the difference.
+pub(crate) fn worked() -> u64 {
+    WORKED.get()
+}
 /// What a calculation keeps from one round to the next.
 #[derive(Default)]
 struct Run {
@@ -473,6 +478,7 @@ fn rounds(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, run: &mut Run) 
         let mut seen = HashSet::new();
         run.photos.retain(|f| seen.insert(f.pos));
     }
+    WORKED.set(WORKED.get().wrapping_add(run.work));
     more
 }
 /// Blocked arrays that wanted some of those cells.

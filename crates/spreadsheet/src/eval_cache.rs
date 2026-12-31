@@ -43,10 +43,12 @@ pub(super) struct List {
     exact: OnceLock<HashMap<Key, (usize, usize)>>,
     /// Positions of the numbers and of the texts, and whether they are in ascending order.
     order: OnceLock<[(Vec<usize>, bool); 2]>,
+    /// The same positions from the smallest value to the largest.
+    sorted: OnceLock<[Vec<usize>; 2]>,
 }
 impl List {
     pub(super) fn new(v: Vec<Value>) -> List {
-        List { v, exact: OnceLock::new(), order: OnceLock::new() }
+        List { v, exact: OnceLock::new(), order: OnceLock::new(), sorted: OnceLock::new() }
     }
     pub(super) fn exact(&self, x: &Value, last: bool) -> Option<usize> {
         let m = self.exact.get_or_init(|| {
@@ -59,6 +61,56 @@ impl List {
             m
         });
         m.get(&key(x)?).map(|p| if last { p.1 } else { p.0 })
+    }
+    /// The one that is equal to `x` or, if there is none, the closest one below it or above it, in whatever order
+    /// they are. Of several alike, the first or the `last` one.
+    pub(super) fn nearest(&self, x: &Value, below: bool, last: bool) -> Option<usize> {
+        let order = |a: &Value, b: &Value| compare(a, b).unwrap_or(Ordering::Equal);
+        let k = match x {
+            Num(_) => 0,
+            Txt(_) => 1,
+            // There are only two of the others.
+            _ => {
+                let alike = |y: &&Value| std::mem::discriminant(*y) == std::mem::discriminant(x);
+                let want = if below { Ordering::Less } else { Ordering::Greater };
+                let of = |o: Ordering| {
+                    let is = |y: &Value| alike(&y) && compare(y, x) == Some(o);
+                    if last { self.v.iter().rposition(is) } else { self.v.iter().position(is) }
+                };
+                return of(Ordering::Equal).or_else(|| of(want));
+            }
+        };
+        let sorted = self.sorted.get_or_init(|| {
+            let of = |k: usize| {
+                let mut p: Vec<usize> = (0..self.v.len()).filter(|i| matches!((k, &self.v[*i]), (0, Num(_)) | (1, Txt(_)))).collect();
+                p.sort_by(|a, b| match (&self.v[*a], &self.v[*b]) {
+                    (Num(a), Num(b)) => a.total_cmp(b),
+                    (a, b) => order(a, b),
+                });
+                p
+            };
+            [of(0), of(1)]
+        });
+        let p = &sorted[k];
+        let around = |x: &Value| (p.partition_point(|i| order(&self.v[*i], x) == Ordering::Less), p.partition_point(|i| order(&self.v[*i], x) != Ordering::Greater));
+        let (mut from, mut to) = around(x);
+        if from == to {
+            let closest = if below { from.checked_sub(1) } else { Some(to) };
+            (from, to) = around(&self.v[*p.get(closest?)?]);
+        }
+        // Those that differ in the last bits go one after another: each value with its own in the order of the list.
+        let mut best: Option<usize> = None;
+        while from < to {
+            let same = |i: &usize| match (&self.v[*i], &self.v[p[from]]) {
+                (Num(a), Num(b)) => a.total_cmp(b) != Ordering::Greater,
+                _ => true,
+            };
+            let end = from + p[from..to].partition_point(same);
+            let i = if last { p[end - 1] } else { p[from] };
+            best = Some(best.map_or(i, |b| if last { b.max(i) } else { b.min(i) }));
+            from = end;
+        }
+        best
     }
     /// Approximate search (the largest one not above `x`) if those of its kind are in order.
     pub(super) fn approximate(&self, x: &Value) -> Option<Result<usize, u8>> {

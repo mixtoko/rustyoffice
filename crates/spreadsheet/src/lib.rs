@@ -131,6 +131,8 @@ mod edit_tests;
 #[cfg(test)]
 mod any_edits_tests;
 #[cfg(test)]
+mod never_hangs_tests;
+#[cfg(test)]
 mod names_moved_tests;
 #[cfg(test)]
 mod moved_at_random_tests;

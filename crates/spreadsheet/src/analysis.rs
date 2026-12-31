@@ -132,6 +132,28 @@ impl Sums {
     }
 }
 
+/// The average of each `k` in a row.
+fn averages(v: &[f64], k: usize) -> Vec<f64> {
+    if k <= 64 {
+        return v.windows(k).map(|w| w.iter().sum::<f64>() / k as f64).collect();
+    }
+    // In blocks of `k`: each group is the end of one and the beginning of the next. Nothing is added
+    // twice, and as nothing is taken away either, a big number does not spoil those after it.
+    let mut ends = v.to_vec();
+    for b in ends.chunks_mut(k) {
+        for i in (1..b.len()).rev() {
+            b[i - 1] += b[i];
+        }
+    }
+    let mut begun = 0.;
+    (0..(v.len() + 1).saturating_sub(k))
+        .map(|i| {
+            begun = if i % k == 0 { 0. } else { begun + v[i + k - 1] };
+            (ends[i] + begun) / k as f64
+        })
+        .collect()
+}
+
 /// Rows of a report.
 #[derive(Default)]
 struct Report(Vec<Vec<Value>>);
@@ -503,9 +525,9 @@ impl Editor {
                     return Err("El periodo va de 2 a la cantidad de números".into());
                 }
                 let mut o = Report(vec![names.iter().map(t).collect()]);
-                let averages: Vec<Vec<f64>> = cols.iter().map(|c| c.windows(*k).map(|w| w.iter().sum::<f64>() / *k as f64).collect()).collect();
-                let longest = averages.iter().map(Vec::len).max().unwrap_or(0);
-                o.0.extend((0..longest).map(|f| averages.iter().map(|c| c.get(f).map_or(Value::Empty, |x| n(*x))).collect()));
+                let all: Vec<Vec<f64>> = cols.iter().map(|c| averages(c, *k)).collect();
+                let longest = all.iter().map(Vec::len).max().unwrap_or(0);
+                o.0.extend((0..longest).map(|f| all.iter().map(|c| c.get(f).map_or(Value::Empty, |x| n(*x))).collect()));
                 ("Media móvil", o)
             }
             Analysis::Smoothing(alpha) => ("Suavizado", more::smoothing(&names, &cols, *alpha)?),
@@ -645,6 +667,19 @@ mod tests {
         near(at(&l, i, "Grados de libertad", 1), 7.783_783_784);
         let (l, _, i) = run(&rows, false, Analysis::FTest);
         near(at(&l, i, "F", 1), 2.5 / 3.5);
+    }
+    #[test]
+    fn long_averages() {
+        let v: Vec<f64> = (0..1000).map(|i| (i * 7919 % 1009) as f64 + if i == 300 { 1e18 } else { 0. }).collect();
+        for k in [2, 64, 65, 100, 333, 500, 999, 1000] {
+            let one: Vec<f64> = v.windows(k).map(|w| w.iter().sum::<f64>() / k as f64).collect();
+            let all = averages(&v, k);
+            assert_eq!(all.len(), one.len(), "{k}");
+            assert!(all.iter().zip(&one).all(|(a, b)| (a - b).abs() <= 1e-12 * b.abs()), "{k}");
+        }
+        let (v, t) = (vec![1.; crate::MAX_ROWS as usize], testdir::CpuTimer::start());
+        assert_eq!(averages(&v, 500_000), vec![1.; v.len() - 499_999]);
+        assert!(t.elapsed().as_secs() < 6);
     }
     #[test]
     fn histogram_and_moving_average() {

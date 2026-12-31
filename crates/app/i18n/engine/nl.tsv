@@ -1536,6 +1536,7 @@ el archivo ya no está en su sitio	het bestand staat niet meer op zijn plaats
 no tienes permiso para leer ese archivo	u hebt geen toestemming om dat bestand te lezen
 es una carpeta, y no un archivo	dat is een map, geen bestand
 a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores	het einde van een afbeelding in de pdf ontbreekt: ze wordt met minder details of in andere kleuren weergegeven
+Tardaría demasiado en calcularse: las fórmulas leen muchas celdas para tantos resultados	Het berekenen zou te lang duren: de formules lezen veel cellen voor zoveel resultaten
 al comprobar el archivo no salía lo mismo en «{}»; no se ha guardado nada	bij controle van het bestand was de inhoud bij ‘{}’ niet hetzelfde; er is niets opgeslagen
 La conversión a ODT perdería texto en «{}»: no se ha guardado.	Bij conversie naar ODT zou tekst verloren gaan bij ‘{}’: het is niet opgeslagen.
 al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada	bij controle van het bestand was dia {} niet hetzelfde; er is niets opgeslagen

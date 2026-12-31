@@ -54,7 +54,12 @@ fn unit(t: &str) -> Option<(char, f64, &'static str)> {
     for (kind, list) in UNITS {
         for u in list.split(';') {
             let mut p = u.split(' ');
-            let (name, value) = (p.next()?, p.next()?.parse::<f64>().ok()?);
+            let (name, value) = (p.next()?, p.next()?);
+            // Reading the number of each one is what takes long, and nearly none is the one.
+            if !t.ends_with(name) {
+                continue;
+            }
+            let value = value.parse::<f64>().ok()?;
             // The exact name wins over any with a prefix.
             if name == t {
                 return Some((*kind, value, name));

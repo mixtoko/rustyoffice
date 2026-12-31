@@ -15,9 +15,40 @@ pub(super) fn gamma(x: f64) -> f64 {
     if x < 0. && (x.floor() as i64) % 2 != 0 { -y } else { y }
 }
 fn ln_beta(a: f64, b: f64) -> f64 {
+    let (a, b) = (a.min(b), a.max(b));
+    if b > LARGE {
+        // The two big logarithms have hardly any digits left once one is taken from the other.
+        let bigger = (b - 0.5) * (a / b).ln_1p() + a * (a + b).ln() - a + (1. / (a + b) - 1. / b) / 12.;
+        return ln_gamma(a) - bigger;
+    }
     ln_gamma(a) + ln_gamma(b) - ln_gamma(a + b)
 }
 const STEPS: usize = 400_000;
+/// Above this the fractions and series take thousands of steps, and the normal distribution with its first
+/// correction is as good as they are.
+const LARGE: f64 = 1e6;
+/// `t - ln(1 + t)`, also for a small `t`.
+fn phi(t: f64) -> f64 {
+    if t.abs() > 0.1 {
+        return t - t.ln_1p();
+    }
+    let (mut p, mut s) = (t, 0.);
+    for k in 2..20 {
+        p *= -t;
+        s -= p / k as f64;
+    }
+    s
+}
+/// Both tails of a distribution that is almost a normal one: `e` is minus the exponent of its density, `g` how
+/// many deviations it is from the mean, and `mean` the correction there.
+fn by_normal(e: f64, g: f64, mean: f64) -> (f64, f64) {
+    if e > 1000. {
+        return if g < 0. { (0., 1.) } else { (1., 0.) };
+    }
+    let s = (2. * e).sqrt().copysign(g);
+    let more = (-e).exp() / (2. * PI).sqrt() * if s.abs() < 1e-5 { mean } else { 1. / s - 1. / g };
+    ((normal(s) + more).clamp(0., 1.), (normal(-s) - more).clamp(0., 1.))
+}
 /// Degrees of freedom, and what gives its shape to a distribution: with more, those steps are not enough. Excel does
 /// not take more degrees either.
 const MOST: f64 = 1e10;
@@ -28,6 +59,11 @@ pub(super) fn beta_cdf(x: f64, a: f64, b: f64) -> f64 {
     }
     if x >= 1. {
         return 1.;
+    }
+    if a.min(b) > LARGE {
+        let (x0, y0) = (1. / (1. + b / a), 1. / (1. + a / b));
+        let (u, v) = ((x - x0) / x0, (x0 - x) / y0);
+        return by_normal(a * phi(u) + b * phi(v), u * a.sqrt() / y0.sqrt(), (y0 - x0) / (3. * a.sqrt() * y0.sqrt())).0;
     }
     let front = (a * x.ln() + b * (-x).ln_1p() - ln_beta(a, b)).exp();
     if x < (a + 1.) / (a + b + 2.) { front * beta_fraction(x, a, b) / a } else { 1. - front * beta_fraction(1. - x, b, a) / b }
@@ -46,7 +82,8 @@ fn beta_fraction(x: f64, a: f64, b: f64) -> f64 {
         d = 1. / tiny(1. + k * d);
         c = tiny(1. + k / c);
         h *= d * c;
-        if (d * c - 1.).abs() < 1e-15 {
+        // Also when it is no longer a number.
+        if !((d * c - 1.).abs() >= 1e-15) {
             break;
         }
     }
@@ -64,6 +101,10 @@ pub(super) fn gamma_pq(a: f64, x: f64) -> (f64, f64) {
     if x <= 0. {
         return (0., 1.);
     }
+    if a > LARGE {
+        let u = (x - a) / a;
+        return by_normal(a * phi(u), u * a.sqrt(), 1. / (3. * a.sqrt()));
+    }
     let front = (a * x.ln() - x - ln_gamma(a)).exp();
     if x < a + 1. {
         let (mut t, mut s, mut k) = (1. / a, 1. / a, a);
@@ -71,7 +112,7 @@ pub(super) fn gamma_pq(a: f64, x: f64) -> (f64, f64) {
             k += 1.;
             t *= x / k;
             s += t;
-            if t < s * 1e-17 {
+            if !(t >= s * 1e-17) {
                 break;
             }
         }
@@ -88,7 +129,7 @@ pub(super) fn gamma_pq(a: f64, x: f64) -> (f64, f64) {
         d = 1. / (k * d + b);
         c = b + k / c;
         h *= d * c;
-        if (d * c - 1.).abs() < 1e-15 {
+        if !((d * c - 1.).abs() >= 1e-15) {
             break;
         }
     }
@@ -115,10 +156,17 @@ fn solve(f: &dyn Fn(f64) -> f64, mut lo: f64, mut hi: f64, grows: bool) -> Resul
         if !(m > lo && m < hi) {
             m = lo + (hi - lo) / 2.;
         }
+        // Next to zero, halving would take a thousand steps.
+        if i > 60 && lo == 0. {
+            m = hi * 1e-8;
+        }
         if m <= lo || m >= hi || hi - lo <= 1e-15 * hi.abs() {
             break;
         }
         let y = f(m);
+        if y.is_nan() {
+            return Err(NUM);
+        }
         if y == 0. {
             return Ok(m);
         }
@@ -171,7 +219,7 @@ fn binomial(k: f64, n: f64, p: f64) -> f64 {
     (ln_choose(n, k) + k * p.ln() + (n - k) * (-p).ln_1p()).exp()
 }
 /// At most `k` successes.
-fn binomial_cdf(k: f64, n: f64, p: f64) -> f64 {
+pub(super) fn binomial_cdf(k: f64, n: f64, p: f64) -> f64 {
     if k < 0. {
         0.
     } else if k >= n {
@@ -430,14 +478,33 @@ impl<'a> Ctx<'a> {
                     return o(f(x));
                 }
                 let from = (s + m - t).max(0.);
-                if x - from > 1e7 {
-                    self.doubt();
-                    return Err(NUM);
-                }
                 if x < from {
                     return o(0.);
                 }
-                o(sum(&(0..=(x - from) as u64).map(|i| f(from + i as f64)).collect::<Vec<_>>()).min(1.))
+                if x - from <= 1000. {
+                    return o(sum(&(0..=(x - from) as u64).map(|i| f(from + i as f64)).collect::<Vec<_>>()).min(1.));
+                }
+                // From the likeliest one to both sides, each out of the one before, until they add nothing.
+                let top = ((s + 1.) * ((m + 1.) / (t + 2.))).floor().clamp(from, x);
+                let one = f(top);
+                let (mut all, mut steps) = (one, 0u32);
+                for up in [false, true] {
+                    let (mut i, mut p) = (top, one);
+                    while if up { i < x } else { i > from } {
+                        p *= if up { (m - i) / (i + 1.) * (s - i) / (t - m - s + i + 1.) } else { i / (m - i + 1.) * (t - m - s + i) / (s - i + 1.) };
+                        i += if up { 1. } else { -1. };
+                        all += p;
+                        steps += 1;
+                        if !(p > all * 1e-18) {
+                            break;
+                        }
+                        if steps > 10_000_000 {
+                            self.doubt();
+                            return Err(NUM);
+                        }
+                    }
+                }
+                o(all.min(1.))
             }
             _ => Err(u8::MAX),
         })())
@@ -543,5 +610,36 @@ impl<'a> Ctx<'a> {
             }))
         })())
         .filter(|r| *r != Err(u8::MAX))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn near(a: f64, b: f64, by: f64) {
+        assert!((a - b).abs() <= by * b.abs(), "{a} {b}");
+    }
+    /// Just above the limit and just below, the two ways of working it out say the same.
+    #[test]
+    fn large_ones_go_on_as_the_others() {
+        let step = |f: &dyn Fn(f64) -> f64| {
+            let (a, b) = (LARGE * (1. - 1e-9), LARGE * (1. + 1e-9));
+            near(f(a), f(b), 1e-6);
+            assert!(f(a) > 0. && f(a) < 1.);
+        };
+        for z in [-4., -1., -1e-3, 0., 0.5, 3.] {
+            step(&|a| gamma_pq(a, a + z * a.sqrt()).0);
+            step(&|a| gamma_pq(a, a + z * a.sqrt()).1);
+            for k in [1., 3., 1e4] {
+                step(&|a| beta_cdf((1. + z * (k / (1. + k) / a).sqrt()) / (1. + k), a, k * a));
+                step(&|a| beta_cdf((k + z * (k / (1. + k) / a).sqrt()) / (1. + k), k * a, a));
+            }
+        }
+        near(ln_beta(3., LARGE + 1.), (2f64 / (LARGE + 1.) / (LARGE + 2.) / (LARGE + 3.)).ln(), 1e-14);
+        near(ln_beta(3., LARGE - 1.), (2f64 / (LARGE - 1.) / LARGE / (LARGE + 1.)).ln(), 1e-9);
+        for t in [0.0999, -0.0999, 1e-3] {
+            near(phi(t), t - t.ln_1p(), 1e-10);
+        }
     }
 }

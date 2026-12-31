@@ -1536,6 +1536,7 @@ el archivo ya no está en su sitio	fitxategia ez dago jada bere lekuan
 no tienes permiso para leer ese archivo	ez duzu fitxategi hori irakurtzeko baimenik
 es una carpeta, y no un archivo	karpeta bat da, ez fitxategi bat
 a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores	PDFko irudi bati amaiera falta zaio: xehetasun gutxiagorekin edo beste kolore batzuekin ikusten da
+Tardaría demasiado en calcularse: las fórmulas leen muchas celdas para tantos resultados	Denbora gehiegi beharko luke kalkulatzeko: formulek gelaxka asko irakurtzen dituzte hainbeste emaitzatarako
 al comprobar el archivo no salía lo mismo en «{}»; no se ha guardado nada	fitxategia egiaztatzean ez zen gauza bera ateratzen hemen: «{}»; ez da ezer gorde
 La conversión a ODT perdería texto en «{}»: no se ha guardado.	ODTra bihurtzean testua galduko litzateke hemen: «{}»; ez da gorde.
 al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada	fitxategia egiaztatzean {}. diapositiba ez zen berdina; ez da ezer gorde

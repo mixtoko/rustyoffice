@@ -131,6 +131,41 @@ fn every_order_ends() {
     assert_eq!(text(&mut b, "A3000"), "0");
 }
 
+/// What computes the workbook many times, or makes another sheet, leaves the window alive.
+#[test]
+fn looked_for_elsewhere() {
+    let mut b = big();
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(0, 5, "=SUM(A1:A3000)+E1*2".into()), (0, 4, "1".into())])).unwrap();
+    let before = can(&b);
+    choose(&mut b, "F1");
+    for cancelled in [true, false] {
+        b.app.open_goal_seek();
+        let Some(crate::ui::data::Panel::GoalSeek(p)) = &mut b.app.data.panel else { panic!() };
+        (p.fields[1], p.fields[2]) = (TextField::new("5000000"), TextField::new("E1"));
+        b.app.accept_goal_seek();
+        assert!(working(&b));
+        if cancelled {
+            b.key(Key::Esc, false);
+        }
+        b.wait();
+        let Some(crate::ui::data::Panel::GoalSeek(p)) = &b.app.data.panel else { panic!() };
+        assert!(p.shows_one() != cancelled && !working(&b));
+        // Nothing has changed until it is accepted.
+        assert_eq!((text(&mut b, "E1"), can(&b)), ("1".into(), before));
+        if cancelled {
+            b.app.data.panel = None;
+        }
+    }
+    b.app.accept_goal_seek();
+    assert_eq!(text(&mut b, "F1"), "5000000");
+    choose(&mut b, "A1:A3000");
+    b.app.statistics();
+    assert!(working(&b));
+    b.wait();
+    let v = b.app.sheet_view().unwrap();
+    assert_eq!((v.workbook.sheets.len(), v.idx), (2, 1));
+}
+
 /// Nothing waits for what is being done, and what there was is what is asked about.
 #[test]
 fn closed_meanwhile() {

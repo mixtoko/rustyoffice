@@ -19,6 +19,8 @@ pub struct DataTable {
 }
 /// Results at most: each one is a calculation of what depends on the cell.
 const MAX: u32 = 20_000;
+/// Cells that all of them may read when a table is made: it would be computed again at each change.
+const MAX_WORK: u64 = 2_000_000_000;
 
 impl DataTable {
     /// Reads the attributes of an `f` with `t="dataTable"`.
@@ -59,7 +61,7 @@ pub(crate) fn refresh(e: &mut Editor, l: &mut Workbook, changed: &[Pos], photos:
     for i in 0..l.sheets.len() {
         for t in l.sheets[i].data_tables.clone() {
             if changed.iter().any(|p| p.0 == i && t.reads(p.1, p.2)) || photos.iter().any(|p| p.pos.0 == i && t.reads(p.pos.1, p.pos.2)) {
-                let new = e.compute_table(l, i, &t)?;
+                let new = e.compute_table(l, i, &t, u64::MAX)?;
                 for p in new {
                     if !photos.iter().any(|q| q.pos == p.pos) {
                         photos.push(p);
@@ -72,15 +74,15 @@ pub(crate) fn refresh(e: &mut Editor, l: &mut Workbook, changed: &[Pos], photos:
 }
 
 impl Editor {
-    /// Writes the results of a table. Returns what was there.
-    fn compute_table(&mut self, l: &mut Workbook, i: usize, t: &DataTable) -> R<Vec<Snapshot>> {
+    /// Writes the results of a table, if they do not read more than `most`. Returns what was there.
+    fn compute_table(&mut self, l: &mut Workbook, i: usize, t: &DataTable, most: u64) -> R<Vec<Snapshot>> {
         let before = std::mem::replace(&mut self.in_tables, true);
-        let r = self.table_results(l, i, t).and_then(|v| self.change_unrecorded(l, vec![(i, v)]));
+        let r = self.table_results(l, i, t, most).and_then(|v| self.change_unrecorded(l, vec![(i, v)]));
         self.in_tables = before;
         r
     }
     #[allow(clippy::type_complexity)]
-    fn table_results(&mut self, l: &mut Workbook, i: usize, t: &DataTable) -> R<Vec<(u32, u32, Option<Content>, Option<u16>)>> {
+    fn table_results(&mut self, l: &mut Workbook, i: usize, t: &DataTable, most: u64) -> R<Vec<(u32, u32, Option<Content>, Option<u16>)>> {
         let r = t.range;
         let inputs: Vec<(u32, u32)> = t.row.into_iter().chain(t.col).collect();
         let old: Vec<_> = inputs.iter().map(|p| (p.0, p.1, Some(Editor::content(l, i, p.0, p.1)), None)).collect();
@@ -88,7 +90,13 @@ impl Editor {
         let mut out = Vec::with_capacity(((r.f1 - r.f0 + 1) * (r.c1 - r.c0 + 1)) as usize);
         let mut result = Ok(());
         let put = |out: &mut Vec<_>, f: u32, c: u32, v: Value| out.push((f, c, Some(Content::from_value(if matches!(v, Value::Empty) { Value::Num(0.) } else { v })), None));
-        let set = |s: &mut Editor, l: &mut Workbook, v: Vec<((u32, u32), Value)>| s.change_unrecorded(l, vec![(i, v.into_iter().map(|(p, v)| (p.0, p.1, Some(Content::from_value(v)), None)).collect())]).map(|_| ());
+        let begun = crate::recalc::worked();
+        let set = |s: &mut Editor, l: &mut Workbook, v: Vec<((u32, u32), Value)>| {
+            if crate::recalc::worked().wrapping_sub(begun) > most {
+                return Err("Tardaría demasiado en calcularse: las fórmulas leen muchas celdas para tantos resultados".to_string());
+            }
+            s.change_unrecorded(l, vec![(i, v.into_iter().map(|(p, v)| (p.0, p.1, Some(Content::from_value(v)), None)).collect())]).map(|_| ())
+        };
         match (t.row, t.col) {
             (Some(a), Some(b)) => {
                 'all: for f in r.f0..=r.f1 {
@@ -195,7 +203,7 @@ impl Editor {
                 h.data_tables.push(t);
                 let p = (t.range.f0, t.range.c0);
                 h.arrays.set(p, Some(Array { range: t.range, fill: Fill::Table, ..Array::single(p.0, p.1) }));
-                s.compute_table(l, i, &t).map(|_| ())
+                s.compute_table(l, i, &t, MAX_WORK).map(|_| ())
             })
         })
     }

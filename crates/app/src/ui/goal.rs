@@ -63,11 +63,14 @@ impl App {
         let Some(formula) = self.position(&texts[0]) else { return self.notify("Escribe la celda de la fórmula, como B5") };
         let Some(variable) = self.position(&texts[2]) else { return self.notify("Escribe la celda variable, como B2") };
         let Some(goal) = ::spreadsheet::input::number(&texts[1], 0., false).map(|x| x.0) else { return self.notify("Escribe el valor buscado, un número") };
-        if let Some(h) = self.edit(|e, v| e.goal_seek(&mut v.workbook, formula, goal, variable)) {
-            if let Some(Panel::GoalSeek(p)) = &mut self.data.panel {
+        // Each try computes what depends on the cell, which may be the whole workbook.
+        let cells = self.cells_of_book();
+        self.edit_apart(cells, move |e, l| e.goal_seek(l, formula, goal, variable), move |app, h| {
+            let tab = app.current_tab();
+            if let Some(Panel::GoalSeek(p)) = app.data.panel.as_mut().filter(|p| matches!(p, Panel::GoalSeek(p) if p.tab == tab)) {
                 p.found = Some((h, variable));
             }
-        }
+        });
     }
     pub(super) fn goal_seek_key(&mut self, k: Key, m: Mods, text: Option<&str>) {
         let Some(Panel::GoalSeek(p)) = &mut self.data.panel else { return };
@@ -123,11 +126,8 @@ impl App {
         // Titles if the first row has text over numbers.
         let text = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind != ::spreadsheet::Kind::Num && x.kind != ::spreadsheet::Kind::Blank);
         let titles = r.f1 > r.f0 && (r.c0..=r.c1).any(|c| text(r.f0, c)) && (r.c0..=r.c1).any(|c| !text(r.f0 + 1, c));
-        if let Some(i) = self.edit(|e, v| e.statistics(&mut v.workbook, sheet, r, titles)) {
-            if let Some(v) = self.sheet_view() {
-                v.go_to_sheet(i);
-            }
-        }
+        let cells = self.cells_of_book();
+        self.edit_apart(cells, move |e, l| e.statistics(l, sheet, r, titles), |app, i| app.go_to_new_sheet(i));
     }
 }
 

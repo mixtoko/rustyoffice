@@ -1556,6 +1556,7 @@ el archivo ya no está en su sitio	le fichier n'est plus à sa place
 no tienes permiso para leer ese archivo	vous n'avez pas l'autorisation de lire ce fichier
 es una carpeta, y no un archivo	c'est un dossier et non un fichier
 a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores	il manque la fin d’une image du PDF : elle s’affiche avec moins de détails ou avec d’autres couleurs
+Tardaría demasiado en calcularse: las fórmulas leen muchas celdas para tantos resultados	Le calcul prendrait trop de temps : les formules lisent beaucoup de cellules pour autant de résultats
 al comprobar el archivo no salía lo mismo en «{}»; no se ha guardado nada	lors de la vérification du fichier, le contenu différait à « {} » ; rien n'a été enregistré
 La conversión a ODT perdería texto en «{}»: no se ha guardado.	La conversion en ODT perdrait du texte à « {} » : le document n'a pas été enregistré.
 al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada	lors de la vérification du fichier, la diapositive {} différait ; rien n'a été enregistré

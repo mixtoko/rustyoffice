@@ -5,6 +5,9 @@ use crate::edit::R;
 use crate::eval::{erfc, normal_inv, Value};
 use crate::sheet_extras::Random;
 
+/// More degrees of freedom than these are not added up one by one.
+const MANY: usize = 200;
+
 /// Probability of a chi-square as large, with whole degrees of freedom.
 pub(crate) fn chi_right(x: f64, df: usize) -> f64 {
     if x <= 0. {
@@ -12,6 +15,9 @@ pub(crate) fn chi_right(x: f64, df: usize) -> f64 {
     }
     // Each two degrees add a term to the tail of one (or none).
     let h = x / 2.;
+    if df > MANY {
+        return crate::eval::gamma_right(df as f64 / 2., h);
+    }
     let mut sum = if df % 2 == 1 { erfc(h.sqrt()) } else { 0. };
     let (mut k, mut log) = if df % 2 == 1 { (0.5, 0.5 * h.ln() - h - (std::f64::consts::PI.sqrt() / 2.).ln()) } else { (0., -h) };
     while k < df as f64 / 2. - 0.25 {
@@ -160,6 +166,11 @@ mod tests {
         near(chi_right(5.991_464_547_107_98, 2), 0.05);
         near(chi_right(18.307_038_053_275_14, 10), 0.05);
         near(chi_right(24.995_790_139_728_616, 15), 0.05);
+        // Those added up go on as the others.
+        near(chi_right(200., MANY), crate::eval::gamma_right(MANY as f64 / 2., 100.));
+        let t = testdir::CpuTimer::start();
+        let x = super::super::inverse(|x| chi_right(x, 100_000_000), 0.05);
+        assert!((x - 100_023_262.9).abs() < 5. && t.elapsed().as_secs() < 6, "{x} {:?}", t.elapsed());
         assert!(chi_right(1e6, 3) < 1e-300 && chi_right(0., 3) == 1.);
     }
     #[test]

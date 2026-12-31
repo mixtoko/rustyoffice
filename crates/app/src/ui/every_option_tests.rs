@@ -836,3 +836,6 @@ fn several_at_once() {
         eprintln!("== [{kind}] {n} controls, {done} changed, {told} to look at, {:.0?}", t.elapsed());
     }
 }
+
+#[path = "never_hangs_tests.rs"]
+mod never_hangs;
