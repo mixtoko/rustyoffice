@@ -528,7 +528,7 @@ impl App {
                 o.push(Command::Rect { x: c[0] + 6., y: c[1] + TAB_H - 3., w: wide - 12., h: 3., color: t.accent });
             }
             self.label(o, s, c[0] + wide / 2., c[1] + TAB_H / 2. - 1., SIZE, if on { t.text } else { t.muted }, true);
-            super::access::check(c, on, true);
+            super::access::tab(c, on);
             self.areas.push((c, Action::Common(Op::PrefsTab(i))));
         }
         let (xl, xc) = (x + 22., x + 22. + col);

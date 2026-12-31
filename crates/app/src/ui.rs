@@ -1966,6 +1966,13 @@ impl App {
         self.areas.push((c, a));
         w
     }
+    /// The same with only a sign, and what it is called.
+    #[allow(clippy::too_many_arguments)]
+    fn sign_button(&mut self, o: &mut Vec<Command>, (s, name): (&str, &str), x: f32, y: f32, h: f32, a: Action, t: &Theme) -> f32 {
+        let w = self.button(o, s, x, y, h, a, t);
+        access::named([x, y, w, h], name);
+        w
+    }
     fn cross(o: &mut Vec<Command>, x: f32, y: f32, r: f32, color: u32) {
         for s in [1., -1.] {
             o.push(Command::Line { x0: x - r, y0: y - r * s, x1: x + r, y1: y + r * s, thickness: 1.3, color, dash: render::Dash::Solid });
@@ -2313,6 +2320,11 @@ impl App {
         let mut bx2 = x + w - 139.;
         let list = self.herr.list.is_some();
         for (s, a) in [("☰", Action::Herr(tools::Hr::FindAll)), ("⇄", Action::ReplaceField), ("‹", Action::Next(-1)), ("›", Action::Next(1)), ("×", Action::CloseSearch)] {
+            match s {
+                "☰" => access::named([bx2, y + 5., 26., 28.], "Todos los resultados"),
+                "⇄" => access::named([bx2, y + 5., 26., 28.], "Reemplazar"),
+                _ => {}
+            }
             if list && s == "☰" {
                 o.push(Command::Rect { x: bx2, y: y + 5., w: 26., h: 28., color: t.over });
             }

@@ -204,6 +204,7 @@ impl App {
             o.extend(render::frame(q[0], q[1], q[2], q[3], if k == selected { 2. } else { 1. }, if k == selected { t.accent } else { t.line }));
             let shape = self.fonts.shape_text(&text_face, &show(*c));
             o.push(Command::Text { x: q[0] + (q[2] - shape.width * 18.) / 2., y: q[1] + 24., size: 18., color: t.text, shape, rotation: 0. });
+            access::row(q, k == selected);
             self.areas.push((q, Action::Herr(Hr::Character(*c))));
         }
         yy += ROWS as f32 * 36. + 4.;

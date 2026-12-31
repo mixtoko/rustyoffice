@@ -372,6 +372,15 @@ fn free(base: &str, taken: impl Fn(&str) -> bool) -> String {
     (1..).map(name).find(|s| !taken(s)).unwrap_or_default()
 }
 impl Content for Bars {
+    fn list_name(&self, id: u8) -> &'static str {
+        match id {
+            SEARCH => "Buscar",
+            ORDERS => "Órdenes",
+            HAVE => "Contenido",
+            KEYS => "Atajos de teclado",
+            _ => "",
+        }
+    }
     fn title(&self) -> String {
         "Personalizar las barras".into()
     }

@@ -1,5 +1,5 @@
 //! The window without a mouse, as in LibreOffice: F6 and Shift+F6 go round the tabs, the bars,
-//! the formula bar, the status bar and the document; inside a bar the arrows (and Tab) go from
+//! the formula bar, the panels, the status bar and the document; inside a bar the arrows (and Tab) go from
 //! button to button, Enter or Space presses it and Esc goes back to the document; Shift+F10 and
 //! the Menu key open the context menu where the cursor is. The button with the keyboard is
 //! outlined.
@@ -13,9 +13,11 @@ pub(in crate::ui) enum Pane {
     Formula,
     /// The properties beside a slide, which keep the keyboard themselves.
     Side,
+    /// Whatever else is beside the document: styles, index, changes, objects…
+    Panel,
     Footer,
 }
-const ORDER: [Pane; 6] = [Pane::Tabs, Pane::Top, Pane::Format, Pane::Formula, Pane::Side, Pane::Footer];
+const ORDER: [Pane; 7] = [Pane::Tabs, Pane::Top, Pane::Format, Pane::Formula, Pane::Side, Pane::Panel, Pane::Footer];
 
 impl App {
     /// Something on top takes the keys: a menu, a question, a dialog or a panel.
@@ -53,6 +55,7 @@ impl App {
             Pane::Format => (top, format_end),
             Pane::Formula => (format_end, formula_end),
             Pane::Side => return vec![],
+            Pane::Panel => return self.panel_items(),
             Pane::Footer if self.tabs.is_empty() => return vec![],
             Pane::Footer => (footer, f32::MAX),
         };
@@ -69,6 +72,32 @@ impl App {
             }
         }
         v.light_sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+        v
+    }
+    /// Where each panel beside the document is: it covers what is under it with an area that does nothing.
+    fn panels(&self) -> impl Iterator<Item = (usize, Rect)> + '_ {
+        let whole = self.whole();
+        let end = whole[1] + whole[3] + SCROLLBAR_WIDTH;
+        let nothing = |a: Action| matches!(a, Action::WriterLayout(super::super::writer_layout::Am::Nothing) | Action::ObjectsPane(super::super::objects_pane::Pane::Nothing) | Action::MailMerge(_) | Action::Side(_) | Action::Dialog(dialog::Act::Calc(_)) | Action::Impress(_)) && format!("{a:?}").contains("Nothing");
+        self.areas.iter().enumerate().filter(move |(_, z)| z.0[1] + 1. < end && z.0[3] > 60. && nothing(z.1)).map(|(i, z)| (i, z.0))
+    }
+    /// What there is in the panels, from top to bottom; the cross of each one, after the rest.
+    fn panel_items(&self) -> Vec<(Rect, Action)> {
+        let mut v: Vec<(Rect, Action)> = vec![];
+        for (i, c) in self.panels() {
+            let mut own: Vec<(Rect, Action)> = vec![];
+            for &(r, a) in &self.areas[i + 1..] {
+                let (x, y) = centre(r);
+                if crate::inside(c, x, y) && r[2] * r[3] < c[2] * c[3] && !ignored(a) && !matches!(a, Action::TextField(_) | Action::Side(_)) && !own.iter().chain(&v).any(|x| x.1 == a) {
+                    own.push((r, a));
+                }
+            }
+            own.light_sort_by(|a, b| ((a.0[1] / 8.) as i32, a.0[0]).partial_cmp(&((b.0[1] / 8.) as i32, b.0[0])).unwrap_or(std::cmp::Ordering::Equal));
+            if own.first().is_some_and(|x| x.0[1] < c[1] + 8. && x.0[2] < 30.) {
+                own.rotate_left(1);
+            }
+            v.extend(own);
+        }
         v
     }
     /// F6 forwards (or backwards): the next bar with buttons, and after the last, the document.
@@ -152,6 +181,12 @@ impl App {
             Key::Home => self.access.pane = go(0),
             Key::End => self.access.pane = go(n - 1),
             Key::Esc => self.access.pane = None,
+            // What a long list does not show.
+            Key::PageUp | Key::PageDown if p == Pane::Panel => {
+                let (x, y) = centre(v[i].0);
+                self.move_to(x, y);
+                self.wheel(0., if k == Key::PageUp { -200. } else { 200. }, Mods::default());
+            }
             Key::Enter | Key::Char(' ') | Key::Down => {
                 let (x, y) = centre(v[i].0);
                 self.move_to(x, y);

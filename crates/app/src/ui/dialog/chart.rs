@@ -2360,6 +2360,9 @@ impl ChartDialog {
 }
 
 impl Content for ChartDialog {
+    fn list_name(&self, id: u8) -> &'static str {
+        if id == KIND { "Tipo de gráfico" } else { "" }
+    }
     fn limits(&self, id: u8) -> Option<(f64, f64)> {
         Some(match id {
             GAP => (0., 500.),

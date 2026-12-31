@@ -668,6 +668,8 @@ impl crate::window::Screen for Launcher {
                 Button::Remove(_) => crate::lang::tr("Quitar de la lista").to_string(),
                 Button::Pin(i) if self.rows.get(*i).is_some_and(|k| *k < self.pinned) => crate::lang::tr("Quitar de los fijados").to_string(),
                 Button::Pin(_) => crate::lang::tr("Fijar en la lista").to_string(),
+                // Of the last one in view its name may be cut.
+                Button::Row(i) => self.rows.get(*i).and_then(|k| self.list.get(*k)).and_then(|r| r.path.file_name()).map_or(String::new(), |n| n.to_string_lossy().into_owned()),
                 Button::Templates => crate::lang::tr("Plantillas").to_string(),
                 Button::News(news::Press::Look) => trf!("Versión {}: buscar actualizaciones", support::VERSION),
                 Button::Warning(support::Piece::Close) | Button::News(news::Press::Answer(support::Piece::Close)) => crate::lang::tr("Cerrar").to_string(),
@@ -840,6 +842,42 @@ mod tests {
         (0..n).map(|i| Recent { path: d.join(format!("oficina-lanzador-no-existe-{i}.{}", exts[i % 5])), when_text: 1_800_000_000 - i as u64 * 50_000 }).collect()
     }
 
+    /// Everything that can be pressed is told to a screen reader, in the language of the program.
+    #[test]
+    fn all_is_named() {
+        use crate::lang::{is_known, set_global, tr, Lang};
+        set_global(Lang::Pl);
+        crate::a11y::set_on(true);
+        let mut bad = vec![];
+        for (n, news) in [(0, 0), (12, 0), (3, 1), (3, 2), (3, 3), (3, 4), (3, 5), (3, 6), (3, 7), (3, 8)] {
+            let (mut l, _rx) = launcher(list(n));
+            l.news = news::News::sample(news);
+            l.warning = n == 3;
+            if n > 0 {
+                l.selected = Some(1);
+            }
+            paint(&mut l);
+            let t = l.access_tree();
+            let told: Vec<_> = t.nodes.iter().filter(|(_, n)| n.supports_action(accesskit::Action::Click)).collect();
+            for (r, b) in &l.areas {
+                let (x, y) = ((r[0] + r[2] / 2.) as f64, (r[1] + r[3] / 2.) as f64);
+                let Some((_, node)) = told.iter().find(|(_, n)| n.bounds().is_some_and(|b| b.x0 == r[0] as f64 && b.y0 == r[1] as f64 && b.x1 == (r[0] + r[2]) as f64)) else {
+                    bad.push(format!("{n} {news} {b:?}: not told"));
+                    continue;
+                };
+                let name = node.label().unwrap_or_default();
+                if name.trim().is_empty() || is_known(name) && tr(name) != name || !(0. ..=760.).contains(&x) || !(0. ..=480.).contains(&y) {
+                    bad.push(format!("{n} {news} {b:?}: {name:?} at {r:?}"));
+                }
+            }
+            if n > 0 && t.nodes.iter().find(|x| x.0 == t.focus).is_none_or(|x| x.1.role() != accesskit::Role::Button) {
+                bad.push(format!("{n} {news}: the one chosen does not have the focus"));
+            }
+        }
+        crate::a11y::set_on(false);
+        set_global(Lang::Es);
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
     #[test]
     fn long_names_keep_their_end() {
         let (mut l, _rx) = launcher(vec![]);

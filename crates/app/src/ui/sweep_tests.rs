@@ -705,5 +705,7 @@ mod orders_text;
 mod kept_orders;
 #[path = "by_key_tests.rs"]
 mod by_key;
+#[path = "named_tests.rs"]
+mod named;
 #[path = "costs_tests.rs"]
 mod costs;

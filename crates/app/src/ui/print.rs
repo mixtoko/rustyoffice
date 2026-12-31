@@ -935,6 +935,16 @@ fn worker(em: EventSender, current_job: Arc<AtomicU64>, shown: Arc<Seen>) -> Opt
 }
 
 /// What a row is called.
+impl App {
+    /// What a row says, with what is chosen in it, and whether it has the keyboard.
+    pub(super) fn print_row(&self, i: u8) -> Option<(String, bool)> {
+        let d = self.imp.dialog.as_ref()?;
+        let f = *d.rows.get(i as usize)?;
+        let name = crate::lang::tr(tag(d, f)).to_string();
+        let now = d.options(f).and_then(|(v, k)| v.get(k).cloned()).filter(|s| !s.is_empty());
+        Some((now.map_or(name.clone(), |s| format!("{name}: {}", crate::lang::tr(&s))), d.focus == i as usize && !self.ring_shown))
+    }
+}
 fn tag(d: &Dialog, f: Row) -> &'static str {
     match f {
         Row::Printer => "Impresora",
@@ -1732,6 +1742,14 @@ impl App {
             o.extend(render::frame(x - 2., y - 2., w + 4., 28., 1.5, t.text));
         }
         self.label(o, s, x + 9., y + 12., 13., if on { 0xFFFFFF } else { t.text }, false);
+        match (a, s) {
+            (Action::PrintDialog(Press::Choice(..)), _) => access::check(c, on, true),
+            (_, "‹") => access::named(c, "Anterior"),
+            (_, "›") => access::named(c, "Siguiente"),
+            (_, "−") => access::named(c, "Menos"),
+            (_, "+") => access::named(c, "Más"),
+            _ => {}
+        }
         self.areas.push((c, a));
         w
     }
@@ -1770,6 +1788,7 @@ impl App {
                     o.push(Command::Rect { x: c[0], y: c[1], w, h: c[3], color: t.over });
                 }
                 self.label(o, s, xx + 12., c[1] + 14., SIZE, t.text, false);
+                access::tab(c, i == d.pane);
                 self.areas.push((c, Action::PrintDialog(Press::Pane(i as u8))));
                 xx += w;
             }
@@ -1834,6 +1853,7 @@ impl App {
                 self.clipped(o, &s, c[0] + 8., oy + 12., c[2] - 28., 13., t.text);
                 let ax = c[0] + c[2] - 12.;
                 o.push(Command::Polygon { points: vec![(ax - 4., oy + 10.), (ax + 4., oy + 10.), (ax, oy + 15.)], color: t.muted });
+                access::combo(c);
                 self.areas.push((c, Action::PrintDialog(Press::RowMenu(row))));
                 continue;
             }
@@ -2093,6 +2113,7 @@ impl App {
         }
         o.extend(render::frame(x, y, w, h, 1., t.sheet_border));
         o.push(Command::EndClip);
+        access::named(c, "Ampliar");
         self.areas.push((c, Action::PrintDialog(Press::Nearer)));
         // Large ones take room: only the last ones seen stay.
         let now = d.sheet;

@@ -135,6 +135,7 @@ impl App {
             o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.over });
         }
         Self::cross(o, q[0] + 10., q[1] + 10., 4., t.muted);
+        access::named(q, "Cerrar");
         self.areas.push((q, CLOSE));
     }
     /// A CSV has been read, as it seemed to be.

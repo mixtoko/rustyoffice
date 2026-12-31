@@ -377,10 +377,10 @@ fn a_backdrop_is_not_a_control() {
     let t = tree(&mut b);
     let mut all = vec![];
     every(t.state().root(), &mut all);
-    let tabs = all.iter().filter(|n| n.role() == Role::RadioButton && label(n) == "General").count();
+    let tabs = all.iter().filter(|n| n.role() == Role::Tab && label(n) == "General").count();
     assert_eq!(tabs, 1);
     // Nothing that can be pressed is called as all the texts together.
-    let long: Vec<String> = all.iter().filter(|n| matches!(n.role(), Role::RadioButton | Role::CheckBox | Role::Button)).map(label).filter(|l| l.contains("Escritura") && l.contains("Aceptar")).collect();
+    let long: Vec<String> = all.iter().filter(|n| matches!(n.role(), Role::Tab | Role::CheckBox | Role::Button)).map(label).filter(|l| l.contains("Escritura") && l.contains("Aceptar")).collect();
     assert!(long.is_empty(), "{long:?}");
 }
 
@@ -444,4 +444,96 @@ fn fields_are_not_named_as_an_option() {
     b.app.make(Action::Data(data::DataAction::GoalSeek));
     let v = fields(&mut b);
     assert!(["Celda con la fórmula", "Valor buscado", "Celda variable"].iter().all(|x| v.iter().any(|n| n == x)), "{v:?}");
+}
+
+/// What shows only a sign, a sample or what it has now says what it is, and a row says if it is the chosen one.
+#[test]
+fn signs_lists_and_rows_say_what_they_are() {
+    let mut b = Bench::new();
+    b.action(Action::NewDocument);
+    type_text(&mut b, "Hola");
+    let told = |b: &mut Bench| {
+        let t = tree(b);
+        let mut v = vec![];
+        every(t.state().root(), &mut v);
+        v.iter().map(|n| (n.role(), label(n), n.toggled(), n.is_selected())).collect::<Vec<_>>()
+    };
+    let has = |v: &[(Role, String, Option<Toggled>, Option<bool>)], r: Role, s: &str| v.iter().any(|x| x.0 == r && x.1 == s);
+    b.action(Action::Find);
+    let v = told(&mut b);
+    for s in ["Todos los resultados", "Reemplazar", "Distinguir mayúsculas (Alt+C)", "Buscar por formato y estilo (Alt+F)"] {
+        assert!(has(&v, Role::Button, s), "{s}: {v:?}");
+    }
+    b.action(Action::CloseSearch);
+    // Preferences: its tabs, and what is chosen from a list with what it is for.
+    b.app.make(Action::Common(common::Op::Preferences));
+    let v = told(&mut b);
+    assert_eq!(v.iter().filter(|x| x.0 == Role::Tab && x.3 == Some(true)).count(), 2, "that of the document and its own: {v:?}");
+    assert!(v.iter().any(|x| x.0 == Role::ComboBox && x.1.contains(": ")), "{v:?}");
+    b.key(Key::Esc, false);
+    // The rows of printing have the keyboard, and say what they have.
+    b.app.make(Action::Print);
+    b.wait();
+    let t = tree(&mut b);
+    let f = t.state().focus().expect("focus");
+    assert!(f.role() == Role::Group && !label(&f).is_empty(), "{:?} {}", f.role(), label(&f));
+    let v = told(&mut b);
+    assert!(v.iter().any(|x| x.0 == Role::RadioButton && x.2 == Some(Toggled::True)) && has(&v, Role::Button, "Más"), "{v:?}");
+    crate::a11y::set_on(false);
+}
+/// In the list of signs for a slide, the tick is a sign as any other.
+#[test]
+fn a_tick_to_put_has_a_name() {
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.wait();
+    b.app.prepare_slides().unwrap();
+    b.app.make(Action::Impress(super::super::impress::Op::Extra(super::super::impress::OpX::Obj(super::super::impress::OpO::ListMenu))));
+    let t = tree(&mut b);
+    let mut v = vec![];
+    every(t.state().root(), &mut v);
+    let v: Vec<String> = v.iter().filter(|n| matches!(n.role(), Role::MenuItem | Role::MenuItemCheckBox)).map(label).collect();
+    assert!(v.len() > 5 && v.iter().any(|s| s == "✓") && v.iter().all(|s| !s.is_empty()), "{v:?}");
+    crate::a11y::set_on(false);
+}
+
+/// The panels beside the document are one more stop of F6: the arrows go through them, Enter does what is there and Esc goes back.
+#[test]
+fn f6_goes_into_the_panels() {
+    let mut b = Bench::new();
+    b.action(Action::NewDocument);
+    type_text(&mut b, "Uno");
+    b.app.make(Action::WriterLayout(writer_layout::Am::Styles));
+    b.paint();
+    let panel = |b: &Bench| matches!(b.app.access.pane, Some((Pane::Panel, _)));
+    for _ in 0..6 {
+        if !panel(&b) {
+            b.key(Key::F6, false);
+        }
+    }
+    assert!(panel(&b));
+    let on = |b: &mut Bench| {
+        let t = tree(b);
+        let f = t.state().focus().expect("focus");
+        (f.role(), label(&f))
+    };
+    let title = crate::lang::style_name("Título 1", false);
+    for _ in 0..30 {
+        if on(&mut b).1 == title {
+            break;
+        }
+        // Those that nothing uses are folded.
+        let folded = on(&mut b).1.starts_with('▸');
+        b.key(if folded { Key::Enter } else { Key::Down }, false);
+    }
+    assert_eq!(on(&mut b), (Role::ListBoxOption, title));
+    let edge = b.app.areas.iter().find(|z| Some(z.1) == b.app.access.pane.map(|p| p.1)).unwrap().0;
+    assert!(edge[2] > 60.);
+    b.key(Key::Enter, false);
+    b.paint();
+    let Some(View::Word(v)) = b.app.view() else { panic!() };
+    assert_eq!(v.heading_levels().len(), 1, "it is a heading now");
+    b.key(Key::Esc, false);
+    assert!(b.app.access.pane.is_none());
+    crate::a11y::set_on(false);
 }

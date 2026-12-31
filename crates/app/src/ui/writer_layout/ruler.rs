@@ -445,6 +445,8 @@ impl App {
         }
         o.push(Command::Rect { x: 0., y: c[1] - line, w: aw, h: line, color: t.line });
         o.push(Command::Rect { x: c[0] - line, y: c[1], w: line, h: c[3], color: t.line });
+        access::named(across, "Regla");
+        access::named(down, "Regla");
         self.areas.push((across, Action::WriterLayout(Am::Ruler(false))));
         self.areas.push((down, Action::WriterLayout(Am::Ruler(true))));
         // The kind of tab stop, in the corner.

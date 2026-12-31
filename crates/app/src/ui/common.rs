@@ -270,6 +270,7 @@ impl App {
         o.extend(render::frame(x, y, w, 26., 1., t.line));
         self.clipped(o, s, x + 8., y + 13., w - 30., SIZE, t.text);
         super::dialog::arrow(o, x + w - 12., y + 13., t.muted);
+        super::access::combo(c);
         self.areas.push((c, a));
     }
     /// Radio option with its text. Returns the width it takes.

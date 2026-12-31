@@ -711,7 +711,7 @@ impl App {
         let (xi, wi) = (x0 + 12., w - 24.);
         let mut y = y0 + 6.;
         self.label(o, "Combinar correspondencia", xi, y + 12., 15., t.text, false);
-        self.button(o, "×", x0 + w - 32., y, 24., Action::MailMerge(Oc::Close), t);
+        self.sign_button(o, ("×", "Cerrar"), x0 + w - 32., y, 24., Action::MailMerge(Oc::Close), t);
         y += 30.;
         let section = |s: &mut Self, o: &mut Vec<Command>, txt: &str, y: f32| {
             s.label(o, txt, xi, y + 8., 12., t.muted, false);
