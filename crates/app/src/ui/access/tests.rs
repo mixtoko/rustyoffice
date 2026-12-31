@@ -478,7 +478,7 @@ fn signs_lists_and_rows_say_what_they_are() {
     let f = t.state().focus().expect("focus");
     assert!(f.role() == Role::Group && !label(&f).is_empty(), "{:?} {}", f.role(), label(&f));
     let v = told(&mut b);
-    assert!(v.iter().any(|x| x.0 == Role::RadioButton && x.2 == Some(Toggled::True)) && has(&v, Role::Button, "Más"), "{v:?}");
+    assert!(v.iter().any(|x| x.0 == Role::RadioButton && x.2 == Some(Toggled::True)) && has(&v, Role::Button, "Copias: Más"), "{v:?}");
     crate::a11y::set_on(false);
 }
 /// In the list of signs for a slide, the tick is a sign as any other.
