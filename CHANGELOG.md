@@ -28,6 +28,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: the watermark of an RTF is in the middle of the page in LibreOffice too. It was seen at the top, because it takes the margins of the page as those of the header.
 - In Spanish, the places to fill in of a slide speak to one as the rest of the program does («Haz clic»).
 - User guide: a topic about citing a book and making the bibliography.
+- A workbook cut short before its first sheet, or a presentation before its first slide, says that there is not enough in it to be shown. It opened blank, as if there had been nothing. The file was not written over then either.
 - The page about AI agents says which texts that look like a formula can be written in a CSV, and how changes are signed when there is no name of an author.
 
 ## [0.14.6-beta] - 2026-12-30
