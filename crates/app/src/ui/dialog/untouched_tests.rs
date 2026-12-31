@@ -303,3 +303,20 @@ fn numbers_without_halves_are_not_rounded() {
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
 }
+
+/// Each way of spacing the lines that the dialog of the paragraph has is the one that is put.
+#[test]
+fn every_line_spacing_is_the_one_chosen() {
+    use document::LineRule::*;
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    for (i, height, want) in [(7, "2", Added(2.)), (5, "14", Exact(14.)), (7, "2", Added(2.)), (6, "14", AtLeast(14.)), (4, "1,15", Multiple(1.15)), (3, "1,15", Multiple(2.))] {
+        b.app.make(Action::Writer(crate::ui::writer::Extra::Paragraph));
+        b.app.dialog_action(Act::Choose(24, i));
+        assert_eq!(text(&b, 7), height, "{i}");
+        accept(&mut b);
+        let now = b.app.writer_editor(|e| e.doc.sections[0].blocks.iter().find_map(|x| if let document::Block::Paragraph(p) = x { Some(p.prop.line_spacing) } else { None })).flatten().unwrap();
+        assert_eq!(format!("{now:?}"), format!("{want:?}"));
+    }
+}
