@@ -25,6 +25,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - `--convert` and `--pdf` make a form that can be filled in from a text with form fields, as Export as PDF does. The fields went as plain text.
 - Find a Command: in a saved file, "sign" gives Sign Digitally before the pencil to sign by hand.
 - RustyImpress and RustyDraw: the percentage of the zoom is that of the real size, as in PowerPoint and in RustyWriter: 100 % is no longer whatever fits in the window, which has its own order. It stays when the window changes its size. The first time, they open fitted to the window.
+- RustyWriter: the watermark of an RTF is in the middle of the page in LibreOffice too. It was seen at the top, because it takes the margins of the page as those of the header.
 - The page about AI agents says which texts that look like a formula can be written in a CSV, and how changes are signed when there is no name of an author.
 
 ## [0.14.6-beta] - 2026-12-30

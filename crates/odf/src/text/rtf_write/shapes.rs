@@ -109,7 +109,14 @@ impl RtfWriter<'_> {
         // A tall one leaves nothing at its sides, as in a line of its own.
         let fitting = if h > 40. { Wrap::TopAndBottom } else { Wrap::Square };
         let inline = Anchor { x: 0., y: 0., rel_h: RelH::Character, rel_v: RelV::Line, h_align: None, v_align: None, fitting, side: WrapSide::Both, margin: [0.; 4], depth: None, contour: None };
-        let a = &a.unwrap_or(&inline).clone().on_paper(&self.page, (w, h));
+        let mut a = a.unwrap_or(&inline).clone().on_paper(&self.page, (w, h));
+        // In a header, LibreOffice takes the margins of the page as those of the header: a watermark went
+        // up. With the same one above and below, their middle is that of the page.
+        let m = self.page.margin;
+        if self.apart_from_text && a.rel_v == RelV::Margin && a.v_align == Some(VAlign::Center) && (m[0] - m[2]).abs() < 0.05 {
+            a.rel_v = RelV::Page;
+        }
+        let a = &a;
         // One on its side says the place it takes, around the same centre.
         let (x, y) = if turned { (a.x + (w - h) / 2., a.y + (h - w) / 2.) } else { (a.x, a.y) };
         let (w, h) = if turned { (h, w) } else { (w, h) };
