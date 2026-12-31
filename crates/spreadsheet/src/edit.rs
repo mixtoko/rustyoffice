@@ -2812,6 +2812,11 @@ fn once(v: Vec<crate::cells::Change>) -> Vec<crate::cells::Change> {
     o
 }
 
+/// Whether two texts say the same. The carriage returns that a formula gives (`CHAR(13)`) are written, and
+/// reading leaves them out, as they are not seen.
+fn same_text(a: &str, b: &str) -> bool {
+    a == b || a.contains('\r') && a.chars().filter(|c| *c != '\r').eq(b.chars().filter(|c| *c != '\r'))
+}
 /// First difference between what is visible and what has been saved.
 fn distinct(a: &Workbook, b: &Workbook) -> Option<String> {
     if a.sheets.len() != b.sheets.len() {
@@ -2841,7 +2846,7 @@ fn distinct(a: &Workbook, b: &Workbook) -> Option<String> {
                     let sv = |h: &Sheet| h.no_value.contains(&(*f, c.col as u32));
                     let value = sv(x) || sv(y) || c.kind == Kind::Error && d.kind == Kind::Error || match (c.kind, d.kind) {
                         (Kind::Num, Kind::Num) => c.datum == d.datum,
-                        (Kind::Inline | Kind::SharedStr, Kind::Inline | Kind::SharedStr) => a.raw(x, c) == b.raw(y, d) && same_runs(a.rich_runs(c), b.rich_runs(d)),
+                        (Kind::Inline | Kind::SharedStr, Kind::Inline | Kind::SharedStr) => same_text(a.raw(x, c), b.raw(y, d)) && same_runs(a.rich_runs(c), b.rich_runs(d)),
                         (s, t) => s == t && c.datum == d.datum,
                     };
                     pos && value

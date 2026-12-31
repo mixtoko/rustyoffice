@@ -211,7 +211,7 @@ impl Editor {
                     v.push((f, c, Some(Content::empty()), None));
                     continue;
                 };
-                let plain = || Content::from_value(Value::Txt(x.text.clone()));
+                let plain = || Content::from_value(Value::Txt(x.text.replace("\r\n", "\n").replace('\r', "\n")));
                 let told = if b.xml { of_xml(&x.text) } else { None };
                 let (mut content, mut format) = if csv || x.text.starts_with(['=', '\'']) {
                     (if x.text.is_empty() { Content::empty() } else { plain() }, None)
