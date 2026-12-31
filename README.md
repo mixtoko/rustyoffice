@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress and RustyDraw](docs/images/hero.png)
 
-> **Status: beta.** v0.14.6-beta is the latest release. RustyOffice handles everyday documents, and what was planned for 1.0.0 is in: from here on, the work is on faults. Keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
+> **Status: beta.** v0.14.7-beta is the latest release. RustyOffice handles everyday documents, and what was planned for 1.0.0 is in: from here on, the work is on faults. Keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
 
 ## In a minute
 - **What it is:** a text processor, a spreadsheet, presentations and drawings in one small program that opens at once. Free software, for Windows, macOS and Linux, without an account and without sending your documents anywhere.
@@ -66,7 +66,7 @@ What is only opened can be edited too: saving it offers the modern format instea
 | 50 slides with photos (pptx) | **RustyOffice** | **0.02 s** | **0.12 s** | **51 MB** | 0 |
 | | LibreOffice | 1.33 s | 1.65 s | 276 MB | 0 |
 
-| Size | RustyOffice 0.14.6-beta | LibreOffice 26.8.3 (Arch package) |
+| Size | RustyOffice 0.14.7-beta | LibreOffice 26.8.3 (Arch package) |
 |---|---:|---:|
 | Download | 24.3 MiB (`.tar.gz`) | 148.6 MiB |
 | Installed | 48.9 MiB | 424.5 MiB, plus the system libraries it needs |
