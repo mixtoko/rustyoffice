@@ -41,6 +41,7 @@ Help(Agents)	mcp; intel·ligència artificial; assistent; copilot; chatgpt; clau
 Help(About)	versió; informació del producte
 Image	insereix una imatge; imatge des d'un fitxer; imatges
 Signing(ExportSigned)	signatura digital; signa el document; certificat
+~Firmar digitalmente…	!signar
 ~Quitar formato	esborra el format; neteja el format directe; esborra tot el format
 ~Tamaño de la letra	mida de la lletra; mida del tipus de lletra
 ~Color de la letra	color de la lletra; color del tipus de lletra
