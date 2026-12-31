@@ -932,10 +932,9 @@ fn paper(a: &mut Tree, pre: &str, p: &crate::Print) {
                 }
             }
         }
-        // Where they are seen is another way to print them, that is kept.
-        if p.comments {
-            e.set_attr("cellComments", "atEnd");
-        } else if e.attr("cellComments").as_deref() == Some("atEnd") {
+        if p.comments || p.notes_in_place {
+            e.set_attr("cellComments", if p.comments { "atEnd" } else { "asDisplayed" });
+        } else if e.attr("cellComments").is_some_and(|v| v != "none") {
             e.remove_attr("cellComments");
         }
         let without: Vec<&str> = crate::pages::WITHOUT.into_iter().zip(p.without).filter(|x| x.1).map(|x| x.0).collect();

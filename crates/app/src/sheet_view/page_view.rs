@@ -188,7 +188,7 @@ impl SheetView {
             sheet: self.idx,
             axes: (h.height.stamp(), h.width.stamp()),
             used: h.used,
-            objects: h.objects.iter().filter(|o| !o.hidden).fold((h.objects.iter().filter(|o| !o.hidden).count() + h.controls.len(), 0., 0.), |k, o| (k.0, ends(o.anchor, h, false, 1.).1.max(k.1), ends(o.anchor, h, true, 1.).1.max(k.2))),
+            objects: h.objects.iter().filter(|o| !o.hidden).fold((h.objects.iter().filter(|o| !o.hidden).count() + h.controls.len() + if h.print.notes_in_place { h.visible_notes.len() } else { 0 }, 0., 0.), |k, o| (k.0, ends(o.anchor, h, false, 1.).1.max(k.1), ends(o.anchor, h, true, 1.).1.max(k.2))),
             print: h.print.clone(),
             areas,
             titles: [rows, self.workbook.repeated_columns(self.idx)],

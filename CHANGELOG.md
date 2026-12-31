@@ -4,7 +4,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- RustyCalc: the comments that are always shown can be printed in their place, beside their cell (Print Titles and Gridlines, in the Format menu). An XLSX, XLSB or XLS that asks for it, and an ODS with comments in view, are printed so, as LibreOffice does.
+
 ### Fixed
+- RustyCalc: an XLS says which of its comments are always shown, and whether they are printed at the end. They were all hidden, and never printed.
+- RustyCalc: the text that comes out of a shape is printed whole, also after the last row with something and in the next page. It was cut.
+- RustyCalc: a letter at the edge between two pages, in a cell wider than the paper or in a text that goes on over the next cells, is printed whole in the first one. Half of it was in each.
 - Accessibility: Find a Command tells the order that is chosen while typing and with the arrows, and so do the lists of fonts and sizes.
 - Accessibility: F6 also goes into the fields of the panels beside the document and of the find bar; Esc or F6 leave them.
 - Accessibility: the pin and the cross of a recent document, and a template that is seen only in part, have a name, with that of the document or the template. So do the lists and colours of the Properties panel in RustyImpress and RustyDraw.

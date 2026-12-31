@@ -28,6 +28,7 @@ const PAPER_WIDTH: u8 = 16;
 const PAPER_HEIGHT: u8 = 17;
 /// The margins, from here on: left, right, top, bottom, header and footer.
 const MARGIN: u8 = 18;
+const IN_PLACE: u8 = 24;
 const PAGES: [&str; 2] = ["Hoja", "Papel y márgenes"];
 
 /// `1:2`, `$3` or empty: rows, from 0.
@@ -161,6 +162,7 @@ impl Content for Print {
             check(GRID, "Imprimir las líneas de la cuadrícula", k.gridlines),
             check(HEADINGS, "Imprimir los encabezados de filas y columnas", k.headings),
             check(COMMENTS, "Imprimir los comentarios al final", k.comments),
+            check(IN_PLACE, "Imprimir en su sitio los comentarios que se muestran siempre", k.notes_in_place),
             std::iter::once(Control::Label("Imprimir también".into())).chain(["Ceros", "Gráficos", "Imágenes", "Dibujos"].iter().zip(k.without).enumerate().map(|(i, (s, off))| Control::Checkbox { id: WITH + i as u8, text: tr(s), on: !off })).collect(),
         ]
     }
@@ -190,7 +192,9 @@ impl Content for Print {
             Act::Toggle(HEADINGS) => k.headings = !k.headings,
             Act::Toggle(ACROSS_CENTER) => k.centered.0 = !k.centered.0,
             Act::Toggle(DOWN_CENTER) => k.centered.1 = !k.centered.1,
-            Act::Toggle(COMMENTS) => k.comments = !k.comments,
+            // Excel has one or the other.
+            Act::Toggle(COMMENTS) => (k.comments, k.notes_in_place) = (!k.comments, false),
+            Act::Toggle(IN_PLACE) => (k.comments, k.notes_in_place) = (false, !k.notes_in_place),
             Act::Toggle(i @ WITH..) if i < WITH + 4 => k.without[(i - WITH) as usize] ^= true,
             Act::Choose(ORDER, i) => k.across = i == 1,
             _ => {}
@@ -255,7 +259,7 @@ impl App {
         let rows = v.workbook.print_area(i).1.map_or(String::new(), |(a, b)| r1c1::rows(a, b));
         let cols = v.workbook.repeated_columns(i).map_or(String::new(), |(a, b)| r1c1::columns(a, b));
         let scale = format!("{}", (im.scale * 100.).round());
-        let look = PageLook { gridlines: im.gridlines, headings: im.headings, centered: im.centered, across: im.across, first_page: im.first_page, comments: im.comments, without: im.without };
+        let look = PageLook { gridlines: im.gridlines, headings: im.headings, centered: im.centered, across: im.across, first_page: im.first_page, comments: im.comments, notes_in_place: im.notes_in_place, without: im.without };
         let first = im.first_page.map_or(String::new(), |n| n.to_string());
         let on = PaperSetup { paper: im.paper, margin: im.margin };
         let sides = [(PAPER_WIDTH, on.paper.0), (PAPER_HEIGHT, on.paper.1)].into_iter().chain(on.margin.iter().enumerate().map(|(k, m)| (MARGIN + k as u8, *m)));

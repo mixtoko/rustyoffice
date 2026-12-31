@@ -369,7 +369,7 @@ impl Artist {
         let z = k * 0.75;
         // A page with nothing but backgrounds is not printed, as in LibreOffice.
         let solid = self.view.solid_range(&h, &mut self.fonts);
-        let used = solid.and_then(|_| rows_that_show(&self.view.workbook, &h));
+        let used = solid.and_then(|_| rows_that_show(&self.view.workbook, &h, &self.view.beyond(&h, self.view.wider, &mut self.fonts)));
         let mut blank = 0;
         for (_, mut rows, cols) in areas {
             if let Some(v) = &used {
@@ -422,7 +422,7 @@ impl SheetView {
     /// Whether a page has something to print.
     fn prints(&mut self, h: &Arc<Sheet>, range: Range, titles: (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, solid: Solid, f: &mut Fonts) -> bool {
         shows_something(&self.workbook, h, range, &self.lookups) || {
-            let background = solid.is_some() && !has_solid(&self.workbook, h, range, self.wider);
+            let background = solid.is_some() && !has_solid(&self.workbook, h, range, self.wider, &self.beyond(h, self.wider, f));
             let titles = if background { (None, None) } else { titles };
             let p = self.on_paper(h, range, titles, z, f);
             p.commands.iter().any(|o| !matches!(o, Command::Clip { .. } | Command::EndClip) && !(background && matches!(o, Command::Rect { .. })))
@@ -462,7 +462,7 @@ impl SheetView {
 
 /// The rows, in stretches, that may have something else than backgrounds. The pages out of them are
 /// blank for sure. `None` if there is no telling.
-fn rows_that_show(l: &Workbook, h: &Sheet) -> Option<Vec<(u32, u32)>> {
+fn rows_that_show(l: &Workbook, h: &Sheet, beyond: &beyond::Beyond) -> Option<Vec<(u32, u32)>> {
     let mut v = h.rows_that_show(&l.styles)?;
     // What is over the cells, with something to spare for its edges.
     let mut over = |y: f64, end: f64| v.push((h.height.index((y - 50.).max(0.), MAX_ROWS), h.height.index((end + 50.).max(0.), MAX_ROWS)));
@@ -474,6 +474,7 @@ fn rows_that_show(l: &Workbook, h: &Sheet) -> Option<Vec<(u32, u32)>> {
         let (y0, y1) = ends(spreadsheet::controls::anchor(c), h, true, 1.);
         over(y0, y1);
     }
+    beyond.boxes().for_each(|b| over(b[1], b[1] + b[3]));
     v.sort_unstable();
     v.dedup_by(|b, a| {
         let joined = b.0 <= a.1.saturating_add(1);
@@ -486,7 +487,7 @@ fn rows_that_show(l: &Workbook, h: &Sheet) -> Option<Vec<(u32, u32)>> {
 }
 
 /// Whether a stretch has something more than backgrounds: a value, a border or an object.
-fn has_solid(l: &Workbook, h: &Sheet, r: Range, wider: f64) -> bool {
+fn has_solid(l: &Workbook, h: &Sheet, r: Range, wider: f64, beyond: &beyond::Beyond) -> bool {
     let inside = |f0: u32, c0: u32, f1: u32, c1: u32| f0 <= r.f1 && f1 >= r.f0 && c0 <= r.c1 && c1 >= r.c0;
     let boxed = |[x, y, w, a]: [f64; 4]| inside(h.height.index(y.max(0.), MAX_ROWS), h.width.index(x.max(0.), MAX_COLS), h.height.index((y + a).max(0.), MAX_ROWS), h.width.index((x + w).max(0.), MAX_COLS));
     h.in_range(r).any(|(_, c)| {
@@ -497,6 +498,7 @@ fn has_solid(l: &Workbook, h: &Sheet, r: Range, wider: f64) -> bool {
             let ((x0, x1), (y0, y1)) = seen_ends(o, h, wider);
             boxed([x0, y0, x1 - x0, y1 - y0])
         })
+        || beyond.boxes().any(boxed)
 }
 
 /// Whether one of the first cells is sure to be drawn. `false` when it is not known.
@@ -672,7 +674,7 @@ mod tests {
             let mut v = SheetView::fresh(l.clone());
             v.paper = true;
             let h = v.sheet().unwrap();
-            let used = rows_that_show(&l, &h);
+            let used = rows_that_show(&l, &h, &Default::default());
             for f0 in (0..1000).step_by(20) {
                 let r = Range { f0, c0: 0, f1: f0 + 19, c1: 9 };
                 let out = used.as_ref().is_some_and(|v| v.iter().all(|x| x.1 < r.f0 || x.0 > r.f1));
