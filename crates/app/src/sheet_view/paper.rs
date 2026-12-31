@@ -42,6 +42,75 @@ fn parts(e: &Axis, (a, b): (u32, u32), paper: f64) -> Vec<f64> {
     (0..n).map(|i| i as f64 * paper).collect()
 }
 
+/// Where the letters of a text that crosses `edge`, that is between two pages, are parted: the one that is on it
+/// goes whole on the page where it begins, if it is no more than `most` out of it.
+fn between_letters(shape: &render::Shape, x: f32, size: f32, edge: f32, most: f32) -> f32 {
+    // What two pages say of the same letter differs in the last figures.
+    const SAME: f32 = 0.02;
+    let on = shape.glyphs.iter().map(|g| (x + g.x * size, x + (g.x + g.advance) * size)).find(|(a, b)| *a < edge - SAME && *b > edge + SAME);
+    on.map(|g| g.1).filter(|b| b - edge <= most).unwrap_or(edge)
+}
+/// Leaves every letter of a page, between `left` and `right`, whole in it or out of it: a cell wider than the
+/// paper, or a text that comes out of its own, goes on in the next page. The last command before `from` is
+/// the clip of the page.
+fn whole_letters(o: &mut Vec<Command>, from: usize, (left, right): (f32, f32), most: f32) {
+    let on = |c: &Command| match c {
+        Command::Text { x, size, shape, rotation, .. } if *rotation == 0. => {
+            let end = x + shape.width * size;
+            let on = |e: f32| Some(e).filter(|e| *x < *e && end > *e);
+            (on(left), on(right))
+        }
+        _ => (None, None),
+    };
+    if o[from..].iter().all(|c| on(c) == (None, None)) {
+        return;
+    }
+    let drawn = o.split_off(from);
+    let mut clips: Vec<Command> = o.last().cloned().into_iter().collect();
+    for c in drawn {
+        match &c {
+            Command::Clip { .. } => clips.push(c.clone()),
+            Command::EndClip => {
+                clips.pop();
+            }
+            Command::Text { x, size, shape, rotation, .. } if *rotation == 0. => {
+                let end = x + shape.width * size;
+                let (first, last) = on(&c);
+                if first.is_some() || last.is_some() {
+                    let at = |e: f32| between_letters(shape, *x, *size, e, most);
+                    // In what its cell leaves, and not only in what the page does.
+                    let mut b = clips.iter().enumerate().fold([f32::MIN, f32::MIN, f32::MAX, f32::MAX], |b, (k, c)| match c {
+                        Command::Clip { x, y, w, h } => {
+                            let (a, z) = if k == 0 { (if first.is_some() { f32::MIN } else { *x }, if last.is_some() { f32::MAX } else { x + w }) } else { (*x, x + w) };
+                            [b[0].max(a), b[1].max(*y), b[2].min(z), b[3].min(y + h)]
+                        }
+                        _ => b,
+                    });
+                    b[0] = b[0].max(first.map_or(f32::MIN, at));
+                    b[2] = b[2].min(last.map_or(f32::MAX, at));
+                    // Some room for what a letter has out of its place.
+                    if first.is_none() {
+                        b[0] = b[0].max(x - size);
+                    }
+                    if last.is_none() {
+                        b[2] = b[2].min(end + size);
+                    }
+                    if b[2] - b[0] > 0.02 && b[3] > b[1] {
+                        o.extend(clips.iter().map(|_| Command::EndClip));
+                        o.push(Command::Clip { x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] });
+                        o.push(c);
+                        o.push(Command::EndClip);
+                        o.extend(clips.iter().cloned());
+                    }
+                    continue;
+                }
+            }
+            _ => {}
+        }
+        o.push(c);
+    }
+}
+
 impl SheetView {
     /// Every page of the requested sheets, drawn; whether it was cut short, and each sheet's first page.
     #[cfg(test)]
@@ -180,6 +249,9 @@ impl SheetView {
             let ((_, x), (_, y)) = seen_ends(o, h, wider);
             until(h.height.index((y - 1.).max(0.), MAX_ROWS), h.width.index((x - 1.).max(0.), MAX_COLS));
         }
+        for [x, y, w, t] in self.beyond(h, wider, f).boxes() {
+            until(h.height.index((y + t - 1.).max(0.), MAX_ROWS), h.width.index((x + w - 1.).max(0.), MAX_COLS));
+        }
         // Their cells are usually empty.
         h.sparklines.iter().filter(|m| m.cell.0 < MAX_ROWS && m.cell.1 < MAX_COLS).for_each(|m| until(m.cell.0, m.cell.1));
         for c in h.controls.iter().filter(|c| c.printed) {
@@ -256,7 +328,7 @@ impl SheetView {
                 (c0, q0, x, visible(&h.width, q0, (q1 - q0).min(most.0), c1 + 1))
             })
             .collect();
-        for (_, qx, x, vc) in &columns {
+        for (c0, qx, x, vc) in &columns {
             let (px, x0, w) = (*qx, *x, vc.last().map_or(0., |u| (u.1 + u.2 - *qx).min(most.0) * zw));
             for (from, until, y, skip) in titles.map(|t| (t.0, t.1, y0, 0.)).into_iter().chain([(r.f0, r.f1, y0 + at, skip.1)]) {
                 let p0 = h.height.pos(from) + skip;
@@ -302,6 +374,10 @@ impl SheetView {
                         _ => true,
                     });
                     o.extend(drawn);
+                    // What is in the titles does not go on in another page.
+                    if *c0 == r.c0 {
+                        whole_letters(o, start, (x0 as f32, (x0 + w) as f32), im.margin[0].min(im.margin[1]) - 1.);
+                    }
                     o.push(Command::EndClip);
                     row = u.0.max(row) + 1;
                 }
@@ -582,6 +658,48 @@ mod tests {
         let y = |l: &Workbook| pages(l).iter().map(|p| p.commands.iter().find_map(|c| if let Command::Text { y, .. } = c { Some(*y) } else { None })).collect::<Vec<_>>();
         let v = y(&l);
         assert!(v.len() == 1 && v[0].is_some_and(|y| y < 700.), "the part where the text is, and not the blank one: {v:?}");
+    }
+
+    /// The letter at the edge of two pages goes whole in the first one, and not half in each.
+    #[test]
+    fn letters_are_not_parted_between_pages() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        let words: Vec<String> = (0..60).map(|i| format!("word{i}")).collect();
+        e.write(&mut l, 0, vec![(0, 0, words.join(" ")), (1, 0, ('A'..='Z').cycle().take(230).collect())]).unwrap();
+        // The text comes out of its column and goes on over those after it.
+        e.width(&mut l, 0, 0, 0, 1500.).unwrap();
+        for scale in [1., 1.3] {
+            Arc::make_mut(&mut l.sheets[0]).print.scale = scale;
+            let (pages, _, _) = SheetView::pages_with(l.clone(), true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+            assert!(pages.len() > 4);
+            for begins in ["word0", "ABC"] {
+                let (mut seen, mut count) = (0, 0);
+                for p in &pages {
+                    let mut clips: Vec<(f32, f32)> = vec![];
+                    for c in &p.commands {
+                        match c {
+                            Command::Clip { x, w, .. } => clips.push((*x, x + w)),
+                            Command::EndClip => drop(clips.pop()),
+                            Command::Text { x, size, shape, .. } if shape.text.starts_with(begins) => {
+                                count = shape.glyphs.len();
+                                let (a, b) = clips.iter().fold((f32::MIN, f32::MAX), |m, c| (m.0.max(c.0), m.1.min(c.1)));
+                                for g in &shape.glyphs {
+                                    let (from, to) = (x + g.x * size, x + (g.x + g.advance) * size);
+                                    let whole = from >= a - 0.05 && to <= b + 0.05;
+                                    assert!(whole || to <= a + 0.05 || from >= b - 0.05, "{scale} {begins}: {from}..{to} in {a}..{b}");
+                                    seen += usize::from(whole);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    assert!(clips.is_empty());
+                }
+                assert_eq!(seen, count, "every letter once: {begins} {scale}");
+            }
+        }
     }
 
     /// Titles that leave no room for the rest are only where they are: with them in every page, what

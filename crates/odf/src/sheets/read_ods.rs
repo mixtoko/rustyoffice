@@ -4511,7 +4511,7 @@ impl Ods {
                     Some("both") => (true, true),
                     _ => (false, false),
                 };
-                p.options = super::print_options::xlsx(x);
+                p.options = super::print_options::xlsx(x, h.comments.iter().any(|c| c.4));
                 p.rows_first = x.attr("print-page-order") == Some("ltr");
                 p.first_line = match x.attr("first-page-number") {
                     _ if h.pages_go_on => None,

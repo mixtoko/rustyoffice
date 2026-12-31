@@ -175,6 +175,7 @@ pub struct SheetView {
     pub selected: Option<usize>,
     pub picked: picked::Picked,
     places: places::Places,
+    found: beyond::Found,
     /// The box being drawn around some of them.
     pub ghost: Option<Rect>,
     /// Dependency graph built in the background once read, for the editor.
@@ -201,6 +202,7 @@ pub struct SheetView {
 /// Side of an object's resize handle.
 const HANDLE_SIZE: f32 = 9.;
 mod paper;
+mod beyond;
 pub mod changes;
 mod as_object;
 pub mod cameras;
@@ -310,7 +312,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { writing: None, last_link: Default::default(), workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], sought: None, everywhere: false, in_formulas: false, only: None, colors: false, cross: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), cameras: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], named: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { writing: None, last_link: Default::default(), workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], sought: None, everywhere: false, in_formulas: false, only: None, colors: false, cross: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), cameras: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], named: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), found: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -1047,6 +1049,8 @@ impl SheetView {
             o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color, alpha: 0.3 });
             o.extend(frame(b[0], b[1], b[2] - px, b[3] - px, 1.5, color));
         }
+        // On paper, also what comes out of the shapes and the comments that are printed there.
+        let beyond = if paper && !self.cameras.alone { self.beyond(h, self.wider, f) } else { Default::default() };
         // Objects.
         for (i, ob) in h.objects.iter().enumerate().filter(|o| !o.1.hidden) {
             let ((a, b), (c, d)) = (ends(ob.anchor, h, false, self.wider), ends(ob.anchor, h, true, 1.));
@@ -1054,7 +1058,12 @@ impl SheetView {
             let (w, hh) = (xd(b) - x, yd(d) - y);
             // As the sheet has it: from right to left it leans to the other side there.
             let turn = ob.content.turn().unwrap_or(0.) * if h.rtl { -1. } else { 1. };
-            let s = around_turned([x, y, w, hh], turn);
+            let mut s = around_turned([x, y, w, hh], turn);
+            if let Some([a, c, w, t]) = beyond.of(i) {
+                let (x, y, right, bottom) = (xd(a), yd(c), xd(a + w), yd(c + t));
+                let (x, y) = (x.min(s[0]), y.min(s[1]));
+                s = [x, y, right.max(s[0] + s[2]) - x, bottom.max(s[1] + s[3]) - y];
+            }
             if s[0] > x1 || s[1] > y1 || s[0] + s[2] < x0 || s[1] + s[3] < y0 || (w < 1. || hh < 1.) && !is_flat_line(ob, h) {
                 continue;
             }
@@ -1095,7 +1104,7 @@ impl SheetView {
             }
         }
         if paper {
-            return;
+            return self.paint_notes(h, &beyond, xd, yd, [x0, y0, x1, y1], z, f, o);
         }
         self.paint_picks(h, xd, yd, [x0, y0, x1, y1], o, t);
         if let Some([x, y, w, hh]) = self.ghost {

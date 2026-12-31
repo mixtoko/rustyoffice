@@ -45,6 +45,26 @@ fn pages_keep_what_excel_does_not_have() {
     has(&part(&o, "content.xml"), &["style:master-page-name=\"P_20_A\"", "style:master-page-name=\"P_20_B\""]);
 }
 
+/// LibreOffice prints the comments that are always shown. A sheet that has them goes on sharing its page
+/// with the others, and only one that is printed without them says so.
+#[test]
+fn comments_in_sight_are_printed() {
+    let auto = ["A", "B"].map(|n| format!("<style:style style:name=\"t{n}\" style:family=\"table\" style:master-page-name=\"P\"/>")).concat();
+    let styles = "</office:styles><office:automatic-styles><style:page-layout style:name=\"pm1\"><style:page-layout-properties fo:margin-top=\"2cm\" style:print=\"charts drawings objects zero-values\"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name=\"P\" style:page-layout-name=\"pm1\"/></office:master-styles><office:styles>";
+    let body = [("A", "<office:annotation office:display=\"true\"><text:p>note</text:p></office:annotation>"), ("B", "")].map(|(n, c)| format!("<table:table table:name=\"{n}\" table:style-name=\"t{n}\"><table:table-row><table:table-cell office:value-type=\"string\">{c}<text:p>a</text:p></table:table-cell></table:table-row></table:table>")).concat();
+    let (x, o) = round(&ods(&auto, &body, styles, ""));
+    let (a, b) = (part(&x, "xl/worksheets/sheet1.xml"), part(&x, "xl/worksheets/sheet2.xml"));
+    assert!(a.contains("cellComments=\"asDisplayed\"") && !b.contains("cellComments"), "{a} {b}");
+    let s = part(&o, "styles.xml");
+    assert!(s.matches("<style:master-page ").count() == 1 && !s.contains("ro:comments") && !s.contains("annotations"), "{s}");
+    // Without them.
+    let mut q = Package::from_bytes(x).unwrap();
+    q.set("xl/worksheets/sheet1.xml", a.replace(" cellComments=\"asDisplayed\"", "").into_bytes());
+    let o = from_xlsx(&q.write().unwrap()).unwrap().bytes;
+    has(&part(&o, "styles.xml"), &["ro:comments=\"none\""]);
+    assert!(!part(&to_xlsx(&o).unwrap().bytes, "xl/worksheets/sheet1.xml").contains("cellComments"));
+}
+
 /// A margin changed in one of the sheets is not undone, and two different pages do not share a name.
 #[test]
 fn a_change_of_the_page_is_not_undone() {

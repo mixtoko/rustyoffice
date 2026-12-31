@@ -443,7 +443,7 @@ mod tests {
         for w in [Shows::Gridlines, Shows::Headers, Shows::Zeros] {
             e.show_in_view(&mut l, 0, w, false).unwrap();
         }
-        let look = PageLook { gridlines: true, headings: true, centered: (true, false), across: true, first_page: Some(3), comments: true, without: [true, false, true, false] };
+        let look = PageLook { gridlines: true, headings: true, centered: (true, false), across: true, first_page: Some(3), comments: true, notes_in_place: false, without: [true, false, true, false] };
         e.set_pages(&mut l, 0, PageSize { fit: None, scale: 0.8, rows: Some((0, 0)), cols: None }, look).unwrap();
         let n = reread(&mut e, &l);
         let h = &n.sheets[0];

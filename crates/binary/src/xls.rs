@@ -191,6 +191,8 @@ pub(crate) struct Page {
     /// The number of the first page, if it is not to follow.
     pub first_number: Option<u16>,
     pub over_then_down: bool,
+    /// The comments: where they are shown, or after the sheet.
+    pub notes: Option<&'static str>,
     pub fit: bool,
     pub fitting: (u16, u16),
     pub header: String,
@@ -222,6 +224,8 @@ pub(crate) struct Sheet {
     pub links: Vec<Link>,
     /// Cell, author and text.
     pub notes: Vec<(u16, u16, String, Str)>,
+    /// The cells whose note is always shown.
+    pub shown_notes: std::collections::HashSet<(u16, u16)>,
     /// Frozen rows and columns.
     pub panel: Option<(u16, u16)>,
     pub no_gridlines: bool,
@@ -1010,6 +1014,9 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
             }
             0x001C => {
                 if biff8 {
+                    if u16_(d, 4) & 2 != 0 {
+                        h.shown_notes.insert((f, c));
+                    }
                     let mut r = L::at(d, 8);
                     let author = l.string(&mut r, true).unwrap_or_default();
                     notes.push((f, c, u16_(d, 6), author));
@@ -1029,6 +1036,7 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
                 }
                 h.page.first_number = (g & 0x80 != 0).then(|| u16_(d, 4));
                 h.page.over_then_down = g & 1 != 0;
+                h.page.notes = (g & 0x20 != 0).then_some(if g & 0x200 != 0 { "atEnd" } else { "asDisplayed" });
                 h.page.fitting = (u16_(d, 6), u16_(d, 8));
                 let mut m = L::new(d.get(16..).unwrap_or(&[]));
                 let mut inches = || m.f64().filter(|v| (0. ..50.).contains(v));
@@ -1252,6 +1260,21 @@ mod tests {
         }
         for n in 0..30 {
             let _ = read(&workbook(0x0600, &[], &[(0x009E, vec![255; n]), (0x009E, vec![6; n]), (0x0862, vec![40; n])]));
+        }
+    }
+
+    #[test]
+    fn notes_that_are_shown_and_printed() {
+        let note = |row: u8, flags: u8| (0x001C, [vec![row, 0, 0, 0, flags, 0, row, 0], vec![1, 0, 0, b'a', 0]].concat());
+        for (flags, printed) in [(0x20u16, Some("asDisplayed")), (0x220, Some("atEnd")), (0x200, None)] {
+            let setup = (0x00A1, [vec![9, 0, 100, 0, 1, 0, 1, 0, 1, 0], flags.to_le_bytes().to_vec(), vec![0; 20]].concat());
+            let sheet = [(0x0204, [cell(0, 0, 0), vec![1, 0, 0, b'x']].concat()), setup, note(1, 2), note(2, 0)];
+            let mut q = ooxml::Package::from_bytes(output::xlsx(&read(&workbook(0x0600, &[], &sheet)).unwrap()).unwrap().bytes).unwrap();
+            let mut part = |p: &str| String::from_utf8(q.part(p).unwrap().to_vec()).unwrap();
+            let x = part("xl/worksheets/sheet1.xml");
+            assert_eq!(x.split("cellComments=\"").nth(1).and_then(|x| x.split('"').next()), printed, "{x}");
+            let v = part("xl/drawings/vmlDrawing1.vml");
+            assert!(v.matches("visibility:visible").count() == 1 && v.contains("<x:Row>1</x:Row><x:Column>0</x:Column><x:Visible/>"), "{v}");
         }
     }
 

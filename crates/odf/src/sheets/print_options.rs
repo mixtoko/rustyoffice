@@ -17,21 +17,29 @@ pub(super) fn odf(setup: Option<&Node>) -> (bool, String) {
         }
     }
     let comments = p.attr("cellComments");
-    if comments == Some("asDisplayed") {
-        o.push_str(" ro:comments=\"as-displayed\"");
-    }
     if let Some(e) = ERRORS.iter().find(|e| p.attr("errors") == Some(e)) {
         o.push_str(&format!(" ro:errors=\"{e}\""));
     }
-    (matches!(comments, Some("asDisplayed" | "atEnd")), o)
+    (comments == Some("atEnd"), o)
+}
+/// What is said of a sheet that prints the comments where they are and has none that is always shown, or of
+/// one that has them and does not print them. LibreOffice always prints those: the rest goes without saying,
+/// and the sheets with the same page go on sharing it.
+pub(super) fn notes(setup: Option<&Node>, shown: bool) -> &'static str {
+    match (setup.and_then(|p| p.attr("cellComments")), shown) {
+        (Some("asDisplayed"), false) => " ro:comments=\"as-displayed\"",
+        (Some("asDisplayed" | "atEnd"), _) | (_, false) => "",
+        _ => " ro:comments=\"none\"",
+    }
 }
 const ERRORS: [&str; 3] = ["blank", "dash", "NA"];
 
 /// What is printed or not in `style:print`, and in `ro:without` when it is not.
 pub(super) const SEEN: [(&str, &str); 4] = [("charts", "charts"), ("drawings", "drawings"), ("objects", "images"), ("zero-values", "zeros")];
 
-/// The attributes of `pageSetup` for a `style:page-layout-properties`.
-pub(super) fn xlsx(p: &Node) -> String {
+/// The attributes of `pageSetup` for a `style:page-layout-properties`, of a sheet with comments that
+/// are always shown or without them.
+pub(super) fn xlsx(p: &Node, shown: bool) -> String {
     let mut o = String::new();
     if on(p.attr("ro:black-and-white")) {
         o.push_str(" blackAndWhite=\"1\"");
@@ -39,9 +47,14 @@ pub(super) fn xlsx(p: &Node) -> String {
     if on(p.attr("ro:draft")) {
         o.push_str(" draft=\"1\"");
     }
-    if p.attr("print").is_some_and(|v| v.split_whitespace().any(|x| x == "annotations")) {
-        o.push_str(if p.attr("ro:comments") == Some("as-displayed") { " cellComments=\"asDisplayed\"" } else { " cellComments=\"atEnd\"" });
-    }
+    let at_end = p.attr("print").is_some_and(|v| v.split_whitespace().any(|x| x == "annotations"));
+    o.push_str(match p.attr("ro:comments") {
+        Some("as-displayed") => " cellComments=\"asDisplayed\"",
+        _ if at_end => " cellComments=\"atEnd\"",
+        Some("none") => "",
+        _ if shown => " cellComments=\"asDisplayed\"",
+        _ => "",
+    });
     if let Some(v) = p.attr("print") {
         let without: Vec<&str> = SEEN.iter().filter(|k| !v.split_whitespace().any(|x| x == k.0)).map(|k| k.1).collect();
         if !without.is_empty() {

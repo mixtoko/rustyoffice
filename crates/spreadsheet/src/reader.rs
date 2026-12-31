@@ -748,6 +748,7 @@ impl ReadState<'_> {
                             b"pageSetup" => {
                                 h.print.paper = ooxml::paper::of_sheet(|k| n.attr(k));
                                 h.print.comments = n.attr("cellComments") == Some("atEnd");
+                                h.print.notes_in_place = n.attr("cellComments") == Some("asDisplayed");
                                 let without = n.attr("ro:without").unwrap_or("");
                                 h.print.without = crate::pages::WITHOUT.map(|k| without.split(' ').any(|x| x == k));
                                 h.print.across = n.attr("pageOrder") == Some("overThenDown");

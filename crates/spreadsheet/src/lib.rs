@@ -1011,6 +1011,8 @@ pub struct Print {
     pub across: bool,
     /// The comments of the cells, in pages of their own after those of the sheet.
     pub comments: bool,
+    /// Those that are always shown, beside their cells as on the screen.
+    pub notes_in_place: bool,
     /// What is seen in the sheet and not on paper, in the order of [`pages::WITHOUT`].
     pub without: [bool; 4],
     pub centered: (bool, bool),
@@ -1058,7 +1060,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: ooxml::paper::usual_size(), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, comments: false, without: [false; 4], centered: (false, false), header: String::new(), footer: String::new(), header_unscaled: false, even: None, first: None, logos: Default::default(), first_page: None, breaks: (vec![], vec![]) }
+        Print { paper: ooxml::paper::usual_size(), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, comments: false, notes_in_place: false, without: [false; 4], centered: (false, false), header: String::new(), footer: String::new(), header_unscaled: false, even: None, first: None, logos: Default::default(), first_page: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {

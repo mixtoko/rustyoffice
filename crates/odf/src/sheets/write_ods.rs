@@ -1641,7 +1641,7 @@ impl Xlsx {
             self.warning("La imagen de fondo de una hoja no se guarda en ODS.");
         }
         let found = w.child("legacyDrawingHF").and_then(|e| e.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external).map(|r| self.logos.0.read(q, &r.target)).unwrap_or_default();
-        let master_page = self.page(&w, &found);
+        let master_page = self.page(&w, &found, !d.seen_comments.is_empty());
         let kt = format!("{hidden}{color:?}{rtl}{master_page}");
         let n = self.table_styles.len() + 1;
         let ta = self.table_styles.entry(kt).or_insert_with(|| format!("ta{n}")).clone();
@@ -3333,10 +3333,11 @@ impl Xlsx {
     }
 
     /// Page setup of a sheet: creates (or reuses) its master page and returns its name.
-    fn page(&mut self, w: &Node, found: &[ooxml::header_pictures::Found]) -> String {
+    fn page(&mut self, w: &Node, found: &[ooxml::header_pictures::Found], notes_shown: bool) -> String {
         let fit = w.path(&["sheetPr", "pageSetUpPr"]).and_then(|x| x.attr("fitToPage")).is_some_and(|f| f == "1" || f == "true");
         let mut looks = page_looks(w, fit);
         super::page_kept::put(w.child("pageSetup"), &mut looks);
+        looks[0].push_str(super::print_options::notes(w.child("pageSetup"), notes_shown));
         let [props, header, footer] = looks;
         let hf = super::header_footer::Texts::read(w.child("headerFooter"));
         let logos = [false, true].map(|footer| {
