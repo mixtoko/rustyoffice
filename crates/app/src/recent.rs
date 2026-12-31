@@ -17,6 +17,10 @@ pub struct Recent {
 }
 
 pub fn file() -> Option<PathBuf> {
+    // The tests neither see nor change the list of the user.
+    #[cfg(test)]
+    return crate::settings::here("recent");
+    #[cfg(not(test))]
     platform::state_base_dir().map(|d| crate::component::renamed(&crate::component::folder(&d), "recientes", "recent"))
 }
 
@@ -112,6 +116,9 @@ pub fn record(path: &Path) {
 /// The most that can be pinned.
 pub const MAX_PINNED: usize = 20;
 fn pins_file() -> Option<PathBuf> {
+    #[cfg(test)]
+    return crate::settings::here("pinned");
+    #[cfg(not(test))]
     platform::state_base_dir().map(|d| crate::component::folder(&d).join("pinned"))
 }
 /// The documents pinned in the lists, in the order they were pinned.

@@ -118,6 +118,11 @@ fn mine() -> Option<Arc<Mine>> {
         }
     }
 }
+/// As if they had been read from the file.
+#[cfg(test)]
+pub(super) fn put_lines(s: &str) {
+    put(All::parse(s));
+}
 fn put(all: All) {
     let new = (all != All::default()).then(|| Arc::new(Mine::new(all)));
     #[cfg(test)]
