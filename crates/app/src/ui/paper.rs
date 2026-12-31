@@ -203,7 +203,11 @@ impl App {
     }
     /// For the command line.
     pub fn export(&mut self, path: PathBuf) {
-        if let Some(t) = self.basic_job(Target::File(path)) {
+        if let Some(mut t) = self.basic_job(Target::File(path)) {
+            // As its dialog does if nothing is changed: a form is still one.
+            if self.tabs.get(self.current).is_some_and(|p| super::print::extras::goes_with_forms(p)) {
+                self.pdf_extras(&mut t, false, true);
+            }
             self.run_job(t);
         }
     }

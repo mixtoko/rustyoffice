@@ -935,7 +935,11 @@ fn the_form_fields_of_an_odt_go_to_its_pdf() {
         o.app.handle_event(Event::Save(id, Some(output.clone())));
         until(&mut o, |a| a.tabs[0].conversion.is_none());
         let t = String::from_utf8_lossy(&std::fs::read(&output).unwrap()).into_owned();
-        assert!(t.contains("/AcroForm") && t.contains("/FT/Tx") && t.contains("/FT/Btn") && t.contains("/FT/Ch"), "{name}");
+        let fields = |t: &str| ["/FT/Tx", "/FT/Btn", "/FT/Ch"].map(|k| t.matches(k).count());
+        assert!(t.contains("/AcroForm") && !fields(&t).contains(&0), "{name}");
+        // From the command line, the same ones.
+        crate::convert(&r, &output, false).unwrap();
+        assert_eq!(fields(&String::from_utf8_lossy(&std::fs::read(&output).unwrap())), fields(&t), "{name}");
     }
     let _ = std::fs::remove_dir_all(d);
 }
