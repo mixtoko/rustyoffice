@@ -130,6 +130,19 @@ pub(super) fn loose<'a>(s: &Shape, written: &'a Written, outline: Option<&'a oox
     }
 }
 
+fn is_cut(w: &Written) -> bool {
+    w.body.child("bodyPr").and_then(|b| b.attr("vertOverflow")).is_some_and(|v| v == "clip" || v == "ellipsis")
+}
+/// Whether a shape has a text that goes on out of it when it does not fit.
+pub(super) fn may_come_out(s: &Shape) -> bool {
+    !s.text.is_empty() && !s.line && !s.warp.as_ref().is_some_and(|w| render::fontwork::is_warp(&w.preset)) && s.written.as_ref().is_some_and(|w| !is_cut(w))
+}
+/// The letters of a shape of that size, in points from its corner.
+pub(super) fn letters_at(s: &Shape, size: (f32, f32), theme: &OfficeTheme, f: &mut Fonts) -> Option<Vec<Command>> {
+    let written = s.text_written()?;
+    Some(loose(s, &written, s.outline_node().as_deref(), theme).draw(size, f).0)
+}
+
 /// Most texts of shapes that are kept drawn.
 const MAX_KEPT: usize = 2000;
 /// What the text of a shape depends on: the text as it is in the file, its size and how it lies.
@@ -260,7 +273,7 @@ impl Letters {
             kept.wrong = Some(wrong_words(spell, s, &written, kept.key.size, theme, f));
         }
         let v = &kept.drawn;
-        let cut = written.body.child("bodyPr").and_then(|b| b.attr("vertOverflow")).is_some_and(|v| v == "clip" || v == "ellipsis");
+        let cut = is_cut(&written);
         if cut {
             // The clip cannot be turned: it is the box around.
             let (sin, cos) = s.rotation.to_radians().sin_cos();

@@ -1490,6 +1490,7 @@ No se ha guardado: elige otra vez la contraseña	Não foi salvo: escolha a senha
 LibreOffice tiene abierto este archivo ({})	O LibreOffice está com este arquivo aberto ({})
 «{}» no guardará todo lo que tiene el documento	“{}” não vai guardar tudo o que o documento tem
 Imprimir los comentarios al final	Imprimir os comentários no final
+Imprimir en su sitio los comentarios que se muestran siempre	Imprimir no lugar os comentários que estão sempre visíveis
 RustyOffice tiene abierto este archivo ({})	O RustyOffice está com este arquivo aberto ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	O RustyOffice está com este arquivo aberto ({}): enquanto isso, ele não é salvo automaticamente
 Microsoft Office tiene abierto este archivo ({})	O Microsoft Office está com este arquivo aberto ({})
@@ -2649,3 +2650,8 @@ Escribe el alto de la fila	Digite a altura da linha
 Se han inclinado las demás: {}	As demais foram inclinadas: {}
 Campos de combinación	Campos de mesclagem
 Borde del fondo de los datos	Borda do fundo dos dados
+Guardar una copia igualmente…	Salvar uma cópia mesmo assim…
+Lo que has escrito sigue abierto. En otro formato, como DOCX, se guarda todo.	O que você escreveu continua aberto. Em outro formato, como DOCX, tudo é salvo.
+Lo que has escrito sigue abierto. Puedes cambiar o borrar lo de ese sitio y volver a guardar, o guardar una copia, que ahí puede no decir lo mismo.	O que você escreveu continua aberto. Você pode alterar ou excluir o que está nesse lugar e salvar de novo, ou salvar uma cópia, que ali pode não dizer o mesmo.
+Puede no decir lo mismo donde falló la comprobación	Pode não dizer o mesmo onde a verificação falhou
+Queda una copia de recuperación, por si se cierra el programa.	Há uma cópia de recuperação, caso o programa se feche.

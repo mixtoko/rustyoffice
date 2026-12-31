@@ -27,6 +27,9 @@ const TYPING: u64 = 1 << 63;
 /// takes hundreds of MB for a single cell.
 const MOST_READ_AGAIN: usize = 4 << 20;
 
+/// The most that whoever could not save waits for the copy that is made then.
+const AT_ONCE: Duration = Duration::from_secs(2);
+
 /// How long the program waits for the last copies when it is told to end. Less than what
 /// `platform::told_to_end` gives it.
 const LAST_COPY: Duration = Duration::from_secs(15);
@@ -497,6 +500,17 @@ impl App {
             (Err(e), _) => self.tabs[i].note = Some(trf!("No se ha podido hacer la copia de recuperación: {}", e)),
             _ => {}
         }
+    }
+    /// A copy that whoever could not save is told of. Whether it is in the disk, without waiting much for it.
+    pub(super) fn copy_at_once(&mut self, i: usize) -> bool {
+        let (id, ext) = (self.tabs[i].id, copy_ext(&self.tabs[i]));
+        let Some(a) = self.common.recovery.storage.clone() else { return false };
+        let copy = a.borrow().name(id, &ext);
+        // One of before is not of what there is now, but it stays if there cannot be another.
+        let was = stamp(&copy);
+        self.copy_only(i);
+        a.borrow_mut().wait(AT_ONCE);
+        stamp(&copy).is_some_and(|s| Some(s) != was)
     }
     /// The document has been saved or closed: its copy is no longer needed.
     pub(super) fn forget_copy(&mut self, id: u64) {

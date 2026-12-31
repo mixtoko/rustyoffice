@@ -250,7 +250,8 @@ impl Typist {
                 _ => s.to_string(),
             };
             let cells = matches!(kind, "xlsx" | "csv" | "tsv");
-            let formula = |v: Vec<String>| if cells { v.iter().map(|s| s.split('\t').map(one).collect::<Vec<_>>().join("\t")).collect() } else { v };
+            // The carriage returns that a formula gives are not seen, and reading leaves them out.
+            let formula = |v: Vec<String>| if cells { v.iter().map(|s| s.replace('\r', "").split('\t').map(one).collect::<Vec<_>>().join("\t")).collect() } else { v };
             // What follows a lost reference with nothing between them was never a formula: it may be read as one.
             // Nor a word stuck to a column in brackets: the names around it may come back in English.
             let never = |s: &str| s.starts_with('=') && (s.contains("REF!'") || s.split(']').skip(1).any(|x| x.starts_with(char::is_alphabetic)));
@@ -651,7 +652,9 @@ impl Desk {
                 .sheets
                 .iter()
                 .flat_map(|h| (0..CELLS.0).map(move |r| (h, r)))
-                .map(|(h, r)| (0..CELLS.1).map(|c| v.workbook.visible(h, r, c)).collect::<Vec<_>>().join("\t").trim_end_matches('\t').to_string())
+                .map(|(h, r)| (0..CELLS.1).map(|c| v.workbook.visible(h, r, c)).collect::<Vec<_>>().join("\t"))
+                // The carriage return that a formula gives, as `CHAR(13)`, is not seen, and reading leaves it out.
+                .map(|r| r.replace('\r', "").trim_end_matches('\t').to_string())
                 .collect(),
             Some(View::Slides(v)) => {
                 // Always the same one: the texts read are those of the slide in view.

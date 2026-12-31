@@ -29,19 +29,15 @@ fn add_to_date(d: f64, u: Unit, n: f64, f1904: bool) -> Option<f64> {
     match u {
         Unit::Day => Some(d + n as f64),
         Unit::Workday => {
-            // Skips Saturdays and Sundays.
-            let (mut x, mut k) = (d.floor() as i64, n.abs());
-            let step = n.signum();
-            while k > 0 {
-                x += step;
-                if !matches!(date(x, f1904).3, 0 | 6) {
-                    k -= 1;
-                }
-            }
-            Some(x as f64 + d.fract())
+            // Skips Saturdays and Sundays; whole weeks at once, as each cell counts from the first one.
+            let week = crate::eval::Working { rest: [false, false, false, false, false, true, true], holidays: Default::default(), f1904 };
+            let x = Some(d.floor()).filter(|x| (0. ..2_958_466.).contains(x))?;
+            Some(week.after(x as i64, n as f64)? as f64 + d.fract())
         }
         Unit::Month | Unit::Year => {
-            let (a, m, day, _) = date(d.floor() as i64, f1904);
+            let (a, m, day, _) = date(Some(d.floor()).filter(|x| (0. ..2_958_466.).contains(x))? as i64, f1904);
+            // More than the months there are is as good as none.
+            let n = Some(n).filter(|n| n.abs() < 200_000)?;
             let months = a * 12 + m as i64 - 1 + if u == Unit::Month { n } else { n * 12 };
             let (a, m) = (months.div_euclid(12), months.rem_euclid(12) as u32 + 1);
             // The 31st of a short month stays on its last day.

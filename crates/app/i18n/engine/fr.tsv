@@ -1408,6 +1408,7 @@ Las animaciones de las letras se guardan en ODT, pero otros programas las enseñ
 Las diagonales de las celdas se guardan en ODT, pero otros programas no las enseñan.	Les diagonales des cellules sont enregistrées en ODT, mais d’autres programmes ne les affichent pas.
 Las filas ocultas de las tablas se guardan en ODT, pero otros programas las enseñan.	Les lignes masquées des tableaux sont enregistrées en ODT, mais d’autres programmes les affichent.
 Las sangrías que cambian de lado en las páginas pares se guardan en ODT, pero otros programas las enseñan como las de las impares.	Les retraits qui changent de côté sur les pages paires sont enregistrés en ODT, mais d’autres programmes les affichent comme sur les impaires.
+Los encabezados y pies que van sobre el texto se guardan en ODT, pero otros programas apartan el texto.	Les en-têtes et pieds de page placés sur le texte sont enregistrés en ODT, mais d’autres programmes écartent le texte.
 Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.	Les bordures triples et ondulées sont enregistrées en ODT, mais d’autres programmes les affichent continues ou doubles.
 Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Les bordures et les tabulations de barre sont enregistrées en ODT, mais d’autres programmes ne les affichent pas.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Les effets des lettres (lueur, ombre colorée, reflet, contour et dégradé) sont enregistrés en ODT, mais d’autres programmes ne les affichent pas.
@@ -1555,3 +1556,7 @@ el archivo ya no está en su sitio	le fichier n'est plus à sa place
 no tienes permiso para leer ese archivo	vous n'avez pas l'autorisation de lire ce fichier
 es una carpeta, y no un archivo	c'est un dossier et non un fichier
 a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores	il manque la fin d’une image du PDF : elle s’affiche avec moins de détails ou avec d’autres couleurs
+Tardaría demasiado en calcularse: las fórmulas leen muchas celdas para tantos resultados	Le calcul prendrait trop de temps : les formules lisent beaucoup de cellules pour autant de résultats
+al comprobar el archivo no salía lo mismo en «{}»; no se ha guardado nada	lors de la vérification du fichier, le contenu différait à « {} » ; rien n'a été enregistré
+La conversión a ODT perdería texto en «{}»: no se ha guardado.	La conversion en ODT perdrait du texte à « {} » : le document n'a pas été enregistré.
+al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada	lors de la vérification du fichier, la diapositive {} différait ; rien n'a été enregistré

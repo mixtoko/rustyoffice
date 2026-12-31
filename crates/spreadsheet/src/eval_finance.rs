@@ -86,10 +86,7 @@ impl Bond {
         let last = d.is_last(maturity);
         let ((y1, m1, _), (y2, m2, _)) = (d.ymd(settle), d.ymd(maturity));
         let mut k = ((y2 - y1) * 12 + m2 - m1) / step;
-        // From an approximate place to the last coupon not after settlement.
-        while k > 0 && d.shift(maturity, -k * step, last)? > settle {
-            k -= 1;
-        }
+        // In the month of settlement or up to a period after it: to the last coupon not after settlement.
         while d.shift(maturity, -k * step, last)? > settle {
             k += 1;
         }
@@ -198,9 +195,14 @@ impl<'a> Ctx<'a> {
                 let (mut p, mut s) = (0., 0.);
                 for k in 1..=b.count as u64 {
                     let t = k as f64 + shift;
-                    let x = (c + if k as f64 == b.count { 100. } else { 0. }) / q.powf(t);
+                    let now = 1. / q.powf(t);
+                    let x = (c + if k as f64 == b.count { 100. } else { 0. }) * now;
                     p += x;
                     s += t * x;
+                    // Not even all those that are left would change the last digit.
+                    if (c + 100.) * now * (b.count + 1.) * (b.count + 1.) < 1e-18 * p {
+                        break;
+                    }
                 }
                 let r = s / p / b.freq;
                 o(if n == "MDURATION" { r / q } else { r })

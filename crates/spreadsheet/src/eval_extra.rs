@@ -93,6 +93,62 @@ fn value_order(a: &Value, b: &Value) -> Ordering {
     }
 }
 
+/// More terms than these are not added one by one.
+const MANY_TERMS: f64 = 1000.;
+
+/// Which days are worked.
+pub(crate) struct Working {
+    /// From Monday to Sunday, those that are not.
+    pub rest: [bool; 7],
+    pub holidays: std::collections::HashSet<i64>,
+    pub f1904: bool,
+}
+impl Working {
+    fn in_week(&self, d: i64) -> bool {
+        !self.rest[(date(d, self.f1904).3 + 6) % 7]
+    }
+    fn is(&self, d: i64) -> bool {
+        self.in_week(d) && !self.holidays.contains(&d)
+    }
+    fn a_week(&self) -> i64 {
+        self.rest.iter().filter(|x| !**x).count() as i64
+    }
+    /// Holidays from one day to another that would have been worked.
+    fn lost(&self, x: i64, y: i64) -> i64 {
+        self.holidays.iter().filter(|d| (x..=y).contains(*d) && self.in_week(**d)).count() as i64
+    }
+    /// How many there are from `x` to `y`, both included.
+    pub fn count(&self, x: i64, y: i64) -> i64 {
+        let weeks = (y - x + 1) / 7;
+        weeks * self.a_week() - self.lost(x, x + weeks * 7 - 1) + (x + weeks * 7..=y).filter(|d| self.is(*d)).count() as i64
+    }
+    /// The day that is `n` of them later, or earlier.
+    pub fn after(&self, begin: i64, n: f64) -> Option<i64> {
+        let days = 0..2_958_466;
+        // More than the days that there are, or none in a week.
+        if n.abs() > days.end as f64 || n != 0. && self.a_week() == 0 {
+            return None;
+        }
+        let (mut d, mut left, way) = (begin, n.abs() as i64, n.signum() as i64);
+        while left > 0 {
+            // Whole weeks at once, always leaving one day for the end.
+            let weeks = (left - 1) / self.a_week();
+            if weeks > 0 {
+                let to = d + way * weeks * 7;
+                left -= weeks * self.a_week() - self.lost((d + 1).min(to), (d - 1).max(to));
+                d = to;
+            } else {
+                d += way;
+                left -= self.is(d) as i64;
+            }
+            if !days.contains(&d) {
+                return None;
+            }
+        }
+        Some(d)
+    }
+}
+
 impl<'a> Ctx<'a> {
     pub(super) fn variable(&self, n: &str) -> Option<Bound<'a>> {
         let v = self.vars.borrow();
@@ -677,7 +733,7 @@ impl<'a> Ctx<'a> {
         }
         let holidays: std::collections::HashSet<i64> = if a.len() > 3 { self.nums(&a[3..])?.iter().map(|x| x.floor() as i64).collect() } else { Default::default() };
         let f1904 = self.workbook.f1904;
-        let workday = |d: i64| !end[(date(d, f1904).3 + 6) % 7] && !holidays.contains(&d);
+        let working = Working { rest: end, holidays, f1904 };
         let (begin, b) = (num(0)?.floor() as i64, num(1)?.trunc());
         if !(0..2_958_466).contains(&begin) {
             return Err(NUM);
@@ -685,18 +741,9 @@ impl<'a> Ctx<'a> {
         if n == "NETWORKDAYS.INTL" {
             let end = b.floor().clamp(0., 2_958_465.) as i64;
             let (x, y, s) = if end >= begin { (begin, end, 1.) } else { (end, begin, -1.) };
-            self.spend((y - x) as u64);
-            return Ok(Num((x..=y).filter(|d| workday(*d)).count() as f64 * s));
+            return Ok(Num(working.count(x, y) as f64 * s));
         }
-        let (mut d, mut remaining) = (begin, b.abs());
-        while remaining > 0. {
-            d += b.signum() as i64;
-            if !(0..2_958_466).contains(&d) {
-                return Err(NUM);
-            }
-            remaining -= workday(d) as u8 as f64;
-        }
-        Ok(Num(d as f64))
+        working.after(begin, b).map(|d| Num(d as f64)).ok_or(NUM)
     }
 
     /// BDSUMA and company: rows of the database that match some row of criteria.
@@ -833,7 +880,13 @@ impl<'a> Ctx<'a> {
                 if x < 0. || k < 0. || x < k {
                     return Err(NUM);
                 }
-                o((0..k as u64).fold(1., |a, i| a * (x - i as f64)))
+                // It is soon more than a number can be, and `k` may be too many to go on.
+                let (mut p, mut i) = (1., 0.);
+                while i < k && f64::is_finite(p) {
+                    p *= x - i;
+                    i += 1.;
+                }
+                o(p)
             }
             "PERMUTATIONA" => {
                 let (x, k) = (num(0)?.trunc(), num(1)?.trunc());
@@ -961,7 +1014,7 @@ impl<'a> Ctx<'a> {
             }
             "BINOM.DIST" | "BINOMDIST" => {
                 let (k, t, p) = (num(0)?.trunc(), num(1)?.trunc(), num(2)?);
-                if k < 0. || k > t || !(0. ..=1.).contains(&p) || t > 1e7 {
+                if k < 0. || k > t || !(0. ..=1.).contains(&p) {
                     return Err(NUM);
                 }
                 let f = |i: f64| {
@@ -970,14 +1023,20 @@ impl<'a> Ctx<'a> {
                     }
                     (ln_gamma(t + 1.) - ln_gamma(i + 1.) - ln_gamma(t - i + 1.) + i * p.ln() + (t - i) * (1. - p).ln()).exp()
                 };
+                if k > MANY_TERMS && acc(3)? {
+                    return o(super::stats::binomial_cdf(k, t, p));
+                }
                 o(if acc(3)? { (0..=k as u64).map(|i| f(i as f64)).sum::<f64>().min(1.) } else { f(k) })
             }
             "POISSON" | "POISSON.DIST" => {
                 let (x, m) = (num(0)?.trunc(), num(1)?);
-                if x < 0. || m < 0. || x > 1e7 {
+                if x < 0. || m < 0. {
                     return Err(NUM);
                 }
                 let f = |i: f64| if m == 0. { (i == 0.) as u8 as f64 } else { (i * m.ln() - m - ln_gamma(i + 1.)).exp() };
+                if x > MANY_TERMS && acc(2)? {
+                    return o(super::stats::gamma_pq(x + 1., m).1);
+                }
                 o(if acc(2)? { (0..=x as u64).map(|i| f(i as f64)).sum::<f64>().min(1.) } else { f(x) })
             }
             "EXPON.DIST" | "EXPONDIST" => {
@@ -1121,14 +1180,14 @@ impl<'a> Ctx<'a> {
                 let (c, r, l, a, b) = (num(0)?, num(1)?, num(2)?, num(3)?, num(4)?);
                 let f = opt(5, 2.)?;
                 let fixed = v.get(6).is_some_and(Value::as_bool);
-                if a < 0. || b < a || b > l || c < 0. || r > c || f <= 0. || l <= 0. {
+                if a < 0. || b < a || b > l || b > MANY_PERIODS || c < 0. || r > c || f <= 0. || l <= 0. {
                     return Err(NUM);
                 }
                 o(vdb(c, r, l, a, b, f, fixed))
             }
             "CUMIPMT" | "CUMPRINC" => {
                 let (r, np, allowed, a, b, t) = (num(0)?, num(1)?, num(2)?, num(3)?.ceil(), num(4)?.floor(), num(5)?);
-                if r <= 0. || np <= 0. || allowed <= 0. || a < 1. || b < a || b > np || t != 0. && t != 1. {
+                if r <= 0. || np <= 0. || allowed <= 0. || a < 1. || b < a || b > np || b > MANY_PERIODS || t != 0. && t != 1. {
                     return Err(NUM);
                 }
                 let c = payment(r, np, allowed, 0., t);
@@ -1537,6 +1596,8 @@ fn percent_rank(x: &[f64], v: f64, includes: bool) -> f64 {
     let f = (v - x[previous - 1]) / (x[previous] - x[previous - 1]);
     if includes { div((previous - 1) as f64 + f, (n - 1) as f64) } else { (previous as f64 + f) / (n + 1) as f64 }
 }
+/// What is worked out period by period does not end if they are more than anybody pays in.
+const MANY_PERIODS: f64 = 1e6;
 fn ddb(c: f64, r: f64, l: f64, p: f64, f: f64) -> f64 {
     let mut rate = f / l;
     let old = if rate >= 1. {

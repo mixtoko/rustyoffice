@@ -26,6 +26,29 @@ pub(super) struct Prompt {
     pub buttons: Vec<(&'static str, Action)>,
 }
 
+/// What keeps a document from being saved, when it is something that it has and not the disk.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Refused {
+    /// The file would not say the same, in any format that is made from it.
+    What,
+    /// Another format takes it.
+    Format,
+}
+/// What could not be saved may not be copied either: that does not close the program.
+fn guarded<T>(make: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(make)).unwrap_or_else(|_| Err("hay algo en el documento que no se puede guardar".into()))
+}
+fn refused(e: &str) -> Option<Refused> {
+    let begins = |v: &[&str]| v.iter().any(|t| e.starts_with(t));
+    if begins(&["La conversión a ODT perdería texto", "El ODT escrito no se puede releer"]) {
+        Some(Refused::Format)
+    } else if begins(&["La comprobación ha fallado en ", "al comprobar el archivo no salía lo mismo", "hay algo en el documento ", "hay algo en la presentación "]) {
+        Some(Refused::What)
+    } else {
+        None
+    }
+}
+
 /// Suggested name and folder for the save dialog.
 pub(super) fn suggestion(p: &Tab) -> (String, Option<PathBuf>) {
     suggested(p, opendocument(p))
@@ -615,6 +638,7 @@ impl App {
         }
         let output = self.data.output.clone();
         let copying = self.shared.files.copying;
+        let anyway = copying && self.shared.files.anyway.is_some_and(|id| self.tabs.get(self.current).is_some_and(|p| p.id == id));
         let becomes = self.becomes(&path);
         let (key, chosen) = self.take_pending_password();
         let mut lighter = self.shared.files.lighter.take();
@@ -690,10 +714,15 @@ impl App {
                     }
                     was_in = Some(books);
                     v.tell_place();
-                    let make = |b: &[u8]| other.then(|| super::tools::properties::for_saving(&path, own, props, b.to_vec()));
-                    let (b, r);
-                    (b, r, left_out) = if without { e.bytes_or_without(&v.workbook, make)? } else { e.bytes_and(&v.workbook, make).map(|x| (x.0, x.1, false))? };
-                    done = r;
+                    let b;
+                    if let Some(e) = anyway.then(|| e.fork()).flatten() {
+                        (b, left_out) = guarded(|| e.into_copy(&mut v.workbook.clone()))?;
+                    } else {
+                        let make = |b: &[u8]| other.then(|| super::tools::properties::for_saving(&path, own, props, b.to_vec()));
+                        let r;
+                        (b, r, left_out) = if without { e.bytes_or_without(&v.workbook, make)? } else { e.bytes_and(&v.workbook, make).map(|x| (x.0, x.1, false))? };
+                        done = r;
+                    }
                     b
                 }
                 View::Word(v) => {
@@ -719,8 +748,15 @@ impl App {
                         return Ok(becomes);
                     }
                     // What comes from other formats, or goes to them, is looked at in `for_saving`.
-                    if crate::formats::translated(&p.path) || crate::formats::target_kind(&path, &p.path).is_some() { v.held_bytes()? } else { v.bytes()? }
+                    if crate::formats::translated(&p.path) || crate::formats::target_kind(&path, &p.path).is_some() {
+                        if anyway { guarded(|| v.copy_bytes(false))? } else { v.held_bytes()? }
+                    } else if anyway {
+                        guarded(|| v.copy_bytes(true))?
+                    } else {
+                        v.bytes()?
+                    }
                 }
+                View::Slides(v) if anyway => guarded(|| v.copy_bytes())?,
                 View::Slides(v) => v.bytes_to_save()?,
                 _ => return Err("no hay nada que guardar".into()),
             };
@@ -774,6 +810,9 @@ impl App {
                 let people = crate::formats::of_people(&lost);
                 if !people.is_empty() {
                     note = format!("{note}. {}", trf!("Puede faltar algo: {}", crate::formats::joined(&people)));
+                }
+                if anyway {
+                    note = format!("{note}. {}", crate::lang::tr("Puede no decir lo mismo donde falló la comprobación"));
                 }
                 p.note = Some(super::impress::redact::warned(p, note));
                 p.leave_editing();
@@ -858,13 +897,18 @@ impl App {
     }
     /// It could not be written.
     pub(super) fn is_not_written(&mut self, i: usize, path: &Path, e: &str, copying: bool) {
+        let refused = refused(e).filter(|_| !copying);
+        // Only the program has what was written.
+        let copied = refused.is_some() && !self.shared.files.alone && self.copy_at_once(i);
         let p = &mut self.tabs[i];
-        p.note = Some(trf!("No se ha guardado: {}", e));
+        p.note = Some(trf!("No se ha guardado: {}", crate::lang::message(e)));
         // Nobody has to find out in the bar that what was written is not in the disk.
         let mut buttons = vec![("Guardar como…", Action::SaveAs), ("Cancelar", Action::Cancelled)];
         if copying {
             buttons = vec![("Cerrar", Action::Cancelled)];
-        } else if p.path == path {
+        } else if refused == Some(Refused::What) {
+            buttons.insert(0, ("Guardar una copia igualmente…", Action::Shared(super::shared::Cmd::File(super::shared::files::Op::CopyAnyway))));
+        } else if refused.is_none() && p.path == path {
             // Looking at it again: somebody may have saved it meanwhile.
             buttons.insert(1, ("Reintentar", Action::Save));
         }
@@ -873,7 +917,19 @@ impl App {
             self.shared.files.without_log = Some((p.id, path.to_path_buf()));
         }
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        self.prompt = Some(Prompt { de: Some(p.id), text: trf!("No se ha guardado «{}»", name), detail: crate::lang::sentence(e), buttons });
+        let mut detail = crate::lang::sentence(e);
+        if let Some(r) = refused {
+            let what = match r {
+                Refused::What => "Lo que has escrito sigue abierto. Puedes cambiar o borrar lo de ese sitio y volver a guardar, o guardar una copia, que ahí puede no decir lo mismo.",
+                Refused::Format => "Lo que has escrito sigue abierto. En otro formato, como DOCX, se guarda todo.",
+            };
+            // Each thing in its line.
+            detail = format!("{}.\n{}", detail.trim_end_matches('.'), crate::lang::tr(what).replacen(". ", ".\n", 1));
+        }
+        if copied {
+            detail = format!("{detail}\n{}", crate::lang::tr("Queda una copia de recuperación, por si se cierra el programa."));
+        }
+        self.prompt = Some(Prompt { de: Some(p.id), text: trf!("No se ha guardado «{}»", name), detail, buttons });
         self.password.write_failed = Some(p.id);
     }
     /// Carries on with what was being done before saving.

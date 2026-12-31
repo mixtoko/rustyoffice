@@ -4669,6 +4669,7 @@ LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Li
 No se ha guardado: elige otra vez la contraseña	Niet opgeslagen: kies het wachtwoord opnieuw
 «{}» no guardará todo lo que tiene el documento	‘{}’ bewaart niet alles wat het document bevat
 Imprimir los comentarios al final	Opmerkingen aan het einde afdrukken
+Imprimir en su sitio los comentarios que se muestran siempre	Opmerkingen die altijd zichtbaar zijn op hun plaats afdrukken
 RustyOffice tiene abierto este archivo ({})	RustyOffice heeft dit bestand geopend ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice heeft dit bestand geopend ({}): zolang wordt het niet automatisch opgeslagen
 Microsoft Office tiene abierto este archivo ({})	Microsoft Office heeft dit bestand geopend ({})
@@ -6658,3 +6659,8 @@ Regla horizontal	Horizontale liniaal
 Regla vertical	Verticale liniaal
 Color del subrayado	Onderstrepingskleur
 Borde del fondo de los datos	Rand van de gegevensachtergrond
+Guardar una copia igualmente…	Toch een kopie opslaan…
+Lo que has escrito sigue abierto. En otro formato, como DOCX, se guarda todo.	Wat u hebt geschreven, is nog geopend. In een andere indeling, zoals DOCX, wordt alles opgeslagen.
+Lo que has escrito sigue abierto. Puedes cambiar o borrar lo de ese sitio y volver a guardar, o guardar una copia, que ahí puede no decir lo mismo.	Wat u hebt geschreven, is nog geopend. U kunt wijzigen of verwijderen wat daar staat en opnieuw opslaan, of een kopie opslaan, die daar kan afwijken.
+Puede no decir lo mismo donde falló la comprobación	De inhoud kan afwijken waar de controle is mislukt
+Queda una copia de recuperación, por si se cierra el programa.	Er is een herstelkopie, voor het geval het programma wordt gesloten.

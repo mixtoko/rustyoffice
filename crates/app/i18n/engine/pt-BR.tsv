@@ -751,6 +751,7 @@ Las animaciones de las letras se guardan en ODT, pero otros programas las enseñ
 Las diagonales de las celdas se guardan en ODT, pero otros programas no las enseñan.	As diagonais das células são salvas em ODT, mas outros programas não as mostram.
 Las filas ocultas de las tablas se guardan en ODT, pero otros programas las enseñan.	As linhas ocultas das tabelas são salvas em ODT, mas outros programas as mostram.
 Las sangrías que cambian de lado en las páginas pares se guardan en ODT, pero otros programas las enseñan como las de las impares.	Os recuos que mudam de lado nas páginas pares são salvos em ODT, mas outros programas os mostram como os das ímpares.
+Los encabezados y pies que van sobre el texto se guardan en ODT, pero otros programas apartan el texto.	Os cabeçalhos e rodapés que ficam sobre o texto são salvos em ODT, mas outros programas afastam o texto.
 Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.	As bordas triplas e onduladas são salvas em ODT, mas outros programas as mostram como contínuas ou duplas.
 Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	As bordas e as tabulações de barra são salvas em ODT, mas outros programas não as mostram.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Os efeitos das letras (brilho, sombra colorida, reflexo, contorno e gradiente) são salvos em ODT, mas outros programas não os mostram.
@@ -884,3 +885,7 @@ las miniaturas de otras páginas puestas en una diapositiva se pierden	as miniat
 el archivo ya no está en su sitio	o arquivo não está mais no seu lugar
 no tienes permiso para leer ese archivo	você não tem permissão para ler esse arquivo
 es una carpeta, y no un archivo	é uma pasta, e não um arquivo
+Tardaría demasiado en calcularse: las fórmulas leen muchas celdas para tantos resultados	O cálculo demoraria demais: as fórmulas leem muitas células para tantos resultados
+al comprobar el archivo no salía lo mismo en «{}»; no se ha guardado nada	ao verificar o arquivo, o conteúdo não era o mesmo em “{}”; nada foi salvo
+La conversión a ODT perdería texto en «{}»: no se ha guardado.	A conversão para ODT perderia texto em “{}”: não foi salvo.
+al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada	ao verificar o arquivo, o slide {} não era o mesmo; nada foi salvo

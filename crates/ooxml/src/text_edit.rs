@@ -557,7 +557,7 @@ pub fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
         TextFormat::Font(n) => {
             rpr.remove("latin");
             let mut l = a.new(&name(pre, "latin"));
-            l.set_attr("typeface", n);
+            l.set_attr("typeface", crate::typeface(n));
             insert(rpr, l, RPR_ORDER);
         }
         TextFormat::Link(e) => {

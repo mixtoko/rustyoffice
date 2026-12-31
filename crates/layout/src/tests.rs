@@ -129,7 +129,8 @@ fn header_beyond_the_page_is_not_laid_out() {
         d.sections[0].headers[0] = Some(Arc::new(story.clone()));
         d.sections[0].footers[0] = Some(Arc::new(story));
         let p = build(&d);
-        assert_eq!(p.len(), 2);
+        // The text has two lines on each page.
+        assert_eq!(p.len(), 3);
         assert!(together(&p).contains("cuerpo 2") && together(&p).contains("otra página"));
         for q in &p {
             assert!(q.texts.len() < 1000, "{}", q.texts.len());

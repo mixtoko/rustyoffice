@@ -11,6 +11,7 @@ pub mod ink;
 pub mod named_section;
 pub mod note_signs;
 pub mod odf_lines;
+pub mod odf_tabs;
 pub mod tree;
 pub mod parts;
 pub mod format;
@@ -288,6 +289,8 @@ pub struct Package {
     /// See [`outside`].
     linked: outside::Linked,
     allowance: Option<Arc<Allowance>>,
+    /// See `note`.
+    noted: HashMap<String, u8>,
 }
 
 impl Package {
@@ -337,7 +340,7 @@ impl Package {
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, unseen: false, linked: Default::default(), allowance: None };
+        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, unseen: false, linked: Default::default(), allowance: None, noted: HashMap::new() };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -374,7 +377,7 @@ impl Package {
         }
         total = total.saturating_add(rows).min(MAX_TOTAL);
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, unseen: false, linked: Default::default(), allowance: None })
+        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, unseen: false, linked: Default::default(), allowance: None, noted: HashMap::new() })
     }
 
     pub fn exists(&self, n: &str) -> bool {
@@ -400,6 +403,18 @@ impl Package {
         let old: Vec<usize> = self.index.iter().filter(|(n, _)| !self.changes.contains_key(*n)).map(|x| *x.1).collect();
         let Some(z) = &mut self.zip else { return made };
         old.into_iter().filter_map(|i| z.by_index_raw(i).ok().map(|e| believed(e.size(), e.compressed_size()))).fold(made, u64::saturating_add)
+    }
+    /// Something found out by reading a part as it is in the file, not to read it again only for that.
+    /// While it is changed to something else it is neither noted nor told.
+    pub fn note(&mut self, n: &str, what: u8) {
+        let k = normal(n);
+        if !self.changes.contains_key(&k) {
+            self.noted.insert(k, what);
+        }
+    }
+    pub fn noted(&self, n: &str) -> Option<u8> {
+        let k = normal(n);
+        self.noted.get(&k).copied().filter(|_| !self.changes.contains_key(&k))
     }
     pub fn delete(&mut self, n: &str) {
         self.changes.insert(normal(n), (n.into(), None));
@@ -856,6 +871,32 @@ pub fn is_file_link(u: &str) -> bool {
     }
 }
 
+/// Some words of the first text that is not the same in what was read as in what was `wanted`, from a little before
+/// what changes, for whoever has to find it. If nothing is seen there, of the last one before it where something is.
+pub fn first_difference(wanted: &[String], read: &[String]) -> Option<String> {
+    const MOST: usize = 40;
+    let i = (0..wanted.len().max(read.len())).find(|i| wanted.get(*i) != read.get(*i))?;
+    let said = |t: &str, from: usize| {
+        let cut: String = t.chars().skip(from).take(MOST * 4).map(|c| if c < ' ' { ' ' } else { c }).collect();
+        let words = cut.split_whitespace().collect::<Vec<_>>().join(" ");
+        let short: String = words.chars().take(MOST).collect();
+        (!short.is_empty()).then(|| format!("{}{short}{}", if from > 0 { "…" } else { "" }, if t.chars().count() > from + MOST { "…" } else { "" }))
+    };
+    let same = |a: &str, b: &str| a.chars().zip(b.chars()).take_while(|x| x.0 == x.1).count();
+    if let Some(t) = wanted.get(i) {
+        let from = same(t, read.get(i).map_or("", |r| r)).saturating_sub(MOST / 2);
+        if let Some(s) = said(t, from) {
+            return Some(s);
+        }
+    }
+    wanted[..i.min(wanted.len())].iter().rev().find_map(|t| said(t, 0))
+}
+/// The name of a typeface, as much of it as one may have: it goes in each run of the text, and one as long as a page
+/// makes a file that cannot be opened.
+pub fn typeface(name: &str) -> &str {
+    name.char_indices().nth(400).map_or(name, |(i, _)| &name[..i])
+}
+
 /// Whether something turned these degrees lies on its side: from there on, Excel says its cells as if
 /// it had been turned a quarter.
 pub fn on_its_side(degrees: f64) -> bool {
@@ -1087,6 +1128,20 @@ mod tests {
         assert!(matches!(q.part("xl/worksheets/sheet1.xml"), Err(Error::Large)));
         q.rows_known(1 << 20);
         assert_eq!(q.part("xl/worksheets/sheet1.xml").unwrap().len(), cells.len());
+    }
+    #[test]
+    fn where_two_texts_part() {
+        let v = |t: &[&str]| t.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let first = |a: &[&str], b: &[&str]| first_difference(&v(a), &v(b));
+        assert_eq!(first(&["a", "b"], &["a", "b"]), None);
+        assert_eq!(first(&["a", "one\ttwo\n three"], &["a", "one"]).as_deref(), Some("one two three"));
+        // Of a long one, what is around it; and in one where nothing is seen, the last one before it.
+        let long = "word ".repeat(200) + "é end";
+        assert_eq!(first(&[&long], &[&long.replace('é', "e")]).as_deref(), Some("…word word word word é end"));
+        assert_eq!(first(&["title", "", "\u{1}"], &["title", ""]).as_deref(), Some("title"));
+        assert_eq!(first(&["title"], &["title", "more"]).as_deref(), Some("title"));
+        assert_eq!(first(&[""], &[]), None);
+        assert_eq!(first(&[&"x".repeat(100)], &[]), Some("x".repeat(40) + "…"));
     }
     #[test]
     fn links() {

@@ -575,3 +575,36 @@ fn the_headers_said_in_every_paragraph_are_read_once() {
     assert!(!names.is_empty() && names.iter().all(|n| !String::from_utf8_lossy(&q.part(n).unwrap()).contains("other")));
     assert!(spent.as_secs() < 3, "{spent:?}");
 }
+
+/// A margin below zero is that of a header or a footer that goes over the text: it stays so in every format, and in
+/// ODT it is told that others push the text.
+#[test]
+fn an_exact_margin_stays_exact() {
+    let page = |top: i32, bottom: i32| super::tests_breaks::with_header(&format!(r#"<w:p><w:r><w:t>one</w:t></w:r></w:p><w:sectPr><w:headerReference w:type="default" r:id="rId7"/><w:footerReference w:type="default" r:id="rId8"/><w:pgSz w:w="8000" w:h="6000"/><w:pgMar w:top="{top}" w:right="600" w:bottom="{bottom}" w:left="600" w:header="300" w:footer="300" w:gutter="0"/></w:sectPr>"#));
+    // The header has three lines, and there is room for one.
+    for (top, bottom, over) in [(-600, 600, 1), (600, -600, 1), (-600, -600, 1), (600, 600, 0), (-2000, 600, 0)] {
+        let docx = page(top, bottom);
+        let was = open(&docx).sections[0].clone();
+        assert_eq!((was.exact, was.margin[0]), ([top < 0, bottom < 0], top.abs() as f32 / 20.));
+        let odt = from_docx(&docx).unwrap();
+        well_formed(&odt.bytes);
+        assert_eq!(odt.warnings.iter().filter(|w| *w == unsaid::OVER).count(), over, "{top} {bottom} {:?}", odt.warnings);
+        let mut back = to_docx(&odt.bytes).unwrap().bytes;
+        for _ in 0..2 {
+            let s = open(&back).sections[0].clone();
+            assert_eq!(s.exact, was.exact);
+            assert!((s.margin[0] - was.margin[0]).abs() < 0.1 && (s.margin[2] - was.margin[2]).abs() < 0.1 && (s.header_dist - 15.).abs() < 0.1, "{:?} {}", s.margin, s.header_dist);
+            back = to_docx(&from_docx(&back).unwrap().bytes).unwrap().bytes;
+        }
+        let rtf = to_rtf(&docx, &mut |_, _| None).unwrap();
+        let t = String::from_utf8(rtf.bytes).unwrap();
+        assert!(t.contains(&format!("\\margtsxn{top}\\")) && t.contains(&format!("\\margbsxn{bottom}\\")), "{t}");
+        assert!(!rtf.warnings.iter().any(|w| w.contains("sobre el texto")));
+    }
+    // Another margin in the dialog is still exact.
+    let mut e = Editor::new(page(-600, 600)).unwrap();
+    let to = PageSetup { margin: [40., 30., 30., 30.], ..PageSetup::from_section(&e.doc.sections[0]) };
+    e.page_format((e.start(), e.start()), &to).unwrap();
+    let s = &open(&e.bytes().unwrap()).sections[0];
+    assert_eq!((s.exact, s.margin[0]), ([true, false], 40.));
+}

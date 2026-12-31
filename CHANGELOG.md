@@ -4,6 +4,33 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+- RustyCalc: a series of working days down a whole column, and a moving average of many thousands of values, no longer leave the program working for minutes or hours. The chi-square test of a long table is told at once too.
+- RustyCalc: `BETA.INV` and `GAMMA.INV` with huge numbers no longer leave the program working for ever; `XLOOKUP` and `XMATCH` that look for the closest value of thousands of them, `COMBIN`, `ASC`, `CONVERT`, `WEEKNUM`, `WORKDAY`, `NETWORKDAYS`, `COUPNUM` and the others of bonds over a whole column, and `CHISQ.INV`, `GAMMA.DIST`, `POISSON.DIST` and `BINOM.DIST` with millions, take a moment. `BETA.INV` with parameters over a million gave a wrong number, and `POISSON.DIST`, `BINOM.DIST` and `COMBIN` gave none.
+- RustyCalc: goal seek, the statistical analyses, the forecast sheet, consolidating and data tables no longer freeze the window in a big workbook, and can be cancelled with Esc. A data table that would take too long each time that something changes is not made, and it says why.
+- When a document cannot be saved because of something that it has, the message says where it is (the cell, some words of the paragraph or the slide) and what can be done: change it, save in another format or save a copy anyway, with all the rest. There is a recovery copy from that moment. In a text or a presentation there was none, as it was refused too.
+- RustyCalc: the chi-squared, gamma and beta functions and their inverses give `#NUM!` with more than 10,000,000,000 degrees of freedom, as Excel does with the first. They took seconds.
+- RustyCalc: a number format of only spaces is still there when an ODS is opened again. It was General.
+- RustyWriter, RustyImpress and RustyDraw: a typeface with a name as long as a page no longer stops the document from being saved. What goes beyond 400 letters is left out.
+- RustyImpress and RustyDraw: a text of more than ten thousand paragraphs is whole when an ODP or ODG is opened again. It lost the rest without a word.
+- RustyCalc: in a big workbook, cells could be dragged to another place only a few times: then it said that the file was too big, until it was opened again.
+- RustyCalc: in a sheet of 100,000 rows, dragging some cells to another place, or typing or filling a few that a running sum depends on, takes about half the time, and undoing it is immediate.
+- RustyWriter: a DOCX, DOC or RTF whose top or bottom margin is exact (below zero in the file) has its header or footer over the text, as in Word and LibreOffice, instead of pushing it. It stays so when saved in DOCX, RTF and ODT.
+- RustyCalc: a number too big to be one is `#NUM!`, as in Excel, and the workbook can be saved. It could not be, and the message only named a cell, if a formula (`COVAR`, `SLOPE`, `SUMX2PY2`, `FVSCHEDULE`...), a pivot table, a series dragged down or a fill of random numbers went over 1.8E308.
+- RustyCalc: `PERMUT`, `VDB`, `CUMIPMT` and `CUMPRINC` with huge numbers no longer leave the program working for ever, and `SUBTOTAL`, `EDATE` and `EOMONTH` with them give an error. `VDB`, `CUMIPMT` and `CUMPRINC` go up to a million periods.
+- RustyCalc: a formula with a column of a table that has a bracket in its name (`Table1[a']b]`) is understood when it is typed with the functions in another language than English.
+- RustyCalc: the name of a sheet does not take two characters that no file can have (U+FFFE and U+FFFF). In an ODS it was lost.
+- RustyCalc: a line of text at the edge between two pages, in a row taller than the paper, is printed whole in the first one. Half of it was in each.
+- RustyWriter: a header and a footer that take the whole page no longer go over the text. As in LibreOffice, the text keeps a line on each page and what does not fit of them is cut. A picture as tall as the page stays under the text.
+- RustyWriter: the text boxes of a header or footer grow with their text, and those that do not fit under it go up, as in LibreOffice, instead of being cut by the edge of the paper. The same with what the text goes round.
+- RustyImpress and RustyDraw: the dots, dashes or lines that fill the tabs of an ODP or ODG are drawn. They were kept in the file but not seen.
+- RustyCalc: an XLS says which of its comments are always shown, and whether they are printed at the end. They were all hidden, and never printed.
+- RustyCalc: the text that comes out of a shape is printed whole, also after the last row with something and in the next page. It was cut.
+- RustyCalc: a letter at the edge between two pages, in a cell wider than the paper or in a text that goes on over the next cells, is printed whole in the first one. Half of it was in each.
+
+### Added
+- RustyCalc: the comments that are always shown can be printed in their place, beside their cell (Print Titles and Gridlines, in the Format menu). An XLSX, XLSB or XLS that asks for it, and an ODS with comments in view, are printed so, as LibreOffice does.
+
 ## [0.14.7-beta] - 2026-12-31
 
 ### Fixed

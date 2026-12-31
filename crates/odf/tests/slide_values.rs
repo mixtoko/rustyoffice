@@ -67,6 +67,9 @@ fn what_fills_a_tab_comes_back() {
     let (p, o) = both(&deck("", "", "", stops, ""));
     has(&p, &["<a:tab pos=\"1080000\" algn=\"l\"/>", "algn=\"dec\""]);
     has(&o, &["style:leader-style=\"dotted\" style:leader-text=\".\"", "style:type=\"char\" style:char=\".\"", "style:position=\"7cm\" style:type=\"right\"/>"]);
+    // A text without a style fills nothing, as in LibreOffice.
+    let (p, _) = both(&deck("", "", "", &stops.replace("style:leader-style=\"dotted\" ", ""), ""));
+    assert!(!p.contains("1080000 ."), "{p}");
 }
 /// What the letters say that they do not have, over a style that has it.
 #[test]

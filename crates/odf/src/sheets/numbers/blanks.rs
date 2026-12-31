@@ -99,6 +99,10 @@ fn again(code: &str) -> Option<String> {
 
 /// The data style of a code, with the code itself if reading it again would not give the same.
 pub fn style(name: &str, code: &str) -> Option<String> {
+    // Only spaces: they are what is seen instead of the number.
+    if !code.is_empty() && code.trim().is_empty() {
+        return to_odf(name, &format!("\"{code}\""));
+    }
     let code = code.trim();
     let mut x = to_odf(name, code)?;
     if code.len() <= super::MAX_CODE && again(code).as_deref() != Some(code) {

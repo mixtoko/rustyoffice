@@ -1408,6 +1408,7 @@ Las animaciones de las letras se guardan en ODT, pero otros programas las enseñ
 Las diagonales de las celdas se guardan en ODT, pero otros programas no las enseñan.	As diagonais das células são guardadas em ODT, mas outros programas não as mostram.
 Las filas ocultas de las tablas se guardan en ODT, pero otros programas las enseñan.	As linhas ocultas das tabelas são guardadas em ODT, mas outros programas mostram-nas.
 Las sangrías que cambian de lado en las páginas pares se guardan en ODT, pero otros programas las enseñan como las de las impares.	Os avanços que mudam de lado nas páginas pares são guardados em ODT, mas outros programas mostram-nos como os das ímpares.
+Los encabezados y pies que van sobre el texto se guardan en ODT, pero otros programas apartan el texto.	Os cabeçalhos e rodapés que ficam sobre o texto são guardados em ODT, mas outros programas afastam o texto.
 Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.	Os contornos triplos e ondulados são guardados em ODT, mas outros programas mostram-nos como contínuos ou duplos.
 Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Os contornos e as tabulações de barra são guardados em ODT, mas outros programas não os mostram.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Os efeitos das letras (brilho, sombra colorida, reflexo, contorno e gradiente) são guardados em ODT, mas outros programas não os mostram.
@@ -1555,3 +1556,7 @@ el archivo ya no está en su sitio	o ficheiro já não está no seu lugar
 no tienes permiso para leer ese archivo	não tem permissão para ler esse ficheiro
 es una carpeta, y no un archivo	é uma pasta, e não um ficheiro
 a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores	falta o final de uma imagem do PDF: é mostrada com menos detalhe ou com outras cores
+Tardaría demasiado en calcularse: las fórmulas leen muchas celdas para tantos resultados	O cálculo demoraria demasiado: as fórmulas leem muitas células para tantos resultados
+al comprobar el archivo no salía lo mismo en «{}»; no se ha guardado nada	ao verificar o ficheiro, o conteúdo não era o mesmo em «{}»; não se guardou nada
+La conversión a ODT perdería texto en «{}»: no se ha guardado.	A conversão para ODT perderia texto em «{}»: não foi guardado.
+al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada	ao verificar o ficheiro, o diapositivo {} não era o mesmo; não se guardou nada

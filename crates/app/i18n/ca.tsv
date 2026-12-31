@@ -4733,6 +4733,7 @@ LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	El
 No se ha guardado: elige otra vez la contraseña	No s’ha desat: torneu a triar la contrasenya
 «{}» no guardará todo lo que tiene el documento	«{}» no desarà tot el que té el document
 Imprimir los comentarios al final	Imprimeix els comentaris al final
+Imprimir en su sitio los comentarios que se muestran siempre	Imprimeix al seu lloc els comentaris que es mostren sempre
 RustyOffice tiene abierto este archivo ({})	El RustyOffice té obert aquest fitxer ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	El RustyOffice té obert aquest fitxer ({}): mentrestant no es desa automàticament
 Microsoft Office tiene abierto este archivo ({})	El Microsoft Office té obert aquest fitxer ({})
@@ -6722,3 +6723,8 @@ Regla horizontal	Regle horitzontal
 Regla vertical	Regle vertical
 Color del subrayado	Color del subratllat
 Borde del fondo de los datos	Vora del fons de les dades
+Guardar una copia igualmente…	Desa una còpia igualment…
+Lo que has escrito sigue abierto. En otro formato, como DOCX, se guarda todo.	El que has escrit continua obert. En un altre format, com ara DOCX, es desa tot.
+Lo que has escrito sigue abierto. Puedes cambiar o borrar lo de ese sitio y volver a guardar, o guardar una copia, que ahí puede no decir lo mismo.	El que has escrit continua obert. Pots canviar o esborrar el que hi ha en aquell lloc i tornar a desar, o desar una còpia, que allà pot no dir el mateix.
+Puede no decir lo mismo donde falló la comprobación	Pot no dir el mateix on ha fallat la comprovació
+Queda una copia de recuperación, por si se cierra el programa.	Queda una còpia de recuperació, per si es tanca el programa.

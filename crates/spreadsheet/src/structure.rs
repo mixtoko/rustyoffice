@@ -1116,6 +1116,18 @@ pub(crate) fn dangling(q: &mut Package, part: &str, kind: &str) -> Vec<String> {
     q.relationships(part).values().filter(|r| r.kind == kind && !r.external).map(|r| r.target.clone()).collect()
 }
 
+/// What a sheet has around its rows that follows the cells: something with formulas, or with areas.
+const FORMULAS: u8 = 1;
+const AREAS: u8 = 2;
+fn marks_in(s: &str) -> u8 {
+    // The rows have none of it, and they are nearly all the text.
+    let (a, b) = crate::chunks::split(s).map_or((s, ""), |p| (p.before, p.after));
+    let has = |v: &[&str]| v.iter().any(|x| a.contains(x) || b.contains(x));
+    let formulas = has(&["conditionalFormatting", "dataValidation", "sparkline", "dataRef "]);
+    let areas = has(&["<mergeCell", ":mergeCell", "hyperlink", "protectedRange", "ignoredError", "sqref>", "autoFilter", "cellWatch"]);
+    FORMULAS * formulas as u8 | AREAS * areas as u8
+}
+
 /// Formulas that look for a sheet with that name, or that may make it up.
 fn waiting_for(l: &Workbook, name: &str) -> Vec<Pos> {
     let small = name.to_lowercase();
@@ -1249,6 +1261,8 @@ impl Editor {
     }
     /// Is there anything apart from the cells that uses what is going to be moved? Names, charts, validations and conditional formatting.
     pub(crate) fn is_used(&mut self, l: &Workbook, i: usize, op: &Op) -> R<bool> {
+        // One edit after another read more than opening the file may.
+        self.package.refresh();
         let name = l.sheets[i].name.clone();
         let touches = |f: &str, custom| fix(f, custom, &name, op).is_some();
         if Self::cameras_use(l, i, op) {
@@ -1283,9 +1297,15 @@ impl Editor {
     fn carry_marks(&mut self, i: usize, name: &str, op: &Op, set: bool) -> R<bool> {
         let mut changes = false;
         for (j, part) in self.parts.iter().enumerate() {
+            let skipped = |marks: u8| marks & FORMULAS == 0 && !(j == i && op.areas() && marks & AREAS != 0);
+            // A big sheet takes long to read, and it is asked with every group of cells that is dropped.
+            if self.package.noted(part).is_some_and(skipped) {
+                continue;
+            }
             let s = text(&self.package.part(part).map_err(err)?).map_err(err)?;
-            let has = |v: &[&str]| v.iter().any(|x| s.contains(x));
-            if !has(&["conditionalFormatting", "dataValidation", "sparkline", "dataRef "]) && !(j == i && op.areas() && has(&["<mergeCell", ":mergeCell", "hyperlink", "protectedRange", "ignoredError", "sqref>", "autoFilter", "cellWatch"])) {
+            let marks = marks_in(&s);
+            self.package.note(part, marks);
+            if skipped(marks) {
                 continue;
             }
             let mut this_one = false;
@@ -1795,7 +1815,7 @@ impl Editor {
         if n.trim().is_empty() || n.chars().count() > 31 {
             return Err("El nombre de la hoja debe tener entre 1 y 31 caracteres".into());
         }
-        if n.contains(['[', ']', ':', '*', '?', '/', '\\']) || n.starts_with('\'') || n.ends_with('\'') || n.chars().any(char::is_control) {
+        if n.contains(['[', ']', ':', '*', '?', '/', '\\']) || n.starts_with('\'') || n.ends_with('\'') || n.chars().any(|c| c.is_control() || matches!(c, '\u{fffe}' | '\u{ffff}')) {
             return Err("El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos".into());
         }
         if l.sheets.iter().enumerate().any(|(j, h)| Some(j) != i && h.name.to_lowercase() == n.to_lowercase()) {

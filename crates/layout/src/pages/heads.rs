@@ -128,9 +128,8 @@ impl Engine<'_> {
     /// Remembers what the header or footer just measured leaves.
     pub(super) fn keep_room(&mut self, p: &PageState, footer: bool, story: &Arc<Vec<Block>>, h: f32) {
         let s = self.doc.shape(p.sec);
-        let (margin, dist) = if footer { (s.margin[2], s.footer_dist) } else { (s.margin[0], s.header_dist) };
         let boxes = self.story_boxes.get(&(Arc::as_ptr(story) as usize, p.sec, footer)).cloned().unwrap_or_default();
-        self.rooms.push(Room { sec: p.sec, footer, slot: self.slot(p), story: story.clone(), page: (p.num, p.first_line), edge: if h > 0. { margin.max(dist + h) } else { margin }, boxes });
+        self.rooms.push(Room { sec: p.sec, footer, slot: self.slot(p), story: story.clone(), page: (p.num, p.first_line), edge: crowded::edge(s, footer, h), boxes });
     }
     /// The header and footer of a page, with what is behind them and the borders of the page.
     pub(super) fn head(&mut self, p: &PageState, provisional: bool) -> DrawList {
@@ -143,16 +142,10 @@ impl Engine<'_> {
         if let Some(color) = self.doc.background.filter(|c| *c != 0xFFFFFF) {
             d.cmds.push(Command::Rect { x: 0., y: 0., w: s.width, h: s.height, color });
         }
-        let mut texts = DrawList::default();
-        for footer in [false, true] {
-            let Some(z) = self.area(footer, p) else { continue };
-            if provisional && z.is_empty() {
-                continue;
-            }
-            let (layer, height) = self.story(&z, p.sec, margin[3], footer, w, &mut d);
-            let y = if footer { s.height - s.footer_dist - height } else { s.header_dist };
-            texts.put(layer, margin[3], y);
-        }
+        let (whole, tall) = self.both(p, provisional, (margin[3], w), [f32::INFINITY; 2]);
+        // Those that leave no room for the text are cut.
+        let (behind, texts) = crowded::rooms(s, tall).map_or(whole, |rooms| self.both(p, provisional, (margin[3], w), rooms).0);
+        d.put(behind, 0., 0.);
         // Like Word and LibreOffice, the border goes round the header and the footer too, and over what
         // is behind the page.
         let areas = [false, true].map(|footer| self.area(footer, p).is_some_and(|z| !z.is_empty()));
@@ -161,6 +154,22 @@ impl Engine<'_> {
         }
         d.put(texts, 0., 0.);
         d
+    }
+    /// The header and the footer of a page, as tall as there is room: what is behind them, their
+    /// texts and their heights.
+    fn both(&mut self, p: &PageState, provisional: bool, (left, w): (f32, f32), rooms: [f32; 2]) -> ((DrawList, DrawList), [crowded::Tall; 2]) {
+        let s = self.doc.shape(p.sec);
+        let (mut behind, mut texts, mut tall) = (DrawList::default(), DrawList::default(), [crowded::Tall::default(); 2]);
+        for footer in [false, true] {
+            let Some(z) = self.area(footer, p) else { continue };
+            if provisional && z.is_empty() {
+                continue;
+            }
+            let (layer, h) = self.story(&z, p.sec, (left, w), footer, rooms[footer as usize], &mut behind);
+            texts.put(layer, left, if footer { s.height - s.footer_dist - h.all } else { s.header_dist });
+            tall[footer as usize] = h;
+        }
+        ((behind, texts), tall)
     }
     /// The mark that says what of a page is of its head, just drawn.
     pub(super) fn head_mark(p: &PageState, d: &DrawList) -> Head {
@@ -190,7 +199,7 @@ impl Engine<'_> {
             let w = s.width - s.margin[1] - s.margin[3];
             for z in [&old, &z] {
                 let mut b = DrawList::default();
-                let d = self.painted_area(z, s, s.margin[3], footer, w, &mut b).0;
+                let d = self.painted_area(z, s, (s.margin[3], w), footer, f32::INFINITY, &mut b).0;
                 if !d.balloons.is_empty() || !b.balloons.is_empty() {
                     return false;
                 }
@@ -200,6 +209,7 @@ impl Engine<'_> {
                 (self.total, self.sec, self.page_list) = (total, p.sec, vec![p.clone()]);
                 self.sections = if total == 1 { Default::default() } else { c.sections.clone() };
                 self.heights.clear();
+                self.flows.clear();
                 self.story_boxes.clear();
                 self.rooms.clear();
                 self.story_height(footer);

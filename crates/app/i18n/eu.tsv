@@ -4669,6 +4669,7 @@ LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Li
 No se ha guardado: elige otra vez la contraseña	Ez da gorde: aukeratu berriro pasahitza
 «{}» no guardará todo lo que tiene el documento	«{}» fitxategiak ez du dokumentuak duen guztia gordeko
 Imprimir los comentarios al final	Inprimatu iruzkinak amaieran
+Imprimir en su sitio los comentarios que se muestran siempre	Inprimatu beti erakusten diren iruzkinak beren lekuan
 RustyOffice tiene abierto este archivo ({})	RustyOfficek irekita dauka fitxategi hau ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOfficek irekita dauka fitxategi hau ({}): bitartean ez da automatikoki gordetzen
 Microsoft Office tiene abierto este archivo ({})	Microsoft Officek irekita dauka fitxategi hau ({})
@@ -6658,3 +6659,8 @@ Regla horizontal	Erregela horizontala
 Regla vertical	Erregela bertikala
 Color del subrayado	Azpimarraren kolorea
 Borde del fondo de los datos	Datuen atzeko planoaren ertza
+Guardar una copia igualmente…	Gorde kopia bat hala ere…
+Lo que has escrito sigue abierto. En otro formato, como DOCX, se guarda todo.	Idatzi duzuna irekita dago oraindik. Beste formatu batean, DOCX adibidez, dena gordetzen da.
+Lo que has escrito sigue abierto. Puedes cambiar o borrar lo de ese sitio y volver a guardar, o guardar una copia, que ahí puede no decir lo mismo.	Idatzi duzuna irekita dago oraindik. Toki horretan dagoena alda edo ezaba dezakezu eta berriro gorde, edo kopia bat gorde; baliteke kopiak hor gauza bera ez esatea.
+Puede no decir lo mismo donde falló la comprobación	Baliteke gauza bera ez esatea egiaztapenak huts egin duen tokian
+Queda una copia de recuperación, por si se cierra el programa.	Berreskuratze-kopia bat dago, programa ixten bada ere.

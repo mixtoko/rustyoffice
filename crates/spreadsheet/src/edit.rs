@@ -41,7 +41,7 @@ impl Content {
         Content { value: Value::Empty, shared: None, formula: None, array: Fills::One, covered: false }
     }
     pub fn from_value(v: Value) -> Content {
-        Content { value: v, ..Content::empty() }
+        Content { value: v.finite(), ..Content::empty() }
     }
     /// The formula a cell already had, with other references.
     pub(crate) fn rewritten(formula: String) -> Content {
@@ -890,11 +890,16 @@ impl Editor {
     }
     /// Changes contents and styles, computes whatever depends on them and records it as a single step.
     pub(crate) fn change(&mut self, l: &mut Workbook, i: usize, v: Vec<(u32, u32, Option<Content>, Option<u16>)>, focus: Range) -> R<()> {
+        self.change_several(l, vec![(i, v)], (i, focus), |_, _, photos| photos)
+    }
+    /// The same in some sheets. `done` goes over how the cells were before that is kept.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn change_several(&mut self, l: &mut Workbook, all: Vec<(usize, Vec<(u32, u32, Option<Content>, Option<u16>)>)>, (i, focus): (usize, Range), done: impl FnOnce(&mut Editor, &Workbook, Vec<Snapshot>) -> Vec<Snapshot>) -> R<()> {
         // The multiple operations look for what they read among all that changed.
         self.were = l.sheets.iter().all(|h| h.data_tables.is_empty()).then(Vec::new);
-        let photos = self.change_unrecorded(l, vec![(i, v)]);
+        let photos = self.change_unrecorded(l, all);
         let were = self.were.take().unwrap_or_default();
-        let photos = photos?;
+        let photos = done(self, l, photos?);
         if !photos.is_empty() {
             self.record(What::Cells(photos), (i, focus));
             if !were.is_empty() {
@@ -987,7 +992,7 @@ impl Editor {
                         if x.formula.is_some() || snapshot.formula.is_some() {
                             self.compute = true;
                         }
-                        let (kind, datum) = match (&x.formula, x.shared, x.value) {
+                        let (kind, datum) = match (&x.formula, x.shared, x.value.finite()) {
                             (Some(_), ..) if unknown => (Kind::Error, crate::eval::NAME as u64),
                             (Some(t), ..) => (Kind::Inline, h.save_text(&format!("={}", l.books.local(t)))),
                             (_, Some(d), Value::Error(_)) => (Kind::Error, d),
@@ -1594,12 +1599,14 @@ impl Editor {
         let (mine, op) = (op(true), op(false));
         let mut all: Vec<(usize, Vec<_>)> = vec![];
         for (j, h) in l.sheets.iter().enumerate() {
-            for (f, c, _) in &h.formulas {
+            for (f, c, x) in &h.formulas {
                 let (f, c) = (*f, *c as u32);
                 if j == what.sheet && o.contains(f, c) || j == i && dest.contains(f, c) {
                     continue;
                 }
-                let Some(n) = h.formula(f, c).and_then(|t| crate::structure::fix(&t, j == what.sheet, &name, &op)) else { continue };
+                let own = |t: &str| crate::structure::fix(t, j == what.sheet, &name, &op);
+                let new = if let Formula::Own(t) = x { own(t) } else { h.formula(f, c).and_then(|t| own(&t)) };
+                let Some(n) = new else { continue };
                 let x = Content::rewritten(n);
                 match all.last_mut().filter(|t| t.0 == j) {
                     Some(t) => t.1.push((f, c, Some(x), None)),
@@ -2854,7 +2861,8 @@ fn distinct(a: &Workbook, b: &Workbook) -> Option<String> {
                 _ => false,
             };
             if !same {
-                let (f, c) = m.or(n).map_or((0, 0), |x| (x.0, x.1.col as u32));
+                // The first of the two, if only one of them has it.
+                let (f, c) = [m, n].into_iter().flatten().map(|x| (x.0, x.1.col as u32)).min().unwrap_or_default();
                 return Some(format!("la celda {}{} de «{}»", crate::letters(c), f + 1, x.name));
             }
         }

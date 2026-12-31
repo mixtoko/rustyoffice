@@ -26,14 +26,14 @@ const SCRIPTS: &[&str] = &[
 ];
 const SIGNS: &[&str] = &[
     "\"", "'", "\"", "'", "(", ")", "[", "]", "¿", "?", "¡", "!", ",", ".", ";", ":", "...", "-", "--", "---", "->", "<-", "=>", "<=>", "(c)", "(r)", "(tm)", "(C)", ":)", ":-(", "«", "»", "<<", ">>", "*", "#", "=", "&", "<", ">", "\u{a0}", "\u{200d}", "\u{ad}",
-    "\u{202e}",
+    "\u{202e}", "\u{85}", "\u{2028}", "\u{2029}", "\u{feff}", "\u{7f}", "\u{e000}", "_x0041_", "_x000D_", "]]>", "&#13;", "<!--", "\0",
 ];
 /// What makes a list, a line or a heading at the start of a paragraph.
 const STARTS: &[&str] = &["- ", "* ", "1. ", "1) ", "a) ", "A. ", "i. ", "I. ", "> ", "# ", "---", "===", "***", "___", "[] ", "+--+"];
 /// Of formulas, in the languages of the interface.
 const PIECES: &[&str] = &[
     "SUMA(", "SUM(", "SI(", "IF(", "WENN(", "SOMME(", "BUSCARV(", "LET(", "x", "LAMBDA(", "SEQUENCE(3)", "CONCAT(", "A1", "$B$2", "A1:B3", "A:A", "1:1", "A1#", "Hoja1!A1", "'Hoja 1'!A1", "T[a]", "[@a]", "[", "]", "{1;2}", "{", "}", "(", ")", ")", ")", ";", ",", ";", "+",
-    "-", "*", "/", "^", "&", "=", "<>", "<=", "%", "@", "#", "#N/A", "#¡DIV/0!", "\"a\"", "\"", "'", "1", "2,5", "2.5", "1E+3", "VERDADERO", "TRUE", " ", ":", "!", "é", "9999999999",
+    "-", "*", "/", "^", "&", "=", "<>", "<=", "%", "@", "#", "#N/A", "#¡DIV/0!", "1E308", "-1E308", "COVAR(", "SUMX2PY2(", "CARACTER(13)", "_x0041_", "\"a\"", "\"", "'", "1", "2,5", "2.5", "1E+3", "VERDADERO", "TRUE", " ", ":", "!", "é", "9999999999",
 ];
 const KEYS: &[&str] = &[
     "Enter", "Enter", "Enter", "Enter", "Tab", "+Tab", "Backspace", "Backspace", "Backspace", "Delete", "Delete", "Left", "Right", "Up", "Down", "+Left", "+Right", "+Up", "+Down", "Home", "End", "+Home", "+End", "^Left", "^Right", "^+Left", "^+Right",

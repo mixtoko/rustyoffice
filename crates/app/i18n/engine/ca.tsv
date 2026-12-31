@@ -1408,6 +1408,7 @@ Las animaciones de las letras se guardan en ODT, pero otros programas las enseñ
 Las diagonales de las celdas se guardan en ODT, pero otros programas no las enseñan.	Les diagonals de les cel·les es desen en ODT, però altres programes no les mostren.
 Las filas ocultas de las tablas se guardan en ODT, pero otros programas las enseñan.	Les files ocultes de les taules es desen en ODT, però altres programes les mostren.
 Las sangrías que cambian de lado en las páginas pares se guardan en ODT, pero otros programas las enseñan como las de las impares.	Els sagnats que canvien de costat a les pàgines parells es desen en ODT, però altres programes els mostren com els de les senars.
+Los encabezados y pies que van sobre el texto se guardan en ODT, pero otros programas apartan el texto.	Les capçaleres i els peus que van sobre el text es desen en ODT, però altres programes aparten el text.
 Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.	Les vores triples i ondulades es desen en ODT, però altres programes les mostren com a contínues o dobles.
 Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Les vores i les tabulacions de barra es desen en ODT, però altres programes no les mostren.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Els efectes de les lletres (brillantor, ombra de color, reflex, contorn i degradat) es desen en ODT, però altres programes no els mostren.
@@ -1555,3 +1556,7 @@ el archivo ya no está en su sitio	el fitxer ja no és al seu lloc
 no tienes permiso para leer ese archivo	no teniu permís per a llegir aquest fitxer
 es una carpeta, y no un archivo	és una carpeta, i no un fitxer
 a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores	a una imatge del PDF li falta el final: es veu amb menys detall o amb altres colors
+Tardaría demasiado en calcularse: las fórmulas leen muchas celdas para tantos resultados	Tardaria massa a calcular-se: les fórmules llegeixen moltes cel·les per a tants resultats
+al comprobar el archivo no salía lo mismo en «{}»; no se ha guardado nada	en comprovar el fitxer no ha eixit el mateix en «{}»; no s'ha guardat res
+La conversión a ODT perdería texto en «{}»: no se ha guardado.	La conversió a ODT perdria text en «{}»: no s'ha guardat.
+al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada	en comprovar el fitxer no ha eixit el mateix en la diapositiva {}; no s'ha guardat res

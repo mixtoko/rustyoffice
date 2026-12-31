@@ -660,7 +660,7 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String,
         let m = |i: usize, d: f64| p.margins[i].unwrap_or(d);
         let _ = write!(o, "<pageMargins left=\"{}\" right=\"{}\" top=\"{}\" bottom=\"{}\" header=\"{above}\" footer=\"{below}\"/>", m(0, 0.75), m(1, 0.75), m(2, 1.), m(3, 1.));
     }
-    if p.paper.is_some() || p.scale.is_some() || p.horizontal || p.fit || p.first_number.is_some() || p.over_then_down {
+    if p.paper.is_some() || p.scale.is_some() || p.horizontal || p.fit || p.first_number.is_some() || p.over_then_down || p.notes.is_some() {
         // Not known here, it is that of the country: in a sheet of XLSX, not saying it is Letter.
         let paper = p.paper.map_or(ooxml::paper::PAPERS[ooxml::paper::usual() as usize].3, u32::from);
         let _ = write!(o, "<pageSetup paperSize=\"{paper}\"");
@@ -675,6 +675,9 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String,
         }
         if p.over_then_down {
             o.push_str(" pageOrder=\"overThenDown\"");
+        }
+        if let Some(k) = p.notes {
+            let _ = write!(o, " cellComments=\"{k}\"");
         }
         if p.horizontal {
             o.push_str(" orientation=\"landscape\"");
@@ -774,7 +777,8 @@ fn notes(l: &Workbook, h: &Sheet, n: usize) -> (String, String) {
         let _ = write!(c, "\" authorId=\"{id}\"><text>");
         rich(&mut c, l, t_);
         c.push_str("</text></comment>");
-        let _ = write!(v, "<v:shape id=\"_x0000_s{}\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:59.25pt;margin-top:1.5pt;width:108pt;height:59.25pt;z-index:{};visibility:hidden\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:shadow on=\"t\" color=\"black\" obscured=\"t\"/><v:path o:connecttype=\"none\"/><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>{}, 15, {}, 2, {}, 15, {}, 16</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>{f}</x:Row><x:Column>{col_}</x:Column></x:ClientData></v:shape>",
+        let (seen, mark) = if h.shown_notes.contains(&(*f, *col_)) { ("visible", "<x:Visible/>") } else { ("hidden", "") };
+        let _ = write!(v, "<v:shape id=\"_x0000_s{}\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:59.25pt;margin-top:1.5pt;width:108pt;height:59.25pt;z-index:{};visibility:{seen}\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:shadow on=\"t\" color=\"black\" obscured=\"t\"/><v:path o:connecttype=\"none\"/><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>{}, 15, {}, 2, {}, 15, {}, 16</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>{f}</x:Row><x:Column>{col_}</x:Column>{mark}</x:ClientData></v:shape>",
             n * 1024 + k + 1, k + 1, *col_ as u32 + 1, f, *col_ as u32 + 3, *f as u32 + 4);
     }
     c.push_str("</commentList></comments>");

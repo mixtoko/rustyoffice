@@ -318,26 +318,38 @@ fn leaves_and_accepts(starts: &[Start]) {
                     if !w.open_path(&p) || w.dialog_shown().is_none() || !w.painted_controls().contains(&dialog::ACCEPT.to_string()) || w.on_a_button() {
                         break;
                     }
+                    // What another thread works out may not be there yet: again when it comes. Its answer takes the
+                    // note away, so that it is looked at before anything else is done.
+                    let working = |w: &Walk| w.app.dialog.as_ref().is_some_and(|d| d.note.as_deref() == Some("Aún se está calculando"));
                     if key {
                         w.app.key(Key::Enter, Mods::default(), None);
-                        w.settle();
-                        if w.app.modal() && w.title() == title && after.first().is_some_and(|b: &Left| !b.0 || b.1 != w.app.dialog.as_ref().and_then(|d| d.note.clone())) {
-                            w.app.key(Key::Enter, Mods { ctrl: true, ..Default::default() }, None);
-                        }
                     } else {
                         w.app.make(Action::Dialog(Act::Accept));
                     }
+                    let mut wait = working(&w);
                     w.settle();
-                    // What another thread works out may not be there yet: again when it comes.
+                    if key && !wait && w.app.modal() && w.title() == title && after.first().is_some_and(|b: &Left| !b.0 || b.1 != w.app.dialog.as_ref().and_then(|d| d.note.clone())) {
+                        w.app.key(Key::Enter, Mods { ctrl: true, ..Default::default() }, None);
+                        wait = working(&w);
+                        w.settle();
+                    }
                     let began = std::time::Instant::now();
-                    while w.app.dialog.as_ref().is_some_and(|d| d.note.as_deref() == Some("Aún se está calculando")) {
+                    while wait {
                         assert!(began.elapsed().as_secs() < 120, "still working it out");
                         // It may have come while the window was painted: then there is nothing else to wait for.
                         if let Ok(e) = w.rx.recv_timeout(std::time::Duration::from_millis(100)) {
                             w.app.handle_event(e);
                         }
                         w.app.make(Action::Dialog(Act::Accept));
+                        wait = working(&w);
                         w.settle();
+                    }
+                    // That one is accepted, and says what came of it when its thread has done it.
+                    while title == "Quitar el fondo" && w.app.dialog.as_ref().is_some_and(|d| d.note.is_none()) {
+                        assert!(began.elapsed().as_secs() < 120, "it does not say what it has done");
+                        if let Ok(e) = w.rx.recv_timeout(std::time::Duration::from_millis(100)) {
+                            w.app.handle_event(e);
+                        }
                     }
                     after.push((w.app.modal(), w.app.dialog.as_ref().and_then(|d| d.note.clone()), w.app.tabs.first().and_then(|t| t.note.clone())));
                 }

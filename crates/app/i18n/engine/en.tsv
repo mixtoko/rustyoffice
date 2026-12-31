@@ -1409,6 +1409,7 @@ Las animaciones de las letras se guardan en ODT, pero otros programas las enseñ
 Las diagonales de las celdas se guardan en ODT, pero otros programas no las enseñan.	Cell diagonals are saved in ODT, but other programs do not show them.
 Las filas ocultas de las tablas se guardan en ODT, pero otros programas las enseñan.	Hidden table rows are saved in ODT, but other programs show them.
 Las sangrías que cambian de lado en las páginas pares se guardan en ODT, pero otros programas las enseñan como las de las impares.	Indents that change sides on even pages are saved in ODT, but other programs show them as on odd ones.
+Los encabezados y pies que van sobre el texto se guardan en ODT, pero otros programas apartan el texto.	Headers and footers that go over the text are saved in ODT, but other programs move the text out of their way.
 Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.	Triple and wavy borders are saved in ODT, but other programs show them as solid or double.
 Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Bar borders and bar tabs are saved in ODT, but other programs do not show them.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Letter effects (glow, colored shadow, reflection, outline and gradient) are saved in ODT, but other programs do not show them.
@@ -1556,3 +1557,7 @@ el archivo ya no está en su sitio	the file is no longer in its place
 no tienes permiso para leer ese archivo	you do not have permission to read that file
 es una carpeta, y no un archivo	it is a folder, not a file
 a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores	the end of a picture of the PDF is missing: it is shown with less detail or with other colours
+Tardaría demasiado en calcularse: las fórmulas leen muchas celdas para tantos resultados	It would take too long to calculate: the formulas read many cells for so many results
+al comprobar el archivo no salía lo mismo en «{}»; no se ha guardado nada	when the file was checked, it did not say the same at “{}”; nothing has been saved
+La conversión a ODT perdería texto en «{}»: no se ha guardado.	Converting to ODT would lose text at “{}”: it has not been saved.
+al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada	when the file was checked, slide {} was not the same; nothing has been saved

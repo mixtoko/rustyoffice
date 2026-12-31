@@ -4733,6 +4733,7 @@ LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	O 
 No se ha guardado: elige otra vez la contraseña	Não foi guardado: escolha novamente a palavra-passe
 «{}» no guardará todo lo que tiene el documento	«{}» não vai guardar tudo o que o documento tem
 Imprimir los comentarios al final	Imprimir os comentários no fim
+Imprimir en su sitio los comentarios que se muestran siempre	Imprimir no seu lugar os comentários que estão sempre visíveis
 RustyOffice tiene abierto este archivo ({})	O RustyOffice tem este ficheiro aberto ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	O RustyOffice tem este ficheiro aberto ({}): entretanto não é guardado automaticamente
 Microsoft Office tiene abierto este archivo ({})	O Microsoft Office tem este ficheiro aberto ({})
@@ -6722,3 +6723,8 @@ Regla horizontal	Régua horizontal
 Regla vertical	Régua vertical
 Color del subrayado	Cor do sublinhado
 Borde del fondo de los datos	Contorno do fundo dos dados
+Guardar una copia igualmente…	Guardar uma cópia mesmo assim…
+Lo que has escrito sigue abierto. En otro formato, como DOCX, se guarda todo.	O que escreveu continua aberto. Noutro formato, como DOCX, guarda-se tudo.
+Lo que has escrito sigue abierto. Puedes cambiar o borrar lo de ese sitio y volver a guardar, o guardar una copia, que ahí puede no decir lo mismo.	O que escreveu continua aberto. Pode alterar ou eliminar o que está nesse sítio e voltar a guardar, ou guardar uma cópia, que aí pode não dizer o mesmo.
+Puede no decir lo mismo donde falló la comprobación	Pode não dizer o mesmo onde a verificação falhou
+Queda una copia de recuperación, por si se cierra el programa.	Fica uma cópia de recuperação, para o caso de o programa se fechar.

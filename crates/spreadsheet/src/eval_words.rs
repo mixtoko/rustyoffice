@@ -37,6 +37,9 @@ fn to_half(t: &str) -> String {
             o.extend(char::from_u32(x - 0xFEE0));
         } else if x == 0x3000 {
             o.push(' ');
+        } else if !(0x3001..=0x30FF).contains(&x) {
+            // Nearly all of them: they are not looked for among the kana.
+            o.push(c);
         } else if let Some(i) = KANA.chars().position(|k| k == c) {
             o.extend(char::from_u32(0xFF61 + i as u32));
         } else if let Some((i, mark)) = KANA.chars().enumerate().find_map(|(i, k)| (1..=2).find(|m| voiced(k, *m) == Some(c)).map(|m| (i, m))) {
@@ -416,6 +419,7 @@ mod tests {
         assert_eq!((width("aé"), width("日本"), width("aア")), (2, 4, 3));
         assert_eq!((left_b("日本", 3), right_b("日本", 3)), ("日 ".to_string(), " 本".to_string()));
         assert_eq!(to_half("ＡＢＣ　ガパ"), "ABC ｶﾞﾊﾟ");
+        assert_eq!(to_half("aé漢。・゛ヴひ"), "aé漢｡･ﾞｳﾞひ");
         assert_eq!(to_full("ABC ｶﾞﾊﾟ"), "ＡＢＣ　ガパ");
     }
     #[test]

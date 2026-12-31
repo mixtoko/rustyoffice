@@ -270,6 +270,9 @@ pub fn read<'a>(book: &Book, b: &'a [u8], there: &dyn Fn(&str) -> bool, budget: 
                 if f & 1 != 0 {
                     x.push_str(" pageOrder=\"overThenDown\"");
                 }
+                if f & 0x20 != 0 {
+                    x.push_str(if f & 0x100 != 0 { " cellComments=\"atEnd\"" } else { " cellComments=\"asDisplayed\"" });
+                }
                 x.push_str("/>");
             }
             479 => {

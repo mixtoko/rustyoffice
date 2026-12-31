@@ -1355,7 +1355,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             general.extend(self.default.clone());
             general.extend(c.master.as_ref().and_then(|p| p.node.path(&["txStyles", "otherStyle"])).cloned());
         }
-        for p in tx.all_items("p").take(10_000) {
+        for p in tx.all_items("p").take(super::MAX_PARAGRAPHS) {
             let ppr = p.child("pPr");
             let level = num::<u8>(ppr, "lvl").unwrap_or(0).min(8);
             let k = format!("lvl{}pPr", level + 1);

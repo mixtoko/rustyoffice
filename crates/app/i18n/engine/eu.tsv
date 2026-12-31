@@ -1388,6 +1388,7 @@ Las animaciones de las letras se guardan en ODT, pero otros programas las enseñ
 Las diagonales de las celdas se guardan en ODT, pero otros programas no las enseñan.	Gelaxken diagonalak ODTn gordetzen dira, baina beste programek ez dituzte erakusten.
 Las filas ocultas de las tablas se guardan en ODT, pero otros programas las enseñan.	Taulen errenkada ezkutuak ODTn gordetzen dira, baina beste programek erakutsi egiten dituzte.
 Las sangrías que cambian de lado en las páginas pares se guardan en ODT, pero otros programas las enseñan como las de las impares.	Orrialde bikoitietan aldez aldatzen diren koskak ODTn gordetzen dira, baina beste programek bakoitietakoak bezala erakusten dituzte.
+Los encabezados y pies que van sobre el texto se guardan en ODT, pero otros programas apartan el texto.	Testuaren gainean doazen goiburuak eta oinak ODTn gordetzen dira, baina beste programek testua baztertzen dute.
 Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.	Ertz hirukoitzak eta uhinduak ODTn gordetzen dira, baina beste programek jarraitu edo bikoitz gisa erakusten dituzte.
 Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Barra-ertzak eta barra-tabuladoreak ODTn gordetzen dira, baina beste programek ez dituzte erakusten.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Letren efektuak (distira, koloretako itzala, isla, ingerada eta gradientea) ODTn gordetzen dira, baina beste programek ez dituzte erakusten.
@@ -1535,3 +1536,7 @@ el archivo ya no está en su sitio	fitxategia ez dago jada bere lekuan
 no tienes permiso para leer ese archivo	ez duzu fitxategi hori irakurtzeko baimenik
 es una carpeta, y no un archivo	karpeta bat da, ez fitxategi bat
 a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores	PDFko irudi bati amaiera falta zaio: xehetasun gutxiagorekin edo beste kolore batzuekin ikusten da
+Tardaría demasiado en calcularse: las fórmulas leen muchas celdas para tantos resultados	Denbora gehiegi beharko luke kalkulatzeko: formulek gelaxka asko irakurtzen dituzte hainbeste emaitzatarako
+al comprobar el archivo no salía lo mismo en «{}»; no se ha guardado nada	fitxategia egiaztatzean ez zen gauza bera ateratzen hemen: «{}»; ez da ezer gorde
+La conversión a ODT perdería texto en «{}»: no se ha guardado.	ODTra bihurtzean testua galduko litzateke hemen: «{}»; ez da gorde.
+al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada	fitxategia egiaztatzean {}. diapositiba ez zen berdina; ez da ezer gorde

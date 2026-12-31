@@ -1388,6 +1388,7 @@ Las animaciones de las letras se guardan en ODT, pero otros programas las enseñ
 Las diagonales de las celdas se guardan en ODT, pero otros programas no las enseñan.	Diagonalen van cellen worden in ODT opgeslagen, maar andere programma's tonen ze niet.
 Las filas ocultas de las tablas se guardan en ODT, pero otros programas las enseñan.	Verborgen tabelrijen worden in ODT opgeslagen, maar andere programma's tonen ze.
 Las sangrías que cambian de lado en las páginas pares se guardan en ODT, pero otros programas las enseñan como las de las impares.	Inspringingen die op even pagina's van kant wisselen, worden in ODT opgeslagen, maar andere programma's tonen ze zoals op oneven.
+Los encabezados y pies que van sobre el texto se guardan en ODT, pero otros programas apartan el texto.	Kop- en voetteksten die over de tekst vallen worden in ODT opgeslagen, maar andere programma's schuiven de tekst opzij.
 Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.	Drievoudige en golvende randen worden in ODT opgeslagen, maar andere programma's tonen ze als doorgetrokken of dubbel.
 Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Balkranden en balktabs worden in ODT opgeslagen, maar andere programma's tonen ze niet.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Effecten van letters (gloed, gekleurde schaduw, weerspiegeling, omtrek en kleurverloop) worden in ODT opgeslagen, maar andere programma's tonen ze niet.
@@ -1535,3 +1536,7 @@ el archivo ya no está en su sitio	het bestand staat niet meer op zijn plaats
 no tienes permiso para leer ese archivo	u hebt geen toestemming om dat bestand te lezen
 es una carpeta, y no un archivo	dat is een map, geen bestand
 a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores	het einde van een afbeelding in de pdf ontbreekt: ze wordt met minder details of in andere kleuren weergegeven
+Tardaría demasiado en calcularse: las fórmulas leen muchas celdas para tantos resultados	Het berekenen zou te lang duren: de formules lezen veel cellen voor zoveel resultaten
+al comprobar el archivo no salía lo mismo en «{}»; no se ha guardado nada	bij controle van het bestand was de inhoud bij ‘{}’ niet hetzelfde; er is niets opgeslagen
+La conversión a ODT perdería texto en «{}»: no se ha guardado.	Bij conversie naar ODT zou tekst verloren gaan bij ‘{}’: het is niet opgeslagen.
+al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada	bij controle van het bestand was dia {} niet hetzelfde; er is niets opgeslagen

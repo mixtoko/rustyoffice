@@ -183,7 +183,7 @@ fn how_a_sheet_is_printed_and_seen() {
     let (o, x, _) = sheet(&format!("<sheetViews><sheetView view=\"pageBreakPreview\" zoomScale=\"70\" zoomScaleNormal=\"120\" workbookViewId=\"0\"/></sheetViews><sheetData/><pageSetup {}/>", all.join(" ")));
     has(&x, &all);
     has(&x, &[" view=\"pageBreakPreview\" zoomScale=\"70\" zoomScaleNormal=\"120\""]);
-    has(&part(&o, "styles.xml"), &["style:print=\"annotations charts"]);
+    has(&part(&o, "styles.xml"), &["ro:comments=\"as-displayed\"", "style:print=\"charts"]);
     // Without zeros nor charts on paper: OpenDocument has it, and it comes back.
     let (o, x, _) = sheet("<sheetData/><pageSetup xmlns:ro=\"urn:rustyoffice\" ro:without=\"zeros charts\"/>");
     has(&part(&o, "styles.xml"), &["style:print=\"drawings objects\""]);

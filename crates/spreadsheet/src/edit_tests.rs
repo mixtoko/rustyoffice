@@ -1618,3 +1618,73 @@ fn carriage_returns_do_not_stop_saving() {
     e.put_brought(&mut l, 0, (5, 0), &t, None).unwrap();
     assert_eq!(ve(&saved(&mut e, &l), 0, "A7"), "999999\n9999999999");
 }
+/// A number too big to be one is an error, wherever it comes from: no file could say it, and the workbook could
+/// not be saved.
+#[test]
+fn endless_numbers_do_not_stop_saving() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "1E308"), ("A2", "-1E308"), ("A3", "1E308"), ("B1", "2"), ("B2", "1"), ("B3", "7")]);
+    let some = ["CORREL(A1:A3,B1:B3)", "SLOPE(A1:A3,B1:B3)", "COVAR(A1:A3,A1:A3)", "FVSCHEDULE(A1,A1:A3)", "SUMX2MY2(A1:A3,B1:B3)", "SUMX2PY2(A1:A3,B1:B3)", "SUMXMY2(A1:A3,B1:B3)"];
+    for (k, t) in some.iter().enumerate() {
+        e.write(&mut l, 0, vec![(k as u32, 3, format!("={}", crate::functions::to_local(t)))]).unwrap();
+    }
+    for k in 0..some.len() {
+        assert!(ve(&l, 0, &format!("D{}", k + 1)).starts_with('#'), "{}: {}", some[k], ve(&l, 0, &format!("D{}", k + 1)));
+    }
+    assert_eq!(all(&saved(&mut e, &l)), all(&l));
+    // Many at once, that go straight to the file.
+    put(&mut e, &mut l, &[("E1", "=SUMAX2MASY2($A$1:$A$3;$B$1:$B$3)")]);
+    e.fill_in(&mut l, 0, r("E1"), r("E1:E200000")).unwrap();
+    let back = saved(&mut e, &l);
+    assert_eq!([ve(&l, 0, "E200000"), ve(&back, 0, "E1"), ve(&back, 0, "E200000")], ["#¡NUM!"; 3]);
+}
+/// Those that a file already has, that no program writes, do not stop it either.
+#[test]
+fn endless_numbers_of_a_file() {
+    for t in ["1E999", "-1E999", "INF", "NaN"] {
+        let (mut l, mut e) = empty();
+        put(&mut e, &mut l, &[("A1", "12345"), ("A2", "=A1*2")]);
+        let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let p = "xl/worksheets/sheet1.xml";
+        let s = String::from_utf8(q.part(p).unwrap()).unwrap();
+        assert!(s.contains("<v>12345</v>") && s.contains("<v>24690</v>"), "{s}");
+        q.set(p, s.replace("<v>12345</v>", &format!("<v>{t}</v>")).replace("<v>24690</v>", &format!("<v>{t}</v>")).into_bytes());
+        let (mut l, mut e) = open(&q.write().unwrap());
+        put(&mut e, &mut l, &[("B1", "1")]);
+        let mut e2 = Editor::new(saved_bytes(&mut e, &l, t), false).unwrap();
+        let (mut l, _) = open(&e2.bytes(&l).unwrap());
+        // Everything is written again.
+        e2.insert(&mut l, 0, Axis2::Rows, 0, 1).unwrap();
+        saved_bytes(&mut e2, &l, t);
+    }
+}
+fn saved_bytes(e: &mut Editor, l: &Workbook, what: &str) -> Vec<u8> {
+    e.bytes(l).unwrap_or_else(|m| panic!("{what}: {m}"))
+}
+/// More than fits in a whole number closed the program, or left it working for ever.
+#[test]
+fn huge_arguments_end() {
+    let (mut l, mut e) = empty();
+    let list = [
+        ("SUBTOTAL(-1E+308,B1:B2)", "#¡VALOR!"), ("EDATE(1,1E+308)", "#¡NUM!"), ("EDATE(1,-1E+308)", "#¡NUM!"), ("EOMONTH(1,1E+308)", "#¡NUM!"), ("EOMONTH(1,-1E+308)", "#¡NUM!"),
+        ("PERMUT(1E+308,1E+308)", "#¡NUM!"), ("PERMUT(5,2)", "20"), ("PERMUT(5,0)", "1"), ("PERMUT(1E+15,2)", "1E+30"),
+        ("CHISQ.INV(0.5,1E+308)", "#¡NUM!"), ("CHISQ.INV.RT(0.5,1E+11)", "#¡NUM!"), ("CHISQ.DIST.RT(1,1E+308)", "#¡NUM!"), ("ROUND(CHISQ.INV(0.5,10000000000),-1)", "10000000000"),
+        ("GAMMA.INV(0.5,1E+308,1)", "#¡NUM!"), ("GAMMA.DIST(1,1E+308,1,TRUE)", "#¡NUM!"), ("BETA.INV(0.5,1,1E+308)", "#¡NUM!"), ("BETA.DIST(0.5,1E+308,1,TRUE)", "#¡NUM!"),
+        ("VDB(1,0,1E+308,0,1E+308)", "#¡NUM!"), ("CUMIPMT(0.1,1E+308,1,1,1E+308,0)", "#¡NUM!"), ("CUMPRINC(0.1,1E+308,1,1,1E+308,0)", "#¡NUM!"),
+    ];
+    for (k, (t, is)) in list.iter().enumerate() {
+        e.write(&mut l, 0, vec![(k as u32, 3, format!("={}", crate::functions::to_local(t)))]).unwrap();
+        assert_eq!(ve(&l, 0, &format!("D{}", k + 1)), *is, "{t}");
+    }
+    saved(&mut e, &l);
+}
+/// Characters that no XML has are not taken in a name: an ODS lost them, and the sheet had another one.
+#[test]
+fn names_of_sheets_without_what_no_file_has() {
+    let (mut l, mut e) = empty();
+    for t in ["a\u{fffe}", "\u{ffff}", "a\u{1}"] {
+        assert!(e.rename(&mut l, 0, t).is_err(), "{t:?}");
+    }
+    e.rename(&mut l, 0, "_x0041_ 😀 & <b>").unwrap();
+    assert_eq!(saved(&mut e, &l).sheets[0].name, "_x0041_ 😀 & <b>");
+}

@@ -26,6 +26,10 @@ mod cache;
 mod totals;
 #[path = "eval_stats.rs"]
 mod stats;
+/// Upper regularized incomplete gamma function.
+pub(crate) fn gamma_right(a: f64, x: f64) -> f64 {
+    stats::gamma_pq(a, x).1
+}
 #[path = "eval_engineering.rs"]
 mod engineering;
 #[path = "eval_finance.rs"]
@@ -44,7 +48,7 @@ mod lambda;
 mod pivotdata;
 pub use cache::Cache;
 pub use more::{CALC, SPILL};
-pub(crate) use more::{erfc, normal_inv, is_array, is_legacy, variable_name};
+pub(crate) use more::{Working, erfc, normal_inv, is_array, is_legacy, variable_name};
 #[path = "eval_lift.rs"]
 mod lift;
 #[path = "eval_refs.rs"]
@@ -167,6 +171,10 @@ fn number(t: &str) -> Option<f64> {
 }
 
 impl Value {
+    /// The same, or the error of a number too big to be one: no cell has an infinite one, and no file could say it.
+    pub(crate) fn finite(self) -> Value {
+        if matches!(self, Value::Num(n) if !n.is_finite()) { Value::Error(NUM) } else { self }
+    }
     pub fn num(&self) -> Option<f64> {
         match self {
             Num(n) => Some(*n),
@@ -1369,27 +1377,9 @@ impl<'a> Ctx<'a> {
                 let found = match mode {
                     0 | 2 => self.lookup_in(&x, &l, 0, mode == 2, order < 0),
                     m => {
-                        let mut v = l.v.clone();
-                        if order < 0 {
-                            v.reverse();
-                        }
                         // It does not need to be sorted: the closest one is chosen.
-                        let side = if m < 0 { Ordering::Less } else { Ordering::Greater };
-                        let mut best: Option<usize> = None;
-                        for (i, y) in v.iter().enumerate() {
-                            if std::mem::discriminant(&x) != std::mem::discriminant(y) {
-                                continue;
-                            }
-                            let c = compare(y, &x);
-                            if c == Some(Ordering::Equal) {
-                                best = Some(i);
-                                break;
-                            }
-                            if c == Some(side) && best.is_none_or(|j| compare(y, &v[j]) == Some(side.reverse())) {
-                                best = Some(i);
-                            }
-                        }
-                        best.ok_or(ND).map(|i| if order < 0 { v.len() - 1 - i } else { i })
+                        self.spend(if self.cache.is_some() { 1 } else { l.v.len() as u64 });
+                        l.nearest(&x, m < 0, order < 0).ok_or(ND)
                     }
                 };
                 let i = match found {
@@ -1420,7 +1410,7 @@ impl<'a> Ctx<'a> {
             return Error(VALUE);
         }
         match self.special(n, a) {
-            Some(r) => r.unwrap_or_else(Error),
+            Some(r) => r.unwrap_or_else(Error).finite(),
             None => self.scale_cmd(n, &a.iter().map(|e| self.eval(e)).collect::<Vec<_>>()),
         }
     }
@@ -1650,7 +1640,7 @@ impl<'a> Ctx<'a> {
                     let k = num(0)? as i64;
                     let (k, every) = if k > 100 { (k - 100, true) } else { (k, false) };
                     let f = ["AVERAGE", "COUNT", "COUNTA", "MAX", "MIN", "PRODUCT", "STDEV.S", "STDEV.P", "SUM", "VAR.S", "VAR.P"];
-                    let f = *usize::try_from(k - 1).ok().and_then(|k| f.get(k)).ok_or(VALUE)?;
+                    let f = *usize::try_from(k).ok().and_then(|k| k.checked_sub(1)).and_then(|k| f.get(k)).ok_or(VALUE)?;
                     if let (Some(c), [Expr::R(_)], "SUM" | "AVERAGE" | "MAX" | "MIN" | "COUNT" | "COUNTA") = (self.cache, &a[1..], f) {
                         if let Some(Ok((h, g))) = self.one_range(&a[1..]) {
                             let t = self.total(c, h, g, totals::Which::Subtotal { hidden: every })?;
@@ -1724,7 +1714,7 @@ impl<'a> Ctx<'a> {
                 "NETWORKDAYS" | "WORKDAY" => {
                     let (begin, b) = (num(0)?.floor(), num(1)?.trunc());
                     let holidays: std::collections::HashSet<i64> = if a.len() > 2 { self.nums(&a[2..])?.iter().map(|x| x.floor() as i64).collect() } else { Default::default() };
-                    let workday = |d: i64| !matches!(date(d, self.workbook.f1904).3, 0 | 6) && !holidays.contains(&d);
+                    let working = more::Working { rest: [false, false, false, false, false, true, true], holidays, f1904: self.workbook.f1904 };
                     let begin = begin as i64;
                     if !(0..2_958_466).contains(&begin) {
                         return Err(NUM);
@@ -1735,17 +1725,9 @@ impl<'a> Ctx<'a> {
                         }
                         let end = b as i64;
                         let (x, y, s) = if end >= begin { (begin, end, 1.) } else { (end, begin, -1.) };
-                        return Ok(Num((x..=y).filter(|d| workday(*d)).count() as f64 * s));
+                        return Ok(Num(working.count(x, y) as f64 * s));
                     }
-                    let (mut d, mut remaining) = (begin, b.abs());
-                    while remaining > 0. {
-                        d += b.signum() as i64;
-                        if !(0..2_958_466).contains(&d) {
-                            return Err(NUM);
-                        }
-                        remaining -= workday(d) as u8 as f64;
-                    }
-                    Num(d as f64)
+                    Num(working.after(begin, b).ok_or(NUM)? as f64)
                 }
                 "NPV" => {
                     let r = num(0)?;
@@ -1769,7 +1751,7 @@ impl<'a> Ctx<'a> {
     }
     /// Functions of single values.
     fn scale_cmd(&self, n: &str, v: &[Value]) -> Value {
-        self.scalar_r(n, v).unwrap_or_else(Error)
+        self.scalar_r(n, v).unwrap_or_else(Error).finite()
     }
     fn scalar_r(&self, n: &str, v: &[Value]) -> R {
         let x0 = v.first().cloned().unwrap_or(Empty);
@@ -1803,12 +1785,13 @@ impl<'a> Ctx<'a> {
         let day = |i: usize| num(i).and_then(|x| if (0. ..2_958_466.).contains(&x) { Ok(x.floor() as i64) } else { Err(NUM) });
         let add_months = |d: i64, m: f64, last: bool| {
             let (y, mm, dd, _) = calendar(d, f1904);
-            let k = y * 12 + mm as i64 - 1 + m.trunc() as i64;
+            // More than those is no date, and it could not be added.
+            let k = y * 12 + mm as i64 - 1 + m.clamp(-1e6, 1e6) as i64;
             let (y, mm) = (k.div_euclid(12), k.rem_euclid(12) as u32 + 1);
             if dd == 0 && !last {
                 return series(y, mm, 1, f1904).map(|s| s - 1.).ok_or(NUM);
             }
-            (0..4).find_map(|r| series(y, mm, if last { 31 } else { dd } - r, f1904)).ok_or(NUM)
+            (0..4).find_map(|r| series(y, mm, (if last { 31u32 } else { dd }).saturating_sub(r), f1904)).ok_or(NUM)
         };
         match n {
             "TRUE" => Ok(Log(true)),
@@ -2055,11 +2038,17 @@ impl<'a> Ctx<'a> {
             }
             "COMBIN" => {
                 let (x, k) = (num(0)?.trunc(), num(1)?.trunc());
-                if k < 0. || x < k || x > 1e6 {
+                if k < 0. || x < k {
                     return Err(NUM);
                 }
                 let k = k.min(x - k);
-                o((1..=k as u64).fold(1., |a, i| a * (x - k + i as f64) / i as f64).round())
+                // It only grows, and is soon more than a number can be.
+                let (mut c, mut i) = (1., 0.);
+                while i < k && f64::is_finite(c) {
+                    i += 1.;
+                    c = c * (x - k + i) / i;
+                }
+                o(c.round())
             }
             "RAND" => Ok(Num(random())),
             "RANDBETWEEN" => {
@@ -2192,7 +2181,14 @@ impl<'a> Ctx<'a> {
                 let d = day(0)?;
                 let kind = if n == "ISOWEEKNUM" { 21 } else { opt(1, 1.)? as i64 };
                 // Days elapsed in the year of that date.
-                let day_of_year = |d: i64| (1..=366).find(|k| date(d - k, f1904).0 != date(d, f1904).0).unwrap_or(1) - 1;
+                let day_of_year = |d: i64| {
+                    let (year, mut same, mut other) = (date(d, f1904).0, 0, 366);
+                    while other - same > 1 {
+                        let k = (same + other) / 2;
+                        *if date(d - k, f1904).0 == year { &mut same } else { &mut other } = k;
+                    }
+                    same
+                };
                 match kind {
                     21 => {
                         let thursday = d - (date(d, f1904).3 as i64 + 6) % 7 + 3;

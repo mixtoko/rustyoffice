@@ -89,6 +89,8 @@ pub struct PageLook {
     pub first_page: Option<u32>,
     /// The comments of the cells, after the sheet.
     pub comments: bool,
+    /// Those that are always shown, beside their cells. A file says one thing or the other.
+    pub notes_in_place: bool,
     pub without: [bool; 4],
 }
 /// Size and repeated rows and columns, as [`Editor::fit_to_pages`] and [`Editor::print_titles`] take them.
@@ -148,7 +150,7 @@ impl Editor {
                 s.print_titles(l, i, size.rows, size.cols)
             })?;
             let p = &mut Arc::make_mut(&mut l.sheets[i]).print;
-            (p.gridlines, p.headings, p.centered, p.across, p.first_page, p.comments, p.without) = (look.gridlines, look.headings, look.centered, look.across, look.first_page, look.comments, look.without);
+            (p.gridlines, p.headings, p.centered, p.across, p.first_page, p.comments, p.notes_in_place, p.without) = (look.gridlines, look.headings, look.centered, look.across, look.first_page, look.comments, look.notes_in_place && !look.comments, look.without);
             s.k[i].print = true;
             Ok(())
         })

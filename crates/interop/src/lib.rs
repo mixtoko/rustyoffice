@@ -73,6 +73,39 @@ fn linked(ooxml: &[u8]) -> Vec<u8> {
 /// What the diagrams say.
 const LIST: &str = "Dirección\n    Compras\n    Ventas & más\nTaller\nCalidad";
 /// The width of a text at size 1, that of a wide letter: no fonts are needed to make the samples.
-fn width(s: &str, _bold: bool) -> f32 {
+pub fn width(s: &str, _bold: bool) -> f32 {
     s.chars().count() as f32 * 0.6
+}
+
+/// Does something with each unusual text in each place, that says whether it was taken and what was not right. Unless
+/// `every` one is wanted, a third of them in each place, other ones in the next, and all of them in the first places.
+pub fn each_odd_text(every: bool, places: impl Iterator<Item = &'static str>, act: &(dyn Fn(usize, &str) -> (bool, Result<(), String>) + Sync)) {
+    let (places, texts): (Vec<&str>, _) = (places.collect(), testdir::odd::texts());
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let found = std::sync::Mutex::new(vec![]);
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| loop {
+                let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(place) = places.get(k) else { return };
+                let mut taken = false;
+                for (_, t) in texts.iter().enumerate().filter(|(j, t)| every || k < 3 || t.len() < 10_000 && (j + k) % 3 == 0) {
+                    let short: String = t.chars().take(20).collect();
+                    let bad = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| act(k, t))) {
+                        Ok((ok, r)) => {
+                            taken |= ok;
+                            r.err()
+                        }
+                        Err(_) => Some("it closes".into()),
+                    };
+                    found.lock().unwrap().extend(bad.map(|m| format!("{place} {short:?}: {m}")));
+                }
+                if !taken {
+                    found.lock().unwrap().push(format!("{place} takes nothing"));
+                }
+            });
+        }
+    });
+    let found = found.into_inner().unwrap();
+    assert!(found.is_empty(), "{} not right:\n{}", found.len(), found.join("\n"));
 }

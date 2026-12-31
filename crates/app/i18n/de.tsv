@@ -4733,6 +4733,7 @@ LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Li
 No se ha guardado: elige otra vez la contraseña	Nicht gespeichert: Wählen Sie das Kennwort erneut
 «{}» no guardará todo lo que tiene el documento	„{}“ behält nicht alles, was das Dokument enthält
 Imprimir los comentarios al final	Kommentare am Ende drucken
+Imprimir en su sitio los comentarios que se muestran siempre	Immer angezeigte Kommentare an ihrer Stelle drucken
 RustyOffice tiene abierto este archivo ({})	RustyOffice hat diese Datei geöffnet ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice hat diese Datei geöffnet ({}): Solange wird sie nicht automatisch gespeichert
 Microsoft Office tiene abierto este archivo ({})	Microsoft Office hat diese Datei geöffnet ({})
@@ -6722,3 +6723,8 @@ Regla horizontal	Horizontales Lineal
 Regla vertical	Vertikales Lineal
 Color del subrayado	Unterstreichungsfarbe
 Borde del fondo de los datos	Umrandung des Datenhintergrunds
+Guardar una copia igualmente…	Trotzdem Kopie speichern…
+Lo que has escrito sigue abierto. En otro formato, como DOCX, se guarda todo.	Was Sie geschrieben haben, ist weiterhin geöffnet. In einem anderen Format wie DOCX wird alles gespeichert.
+Lo que has escrito sigue abierto. Puedes cambiar o borrar lo de ese sitio y volver a guardar, o guardar una copia, que ahí puede no decir lo mismo.	Was Sie geschrieben haben, ist weiterhin geöffnet. Sie können den Inhalt an dieser Stelle ändern oder löschen und erneut speichern oder eine Kopie speichern, die dort abweichen kann.
+Puede no decir lo mismo donde falló la comprobación	Wo die Prüfung fehlgeschlagen ist, kann der Inhalt abweichen
+Queda una copia de recuperación, por si se cierra el programa.	Es gibt eine Wiederherstellungskopie, falls das Programm geschlossen wird.
