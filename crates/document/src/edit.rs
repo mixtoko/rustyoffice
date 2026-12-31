@@ -4300,7 +4300,7 @@ impl Editor {
                 CharFormat::Grow(_) => {}
                 CharFormat::Size(t) => set(&["sz", "szCs"], &[("val", &((t * 2.).round().clamp(2., 3276.) as i32).to_string())]),
                 CharFormat::Font(f) => {
-                    let f = self.font_with_features(r, f);
+                    let f = self.font_with_features(r, ooxml::typeface(f));
                     let e = self.e("rFonts", &[("ascii", f), ("hAnsi", f), ("eastAsia", f), ("cs", f)]);
                     r.remove("rFonts");
                     insert(r, e, R_ORDER);
@@ -5187,6 +5187,31 @@ impl Editor {
         assert!(other.is_none_or(|o| o == b), "another file from what is held");
         b
     }
+    /// The same for a copy to be recovered, or of what cannot be saved: it is better than none though it does not
+    /// say the same as the document, if it can be opened. For `others`, as [`Editor::bytes`].
+    pub fn copy_bytes(&mut self, others: bool) -> R<Vec<u8>> {
+        self.put_parts();
+        let b = openable(self.written()?)?;
+        if others { self.for_others(b) } else { Ok(b) }
+    }
+    /// Changes a paragraph without anything else knowing, for the tests of whoever saves: there should be no other
+    /// way to have a file that does not say the same as the document.
+    #[doc(hidden)]
+    pub fn spoil(&mut self, t: &str) {
+        fn first(b: &mut [Block], t: &str) -> bool {
+            b.iter_mut().any(|x| match x {
+                Block::Paragraph(p) => p.chunks.iter_mut().any(|c| {
+                    let is = matches!(&c.content, RunContent::Text(s) if !s.is_empty());
+                    if is {
+                        c.content = RunContent::Text(t.into());
+                    }
+                    is
+                }),
+                _ => false,
+            })
+        }
+        self.doc.sections.iter_mut().any(|s| first(&mut s.blocks, t));
+    }
     /// Moves what has changed into the package.
     fn put_parts(&mut self) {
         self.mend();
@@ -5218,8 +5243,18 @@ fn said(d: &Document, marked: &HashSet<(&'static str, String)>) -> Vec<String> {
     let mut v = vec![];
     all_paragraphs(d, &mut |p| v.push(p.logical()));
     let parent = |c: &crate::Comment| c.parent.and_then(|p| d.comments.get(p)).map(|p| p.id.clone());
-    v.extend(d.comments.iter().filter(|c| marked.contains(&("comment", c.id.clone()))).map(|c| format!("{}|{}|{:?}|{}", c.author, c.text, parent(c), c.resolved)));
+    v.extend(d.comments.iter().filter(|c| marked.contains(&("comment", c.id.clone()))).map(|c| format!("{} ({}) {:?} {}", c.text, c.author, parent(c), c.resolved)));
     v
+}
+/// The file, if it can be opened.
+fn openable(b: Vec<u8>) -> R<Vec<u8>> {
+    let b = std::sync::Arc::new(b);
+    let mut q = Package::from_shared(b.clone()).map_err(err)?;
+    let part = q.primary().map_err(err)?;
+    let root = Tree::read(&q.part(&part).map_err(err)?).map_err(err)?.root.to_node();
+    Document::read(&mut q, &part, &root, &mut Default::default()).map_err(err)?;
+    drop(q);
+    Ok(std::sync::Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
 }
 /// The file, once read again to see that it says that. Each form of the text goes away as soon as
 /// the next one is there.
@@ -5236,8 +5271,12 @@ fn checked(b: Vec<u8>, wanted: &[String], marked: &HashSet<(&'static str, String
         Document::read(&mut q, &part, &root, &mut Default::default())
     })()
     .map_err(err)?;
-    if said(&read, marked) != wanted {
-        return Err("al comprobar el archivo no salía lo mismo; no se ha tocado el original".into());
+    let read = said(&read, marked);
+    if read != wanted {
+        return Err(match ooxml::first_difference(wanted, &read) {
+            Some(t) => format!("al comprobar el archivo no salía lo mismo en «{t}»; no se ha guardado nada"),
+            None => "al comprobar el archivo no salía lo mismo; no se ha tocado el original".into(),
+        });
     }
     drop(read);
     Ok(std::sync::Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
@@ -5270,6 +5309,10 @@ impl Held {
         // Only the file is needed to check it.
         drop(e);
         checked(b, &said, &marked)
+    }
+    /// What [`Editor::copy_bytes`] would have given, for this program.
+    pub fn copy_bytes(self) -> R<Vec<u8>> {
+        openable(self.editor()?.0.written()?)
     }
     /// What [`Editor::bytes`] would have given.
     pub fn bytes(self) -> R<Vec<u8>> {

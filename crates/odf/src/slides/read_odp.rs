@@ -655,7 +655,7 @@ fn id_odf(e: &El) -> Option<&str> {
 /// Paragraphs of a shape's text in order, with their `xml:id` or `text:id` (nested shapes and
 /// tables are not its text).
 fn text_paragraphs<'e>(e: &'e El, o: &mut Vec<Option<&'e str>>, depth: usize) {
-    if depth > 12 || o.len() > 10_000 {
+    if depth > 12 || o.len() >= super::MAX_PARAGRAPHS {
         return;
     }
     for c in e.elems() {
@@ -1727,7 +1727,7 @@ impl<'a, 'b> Odp<'a, 'b> {
 
     fn block(&self, content: &El, b: &Base<'a>, level: u8, list: Option<&'a El>, o: &mut Vec<Paragraph>) {
         for e in content.elems() {
-            if o.len() > 10_000 {
+            if o.len() >= super::MAX_PARAGRAPHS {
                 return;
             }
             match &*e.n {

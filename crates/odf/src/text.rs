@@ -174,7 +174,10 @@ fn from_docx_inside(ooxml: &[u8], say: Option<InSection>) -> ConvResult {
         read.pop();
     }
     if read != texts || before.1 != after.1 {
-        return Err("La conversión a ODT perdería texto: no se ha guardado.".into());
+        return Err(match ooxml::first_difference(&texts, &read).or_else(|| ooxml::first_difference(&before.1, &after.1)) {
+            Some(t) => format!("La conversión a ODT perdería texto en «{t}»: no se ha guardado."),
+            None => "La conversión a ODT perdería texto: no se ha guardado.".into(),
+        });
     }
     Ok(Converted { bytes, warnings: work.with_lost(doc.warnings) })
 }

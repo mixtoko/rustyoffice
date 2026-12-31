@@ -498,3 +498,82 @@ fn a_file_that_does_not_say_the_same() {
         assert_eq!(b.app.tabs[0].note, None, "{behind}");
     }
 }
+
+/// Whoever cannot save because of something in the document is told where it is and what can be done, has a copy to
+/// be recovered already, and can save another one that has all the rest.
+#[test]
+fn what_cannot_be_saved_can_be_copied() {
+    let anyway = Action::Shared(super::super::shared::Cmd::File(super::super::shared::files::Op::CopyAnyway));
+    for ext in KINDS.into_iter().filter(|e| *e != "csv") {
+        for behind in [false, true] {
+            let what = format!("{ext} {behind}");
+            let (t, p, mut b) = opened("refused", ext);
+            change(&mut b, 1);
+            let place = match &mut b.app.tabs[0].view {
+                View::Word(v) => {
+                    v.editor_mut().unwrap().spoil("nothing like it");
+                    "«nothing like it "
+                }
+                View::Slides(v) => {
+                    v.editor.as_mut().unwrap().spoil(1);
+                    "la diapositiva 2;"
+                }
+                _ => {
+                    b.app.edit(|_, v| { ::spreadsheet::edit::Editor::spoil(&mut v.workbook, 0, (1, 1), (0, 1)); Ok(()) });
+                    "la celda B1 de «"
+                }
+            };
+            let was = std::fs::read(&p).unwrap();
+            if behind {
+                b.action(Action::Save);
+                b.app.finish_saving();
+            } else {
+                b.app.write_to(p.clone());
+            }
+            assert!(std::fs::read(&p).unwrap() == was && b.app.tabs[0].is_modified(), "{what}");
+            let q = b.app.prompt.as_ref().expect("it is told");
+            assert_eq!(q.buttons.iter().map(|x| x.1).collect::<Vec<_>>(), [anyway, Action::SaveAs, Action::Cancelled], "{what}: {}", q.detail);
+            assert!(q.detail.contains(place) && q.detail.contains("sigue abierto") && q.detail.contains(".\nLo que"), "{what}: {}", q.detail);
+            // The copy may take longer than whoever reads that waits for it.
+            b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(60));
+            let end = if ext.starts_with('o') { ["docx", "xlsx", "pptx"][["odt", "ods", "odp"].iter().position(|x| *x == ext).unwrap()] } else { ext };
+            let copy = std::fs::read_dir(t.join("copies")).unwrap().flatten().map(|e| e.path()).find(|e| e.extension().is_some_and(|x| x == end)).expect("a copy");
+            let all = |s: &str| match end {
+                "docx" => s.contains("x") && s.matches("some words").count() > 2500,
+                "xlsx" => s.contains("change 1"),
+                _ => s == "43",
+            };
+            assert!(all(&said(&copy)), "{what}");
+            // And one where it is wanted.
+            let id = b.app.tabs[0].id;
+            let Some(WindowCommand::SaveAs { purpose, .. }) = b.app.reply(anyway) else { panic!("{what}") };
+            let other = t.join(&format!("b.{ext}"));
+            b.app.handle_event(purpose.answer(id, Some(other.clone())));
+            b.app.finish_saving();
+            assert!(b.app.prompt.is_none() && all(&said(&other)), "{what}: {:?}", b.app.tabs[0].note);
+            assert!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains("falló la comprobación")), "{what}: {:?}", b.app.tabs[0].note);
+            // The document is still to be saved, and the next copy is one that is checked.
+            assert!(b.app.tabs[0].is_modified() && b.app.tabs[0].path == p, "{what}");
+            b.app.handle_event(SavePurpose::Copy.answer(id, Some(t.join(&format!("c.{ext}")))));
+            assert!(!t.join(&format!("c.{ext}")).exists(), "{what}");
+            assert_eq!(b.app.prompt.as_ref().map(|q| q.buttons.len()), Some(1), "{what}");
+        }
+    }
+}
+/// What only a format does not take says that others do; with a disk that fails there is nothing to change.
+#[test]
+fn what_can_be_done_depends_on_what_failed() {
+    let (_t, p, mut b) = opened("why", "odt");
+    change(&mut b, 1);
+    let mut told = |e: &str| {
+        b.app.is_not_written(0, &p, e, false);
+        let q = b.app.prompt.take().unwrap();
+        (q.detail, q.buttons.iter().map(|x| x.1).collect::<Vec<_>>())
+    };
+    for e in ["La conversión a ODT perdería texto en «uno»: no se ha guardado.", "La conversión a ODT perdería texto: no se ha guardado.", "El ODT escrito no se puede releer: roto"] {
+        let (detail, buttons) = told(e);
+        assert!(detail.contains("DOCX"), "{detail}");
+        assert_eq!(buttons, [Action::SaveAs, Action::Cancelled]);
+    }
+    assert_eq!(told("no queda espacio"), ("No queda espacio".into(), vec![Action::SaveAs, Action::Save, Action::Cancelled]));
+}

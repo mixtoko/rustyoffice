@@ -37,7 +37,7 @@ fn formulas(every: bool) -> Vec<String> {
             continue;
         }
         for (k, x) in ODD.iter().enumerate() {
-            if !every && (j + k) % 14 > 0 && *x != "1E+308" {
+            if !every && (j + k) % 4 > 0 && *x != "1E+308" {
                 continue;
             }
             v.push(format!("={}({})", f.english, vec![*x; n].join(",")));

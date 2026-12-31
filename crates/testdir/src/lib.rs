@@ -6,6 +6,7 @@
 //! test process for helpers that return a path outliving their scope; it is removed at exit.
 
 pub mod charts;
+pub mod odd;
 pub mod package;
 
 use std::ops::Deref;

@@ -5,6 +5,8 @@ use crate::ui::file::Prompt;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum Op {
     SaveCopy,
+    /// The same of what could not be saved, though the copy does not say all the same.
+    CopyAnyway,
     /// Asks how to make the pictures lighter, and then for the file.
     Lighter,
     SaveLighter,
@@ -73,6 +75,8 @@ pub(in crate::ui) struct State {
     pub alone: bool,
     /// Tab and file that could not be saved with its tracked changes, while it is asked.
     pub without_log: Option<(u64, PathBuf)>,
+    /// Tab whose next copy is written even if it does not say all that it has.
+    pub anyway: Option<u64>,
     /// Tabs whose RTF was written from here: there is nothing in it that is not in them.
     pub own_rtf: Vec<u64>,
     /// The tab that stays while all the others close.
@@ -118,7 +122,15 @@ impl App {
     }
     pub(super) fn files_op(&mut self, o: Op) -> Option<WindowCommand> {
         match o {
-            Op::SaveCopy => return self.save_as_for(SavePurpose::Copy),
+            Op::SaveCopy => {
+                self.shared.files.anyway = None;
+                return self.save_as_for(SavePurpose::Copy);
+            }
+            Op::CopyAnyway => {
+                let c = self.save_as_for(SavePurpose::Copy);
+                self.shared.files.anyway = self.tabs.get(self.current).map(|p| p.id).filter(|_| c.is_some());
+                return c;
+            }
             Op::Lighter => self.ask_lighter(),
             Op::SaveLighter => return self.save_as_for(SavePurpose::Lighter),
             Op::SaveAll => {
@@ -170,6 +182,7 @@ impl App {
         self.shared.files.copying = true;
         let r = self.save_not_export(id, path);
         self.shared.files.copying = false;
+        self.shared.files.anyway = None;
         r
     }
     /// Saves the first tab with changes; each save goes on with the next one.

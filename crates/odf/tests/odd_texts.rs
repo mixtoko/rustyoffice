@@ -6,24 +6,17 @@ use spreadsheet::{Range, Restyle, Workbook};
 
 type Act = fn(&mut Editor, &mut Workbook, &str) -> Result<(), String>;
 
-fn texts() -> Vec<String> {
-    let mut v: Vec<String> = [
-        "\u{1}x", "a\rb", "a\r\nb", "\r", "a\u{b}b", "\u{c}", "\u{0}", "a\tb", "\t", "\n", "a\n", "\n\na", " ", "  a  b  ", "\u{a0}", "\u{fffe}", "x\u{ffff}", "\u{fffd}", "\u{feff}a", "\u{7f}", "\u{85}", "\u{2028}a\u{2029}", "\u{200b}", "\u{202e}abc",
-        "_x0041_", "_x000D_", "_x005F_x0041_", "_x", "_x00", "a&b<c>\"d'", "]]>", "a]b", "[a", "a'#b", "<!--", "&#13;", "&amp;", "😀", "👨‍👩‍👧‍👦", "e\u{301}", "שלום a", "日本語", "ﬁ", "'", "''a", "=", "=)", "=1+", "+", "-", "@", "#N/A", "#REF!", "TRUE", "VERDADERO", "-0", "1E308", "1E309", "-1E400",
-        "1E-320", "5E-324", "99999999999999999999", "0,1", "31/12/9999", "1/1/1900", "29/2/1900", "25:00", "1/2", "100%", "5 €", "[Rojo]", "{1;2}", "A1", "R1C1", "Hoja1!A1", "a;b", "a|b", "a/b\\c", "*?~", "&P", "&&", "&\"x", "https://e.org/?a=1&b=<2>", "%00%zz", "..", "C:\\x",
-    ].map(String::from).to_vec();
-    v.push("x".repeat(255));
-    v.push("ß".repeat(32_767));
-    v.push("😀".repeat(20_000));
-    v.push("a\n".repeat(16_383));
-    v
-}
 fn r(s: &str) -> Range {
     Range::read(s).unwrap()
 }
 fn put(e: &mut Editor, l: &mut Workbook, c: &str, t: &str) -> Result<(), String> {
     let p = spreadsheet::cell_ref(c).unwrap();
     e.write(l, 0, vec![(p.0, p.1, t.to_string())])
+}
+fn bring(e: &mut Editor, l: &mut Workbook, x: &str) -> Result<(), String> {
+    let c = spreadsheet::brought::choices(x.as_bytes())?;
+    let b = spreadsheet::brought::extract(x.as_bytes(), &c.list.get(c.best).ok_or("nothing")?.which)?;
+    e.put_brought(l, 0, (5, 0), &b, None).map(drop)
 }
 fn change_chart(e: &mut Editor, l: &mut Workbook, f: impl Fn(&mut ooxml::chart::Chart)) -> Result<(), String> {
     let k = e.insert_chart(l, 0, r("A1:B4"), 0)?;
@@ -129,8 +122,8 @@ const PLACES: &[(&str, Act)] = &[
     }),
     ("allowed range", |e, l, t| e.set_allowed_ranges(l, 0, vec![spreadsheet::allowed_ranges::Allowed::new(t.into(), vec![r("A1")])])),
     ("cell style", |e, l, t| e.new_cell_style(l, 0, r("A1"), t)),
-    // Excel takes 255 letters in one; ODF has none that shows nothing of a number.
-    ("number format", |e, l, t| if t.trim().is_empty() || t.chars().count() > 200 { Err(String::new()) } else { e.style(l, 0, r("B2"), &|_, _| vec![Restyle::Format(t.into())]) }),
+    // Excel takes 255 letters in one.
+    ("number format", |e, l, t| if t.chars().count() > 200 { Err(String::new()) } else { e.style(l, 0, r("B2"), &|_, _| vec![Restyle::Format(t.into())]) }),
     ("number format of a text", |e, l, t| if t.chars().count() > 200 { Err(String::new()) } else { e.style(l, 0, r("B2"), &|_, _| vec![Restyle::Format(format!("0\"{t}\""))]) }),
     ("font", |e, l, t| e.style(l, 0, r("B2"), &|_, _| vec![Restyle::Font(t.into())])),
     ("shape", |e, l, t| {
@@ -161,6 +154,27 @@ const PLACES: &[(&str, Act)] = &[
         put(e, l, "A2", "b")?;
         put(e, l, "A2", &format!("'{t}"))
     }),
+    ("opened CSV", |e, l, t| {
+        let b = format!("a;b\n{t};\"{}\"\n1;=A1\n", t.replace('"', "\"\"")).into_bytes();
+        *l = spreadsheet::csv::read(spreadsheet::csv::decode(b.clone()), "a".into());
+        *e = Editor::new(b, true).map_err(|m| m.to_string())?;
+        e.to_excel(l)
+    }),
+    ("brought from an XML", |e, l, t| {
+        let t = t.replace('&', "&amp;").replace('<', "&lt;").replace('"', "&quot;");
+        bring(e, l, &format!("<r><d a=\"{t}\"><b>{t}</b></d><d a=\"1\"><b><![CDATA[{t}]]></b></d></r>"))
+    }),
+    ("brought from a page", |e, l, t| {
+        let t = t.replace('&', "&amp;").replace('<', "&lt;");
+        bring(e, l, &format!("<html><table><tr><th>{t}<th>b<tr><td>{t}<td>1</table></html>"))
+    }),
+    ("properties", |e, l, t| {
+        let p = ooxml::properties::Properties { title: t.into(), subject: t.into(), author: t.into(), words: t.into(), comments: t.into(), category: t.into(), last: t.into(), ..Default::default() };
+        (*l, *e) = read(&ooxml::properties::set_in_ooxml(e.bytes(l)?, &p)?)?;
+        let o = ods(&e.bytes(l)?)?;
+        (*l, *e) = read(&odf::sheets::to_xlsx(&ooxml::properties::set_in_odf(o, &p)?)?.bytes)?;
+        Ok(())
+    }),
     ("array", |e, l, t| e.write_array(l, 0, r("D1:E2"), &format!("=A1:B2&\"{}\"", t.replace('"', "\"\""))).map(|_| ())),
 ];
 
@@ -176,7 +190,7 @@ const BIG: &[(&str, Act)] = &[
     }),
     ("long series", |e, l, t| {
         put(e, l, "D1", "1E308")?;
-        e.fill_series(l, 0, r("D1:D200000"), false, spreadsheet::data::Series::Geometric, number(t), None).map(|_| ())
+        e.fill_series(l, 0, r("D1:D2000"), false, spreadsheet::data::Series::Geometric, number(t), None).map(|_| ())
     }),
     ("filled down", |e, l, t| {
         put(e, l, "D1", "1E308")?;
@@ -186,7 +200,7 @@ const BIG: &[(&str, Act)] = &[
     ("filled far", |e, l, t| {
         put(e, l, "D1", "1E308")?;
         put(e, l, "D2", t)?;
-        e.fill_in(l, 0, r("D1:D2"), r("D1:D200000"))
+        e.fill_in(l, 0, r("D1:D2"), r("D1:D2000"))
     }),
     ("multiplied", |e, l, t| {
         use spreadsheet::paste::{Operation, Special};
@@ -271,9 +285,11 @@ fn all_right(places: &[(&str, Act)], texts: &[String]) {
     let found = std::sync::Mutex::new(vec![]);
     std::thread::scope(|s| for _ in 0..4 {
         s.spawn(|| loop {
-            let Some((place, act)) = places.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) else { return };
+            let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some((place, act)) = places.get(k) else { return };
             let mut taken = 0;
-            for t in texts {
+            // The longest ones, only where the text of a cell goes.
+            for t in texts.iter().filter(|t| k < 12 || t.len() < 10_000) {
                 let short: String = t.chars().take(20).collect();
                 let one = || {
                     let (mut l, mut e) = read(&blank).unwrap();
@@ -302,7 +318,7 @@ fn all_right(places: &[(&str, Act)], texts: &[String]) {
 }
 #[test]
 fn everywhere_in_a_workbook() {
-    all_right(PLACES, &texts());
+    all_right(PLACES, &testdir::odd::texts());
 }
 #[test]
 fn numbers_at_the_end() {

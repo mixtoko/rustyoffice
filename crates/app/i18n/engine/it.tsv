@@ -1557,3 +1557,6 @@ no tienes permiso para leer ese archivo	non hai il permesso di leggere quel file
 es una carpeta, y no un archivo	è una cartella, non un file
 a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores	a un’immagine del PDF manca la fine: si vede con meno dettagli o con altri colori
 Tardaría demasiado en calcularse: las fórmulas leen muchas celdas para tantos resultados	Il calcolo richiederebbe troppo tempo: le formule leggono molte celle per così tanti risultati
+al comprobar el archivo no salía lo mismo en «{}»; no se ha guardado nada	dal controllo del file è risultato un contenuto diverso in «{}»; non è stato salvato nulla
+La conversión a ODT perdería texto en «{}»: no se ha guardado.	La conversione in ODT farebbe perdere del testo in «{}»: non è stato salvato.
+al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada	dal controllo del file è risultata diversa la diapositiva {}; non è stato salvato nulla
