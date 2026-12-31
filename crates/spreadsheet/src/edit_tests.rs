@@ -1668,6 +1668,8 @@ fn huge_arguments_end() {
     let list = [
         ("SUBTOTAL(-1E+308,B1:B2)", "#¡VALOR!"), ("EDATE(1,1E+308)", "#¡NUM!"), ("EDATE(1,-1E+308)", "#¡NUM!"), ("EOMONTH(1,1E+308)", "#¡NUM!"), ("EOMONTH(1,-1E+308)", "#¡NUM!"),
         ("PERMUT(1E+308,1E+308)", "#¡NUM!"), ("PERMUT(5,2)", "20"), ("PERMUT(5,0)", "1"), ("PERMUT(1E+15,2)", "1E+30"),
+        ("CHISQ.INV(0.5,1E+308)", "#¡NUM!"), ("CHISQ.INV.RT(0.5,1E+11)", "#¡NUM!"), ("CHISQ.DIST.RT(1,1E+308)", "#¡NUM!"), ("ROUND(CHISQ.INV(0.5,10000000000),-1)", "10000000000"),
+        ("GAMMA.INV(0.5,1E+308,1)", "#¡NUM!"), ("GAMMA.DIST(1,1E+308,1,TRUE)", "#¡NUM!"), ("BETA.INV(0.5,1,1E+308)", "#¡NUM!"), ("BETA.DIST(0.5,1E+308,1,TRUE)", "#¡NUM!"),
         ("VDB(1,0,1E+308,0,1E+308)", "#¡NUM!"), ("CUMIPMT(0.1,1E+308,1,1,1E+308,0)", "#¡NUM!"), ("CUMPRINC(0.1,1E+308,1,1,1E+308,0)", "#¡NUM!"),
     ];
     for (k, (t, is)) in list.iter().enumerate() {

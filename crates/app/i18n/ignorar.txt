@@ -564,3 +564,9 @@ RustyOffice
 ProgramFiles
 SystemRoot
 Msi
+El ODT escrito no se puede releer
+La comprobación ha fallado en 
+La conversión a ODT perdería texto
+al comprobar el archivo no salía lo mismo
+hay algo en el documento 
+hay algo en la presentación 

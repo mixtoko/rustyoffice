@@ -81,19 +81,21 @@ impl Tab {
             }
             (View::Word(v), _) => {
                 if let Some(h) = v.held() {
-                    return Ok(guarded(move || (if to == For::Copy { h.held_bytes() } else { h.bytes() }).map(|b| (b, false))));
+                    return Ok(guarded(move || (if copy.is_some() { h.copy_bytes() } else if to == For::Copy { h.held_bytes() } else { h.bytes() }).map(|b| (b, false))));
                 }
             }
             (View::Slides(v), _) => {
                 v.sync_notes();
                 if let Some(mut e) = v.editor.as_ref().and_then(|e| e.fork()) {
-                    return Ok(guarded(move || e.bytes().map(|b| (b, false))));
+                    return Ok(guarded(move || (if copy.is_some() { e.copy_bytes() } else { e.bytes() }).map(|b| (b, false))));
                 }
             }
             _ => {}
         }
         let b = match &mut self.view {
             View::Sheet(_) => self.bytes_or_without(without),
+            View::Slides(v) if copy.is_some() => v.copy_bytes().map(|b| (b, false)),
+            View::Word(v) if copy.is_some() => v.copy_bytes(false).map(|b| (b, false)),
             View::Slides(v) => v.bytes_while_typing().map(|b| (b, false)),
             View::Word(v) if to == For::Copy => v.held_bytes().map(|b| (b, false)),
             _ => self.bytes().map(|b| (b, false)),

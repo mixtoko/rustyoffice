@@ -18,6 +18,9 @@ fn ln_beta(a: f64, b: f64) -> f64 {
     ln_gamma(a) + ln_gamma(b) - ln_gamma(a + b)
 }
 const STEPS: usize = 400_000;
+/// Degrees of freedom, and what gives its shape to a distribution: with more, those steps are not enough. Excel does
+/// not take more degrees either.
+const MOST: f64 = 1e10;
 /// Regularized incomplete beta function, by its continued fraction.
 pub(super) fn beta_cdf(x: f64, a: f64, b: f64) -> f64 {
     if x <= 0. {
@@ -230,7 +233,7 @@ impl<'a> Ctx<'a> {
                 let (x, a, b) = (num(0)?, num(1)?, num(2)?);
                 let new = n == "BETA.DIST";
                 let (lo, hi, cumulative) = if new { (opt(4, 0.)?, opt(5, 1.)?, yes(3, true)?) } else { (opt(3, 0.)?, opt(4, 1.)?, yes(5, true)?) };
-                check(a > 0. && b > 0. && hi > lo)?;
+                check(a > 0. && b > 0. && a.max(b) <= MOST && hi > lo)?;
                 if x < lo || x > hi {
                     check(!new)?;
                     return o((cumulative && x > hi) as u8 as f64);
@@ -240,12 +243,12 @@ impl<'a> Ctx<'a> {
             }
             "BETAINV" | "BETA.INV" => {
                 let (p, a, b, lo, hi) = (num(0)?, num(1)?, num(2)?, opt(3, 0.)?, opt(4, 1.)?);
-                check((0. ..=1.).contains(&p) && a > 0. && b > 0. && hi > lo)?;
+                check((0. ..=1.).contains(&p) && a > 0. && b > 0. && a.max(b) <= MOST && hi > lo)?;
                 o(lo + (hi - lo) * if p == 0. || p == 1. { p } else { solve(&|x| beta_cdf(x, a, b) - p, 0., 1., false)? })
             }
             "GAMMADIST" | "GAMMA.DIST" => {
                 let (x, a, b) = (num(0)?, num(1)?, num(2)?);
-                check(a > 0. && b > 0. && (x >= 0. || n == "GAMMADIST"))?;
+                check(a > 0. && a <= MOST && b > 0. && (x >= 0. || n == "GAMMADIST"))?;
                 if yes(3, true)? {
                     return o(gamma_pq(a, x / b).0);
                 }
@@ -259,17 +262,17 @@ impl<'a> Ctx<'a> {
             }
             "GAMMAINV" | "GAMMA.INV" => {
                 let (p, a, b) = (num(0)?, num(1)?, num(2)?);
-                check(a > 0. && b > 0. && (0. ..1.).contains(&p))?;
+                check(a > 0. && a <= MOST && b > 0. && (0. ..1.).contains(&p))?;
                 if p == 0. { o(0.) } else { o(b * solve(&|x| gamma_pq(a, x).0 - p, 0., a, true)?) }
             }
             "CHIDIST" | "CHISQ.DIST.RT" => {
                 let (x, k) = (num(0)?, whole(1)?);
-                check(k >= 1. && (x >= 0. || n == "CHIDIST"))?;
+                check((1. ..=MOST).contains(&k) && (x >= 0. || n == "CHIDIST"))?;
                 o(chi_tail(x, k))
             }
             "CHISQDIST" | "CHISQ.DIST" => {
                 let (x, k) = (num(0)?, whole(1)?);
-                check((1. ..=1e10).contains(&k) && (x >= 0. || n == "CHISQDIST"))?;
+                check((1. ..=MOST).contains(&k) && (x >= 0. || n == "CHISQDIST"))?;
                 if yes(2, true)? {
                     return o(gamma_pq(k / 2., x / 2.).0);
                 }
@@ -280,12 +283,12 @@ impl<'a> Ctx<'a> {
             }
             "CHIINV" | "CHISQ.INV.RT" => {
                 let (p, k) = (num(0)?, whole(1)?);
-                check(k >= 1. && p > 0. && p <= 1.)?;
+                check((1. ..=MOST).contains(&k) && p > 0. && p <= 1.)?;
                 if p == 1. { o(0.) } else { o(solve(&|x| p - chi_tail(x, k), 0., k, true)?) }
             }
             "CHISQINV" | "CHISQ.INV" => {
                 let (p, k) = (num(0)?, whole(1)?);
-                check(k >= 1. && (0. ..1.).contains(&p))?;
+                check((1. ..=MOST).contains(&k) && (0. ..1.).contains(&p))?;
                 if p == 0. { o(0.) } else { o(solve(&|x| gamma_pq(k / 2., x / 2.).0 - p, 0., k, true)?) }
             }
             "FDIST" | "F.DIST.RT" | "F.DIST" => {

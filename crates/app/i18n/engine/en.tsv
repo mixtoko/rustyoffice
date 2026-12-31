@@ -1557,3 +1557,6 @@ el archivo ya no está en su sitio	the file is no longer in its place
 no tienes permiso para leer ese archivo	you do not have permission to read that file
 es una carpeta, y no un archivo	it is a folder, not a file
 a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores	the end of a picture of the PDF is missing: it is shown with less detail or with other colours
+al comprobar el archivo no salía lo mismo en «{}»; no se ha guardado nada	when the file was checked, it did not say the same at “{}”; nothing has been saved
+La conversión a ODT perdería texto en «{}»: no se ha guardado.	Converting to ODT would lose text at “{}”: it has not been saved.
+al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada	when the file was checked, slide {} was not the same; nothing has been saved

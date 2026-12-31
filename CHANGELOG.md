@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- When a document cannot be saved because of something that it has, the message says where it is (the cell, some words of the paragraph or the slide) and what can be done: change it, save in another format or save a copy anyway, with all the rest. There is a recovery copy from that moment. In a text or a presentation there was none, as it was refused too.
+- RustyCalc: the chi-squared, gamma and beta functions and their inverses give `#NUM!` with more than 10,000,000,000 degrees of freedom, as Excel does with the first. They took seconds.
+- RustyCalc: a number format of only spaces is still there when an ODS is opened again. It was General.
+- RustyWriter, RustyImpress and RustyDraw: a typeface with a name as long as a page no longer stops the document from being saved. What goes beyond 400 letters is left out.
+- RustyImpress and RustyDraw: a text of more than ten thousand paragraphs is whole when an ODP or ODG is opened again. It lost the rest without a word.
 - RustyCalc: in a big workbook, cells could be dragged to another place only a few times: then it said that the file was too big, until it was opened again.
 - RustyCalc: in a sheet of 100,000 rows, dragging some cells to another place, or typing or filling a few that a running sum depends on, takes about half the time, and undoing it is immediate.
 - RustyWriter: a DOCX, DOC or RTF whose top or bottom margin is exact (below zero in the file) has its header or footer over the text, as in Word and LibreOffice, instead of pushing it. It stays so when saved in DOCX, RTF and ODT.

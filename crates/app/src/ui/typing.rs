@@ -250,7 +250,8 @@ impl Typist {
                 _ => s.to_string(),
             };
             let cells = matches!(kind, "xlsx" | "csv" | "tsv");
-            let formula = |v: Vec<String>| if cells { v.iter().map(|s| s.split('\t').map(one).collect::<Vec<_>>().join("\t")).collect() } else { v };
+            // The carriage returns that a formula gives are not seen, and reading leaves them out.
+            let formula = |v: Vec<String>| if cells { v.iter().map(|s| s.replace('\r', "").split('\t').map(one).collect::<Vec<_>>().join("\t")).collect() } else { v };
             // What follows a lost reference with nothing between them was never a formula: it may be read as one.
             // Nor a word stuck to a column in brackets: the names around it may come back in English.
             let never = |s: &str| s.starts_with('=') && (s.contains("REF!'") || s.split(']').skip(1).any(|x| x.starts_with(char::is_alphabetic)));

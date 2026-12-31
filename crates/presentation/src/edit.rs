@@ -295,6 +295,8 @@ pub struct Editor {
     q: Package,
     /// Text of the notes that are as they were in the file, by their part: for looking in them.
     note_texts: std::collections::HashMap<String, Arc<str>>,
+    /// What is being written is not read again: see [`Editor::copy_bytes`].
+    unchecked: bool,
     /// The same of the SmartArts.
     art_said: std::collections::HashMap<String, Arc<Vec<ooxml::smartart::Text>>>,
     /// What the notes master says, and the one it was read from.
@@ -624,6 +626,7 @@ impl Editor {
             active_layer: None,
             own_sizes: false,
             note_texts: Default::default(),
+            unchecked: false,
             art_said: Default::default(),
             inside: None,
             pres_part,
@@ -2040,6 +2043,7 @@ impl Editor {
         Some(Editor {
             q: self.q.fork()?,
             note_texts: Default::default(),
+            unchecked: false,
             art_said: Default::default(),
             notes_look: None,
             reader,
@@ -2105,6 +2109,7 @@ impl Editor {
     }
     /// The whole presentation, checked before it is accepted.
     pub fn bytes(&mut self) -> R<Vec<u8>> {
+        self.unchecked = false;
         // In the tests, whatever is saved has to be the same from another thread.
         #[cfg(test)]
         let other = self.fork().map(|mut e| e.made());
@@ -2112,6 +2117,24 @@ impl Editor {
         #[cfg(test)]
         assert!(other.is_none_or(|o| o == b), "another file from a fork");
         b
+    }
+    /// The same for a copy to be recovered, or of what cannot be saved: it is better than none though it does not
+    /// have every slide, if it can be opened.
+    pub fn copy_bytes(&mut self) -> R<Vec<u8>> {
+        self.unchecked = true;
+        let b = self.made();
+        self.unchecked = false;
+        let b = Arc::new(b?);
+        Editor::from_package(Package::from_shared(b.clone()).map_err(err)?)?;
+        Ok(Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
+    }
+    /// Breaks a slide that has been changed, for the tests of whoever saves: there should be no other way to have a
+    /// file that is not right.
+    #[doc(hidden)]
+    pub fn spoil(&mut self, i: usize) {
+        if let Some(x) = &mut Arc::make_mut(&mut self.state.slides[i]).x {
+            x.0.root = x.0.from_text("<p:other/>");
+        }
     }
     fn made(&mut self) -> R<Vec<u8>> {
         self.note_texts.clear();
@@ -2315,7 +2338,9 @@ impl Editor {
         self.clean_up();
         self.restore_charts(had);
         let b = Arc::new(b?);
-        self.check(&b)?;
+        if !self.unchecked {
+            self.check(&b)?;
+        }
         if let Some(b) = slide_names::in_order(&b) {
             return Ok(b);
         }
@@ -2324,6 +2349,7 @@ impl Editor {
     /// Reads back what was written: the slide list must come out the same and each slide must read.
     fn check(&self, b: &Arc<Vec<u8>>) -> R<()> {
         let bad = || "al comprobar el archivo no salía lo mismo; no se ha tocado el original".to_string();
+        let bad_in = |i: usize| format!("al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada", i + 1);
         let mut q = Package::from_shared(b.clone()).map_err(err)?;
         let p = q.primary().map_err(err)?;
         let x = q.xml(&p).map_err(err)?;
@@ -2332,10 +2358,10 @@ impl Editor {
         if parts.len() != self.num() || parts.iter().zip(&self.state.slides).any(|(a, d)| key(a) != key(&d.part)) {
             return Err(bad());
         }
-        for d in self.state.slides.iter().filter(|d| d.changed || d.fresh) {
-            let a = q.part(&d.part).ok().and_then(|b| Tree::read(&b).ok()).ok_or_else(bad)?;
+        for (i, d) in self.state.slides.iter().enumerate().filter(|(_, d)| d.changed || d.fresh) {
+            let a = q.part(&d.part).ok().and_then(|b| Tree::read(&b).ok()).ok_or_else(|| bad_in(i))?;
             if !a.root.is("sld") {
-                return Err(bad());
+                return Err(bad_in(i));
             }
         }
         Ok(())

@@ -89,6 +89,8 @@ use std::io::{Cursor, Read};
 
 /// Maximum read from one XML part (huge ODP files are almost always images).
 const MAX_XML: u64 = 256 << 20;
+/// Of one text: those after them are lost.
+const MAX_PARAGRAPHS: usize = 200_000;
 
 /// ODP (or its template) to PPTX, in memory.
 pub fn to_pptx(odf: &[u8]) -> ConvResult {
