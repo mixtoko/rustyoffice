@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: in a big workbook, cells could be dragged to another place only a few times: then it said that the file was too big, until it was opened again.
+- RustyCalc: in a sheet of 100,000 rows, dragging some cells to another place, or typing or filling a few that a running sum depends on, takes about half the time, and undoing it is immediate.
+- RustyWriter: a DOCX, DOC or RTF whose top or bottom margin is exact (below zero in the file) has its header or footer over the text, as in Word and LibreOffice, instead of pushing it. It stays so when saved in DOCX, RTF and ODT.
 - RustyCalc: a number too big to be one is `#NUM!`, as in Excel, and the workbook can be saved. It could not be, and the message only named a cell, if a formula (`COVAR`, `SLOPE`, `SUMX2PY2`, `FVSCHEDULE`...), a pivot table, a series dragged down or a fill of random numbers went over 1.8E308.
 - RustyCalc: `PERMUT`, `VDB`, `CUMIPMT` and `CUMPRINC` with huge numbers no longer leave the program working for ever, and `SUBTOTAL`, `EDATE` and `EOMONTH` with them give an error. `VDB`, `CUMIPMT` and `CUMPRINC` go up to a million periods.
 - RustyCalc: a formula with a column of a table that has a bracket in its name (`Table1[a']b]`) is understood when it is typed with the functions in another language than English.

@@ -1015,6 +1015,9 @@ pub struct Section {
     /// Top, right, bottom, left, with the gutter. With `Document::mirrored`, right and left are the
     /// outer and the inner one.
     pub margin: [f32; 4],
+    /// Whether the top and the bottom margins are what they say, however tall the header and the footer are: Word
+    /// writes them below zero, and then these go over the text.
+    pub exact: [bool; 2],
     /// Room for the binding, already in its margin: the left one, or the top one.
     pub gutter: f32,
     pub gutter_top: bool,
@@ -1068,6 +1071,7 @@ impl Default for Section {
             margin: [72.; 4],
             gutter: 0.,
             gutter_top: false,
+            exact: [false; 2],
             header_dist: 36.,
             footer_dist: 36.,
             columns: 1,

@@ -1873,7 +1873,7 @@ impl DocxWriter<'_> {
             let _ = write!(o, "<w:type w:val=\"{}Page\"/>", if odd { "odd" } else { "even" });
         }
         let _ = write!(o, "<w:pgSz w:w=\"{}\" w:h=\"{}\"{}/>", tw(p.width), tw(p.height), if p.horizontal { " w:orient=\"landscape\"" } else { "" });
-        let m = p.margin;
+        let m = p.word_margin();
         let _ = write!(o, "<w:pgMar w:top=\"{}\" w:right=\"{}\" w:bottom=\"{}\" w:left=\"{}\" w:header=\"{}\" w:footer=\"{}\" w:gutter=\"{}\"/>", tw(m[0]), tw(m[1]), tw(m[2]), tw(m[3]), tw(p.header_dist), tw(p.footer_dist), tw(p.gutter));
         if p.borders.iter().any(Option::is_some) {
             let (far, all) = p.word_borders();
