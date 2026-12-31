@@ -1198,6 +1198,8 @@ pub struct Page {
     pub horizontal: bool,
     /// Top, right, bottom, left; as in Word: up to the body text.
     pub margin: [f32; 4],
+    /// Whether the text begins and ends at the top and the bottom one, however tall the header and the footer are.
+    pub exact: [bool; 2],
     /// From the edge of the paper to the header and to the footer.
     pub header_dist: f32,
     pub footer_dist: f32,
@@ -1237,6 +1239,14 @@ impl Page {
     pub fn text_width(&self) -> f32 {
         self.width - self.margin[1] - self.margin[3] - self.gutter
     }
+    /// Its margins as Word writes them: the exact ones, below zero.
+    pub fn word_margin(&self) -> [f32; 4] {
+        let mut m = self.margin;
+        for (k, exact) in [0, 2].into_iter().zip(self.exact) {
+            m[k] = if exact { -m[k] } else { m[k] };
+        }
+        m
+    }
     /// Its borders with their gap as Word counts it, and whether it is from the edge of the paper. ODF
     /// measures it from the text, as `offsetFrom="text"` does; but Word does not go beyond 31 points, and
     /// then it is said from the edge.
@@ -1265,6 +1275,7 @@ impl Default for Page {
             height: 841.9,
             horizontal: false,
             margin: [56.7; 4],
+            exact: [false; 2],
             header_dist: 35.4,
             footer_dist: 35.4,
             header: Default::default(),

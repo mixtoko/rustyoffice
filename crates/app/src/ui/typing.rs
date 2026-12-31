@@ -197,6 +197,9 @@ impl Typist {
         d.paint(&mut self.px);
         let after = d.said();
         let (before, after) = if ext == "odt" { (notes_alone(before, notes), notes_alone(after, d.notes_from())) } else { (before, after) };
+        // The carriage return that a formula gives, as `CHAR(13)`, is not seen, and reading leaves it out.
+        let seen = |v: Vec<String>| v.into_iter().map(|s| if s.contains('\r') { s.replace('\r', "") } else { s }).collect::<Vec<_>>();
+        let (before, after) = (seen(before), seen(after));
         if matches!(ext, "csv" | "tsv") && chosen.is_some_and(|x| x != d.reading()) {
             // The file does not say how somebody chose to read it: opened again, it is guessed.
         } else if matches!(ext, "csv" | "tsv") {

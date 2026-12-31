@@ -289,6 +289,8 @@ pub struct Package {
     /// See [`outside`].
     linked: outside::Linked,
     allowance: Option<Arc<Allowance>>,
+    /// See `note`.
+    noted: HashMap<String, u8>,
 }
 
 impl Package {
@@ -338,7 +340,7 @@ impl Package {
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, unseen: false, linked: Default::default(), allowance: None };
+        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, unseen: false, linked: Default::default(), allowance: None, noted: HashMap::new() };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -375,7 +377,7 @@ impl Package {
         }
         total = total.saturating_add(rows).min(MAX_TOTAL);
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, unseen: false, linked: Default::default(), allowance: None })
+        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, unseen: false, linked: Default::default(), allowance: None, noted: HashMap::new() })
     }
 
     pub fn exists(&self, n: &str) -> bool {
@@ -401,6 +403,18 @@ impl Package {
         let old: Vec<usize> = self.index.iter().filter(|(n, _)| !self.changes.contains_key(*n)).map(|x| *x.1).collect();
         let Some(z) = &mut self.zip else { return made };
         old.into_iter().filter_map(|i| z.by_index_raw(i).ok().map(|e| believed(e.size(), e.compressed_size()))).fold(made, u64::saturating_add)
+    }
+    /// Something found out by reading a part as it is in the file, not to read it again only for that.
+    /// While it is changed to something else it is neither noted nor told.
+    pub fn note(&mut self, n: &str, what: u8) {
+        let k = normal(n);
+        if !self.changes.contains_key(&k) {
+            self.noted.insert(k, what);
+        }
+    }
+    pub fn noted(&self, n: &str) -> Option<u8> {
+        let k = normal(n);
+        self.noted.get(&k).copied().filter(|_| !self.changes.contains_key(&k))
     }
     pub fn delete(&mut self, n: &str) {
         self.changes.insert(normal(n), (n.into(), None));

@@ -1242,7 +1242,7 @@ impl<'a> RtfWriter<'a> {
             Some(false) => "\\sbkeven",
             None => "\\sbkpage",
         });
-        let m = p.margin;
+        let m = p.word_margin();
         let _ = write!(o, "\\pgwsxn{}\\pghsxn{}\\margtsxn{}\\margrsxn{}\\margbsxn{}\\marglsxn{}\\headery{}\\footery{}", tw(p.width), tw(p.height), tw(m[0]), tw(m[1]), tw(m[2]), tw(m[3]), tw(p.header_dist), tw(p.footer_dist));
         if p.gutter > 0. {
             let _ = write!(o, "\\guttersxn{}", tw(p.gutter));
@@ -1334,7 +1334,7 @@ impl<'a> RtfWriter<'a> {
         }
         o.push('\n');
         let page = d.sections.first().map(|s| s.page.clone()).unwrap_or_default();
-        let m = page.margin;
+        let m = page.word_margin();
         let _ = write!(o, "\\paperw{}\\paperh{}\\margt{}\\margr{}\\margb{}\\margl{}{}", tw(page.width), tw(page.height), tw(m[0]), tw(m[1]), tw(m[2]), tw(m[3]), if d.sections.iter().all(|s| s.page.horizontal) { "\\landscape" } else { "" });
         let _ = write!(o, "\\deftab{}\\viewkind1", tw(d.default_tab.unwrap_or(36.)).max(1));
         if d.sections.iter().any(|s| s.page.header.even_pages.is_some() || s.page.footer.even_pages.is_some()) {

@@ -1253,6 +1253,8 @@ impl<'a> Reader<'a> {
                 }
             }
             p.word = word_kept::page_from_odf(x);
+            let mut exact = x.attr("ro:exact").unwrap_or("").split(' ').map(|e| e == "1");
+            p.exact = [0; 2].map(|_| exact.next().unwrap_or(false));
             p.background = x.attr("fo:background-color").and_then(hex);
             if let Some(s) = x.child("style:footnote-sep") {
                 let v = |k: &str| s.attr(k).and_then(length).unwrap_or(0.);
@@ -1379,7 +1381,8 @@ impl<'a> Reader<'a> {
                 (p.first, p.layout) = (Some(std::sync::Arc::new(f)), Some(l));
             }
         }
-        p.layout = p.layout.or_else(|| pl.filter(|_| same && next.is_none()).and_then(|l| self.layouts.entry(l as *const E as usize).or_insert_with(|| super::page_layout::Layout::read(l)).clone()));
+        // The layout of the ODT has no word for an exact margin.
+        p.layout = p.layout.filter(|_| p.exact == [false; 2]).or_else(|| pl.filter(|_| same && next.is_none() && p.exact == [false; 2]).and_then(|l| self.layouts.entry(l as *const E as usize).or_insert_with(|| super::page_layout::Layout::read(l)).clone()));
         self.page_fills(&mut p, [(Some(m), pl), (next, next_layout)], bands);
         p
     }
