@@ -528,17 +528,18 @@ fn shapes_fly_wipe_or_zoom_in_and_out() {
 fn zoom_sorter_master_and_other_layout() {
     let mut b = Bench::presentation();
     b.ids();
+    let fit = b.vl().zoom();
     // Ctrl++ zooms in; the wheel then scrolls the slide instead of changing it.
     b.press_key(Key::Char('+'), true, false);
     b.press_key(Key::Char('+'), true, false);
-    assert!(b.vl().zoom() > 1.2);
+    assert!(b.vl().zoom() > fit * 1.1);
     let l = b.vl().position.canvas;
     b.app.move_to(l[0] + l[2] / 2., l[1] + l[3] / 2.);
     b.app.wheel(0., 40., Mods::default());
     b.paint();
     assert!(b.vl().extra.scroll_off.1 > 0., "scrolls the zoomed slide");
     b.press_key(Key::Char('0'), true, false);
-    assert_eq!((b.vl().zoom(), b.vl().extra.scroll_off), (1., (0., 0.)));
+    assert_eq!((b.vl().zoom(), b.vl().extra.scroll_off), (fit, (0., 0.)));
     // Sorter: the third slide dragged to the front, and back with a double click.
     for _ in 0..2 {
         b.press_key(Key::Char('m'), true, false);

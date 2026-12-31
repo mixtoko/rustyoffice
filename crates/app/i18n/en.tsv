@@ -896,7 +896,7 @@ no se está escribiendo	not editing text
 no se ha podido hacer	could not be done
 no se puede editar	cannot be edited
 tiene algo que no se sabe cambiar	it has something that cannot be changed
-Haga clic para añadir notas	Click to add Notes
+Haz clic para añadir notas	Click to add Notes
 Nueva	New
 Organizar	Arrange
 Transición	Transition
@@ -967,10 +967,10 @@ Borrar	Delete
 Debe dar VERDADERO; como si fuera la de la primera celda	Must return TRUE; written as for the first cell
 Solo lo dice; se puede dejar o cancelar.	Only informs; the value can be kept or cancelled.
 Hoja1	Sheet1
-Haga clic para añadir un título	Click to add Title
-Haga clic para añadir un subtítulo	Click to add Text
-Haga clic para añadir texto	Click to add Text
-Haga clic para añadir una imagen	Click to add an Image
+Haz clic para añadir un título	Click to add Title
+Haz clic para añadir un subtítulo	Click to add Text
+Haz clic para añadir texto	Click to add Text
+Haz clic para añadir una imagen	Click to add an Image
 Supr	Del
 Intro	Enter
 Inicio	Home
@@ -5026,8 +5026,8 @@ Tamaño del segundo (%)	Size of the second (%)
 Unidad base	Base unit
 Van aparte las últimas de la tabla.	The last ones of the table go apart.
 Otros	Other
-Haga clic para cambiar el estilo del texto	Click to change the style of the text
-Haga clic para cambiar el estilo del título	Click to change the style of the title
+Haz clic para cambiar el estilo del texto	Click to change the style of the text
+Haz clic para cambiar el estilo del título	Click to change the style of the title
 Segundo nivel	Second level
 Tercer nivel	Third level
 Cuarto nivel	Fourth level
@@ -5531,9 +5531,9 @@ El esquema es solo texto: el formato se cambia en la vista Normal	The outline is
 Entre lo elegido no hay líneas que puedan cambiar de nivel	No line in the selection can change its level
 una presentación admite hasta {} diapositivas desde un esquema	a presentation takes up to {} slides from an outline
 Presentaciones y esquemas	Presentations and outlines
-Haga clic para añadir un gráfico	Click to add a chart
-Haga clic para añadir una tabla	Click to add a table
-Haga clic para añadir audio o vídeo	Click to add audio or video
+Haz clic para añadir un gráfico	Click to add a chart
+Haz clic para añadir una tabla	Click to add a table
+Haz clic para añadir audio o vídeo	Click to add audio or video
 1 tabla actualizada	1 table refreshed
 {} tablas actualizadas	{} tables refreshed
 Actualizar los datos traídos	Refresh Imported Data
@@ -6705,3 +6705,13 @@ Este campo tomaba su valor de los datos del documento: ahora se queda con lo que
 Los decimales van de 0 a 15	Decimals go from 0 to 15
 Las cifras enteras van de 0 a 15	Integer digits go from 0 to 15
 Escribe el alto de la fila	Type the row height
+La lista de esta celda solo admite estos valores:	The list of this cell only takes these values:
+Índice alfabético {}	Index {}
+Normal (web)	Normal (Web)
+HTML con formato previo	HTML Preformatted
+Encabezado del índice alfabético	Index Heading
+Dirección del sobre	Envelope Address
+Remitente del sobre	Envelope Return
+Texto sin interpretar	Uninterpreted Text
+Leyenda de tabla	Table Caption
+Leyenda debajo de la tabla	Table Caption Below

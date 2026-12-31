@@ -515,6 +515,25 @@ mod tests {
         crate::lang::set_global(crate::lang::Lang::Es);
         assert!(n > 0 && bad.is_empty(), "{} of {n} names of tests/asked_orders.txt give something else first:\n{}", bad.len(), bad.join("\n"));
     }
+    /// The digital signature of a saved file goes before signing by hand, which is still there.
+    #[test]
+    fn to_sign_is_to_sign_digitally() {
+        for (lang, word) in [("es", "firmar"), ("en", "sign"), ("de", "unterschreiben"), ("fr", "signer"), ("it", "firmare")] {
+            crate::lang::set_global(crate::lang::Lang::ALL.into_iter().find(|l| l.code() == lang).unwrap());
+            for (new, name) in [(Action::NewDocument, "a.docx"), (Action::New, "a.xlsx")] {
+                let mut b = Bench::new();
+                b.app.make(new);
+                b.app.tabs[0].path = name.into();
+                b.paint();
+                let p = Palette { items: b.app.every_order(), ..Default::default() };
+                p.find(word);
+                let found: Vec<Action> = p.found.borrow().iter().map(|i| p.items[*i].order).collect();
+                assert_eq!(found[0], Action::Signing(crate::ui::signing::Op::Sign), "{lang} {name}");
+                assert!(found.iter().any(|a| matches!(a, Action::Shared(Cmd::Pencil(_)))), "{lang} {name}");
+            }
+        }
+        crate::lang::set_global(crate::lang::Lang::Es);
+    }
     #[test]
     fn every_application_has_its_own() {
         for (new, has, has_not) in [

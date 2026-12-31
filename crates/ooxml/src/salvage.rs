@@ -61,7 +61,7 @@ pub fn salvage(b: &[u8]) -> Option<Vec<u8>> {
         first.starts_with(b"<").then_some(())?;
         return written(with_manifest(parts));
     }
-    fill(&mut parts, main);
+    fill(&mut parts, main).then_some(())?;
     written(parts)
 }
 /// The manifest is the last one that is written.
@@ -322,8 +322,9 @@ fn tag_end(b: &[u8]) -> Option<usize> {
 }
 
 /// What other programs need too: the types and where the main part is, no relationship to parts
-/// that did not come, and an empty sheet for each one of those.
-fn fill(parts: &mut Parts, main: &str) {
+/// that did not come, and an empty sheet for each one of those. False if it had sheets or slides
+/// and none came: it would be seen empty, as if that was all there was.
+fn fill(parts: &mut Parts, main: &str) -> bool {
     const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     const MAIN_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     if !parts.contains_key("_rels/.rels") {
@@ -331,6 +332,7 @@ fn fill(parts: &mut Parts, main: &str) {
     }
     let mut names: HashSet<String> = parts.keys().cloned().collect();
     let mut sheets = vec![];
+    let (mut came, mut lost) = (false, false);
     for (n, p) in parts.iter_mut().filter(|p| p.0.ends_with(".rels")) {
         // `a/_rels/b.xml.rels` is of `a/b.xml`.
         let dir = n.split("_rels/").next().unwrap_or("").trim_end_matches('/');
@@ -342,6 +344,10 @@ fn fill(parts: &mut Parts, main: &str) {
                 return true;
             }
             let to = resolve(dir, target);
+            if main.rsplit_once('/').is_some_and(|m| m.0 == dir) && attribute(tag, " Type=").is_some_and(|t| ["/worksheet", "/chartsheet", "/dialogsheet", "/slide"].iter().any(|e| t.ends_with(e))) {
+                let there = names.contains(&to.to_ascii_lowercase());
+                (came, lost) = (came || there, lost || !there);
+            }
             if names.contains(&to.to_ascii_lowercase()) {
                 return true;
             }
@@ -354,12 +360,15 @@ fn fill(parts: &mut Parts, main: &str) {
         })
         .into_bytes();
     }
+    if lost && !came {
+        return false;
+    }
     for n in sheets {
         made(parts, &n, format!("<worksheet xmlns=\"{MAIN_NS}\"><sheetData/></worksheet>").into_bytes());
     }
     let types = match parts.get(TYPES).map(|p| &p.data) {
         // Too long to be true: it stays as it is.
-        Some(Data::Whole(..)) => return,
+        Some(Data::Whole(..)) => return true,
         Some(Data::Made(b)) => std::str::from_utf8(b).ok(),
         None => None,
     };
@@ -383,6 +392,7 @@ fn fill(parts: &mut Parts, main: &str) {
         types.insert_str(i, &more);
     }
     made(parts, "[Content_Types].xml", types.into_bytes());
+    true
 }
 /// The type of the parts that no document can do without, by their name in lower case.
 fn type_of(n: &str) -> Option<&'static str> {
@@ -502,9 +512,18 @@ mod tests {
     }
     #[test]
     fn a_sheet_that_did_not_come_is_empty() {
-        let mut q = Package::new(&[("xl/_rels/workbook.xml.rels", "<Relationships xmlns=\"r\"><Relationship Id=\"a\" Type=\"x/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"), ("xl/workbook.xml", "<workbook/>")]);
-        let b = q.write().unwrap();
-        let end = memchr::memmem::find(&b, b"PK\x01\x02").unwrap();
+        let rels = "<Relationships xmlns=\"r\"><Relationship Id=\"a\" Type=\"x/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"b\" Type=\"x/worksheet\" Target=\"odd/two.xml\"/></Relationships>";
+        let cut = |parts: &[(&str, &str)]| {
+            let b = Package::new(parts).write().unwrap();
+            b[..memchr::memmem::find(&b, b"PK\x01\x02").unwrap()].to_vec()
+        };
+        // With none of them there is nothing to show, and an empty one is not what it had.
+        assert_eq!(salvage(&cut(&[("xl/_rels/workbook.xml.rels", rels), ("xl/workbook.xml", "<workbook/>")])), None);
+        let slides = "<Relationships xmlns=\"r\"><Relationship Id=\"a\" Type=\"x/slide\" Target=\"slides/slide1.xml\"/></Relationships>";
+        assert_eq!(salvage(&cut(&[("ppt/_rels/presentation.xml.rels", slides), ("ppt/presentation.xml", "<p:presentation xmlns:p=\"p\"/>")])), None);
+        assert!(salvage(&cut(&[("ppt/_rels/presentation.xml.rels", "<Relationships xmlns=\"r\"/>"), ("ppt/presentation.xml", "<p:presentation xmlns:p=\"p\"/>")])).is_some());
+        let b = cut(&[("xl/_rels/workbook.xml.rels", rels), ("xl/workbook.xml", "<workbook/>"), ("xl/odd/two.xml", "<worksheet><sheetData/></worksheet>")]);
+        let end = b.len();
         let mut p = Package::from_bytes(salvage(&b[..end]).unwrap()).unwrap();
         assert!(text(&mut p, "xl/worksheets/sheet1.xml").contains("<sheetData/>"));
     }

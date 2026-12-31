@@ -78,6 +78,21 @@ fn wide_padding_of_a_page_border() {
     assert!(s.borders.iter().flatten().all(|b| (b.space - 24.).abs() < 0.6), "{:?}", s.borders);
 }
 
+/// In the middle of the page, said so that LibreOffice puts it there too; between uneven margins, between them.
+#[test]
+fn a_watermark_in_rtf_is_in_the_middle_of_the_page() {
+    let rtf = |margin: [f32; 4]| {
+        let mut e = Editor::blank();
+        let s = e.write((e.start(), e.start()), "Text", &[]).unwrap();
+        let d = PageSetup { margin, ..PageSetup::from_section(&e.doc.sections[0]) };
+        e.page_format(s, &d).unwrap();
+        e.watermark(s, Some(&Watermark { text: "DRAFT".into(), font: "Carlito".into(), color: 0xC0C0C0, opacity: 0.5, diagonal: true })).unwrap();
+        String::from_utf8(to_rtf(&e.bytes().unwrap(), &mut |_, _| None).unwrap().bytes).unwrap()
+    };
+    let (even, uneven) = (rtf([70., 50., 70., 80.]), rtf([60., 50., 90., 80.]));
+    assert!(even.contains(r"{\sn posrelv}{\sv 1}") && even.contains(r"\shpbypage"), "{even}");
+    assert!(uneven.contains(r"{\sn posrelv}{\sv 0}") && uneven.contains(r"\shpbymargin"), "{uneven}");
+}
 #[test]
 fn libreoffice_watermark() {
     // As LibreOffice writes it (Format > Watermark).

@@ -8,6 +8,11 @@ pub(super) fn has_forms(p: &Tab) -> bool {
     matches!(&p.view, View::Word(v) if v.slides.is_none() && v.document().is_some_and(|d| d.forms))
 }
 
+/// The same without waiting for it to be ready to be edited.
+pub(in crate::ui) fn goes_with_forms(p: &Tab) -> bool {
+    has_forms(p) || matches!(&p.view, View::Word(v) if v.slides.is_none() && !v.is_editing()) && file_has_forms(&p.path)
+}
+
 impl App {
     /// Adds the structure and the fields to a PDF job. The text document is read for editing
     /// if it was not yet, and then its pages are the ones that go, so that both agree.

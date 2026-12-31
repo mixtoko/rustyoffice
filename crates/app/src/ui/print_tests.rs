@@ -363,7 +363,7 @@ fn links_between_slides_go_to_the_pdf() {
     open(&mut b, &r);
     let leads = |out: &Path| String::from_utf8_lossy(&std::fs::read(out).unwrap()).matches("/Dest[").count();
     let out = d.join("a.pdf");
-    b.app.export(out.clone());
+    b.app.export(out.clone(), true);
     until(&mut b, |a| a.tabs[0].conversion.is_none());
     assert_eq!((pdf_pages(&std::fs::read(&out).unwrap()), leads(&out)), (3, 2));
     // From the dialog, with the hidden one and without bookmarks.
@@ -481,7 +481,7 @@ fn hidden_slides_are_left_out_of_the_pdf() {
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let out = d.join("a.pdf");
-    b.app.export(out.clone());
+    b.app.export(out.clone(), true);
     until(&mut b, |a| a.tabs[0].conversion.is_none());
     assert_eq!(pdf_pages(&std::fs::read(&out).unwrap()), 3);
     let Some(t) = b.app.basic_job(Target::File(out)) else { panic!() };
@@ -935,7 +935,11 @@ fn the_form_fields_of_an_odt_go_to_its_pdf() {
         o.app.handle_event(Event::Save(id, Some(output.clone())));
         until(&mut o, |a| a.tabs[0].conversion.is_none());
         let t = String::from_utf8_lossy(&std::fs::read(&output).unwrap()).into_owned();
-        assert!(t.contains("/AcroForm") && t.contains("/FT/Tx") && t.contains("/FT/Btn") && t.contains("/FT/Ch"), "{name}");
+        let fields = |t: &str| ["/FT/Tx", "/FT/Btn", "/FT/Ch"].map(|k| t.matches(k).count());
+        assert!(t.contains("/AcroForm") && !fields(&t).contains(&0), "{name}");
+        // From the command line, the same ones.
+        crate::convert(&r, &output, false).unwrap();
+        assert_eq!(fields(&String::from_utf8_lossy(&std::fs::read(&output).unwrap())), fields(&t), "{name}");
     }
     let _ = std::fs::remove_dir_all(d);
 }

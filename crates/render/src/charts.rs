@@ -122,7 +122,9 @@ impl D<'_> {
     fn beside(&mut self, s: &str, x: f32, edge: f32, ink: &Ink, turn: f32, top: bool) {
         let t = ink.t;
         if turn == 0. {
-            return self.text(s, x, if top { edge - t * 0.5 } else { edge + t * 1.2 }, ink, 0.5);
+            let more = 1.2 * t * s.matches('\n').count() as f32;
+            let first = if top { edge - t * 0.5 - more } else { edge + t * 1.2 };
+            return s.split('\n').enumerate().for_each(|(i, l)| self.text(l, x, first + 1.2 * t * i as f32, ink, 0.5));
         }
         let shape = self.f.shape_text(&ink.face, s);
         let (sn, cs) = turn.to_radians().sin_cos();
@@ -435,7 +437,7 @@ fn num_cats(g: &Group) -> usize {
     g.series.iter().map(|s| s.values.len().max(s.categories.len())).max().unwrap_or(0)
 }
 fn categories(g: &Chart, n: usize) -> Vec<String> {
-    (0..n).map(|i| g.series().find_map(|s| s.categories.get(i).filter(|c| !c.is_empty()).cloned()).unwrap_or_else(|| (i + 1).to_string())).collect()
+    (0..n).map(|i| g.series().find_map(|s| s.categories.get(i).filter(|c| !c.is_empty()).map(|c| c.replace(['\r', '\n'], " "))).unwrap_or_else(|| (i + 1).to_string())).collect()
 }
 
 /// The chart, in that place, measured in points. The last ones are kept.
@@ -1203,6 +1205,48 @@ mod tests {
             }
         }
     }
+    /// Long names go in lines, or are cut if they cannot: they do not flatten the chart.
+    #[test]
+    fn long_names_leave_room_for_the_chart() {
+        let mut f = Fonts::default();
+        let seen = |g: &Chart, h: f32, f: &mut Fonts| -> (f32, Vec<(f32, f32, f32, String)>) {
+            let v = draw_at(g, [0., 0., 480., h], 1., f);
+            // As high as the numbers of the other axis go.
+            let up: Vec<f32> = v.iter().filter_map(|c| if let Command::Text { y, color: 8, .. } = c { Some(*y) } else { None }).collect();
+            let bars = up.iter().copied().fold(0., f32::max) - up.iter().copied().fold(f32::MAX, f32::min);
+            (bars, v.iter().filter_map(|c| if let Command::Text { x, y, shape, size, rotation, color: 7 } = c { Some((*rotation, *x + shape.width * size, *y, shape.text.to_string())) } else { None }).collect())
+        };
+        let chart = |names: [&str; 4]| {
+            let s = Series { name: "S".into(), values: [4., 5., 3., 5.].map(Some).to_vec(), categories: names.map(String::from).to_vec(), ..Default::default() };
+            let mut g = Chart { groups: vec![Group { series: vec![s], ..Default::default() }], ..Default::default() };
+            (g.x.font.color, g.y.font.color) = (Some(7), Some(8));
+            g
+        };
+        let long = ["Maintenance of the common buildings", "Transport and travel of the staff", "Insurance of all the vehicles", "Rent"];
+        let one = ["Internationalisation_of_the_whole_company", "Telecommunications_of_the_whole_company", "Electricity", "Rent"];
+        for solid in [None, Some(Default::default())] {
+            for h in [160., 220., 300.] {
+                let mut g = chart(long);
+                g.groups[0].solid = solid.clone();
+                let (bars, texts) = seen(&g, h, &mut f);
+                assert!(bars > h * 0.3 && texts.iter().all(|t| t.0 == 0. && t.2 < h), "{h} {bars} {texts:?}");
+                let words: Vec<String> = texts.iter().map(|t| t.3.clone()).collect();
+                assert!(h < 200. || words.join(" ").contains("Transport and") && words.len() > 6, "{words:?}");
+                // Words that do not fit in a line lean, and are cut.
+                let mut g = chart(one);
+                g.groups[0].solid = solid.clone();
+                let (bars, texts) = seen(&g, h, &mut f);
+                assert!(bars > h * 0.2 && texts.iter().all(|t| t.0 == 45. && t.2 < h), "{h} {bars} {texts:?}");
+                assert!(texts[0].3.ends_with('…') || h > 250.);
+            }
+        }
+        // Those that leaned well go on leaning, and those that have been turned stay so.
+        let (_, texts) = seen(&chart(["January of the year 2026, all", "February of the year 2026", "March of the year 2026, all", "April"]), 500., &mut f);
+        assert!(texts.iter().all(|t| t.0 == 45.), "{texts:?}");
+        let mut g = chart(long);
+        g.x.turn = Some(90.);
+        assert!(seen(&g, 300., &mut f).1.iter().all(|t| t.0 == 90.));
+    }
     /// Dates and long numbers centred under the ends of an axis are whole.
     #[test]
     fn the_texts_of_the_ends_fit() {
@@ -1239,7 +1283,7 @@ mod tests {
         }
         // Names that do not fit lean on their own, unless the file says they do not.
         g.x = Axis::default();
-        g.groups[0].series[0].categories = vec!["A name far longer than its place".into(); 2];
+        g.groups[0].series[0].categories = vec!["A_name_far_longer_than_its_place".into(); 2];
         g.groups[0].series[0].values = vec![Some(1.); 6];
         assert!(texts(&g, 1., &mut f).iter().any(|t| t.2 == 45.));
         g.x.turn = Some(0.);

@@ -1,7 +1,7 @@
 //! Columns, bars, lines and areas with volume. Everything is in a box measured in categories: along
 //! the categories, along the values and towards the back.
 use ooxml::light_sort::LightSort as _;
-use super::axes::{depth, stack_up};
+use super::axes::{crop_lines, depth, in_lines, longest as most_long, stack_up, too_deep};
 use super::*;
 use ooxml::chart::{Body, Solid};
 
@@ -371,16 +371,28 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
     let (own_left, beside) = (left, if to_right { beside } else { 0. });
     let left = if to_right { left } else { left.max(wide(d, &mut series_names.iter(), &names_ink).min(a.w * 0.2) + t * 0.8) };
     let (mut turn, mut names_long) = (0., longest);
+    // The names, if they go in several lines, and what those after the first one take.
+    let (mut lines, mut more_lines): (Option<Vec<String>>, f32) = (None, 0.);
     let below = if horizontal {
         if seen_axis(&g.y) { up.t * 1.6 } else { 0. }
     } else if seen_axis(&g.x) {
         let band = (a.w - left - beside) * 0.85 / n as f32;
         let lean = longest + names_ink.t * 0.3 > band && band >= names_ink.t * 1.6;
         turn = g.x.turn.unwrap_or(if lean { 45. } else { 0. });
+        if lean && (turn == 0. || g.x.turn.is_none() && too_deep(longest, names_ink.t, turn, a.h)) {
+            lines = in_lines(d, &names, &names_ink, band * 0.92, a.h);
+            if lines.is_some() {
+                turn = 0.;
+            }
+        }
         if turn != 0. {
             names_long = longest.min(a.h * 0.4 / turn.to_radians().sin().abs().max(0.1));
+            if g.x.turn.is_none() {
+                names_long = names_long.min(most_long(names_ink.t, turn, a.h));
+            }
         }
-        depth(names_long, names_ink.t, turn).min(a.h * 0.5) + level
+        more_lines = names_ink.t * 1.2 * lines.iter().flatten().map(|s| s.matches('\n').count()).max().unwrap_or(0) as f32;
+        depth(names_long, names_ink.t, turn).min(a.h * 0.5) + more_lines + level
     } else {
         0.
     };
@@ -622,17 +634,20 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
         let band = ((q.0 - p.0).abs() / if edge { (n - 1) as f32 } else { n as f32 }).max(1e-3);
         let sn = turn.to_radians().sin().abs();
         let need = if turn == 0. { (names_long + ink.t * 0.3).min(ink.t * 9.) } else { (names_long + ink.t * 0.3).min(ink.t * 1.15 / sn.max(0.01)) };
-        let every = ((need / band).ceil() as usize).max(1);
+        let every = if lines.is_some() { 1 } else { ((need / band).ceil() as usize).max(1) };
         let at = |i: f32| s.at(ends(along(i * across / if edge { (n - 1) as f32 } else { n as f32 })));
         let mid = |i: usize| if edge { i as f32 } else { i as f32 + 0.5 };
         for i in (0..n).step_by(every) {
-            let name = d.crop(&names[i], ink, if turn == 0. { band * every as f32 * 0.98 } else { names_long + 0.1 });
+            let name = match &lines {
+                Some(v) => crop_lines(d, &v[i], ink, band),
+                None => d.crop(&names[i], ink, if turn == 0. { band * every as f32 * 0.98 } else { names_long + 0.1 }),
+            };
             let p = at(mid(i));
             d.beside(&name, p.0, p.1, ink, turn, false);
         }
         // The groups of the categories, under their names.
         for (k, spans) in levels.iter().enumerate() {
-            let under = depth(names_long, ink.t, turn) + ink.t * 1.5 * k as f32;
+            let under = depth(names_long, ink.t, turn) + more_lines + ink.t * 1.5 * k as f32;
             let mut last = f32::MIN;
             for (from, to, name) in spans {
                 let (p, q) = (at(mid(*from)), at(mid(*to)));

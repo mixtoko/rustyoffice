@@ -875,7 +875,7 @@ no se está escribiendo	tekst nie jest edytowany
 no se ha podido hacer	nie udało się tego wykonać
 no se puede editar	nie można edytować
 tiene algo que no se sabe cambiar	zawiera coś, czego nie można zmienić
-Haga clic para añadir notas	Kliknij, aby dodać notatki
+Haz clic para añadir notas	Kliknij, aby dodać notatki
 Nueva	Nowy
 Organizar	Rozmieść
 Transición	Przejście
@@ -944,10 +944,10 @@ Borrar	Usuń
 Debe dar VERDADERO; como si fuera la de la primera celda	Musi zwracać TRUE; wpisz ją jak dla pierwszej komórki
 Solo lo dice; se puede dejar o cancelar.	Tylko informuje; wartość można zostawić lub anulować.
 Hoja1	Arkusz1
-Haga clic para añadir un título	Kliknij, aby dodać tytuł
-Haga clic para añadir un subtítulo	Kliknij, aby dodać podtytuł
-Haga clic para añadir texto	Kliknij, aby dodać tekst
-Haga clic para añadir una imagen	Kliknij, aby dodać obraz
+Haz clic para añadir un título	Kliknij, aby dodać tytuł
+Haz clic para añadir un subtítulo	Kliknij, aby dodać podtytuł
+Haz clic para añadir texto	Kliknij, aby dodać tekst
+Haz clic para añadir una imagen	Kliknij, aby dodać obraz
 Supr	Delete
 Intro	Enter
 Inicio	Home
@@ -4961,8 +4961,8 @@ Tamaño del segundo (%)	Rozmiar drugiego (%)
 Unidad base	Jednostka podstawowa
 Van aparte las últimas de la tabla.	Wydzielane są ostatnie z tabeli.
 Otros	Inne
-Haga clic para cambiar el estilo del texto	Kliknij, aby zmienić styl tekstu
-Haga clic para cambiar el estilo del título	Kliknij, aby zmienić styl tytułu
+Haz clic para cambiar el estilo del texto	Kliknij, aby zmienić styl tekstu
+Haz clic para cambiar el estilo del título	Kliknij, aby zmienić styl tytułu
 Segundo nivel	Drugi poziom
 Tercer nivel	Trzeci poziom
 Cuarto nivel	Czwarty poziom
@@ -5466,9 +5466,9 @@ El esquema es solo texto: el formato se cambia en la vista Normal	Konspekt to sa
 Entre lo elegido no hay líneas que puedan cambiar de nivel	W zaznaczeniu nie ma wiersza, którego poziom można zmienić
 una presentación admite hasta {} diapositivas desde un esquema	prezentacja przyjmuje do {} slajdów z konspektu
 Presentaciones y esquemas	Prezentacje i konspekty
-Haga clic para añadir un gráfico	Kliknij, aby dodać wykres
-Haga clic para añadir una tabla	Kliknij, aby dodać tabelę
-Haga clic para añadir audio o vídeo	Kliknij, aby dodać dźwięk lub wideo
+Haz clic para añadir un gráfico	Kliknij, aby dodać wykres
+Haz clic para añadir una tabla	Kliknij, aby dodać tabelę
+Haz clic para añadir audio o vídeo	Kliknij, aby dodać dźwięk lub wideo
 1 tabla actualizada	Zaktualizowano 1 tabelę
 {} tablas actualizadas	Zaktualizowane tabele: {}
 Actualizar los datos traídos	Odśwież zaimportowane dane
@@ -6639,3 +6639,13 @@ Este campo tomaba su valor de los datos del documento: ahora se queda con lo que
 Los decimales van de 0 a 15	Miejsca dziesiętne mogą wynosić od 0 do 15
 Las cifras enteras van de 0 a 15	Cyfry całkowite mogą wynosić od 0 do 15
 Escribe el alto de la fila	Wpisz wysokość wiersza
+La lista de esta celda solo admite estos valores:	Lista tej komórki dopuszcza tylko te wartości:
+Índice alfabético {}	Indeks alfabetyczny {}
+Normal (web)	Normalny (sieć Web)
+HTML con formato previo	HTML wstępnie sformatowany
+Encabezado del índice alfabético	Nagłówek indeksu alfabetycznego
+Dirección del sobre	Adres na kopercie
+Remitente del sobre	Nadawca na kopercie
+Texto sin interpretar	Tekst niezinterpretowany
+Leyenda de tabla	Podpis tabeli
+Leyenda debajo de la tabla	Podpis pod tabelą

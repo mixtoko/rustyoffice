@@ -1556,13 +1556,13 @@ fn sample_text(kind: &str) -> Option<&'static str> {
 }
 fn sample_text_es(kind: &str) -> Option<&'static str> {
     Some(match kind {
-        "title" | "ctrTitle" => "Haga clic para añadir un título",
-        "subTitle" => "Haga clic para añadir un subtítulo",
-        "body" | "obj" => "Haga clic para añadir texto",
-        "pic" | "clipArt" => "Haga clic para añadir una imagen",
-        "chart" => "Haga clic para añadir un gráfico",
-        "tbl" => "Haga clic para añadir una tabla",
-        "media" => "Haga clic para añadir audio o vídeo",
+        "title" | "ctrTitle" => "Haz clic para añadir un título",
+        "subTitle" => "Haz clic para añadir un subtítulo",
+        "body" | "obj" => "Haz clic para añadir texto",
+        "pic" | "clipArt" => "Haz clic para añadir una imagen",
+        "chart" => "Haz clic para añadir un gráfico",
+        "tbl" => "Haz clic para añadir una tabla",
+        "media" => "Haz clic para añadir audio o vídeo",
         _ => return None,
     })
 }

@@ -216,11 +216,15 @@ impl App {
                 let first: Vec<String> = (r.f0..=last).map(|f| l.visible(&h, f, r.c0).to_string()).filter(|t| !t.trim().is_empty()).collect();
                 let cuts = cuts::Cuts::new(CUTS, &first);
                 let places = cuts.text();
-                let seps = likely_separator(l, &h, r);
+                let (seps, other) = match likely_separator(&first) {
+                    Some('|') => ([false; 4], "|"),
+                    // The usual one of the exported files, if none is seen.
+                    found => (SEPARATORS.map(|c| c == found.unwrap_or(';')), ""),
+                };
                 // Texts lined up with spaces: several of them are one gap.
                 let join = seps[3] && first.iter().any(|t| t.trim().contains("  "));
                 let d = TextToColumns { sheet, range: r, fixed: false, cuts, seps, join, first, column: 0, kinds: vec![] };
-                (Box::new(d), vec![(1, String::new()), (PLACES, places), (TO, ::spreadsheet::r1c1::cells(Range::single(r.f0, r.c0)))], 11)
+                (Box::new(d), vec![(1, other.to_string()), (PLACES, places), (TO, ::spreadsheet::r1c1::cells(Range::single(r.f0, r.c0)))], 11)
             }
             Open::MoveSheet(i) => {
                 let names = l.sheets.iter().map(|h| h.name.clone()).collect();
@@ -465,18 +469,18 @@ impl Content for Duplicates {
 
 // ---------- Text to columns ----------
 
-/// The first of tab, semicolon, comma and space that is in nearly all the texts of the column.
-fn likely_separator(l: &Workbook, h: &Sheet, r: Range) -> [bool; 4] {
-    let last = r.f1.min(h.used.0.max(1) - 1).min(r.f0.saturating_add(199));
-    let (mut seen, mut has) = (0, [0; 4]);
-    for t in (r.f0..=last).map(|f| l.visible(h, f, r.c0)).filter(|t| !t.trim().is_empty()) {
-        seen += 1;
-        for (n, c) in has.iter_mut().zip(['\t', ';', ',', ' ']) {
-            *n += t.trim().contains(c) as usize;
-        }
-    }
-    let best = has.iter().position(|n| seen > 0 && n * 5 >= seen * 4).unwrap_or(1);
-    std::array::from_fn(|i| i == best)
+/// Those that have a box in the dialog, in its order.
+const SEPARATORS: [char; 4] = ['\t', ';', ',', ' '];
+/// The first of tab, semicolon, bar, comma and space that is in nearly all of the texts, or in nearly
+/// all of those below the first one, that may be a title.
+fn likely_separator(texts: &[String]) -> Option<char> {
+    // The comma of «10,5» separates nothing.
+    let decimal = |t: &str| t.matches(',').count() == 1 && t.chars().all(|c| c.is_ascii_digit() || ",.-+€$% ".contains(c));
+    let nearly_all = |v: &[String], c: char| {
+        let has = v.iter().filter(|t| t.trim().contains(c) && !(c == ',' && decimal(t.trim()))).count();
+        !v.is_empty() && has * 5 >= v.len() * 4
+    };
+    ['\t', ';', '|', ',', ' '].into_iter().find(|c| nearly_all(texts, *c) || texts.len() > 1 && nearly_all(&texts[1..], *c))
 }
 struct TextToColumns {
     sheet: usize,
@@ -608,7 +612,7 @@ impl TextToColumns {
         Ok(Columns { by: self.way(d), kinds, to })
     }
     fn separators(&self, d: &Dialog) -> Vec<char> {
-        let mut v: Vec<char> = ['\t', ';', ',', ' '].iter().zip(self.seps).filter(|x| x.1).map(|x| *x.0).collect();
+        let mut v: Vec<char> = SEPARATORS.iter().zip(self.seps).filter(|x| x.1).map(|x| *x.0).collect();
         v.extend(d.text(1).chars().filter(|c| !c.is_control()).take(4));
         v
     }
@@ -780,17 +784,12 @@ mod tests {
 
     #[test]
     fn the_separator_that_the_texts_have() {
-        let at = |v: &str| {
-            let l = ::spreadsheet::csv::read(v.replace('|', "\n"), "x".into());
-            // Read as one column, whatever is in it.
-            let h = l.sheets[0].clone();
-            let r = Range { f0: 0, c0: 0, f1: h.used.0 - 1, c1: 0 };
-            likely_separator(&l, &h, r).iter().position(|x| *x)
-        };
-        assert_eq!(at("sep=#|Ruiz, Ana|Gil, Eva"), Some(2));
-        assert_eq!(at("sep=#|1,5;a|2,5;b"), Some(1));
-        assert_eq!(at("sep=#|Ana Ruiz|Eva Gil"), Some(3));
-        assert_eq!(at("sep=#|Ana|Eva"), Some(1));
+        let at = |v: &[&str]| likely_separator(&v.iter().map(|t| t.to_string()).collect::<Vec<_>>());
+        assert_eq!(at(&["Ruiz, Ana", "Gil, Eva"]), Some(','));
+        assert_eq!(at(&["1,5;a", "2,5;b"]), Some(';'));
+        assert_eq!(at(&["Ana Ruiz", "Eva Gil"]), Some(' '));
+        assert_eq!(at(&["Ana", "Eva"]), None);
+        assert_eq!((at(&[]), at(&["10,5", "7,25"])), (None, None));
     }
     #[test]
     fn region_and_header() {

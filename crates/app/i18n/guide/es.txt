@@ -100,6 +100,11 @@ Abre la versión nueva y elige después la antigua.	Archivo > Comparar documento
 * Poner una nota al pie | nota final, referencia
 Pon el cursor detrás de la palabra.	Insertar > Nota al pie
 Para cambiar los números o el sitio:	Herramientas > Numeración de las notas…
+* Citar un libro y hacer la bibliografía | cita bibliográfica, referencias, fuentes, APA
+Detrás de lo citado, elige {Cita…}. La primera vez, escribe los datos de la fuente; después, búscala en la lista.	Insertar > Índices, referencias y citas…
+Donde vaya la lista de fuentes, elige {Bibliografía} en el mismo menú.
+Para corregir una fuente o cambiar el estilo de las citas, elige ahí {Fuentes bibliográficas…}.
+Si falta alguna fuente en la bibliografía, actualízala.	Herramientas > Actualizar índices y referencias
 * Repetir los títulos de una tabla | encabezado de tabla en cada página
 Pon el cursor en la tabla.
 Escribe 1 en {Filas de título, que se repiten en cada página}.	Tabla > Propiedades de la tabla…
@@ -211,7 +216,7 @@ Un número e Intro van a esa diapositiva.
 	Insertar > Imagen…
 Para quitarle lo que sobra, selecciónala.	Formato > Recortar imagen
 * Escribir notas para quien presenta | notas del orador, página de notas
-Pulsa debajo de la diapositiva, en {Haga clic para añadir notas}, y escribe.
+Pulsa debajo de la diapositiva, en {Haz clic para añadir notas}, y escribe.
 Si no se ve ese sitio:	Ver > Notas
 Para imprimirlas, elige {Diapositivas con notas} en {Contenido}.	Archivo > Imprimir…
 * Leer las notas mientras se presenta | consola del presentador, vista del moderador, dos pantallas

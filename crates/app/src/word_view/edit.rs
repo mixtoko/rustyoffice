@@ -596,6 +596,9 @@ impl WordView {
         e.note_seen(mark, self.y);
         let r = r?;
         e.note_place(mark, r.1);
+        if std::mem::take(&mut e.ed.new_styles) {
+            e.styles = e.ed.style_names();
+        }
         self.redo(f, r);
         if r == s {
             self.keep_ranges(more);

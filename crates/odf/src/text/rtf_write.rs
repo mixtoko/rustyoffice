@@ -189,6 +189,8 @@ struct RtfWriter<'a> {
     shapes: usize,
     /// Where the last one was put, in twips.
     corner: (i64, i64),
+    /// In a header or a footer.
+    apart_from_text: bool,
     in_note: bool,
     /// The next properties are of a character style.
     alone: bool,
@@ -220,7 +222,7 @@ pub fn write(d: &Doc) -> (String, Vec<&'static str>) {
         prefix: String::new(),
         pictures: HashMap::new(),
         depths: d.depths.iter().enumerate().map(|(i, k)| (*k, i)).collect(),
-        shapes: 0, corner: (0, 0),
+        shapes: 0, corner: (0, 0), apart_from_text: false,
         in_note: false,
         alone: false,
         page: Page::default(),
@@ -1225,7 +1227,9 @@ impl<'a> RtfWriter<'a> {
                 None if w.is_some_and(|w| w.is_some()) => &empty,
                 None => continue,
             };
+            self.apart_from_text = true;
             let text = self.story(|w| w.blocks(b, End::Nothing));
+            self.apart_from_text = false;
             let _ = write!(self.o, "{{\\{tag}{k} {text}}}\n");
         }
     }

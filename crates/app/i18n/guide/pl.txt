@@ -72,6 +72,11 @@ Otwórz nową wersję, a potem wybierz starą.
 * Dodaj przypis dolny | przypis końcowy, odnośnik
 Ustaw kursor za słowem.
 Aby zmienić numery lub miejsce:
+* Zacytować książkę i zrobić bibliografię | cytat, odwołania, źródła, przypisy, APA
+Za cytowanym fragmentem wybierz {}. Za pierwszym razem wpisz dane źródła, a potem znajdź je na liście.
+Tam, gdzie ma być lista źródeł, wybierz {} w tym samym menu.
+Aby poprawić źródło lub zmienić styl cytowań, wybierz tam {}.
+Jeśli w bibliografii brakuje źródła, zaktualizuj ją.
 * Powtarzaj nagłówki tabeli | wiersz nagłówka na każdej stronie
 Ustaw kursor w tabeli.
 Wpisz 1 w polu {}.

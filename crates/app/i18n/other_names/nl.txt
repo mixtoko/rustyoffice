@@ -41,6 +41,7 @@ Help(Agents)	mcp; kunstmatige intelligentie; assistent; copilot; chatgpt; claude
 Help(About)	versie; productinformatie
 Image	afbeelding invoegen; afbeelding uit bestand; afbeeldingen
 Signing(ExportSigned)	digitale handtekening; document ondertekenen; certificaat
+~Firmar digitalmente…	!ondertekenen
 ~Quitar formato	opmaak wissen; directe opmaak wissen; alle opmaak wissen
 ~Tamaño de la letra	tekengrootte; lettergrootte
 ~Color de la letra	tekstkleur; letterkleur

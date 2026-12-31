@@ -58,7 +58,7 @@ impl App {
             self.make(Action::FilterMenu(col));
             return;
         }
-        let texts = ColumnIndex::build(&v.workbook, v.idx, c, f);
+        let texts = ColumnIndex::choices(&v.workbook, v.idx, c, f);
         let o: Vec<bar::Choice> = texts.texts().take(500).enumerate().map(|(k, s)| op(s, "", Action::Dialog(Act::Value(k as u16)))).collect();
         if !o.is_empty() {
             self.open_menu(b[0], b[1] + b[3] + 1., o);
@@ -101,6 +101,20 @@ mod tests {
         b.app.sheet_view().unwrap().go_to_cell(0, 0);
         b.app.key(Key::Down, ALT, None);
         assert!(b.app.filter.is_some());
+    }
+    /// Its title is not one more value, if it is seen that it is one.
+    #[test]
+    fn alt_down_does_not_offer_the_title() {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        let cells = [(0, 0, "City"), (0, 1, "Sales"), (1, 0, "Madrid"), (1, 1, "4"), (2, 0, "Avila"), (2, 1, "7")];
+        b.app.edit(|e, v| e.write(&mut v.workbook, 0, cells.iter().map(|x| (x.0, x.1, x.2.to_string())).collect()));
+        b.paint();
+        b.app.sheet_view().unwrap().go_to_cell(3, 0);
+        b.app.key(Key::Down, ALT, None);
+        assert!(matches!(&b.app.menu.as_ref().unwrap().what, bar::List::Options(v) if v.len() == 2));
+        b.action(Action::Dialog(Act::Value(1)));
+        assert_eq!(seen(&mut b, 3), "Madrid");
     }
     #[test]
     fn a_list_too_long_for_its_menu_says_it() {

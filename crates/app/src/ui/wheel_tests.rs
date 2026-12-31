@@ -91,16 +91,17 @@ fn slides_and_zoom_with_a_touchpad() {
     }
     assert_eq!(now(&mut b), 3);
     let ctrl = Mods { ctrl: true, ..Default::default() };
+    let fit = b.app.zoom_now().unwrap();
     for _ in 0..3 {
         b.app.wheel(0., -2., ctrl);
     }
-    let z = b.app.zoom_now().unwrap();
+    let z = b.app.zoom_now().unwrap() / fit;
     assert!(z > 1.01 && z < 1.03, "{z}");
     // A little at a time comes to the same.
     for _ in 0..60 {
         b.app.wheel(0., 0.1, ctrl);
     }
-    assert!((b.app.zoom_now().unwrap() - 1.).abs() < 0.005);
+    assert!((b.app.zoom_now().unwrap() / fit - 1.).abs() < 0.005);
     for _ in 0..200 {
         b.app.wheel(0., -50., ctrl);
     }

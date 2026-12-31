@@ -190,6 +190,13 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 1. Put the cursor after the word. **Insert > Footnote** (Ctrl+Alt+F)
 2. To change the numbers or where they go: **Tools > Note Numbering…**
 
+### Cite a book and make the bibliography
+
+1. After what you quote, choose “Citation”. The first time, write the details of the source; later, look for it in the list. **Insert > Indexes, References and Citations…**
+2. Where the list of sources goes, choose “Bibliography” in the same menu.
+3. To correct a source or change the citation style, choose “Bibliographic Sources” there.
+4. If a source is missing in the bibliography, update it. **Tools > Update Indexes and References** (F9)
+
 ### Repeat the headings of a table
 
 1. Put the cursor in the table.

@@ -201,9 +201,13 @@ impl App {
         }
         self.with_marks_known(path, t)
     }
-    /// For the command line.
-    pub fn export(&mut self, path: PathBuf) {
-        if let Some(t) = self.basic_job(Target::File(path)) {
+    /// For the command line: with its form fields, or as it is on paper.
+    pub fn export(&mut self, path: PathBuf, forms: bool) {
+        if let Some(mut t) = self.basic_job(Target::File(path)) {
+            // As its dialog does if nothing is changed: a form is still one.
+            if forms && self.tabs.get(self.current).is_some_and(|p| super::print::extras::goes_with_forms(p)) {
+                self.pdf_extras(&mut t, false, true);
+            }
             self.run_job(t);
         }
     }

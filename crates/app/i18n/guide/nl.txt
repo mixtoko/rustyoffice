@@ -72,6 +72,11 @@ Open de nieuwe versie en kies daarna de oude.
 * Een voetnoot toevoegen | eindnoot, verwijzing
 Zet de cursor achter het woord.
 Om de nummers of de plaats te veranderen:
+* Een boek citeren en de bibliografie maken | citaat, bronvermelding, literatuurlijst, APA
+Kies {} achter wat je citeert. Vul de eerste keer de gegevens van de bron in; zoek hem daarna op in de lijst.
+Kies {} in hetzelfde menu waar de lijst met bronnen moet komen.
+Kies daar {} om een bron te verbeteren of de citaatstijl te veranderen.
+Ontbreekt er een bron in de bibliografie, werk die dan bij.
 * De koppen van een tabel herhalen | veldnamenrij op elke pagina
 Zet de cursor in de tabel.
 Typ 1 bij {}.

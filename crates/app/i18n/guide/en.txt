@@ -72,6 +72,11 @@ Open the new version, then choose the old one.
 * Add a footnote | endnote, reference
 Put the cursor after the word.
 To change the numbers or where they go:
+* Cite a book and make the bibliography | citation, references, sources, APA
+After what you quote, choose {}. The first time, write the details of the source; later, look for it in the list.
+Where the list of sources goes, choose {} in the same menu.
+To correct a source or change the citation style, choose {} there.
+If a source is missing in the bibliography, update it.
 * Repeat the headings of a table | table header on every page
 Put the cursor in the table.
 Type 1 in {}.
