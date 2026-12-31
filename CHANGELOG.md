@@ -5,13 +5,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
-- PDF: scanned pages in JBIG2 coded as fax (MMR) are shown. Any with more than a few dozen rows was taken for one that asks for too much work, and left out. One that is cut before its picture is told, instead of being a white page
-- What the system says when a file cannot be read (it is no longer there, it is a folder, no permission) is in the language of the interface, and not in English
-- RustyWriter: the box of the styles says the name of the style of a list as soon as it is made. It said `ListParagraph`, its key in the file. The styles of code, lines and captions that come from Markdown and web pages, and the usual ones of envelopes and alphabetical indexes, have their name in every language.
-- RustyWriter: "Added to each line" in the line spacing of the paragraph dialog puts it. It put "At least".
-- In Markdown, a note written after a block of HTML stays a note when the file is saved: the empty line between them was lost, and the note became part of the HTML.
-- PDF: scanned pages in JBIG2 coded as fax (MMR) are shown. Any with more than a few dozen rows was taken for one that asks for too much work, and left out. One that is cut before its picture is told, instead of being a white page
-- What the system says when a file cannot be read (it is no longer there, it is a folder, no permission) is in the language of the interface, and not in English
 - Screen readers: buttons that show only a sign (those of finding and replacing, printing, reading, the groups and filters of a sheet, the crosses of the panels) are told by their name, and also the empty cells of the data of a chart, the index and shortcut lists and the search boxes that had none.
 - Screen readers: the options and rows of printing, the tabs of preferences and printing, the lists of styles, fonts, templates, objects and special characters, and what opens a list to choose from are told as what they are, with the one that is chosen.
 - F6 also goes to the panels beside the document (styles, navigator, changes, objects, watched cells, mail merge): the arrows go through what they have, Enter presses it, Page Up and Page Down move a long list and Esc goes back to the document.
@@ -19,15 +12,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The light and dark themes are easier to read: the text in grey is darker (or lighter in the dark theme), the main buttons of the dark theme are a deeper blue under their white letters, and the edges of the fields and the scroll bars stand out from what is around them.
 - PDF: a JPEG 2000 picture that is cut before its end is still shown, but opening the file says that it has less detail or other colours, instead of taking it for good.
 - RustyImpress: a video or a sound shows its play mark as soon as the file is opened, and not only once something is changed.
-- The page about AI agents says which texts that look like a formula can be written in a CSV, and how changes are signed when there is no name of an author.
-- RustyImpress: in an ODP, an equation alone in a list comes back to its place and with its bullet or its number. Saving says that other programs do not show the bullet.
-- RustyImpress: in an ODP, the colours of a gradient that are of the theme are still of the theme when it is opened again, or saved as PPTX.
-- RustyImpress: saving an ODP as PPTX says that the thumbnails of other pages that are in a slide are lost, and the footer of the slides whose master has no place for it.
-- RustyCalc: undoing what made a row taller leaves its height out of the file if it was not there.
-- RustyCalc: when all the rows from one on are hidden at once, one that gets something in it, like the results of an array, is still hidden when the workbook is opened again.
-- RustyWriter: a phonetic guide over a citation, a merge field or another field is kept in ODT. It was lost without a word; one over only a part of the field, which ODT cannot have, is lost still, and it is said when saving. Saving as RTF says that it does not keep those over more than text.
-- RustyWriter: in an ODT, a section that begins in the middle of a page keeps its own headers and footers, and its different first page. When it was opened again it had those of the section before. Saving says that other programs show those.
-- RustyWriter: in an ODT, a watermark in a page with no margin above or below stays where it was. It moved some points when the document was opened again.
+- PDF: scanned pages in JBIG2 coded as fax (MMR) are shown. Any with more than a few dozen rows was taken for one that asks for too much work, and left out. One that is cut before its picture is told, instead of being a white page
+- What the system says when a file cannot be read (it is no longer there, it is a folder, no permission) is in the language of the interface, and not in English
+- RustyWriter: the box of the styles says the name of the style of a list as soon as it is made. It said `ListParagraph`, its key in the file. The styles of code, lines and captions that come from Markdown and web pages, and the usual ones of envelopes and alphabetical indexes, have their name in every language.
+- RustyWriter: "Added to each line" in the line spacing of the paragraph dialog puts it. It put "At least".
+- In Markdown, a note written after a block of HTML stays a note when the file is saved: the empty line between them was lost, and the note became part of the HTML.
 - RustyCalc: Text to Columns proposes the separator that the texts have when the first one is a title, and also the bar (`|`). The comma of decimal numbers is not taken for one.
 - RustyCalc: when something that is not in the list of a cell is typed, the warning says the first values that it takes, unless whoever made the list wrote another message.
 - RustyCalc: the list of what a column already has (Alt+Down) no longer offers its title as one more value.
