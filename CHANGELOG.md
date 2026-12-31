@@ -4,6 +4,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+
+- RustyWriter: the merge fields, the address block and the greeting line are in the menus too (Tools > Merge Fields), and not only in the ribbon.
+
 ### Fixed
 - RustyWriter: a first page with its own header is called the same in the menu, the ribbon, the guide and its dialog. In Spanish and other languages they had two names; the command box still finds it by the other one.
 - RustyWriter: in an exported PDF form, a field with nothing in it is wide enough for a name, and a list for its longest item, if there is room. They were as narrow as the hint they had, and what was typed was cut. They no longer go out of the cell of a table or into the margin.

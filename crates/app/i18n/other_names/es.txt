@@ -285,6 +285,8 @@ Spell(Check)	editor
 ObjectsPane(Toggle)	panel de selección; navegador; ocultar objeto; panel de navegación; seleccionar objetos
 MailMerge(Find)	encontrar destinatario; buscar registro; buscar en la lista de destinatarios
 MailMerge(Shade)	resaltar campos de combinación; sombreado de campos
+Ribbon(Part(Address))	insertar bloque de direcciones; bloque de dirección
+Ribbon(Part(Greeting))	insertar línea de saludo; tratamiento; estimado
 Shared(Object(Picture))	pegado especial; pegar como mapa de bits; copiar como imagen
 ~Ir al principio del documento	inicio del documento; primera página
 ~Ir al final del documento	última página
