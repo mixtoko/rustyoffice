@@ -44,7 +44,7 @@ impl Walk {
             None => self.app.ring_at(),
         }
     }
-    fn tab(&mut self, back: bool) {
+    pub(super) fn tab(&mut self, back: bool) {
         // The cells of a grid and the lines with levels take Tab for them.
         let ctrl = self.app.dialog.as_ref().is_some_and(|d| d.in_grid() || d.in_levels());
         self.app.key(Key::Tab, Mods { shift: back, ctrl, ..Default::default() }, None);
@@ -202,6 +202,7 @@ fn every_dialog_of_slides_by_key() {
 /// All those that the orders open, from each of these places: at least so many.
 fn by_key_from(starts: &[Start], least: usize) {
     let only = std::env::var("BY_KEY").unwrap_or_default();
+    let _kept = named::Kept::a_lot();
     let (mut titles, mut opened, mut wrong) = (HashSet::<String>::new(), HashSet::<String>::new(), vec![]);
     for &(name, make) in starts {
         let mut w = Walk::new(make, SIZE, false);

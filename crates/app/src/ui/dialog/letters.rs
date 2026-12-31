@@ -273,6 +273,12 @@ impl Content for Character {
         };
         Some(trf!("Ej.: {}", s))
     }
+    fn list_name(&self, id: u8) -> &'static str {
+        match id {
+            73 => "Color del subrayado",
+            _ => "",
+        }
+    }
     fn title(&self) -> String {
         "Carácter".into()
     }

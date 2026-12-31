@@ -312,6 +312,7 @@ impl App {
                     o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
                 }
                 eye(o, q[0] + 12., q[1] + 11., !x.hidden, color);
+                access::named_of(q, "Mostrar u ocultar", said);
                 self.areas.push((q, (doing.eye)(x.id)));
             }
             y += HEIGHT;
