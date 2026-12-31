@@ -678,6 +678,11 @@ impl SlidesView {
         let e = self.editor.as_mut().ok_or("no hay cambios")?;
         catch_unwind(AssertUnwindSafe(|| e.bytes())).unwrap_or_else(|_| Err("hay algo en la presentación que no se puede guardar".into()))
     }
+    /// The same for a copy of what cannot be saved.
+    pub(super) fn copy_bytes(&mut self) -> Result<Vec<u8>, String> {
+        self.sync_notes();
+        self.editor.as_mut().ok_or("no hay cambios")?.copy_bytes()
+    }
     /// The same to save: what comes after is another step to undo, and the cursor stays where it was.
     pub(super) fn bytes_to_save(&mut self) -> Result<Vec<u8>, String> {
         self.sync_notes();

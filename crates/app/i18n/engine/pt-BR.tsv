@@ -884,3 +884,6 @@ las miniaturas de otras páginas puestas en una diapositiva se pierden	as miniat
 el archivo ya no está en su sitio	o arquivo não está mais no seu lugar
 no tienes permiso para leer ese archivo	você não tem permissão para ler esse arquivo
 es una carpeta, y no un archivo	é uma pasta, e não um arquivo
+al comprobar el archivo no salía lo mismo en «{}»; no se ha guardado nada	ao verificar o arquivo, o conteúdo não era o mesmo em “{}”; nada foi salvo
+La conversión a ODT perdería texto en «{}»: no se ha guardado.	A conversão para ODT perderia texto em “{}”: não foi salvo.
+al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada	ao verificar o arquivo, o slide {} não era o mesmo; nada foi salvo

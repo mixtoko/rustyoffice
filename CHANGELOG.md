@@ -7,6 +7,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - RustyCalc: a number too big to be one is `#NUM!`, as in Excel, and the workbook can be saved. It could not be, and the message only named a cell, if a formula (`COVAR`, `SLOPE`, `SUMX2PY2`, `FVSCHEDULE`...), a pivot table, a series dragged down or a fill of random numbers went over 1.8E308.
 - RustyCalc: `PERMUT`, `VDB`, `CUMIPMT` and `CUMPRINC` with huge numbers no longer leave the program working for ever, and `SUBTOTAL`, `EDATE` and `EOMONTH` with them give an error. `VDB`, `CUMIPMT` and `CUMPRINC` go up to a million periods.
+- When a document cannot be saved because of something that it has, the message says where it is (the cell, some words of the paragraph or the slide) and what can be done: change it, save in another format or save a copy anyway, with all the rest. There is a recovery copy from that moment. In a text or a presentation there was none, as it was refused too.
 - RustyCalc: the chi-squared, gamma and beta functions and their inverses give `#NUM!` with more than 10,000,000,000 degrees of freedom, as Excel does with the first. They took seconds.
 - RustyCalc: a number format of only spaces is still there when an ODS is opened again. It was General.
 - RustyWriter, RustyImpress and RustyDraw: a typeface with a name as long as a page no longer stops the document from being saved. What goes beyond 400 letters is left out.

@@ -172,7 +172,9 @@ impl App {
             }
             Err(e) => {
                 let prompt = self.prompt.take();
+                let was = std::mem::replace(&mut self.shared.files.alone, s.alone);
                 self.is_not_written(i, &s.path, &e, false);
+                self.shared.files.alone = was;
                 // What was being asked stays.
                 if s.alone || prompt.is_some() {
                     self.prompt = prompt;

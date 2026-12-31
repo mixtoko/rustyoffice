@@ -2854,7 +2854,8 @@ fn distinct(a: &Workbook, b: &Workbook) -> Option<String> {
                 _ => false,
             };
             if !same {
-                let (f, c) = m.or(n).map_or((0, 0), |x| (x.0, x.1.col as u32));
+                // The first of the two, if only one of them has it.
+                let (f, c) = [m, n].into_iter().flatten().map(|x| (x.0, x.1.col as u32)).min().unwrap_or_default();
                 return Some(format!("la celda {}{} de «{}»", crate::letters(c), f + 1, x.name));
             }
         }

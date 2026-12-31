@@ -338,6 +338,11 @@ impl WordView {
         self.before_saving();
         self.editing.as_mut().ok_or("sin cambios")?.ed.held_bytes()
     }
+    /// See `Editor::copy_bytes`.
+    pub fn copy_bytes(&mut self, others: bool) -> Result<Vec<u8>, String> {
+        self.before_saving();
+        self.editing.as_mut().ok_or("sin cambios")?.ed.copy_bytes(others)
+    }
     /// The first paragraph styles to choose, without making a list of all.
     pub fn first_styles(&self, n: usize) -> Vec<String> {
         self.listed().take(n).map(shown).collect()

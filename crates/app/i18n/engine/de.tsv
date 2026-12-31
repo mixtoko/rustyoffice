@@ -1555,3 +1555,6 @@ el archivo ya no está en su sitio	die Datei ist nicht mehr an ihrem Ort
 no tienes permiso para leer ese archivo	Sie haben keine Berechtigung, diese Datei zu lesen
 es una carpeta, y no un archivo	das ist ein Ordner und keine Datei
 a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores	einem Bild der PDF fehlt das Ende: Es wird mit weniger Details oder in anderen Farben angezeigt
+al comprobar el archivo no salía lo mismo en «{}»; no se ha guardado nada	bei der Prüfung der Datei stimmte der Inhalt bei „{}“ nicht überein; es wurde nichts gespeichert
+La conversión a ODT perdería texto en «{}»: no se ha guardado.	Bei der Umwandlung in ODT ginge Text bei „{}“ verloren: Es wurde nicht gespeichert.
+al comprobar el archivo no salía lo mismo en la diapositiva {}; no se ha guardado nada	bei der Prüfung der Datei stimmte Folie {} nicht überein; es wurde nichts gespeichert
