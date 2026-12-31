@@ -121,6 +121,29 @@ fn text_ends_or_is_centred_at_its_tab_stop() {
     let [a, word, price] = v[..] else { panic!("{v:?}") };
     assert!(((word.0 + word.1) / 2. - a.0 - 100.).abs() < 0.5 && (price.1 - a.0 - 180.).abs() < 0.5, "{v:?}");
 }
+/// What ODF fills a tab with goes from the text to the stop, in the letters of the tab.
+#[test]
+fn a_tab_is_filled_up_to_its_stop() {
+    let seen = |tabs: &str, text: &str| {
+        let ext = format!("<a:extLst><a:ext uri='urn:rustyoffice:odf'><ro:odf xmlns:ro='urn:rustyoffice:odf' tabs='{tabs}'/></a:ext></a:extLst>");
+        let t = format!("<a:p><a:pPr><a:tabLst><a:tab pos='1270000' algn='r'/><a:tab pos='1905000' algn='l'/></a:tabLst>{ext}</a:pPr><a:r><a:rPr sz='1000'><a:solidFill><a:srgbClr val='CC0000'/></a:solidFill></a:rPr><a:t>{text}</a:t></a:r></a:p>");
+        let p = make(&shape("", &xf(""), &t), "");
+        let v: Vec<_> = p.pages[0].commands.iter().filter_map(|o| if let Command::Text { x, size, shape, color, .. } = o { Some((shape.text.to_string(), *x, x + shape.width * size, *color)) } else { None }).collect();
+        (v, p.pages[0].text())
+    };
+    let (v, said) = seen("1270000 . ", "a\t12");
+    let [a, dots, number] = &v[..] else { panic!("{v:?}") };
+    assert!(dots.0.len() > 10 && dots.0.chars().all(|c| c == '.') && dots.3 == a.3, "{v:?}");
+    assert!((dots.1 - a.2).abs() < 0.1 && dots.2 <= number.1 + 0.1 && number.1 - dots.2 < 4., "{v:?}");
+    // It is not of the text: neither found nor copied.
+    assert!(!said.contains('.'), "{said}");
+    // Only the stop that says it, and only while it is in its place.
+    let count = |tabs: &str| seen(tabs, "a\tb\tc").0.iter().filter(|t| t.0.starts_with('_')).count();
+    assert_eq!([count("1905000 _ "), count("1270000 _ 1905000 _ "), count("1000 _ "), count("")], [1, 2, 0, 0]);
+    // Also from right to left.
+    let (v, _) = seen("1270000 . ", "\u{5d0}\t\u{5d1}");
+    assert!(v.iter().any(|t| t.0.starts_with("...")), "{v:?}");
+}
 #[test]
 fn numbers_have_their_separator_at_a_decimal_stop() {
     let at = |t: &str| {

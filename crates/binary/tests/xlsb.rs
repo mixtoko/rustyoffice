@@ -178,7 +178,10 @@ fn with_filters(v: &[(u16, Vec<u8>)]) -> Vec<u8> {
             }
         }
         i += n;
-        o.extend(&b[from..i]);
+        // There is only one page setup: the new one.
+        if t != 478 || v.iter().all(|x| x.0 != 478) {
+            o.extend(&b[from..i]);
+        }
         if t == 161 {
             for (t, d) in v {
                 o.extend([*t as u8 | 0x80, (*t >> 7) as u8, d.len() as u8]);
@@ -225,4 +228,24 @@ fn what_the_filter_lets_through() {
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
     assert!(s.contains(f), "{s}");
+}
+
+/// Whether the comments are printed, and where, as the page setup says it.
+#[test]
+fn where_the_comments_are_printed() {
+    let setup = |flags: u16| {
+        let mut d: Vec<u8> = [9u32, 100, 600, 600, 1, 1, 1, 1].iter().flat_map(|v| v.to_le_bytes()).collect();
+        d.extend(flags.to_le_bytes());
+        d.extend([0; 4]);
+        let (l, mut q, _) = open(&with_filters(&[(478, d)]));
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+        let p = &l.sheets[0].print;
+        let says = s.split("cellComments=\"").nth(1).and_then(|s| s.split('"').next()).map(String::from);
+        (says, p.comments, p.notes_in_place)
+    };
+    assert_eq!(setup(0), (None, false, false));
+    // Without the first bit the other one says nothing.
+    assert_eq!(setup(0x100), (None, false, false));
+    assert_eq!(setup(0x20), (Some("asDisplayed".into()), false, true));
+    assert_eq!(setup(0x120), (Some("atEnd".into()), true, false));
 }
