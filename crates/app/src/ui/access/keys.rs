@@ -74,12 +74,13 @@ impl App {
         v.light_sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
         v
     }
-    /// Where each panel beside the document is: it covers what is under it with an area that does nothing.
+    /// The area under all that a panel over or beside the document has: F6 goes to what is painted on it from here on.
+    pub(in crate::ui) fn panel(&mut self, c: Rect, a: Action) {
+        self.access.panels.push(self.areas.len());
+        self.areas.push((c, a));
+    }
     fn panels(&self) -> impl Iterator<Item = (usize, Rect)> + '_ {
-        let whole = self.whole();
-        let end = whole[1] + whole[3] + SCROLLBAR_WIDTH;
-        let nothing = |a: Action| matches!(a, Action::WriterLayout(super::super::writer_layout::Am::Nothing) | Action::ObjectsPane(super::super::objects_pane::Pane::Nothing) | Action::MailMerge(_) | Action::Side(_) | Action::Dialog(dialog::Act::Calc(_)) | Action::Impress(_)) && format!("{a:?}").contains("Nothing");
-        self.areas.iter().enumerate().filter(move |(_, z)| z.0[1] + 1. < end && z.0[3] > 60. && nothing(z.1)).map(|(i, z)| (i, z.0))
+        self.access.panels.iter().filter_map(|&i| Some((i, self.areas.get(i)?.0)))
     }
     /// What there is in the panels, from top to bottom; the cross of each one, after the rest.
     fn panel_items(&self) -> Vec<(Rect, Action)> {
@@ -88,24 +89,50 @@ impl App {
             let mut own: Vec<(Rect, Action)> = vec![];
             for &(r, a) in &self.areas[i + 1..] {
                 let (x, y) = centre(r);
-                if crate::inside(c, x, y) && r[2] * r[3] < c[2] * c[3] && !ignored(a) && !matches!(a, Action::TextField(_) | Action::Side(_)) && !own.iter().chain(&v).any(|x| x.1 == a) {
+                if crate::inside(c, x, y) && r[2] * r[3] < c[2] * c[3] && !ignored(a) && !matches!(a, Action::Side(_)) && !own.iter().chain(&v).any(|x| x.1 == a) {
                     own.push((r, a));
                 }
             }
-            own.light_sort_by(|a, b| ((a.0[1] / 8.) as i32, a.0[0]).partial_cmp(&((b.0[1] / 8.) as i32, b.0[0])).unwrap_or(std::cmp::Ordering::Equal));
-            if own.first().is_some_and(|x| x.0[1] < c[1] + 8. && x.0[2] < 30.) {
+            own.light_sort_by(|a, b| ((centre(a.0).1 / 8.) as i32, a.0[0]).partial_cmp(&((centre(b.0).1 / 8.) as i32, b.0[0])).unwrap_or(std::cmp::Ordering::Equal));
+            if own.first().is_some_and(|x| x.0[1] < c[1] + 8. && x.0[0] + 40. > c[0] + c[2]) {
                 own.rotate_left(1);
             }
             v.extend(own);
         }
         v
     }
+    /// The keyboard goes to a button or a field of a pane; one of the fields has what is typed only while it is there.
+    fn go_to_pane(&mut self, to: Option<(Pane, Action)>) {
+        let field = match to {
+            Some((Pane::Panel, Action::TextField(f))) => Some(f),
+            _ => None,
+        };
+        if field.is_none() && self.typed_in().is_some() {
+            self.focus = None;
+        }
+        if field.is_some() && field != self.focus && self.confirm_cell(0, 0) {
+            self.focus = field;
+        }
+        self.access.pane = to;
+    }
+    /// An order done from a pane has put the keyboard in a field: the pane is that of the field.
+    fn follow_field(&mut self) {
+        if let Some(f) = self.typed_in().filter(|_| self.access.pane.is_some()) {
+            self.access.pane = Some((Pane::Panel, Action::TextField(f)));
+        }
+    }
+    /// The field of a panel that has what is typed.
+    fn typed_in(&self) -> Option<FieldId> {
+        self.focus.filter(|f| matches!(f, FieldId::Search | FieldId::ReplaceField | FieldId::Merge))
+    }
     /// F6 forwards (or backwards): the next bar with buttons, and after the last, the document.
     fn next_pane(&mut self, back: bool) {
         let n = ORDER.len() as i32;
         let inside = self.in_side_panel();
         self.side_leave();
+        let field = self.access.pane.is_none() && self.typed_in().is_some();
         let mut i = match self.access.pane {
+            None if field => ORDER.iter().position(|x| *x == Pane::Panel).map_or(-1, |i| i as i32),
             None if inside => ORDER.iter().position(|x| *x == Pane::Side).map_or(-1, |i| i as i32),
             Some((p, _)) => ORDER.iter().position(|x| *x == p).map_or(-1, |i| i as i32),
             None if back => n,
@@ -114,7 +141,7 @@ impl App {
         loop {
             i += if back { -1 } else { 1 };
             if i < 0 || i >= n {
-                self.access.pane = None;
+                self.go_to_pane(None);
                 return;
             }
             let p = ORDER[i as usize];
@@ -123,7 +150,7 @@ impl App {
                 return;
             }
             if let Some(&(_, a)) = self.pane_items(p).first() {
-                self.access.pane = Some((p, a));
+                self.go_to_pane(Some((p, a)));
                 return;
             }
         }
@@ -148,7 +175,11 @@ impl App {
             }
             return Some(None);
         }
+        self.follow_field();
         let (p, a) = self.access.pane?;
+        if p == Pane::Panel && matches!(a, Action::TextField(_)) {
+            self.go_to_pane(Some((p, a)));
+        }
         if m.ctrl || m.alt {
             // Shortcuts still work; the keyboard goes back to the document.
             self.access.pane = None;
@@ -162,6 +193,29 @@ impl App {
         let i = v.iter().position(|x| x.1 == a).unwrap_or(0);
         let n = v.len();
         let go = |i: usize| Some((p, v[i].1));
+        if p == Pane::Panel {
+            let typing = matches!(a, Action::TextField(f) if self.focus == Some(f));
+            let to = match k {
+                Key::Tab if m.shift => i + n - 1,
+                Key::Up => i + n - 1,
+                Key::Tab | Key::Down if typing || k == Key::Tab || !opens_menu(a) => i + 1,
+                Key::Esc if typing => {
+                    self.access.pane = None;
+                    return None;
+                }
+                // What is typed is for the field.
+                _ if typing => return None,
+                Key::Right => i + 1,
+                Key::Left => i + n - 1,
+                Key::Home => 0,
+                Key::End => n - 1,
+                _ => usize::MAX,
+            };
+            if to != usize::MAX {
+                self.go_to_pane(go(to % n));
+                return Some(None);
+            }
+        }
         // The ribbon has its tabs over its buttons, and these in rows.
         if self.has_ribbon() && (k == Key::Up || k == Key::Down && !opens_menu(v[i].1)) && matches!(p, Pane::Top | Pane::Format) {
             let next = if p == Pane::Format { beside(&v, i, k == Key::Down) } else { None };
@@ -235,6 +289,7 @@ impl App {
     }
     /// The button with the keyboard, outlined so that it is seen.
     pub(in crate::ui) fn paint_access(&mut self, o: &mut Vec<Command>, t: &Theme) {
+        self.follow_field();
         let Some((p, a)) = self.access.pane else { return };
         if self.modal() {
             return;

@@ -461,7 +461,7 @@ fn signs_lists_and_rows_say_what_they_are() {
     let has = |v: &[(Role, String, Option<Toggled>, Option<bool>)], r: Role, s: &str| v.iter().any(|x| x.0 == r && x.1 == s);
     b.action(Action::Find);
     let v = told(&mut b);
-    for s in ["Todos los resultados", "Reemplazar", "Distinguir mayúsculas (Alt+C)", "Buscar por formato y estilo (Alt+F)"] {
+    for s in ["Todos los resultados", "Buscar y reemplazar", "Distinguir mayúsculas (Alt+C)", "Buscar por formato y estilo (Alt+F)"] {
         assert!(has(&v, Role::Button, s), "{s}: {v:?}");
     }
     b.action(Action::CloseSearch);
@@ -535,5 +535,81 @@ fn f6_goes_into_the_panels() {
     assert_eq!(v.heading_levels().len(), 1, "it is a heading now");
     b.key(Key::Esc, false);
     assert!(b.app.access.pane.is_none());
+    crate::a11y::set_on(false);
+}
+
+/// While an order is looked for, what is told is the one that would be done, and with the arrows the next one.
+#[test]
+fn the_order_that_is_found_is_told() {
+    let mut b = Bench::new();
+    b.action(Action::NewDocument);
+    b.app.make(Action::Shared(shared::Cmd::Palette));
+    let on = |b: &mut Bench| {
+        let t = tree(b);
+        let f = t.state().focus().expect("focus");
+        (f.role(), label(&f))
+    };
+    assert_eq!(on(&mut b).0, Role::TextInput, "first, its box");
+    type_text(&mut b, "salto de pagina");
+    let first = on(&mut b);
+    assert!(first.0 == Role::ListBoxOption && first.1.contains("Salto de página"), "{first:?}");
+    type_text(&mut b, " ");
+    b.key(Key::Backspace, false);
+    for _ in 0..9 {
+        b.key(Key::Backspace, false);
+    }
+    let one = on(&mut b);
+    b.key(Key::Down, false);
+    let two = on(&mut b);
+    assert!(one.0 == Role::ListBoxOption && two.0 == Role::ListBoxOption && one.1 != two.1, "{one:?} {two:?}");
+    b.key(Key::Up, false);
+    assert_eq!(on(&mut b), one);
+    crate::a11y::set_on(false);
+}
+/// The fields of a panel are in its round: one types in them, and goes on with Tab, F6 or Esc.
+#[test]
+fn f6_goes_into_the_fields_of_the_panels() {
+    let mut b = Bench::new();
+    b.action(Action::NewDocument);
+    type_text(&mut b, "uno dos uno");
+    b.app.make(Action::Find);
+    b.app.make(Action::ReplaceField);
+    b.key(Key::F6, false);
+    assert!(b.app.focus.is_none(), "it left the field");
+    for _ in 0..8 {
+        if !matches!(b.app.access.pane, Some((Pane::Panel, _))) {
+            b.key(Key::F6, false);
+        }
+    }
+    let on = |b: &mut Bench| {
+        let t = tree(b);
+        label(&t.state().focus().expect("focus"))
+    };
+    assert_eq!((on(&mut b).as_str(), b.app.focus), ("Buscar", Some(FieldId::Search)));
+    type_text(&mut b, "uno");
+    assert_eq!(b.app.query.as_ref().unwrap().text, "uno");
+    let mut names = vec![];
+    while names.len() < 30 && b.app.focus != Some(FieldId::ReplaceField) {
+        b.key(Key::Tab, false);
+        names.push(on(&mut b));
+    }
+    assert!(names.iter().any(|n| n == "Buscar y reemplazar") && names.last().unwrap() == "Reemplazar por", "{names:?}");
+    type_text(&mut b, "tres");
+    assert_eq!(b.app.replacement.as_ref().unwrap().text, "tres");
+    b.key(Key::Tab, false);
+    b.key(Key::Tab, false);
+    assert_eq!((on(&mut b).as_str(), b.app.focus), ("Reemplazar todo", None));
+    b.key(Key::Enter, false);
+    b.app.key(Key::Tab, shift(), None);
+    b.app.key(Key::Tab, shift(), None);
+    assert_eq!(b.app.focus, Some(FieldId::ReplaceField));
+    // On from the field, and what is typed next is for the document.
+    b.key(Key::F6, false);
+    assert!(b.app.focus.is_none() && !matches!(b.app.access.pane, Some((Pane::Panel, _))));
+    b.app.access.pane = None;
+    type_text(&mut b, "!");
+    let Some(View::Word(v)) = b.app.view() else { panic!() };
+    let s: String = v.pages.iter().flat_map(|p| &p.texts).map(|t| t.shape.text.to_string()).collect();
+    assert!(s.contains("tres dos tres") && s.contains('!'), "{s}");
     crate::a11y::set_on(false);
 }

@@ -1689,6 +1689,7 @@ impl App {
         let t = self.theme();
         let (aw, ah) = (w as f32 / e, h as f32 / e);
         self.areas.clear();
+        self.access.panels.clear();
         self.mini_bar_new_frame();
         self.pointer.frame = None;
         access::begin(aw, ah, e);
@@ -2270,7 +2271,7 @@ impl App {
         o.push(Command::Rect { x, y, w, h, color: t.bar });
         o.extend(render::frame(x, y, w, h, 1., t.line));
         // The box covers what is underneath.
-        self.areas.push(([x, y, w, h], Action::TextField(FieldId::Search)));
+        self.panel([x, y, w, h], Action::TextField(FieldId::Search));
         // Right of the fields: options, the count and five buttons.
         let right_side = if w < 480. { 142. } else { 258. };
         let options = self.option_buttons(o, x + w - right_side - 4., y + 6., t);
@@ -2322,7 +2323,7 @@ impl App {
         for (s, a) in [("☰", Action::Herr(tools::Hr::FindAll)), ("⇄", Action::ReplaceField), ("‹", Action::Next(-1)), ("›", Action::Next(1)), ("×", Action::CloseSearch)] {
             match s {
                 "☰" => access::named([bx2, y + 5., 26., 28.], "Todos los resultados"),
-                "⇄" => access::named([bx2, y + 5., 26., 28.], "Reemplazar"),
+                "⇄" => access::named([bx2, y + 5., 26., 28.], "Buscar y reemplazar"),
                 _ => {}
             }
             if list && s == "☰" {
@@ -2339,6 +2340,7 @@ impl App {
         if changes.is_some() {
             let a = self.button(o, "Reemplazar", bx_replace + 4., y + 39., 28., Action::Replace(false), t);
             let b = self.button(o, "Todo", bx_replace + 8. + a, y + 39., 28., Action::Replace(true), t);
+            access::named([bx_replace + 8. + a, y + 39., b, 28.], "Reemplazar todo");
             self.new_format_button(o, bx_replace + 12. + a + b, y + 39., t);
         }
         self.paint_results(o, x, y + h + 4., w, t);

@@ -282,6 +282,10 @@ impl Content for Ask {
     fn list_name(&self, id: u8) -> &'static str {
         if id == 2 { "Órdenes" } else { "" }
     }
+    /// Not before something is typed or chosen: what it opens with is its box.
+    fn follows(&self, d: &Dialog) -> Option<u8> {
+        (d.focus == 1 && (!d.text(1).is_empty() || self.0.at.get() > 0)).then_some(2)
+    }
     fn title(&self) -> String {
         "Buscar una orden".into()
     }
