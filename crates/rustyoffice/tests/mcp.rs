@@ -1114,3 +1114,66 @@ fn a_part_of_a_sheet_is_seen_whole() {
     has(&c.bad("view", r#"{"path":"a.xlsx","range":"Z1:Z9"}"#), &["nothing to see"]);
     c.end();
 }
+/// Unusual texts in every place that an agent writes in: what it asks for is written in each format, and is
+/// opened and changed again. What cannot be done is said of the change, not when it is saved.
+#[test]
+fn odd_texts_are_written() {
+    /// Of the change, and right.
+    const REASONS: &[&str] = &["The sheet name ", "A name starts with", "Type a name", "looks like a cell or a value", "The formula is not written correctly"];
+    let d = place("mcp-odd");
+    let mut c = Client::ready(&d, &[]);
+    let json = |t: &str| {
+        let t: String = t.chars().map(|c| if c < ' ' || matches!(c, '"' | '\\') { format!("\\u{:04x}", c as u32) } else { c.into() }).collect();
+        format!("\"{t}\"")
+    };
+    let first: [(&str, &str, &[&str], &[&str]); 3] = [
+        ("edit_cells", "a,b\\n1,2\\n", &["xlsx", "ods"], &[
+            r#"{"action":"set_cells","cell":"C1","rows":[[T,1]]}"#,
+            r#"{"action":"set_cells","cell":"C3","rows":[[T]]},{"action":"create_table","range":"A1:C3"}"#,
+            r#"{"action":"add_comment","cell":"A1","text":T}"#,
+            r#"{"action":"rename_sheet","sheet":"Sheet1","name":T}"#,
+            r#"{"action":"add_sheet","name":T}"#,
+            r#"{"action":"define_name","name":T,"refers_to":"A1"}"#,
+            r#"{"action":"insert_chart","kind":"column","range":"A1:B2","title":T}"#,
+        ]),
+        ("edit_text", "One.\\n", &["docx", "odt"], &[
+            r#"{"action":"insert_text","text":T}"#,
+            r#"{"action":"insert_table","rows":[[T,1],[2,T]]}"#,
+            r#"{"action":"replace_text","find":"One","replace":T}"#,
+            r#"{"action":"insert_chart","kind":"pie","title":T,"data":[["",T],[T,1]]}"#,
+        ]),
+        ("edit_slides", "# A\\n- b\\n", &["pptx", "odp"], &[
+            r#"{"action":"set_title","slide":1,"text":T}"#,
+            r#"{"action":"set_notes","slide":1,"text":T}"#,
+            r#"{"action":"add_comment","slide":1,"text":T}"#,
+            r#"{"action":"insert_text_box","slide":1,"text":T,"box":[0,0,100,50]}"#,
+            r#"{"action":"insert_table","slide":1,"rows":[[T]]}"#,
+        ]),
+    ];
+    let mut wrong = vec![];
+    for (tool, text, kinds, edits) in first {
+        for (n, kind) in kinds.iter().enumerate() {
+            c.good("create_document", &format!(r#"{{"output":"a.{kind}","text":"{text}"}}"#));
+            let first = revision(&c.good("inspect", &format!(r#"{{"path":"a.{kind}"}}"#)));
+            for (k, t) in testdir::odd::texts().iter().enumerate().filter(|t| t.1.len() < 10_000) {
+                let t = json(t);
+                let mut look = |what: &str, s: String| {
+                    let failed = s.contains(r#""isError":true"#) || s.contains(r#""error":"#);
+                    if failed && !REASONS.iter().any(|r| s.contains(r)) {
+                        wrong.push(format!("{kind} {what}: {}", s.chars().take(500).collect::<String>()));
+                    }
+                };
+                // Each one goes in some of the places, and not in the same ones in each format.
+                if k % 6 == n % 6 {
+                    look(&t, c.call("create_document", &format!(r#"{{"output":"n{k}.{kind}","text":{t}}}"#)));
+                }
+                for (i, e) in edits.iter().enumerate().filter(|e| (k + e.0 + n) % 6 == 0) {
+                    let e = e.replace("T,", &format!("{t},")).replace("T]", &format!("{t}]")).replace("T}", &format!("{t}}}"));
+                    look(&e, c.call(tool, &format!(r#"{{"path":"a.{kind}","revision":"{first}","output":"b{k}-{i}.{kind}","edits":[{e}]}}"#)));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    c.end();
+}

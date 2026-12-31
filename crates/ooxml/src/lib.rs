@@ -857,6 +857,12 @@ pub fn is_file_link(u: &str) -> bool {
     }
 }
 
+/// The name of a typeface, as much of it as one may have: it goes in each run of the text, and one as long as a page
+/// makes a file that cannot be opened.
+pub fn typeface(name: &str) -> &str {
+    name.char_indices().nth(400).map_or(name, |(i, _)| &name[..i])
+}
+
 /// Whether something turned these degrees lies on its side: from there on, Excel says its cells as if
 /// it had been turned a quarter.
 pub fn on_its_side(degrees: f64) -> bool {

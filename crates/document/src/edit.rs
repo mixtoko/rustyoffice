@@ -4300,7 +4300,7 @@ impl Editor {
                 CharFormat::Grow(_) => {}
                 CharFormat::Size(t) => set(&["sz", "szCs"], &[("val", &((t * 2.).round().clamp(2., 3276.) as i32).to_string())]),
                 CharFormat::Font(f) => {
-                    let f = self.font_with_features(r, f);
+                    let f = self.font_with_features(r, ooxml::typeface(f));
                     let e = self.e("rFonts", &[("ascii", f), ("hAnsi", f), ("eastAsia", f), ("cs", f)]);
                     r.remove("rFonts");
                     insert(r, e, R_ORDER);

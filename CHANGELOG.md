@@ -7,6 +7,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - RustyCalc: a number too big to be one is `#NUM!`, as in Excel, and the workbook can be saved. It could not be, and the message only named a cell, if a formula (`COVAR`, `SLOPE`, `SUMX2PY2`, `FVSCHEDULE`...), a pivot table, a series dragged down or a fill of random numbers went over 1.8E308.
 - RustyCalc: `PERMUT`, `VDB`, `CUMIPMT` and `CUMPRINC` with huge numbers no longer leave the program working for ever, and `SUBTOTAL`, `EDATE` and `EOMONTH` with them give an error. `VDB`, `CUMIPMT` and `CUMPRINC` go up to a million periods.
+- RustyCalc: the chi-squared, gamma and beta functions and their inverses give `#NUM!` with more than 10,000,000,000 degrees of freedom, as Excel does with the first. They took seconds.
+- RustyCalc: a number format of only spaces is still there when an ODS is opened again. It was General.
+- RustyWriter, RustyImpress and RustyDraw: a typeface with a name as long as a page no longer stops the document from being saved. What goes beyond 400 letters is left out.
+- RustyImpress and RustyDraw: a text of more than ten thousand paragraphs is whole when an ODP or ODG is opened again. It lost the rest without a word.
 - RustyCalc: a formula with a column of a table that has a bracket in its name (`Table1[a']b]`) is understood when it is typed with the functions in another language than English.
 - RustyCalc: the name of a sheet does not take two characters that no file can have (U+FFFE and U+FFFF). In an ODS it was lost.
 - RustyCalc: a line of text at the edge between two pages, in a row taller than the paper, is printed whole in the first one. Half of it was in each.
