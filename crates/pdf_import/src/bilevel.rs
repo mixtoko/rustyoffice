@@ -171,7 +171,7 @@ fn as_fax(b: &[u8], most: u64) -> Option<(Vec<u8>, usize, u64)> {
             38 | 39 if s.data.get(17).is_some_and(|x| x & 1 != 0) => {
                 let (w, h) = (number(&s.data[..4]) as u64, number(&s.data[4..8]) as u64);
                 // A row costs something however narrow.
-                pixels = pixels.saturating_add((w + 64) * h);
+                pixels = pixels.saturating_add((w + 64).saturating_mul(h));
                 if pixels > most {
                     return None;
                 }
@@ -436,6 +436,11 @@ mod tests {
         let fax = |k: usize| as_fax(&[&b[..], &b[30..].repeat(k)].concat(), 4 * w as u64 * h as u64).is_some();
         assert!(fax(2) && !fax(4));
         assert!(as_fax(&scan(1, 1 << 20), 8 << 20).is_none());
+        // Nor one with the largest sizes that can be written, whose product is over 64 bits.
+        let mut huge = b.clone();
+        let at = b.len() - (3508 * 3usize + 12).div_ceil(8) - 18;
+        huge[at..at + 8].fill(0xFF);
+        assert!(as_fax(&huge, 8 << 20).is_none());
     }
 
     /// A segment with its number, kind and data, naming others.
