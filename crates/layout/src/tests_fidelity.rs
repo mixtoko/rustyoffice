@@ -557,6 +557,35 @@ fn a_box_grows_with_its_text() {
     assert!(under >= 0. && tall > 60. && !fits, "{under} {tall}");
 }
 
+/// In a footer it grows too, and goes up if it does not fit under its paragraph. The picture of a letterhead that
+/// goes off the paper stays where it is.
+#[test]
+fn what_does_not_fit_under_the_footer_goes_up() {
+    let words = |n: usize| (0..n).map(|i| Block::Paragraph(para(&format!("word{i}")))).collect::<Vec<_>>();
+    let page = |grows: bool, fitting: Wrap, v: RelativeTo, tall: f32| {
+        let bbox = Drawing::Rect { blocks: words(5), background: None, border: None, margin: [2.; 4], vertical: Vertical::Top, ellipse: false, linked: None };
+        let drawing = if grows { Drawing::Grows(Box::new(bbox)) } else { bbox };
+        let mut foot = para("foot");
+        let mut d = doc((0..200).map(|_| Block::Paragraph(para("body"))).collect());
+        let from = if v == RelativeTo::Page { d.sections[0].height - 60. } else { 0. };
+        let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (v, Place::Offset(from)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
+        push_run(&mut foot, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), width: 100., height: tall, anchor: Some(anchor), drawing })));
+        d.sections[0].footers[0] = Some(Arc::new(vec![Block::Paragraph(foot)]));
+        let p = build(&d).remove(0);
+        let [_, y, _, h] = p.objects[0].bbox;
+        let last = p.texts.iter().filter(|t| &*t.shape.text == "body").map(|t| t.y + t.h).fold(0f32, f32::max);
+        (y, y + h - p.height, last, p.texts.iter().filter(|t| t.shape.text.starts_with("word") && t.y + t.h <= p.height).count())
+    };
+    for fitting in [Wrap::Nothing, Wrap::Square, Wrap::TopAndBottom] {
+        let (y, past, last, whole) = page(true, fitting, RelativeTo::Text, 10.);
+        assert!(past < 0.1 && whole == 5, "{fitting:?}: {past} {whole}");
+        assert!(fitting != Wrap::TopAndBottom || last <= y + 0.1, "{last} {y}");
+    }
+    assert!(page(false, Wrap::Square, RelativeTo::Text, 120.).1.abs() < 0.1);
+    assert!(page(false, Wrap::Nothing, RelativeTo::Text, 120.).1 > 10.);
+    assert!(page(true, Wrap::Nothing, RelativeTo::Page, 90.).1 > 10.);
+}
+
 /// A row of an inner table through many pages: nothing is drawn or copied again in each one.
 #[test]
 fn a_long_inner_row_takes_time_by_its_length() {
@@ -669,11 +698,14 @@ fn what_is_beside_the_text_leaves_it_room() {
 }
 
 fn cell_page(b: Vec<Block>, change: impl Fn(&mut Document)) -> Page {
+    cell_pages(b, change).remove(0)
+}
+fn cell_pages(b: Vec<Block>, change: impl Fn(&mut Document)) -> Vec<Page> {
     let cell = Cell { columns: 1, blocks: b, turn: 0, union: UnionV::No, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
     let t = Table { grid: vec![300.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None, web: None };
     let mut d = doc(vec![Block::Table(t), Block::Paragraph(para("después"))]);
     change(&mut d);
-    build(&d).remove(0)
+    build(&d)
 }
 
 #[test]
@@ -789,12 +821,12 @@ fn a_heading_does_not_stay_over_an_object_without_its_text() {
 #[test]
 fn a_header_too_tall_leaves_the_text_whole() {
     let blocks = (0..6).map(|i| Block::Paragraph(para(&format!("celda{i}")))).collect();
-    let p = cell_page(blocks, |d| {
+    let p = cell_pages(blocks, |d| {
         let mut head = story(20., 20., (20., 20.), WrapSide::Both).unwrap().to_vec();
         head.extend((0..200).map(|i| Block::Paragraph(para(&format!("alto{i}")))));
         d.sections[0].headers[0] = Some(Arc::new(head));
     });
-    assert!((0..6).all(|i| p.texts.iter().any(|t| *t.shape.text == format!("celda{i}"))));
+    assert!((0..6).all(|i| p.iter().flat_map(|p| &p.texts).filter(|t| *t.shape.text == format!("celda{i}")).count() == 1));
 }
 
 /// The background of a page, which is a shape of its header, does not hide the border.

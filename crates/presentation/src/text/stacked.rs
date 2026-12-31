@@ -54,7 +54,7 @@ impl Slide<'_, '_> {
             for piece in &p.pieces {
                 match piece {
                     Piece::Break => columns.push(new(0.)),
-                    Piece::Tab => {
+                    Piece::Tab(_) => {
                         if let Some(c) = columns.last_mut() {
                             c.high += first.0;
                         }

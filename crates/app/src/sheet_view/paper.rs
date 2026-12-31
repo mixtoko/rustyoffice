@@ -50,10 +50,17 @@ fn between_letters(shape: &render::Shape, x: f32, size: f32, edge: f32, most: f3
     let on = shape.glyphs.iter().map(|g| (x + g.x * size, x + (g.x + g.advance) * size)).find(|(a, b)| *a < edge - SAME && *b > edge + SAME);
     on.map(|g| g.1).filter(|b| b - edge <= most).unwrap_or(edge)
 }
+/// Whether a line of text, with its base in `y`, crosses `edge`, that is between two pages: it goes whole on the
+/// page where it begins, if it is no more than `most` out of it.
+fn line_across(y: f32, size: f32, edge: f32, most: f32) -> bool {
+    let end = y + size * 0.25;
+    y - size * 0.8 < edge && end > edge + 0.02 && end - edge <= most
+}
 /// Leaves every letter of a page, between `left` and `right`, whole in it or out of it: a cell wider than the
-/// paper, or a text that comes out of its own, goes on in the next page. The last command before `from` is
-/// the clip of the page.
-fn whole_letters(o: &mut Vec<Command>, from: usize, (left, right): (f32, f32), most: f32) {
+/// paper, or a text that comes out of its own, goes on in the next page. The same with the lines that cross
+/// `bottom`, if there is something after it. The last command before `from` is the clip of the page.
+fn whole_letters(o: &mut Vec<Command>, from: usize, (left, right): (f32, f32), most: f32, bottom: Option<(f32, f32)>) {
+    let across = |c: &Command| matches!((c, bottom), (Command::Text { y, size, rotation, .. }, Some((e, most))) if *rotation == 0. && line_across(*y, *size, e, most));
     let on = |c: &Command| match c {
         Command::Text { x, size, shape, rotation, .. } if *rotation == 0. => {
             let end = x + shape.width * size;
@@ -62,7 +69,7 @@ fn whole_letters(o: &mut Vec<Command>, from: usize, (left, right): (f32, f32), m
         }
         _ => (None, None),
     };
-    if o[from..].iter().all(|c| on(c) == (None, None)) {
+    if o[from..].iter().all(|c| on(c) == (None, None) && !across(c)) {
         return;
     }
     let drawn = o.split_off(from);
@@ -73,16 +80,17 @@ fn whole_letters(o: &mut Vec<Command>, from: usize, (left, right): (f32, f32), m
             Command::EndClip => {
                 clips.pop();
             }
-            Command::Text { x, size, shape, rotation, .. } if *rotation == 0. => {
+            Command::Text { x, y: base, size, shape, rotation, .. } if *rotation == 0. => {
                 let end = x + shape.width * size;
-                let (first, last) = on(&c);
-                if first.is_some() || last.is_some() {
+                let ((first, last), across) = (on(&c), across(&c));
+                if first.is_some() || last.is_some() || across {
                     let at = |e: f32| between_letters(shape, *x, *size, e, most);
                     // In what its cell leaves, and not only in what the page does.
                     let mut b = clips.iter().enumerate().fold([f32::MIN, f32::MIN, f32::MAX, f32::MAX], |b, (k, c)| match c {
                         Command::Clip { x, y, w, h } => {
                             let (a, z) = if k == 0 { (if first.is_some() { f32::MIN } else { *x }, if last.is_some() { f32::MAX } else { x + w }) } else { (*x, x + w) };
-                            [b[0].max(a), b[1].max(*y), b[2].min(z), b[3].min(y + h)]
+                            let low = if k == 0 && across { base + size * 0.4 } else { y + h };
+                            [b[0].max(a), b[1].max(*y), b[2].min(z), b[3].min(low)]
                         }
                         _ => b,
                     });
@@ -355,6 +363,10 @@ impl SheetView {
                     let mut drawn = o.split_off(start);
                     let (left, right) = (x0 as f32 + 0.01, (x0 + w) as f32 - 0.01);
                     let (above, below) = if part.is_some() { (y as f32, (y + (p1 - p0) * zd) as f32) } else { (f32::MIN, f32::MAX) };
+                    // A line of a row taller than the paper is in the page where it begins, and not half in each.
+                    let foot = im.margin[3] / 2.;
+                    let begun = |y: f32, size: f32| part.is_some() && skip > 0. && line_across(y, size, above, foot);
+                    let bottom = Some((below, foot)).filter(|_| part.is_some() && h.height.pos(until + 1) > p1 + 0.01);
                     // What each one is cut by, that may be out of the page too.
                     let mut cuts: Vec<(f32, f32)> = vec![];
                     drawn.retain(|c| match c {
@@ -369,15 +381,14 @@ impl SheetView {
                         }
                         Command::Text { x, y, size, shape, rotation, .. } if *rotation == 0. => {
                             let (a, b) = cuts.last().copied().unwrap_or((left, right));
-                            a < b && *x < b && *x + shape.width * *size > a && *y > above && *y - *size < below
+                            a < b && *x < b && *x + shape.width * *size > a && *y > above && *y - *size < below && !begun(*y, *size)
                         }
                         _ => true,
                     });
                     o.extend(drawn);
                     // What is in the titles does not go on in another page.
-                    if *c0 == r.c0 {
-                        whole_letters(o, start, (x0 as f32, (x0 + w) as f32), im.margin[0].min(im.margin[1]) - 1.);
-                    }
+                    let sides = if *c0 == r.c0 { (x0 as f32, (x0 + w) as f32) } else { (f32::MIN, f32::MAX) };
+                    whole_letters(o, start, sides, im.margin[0].min(im.margin[1]) - 1., bottom);
                     o.push(Command::EndClip);
                     row = u.0.max(row) + 1;
                 }
@@ -699,6 +710,43 @@ mod tests {
                 }
                 assert_eq!(seen, count, "every letter once: {begins} {scale}");
             }
+        }
+    }
+
+    /// The lines of a row taller than the paper go whole in the page where they begin, once each.
+    #[test]
+    fn lines_are_not_parted_between_pages() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        let lines: Vec<String> = (0..25).map(|i| format!("line{i}")).collect();
+        e.write_typed(&mut l, 0, (0, 0), lines.join("\n")).unwrap();
+        e.write(&mut l, 0, vec![(1, 0, "after".into())]).unwrap();
+        e.height(&mut l, 0, 0, 0, 545.).unwrap();
+        for scale in [1.9, 2., 2.2, 2.5, 2.7] {
+            Arc::make_mut(&mut l.sheets[0]).print.scale = scale;
+            let pages = SheetView::pages_with(l.clone(), true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None).0;
+            assert!(pages.len() > 1);
+            let mut seen = vec![0; lines.len()];
+            for p in &pages {
+                let mut clips: Vec<(f32, f32)> = vec![];
+                for c in &p.commands {
+                    match c {
+                        Command::Clip { y, h, .. } => clips.push((*y, y + h)),
+                        Command::EndClip => drop(clips.pop()),
+                        Command::Text { y, size, shape, .. } => {
+                            let Some(k) = lines.iter().position(|l| **l == *shape.text) else { continue };
+                            let (a, b) = clips.iter().fold((f32::MIN, f32::MAX), |m, c| (m.0.max(c.0), m.1.min(c.1)));
+                            let (from, to) = (y - size * 0.75, y + size * 0.2);
+                            assert!(from >= a - 1.1 && to <= b + 0.05, "{scale} {}: {from}..{to} in {a}..{b}", shape.text);
+                            seen[k] += 1;
+                        }
+                        _ => {}
+                    }
+                }
+                assert!(clips.is_empty());
+            }
+            assert!(seen.iter().all(|n| *n == 1), "{scale}: {seen:?}");
         }
     }
 

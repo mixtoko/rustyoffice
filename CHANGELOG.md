@@ -9,6 +9,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: `PERMUT`, `VDB`, `CUMIPMT` and `CUMPRINC` with huge numbers no longer leave the program working for ever, and `SUBTOTAL`, `EDATE` and `EOMONTH` with them give an error. `VDB`, `CUMIPMT` and `CUMPRINC` go up to a million periods.
 - RustyCalc: a formula with a column of a table that has a bracket in its name (`Table1[a']b]`) is understood when it is typed with the functions in another language than English.
 - RustyCalc: the name of a sheet does not take two characters that no file can have (U+FFFE and U+FFFF). In an ODS it was lost.
+- RustyCalc: a line of text at the edge between two pages, in a row taller than the paper, is printed whole in the first one. Half of it was in each.
+- RustyWriter: a header and a footer that take the whole page no longer go over the text. As in LibreOffice, the text keeps a line on each page and what does not fit of them is cut. A picture as tall as the page stays under the text.
+- RustyWriter: the text boxes of a header or footer grow with their text, and those that do not fit under it go up, as in LibreOffice, instead of being cut by the edge of the paper. The same with what the text goes round.
+- RustyImpress and RustyDraw: the dots, dashes or lines that fill the tabs of an ODP or ODG are drawn. They were kept in the file but not seen.
 - RustyCalc: an XLS says which of its comments are always shown, and whether they are printed at the end. They were all hidden, and never printed.
 - RustyCalc: the text that comes out of a shape is printed whole, also after the last row with something and in the next page. It was cut.
 - RustyCalc: a letter at the edge between two pages, in a cell wider than the paper or in a text that goes on over the next cells, is printed whole in the first one. Half of it was in each.

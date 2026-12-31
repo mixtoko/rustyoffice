@@ -8,6 +8,7 @@ use document::*;
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
+mod crowded;
 mod drop_cap;
 mod float_tables;
 mod frames;
@@ -144,7 +145,7 @@ pub(crate) struct Counted {
     /// The pages of each section as they are now, up to where they are right.
     pub ranges: heads::Ranges,
 }
-type StoryKey = (usize, usize, bool, u32, u32);
+type StoryKey = (usize, usize, bool, u32, u32, u32);
 /// Style, outline level and text of a paragraph.
 type Heading = (String, Option<u8>, String);
 
@@ -318,6 +319,8 @@ pub(crate) struct Engine<'a> {
     limit: Option<f32>,
     remaining_notes: VecDeque<Piece>,
     heights: HashMap<(usize, usize, bool), f32>,
+    /// The same without what floats in them.
+    flows: HashMap<(usize, usize, bool), crowded::Tall>,
     /// What they leave for the text.
     pub rooms: Vec<heads::Room>,
     /// Something laid out does not depend only on its text: it shows the number of the page, a
@@ -335,7 +338,7 @@ pub(crate) struct Engine<'a> {
     pub cells: Option<crate::cells::Cells>,
     /// The headers and footers that are the same in all the pages, laid out: which one, section,
     /// left margin and width; what goes behind, the text and its height.
-    stories: Vec<(StoryKey, Arc<(DrawList, DrawList, f32)>)>,
+    stories: Vec<(StoryKey, Arc<(DrawList, DrawList, crowded::Tall)>)>,
     /// What the headers and footers push aside, by the same key.
     story_boxes: HashMap<(usize, usize, bool), Vec<Excluded>>,
     pub(crate) depth: usize,
@@ -518,6 +521,18 @@ fn kept_free(o: &Object, a: &Anchor, x: f32, y: f32) -> [f32; 4] {
 fn locate(o: &Object, a: &Anchor, m: &Frame) -> (f32, f32) {
     locate_axis(a.h, a.v, (o.width, o.height), m)
 }
+/// The same in a header or a footer. One that goes with its paragraph and does not fit under it
+/// goes up, as in LibreOffice. What neither pushes the text nor grows with its own, such as the
+/// picture of a letterhead, may be cut by the edge of the paper: Word and LibreOffice leave it there.
+fn locate_on_paper(o: &Object, a: &Anchor, m: &Frame) -> (f32, f32) {
+    let (x, y) = locate(o, a, m);
+    let goes_up = a.v.0 == RelativeTo::Text && (a.fitting != Wrap::Nothing || matches!(o.drawing, document::Drawing::Grows(_)));
+    (x, if goes_up { raised(y, o.height, m.page[3]) } else { y })
+}
+/// Where something so tall is, if it is not to go off the paper.
+fn raised(y: f32, height: f32, paper: f32) -> f32 {
+    if y + height > paper { (paper - height).max(0.).min(y) } else { y }
+}
 fn locate_axis(h: (RelativeTo, Place), v: (RelativeTo, Place), size: (f32, f32), m: &Frame) -> (f32, f32) {
     let axis = |r: RelativeTo, d: Place, page_idx: (f32, f32), mar: (f32, f32), tex: (f32, f32), t: f32, odd: bool| {
         let (start, end) = ((page_idx.0, mar.0 - page_idx.0), (mar.0 + mar.1, page_idx.0 + page_idx.1 - mar.0 - mar.1));
@@ -566,6 +581,7 @@ impl<'a> Engine<'a> {
             limit: None,
             remaining_notes: VecDeque::new(),
             heights: HashMap::new(),
+            flows: HashMap::new(),
             rooms: vec![],
             varies: false,
             says_page: false,
@@ -661,12 +677,23 @@ impl<'a> Engine<'a> {
         let s = self.doc.shape(p.sec);
         self.room = s.height;
         let w = s.width - s.margin[1] - s.margin[3];
-        let (clean, floating) = apart(&z);
+        let (clean, mut floating) = apart(&z);
+        self.grow_all(&mut floating);
         let tables = z.iter().any(float_tables::floats);
         if tables {
             self.paper = Some(self.paper_of(&clean, s, s.margin[3], footer, w));
         }
-        let mut h = self.stack_up(&clean, w).iter().map(|p| p.height).sum();
+        let pieces = self.stack_up(&clean, w);
+        let mut h = pieces.iter().map(|p| p.height).sum();
+        // What is in a frame has its own place.
+        let framed = |b: &Block| matches!(b, Block::Paragraph(p) if p.prop.frame.is_some());
+        let flow = if clean.iter().any(framed) {
+            let rest: Vec<Block> = clean.iter().filter(|b| !framed(b)).cloned().collect();
+            crowded::Tall::of(&self.stack_up(&rest, w))
+        } else {
+            crowded::Tall::of(&pieces)
+        };
+        self.flows.insert(k, flow);
         if tables {
             let (x, y) = (s.margin[3], if footer { s.height - s.footer_dist - h } else { s.header_dist });
             let taken = std::mem::take(&mut self.taken).into_iter().map(|e| Excluded { bbox: [e.bbox[0] + x, e.bbox[1] + y, e.bbox[2], e.bbox[3]], ..e });
@@ -690,6 +717,14 @@ impl<'a> Engine<'a> {
         self.heights.insert(k, h);
         self.keep_room(&p, footer, &z, h);
         h
+    }
+    /// Where the text of a page begins and ends, once its header and footer are measured.
+    fn text_place(&self, p: &PageState) -> (f32, f32) {
+        let v = [false, true].map(|footer| {
+            let Some(k) = self.area(footer, p).map(|z| (Arc::as_ptr(&z) as usize, p.sec, footer)) else { return Default::default() };
+            (self.heights.get(&k).copied().unwrap_or(0.), self.flows.get(&k).copied().unwrap_or_default())
+        });
+        crowded::place(self.doc.shape(p.sec), v.map(|x| x.0), v.map(|x| x.1))
     }
     /// The objects of a header or footer that push the text aside, each with where its paragraph
     /// starts. Those with nothing beside them make it taller; the others also push the text of the
@@ -717,7 +752,7 @@ impl<'a> Engine<'a> {
                 paragraph: base + from,
                 odd: true,
             };
-            let (x, y) = locate(o, a, &m);
+            let (x, y) = locate_on_paper(o, a, &m);
             v.push(Excluded::of(o, a, x, y));
         }
         if !v.is_empty() {
@@ -782,15 +817,11 @@ impl<'a> Engine<'a> {
         self.page_list.push(PageState { sec: self.sec, until: self.sec, num, first_line, first_number, earlier, ..Default::default() });
         self.say_page();
         let en = std::mem::replace(&mut self.in_body, false);
-        let (hc, hp) = (self.story_height(false), self.story_height(true));
+        self.story_height(false);
+        self.story_height(true);
         self.in_body = en;
-        let s = self.s();
-        self.ceiling = if hc > 0. { s.margin[0].max(s.header_dist + hc) } else { s.margin[0] };
-        self.floor = s.height - if hp > 0. { s.margin[2].max(s.footer_dist + hp) } else { s.margin[2] };
-        if self.floor - self.ceiling < 30. {
-            // Oversized header: the text wins.
-            self.ceiling = s.margin[0].min(s.height * 0.4);
-            self.floor = s.height - s.margin[2].min(s.height * 0.4);
+        if let Some(p) = self.page_list.last() {
+            (self.ceiling, self.floor) = self.text_place(p);
         }
         let beside = self.beside_story();
         self.page_idx().of_story = beside.len();
@@ -1174,6 +1205,13 @@ impl<'a> Engine<'a> {
         let height = self.stack_up(blocks, (o.width - margin[1] - margin[3]).max(4.)).iter().map(|p| p.height).sum::<f32>() + margin[0] + margin[2];
         self.in_grown = false;
         if height <= o.height + 0.1 { o.clone() } else { Arc::new(Object { height: height.min(4000.), ..Object::clone(o) }) }
+    }
+
+    /// The boxes of a header or a footer, as tall as their text.
+    fn grow_all(&mut self, v: &mut [(usize, Arc<Object>, Option<Arc<str>>, SourcePos)]) {
+        for (_, o, ..) in v {
+            *o = self.grown(o);
+        }
     }
 
     /// Whether it has the paragraph being written.
@@ -2656,9 +2694,7 @@ impl<'a> Engine<'a> {
         d.put(numbers, 0., down);
         d.put(p.body, 0., down);
         if !p.notes.is_empty() {
-            let hp = self.area(true, &PageState { sec: p.sec, num: p.num, first_line: p.first_line, ..Default::default() })
-                .map_or(0., |z| self.heights.get(&(Arc::as_ptr(&z) as usize, p.sec, true)).copied().unwrap_or(0.));
-            let floor = s.height - if hp > 0. { s.margin[2].max(s.footer_dist + hp) } else { s.margin[2] };
+            let floor = self.text_place(&PageState { sec: p.sec, num: p.num, first_line: p.first_line, ..Default::default() }).1;
             let x = margin[3];
             // Those that do not fit at all begin at the top: their beginning is what is read.
             let mut y = (floor - p.notes_height).max(margin[0].min(floor));
@@ -2695,15 +2731,16 @@ impl<'a> Engine<'a> {
         Page { width: s.width, height, margin, commands: d.cmds, below, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs, head, number: p.num.clamp(0, u32::MAX as i64) as u32, label: number(p.num, &s.page_num_format) }
     }
 
-    /// Header or footer. Most say the same in all the pages, and are laid out once.
-    fn story(&mut self, z: &Arc<Vec<Block>>, sec: usize, left: f32, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
+    /// Header or footer, with its height, of which there is `room` for so much. Most say the same in
+    /// all the pages, and are laid out once.
+    fn story(&mut self, z: &Arc<Vec<Block>>, sec: usize, (left, w): (f32, f32), footer: bool, room: f32, background: &mut DrawList) -> (DrawList, crowded::Tall) {
         let s = self.doc.shape(sec);
-        let k = (Arc::as_ptr(z) as usize, sec, footer, left.to_bits(), w.to_bits());
+        let k = (Arc::as_ptr(z) as usize, sec, footer, left.to_bits(), w.to_bits(), room.to_bits());
         if let Some(x) = self.stories.iter().find(|x| x.0 == k).map(|x| x.1.clone()) {
             #[cfg(debug_assertions)]
             {
                 let mut b = DrawList::default();
-                let (d, h) = self.painted_area(z, s, left, footer, w, &mut b);
+                let (d, h) = self.painted_area(z, s, (left, w), footer, room, &mut b);
                 assert!(format!("{:?}", (&b, &d, h)) == format!("{:?}", (&x.0, &x.1, x.2)), "a header that is not the same in all the pages");
             }
             background.put(x.0.clone(), 0., 0.);
@@ -2713,7 +2750,7 @@ impl<'a> Engine<'a> {
         STORIES.set(STORIES.get() + 1);
         let before = std::mem::take(&mut self.varies);
         let mut b = DrawList::default();
-        let (d, h) = self.painted_area(z, s, left, footer, w, &mut b);
+        let (d, h) = self.painted_area(z, s, (left, w), footer, room, &mut b);
         // Fields that show a heading of the page, and boxes whose text goes on in others, neither.
         if !self.varies && !self.doc.shows_headings && !self.doc.linked_boxes {
             if self.stories.len() >= MAX_STORIES {
@@ -2726,8 +2763,9 @@ impl<'a> Engine<'a> {
         (d, h)
     }
     /// Its floating objects are placed relative to the page, in `background`.
-    fn painted_area(&mut self, z: &[Block], s: &Section, left: f32, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
-        let (mut clean, floating) = apart(z);
+    fn painted_area(&mut self, z: &[Block], s: &Section, (left, w): (f32, f32), footer: bool, room: f32, background: &mut DrawList) -> (DrawList, crowded::Tall) {
+        let (mut clean, mut floating) = apart(z);
+        self.grow_all(&mut floating);
         let framed = if clean.iter().any(|b| matches!(b, Block::Paragraph(p) if p.prop.frame.is_some())) { self.frames_apart(&mut clean, w) } else { vec![] };
         let mut d = DrawList::default();
         let mut y = 0.;
@@ -2747,10 +2785,16 @@ impl<'a> Engine<'a> {
         }
         self.room = s.height;
         self.story = true;
-        for p in self.stack_up(&clean, w) {
+        let pieces = self.stack_up(&clean, w);
+        let mut tall = crowded::Tall::of(&pieces);
+        for p in pieces {
+            if yy + p.height > room + 0.01 {
+                break;
+            }
             d.put(p.d, 0., yy);
             yy += p.height;
         }
+        tall.all = yy;
         let base = if footer { s.height - s.footer_dist - yy } else { s.header_dist };
         for (i, o, link, source) in floating {
             let Some(a) = &o.anchor else { continue };
@@ -2762,7 +2806,7 @@ impl<'a> Engine<'a> {
                 paragraph: base + starts[i],
                 odd: self.page_value.0 % 2 != 0,
             };
-            let (x, y) = locate(&o, a, &m);
+            let (x, y) = locate_on_paper(&o, a, &m);
             let mut q = linked(self.object(&o.drawing, o.width, o.height), &o, &link);
             let spills = std::mem::take(&mut self.spills);
             q.objects.push(crate::PageObject { of_story: true, ..floating_object(&o, self.turn_of(&o.drawing), spills, source) });
@@ -2771,9 +2815,10 @@ impl<'a> Engine<'a> {
         starts.push(y);
         for (i, f, q, fw, fh) in framed {
             let (x, y) = frames::in_margin(&f, (fw, fh), s, left, w, base + starts[i.min(starts.len() - 1)]);
+            let y = if f.v.0 == RelativeTo::Text { raised(y, fh, s.height) } else { y };
             d.put(q, x - left, y - base);
         }
-        (d, yy)
+        (d, tall)
     }
 }
 
