@@ -122,6 +122,10 @@ impl App {
                     OutlineButton::Level(f, n) => DataAction::Level(f, n),
                     OutlineButton::Group(f, i) => DataAction::GroupButton(f, i),
                 };
+                match *q {
+                    OutlineButton::Level(_, n) => access::named(*c, &trf!("Nivel {}", n)),
+                    OutlineButton::Group(..) => access::named(*c, "Mostrar u ocultar"),
+                }
                 (*c, Action::Data(a))
             })
             .collect();
@@ -268,6 +272,7 @@ impl App {
             let s = trf!("Grupo {}", k + 1) + if used { " ✓" } else { "" };
             let w = self.width(&s, SIZE, false);
             self.label(o, &s, c[0] + (gw - w) / 2., c[1] + 14., SIZE, t.text, false);
+            access::tab(c, k == level);
             self.areas.push((c, Action::Data(DataAction::SLevel(k as u8))));
         }
         yy += 34.;

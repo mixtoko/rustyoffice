@@ -1118,7 +1118,7 @@ fn read(id: u64, path: &Path, (whole, unseen): (bool, bool), sender: &EventSende
                 sender(Event::Slides(id, p));
             }
             let (mut q, conv) = package()?;
-            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), margins: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], unfilled: vec![], pages: p, warnings: vec![], says: Default::default() };
+            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), margins: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], unfilled: vec![], clips: vec![], pages: p, warnings: vec![], says: Default::default() };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
             if p.pages.is_empty() && conv.iter().any(|w| w == crate::formats::CUT) {
                 return Err("El archivo está cortado: le falta el final.".into());
@@ -1966,6 +1966,13 @@ impl App {
         self.areas.push((c, a));
         w
     }
+    /// The same with only a sign, and what it is called.
+    #[allow(clippy::too_many_arguments)]
+    fn sign_button(&mut self, o: &mut Vec<Command>, (s, name): (&str, &str), x: f32, y: f32, h: f32, a: Action, t: &Theme) -> f32 {
+        let w = self.button(o, s, x, y, h, a, t);
+        access::named([x, y, w, h], name);
+        w
+    }
     fn cross(o: &mut Vec<Command>, x: f32, y: f32, r: f32, color: u32) {
         for s in [1., -1.] {
             o.push(Command::Line { x0: x - r, y0: y - r * s, x1: x + r, y1: y + r * s, thickness: 1.3, color, dash: render::Dash::Solid });
@@ -2281,7 +2288,7 @@ impl App {
             let c = [x + 6., y + 6. + i as f32 * 34., wide.max(20.), 26.];
             let focus = self.focus == Some(which);
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-            o.extend(render::frame(c[0], c[1], c[2], c[3], if focus { 2. } else { 1. }, if focus { t.accent } else { t.line }));
+            o.extend(render::frame(c[0], c[1], c[2], c[3], if focus { 2. } else { 1. }, if focus { t.accent } else { t.handle }));
             if k.text.is_empty() {
                 self.label(o, track, c[0] + 8., c[1] + 13., SIZE, t.muted, false);
             }
@@ -2313,6 +2320,11 @@ impl App {
         let mut bx2 = x + w - 139.;
         let list = self.herr.list.is_some();
         for (s, a) in [("☰", Action::Herr(tools::Hr::FindAll)), ("⇄", Action::ReplaceField), ("‹", Action::Next(-1)), ("›", Action::Next(1)), ("×", Action::CloseSearch)] {
+            match s {
+                "☰" => access::named([bx2, y + 5., 26., 28.], "Todos los resultados"),
+                "⇄" => access::named([bx2, y + 5., 26., 28.], "Reemplazar"),
+                _ => {}
+            }
             if list && s == "☰" {
                 o.push(Command::Rect { x: bx2, y: y + 5., w: 26., h: 28., color: t.over });
             }

@@ -518,6 +518,7 @@ impl App {
             let k = kind(c);
             o.push(Command::Rect { x: xa, y: y + 2., w: xb - xa - 1., h: ROW_H, color: if c == column { t.active_header } else { t.bar } });
             self.clipped(o, &format!("{} · {}", ::spreadsheet::letters(c as u32), crate::lang::tr(k.name())), xa + 3., y + 13., (xb - xa - 5.).max(0.), 12., t.text);
+            access::row([xa, y + 2., xb - xa - 1., ROW_H], c == column);
             self.areas.push(([xa, y + 2., xb - xa - 1., ROW_H], Action::Data(DataAction::CsvKind(c.min(u16::MAX as usize) as u16))));
             for (i, l) in seen.iter().enumerate() {
                 let color = if k == ColumnKind::Hide { t.muted } else { t.text };
@@ -557,6 +558,7 @@ impl App {
             let header = [cx, y + 2., cw - 2., ROW_H];
             o.push(Command::Rect { x: header[0], y: header[1], w: header[2], h: header[3], color: if c == column { t.active_header } else { t.bar } });
             self.clipped(o, &format!("{} · {}", ::spreadsheet::letters(c as u32), crate::lang::tr(k.name())), header[0] + 4., header[1] + 11., cw - 10., 12., t.text);
+            access::row(header, c == column);
             self.areas.push((header, Action::Data(DataAction::CsvKind(c as u16))));
             for (i, f) in view.iter().enumerate() {
                 let fy = y + 2. + (i + 1) as f32 * ROW_H;

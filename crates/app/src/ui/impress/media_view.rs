@@ -58,7 +58,10 @@ impl SlidesView {
             return;
         }
         let k = self.current;
-        let clips = self.clips(k).to_vec();
+        let clips = match self.editor {
+            Some(_) => self.clips(k).to_vec(),
+            None => self.read_clips.iter().find(|c| c.0 == k).map_or(vec![], |c| c.1.clone()),
+        };
         for c in clips {
             let (x, y) = self.to_screen(None, (c.bbox[0] + c.bbox[2] / 2., c.bbox[1] + c.bbox[3] / 2.));
             let s = self.position.k;

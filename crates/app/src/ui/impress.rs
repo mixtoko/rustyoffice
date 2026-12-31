@@ -344,6 +344,8 @@ pub struct SlidesView {
     transitions: Vec<Transition>,
     /// Slides whose empty placeholders are not said yet: only the editor knows them.
     unfilled: Vec<(usize, Vec<ShapeView>)>,
+    /// Video and sound of the slides, as read: until it is edited.
+    read_clips: Vec<(usize, Vec<presentation::edit::MediaClip>)>,
     advances: Vec<Option<u32>>,
     pub(super) editor: Option<Editor>,
     pub(super) read_only: Option<String>,
@@ -390,6 +392,7 @@ impl SlidesView {
             read_comments: p.comments,
             transitions: p.transitions,
             unfilled: p.unfilled,
+            read_clips: p.clips,
             advances: p.advances,
             editor: None,
             read_only: None,
@@ -416,7 +419,7 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![], says: Default::default() });
+        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![], clips: vec![], says: Default::default() });
         v.editor = Some(e);
         v
     }

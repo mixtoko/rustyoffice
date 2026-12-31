@@ -956,7 +956,7 @@ impl App {
             let bx = x + places[i].0;
             let c = [bx, y + h - 46. - places[i].1 * 38., widths[i], 30.];
             let over = inside(c, self.mouse.0, self.mouse.1);
-            let color = if i == 0 { t.accent } else if over { t.over } else { t.field };
+            let color = if i == 0 { t.button } else if over { t.over } else { t.field };
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color });
             o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if over { t.text } else { t.line }));
             self.label(o, s, bx + widths[i] / 2., c[1] + 15., SIZE, if i == 0 { 0xFFFFFF } else { t.text }, true);

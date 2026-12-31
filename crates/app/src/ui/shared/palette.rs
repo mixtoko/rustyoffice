@@ -279,6 +279,9 @@ impl App {
 
 struct Ask(Rc<Palette>);
 impl Content for Ask {
+    fn list_name(&self, id: u8) -> &'static str {
+        if id == 2 { "Órdenes" } else { "" }
+    }
     fn title(&self) -> String {
         "Buscar una orden".into()
     }

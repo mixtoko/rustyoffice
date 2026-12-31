@@ -139,6 +139,8 @@ impl App {
             self.help = Some(("Formato del texto reemplazado", self.mouse.0, self.mouse.1));
         }
         self.raw_label(o, "A¶", x + 8., y + 14., 13., t.text, false);
+        access::named(c, "Formato del texto reemplazado");
+        access::pressed(c, on);
         self.areas.push((c, Action::Shared(Cmd::NewFormat)));
     }
     fn ask_format(&mut self, new: bool) {

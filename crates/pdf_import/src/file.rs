@@ -78,6 +78,8 @@ pub struct File {
     max_samples: u64,
     /// Time left for JPEG 2000 pictures.
     pub jpx_time: Cell<std::time::Duration>,
+    /// The data of a JPEG 2000 picture stop before their end: it is seen without its detail, or its colours.
+    pub cut_picture: Cell<bool>,
     font_text: Cell<usize>,
     notes: Cell<usize>,
     /// A budget ran out: part of the document was left out.
@@ -152,6 +154,7 @@ impl File {
             cancel: RefCell::new(None),
             max_samples,
             jpx_time: Cell::new(crate::jpx::TIME),
+            cut_picture: Cell::new(false),
             font_text: Cell::new(0),
             notes: Cell::new(0),
             exhausted: Cell::new(false),

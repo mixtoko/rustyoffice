@@ -444,6 +444,7 @@ impl App {
             o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
         }
         Self::cross(o, q[0] + 11., q[1] + 11., 4., t.muted);
+        access::named(q, "Cerrar");
         self.areas.push((q, close));
     }
 

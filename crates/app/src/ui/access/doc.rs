@@ -36,6 +36,7 @@ impl App {
         if !editable {
             doc.set_read_only();
         }
+        doc.set_bounds(bounds(self.content));
         doc.add_action(Ax::Focus);
         doc.add_action(Ax::ShowContextMenu);
         let lines: Vec<Line> = t.lines.iter().map(|l| Line { text: l.text.clone(), rect: l.rect, newline: l.newline }).collect();

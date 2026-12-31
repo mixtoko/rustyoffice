@@ -436,6 +436,8 @@ impl App {
                 self.help = Some((help, self.mouse.0, self.mouse.1));
             }
             self.raw_label(o, s, bx + 6., y + 13., 13., t.text, false);
+            access::named(c, help);
+            access::pressed(c, on);
             self.areas.push((c, action));
             bx += w + 2.;
         }
