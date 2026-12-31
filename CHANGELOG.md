@@ -7,6 +7,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [0.14.7-beta] - 2026-12-31
 
 ### Fixed
+- RustyCalc: a workbook with a formula that gives a carriage return, as `=A1&CHAR(13)&CHAR(10)&B1`, is saved. It was refused, with a message that the check of a cell had failed. The same happened with some texts brought from an XML file.
 - RustyImpress and RustyDraw: the percentage of the zoom is that of the real size, as in PowerPoint and in RustyWriter: 100 % is no longer whatever fits in the window, which has its own order. It stays when the window changes its size. The first time, they open fitted to the window.
 - In Markdown, a note written after a block of HTML stays a note when the file is saved: the empty line between them was lost, and the note became part of the HTML.
 - RustyWriter: in an ODT, a section that begins in the middle of a page keeps its own headers and footers, and its different first page. When it was opened again it had those of the section before. Saving says that other programs show those.
