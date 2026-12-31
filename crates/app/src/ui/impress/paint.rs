@@ -457,7 +457,7 @@ impl App {
             }
             None => {
                 if text.is_empty() {
-                    self.label(o, "Haga clic para añadir notas", c[0], c[1] + c[3].min(face.height() * size) / 2., size, t.muted, false);
+                    self.label(o, "Haz clic para añadir notas", c[0], c[1] + c[3].min(face.height() * size) / 2., size, t.muted, false);
                 } else {
                     let (step, y0) = (rich.step, c[1] + 1. - down);
                     o.push(Command::Clip { x: n[0], y: n[1] + 1., w: n[2], h: n[3] - 1. });

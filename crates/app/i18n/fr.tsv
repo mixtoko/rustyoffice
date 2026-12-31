@@ -894,7 +894,7 @@ no se está escribiendo	aucun texte en cours de saisie
 no se ha podido hacer	impossible d'effectuer l'opération
 no se puede editar	modification impossible
 tiene algo que no se sabe cambiar	il contient quelque chose qui ne peut pas être modifié
-Haga clic para añadir notas	Cliquez pour ajouter des notes
+Haz clic para añadir notas	Cliquez pour ajouter des notes
 Nueva	Nouvelle
 Organizar	Disposer
 Transición	Transition
@@ -965,10 +965,10 @@ Borrar	Supprimer
 Debe dar VERDADERO; como si fuera la de la primera celda	Doit renvoyer VRAI ; écrite comme pour la première cellule
 Solo lo dice; se puede dejar o cancelar.	Informe seulement ; la valeur peut être conservée ou annulée.
 Hoja1	Feuille1
-Haga clic para añadir un título	Cliquez pour ajouter un titre
-Haga clic para añadir un subtítulo	Cliquez pour ajouter un texte
-Haga clic para añadir texto	Cliquez pour ajouter un texte
-Haga clic para añadir una imagen	Cliquez pour ajouter une image
+Haz clic para añadir un título	Cliquez pour ajouter un titre
+Haz clic para añadir un subtítulo	Cliquez pour ajouter un texte
+Haz clic para añadir texto	Cliquez pour ajouter un texte
+Haz clic para añadir una imagen	Cliquez pour ajouter une image
 Supr	Suppr
 Intro	Entrée
 Inicio	Début
@@ -5025,8 +5025,8 @@ Tamaño del segundo (%)	Taille du second (%)
 Unidad base	Unité de base
 Van aparte las últimas de la tabla.	Les dernières du tableau sont séparées.
 Otros	Autres
-Haga clic para cambiar el estilo del texto	Cliquez pour modifier le style du texte
-Haga clic para cambiar el estilo del título	Cliquez pour modifier le style du titre
+Haz clic para cambiar el estilo del texto	Cliquez pour modifier le style du texte
+Haz clic para cambiar el estilo del título	Cliquez pour modifier le style du titre
 Segundo nivel	Deuxième niveau
 Tercer nivel	Troisième niveau
 Cuarto nivel	Quatrième niveau
@@ -5530,9 +5530,9 @@ El esquema es solo texto: el formato se cambia en la vista Normal	Le plan n'est 
 Entre lo elegido no hay líneas que puedan cambiar de nivel	Aucune ligne de la sélection ne peut changer de niveau
 una presentación admite hasta {} diapositivas desde un esquema	une présentation accepte jusqu'à {} diapositives à partir d'un plan
 Presentaciones y esquemas	Présentations et plans
-Haga clic para añadir un gráfico	Cliquez pour ajouter un graphique
-Haga clic para añadir una tabla	Cliquez pour ajouter un tableau
-Haga clic para añadir audio o vídeo	Cliquez pour ajouter un son ou une vidéo
+Haz clic para añadir un gráfico	Cliquez pour ajouter un graphique
+Haz clic para añadir una tabla	Cliquez pour ajouter un tableau
+Haz clic para añadir audio o vídeo	Cliquez pour ajouter un son ou une vidéo
 1 tabla actualizada	1 tableau actualisé
 {} tablas actualizadas	{} tableaux actualisés
 Actualizar los datos traídos	Actualiser les données importées

@@ -72,6 +72,11 @@ Ouvrez la nouvelle version, puis choisissez l'ancienne.
 * Mettre une note de bas de page | note de fin, référence
 Placez le curseur après le mot.
 Pour changer les numéros ou l'emplacement :
+* Citer un livre et faire la bibliographie | citation, références, sources, APA
+Après ce que vous citez, choisissez {}. La première fois, écrivez les données de la source ; ensuite, cherchez-la dans la liste.
+À l'endroit de la liste des sources, choisissez {} dans le même menu.
+Pour corriger une source ou changer le style des citations, choisissez-y {}.
+S'il manque une source dans la bibliographie, mettez-la à jour.
 * Répéter les titres d'un tableau | ligne d'en-tête sur chaque page
 Placez le curseur dans le tableau.
 Tapez 1 dans {}.

@@ -72,6 +72,11 @@ Abre a versión nova e escolle despois a antiga.
 * Poñer unha nota ao pé | nota final, referencia
 Pon o cursor detrás da palabra.
 Para cambiar os números ou o sitio:
+* Citar un libro e facer a bibliografía | cita bibliográfica, referencias, fontes, APA
+Detrás do citado, escolle {}. A primeira vez, escribe os datos da fonte; despois, búscaa na lista.
+Onde vaia a lista de fontes, escolle {} no mesmo menú.
+Para corrixir unha fonte ou cambiar o estilo das citas, escolle aí {}.
+Se falta algunha fonte na bibliografía, actualízaa.
 * Repetir os títulos dunha táboa | cabeceira de táboa en cada páxina
 Pon o cursor na táboa.
 Escribe 1 en {}.

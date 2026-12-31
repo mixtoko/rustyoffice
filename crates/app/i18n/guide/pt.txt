@@ -72,6 +72,11 @@ Abra a versão nova e escolha depois a antiga.
 * Pôr uma nota de rodapé | nota final, referência
 Ponha o cursor depois da palavra.
 Para mudar os números ou o lugar:
+* Citar um livro e fazer a bibliografia | citação, referências, fontes, APA
+Depois do que cita, escolha {}. Da primeira vez, escreva os dados da fonte; depois, procure-a na lista.
+Onde fica a lista de fontes, escolha {} no mesmo menu.
+Para corrigir uma fonte ou mudar o estilo das citações, escolha aí {}.
+Se faltar alguma fonte na bibliografia, atualize-a.
 * Repetir os títulos de uma tabela | cabeçalho da tabela em cada página
 Ponha o cursor na tabela.
 Escreva 1 em {}.

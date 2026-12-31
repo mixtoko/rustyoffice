@@ -41,7 +41,7 @@ fn new_saves_and_reads() {
     let p = reread(b.clone());
     assert_eq!(p.pages.len(), 1);
     assert!(p.warnings.is_empty(), "{:?}", p.warnings);
-    assert!(!part(&b, "ppt/slides/slide1.xml").contains("Haga clic"));
+    assert!(!part(&b, "ppt/slides/slide1.xml").contains("Haz clic"));
 }
 
 #[test]

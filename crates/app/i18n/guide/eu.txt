@@ -72,6 +72,11 @@ Ireki bertsio berria eta aukeratu gero zaharra.
 * Oin-ohar bat jarri | amaiera-oharra, erreferentzia
 Jarri kurtsorea hitzaren atzean.
 Zenbakiak edo lekua aldatzeko:
+* Liburu bat aipatu eta bibliografia egin | aipamena, erreferentziak, iturriak, APA
+Aipatutakoaren atzean, aukeratu {}. Lehen aldian, idatzi iturriaren datuak; gero, bilatu zerrendan.
+Iturrien zerrenda joango den lekuan, aukeratu {} menu berean.
+Iturri bat zuzentzeko edo aipamenen estiloa aldatzeko, aukeratu hor {}.
+Bibliografian iturriren bat falta bada, eguneratu.
 * Taula baten izenburuak errepikatu | goiburuko errenkada orri bakoitzean
 Jarri kurtsorea taulan.
 Idatzi 1 hemen: {}.

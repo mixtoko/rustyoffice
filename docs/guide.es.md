@@ -190,6 +190,13 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 1. Pon el cursor detrás de la palabra. **Insertar > Nota al pie** (Ctrl+Alt+F)
 2. Para cambiar los números o el sitio: **Herramientas > Numeración de las notas…**
 
+### Citar un libro y hacer la bibliografía
+
+1. Detrás de lo citado, elige «Cita». La primera vez, escribe los datos de la fuente; después, búscala en la lista. **Insertar > Índices, referencias y citas…**
+2. Donde vaya la lista de fuentes, elige «Bibliografía» en el mismo menú.
+3. Para corregir una fuente o cambiar el estilo de las citas, elige ahí «Fuentes bibliográficas».
+4. Si falta alguna fuente en la bibliografía, actualízala. **Herramientas > Actualizar índices y referencias** (F9)
+
 ### Repetir los títulos de una tabla
 
 1. Pon el cursor en la tabla.
@@ -387,7 +394,7 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ### Escribir notas para quien presenta
 
-1. Pulsa debajo de la diapositiva, en «Haga clic para añadir notas», y escribe.
+1. Pulsa debajo de la diapositiva, en «Haz clic para añadir notas», y escribe.
 2. Si no se ve ese sitio: **Ver > Notas**
 3. Para imprimirlas, elige «Diapositivas con notas» en «Contenido». **Archivo > Imprimir…** (Ctrl+P)
 

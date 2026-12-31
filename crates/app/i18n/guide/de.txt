@@ -72,6 +72,11 @@ Die neue Fassung öffnen, dann die alte auswählen.
 * Eine Fußnote einfügen | Endnote, Verweis
 Den Cursor hinter das Wort setzen.
 Um die Nummern oder den Platz zu ändern:
+* Ein Buch zitieren und das Literaturverzeichnis erstellen | Zitat, Quellen, Bibliografie, APA
+Hinter dem Zitierten {} wählen. Beim ersten Mal die Angaben zur Quelle eingeben, danach in der Liste suchen.
+Wo die Liste der Quellen stehen soll, im selben Menü {} wählen.
+Um eine Quelle zu korrigieren oder den Zitierstil zu ändern, dort {} wählen.
+Fehlt eine Quelle im Literaturverzeichnis, es aktualisieren.
 * Tabellenüberschriften wiederholen | Kopfzeile der Tabelle auf jeder Seite
 Den Cursor in die Tabelle setzen.
 1 bei {} eingeben.

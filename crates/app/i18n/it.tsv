@@ -894,7 +894,7 @@ no se está escribiendo	non si sta modificando il testo
 no se ha podido hacer	impossibile eseguire
 no se puede editar	non si può modificare
 tiene algo que no se sabe cambiar	contiene qualcosa che non si sa modificare
-Haga clic para añadir notas	Fai clic per aggiungere delle note
+Haz clic para añadir notas	Fai clic per aggiungere delle note
 Nueva	Nuova
 Organizar	Disponi
 Transición	Transizione
@@ -965,10 +965,10 @@ Borrar	Elimina
 Debe dar VERDADERO; como si fuera la de la primera celda	Deve restituire VERO; scritta come per la prima cella
 Solo lo dice; se puede dejar o cancelar.	Informa soltanto; il valore si può mantenere o annullare.
 Hoja1	Foglio1
-Haga clic para añadir un título	Fai clic per aggiungere un titolo
-Haga clic para añadir un subtítulo	Fai clic per aggiungere del testo
-Haga clic para añadir texto	Fai clic per aggiungere del testo
-Haga clic para añadir una imagen	Fai clic per aggiungere un'immagine
+Haz clic para añadir un título	Fai clic per aggiungere un titolo
+Haz clic para añadir un subtítulo	Fai clic per aggiungere del testo
+Haz clic para añadir texto	Fai clic per aggiungere del testo
+Haz clic para añadir una imagen	Fai clic per aggiungere un'immagine
 Supr	Canc
 Intro	Invio
 Inicio	Home
@@ -5025,8 +5025,8 @@ Tamaño del segundo (%)	Dimensione del secondo (%)
 Unidad base	Unità di base
 Van aparte las últimas de la tabla.	Vanno a parte le ultime della tabella.
 Otros	Altro
-Haga clic para cambiar el estilo del texto	Fare clic per modificare lo stile del testo
-Haga clic para cambiar el estilo del título	Fare clic per modificare lo stile del titolo
+Haz clic para cambiar el estilo del texto	Fare clic per modificare lo stile del testo
+Haz clic para cambiar el estilo del título	Fare clic per modificare lo stile del titolo
 Segundo nivel	Secondo livello
 Tercer nivel	Terzo livello
 Cuarto nivel	Quarto livello
@@ -5530,9 +5530,9 @@ El esquema es solo texto: el formato se cambia en la vista Normal	La struttura �
 Entre lo elegido no hay líneas que puedan cambiar de nivel	Nella selezione non ci sono righe che possano cambiare livello
 una presentación admite hasta {} diapositivas desde un esquema	una presentazione accetta fino a {} diapositive da una struttura
 Presentaciones y esquemas	Presentazioni e strutture
-Haga clic para añadir un gráfico	Fai clic per aggiungere un grafico
-Haga clic para añadir una tabla	Fai clic per aggiungere una tabella
-Haga clic para añadir audio o vídeo	Fai clic per aggiungere audio o video
+Haz clic para añadir un gráfico	Fai clic per aggiungere un grafico
+Haz clic para añadir una tabla	Fai clic per aggiungere una tabella
+Haz clic para añadir audio o vídeo	Fai clic per aggiungere audio o video
 1 tabla actualizada	1 tabella aggiornata
 {} tablas actualizadas	{} tabelle aggiornate
 Actualizar los datos traídos	Aggiorna i dati importati

@@ -72,6 +72,11 @@ Apri la versione nuova e scegli poi quella vecchia.
 * Mettere una nota a piè di pagina | nota di chiusura, riferimento
 Metti il cursore dopo la parola.
 Per cambiare i numeri o il posto:
+* Citare un libro e fare la bibliografia | citazione, riferimenti, fonti, APA
+Dopo ciò che citi, scegli {}. La prima volta, scrivi i dati della fonte; poi, cercala nell'elenco.
+Dove va l'elenco delle fonti, scegli {} nello stesso menu.
+Per correggere una fonte o cambiare lo stile delle citazioni, scegli lì {}.
+Se nella bibliografia manca una fonte, aggiornala.
 * Ripetere i titoli di una tabella | riga di intestazione su ogni pagina
 Metti il cursore nella tabella.
 Scrivi 1 in {}.

@@ -72,6 +72,11 @@ Obre la versió nova i tria després l'antiga.
 * Posar una nota al peu | nota final, referència
 Posa el cursor darrere de la paraula.
 Per canviar els números o el lloc:
+* Citar un llibre i fer la bibliografia | cita bibliogràfica, referències, fonts, APA
+Darrere del que cites, tria {}. La primera vegada, escriu les dades de la font; després, busca-la a la llista.
+On vagi la llista de fonts, tria {} al mateix menú.
+Per corregir una font o canviar l'estil de les cites, tria-hi {}.
+Si falta alguna font a la bibliografia, actualitza-la.
 * Repetir els títols d'una taula | capçalera de taula a cada pàgina
 Posa el cursor a la taula.
 Escriu 1 a {}.
