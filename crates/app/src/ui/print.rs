@@ -1736,8 +1736,8 @@ impl App {
         let w = self.width(s, 13., false) + 18.;
         let c = [x, y, w, 24.];
         let over = inside(c, self.mouse.0, self.mouse.1);
-        o.push(Command::Rect { x, y, w, h: 24., color: if on { t.accent } else if over { t.over } else { t.field } });
-        o.extend(render::frame(x, y, w, 24., 1., if on { t.accent } else { t.line }));
+        o.push(Command::Rect { x, y, w, h: 24., color: if on { t.button } else if over { t.over } else { t.field } });
+        o.extend(render::frame(x, y, w, 24., 1., if on { t.button } else { t.line }));
         if on && focus {
             o.extend(render::frame(x - 2., y - 2., w + 4., 28., 1.5, t.text));
         }
@@ -1849,7 +1849,7 @@ impl App {
                 let c = [ox, oy, (left - label_w - 32.).min(300.), 24.];
                 let over = inside(c, self.mouse.0, self.mouse.1);
                 o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if over { t.over } else { t.field } });
-                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.handle }));
                 self.clipped(o, &s, c[0] + 8., oy + 12., c[2] - 28., 13., t.text);
                 let ax = c[0] + c[2] - 12.;
                 o.push(Command::Polygon { points: vec![(ax - 4., oy + 10.), (ax + 4., oy + 10.), (ax, oy + 15.)], color: t.muted });
@@ -1874,7 +1874,7 @@ impl App {
                     let c = [xx, oy, w, 24.];
                     o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
                     let active = d.scope == Scope::PageRange;
-                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if active && focus { t.accent } else { t.line }));
+                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if active && focus { t.accent } else { t.handle }));
                     let field = d.page_range.clone();
                     if field.text.is_empty() && !(active && focus) {
                         self.label(o, "1-3, 5", c[0] + 6., c[1] + 12., 13., t.muted, false);
@@ -1954,7 +1954,7 @@ impl App {
                     let k = Dialog::field_of(f).unwrap_or(1);
                     let c = [ox, oy, left - label_w - 32., 24.];
                     o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
+                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.handle }));
                     let field = d.field(k).cloned().unwrap_or_default();
                     if k >= KEYS {
                         // Dots, one per character, and not among the fields a click finds text in.
@@ -1984,7 +1984,7 @@ impl App {
         };
         let mut xb = x + 12.;
         let w = self.width(primary, SIZE, true) + 28.;
-        o.push(Command::Rect { x: xb, y: yb, w, h: 30., color: t.accent });
+        o.push(Command::Rect { x: xb, y: yb, w, h: 30., color: t.button });
         self.label(o, primary, xb + 14., yb + 15., SIZE, 0xFFFFFF, false);
         self.areas.push(([xb, yb, w, 30.], Action::PrintDialog(Press::Accept)));
         xb += w + 8.;

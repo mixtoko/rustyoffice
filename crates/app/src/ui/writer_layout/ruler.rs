@@ -493,6 +493,8 @@ impl App {
         let zero = from + origin * k;
         let (first, last) = (((a - zero) / step).ceil() as i32, ((b - zero) / step).floor() as i32);
         let middle = if vertical { r[0] } else { r[1] } + SIZE_R / 2.;
+        // They are also outside the text, where it is darker.
+        let number = accessibility::readable(t.muted, t.line, 4.5);
         // The box of the line spares the numbers of the ends.
         for i in first..=last.min(first + 2000) {
             let p = zero + i as f32 * step;
@@ -501,7 +503,7 @@ impl App {
                     let n = (i / marks as i32).unsigned_abs() as f32 * label;
                     let s = format!("{n}");
                     let (x, y) = if vertical { (middle, p) } else { (p, middle) };
-                    self.raw_label(o, &s, x, y, 10., t.muted, true);
+                    self.raw_label(o, &s, x, y, 10., number, true);
                 }
                 continue;
             }

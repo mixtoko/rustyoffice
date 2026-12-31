@@ -174,7 +174,7 @@ pub fn paint(o: &mut Vec<Command>, f: &mut Fonts, band: &Band, x: f32, y: f32, w
     let wd = f.width(&c, tr(band.main)) * SIZE + 24.;
     let d = [bx, by, wd, 26.];
     let over = inside(d, mouse.0, mouse.1);
-    o.push(Command::Rect { x: d[0], y: d[1], w: d[2], h: d[3], color: t.accent });
+    o.push(Command::Rect { x: d[0], y: d[1], w: d[2], h: d[3], color: t.button });
     if over {
         o.extend(render::frame(d[0], d[1], d[2], d[3], 1., t.text));
     }

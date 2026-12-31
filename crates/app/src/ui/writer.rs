@@ -818,7 +818,7 @@ impl App {
             }
             let ly = if footer { y - 22. } else { y + h };
             let lw = self.width(&s, 12., false) + 16.;
-            o.push(Command::Rect { x: x + 8., y: ly, w: lw, h: 22., color: t.accent });
+            o.push(Command::Rect { x: x + 8., y: ly, w: lw, h: 22., color: t.button });
             self.label(o, &s, x + 16., ly + 11., 12., 0xFFFFFF, false);
             let bw = self.width("Cerrar", 12., false) + 16.;
             o.push(Command::Rect { x: x + 12. + lw, y: ly, w: bw, h: 22., color: t.bar });

@@ -100,9 +100,12 @@ pub struct Theme {
     pub text: u32,
     pub muted: u32,
     pub accent: u32,
+    /// Behind white text: the main buttons.
+    pub button: u32,
     pub workspace: u32,
     pub sheet_border: u32,
     pub active_header: u32,
+    /// Handles of the scroll bars and edges of the fields.
     pub handle: u32,
     pub warning: u32,
 }
@@ -113,12 +116,13 @@ pub const LIGHT: Theme = Theme {
     over: 0xE3E7EC,
     line: 0xCBD0D7,
     text: 0x1F2328,
-    muted: 0x626B76,
+    muted: 0x5C646F,
     accent: 0x1A6FD4,
+    button: 0x1A6FD4,
     workspace: 0xE6E8EB,
     sheet_border: 0xC3C8CE,
     active_header: 0xD3E3F8,
-    handle: 0xB4BBC4,
+    handle: 0x898E95,
     warning: 0xFCE8B2,
 };
 pub const DARK: Theme = Theme {
@@ -128,12 +132,13 @@ pub const DARK: Theme = Theme {
     over: 0x31363D,
     line: 0x3B4149,
     text: 0xE6E9ED,
-    muted: 0x9BA4AF,
-    accent: 0x3D8BEB,
+    muted: 0xA9B2BE,
+    accent: 0x3E8EF0,
+    button: 0x3476C8,
     workspace: 0x2B2F35,
     sheet_border: 0x15181C,
     active_header: 0x2C4566,
-    handle: 0x565E69,
+    handle: 0x67717E,
     warning: 0x5E4A14,
 };
 

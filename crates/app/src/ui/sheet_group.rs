@@ -125,7 +125,7 @@ impl App {
         let w = self.width(&s, SIZE, false) + 20.;
         // Apart from the sum of the selection.
         let c = [right - 8. - w, y + 3., w, FOOTER_HEIGHT - 6.];
-        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.accent });
+        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.button });
         self.label(o, &s, c[0] + 10., y + FOOTER_HEIGHT / 2., SIZE, 0xFFFFFF, false);
         self.areas.push((c, order(CellsOp::Group(false))));
         late + w + 18.

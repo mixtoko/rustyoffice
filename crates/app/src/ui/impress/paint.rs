@@ -384,7 +384,7 @@ impl SlidesView {
             let shape = f.shape_text(&face, &(click + 1).to_string());
             let w = shape.width * 11. + 8.;
             let (bx, by) = (x - w - 3. - dx, y);
-            o.push(Command::Rect { x: bx, y: by, w, h: 15., color: if output { 0xC0504D } else { t.accent } });
+            o.push(Command::Rect { x: bx, y: by, w, h: 15., color: if output { 0xC0504D } else { t.button } });
             o.push(Command::Text { x: bx + 4., y: by + 11.5, size: 11., color: 0xFFFFFF, shape, rotation: 0. });
             placed.push((id, w + 2.));
         }

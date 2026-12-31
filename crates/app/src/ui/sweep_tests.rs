@@ -203,7 +203,8 @@ fn faults<A: std::fmt::Debug>(all: &[(Rect, A)], content: Rect, off: u32, n: &No
         if color != off {
             if let Some(b) = n.rects[..under].iter().rev().find(|r| inside(r.0, x + 1., y)) {
                 let k = contrast(color, b.1);
-                if k < 3. {
+                // The samples of the styles of a shape have the colours of the document.
+                if k < 4.5 && t2.s != "Abc" {
                     v.push(("little contrast", format!("{:?} {color:06x} on {:06x}: {k:.1}", t2.s, b.1)));
                 }
             }

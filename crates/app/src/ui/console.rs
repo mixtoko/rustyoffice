@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 const BACKGROUND: u32 = 0x16191D;
 const PANEL: u32 = 0x22262B;
 const TEXT: u32 = 0xE6E9ED;
-const MUTED: u32 = 0x9BA4AF;
-const ACCENT: u32 = 0x3D8BEB;
+const MUTED: u32 = crate::DARK.muted;
+const ACCENT: u32 = crate::DARK.accent;
 const TOP_HEIGHT: f32 = 56.;
 const BUTTONS_HEIGHT: f32 = 46.;
 /// Thumbnails kept at most, beyond those in sight.

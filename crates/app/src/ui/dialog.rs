@@ -1347,7 +1347,7 @@ impl App {
             // From left to right, though they are painted from the right.
             d.order.insert(from, (id, Kind::Button, 0, 0));
             d.bboxes.insert(id, c);
-            let color = if i == 0 { t.accent } else if over { t.over } else { t.field };
+            let color = if i == 0 { t.button } else if over { t.over } else { t.field };
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color });
             o.extend(render::frame(c[0], c[1], c[2], c[3], 1., edge));
             self.label(o, s, bx + bw / 2., yb + 15., SIZE, if i == 0 { 0xFFFFFF } else { t.text }, true);
@@ -1805,7 +1805,7 @@ impl App {
                 let c = [xx, yy, width, ch];
                 let focus = d.focus == id;
                 o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.handle }));
                 let field = d.fields.get(&id).cloned().unwrap_or_default();
                 let bbox = [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.];
                 if let Some(s) = d.what.example(id).filter(|_| field.text.is_empty()) {
@@ -1849,7 +1849,7 @@ impl App {
                 let c = [xx, yy, width, ch];
                 let focus = d.focus == id;
                 o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.handle }));
                 // Dots, one per character; the cursor keeps its place among them. The text is
                 // not copied: it is a password.
                 let hidden = d.fields.get(&id).map_or_else(TextField::default, |field| {
@@ -1890,7 +1890,7 @@ impl App {
                 let c = [xx, yy, width, ch];
                 let over = inside(c, self.mouse.0, self.mouse.1);
                 o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if over { t.over } else { t.field } });
-                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.line }));
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.handle }));
                 let s = options.get(selected).cloned().unwrap_or_default();
                 self.clipped(o, &s, xx + 8., yy + ch / 2., width - 28., SIZE, t.text);
                 arrow(o, xx + width - 12., yy + ch / 2., t.muted);
@@ -1902,7 +1902,7 @@ impl App {
             Control::List { id, width, rows, options, selected } => {
                 let c = [xx, yy, width, ch];
                 o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.line }));
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.handle }));
                 let n = options.len();
                 let max = n.saturating_sub(rows);
                 let from = d.follow(id, selected, rows, n);
@@ -1941,7 +1941,7 @@ impl App {
                 let c = [xx, yy, 64., ch];
                 let over = inside(c, self.mouse.0, self.mouse.1);
                 o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if over { t.over } else { t.field } });
-                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.line }));
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.handle }));
                 let q = [xx + 6., yy + 6., 32., ch - 12.];
                 match color {
                     Some(k) => o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: k & 0xFF_FFFF }),
@@ -1980,7 +1980,7 @@ impl App {
                 let c = [xx, yy, bw, ch];
                 self.button(o, &text, xx, yy, ch, Action::Dialog(Act::Button(id)), t);
                 // After what the mouse paints over it, or two of its sides are lost.
-                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.line }));
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.handle }));
                 d.order.push((id, Kind::Button, 0, 0));
                 d.bboxes.insert(id, c);
                 bw + 8.
