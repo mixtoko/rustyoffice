@@ -167,6 +167,10 @@ fn number(t: &str) -> Option<f64> {
 }
 
 impl Value {
+    /// The same, or the error of a number too big to be one: no cell has an infinite one, and no file could say it.
+    pub(crate) fn finite(self) -> Value {
+        if matches!(self, Value::Num(n) if !n.is_finite()) { Value::Error(NUM) } else { self }
+    }
     pub fn num(&self) -> Option<f64> {
         match self {
             Num(n) => Some(*n),
@@ -1420,7 +1424,7 @@ impl<'a> Ctx<'a> {
             return Error(VALUE);
         }
         match self.special(n, a) {
-            Some(r) => r.unwrap_or_else(Error),
+            Some(r) => r.unwrap_or_else(Error).finite(),
             None => self.scale_cmd(n, &a.iter().map(|e| self.eval(e)).collect::<Vec<_>>()),
         }
     }
@@ -1650,7 +1654,7 @@ impl<'a> Ctx<'a> {
                     let k = num(0)? as i64;
                     let (k, every) = if k > 100 { (k - 100, true) } else { (k, false) };
                     let f = ["AVERAGE", "COUNT", "COUNTA", "MAX", "MIN", "PRODUCT", "STDEV.S", "STDEV.P", "SUM", "VAR.S", "VAR.P"];
-                    let f = *usize::try_from(k - 1).ok().and_then(|k| f.get(k)).ok_or(VALUE)?;
+                    let f = *usize::try_from(k).ok().and_then(|k| k.checked_sub(1)).and_then(|k| f.get(k)).ok_or(VALUE)?;
                     if let (Some(c), [Expr::R(_)], "SUM" | "AVERAGE" | "MAX" | "MIN" | "COUNT" | "COUNTA") = (self.cache, &a[1..], f) {
                         if let Some(Ok((h, g))) = self.one_range(&a[1..]) {
                             let t = self.total(c, h, g, totals::Which::Subtotal { hidden: every })?;
@@ -1769,7 +1773,7 @@ impl<'a> Ctx<'a> {
     }
     /// Functions of single values.
     fn scale_cmd(&self, n: &str, v: &[Value]) -> Value {
-        self.scalar_r(n, v).unwrap_or_else(Error)
+        self.scalar_r(n, v).unwrap_or_else(Error).finite()
     }
     fn scalar_r(&self, n: &str, v: &[Value]) -> R {
         let x0 = v.first().cloned().unwrap_or(Empty);
@@ -1803,12 +1807,13 @@ impl<'a> Ctx<'a> {
         let day = |i: usize| num(i).and_then(|x| if (0. ..2_958_466.).contains(&x) { Ok(x.floor() as i64) } else { Err(NUM) });
         let add_months = |d: i64, m: f64, last: bool| {
             let (y, mm, dd, _) = calendar(d, f1904);
-            let k = y * 12 + mm as i64 - 1 + m.trunc() as i64;
+            // More than those is no date, and it could not be added.
+            let k = y * 12 + mm as i64 - 1 + m.clamp(-1e6, 1e6) as i64;
             let (y, mm) = (k.div_euclid(12), k.rem_euclid(12) as u32 + 1);
             if dd == 0 && !last {
                 return series(y, mm, 1, f1904).map(|s| s - 1.).ok_or(NUM);
             }
-            (0..4).find_map(|r| series(y, mm, if last { 31 } else { dd } - r, f1904)).ok_or(NUM)
+            (0..4).find_map(|r| series(y, mm, (if last { 31u32 } else { dd }).saturating_sub(r), f1904)).ok_or(NUM)
         };
         match n {
             "TRUE" => Ok(Log(true)),

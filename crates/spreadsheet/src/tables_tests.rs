@@ -684,3 +684,19 @@ fn the_table_of_a_deleted_sheet_is_a_broken_reference() {
     e.undo(&mut l, true).unwrap();
     assert_eq!(said(&l), lost);
 }
+/// The brackets of the name of a column are not those of the reference: its formula was left as it was typed, with
+/// the function in another language, and gave a wrong name.
+#[test]
+fn columns_with_brackets_in_their_name() {
+    for t in ["a]b", "[a", "]]>", "a'#b", "a[1]"] {
+        let (mut l, mut e) = sales();
+        e.write(&mut l, 0, vec![(0, 1, t.into())]).unwrap();
+        let name = crate::tables::escape_item(t);
+        e.write(&mut l, 0, vec![(6, 0, format!("=SUMA(Tabla1[{name}];1)"))]).unwrap();
+        let (m, ..) = reread(&l, &mut e);
+        for l in [&l, &m] {
+            assert_eq!((l.sheets[0].formula(6, 0), shown(l, "A7")), (Some(format!("SUM(Tabla1[{name}],1)")), "7".into()), "{t}");
+            assert_eq!(l.editable(&l.sheets[0], 6, 0), format!("=SUMA(Tabla1[{name}];1)"));
+        }
+    }
+}

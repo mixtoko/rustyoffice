@@ -127,6 +127,11 @@ pub(crate) fn tokens(f: &str) -> Vec<Token<'_>> {
                     if x == '[' {
                         let mut p = 0;
                         while i < b.len() {
+                            // `[a']b]`: that one is of the name of the column.
+                            if b[i] == b'\'' && matches!(b.get(i + 1), Some(b'[' | b']' | b'#' | b'\'')) {
+                                i += 2;
+                                continue;
+                            }
                             p += (b[i] == b'[') as i32 - (b[i] == b']') as i32;
                             i += 1;
                             if p == 0 {

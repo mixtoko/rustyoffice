@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: a number too big to be one is `#NUM!`, as in Excel, and the workbook can be saved. It could not be, and the message only named a cell, if a formula (`COVAR`, `SLOPE`, `SUMX2PY2`, `FVSCHEDULE`...), a pivot table, a series dragged down or a fill of random numbers went over 1.8E308.
+- RustyCalc: `PERMUT`, `VDB`, `CUMIPMT` and `CUMPRINC` with huge numbers no longer leave the program working for ever, and `SUBTOTAL`, `EDATE` and `EOMONTH` with them give an error. `VDB`, `CUMIPMT` and `CUMPRINC` go up to a million periods.
+- RustyCalc: a formula with a column of a table that has a bracket in its name (`Table1[a']b]`) is understood when it is typed with the functions in another language than English.
+- RustyCalc: the name of a sheet does not take two characters that no file can have (U+FFFE and U+FFFF). In an ODS it was lost.
 - RustyCalc: an XLS says which of its comments are always shown, and whether they are printed at the end. They were all hidden, and never printed.
 - RustyCalc: the text that comes out of a shape is printed whole, also after the last row with something and in the next page. It was cut.
 - RustyCalc: a letter at the edge between two pages, in a cell wider than the paper or in a text that goes on over the next cells, is printed whole in the first one. Half of it was in each.

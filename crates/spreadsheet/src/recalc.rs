@@ -261,7 +261,7 @@ impl Sheet {
     }
     /// A result as a cell keeps it.
     fn stored(&mut self, v: Value) -> (Kind, u64) {
-        match v {
+        match v.finite() {
             Value::Num(n) => (Kind::Num, n.to_bits()),
             Value::Empty => (Kind::Num, 0f64.to_bits()),
             Value::Log(b) => (Kind::Bool, b as u64),

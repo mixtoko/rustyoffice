@@ -1795,7 +1795,7 @@ impl Editor {
         if n.trim().is_empty() || n.chars().count() > 31 {
             return Err("El nombre de la hoja debe tener entre 1 y 31 caracteres".into());
         }
-        if n.contains(['[', ']', ':', '*', '?', '/', '\\']) || n.starts_with('\'') || n.ends_with('\'') || n.chars().any(char::is_control) {
+        if n.contains(['[', ']', ':', '*', '?', '/', '\\']) || n.starts_with('\'') || n.ends_with('\'') || n.chars().any(|c| c.is_control() || matches!(c, '\u{fffe}' | '\u{ffff}')) {
             return Err("El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos".into());
         }
         if l.sheets.iter().enumerate().any(|(j, h)| Some(j) != i && h.name.to_lowercase() == n.to_lowercase()) {

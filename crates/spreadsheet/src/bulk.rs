@@ -253,6 +253,7 @@ impl Editor {
                         }
                         continue;
                     }
+                    Gets::Is(Value::Num(x), s) if !x.is_finite() => (Some((Kind::Error, crate::eval::NUM as u64, false)), s),
                     Gets::Is(Value::Num(x), s) => (Some((Kind::Num, x.to_bits(), false)), s),
                     Gets::Is(Value::Txt(t), s) => (Some((Kind::Inline, o.text(&t), false)), s),
                     Gets::Is(_, s) => (None, s),
@@ -401,7 +402,7 @@ impl Editor {
                             }
                         },
                     };
-                    let (kind, datum) = match x.value {
+                    let (kind, datum) = match x.value.finite() {
                         Value::Num(n) => (Kind::Num, n.to_bits()),
                         Value::Log(b) => (Kind::Bool, b as u64),
                         Value::Error(e) => (Kind::Error, e as u64),
