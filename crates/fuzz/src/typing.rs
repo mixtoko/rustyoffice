@@ -33,7 +33,7 @@ const STARTS: &[&str] = &["- ", "* ", "1. ", "1) ", "a) ", "A. ", "i. ", "I. ", 
 /// Of formulas, in the languages of the interface.
 const PIECES: &[&str] = &[
     "SUMA(", "SUM(", "SI(", "IF(", "WENN(", "SOMME(", "BUSCARV(", "LET(", "x", "LAMBDA(", "SEQUENCE(3)", "CONCAT(", "A1", "$B$2", "A1:B3", "A:A", "1:1", "A1#", "Hoja1!A1", "'Hoja 1'!A1", "T[a]", "[@a]", "[", "]", "{1;2}", "{", "}", "(", ")", ")", ")", ";", ",", ";", "+",
-    "-", "*", "/", "^", "&", "=", "<>", "<=", "%", "@", "#", "#N/A", "#¡DIV/0!", "\"a\"", "\"", "'", "1", "2,5", "2.5", "1E+3", "VERDADERO", "TRUE", " ", ":", "!", "é", "9999999999",
+    "-", "*", "/", "^", "&", "=", "<>", "<=", "%", "@", "#", "#N/A", "#¡DIV/0!", "1E308", "-1E308", "COVAR(", "SUMX2PY2(", "CARACTER(13)", "_x0041_", "\"a\"", "\"", "'", "1", "2,5", "2.5", "1E+3", "VERDADERO", "TRUE", " ", ":", "!", "é", "9999999999",
 ];
 const KEYS: &[&str] = &[
     "Enter", "Enter", "Enter", "Enter", "Tab", "+Tab", "Backspace", "Backspace", "Backspace", "Delete", "Delete", "Left", "Right", "Up", "Down", "+Left", "+Right", "+Up", "+Down", "Home", "End", "+Home", "+End", "^Left", "^Right", "^+Left", "^+Right",

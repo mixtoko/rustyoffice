@@ -41,7 +41,7 @@ impl Content {
         Content { value: Value::Empty, shared: None, formula: None, array: Fills::One, covered: false }
     }
     pub fn from_value(v: Value) -> Content {
-        Content { value: v, ..Content::empty() }
+        Content { value: v.finite(), ..Content::empty() }
     }
     /// The formula a cell already had, with other references.
     pub(crate) fn rewritten(formula: String) -> Content {
@@ -987,7 +987,7 @@ impl Editor {
                         if x.formula.is_some() || snapshot.formula.is_some() {
                             self.compute = true;
                         }
-                        let (kind, datum) = match (&x.formula, x.shared, x.value) {
+                        let (kind, datum) = match (&x.formula, x.shared, x.value.finite()) {
                             (Some(_), ..) if unknown => (Kind::Error, crate::eval::NAME as u64),
                             (Some(t), ..) => (Kind::Inline, h.save_text(&format!("={}", l.books.local(t)))),
                             (_, Some(d), Value::Error(_)) => (Kind::Error, d),

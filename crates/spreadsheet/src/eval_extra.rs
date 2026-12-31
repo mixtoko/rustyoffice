@@ -833,7 +833,13 @@ impl<'a> Ctx<'a> {
                 if x < 0. || k < 0. || x < k {
                     return Err(NUM);
                 }
-                o((0..k as u64).fold(1., |a, i| a * (x - i as f64)))
+                // It is soon more than a number can be, and `k` may be too many to go on.
+                let (mut p, mut i) = (1., 0.);
+                while i < k && f64::is_finite(p) {
+                    p *= x - i;
+                    i += 1.;
+                }
+                o(p)
             }
             "PERMUTATIONA" => {
                 let (x, k) = (num(0)?.trunc(), num(1)?.trunc());
@@ -1121,14 +1127,14 @@ impl<'a> Ctx<'a> {
                 let (c, r, l, a, b) = (num(0)?, num(1)?, num(2)?, num(3)?, num(4)?);
                 let f = opt(5, 2.)?;
                 let fixed = v.get(6).is_some_and(Value::as_bool);
-                if a < 0. || b < a || b > l || c < 0. || r > c || f <= 0. || l <= 0. {
+                if a < 0. || b < a || b > l || b > MANY_PERIODS || c < 0. || r > c || f <= 0. || l <= 0. {
                     return Err(NUM);
                 }
                 o(vdb(c, r, l, a, b, f, fixed))
             }
             "CUMIPMT" | "CUMPRINC" => {
                 let (r, np, allowed, a, b, t) = (num(0)?, num(1)?, num(2)?, num(3)?.ceil(), num(4)?.floor(), num(5)?);
-                if r <= 0. || np <= 0. || allowed <= 0. || a < 1. || b < a || b > np || t != 0. && t != 1. {
+                if r <= 0. || np <= 0. || allowed <= 0. || a < 1. || b < a || b > np || b > MANY_PERIODS || t != 0. && t != 1. {
                     return Err(NUM);
                 }
                 let c = payment(r, np, allowed, 0., t);
@@ -1537,6 +1543,8 @@ fn percent_rank(x: &[f64], v: f64, includes: bool) -> f64 {
     let f = (v - x[previous - 1]) / (x[previous] - x[previous - 1]);
     if includes { div((previous - 1) as f64 + f, (n - 1) as f64) } else { (previous as f64 + f) / (n + 1) as f64 }
 }
+/// What is worked out period by period does not end if they are more than anybody pays in.
+const MANY_PERIODS: f64 = 1e6;
 fn ddb(c: f64, r: f64, l: f64, p: f64, f: f64) -> f64 {
     let mut rate = f / l;
     let old = if rate >= 1. {
