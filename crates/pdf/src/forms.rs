@@ -162,7 +162,8 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
         // Only the first ones: each one looks at the whole page.
         let next = if v.len() < MAX_NAMED { pages[page].texts.iter().filter(follows).filter_map(seen).min_by(f32::total_cmp) } else { Some(right) };
         // Nor out of its cell, or into the margin.
-        let cells = pages[page].tables.iter().flat_map(|t| &t.cells).map(|c| c.bbox);
+        let tables = if v.len() < MAX_NAMED { &pages[page].tables[..] } else { &[] };
+        let cells = tables.iter().flat_map(|t| &t.cells).map(|c| c.bbox);
         let cell = cells.filter(|c| c[0] <= bbox[0] + 1. && right <= c[0] + c[2] + 1. && c[1] <= bbox[1] + 1. && bbox[1] < c[1] + c[3]).map(|c| c[0] + c[2]).min_by(f32::total_cmp);
         let edge = cell.unwrap_or(pages[page].width - pages[page].margin[1].max(EDGE));
         let room = (next.map_or(edge, |x| x.min(edge)) - 1. - bbox[0]).max(bbox[2]);
