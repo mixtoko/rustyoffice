@@ -481,11 +481,11 @@ impl App {
         self.ask_object_copy(id, Copy { name: l.name, bytes: l.bytes, lost: Some((l.tab, l.why)) })
     }
     fn take_object(&mut self, tab: usize, path: &Path) -> Result<(), String> {
-        let len = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+        let len = std::fs::metadata(path).map_err(ooxml::why_not_read)?.len();
         if len > ooxml::embedded::MAX_BYTES as u64 {
             return Err("el objeto es demasiado grande".into());
         }
-        let b = std::fs::read(path).map_err(|e| e.to_string())?;
+        let b = std::fs::read(path).map_err(ooxml::why_not_read)?;
         let f = ooxml::embedded::format(&b).ok_or("no se puede poner un archivo con contraseña o de otro formato")?;
         let (at, size) = {
             let v = self.program.objects.borrow();

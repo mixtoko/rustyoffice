@@ -40,9 +40,9 @@ Para o espazo antes e despois e as sangrías:
 As do documento están sempre na barra de abaixo. Para as dunha parte, selecciónaa.
 * Poñer un membrete | cabeceira, logotipo
 Escribe o nome e o enderezo.
-Se é só para a primeira páxina, marca {}.
+Se é só para a primeira páxina, marca {} e escríbeo na lapela {}.
 * Numerar as páxinas | número de páxina, pé de páxina
-Escolle {} ou {}.
+O número xa está posto, no centro. Para poñer tamén cantas hai, escribe «de» detrás e preme {}.
 * Numerar desde a segunda páxina | portada sen número, desprazamento de páxina
 Pon o número no pé.
 Marca {}: a portada queda sen número.
@@ -72,6 +72,11 @@ Abre a versión nova e escolle despois a antiga.
 * Poñer unha nota ao pé | nota final, referencia
 Pon o cursor detrás da palabra.
 Para cambiar os números ou o sitio:
+* Citar un libro e facer a bibliografía | cita bibliográfica, referencias, fontes, APA
+Detrás do citado, escolle {}. A primeira vez, escribe os datos da fonte; despois, búscaa na lista.
+Onde vaia a lista de fontes, escolle {} no mesmo menú.
+Para corrixir unha fonte ou cambiar o estilo das citas, escolle aí {}.
+Se falta algunha fonte na bibliografía, actualízaa.
 * Repetir os títulos dunha táboa | cabeceira de táboa en cada páxina
 Pon o cursor na táboa.
 Escribe 1 en {}.
@@ -84,7 +89,7 @@ Escolle {} e arrastra a imaxe ao seu sitio.
 * Poñer unha lenda a unha imaxe | pé de imaxe, numerar as figuras
 Preme a imaxe.
 Escolle a etiqueta e escribe o texto: o número ponse só.
-Para ter a lista de todas, escolle {}.
+Para ter a lista de todas, pon o cursor onde a queiras e escolle {}.
 * Pegar sen cores nin tipos de letra | quitar o formato directo, texto sen formato
 Se xa está pegado, selecciónao.
 * Tapar datos antes de enviar | censura, anonimizar
@@ -150,7 +155,7 @@ Preme dúas veces o gráfico para cambialo.
 Selecciona as celas antes de escribir.
 Escolle {}.
 * Separar nome e apelidos | texto en columnas, dividir
-Selecciona a columna.
+Se á dereita hai datos, insire antes columnas baleiras. Selecciona a columna dos nomes.
 Marca o que os separa.
 * Quitar as filas repetidas | duplicados, únicos
 Ponte na lista.
@@ -170,7 +175,8 @@ Un número e Intro van a esa diapositiva.
 * Poñer unha imaxe | foto, logotipo, recortar
 Para quitarlle o que sobra, selecciónaa.
 * Escribir notas para quen presenta | notas do orador, páxina de notas
-Escribe debaixo da diapositiva.
+Preme debaixo da diapositiva, en {}, e escribe.
+Se ese sitio non se ve:
 Para imprimilas, escolle {} en {}.
 * Ler as notas mentres se presenta | consola do presentador, dúas pantallas
 Preme C: vense as notas, o reloxo e a diapositiva que vén.
@@ -179,6 +185,7 @@ Marca {} e preme {}.
 * Cambiar o aspecto de todas | tema, modelo, fondo
 Para cambiar só as cores ou a letra:
 * Poñer o logotipo en todas | patrón, diapositiva mestra
+Preme a primeira miniatura da esquerda, que é a que vale para todas.
 Para volver ás diapositivas:
 * Facer que algo apareza ao premer | animación, efecto de entrada
 Selecciona o obxecto e escolle o efecto.

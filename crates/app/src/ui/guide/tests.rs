@@ -316,3 +316,60 @@ fn every_topic_can_be_followed() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+/// What a topic promises has to be what its order and its buttons leave: the number of the pages in
+/// the footer, and not in the text, and the letterhead on the first page alone.
+#[test]
+fn headers_and_footers_end_where_the_guide_says() {
+    let t = texts(Lang::Es).unwrap();
+    let all = topics(0, &t);
+    let begin = |title: &str| -> Bench {
+        let topic = all.iter().find(|x| x.title == title).unwrap();
+        let orders: Vec<_> = topic.steps.iter().filter_map(|s| s.order.as_ref()).collect();
+        assert_eq!(orders.len(), 1, "{title}: all of it is in one dialog");
+        let mut b = bench(0);
+        write(&mut b, "Texto");
+        let a = b.app.ready(orders[0].menu, orders[0].action).unwrap();
+        b.app.make(a);
+        b.paint();
+        b
+    };
+    // «Páginas», «Primera página diferente» and the tabs of the dialog.
+    const PAGES: Act = Act::Button(11);
+    const FIRST: Act = Act::Toggle(4);
+    const FIRST_PAGE: Act = Act::Choose(7, 1);
+    // The text of the document, and each header or footer with the pages it is for.
+    let end = |mut b: Bench| -> (String, Vec<(String, String)>) {
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none());
+        let k = b.app.current;
+        let mut p = ::ooxml::Package::from_bytes(b.app.tabs[k].bytes().unwrap()).unwrap();
+        let mut part = |n: &str| String::from_utf8(p.part(n).unwrap()).unwrap();
+        let (body, rels) = (part("word/document.xml"), part("word/_rels/document.xml.rels"));
+        let after = |s: &str, k: &str| s.split_once(k).and_then(|x| x.1.split_once('"')).map(|x| x.0.to_string()).unwrap();
+        let stories = body
+            .split('<')
+            .filter(|e| e.starts_with("w:headerReference") || e.starts_with("w:footerReference"))
+            .map(|e| {
+                let id = format!("Id=\"{}\"", after(e, "r:id=\""));
+                let rel = rels.split('<').find(|r| r.contains(&id)).unwrap();
+                (after(e, "w:type=\""), part(after(rel, "Target=\"").trim_start_matches('/')))
+            })
+            .collect();
+        (body, stories)
+    };
+
+    let mut b = begin("Numerar las páginas");
+    b.app.dialog_action(PAGES);
+    let (body, stories) = end(b);
+    assert!(body.contains("Texto") && !body.contains("PAGE"), "{body}");
+    assert!(matches!(&stories[..], [(k, x)] if k == "default" && x.contains("PAGE") && x.contains("NUMPAGES")), "{stories:?}");
+
+    let mut b = begin("Poner un membrete");
+    b.app.dialog_action(FIRST);
+    b.app.dialog_action(FIRST_PAGE);
+    b.app.dialog.as_mut().unwrap().set(1, "Mi empresa");
+    let (body, stories) = end(b);
+    assert!(body.contains("titlePg"));
+    let on: Vec<&str> = stories.iter().filter(|s| s.1.contains("Mi empresa")).map(|s| s.0.as_str()).collect();
+    assert_eq!(on, ["first"], "{stories:?}");
+}

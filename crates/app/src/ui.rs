@@ -2557,6 +2557,10 @@ impl App {
         if self.sorter_zoom(d) {
             return;
         }
+        if let (0, Some(View::Slides(v))) = (d, self.tabs.get_mut(self.current).map(|p| &mut p.view)) {
+            v.fit_window();
+            return self.zoom_used();
+        }
         self.zoom_with(new);
     }
     fn zoom_with(&mut self, new: impl Fn(f32) -> f32) {

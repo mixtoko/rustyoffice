@@ -362,6 +362,31 @@ impl Content for ValidationDialog {
     }
 }
 
+/// The first values of a list, in some short lines.
+fn what_is_valid(list: &[String]) -> String {
+    const WIDE: usize = 56;
+    let mut lines = vec![crate::lang::tr("La lista de esta celda solo admite estos valores:").to_string(), String::new()];
+    for (k, s) in list.iter().enumerate() {
+        let short: String = if s.chars().count() > 40 { s.chars().take(39).chain(['…']).collect() } else { s.clone() };
+        let short = short.replace(['\n', '\t'], " ");
+        let full = lines.len() == 5;
+        let Some(last) = lines.last_mut() else { break };
+        if last.is_empty() {
+            *last = short;
+        } else if last.chars().count() + short.chars().count() + 2 <= WIDE {
+            last.push_str("; ");
+            last.push_str(&short);
+        } else if !full {
+            last.push(';');
+            lines.push(short);
+        } else {
+            lines.push(trf!("y {} más", list.len() - k));
+            break;
+        }
+    }
+    lines.join("\n")
+}
+
 /// Warning after typing a value that is not allowed.
 struct Message {
     title: String,
@@ -427,7 +452,11 @@ impl App {
         }
         let (title, text) = x.error.clone().unwrap_or_default();
         let title = if title.trim().is_empty() { "Valor no válido".to_string() } else { title };
-        let text = if text.trim().is_empty() { "El valor no cumple la validación de esta celda.".to_string() } else { text };
+        let text = match text.trim().is_empty().then(|| x.options(&v.workbook, &h, (f, c))) {
+            None => text,
+            Some(list) if list.is_empty() => "El valor no cumple la validación de esta celda.".to_string(),
+            Some(list) => what_is_valid(&list),
+        };
         let warning = x.warning;
         if warning == Warning::Stop {
             let Some(p) = self.tabs.get_mut(self.current) else { return true };
@@ -527,7 +556,7 @@ impl App {
         }
         let list = h.validation(f, c).map(|x| x.options(&v.workbook, &h, (f, c))).filter(|o| !o.is_empty());
         // Without one, those of Alt+Down: what the column has.
-        let list = list.unwrap_or_else(|| ::spreadsheet::autoinput::ColumnIndex::build(&v.workbook, sheet, c, f).texts().map(String::from).collect());
+        let list = list.unwrap_or_else(|| ::spreadsheet::autoinput::ColumnIndex::choices(&v.workbook, sheet, c, f).texts().map(String::from).collect());
         let Some(s) = list.into_iter().nth(k as usize) else { return };
         // As literal text: «1/2» from a list must not turn into a date.
         let s = if ::spreadsheet::input::typed(&s, 0., false).is_some() && s.parse::<f64>().is_err() && !s.contains(',') { format!("'{s}") } else { s };
@@ -552,6 +581,28 @@ mod tests {
         }
         b.key(Key::Char('m'), false);
         assert_eq!(b.app.dialog.as_ref().unwrap().fields[&SOURCE].text, "m");
+    }
+    /// What can be typed is said when something else is, unless whoever made the list said something.
+    #[test]
+    fn what_a_list_admits() {
+        let mut b = crate::ui::tests::Bench::new();
+        b.app.make(Action::New);
+        b.paint();
+        let put = |b: &mut crate::ui::tests::Bench, f1: String, said: &str| {
+            let r = Range::single(0, 0);
+            let v = Validation { ranges: vec![r], class: Class::List, f1, error: Some((String::new(), said.into())), ..Default::default() };
+            b.app.edit(|e, w| e.validate(&mut w.workbook, 0, r, Some(v))).unwrap();
+            b.app.edit(|e, w| e.write(&mut w.workbook, 0, vec![(0, 0, "other".into())]));
+            b.app.validate_typed(0, 0, 0);
+            let d = b.app.dialog.take().unwrap();
+            let rows = d.content().rows(&d);
+            rows.iter().flatten().filter_map(|c| match c { Control::Label(t) => Some(t.clone()), _ => None }).collect::<Vec<_>>()
+        };
+        assert_eq!(put(&mut b, "\"small,large\"".into(), "")[1..], ["small; large"]);
+        assert_eq!(put(&mut b, "\"small,large\"".into(), "Look at the notice"), ["Look at the notice"]);
+        let many: Vec<String> = (0..90).map(|k| format!("a value {k}")).collect();
+        let v = put(&mut b, format!("\"{}\"", many.join(",")), "");
+        assert!(v.len() == 6 && v.iter().all(|t| t.chars().count() < 60) && v[5].contains("72"), "{v:?}");
     }
     #[test]
     fn source_and_limits() {

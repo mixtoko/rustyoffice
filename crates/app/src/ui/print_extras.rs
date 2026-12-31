@@ -8,6 +8,11 @@ pub(super) fn has_forms(p: &Tab) -> bool {
     matches!(&p.view, View::Word(v) if v.slides.is_none() && v.document().is_some_and(|d| d.forms))
 }
 
+/// The same without waiting for it to be ready to be edited.
+pub(in crate::ui) fn goes_with_forms(p: &Tab) -> bool {
+    has_forms(p) || matches!(&p.view, View::Word(v) if v.slides.is_none() && !v.is_editing()) && file_has_forms(&p.path)
+}
+
 impl App {
     /// Adds the structure and the fields to a PDF job. The text document is read for editing
     /// if it was not yet, and then its pages are the ones that go, so that both agree.
@@ -192,12 +197,8 @@ impl App {
     }
 }
 
-/// Reads in another thread whether a Word file has form fields, without reading it all.
+/// Reads in another thread whether the file of a text has form fields, without preparing it to be edited.
 pub(super) fn look_for_forms(path: PathBuf, em: EventSender, stamp: u64) {
-    let word = path.extension().is_some_and(|e| ["docx", "docm", "dotx", "dotm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
-    if !word {
-        return;
-    }
     std::thread::spawn(move || {
         let found = catch_unwind(AssertUnwindSafe(|| file_has_forms(&path))).unwrap_or(false);
         if found {
@@ -205,16 +206,30 @@ pub(super) fn look_for_forms(path: PathBuf, em: EventSender, stamp: u64) {
         }
     });
 }
-fn file_has_forms(path: &Path) -> bool {
-    let Ok(mut q) = ooxml::Package::open(path) else { return false };
-    let Ok(part) = q.primary() else { return false };
-    let Ok(b) = q.part(&part) else { return false };
-    form_markers(&b)
+pub(super) fn file_has_forms(path: &Path) -> bool {
+    let kind = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    match &*kind {
+        "docx" | "docm" | "dotx" | "dotm" => {
+            let Ok(mut q) = ooxml::Package::open(path) else { return false };
+            let Ok(part) = q.primary() else { return false };
+            q.part(&part).is_ok_and(|b| form_markers(&b))
+        }
+        "odt" | "ott" => std::fs::read(path).ok().and_then(|b| odf::repack::part(&b, "content.xml").ok()).is_some_and(|b| odf_form_markers(&b)),
+        "fodt" => std::fs::read(path).is_ok_and(|b| odf_form_markers(&b)),
+        "rtf" => std::fs::read(path).is_ok_and(|b| has_any(&b, &[b"\\formfield"])),
+        _ => false,
+    }
+}
+fn has_any(b: &[u8], marks: &[&[u8]]) -> bool {
+    marks.iter().any(|m| b.windows(m.len()).any(|w| w == *m))
+}
+/// The same in a text of OpenDocument: content controls of those kinds, the old fields and the places to fill in.
+fn odf_form_markers(b: &[u8]) -> bool {
+    has_any(b, &[b":checkbox=\"true\"", b":dropdown=\"true\"", b":combobox=\"true\"", b":date=\"true\"", b":plain-text=\"true\"", b"<field:fieldmark", b"<text:placeholder "])
 }
 /// What only form fields have: old fields' data, or content controls of a kind that is filled in.
 pub(super) fn form_markers(b: &[u8]) -> bool {
-    const MARKS: [&[u8]; 6] = [b"ffData>", b"checkbox>", b"dropDownList>", b"comboBox>", b":date ", b":text/>"];
-    MARKS.iter().any(|m| b.windows(m.len()).any(|w| w == *m))
+    has_any(b, &[b"ffData>", b"checkbox>", b"dropDownList>", b"comboBox>", b":date ", b":text/>"])
 }
 
 impl super::Dialog {

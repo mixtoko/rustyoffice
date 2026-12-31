@@ -881,3 +881,6 @@ Los encabezados y pies de una sección que empieza a mitad de página se guardan
 las viñetas de las ecuaciones que van solas se guardan, pero otros programas no las enseñan	os marcadores das equações que estão sozinhas são salvos, mas outros programas não os mostram
 el pie de las diapositivas cuyo patrón no tiene sitio para él se pierde	o rodapé dos slides cujo mestre não tem lugar para ele é perdido
 las miniaturas de otras páginas puestas en una diapositiva se pierden	as miniaturas de outras páginas colocadas em um slide são perdidas
+el archivo ya no está en su sitio	o arquivo não está mais no seu lugar
+no tienes permiso para leer ese archivo	você não tem permissão para ler esse arquivo
+es una carpeta, y no un archivo	é uma pasta, e não um arquivo

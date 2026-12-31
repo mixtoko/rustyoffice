@@ -875,7 +875,7 @@ no se está escribiendo	ez da testurik idazten ari
 no se ha podido hacer	ezin izan da egin
 no se puede editar	ezin da editatu
 tiene algo que no se sabe cambiar	aldatzen ez dakigun zerbait dauka
-Haga clic para añadir notas	Egin klik oharrak gehitzeko
+Haz clic para añadir notas	Egin klik oharrak gehitzeko
 Nueva	Berria
 Organizar	Antolatu
 Transición	Trantsizioa
@@ -944,10 +944,10 @@ Borrar	Ezabatu
 Debe dar VERDADERO; como si fuera la de la primera celda	VERDADERO eman behar du; lehen gelaxkarena balitz bezala
 Solo lo dice; se puede dejar o cancelar.	Jakinarazi soilik egiten du; utzi edo bertan behera utz daiteke.
 Hoja1	Orria1
-Haga clic para añadir un título	Egin klik titulua gehitzeko
-Haga clic para añadir un subtítulo	Egin klik azpititulua gehitzeko
-Haga clic para añadir texto	Egin klik testua gehitzeko
-Haga clic para añadir una imagen	Egin klik irudia gehitzeko
+Haz clic para añadir un título	Egin klik titulua gehitzeko
+Haz clic para añadir un subtítulo	Egin klik azpititulua gehitzeko
+Haz clic para añadir texto	Egin klik testua gehitzeko
+Haz clic para añadir una imagen	Egin klik irudia gehitzeko
 Supr	Ezab
 Intro	Sartu
 Inicio	Hasiera
@@ -960,7 +960,6 @@ no se pudo preparar la conversión: {}	ezin izan da bihurketa prestatu: {}
 no se pudo iniciar LibreOffice: {}	ezin izan da LibreOffice abiarazi: {}
 no se pudo abrir: {}	ezin izan da ireki: {}
 no se ha guardado: {}	ez da gorde: {}
-Primera página distinta	Lehen orria desberdina
 No se ha impreso: {}	Ez da inprimatu: {}
 Sin impresoras: {}	Inprimagailurik ez: {}
  × {} copias	 × {} kopia
@@ -1541,7 +1540,7 @@ Exportadas {} diapositivas como {}-N.png	{} diapositiba esportatu dira honela: {
 Este tiempo en todas	Denbora hau guztietan
 Pasar al hacer clic	Aurreratu klik egitean
 Pasar sola a los {} s	Aurreratu automatikoki {} s igarotakoan
-Pares e impares distintos	Bikoitiak eta bakoitiak desberdinak
+Pares e impares diferentes	Bikoitiak eta bakoitiak desberdinak
 Página X de Y	Orria: X / Y
      Bordes de página…	     Orriaren ertzak…
      Formato de página…	     Orriaren formatua…
@@ -4962,8 +4961,8 @@ Tamaño del segundo (%)	Bigarrenaren tamaina (%)
 Unidad base	Oinarrizko unitatea
 Van aparte las últimas de la tabla.	Taulako azkenak doaz aparte.
 Otros	Besteak
-Haga clic para cambiar el estilo del texto	Egin klik testuaren estiloa aldatzeko
-Haga clic para cambiar el estilo del título	Egin klik izenburuaren estiloa aldatzeko
+Haz clic para cambiar el estilo del texto	Egin klik testuaren estiloa aldatzeko
+Haz clic para cambiar el estilo del título	Egin klik izenburuaren estiloa aldatzeko
 Segundo nivel	Bigarren maila
 Tercer nivel	Hirugarren maila
 Cuarto nivel	Laugarren maila
@@ -5467,9 +5466,9 @@ El esquema es solo texto: el formato se cambia en la vista Normal	Eskema testua 
 Entre lo elegido no hay líneas que puedan cambiar de nivel	Hautatutakoan ez dago mailaz alda daitekeen lerrorik
 una presentación admite hasta {} diapositivas desde un esquema	aurkezpen batek gehienez {} diapositiba onartzen ditu eskema batetik
 Presentaciones y esquemas	Aurkezpenak eta eskemak
-Haga clic para añadir un gráfico	Egin klik diagrama gehitzeko
-Haga clic para añadir una tabla	Egin klik taula gehitzeko
-Haga clic para añadir audio o vídeo	Egin klik audioa edo bideoa gehitzeko
+Haz clic para añadir un gráfico	Egin klik diagrama gehitzeko
+Haz clic para añadir una tabla	Egin klik taula gehitzeko
+Haz clic para añadir audio o vídeo	Egin klik audioa edo bideoa gehitzeko
 1 tabla actualizada	Taula 1 eguneratu da
 {} tablas actualizadas	{} taula eguneratu dira
 Actualizar los datos traídos	Eguneratu ekarritako datuak
@@ -6640,3 +6639,14 @@ Este campo tomaba su valor de los datos del documento: ahora se queda con lo que
 Los decimales van de 0 a 15	Hamartarrak 0 eta 15 artekoak dira
 Las cifras enteras van de 0 a 15	Zifra osoak 0 eta 15 artekoak dira
 Escribe el alto de la fila	Idatzi errenkadaren altuera
+La lista de esta celda solo admite estos valores:	Gelaxka honen zerrendak balio hauek soilik onartzen ditu:
+Índice alfabético {}	Aurkibide alfabetikoa {}
+Normal (web)	Normala (weba)
+HTML con formato previo	HTML aurreformateatua
+Encabezado del índice alfabético	Aurkibide alfabetikoaren goiburua
+Dirección del sobre	Gutun-azaleko helbidea
+Remitente del sobre	Gutun-azaleko igorlea
+Texto sin interpretar	Interpretatu gabeko testua
+Leyenda de tabla	Taularen epigrafea
+Leyenda debajo de la tabla	Taularen azpiko epigrafea
+Campos de combinación	Konbinazio-eremuak

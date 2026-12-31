@@ -40,9 +40,9 @@ Para o espaço antes e depois e os avanços:
 As do documento estão sempre na barra de baixo. Para as de uma parte, selecione-a.
 * Pôr um papel timbrado | cabeçalho, logótipo
 Escreva o nome e a morada.
-Se for só para a primeira página, assinale {}.
+Se for só para a primeira página, assinale {} e escreva-o no separador {}.
 * Numerar as páginas | número de página, rodapé
-Escolha {} ou {}.
+O número já lá está, ao centro. Para pôr também quantas são, escreva «de» a seguir e prima {}.
 * Numerar a partir da segunda página | capa sem número, deslocamento de página
 Ponha o número no rodapé.
 Assinale {}: a capa fica sem número.
@@ -72,6 +72,11 @@ Abra a versão nova e escolha depois a antiga.
 * Pôr uma nota de rodapé | nota final, referência
 Ponha o cursor depois da palavra.
 Para mudar os números ou o lugar:
+* Citar um livro e fazer a bibliografia | citação, referências, fontes, APA
+Depois do que cita, escolha {}. Da primeira vez, escreva os dados da fonte; depois, procure-a na lista.
+Onde fica a lista de fontes, escolha {} no mesmo menu.
+Para corrigir uma fonte ou mudar o estilo das citações, escolha aí {}.
+Se faltar alguma fonte na bibliografia, atualize-a.
 * Repetir os títulos de uma tabela | cabeçalho da tabela em cada página
 Ponha o cursor na tabela.
 Escreva 1 em {}.
@@ -84,7 +89,7 @@ Escolha {} e arraste a imagem para o seu lugar.
 * Pôr uma legenda numa imagem | numerar as figuras, índice de ilustrações
 Prima a imagem.
 Escolha a etiqueta e escreva o texto: o número é posto sozinho.
-Para ter a lista de todas, escolha {}.
+Para ter a lista de todas, ponha o cursor onde a quer e escolha {}.
 * Colar sem cores nem tipos de letra | limpar formatação direta, texto sem formatação
 Se já estiver colado, selecione-o.
 * Tapar dados antes de enviar | censura, anonimizar
@@ -150,7 +155,7 @@ Prima duas vezes o gráfico para o alterar.
 Selecione as células antes de escrever.
 Escolha {}.
 * Separar nome e apelidos | texto para colunas, dividir
-Selecione a coluna.
+Se houver dados à direita, insira antes colunas vazias. Selecione a coluna dos nomes.
 Assinale o que os separa.
 * Tirar as linhas repetidas | duplicados, únicos
 Vá para a lista.
@@ -170,7 +175,8 @@ Um número e Enter vão para esse diapositivo.
 * Pôr uma imagem | foto, logótipo, recortar
 Para tirar o que sobra, selecione-a.
 * Escrever notas para quem apresenta | notas do orador, página de notas
-Escreva por baixo do diapositivo.
+Prima por baixo do diapositivo, em {}, e escreva.
+Se esse sítio não se vir:
 Para as imprimir, escolha {} em {}.
 * Ler as notas enquanto se apresenta | consola do apresentador, vista do apresentador, dois ecrãs
 Prima C: veem-se as notas, o relógio e o diapositivo seguinte.
@@ -179,6 +185,7 @@ Assinale {} e prima {}.
 * Mudar o aspeto de todos | tema, modelo, fundo
 Para mudar só as cores ou a letra:
 * Pôr o logótipo em todos | modelo global, diapositivo mestre
+Prima a primeira miniatura à esquerda, que é a que vale para todos.
 Para voltar aos diapositivos:
 * Fazer algo aparecer ao clicar | animação, efeito de entrada
 Selecione o objeto e escolha o efeito.

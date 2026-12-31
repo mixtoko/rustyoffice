@@ -894,7 +894,7 @@ no se está escribiendo	não está a editar texto
 no se ha podido hacer	não foi possível fazer
 no se puede editar	não pode ser editado
 tiene algo que no se sabe cambiar	contém algo que não se consegue alterar
-Haga clic para añadir notas	Clique para adicionar notas
+Haz clic para añadir notas	Clique para adicionar notas
 Nueva	Nova
 Organizar	Dispor
 Transición	Transição
@@ -965,10 +965,10 @@ Borrar	Eliminar
 Debe dar VERDADERO; como si fuera la de la primera celda	Deve devolver VERDADEIRO; escrita como para a primeira célula
 Solo lo dice; se puede dejar o cancelar.	Só informa; o valor pode ser mantido ou cancelado.
 Hoja1	Folha1
-Haga clic para añadir un título	Clique para adicionar um título
-Haga clic para añadir un subtítulo	Clique para adicionar texto
-Haga clic para añadir texto	Clique para adicionar texto
-Haga clic para añadir una imagen	Clique para adicionar uma imagem
+Haz clic para añadir un título	Clique para adicionar um título
+Haz clic para añadir un subtítulo	Clique para adicionar texto
+Haz clic para añadir texto	Clique para adicionar texto
+Haz clic para añadir una imagen	Clique para adicionar uma imagem
 Supr	Delete
 Intro	Enter
 Inicio	Home
@@ -981,7 +981,6 @@ no se pudo preparar la conversión: {}	não foi possível preparar a conversão:
 no se pudo iniciar LibreOffice: {}	não foi possível iniciar o LibreOffice: {}
 no se pudo abrir: {}	não foi possível abrir: {}
 no se ha guardado: {}	não guardado: {}
-Primera página distinta	Primeira página diferente
 No se ha impreso: {}	Não impresso: {}
 Sin impresoras: {}	Sem impressoras: {}
  × {} copias	 × {} cópias
@@ -1580,7 +1579,7 @@ Exportadas {} diapositivas como {}-N.png	Exportados {} diapositivos como {}-N.pn
 Este tiempo en todas	Esta temporização em todos os diapositivos
 Pasar al hacer clic	Avançar ao clicar
 Pasar sola a los {} s	Avançar após {} s
-Pares e impares distintos	Páginas pares e ímpares diferentes
+Pares e impares diferentes	Páginas pares e ímpares diferentes
 Página X de Y	Página X de Y
      Bordes de página…	     Contornos da página…
      Formato de página…	     Formato da página…
@@ -5026,8 +5025,8 @@ Tamaño del segundo (%)	Tamanho do segundo (%)
 Unidad base	Unidade base
 Van aparte las últimas de la tabla.	Vão à parte as últimas da tabela.
 Otros	Outros
-Haga clic para cambiar el estilo del texto	Clique para alterar o estilo do texto
-Haga clic para cambiar el estilo del título	Clique para alterar o estilo do título
+Haz clic para cambiar el estilo del texto	Clique para alterar o estilo do texto
+Haz clic para cambiar el estilo del título	Clique para alterar o estilo do título
 Segundo nivel	Segundo nível
 Tercer nivel	Terceiro nível
 Cuarto nivel	Quarto nível
@@ -5531,9 +5530,9 @@ El esquema es solo texto: el formato se cambia en la vista Normal	O esquema é s
 Entre lo elegido no hay líneas que puedan cambiar de nivel	Na seleção não há linhas que possam mudar de nível
 una presentación admite hasta {} diapositivas desde un esquema	uma apresentação admite até {} diapositivos a partir de um esquema
 Presentaciones y esquemas	Apresentações e esquemas
-Haga clic para añadir un gráfico	Clique para adicionar um gráfico
-Haga clic para añadir una tabla	Clique para adicionar uma tabela
-Haga clic para añadir audio o vídeo	Clique para adicionar áudio ou vídeo
+Haz clic para añadir un gráfico	Clique para adicionar um gráfico
+Haz clic para añadir una tabla	Clique para adicionar uma tabela
+Haz clic para añadir audio o vídeo	Clique para adicionar áudio ou vídeo
 1 tabla actualizada	1 tabela atualizada
 {} tablas actualizadas	{} tabelas atualizadas
 Actualizar los datos traídos	Atualizar os dados importados
@@ -6704,3 +6703,14 @@ Este campo tomaba su valor de los datos del documento: ahora se queda con lo que
 Los decimales van de 0 a 15	As casas decimais vão de 0 a 15
 Las cifras enteras van de 0 a 15	Os algarismos inteiros vão de 0 a 15
 Escribe el alto de la fila	Escreva a altura da linha
+La lista de esta celda solo admite estos valores:	A lista desta célula só admite estes valores:
+Índice alfabético {}	Índice remissivo {}
+Normal (web)	Normal (Web)
+HTML con formato previo	HTML pré-formatado
+Encabezado del índice alfabético	Título do índice remissivo
+Dirección del sobre	Endereço do envelope
+Remitente del sobre	Remetente do envelope
+Texto sin interpretar	Texto não interpretado
+Leyenda de tabla	Legenda de tabela
+Leyenda debajo de la tabla	Legenda abaixo da tabela
+Campos de combinación	Campos de intercalação

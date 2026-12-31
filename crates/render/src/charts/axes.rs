@@ -42,6 +42,59 @@ fn stick_out(room: &mut [f32; 4], [first, last]: [f32; 2], reversed: bool, t: f3
     }
 }
 
+/// The part of the height that leaning names may take. If they need more they are written in lines
+/// or, if they cannot be, cut: more would leave little for the chart.
+const NAMES: f32 = 0.4;
+/// The least and the most lines of a name.
+const LINES: [usize; 2] = [2, 4];
+
+/// The names in lines of that width, cut if they need too many. `None` if a word does not fit in
+/// one, or if there is no height for them.
+pub(super) fn in_lines(d: &mut D, names: &[String], ink: &Ink, wide: f32, high: f32) -> Option<Vec<String>> {
+    let most = (((high * NAMES / ink.t - 1.5) / 1.2).max(0.) as usize + 1).min(LINES[1]);
+    if most < LINES[0] {
+        return None;
+    }
+    let space = d.width(" ", ink);
+    names.iter().map(|name| {
+        let (mut o, mut long, mut lines) = (String::new(), 0., 1);
+        for word in name.split_whitespace() {
+            let w = d.width(word, ink);
+            if w > wide {
+                return None;
+            }
+            if o.is_empty() {
+                long = w;
+            } else if long + space + w <= wide {
+                o.push(' ');
+                long += space + w;
+            } else if lines < most {
+                o.push('\n');
+                (long, lines) = (w, lines + 1);
+            } else {
+                // The last word that is seen makes room for the dots.
+                let last = o.rfind('\n').map_or(0, |i| i + 1);
+                let cut = d.crop(&format!("{} {word}", &o[last..]), ink, wide);
+                o.replace_range(last.., &cut);
+                break;
+            }
+            o.push_str(word);
+        }
+        Some(o)
+    }).collect()
+}
+/// Each of its lines, cut to that width.
+pub(super) fn crop_lines(d: &mut D, s: &str, ink: &Ink, wide: f32) -> String {
+    s.split('\n').map(|l| d.crop(l, ink, wide)).collect::<Vec<_>>().join("\n")
+}
+/// Whether leaning names of that length take too much of the height.
+pub(super) fn too_deep(long: f32, t: f32, turn: f32, high: f32) -> bool {
+    depth(long, t, turn) > high * NAMES
+}
+/// How long the names may be if nobody has said how they turn.
+pub(super) fn longest(t: f32, turn: f32, high: f32) -> f32 {
+    ((high * NAMES - t) / turn.to_radians().sin().abs().max(0.01)).max(0.)
+}
 /// Room for texts of that width and size under the plot area, turned that much.
 pub(super) fn depth(long: f32, t: f32, turn: f32) -> f32 {
     let (sn, cs) = turn.to_radians().sin_cos();
@@ -276,6 +329,8 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     // Degrees the texts under the plot area turn, and how long they may be.
     let (mut x_turn, mut x_long) = (0f32, 0f32);
     let tallest = a.h * 0.5;
+    // The names, if they go in several lines.
+    let mut lines: Option<Vec<String>> = None;
     if horizontal {
         if shown(&g.x) {
             names_deep = wide(d, some.as_ref().unwrap_or(&cats), &ix).min(a.w * 0.35 + ix.t * 0.6);
@@ -316,9 +371,19 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             let (turn, least) = if levels.is_empty() { (45., 1.6) } else { (90., 1.15) };
             let lean = !xy && dates.is_none() && long + ix.t * 0.3 > band && band >= ix.t * least;
             x_turn = g.x.turn.unwrap_or(if lean { turn } else { 0. });
+            if lean && (x_turn == 0. || g.x.turn.is_none() && too_deep(long, ix.t, x_turn, a.h)) {
+                lines = in_lines(d, &cats, &ix, band * 0.92, a.h);
+                if lines.is_some() {
+                    x_turn = 0.;
+                }
+            }
             let (sn, cs) = x_turn.to_radians().sin_cos();
             x_long = if x_turn == 0. { long } else { long.min(((tallest - ix.t) / sn.abs().max(0.01)).max(0.)) };
-            names_deep = depth(x_long, ix.t, x_turn);
+            if g.x.turn.is_none() && x_turn != 0. {
+                x_long = x_long.min(longest(ix.t, x_turn, a.h));
+            }
+            let more = lines.iter().flatten().map(|s| s.matches('\n').count()).max().unwrap_or(0);
+            names_deep = depth(x_long, ix.t, x_turn) + ix.t * 1.2 * more as f32;
             let deep = names_deep + deeper;
             let k = inside(&g.x, x_line(&scales[0])).map_or(0., |k| if g.y.reversed { 1. - k } else { k });
             let edge = &mut room[if xe { 2 } else { 3 }];
@@ -523,6 +588,11 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                 let s = d.crop(&cats[i], &ix, names_deep - t * 0.4);
                 let q = p.at(center(i), 0.);
                 d.text(&s, edge_x + if xe { t * 0.4 } else { -t * 0.4 }, q.1 + t * 0.35, &ix, !xe as u8 as f32);
+            }
+        } else if let Some(lines) = &lines {
+            for (i, s) in lines.iter().enumerate() {
+                let s = crop_lines(d, s, &ix, band);
+                d.beside(&s, r.x + center(i), edge_y, &ix, 0., xe);
             }
         } else {
             let sn = x_turn.to_radians().sin().abs();

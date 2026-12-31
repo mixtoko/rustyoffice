@@ -5,6 +5,28 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- PDF: scanned pages in JBIG2 coded as fax (MMR) are shown. Any with more than a few dozen rows was taken for one that asks for too much work, and left out. One that is cut before its picture is told, instead of being a white page
+- What the system says when a file cannot be read (it is no longer there, it is a folder, no permission) is in the language of the interface, and not in English
+- RustyWriter: the box of the styles says the name of the style of a list as soon as it is made. It said `ListParagraph`, its key in the file. The styles of code, lines and captions that come from Markdown and web pages, and the usual ones of envelopes and alphabetical indexes, have their name in every language.
+- RustyWriter: "Added to each line" in the line spacing of the paragraph dialog puts it. It put "At least".
+- In Markdown, a note written after a block of HTML stays a note when the file is saved: the empty line between them was lost, and the note became part of the HTML.
+- RustyCalc: Text to Columns proposes the separator that the texts have when the first one is a title, and also the bar (`|`). The comma of decimal numbers is not taken for one.
+- RustyCalc: when something that is not in the list of a cell is typed, the warning says the first values that it takes, unless whoever made the list wrote another message.
+- RustyCalc: the list of what a column already has (Alt+Down) no longer offers its title as one more value.
+- Charts: category names so long that they took half of the height go in several lines or, if their words do not fit, are cut before. The bars were flattened. Those that were seen well are as they were.
+- `--convert` and `--pdf` make a form that can be filled in from a text with form fields, as Export as PDF does. The fields went as plain text.
+- Find a Command: in a saved file, "sign" gives Sign Digitally before the pencil to sign by hand.
+- RustyImpress and RustyDraw: the percentage of the zoom is that of the real size, as in PowerPoint and in RustyWriter: 100 % is no longer whatever fits in the window, which has its own order. It stays when the window changes its size. The first time, they open fitted to the window.
+- RustyWriter: the watermark of an RTF is in the middle of the page in LibreOffice too. It was seen at the top, because it takes the margins of the page as those of the header.
+- In Spanish, the places to fill in of a slide speak to one as the rest of the program does («Haz clic»).
+- User guide: a topic about citing a book and making the bibliography.
+- A workbook cut short before its first sheet, or a presentation before its first slide, says that there is not enough in it to be shown. It opened blank, as if there had been nothing. The file was not written over then either.
+- RustyWriter: a first page with its own header is called the same in the menu, the ribbon, the guide and its dialog. In Spanish and other languages they had two names; the command box still finds it by the other one.
+- RustyWriter: in an exported PDF form, a field with nothing in it is wide enough for a name, and a list for its longest item, if there is room. They were as narrow as the hint they had, and what was typed was cut. They no longer go out of the cell of a table or into the margin.
+- RustyWriter: an ODT, FODT or RTF with form fields exported to PDF just after opening it makes a form that can be filled in, as a DOCX did. The option was not there, and the fields went as plain text.
+- RustyWriter: Chapters of the Master Document tells the text of the master as it is read. The words of its paragraphs and of its index were run together and out of order.
+- User guide: numbering the pages, a letterhead only on the first page, the logo on every slide and the notes for the speaker now say the steps that do it. Followed as they were, the number went into the text, the letterhead to every page but the first, the logo to a single layout, and the notes were hidden. The list of figures and splitting names say where to put the cursor and to leave empty columns first.
+- The page about AI agents says which texts that look like a formula can be written in a CSV, and how changes are signed when there is no name of an author.
 - RustyImpress: in an ODP, an equation alone in a list comes back to its place and with its bullet or its number. Saving says that other programs do not show the bullet.
 - RustyImpress: in an ODP, the colours of a gradient that are of the theme are still of the theme when it is opened again, or saved as PPTX.
 - RustyImpress: saving an ODP as PPTX says that the thumbnails of other pages that are in a slide are lost, and the footer of the slides whose master has no place for it.
@@ -13,6 +35,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a phonetic guide over a citation, a merge field or another field is kept in ODT. It was lost without a word; one over only a part of the field, which ODT cannot have, is lost still, and it is said when saving. Saving as RTF says that it does not keep those over more than text.
 - RustyWriter: in an ODT, a section that begins in the middle of a page keeps its own headers and footers, and its different first page. When it was opened again it had those of the section before. Saving says that other programs show those.
 - RustyWriter: in an ODT, a watermark in a page with no margin above or below stays where it was. It moved some points when the document was opened again.
+
+### Added
+- RustyWriter: the merge fields, the address block and the greeting line are in the menus too (Tools > Merge Fields), and not only in the ribbon.
 
 ## [0.14.6-beta] - 2026-12-30
 

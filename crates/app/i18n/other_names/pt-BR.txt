@@ -41,6 +41,7 @@ Help(Agents)	mcp; inteligência artificial; assistente; copilot; chatgpt; claude
 Help(About)	versão; informações do produto
 Image	inserir imagem; imagem do arquivo; imagens
 Signing(ExportSigned)	assinatura digital; assinar documento; certificado
+~Firmar digitalmente…	!assinar
 ~Quitar formato	limpar formatação; limpar toda a formatação; limpar formatação direta
 ~Tamaño de la letra	tamanho da fonte
 ~Color de la letra	cor da fonte

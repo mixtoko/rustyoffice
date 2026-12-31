@@ -41,6 +41,7 @@ Help(Agents)	mcp; intelligence artificielle; assistant; copilot; chatgpt; claude
 Help(About)	version; informations sur le produit
 Image	insérer une image; image à partir d'un fichier; images
 Signing(ExportSigned)	signature numérique; signer le document; certificat
+~Firmar digitalmente…	!signer
 ~Quitar formato	effacer la mise en forme; effacer le formatage direct; effacer toute la mise en forme
 ~Tamaño de la letra	taille de police
 ~Color de la letra	couleur de police; couleur de caractères
@@ -211,6 +212,8 @@ Lists(Chapters)	numérotation des chapitres
 ObjectsPane(Toggle)	volet sélection; navigateur; masquer un objet
 MailMerge(Find)	trouver un destinataire; rechercher un enregistrement
 MailMerge(Shade)	champs en surbrillance; trame de fond des champs
+Ribbon(Part(Address))	insérer un bloc d'adresse
+Ribbon(Part(Greeting))	salutation; formule d'appel
 Shared(Object(Picture))	collage spécial; coller en bitmap
 =impress
 Impress(Tone(Grey))	affichage en nuances de gris; niveaux de gris

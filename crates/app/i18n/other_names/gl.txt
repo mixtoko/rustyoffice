@@ -41,6 +41,7 @@ Help(Agents)	mcp; intelixencia artificial; asistente; copilot; chatgpt; claude
 Help(About)	versión; información do produto
 Image	inserir imaxe; imaxe desde ficheiro; imaxes
 Signing(ExportSigned)	sinatura dixital; asinar o documento; certificado
+~Firmar digitalmente…	!asinar
 ~Quitar formato	borrar formato; limpar o formato directo; limpar formato
 ~Tamaño de la letra	tamaño da letra; tamaño de letra
 ~Color de la letra	cor da letra; cor de letra
@@ -164,7 +165,7 @@ WriterLayout(PageFormat)	configurar páxina; estilo de páxina; tamaño do papel
 WriterLayout(PageNumbers)	comezar a numeración noutra páxina; números romanos
 Ribbon(Part(Turned))	horizontal; apaisado; vertical; folla apaisada; páxina apaisada
 WriterLayout(TurnPage)	unha páxina horizontal
-Writer(DifferentFirst)	primeira páxina diferente
+Writer(DifferentFirst)	primeira páxina distinta
 Ribbon(Part(PageNumber(true)))	numerar páxinas; numeración de páxinas; pór número ás páxinas
 Writer(SectionBreak)	sección nova; salto manual
 WriterLayout(AutoText)	texto automático; elementos rápidos

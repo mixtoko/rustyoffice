@@ -41,6 +41,7 @@ Help(Agents)	mcp; künstliche intelligenz; assistent; copilot; chatgpt; claude
 Help(About)	version; produktinformationen
 Image	bild einfügen; bild aus datei; bilder; grafik einfügen
 Signing(ExportSigned)	digitale signatur; dokument signieren; zertifikat
+~Firmar digitalmente…	!unterschreiben; !signieren
 ~Quitar formato	formatierung löschen; direkte formatierung löschen; alle formatierungen löschen
 ~Tamaño de la letra	schriftgrad; schriftgröße
 ~Color de la letra	schriftfarbe
@@ -211,6 +212,8 @@ Lists(Chapters)	kapitelnummerierung
 ObjectsPane(Toggle)	auswahlbereich; navigator; objekt ausblenden
 MailMerge(Find)	empfänger suchen; datensatz suchen; eintrag suchen
 MailMerge(Shade)	feldschattierungen; seriendruckfelder hervorheben
+Ribbon(Part(Address))	adressblock einfügen; briefkopfadresse
+Ribbon(Part(Greeting))	anrede; briefanrede
 Shared(Object(Picture))	inhalte einfügen; als bitmap einfügen
 =impress
 Impress(Tone(Grey))	Graustufenansicht; Graustufen

@@ -100,7 +100,7 @@ impl Content for LoadStyles {
 }
 
 fn read(path: &Path) -> Result<ForeignStyles, String> {
-    let m = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    let m = std::fs::metadata(path).map_err(ooxml::why_not_read)?;
     if !m.is_file() || m.len() > MAX_FILE || class(path) != Class::Word {
         return Err("no es un documento de texto".into());
     }

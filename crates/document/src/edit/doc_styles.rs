@@ -42,6 +42,17 @@ const NAMES: &[(&str, &str)] = &[
     ("list number", "Lista numerada"),
     ("plain text", "Texto sin formato"),
     ("balloon text", "Texto de globo"),
+    ("normal (web)", "Normal (web)"),
+    ("html preformatted", "HTML con formato previo"),
+    ("index heading", "Encabezado del índice alfabético"),
+    ("envelope address", "Dirección del sobre"),
+    ("envelope return", "Remitente del sobre"),
+    // Those that are made here of a Markdown or a web page.
+    ("source code", "Código fuente"),
+    ("source markup", "Texto sin interpretar"),
+    ("horizontal rule", "Línea horizontal"),
+    ("table caption", "Leyenda de tabla"),
+    ("table caption below", "Leyenda debajo de la tabla"),
 ];
 /// Those of LibreOffice that Word does not have: a style of the user can be called the same.
 const LIBREOFFICE_NAMES: &[(&str, &str)] = &[
@@ -92,6 +103,9 @@ pub fn display_name(n: &str, own: bool) -> String {
     }
     if let Some(k) = l.strip_prefix("toc ") {
         return format!("Índice {k}");
+    }
+    if let Some(k) = l.strip_prefix("index ").filter(|k| k.bytes().all(|b| b.is_ascii_digit())) {
+        return format!("Índice alfabético {k}");
     }
     NAMES.iter().chain(LIBREOFFICE_NAMES.iter().filter(|_| !own)).find(|x| x.0 == l).map_or_else(|| n.to_string(), |x| x.1.to_string())
 }
@@ -255,6 +269,7 @@ impl Editor {
         let k = r.children.iter().rposition(|h| matches!(h, Child::E(e) if matches!(e.local(), "style" | "latentStyles" | "docDefaults"))).map_or(r.children.len(), |k| k + 1);
         let id = r.id;
         self.subst(id, k, 0, vec![Child::E(x)]);
+        self.new_styles = true;
         Ok(())
     }
     /// The element of a style and its place among the children of the root.

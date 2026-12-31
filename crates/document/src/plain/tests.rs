@@ -110,6 +110,13 @@ fn markdown_stays_the_same() {
     }
 }
 
+/// HTML goes on until an empty line: without it, the note after it is part of the HTML and not a note.
+#[test]
+fn notes_of_markdown_stay_out_of_the_html_before_them() {
+    for s in ["a[^1]\n\n<div>x</div>\n\n[^1]: note\n", "a\n\n[^1]: one\n[^2]: two\n\n[a]: http://a.es\n", "> <div>x</div>\n>\n> [^1]: note\n"] {
+        assert_eq!(md(s), s);
+    }
+}
 #[test]
 fn markdown_other_ways_of_writing() {
     for (a, b) in [

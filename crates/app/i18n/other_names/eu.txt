@@ -41,6 +41,7 @@ Help(Agents)	mcp; adimen artifiziala; laguntzailea; copilot; chatgpt; claude
 Help(About)	bertsioa; produktuaren informazioa
 Image	txertatu irudia; irudia fitxategitik; irudiak
 Signing(ExportSigned)	sinadura digitala; sinatu dokumentua; ziurtagiria
+~Firmar digitalmente…	!sinatu
 ~Quitar formato	garbitu formatua; garbitu formatu zuzena
 ~Tamaño de la letra	letra-tamaina
 ~Color de la letra	letra-kolorea

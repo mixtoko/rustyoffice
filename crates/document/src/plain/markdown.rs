@@ -333,7 +333,11 @@ impl Reader {
                 while k < v.len() && (indent(v[k]) >= 2 && !blank(v[k])) {
                     k += 1;
                 }
-                // Followed ones are one block.
+                // Followed ones are one block. After an empty line they are not: HTML goes on until there is one,
+                // and it would take them in.
+                if i > 0 && blank(v[i - 1]) && matches!(self.out.last(), Some(Node::Para(Para { kind: Kind::Raw, .. }))) {
+                    self.para(quote, Kind::Raw, vec![]);
+                }
                 for l in &v[i..k] {
                     if let Node::Para(p) = raw(l) {
                         self.out.push(Node::Para(Para { quote, ..p }));
@@ -960,8 +964,8 @@ pub(super) fn write(v: &[Node], lost: &mut Lost) -> String {
                     o.push_str(&format!("{margin}{fence}{l}\n"));
                 }
                 for l in &lines {
-                    let l = format!("{margin}{l}");
-                    o.push_str(if is_raw { &l } else { l.trim_end() });
+                    let whole = format!("{margin}{l}");
+                    o.push_str(if is_raw && !l.is_empty() { &whole } else { whole.trim_end() });
                     o.push('\n');
                 }
                 if !is_raw {

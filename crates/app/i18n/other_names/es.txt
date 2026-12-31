@@ -41,6 +41,7 @@ Help(Agents)	mcp; inteligencia artificial; asistente; copilot; chatgpt; claude
 Help(About)	versión; información del producto
 Image	insertar imagen; imagen desde archivo; imagen; insertar foto; imágenes en línea; imágenes
 Signing(ExportSigned)	firma digital; firmar documento; certificado
+~Firmar digitalmente…	!firmar
 ~Quitar formato	borrar formato; borrar todo el formato; limpiar formato directo; limpiar formato
 ~Tamaño de la letra	tamaño de fuente; tamaño de letra
 ~Color de la letra	color de fuente; color de texto; color del texto
@@ -202,7 +203,8 @@ WriterLayout(PageFormat)	configurar página; estilo de página; margen de encuad
 WriterLayout(PageNumbers)	empezar la numeración en otra página; primera página de la numeración; iniciar en; números romanos; reiniciar la numeración de páginas
 Ribbon(Part(Turned))	horizontal; apaisado; vertical; orientación de la página; hoja apaisada; página apaisada
 WriterLayout(TurnPage)	una página horizontal; girar solo una página
-Writer(DifferentFirst)	primera página diferente; quitar el número de la portada; encabezado diferente en la primera página
+Writer(DifferentFirst)	primera página distinta; quitar el número de la portada; encabezado diferente en la primera página
+WriterLayout(EvenOdd)	pares e impares distintos; páginas pares e impares diferentes; encabezado distinto en páginas pares
 Ribbon(Part(PageNumber(true)))	numerar páginas; numeración de páginas; paginar; número de página abajo; poner número a las páginas
 Writer(SectionBreak)	sección nueva; salto manual; insertar salto
 WriterLayout(AutoText)	autotexto; elementos rápidos; bloques de creación
@@ -283,6 +285,8 @@ Spell(Check)	editor
 ObjectsPane(Toggle)	panel de selección; navegador; ocultar objeto; panel de navegación; seleccionar objetos
 MailMerge(Find)	encontrar destinatario; buscar registro; buscar en la lista de destinatarios
 MailMerge(Shade)	resaltar campos de combinación; sombreado de campos
+Ribbon(Part(Address))	insertar bloque de direcciones; bloque de dirección
+Ribbon(Part(Greeting))	insertar línea de saludo; tratamiento; estimado
 Shared(Object(Picture))	pegado especial; pegar como mapa de bits; copiar como imagen
 ~Ir al principio del documento	inicio del documento; primera página
 ~Ir al final del documento	última página

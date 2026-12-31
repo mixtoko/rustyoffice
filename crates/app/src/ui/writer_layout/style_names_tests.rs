@@ -25,12 +25,12 @@ fn current(b: &mut Bench) -> String {
 fn every_name_in_every_language() {
     use Lang::*;
     let mut keys: std::collections::BTreeSet<String> = document::edit::shown_names().filter(|s| !s.starts_with("Título ") || s.ends_with(|c: char| !c.is_ascii_digit())).map(String::from).collect();
-    keys.extend(["Título {}".into(), "Índice {}".into()]);
+    keys.extend(["Título {}".into(), "Índice {}".into(), "Índice alfabético {}".into()]);
     for l in [En, De, Fr, It, Pt, PtBr, Ca, Gl, Eu, Nl, Pl] {
         let t = |k: &str| in_language(l, k).to_string();
         let same = keys.iter().filter(|k| t(k) == **k && t(&format!("estilo::{k}")) == format!("estilo::{k}")).count();
         // Many are spelled the same in the languages nearest to Spanish.
-        assert!(same <= if matches!(l, Pt | PtBr | Ca | Gl) { 22 } else { 1 }, "{l:?}: {:?}", keys.iter().filter(|k| t(k) == **k).collect::<Vec<_>>());
+        assert!(same <= if matches!(l, Pt | PtBr | Ca | Gl) { 25 } else { 2 }, "{l:?}: {:?}", keys.iter().filter(|k| t(k) == **k).collect::<Vec<_>>());
     }
 }
 
@@ -62,6 +62,19 @@ fn shown_in_the_language_and_saved_as_they_were() {
             assert!(super::tools_tests::texts(&mut b).iter().filter(|t| t.contains("Uno")).count() == 2, "{:?}", super::tools_tests::texts(&mut b));
         }
     }
+}
+
+/// One that is made without asking for it (a list) has its name at once, and not its key.
+#[test]
+fn a_style_just_made_has_its_name() {
+    let _back = Back;
+    let mut b = bench("One");
+    b.app.edit_word(|e, s| e.paragraphs_with(s, &document::edit::ParaFormat::List(Some(false))));
+    assert_eq!(current(&mut b), "Párrafo de lista");
+    set_global(Lang::En);
+    let mut b = bench("One");
+    b.app.edit_word(|e, s| e.paragraphs_with(s, &document::edit::ParaFormat::List(Some(true))));
+    assert_eq!(current(&mut b), "List Paragraph");
 }
 
 #[test]
