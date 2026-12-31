@@ -66,3 +66,21 @@ fn external_links_are_never_clips() {
     let mut e = presentation::edit::Editor::new(with_sound()).unwrap();
     assert_eq!(e.media(0).len(), 1);
 }
+
+/// In a file that was just opened, and nobody has changed, a clip is already marked; a link out of the file is not.
+#[test]
+fn a_file_just_opened_shows_its_marks() {
+    let tmp = testdir::TempDir::new("media-marks");
+    for (name, file, marks) in [("film.pptx", with_film(), 2), ("sound.pptx", with_sound(), 3), ("out.pptx", with_sound_at("https://example.com/a.mp3\" TargetMode=\"External\""), 0)] {
+        let mut b = Bench::new();
+        let p = tmp.join(name);
+        std::fs::write(&p, file).unwrap();
+        b.app.open(p);
+        b.wait();
+        let v = b.app.slides().unwrap();
+        assert!(v.editor.is_none(), "only read");
+        let mut o = vec![];
+        v.media_marks(&mut o);
+        assert_eq!(o.len(), marks, "{name}");
+    }
+}

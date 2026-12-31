@@ -262,33 +262,49 @@ fn pictures(t: &Elem) -> Vec<(&Elem, Xf)> {
     v
 }
 
+/// The clips that a slide says it has, whose media is said to be inside the file.
+fn clips_of(root: &Elem, rels: &Relationships) -> Vec<MediaClip> {
+    let Some(t) = tree_of(root) else { return vec![] };
+    let mut v = vec![];
+    for (f, g) in pictures(t) {
+        let Some(nv) = f.child("nvPicPr").and_then(|n| n.child("nvPr")) else { continue };
+        let video = nv.child("videoFile").is_some() || nv.child("quickTimeFile").is_some();
+        let link = nv.elems().find(|e| e.is("videoFile") || e.is("audioFile") || e.is("quickTimeFile"));
+        // `p14:media` (in the extension list) points at the media part; the older link too.
+        let mut ids = vec![];
+        nv.walk(&mut |e| {
+            if let Some(r) = e.attr("embed").filter(|_| e.is("media")) {
+                ids.push(r);
+            }
+        });
+        if let Some(r) = link.and_then(|e| e.attr("link")) {
+            ids.push(r);
+        }
+        if link.is_none() && ids.is_empty() {
+            continue;
+        }
+        let Some(part) = ids.iter().filter_map(|r| rels.get(r)).find(|r| !r.external).map(|r| r.target.clone()) else { continue };
+        v.push(MediaClip { shape: f.id, bbox: [g.x, g.y, g.w, g.h], part, video: video || link.is_none(), turn: g.rot });
+    }
+    v
+}
+/// The clips of a slide that is only read, to mark them.
+pub(crate) fn read_clips(q: &mut Package, part: &str, rels: &Relationships) -> Vec<MediaClip> {
+    if !rels.values().any(|r| !r.external && matches!(&*r.kind, "video" | "audio" | "media")) {
+        return vec![];
+    }
+    let Some(x) = q.part(part).ok().and_then(|b| Tree::read(&b).ok()) else { return vec![] };
+    let mut v = clips_of(&x.root, rels);
+    v.retain(|c| q.exists(&c.part));
+    v
+}
+
 impl Editor {
     /// Video and sound clips of a slide (only those whose media is inside the file).
     pub fn media(&mut self, i: usize) -> Vec<MediaClip> {
         let Ok(rels) = self.rels(i) else { return vec![] };
         let Ok(x) = self.xml(i) else { return vec![] };
-        let Some(t) = tree_of(&x.0.root) else { return vec![] };
-        let mut v = vec![];
-        for (f, g) in pictures(t) {
-            let Some(nv) = f.child("nvPicPr").and_then(|n| n.child("nvPr")) else { continue };
-            let video = nv.child("videoFile").is_some() || nv.child("quickTimeFile").is_some();
-            let link = nv.elems().find(|e| e.is("videoFile") || e.is("audioFile") || e.is("quickTimeFile"));
-            // `p14:media` (in the extension list) points at the media part; the older link too.
-            let mut ids = vec![];
-            nv.walk(&mut |e| {
-                if let Some(r) = e.attr("embed").filter(|_| e.is("media")) {
-                    ids.push(r);
-                }
-            });
-            if let Some(r) = link.and_then(|e| e.attr("link")) {
-                ids.push(r);
-            }
-            if link.is_none() && ids.is_empty() {
-                continue;
-            }
-            let Some(part) = ids.iter().filter_map(|r| rels.get(r)).find(|r| !r.external).map(|r| r.target.clone()) else { continue };
-            v.push(MediaClip { shape: f.id, bbox: [g.x, g.y, g.w, g.h], part, video: video || link.is_none(), turn: g.rot });
-        }
+        let mut v = clips_of(&x.0.root, &rels);
         // Only parts inside the file: a link out of the package (or to nothing) is never a clip.
         v.retain(|c| self.q.exists(&c.part));
         v

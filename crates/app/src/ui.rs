@@ -1118,7 +1118,7 @@ fn read(id: u64, path: &Path, (whole, unseen): (bool, bool), sender: &EventSende
                 sender(Event::Slides(id, p));
             }
             let (mut q, conv) = package()?;
-            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), margins: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], unfilled: vec![], pages: p, warnings: vec![], says: Default::default() };
+            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), margins: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], unfilled: vec![], clips: vec![], pages: p, warnings: vec![], says: Default::default() };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
             if p.pages.is_empty() && conv.iter().any(|w| w == crate::formats::CUT) {
                 return Err("El archivo está cortado: le falta el final.".into());
