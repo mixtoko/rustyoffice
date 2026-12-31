@@ -337,7 +337,7 @@ impl App {
             // Presentations shown read-only: the template is the file as it is.
             View::Word(v) if v.slides.is_some() => {
                 let ext = if matches!(custom.as_str(), "pptm" | "potm") { "pptm" } else { "pptx" };
-                (std::fs::read(&p.path).map_err(|e| e.to_string())?, ext)
+                (std::fs::read(&p.path).map_err(ooxml::why_not_read)?, ext)
             }
             View::Word(_) => {
                 self.load_word()?;

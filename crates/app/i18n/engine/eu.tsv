@@ -1531,3 +1531,6 @@ Los encabezados y pies de una sección que empieza a mitad de página se guardan
 las viñetas de las ecuaciones que van solas se guardan, pero otros programas no las enseñan	bakarrik doazen ekuazioen buletak gordetzen dira, baina beste programek ez dituzte erakusten
 el pie de las diapositivas cuyo patrón no tiene sitio para él se pierde	patroian lekurik ez duten diapositiben orri-oina galtzen da
 las miniaturas de otras páginas puestas en una diapositiva se pierden	diapositiba batean jarritako beste orrien miniaturak galtzen dira
+el archivo ya no está en su sitio	fitxategia ez dago jada bere lekuan
+no tienes permiso para leer ese archivo	ez duzu fitxategi hori irakurtzeko baimenik
+es una carpeta, y no un archivo	karpeta bat da, ez fitxategi bat

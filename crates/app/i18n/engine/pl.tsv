@@ -1531,3 +1531,6 @@ Los encabezados y pies de una sección que empieza a mitad de página se guardan
 las viñetas de las ecuaciones que van solas se guardan, pero otros programas no las enseñan	punktory samodzielnych równań są zapisywane, ale inne programy ich nie pokazują
 el pie de las diapositivas cuyo patrón no tiene sitio para él se pierde	stopka slajdów, których wzorzec nie ma na nią miejsca, zostaje utracona
 las miniaturas de otras páginas puestas en una diapositiva se pierden	miniatury innych stron umieszczone na slajdzie zostają utracone
+el archivo ya no está en su sitio	pliku nie ma już na swoim miejscu
+no tienes permiso para leer ese archivo	brak uprawnień do odczytu tego pliku
+es una carpeta, y no un archivo	to jest folder, a nie plik

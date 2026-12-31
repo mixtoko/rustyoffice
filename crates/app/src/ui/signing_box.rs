@@ -420,11 +420,11 @@ fn painted(p: &Page) -> Option<(Vec<u8>, (f32, f32))> {
 
 /// A picture for the box, no larger than it needs.
 fn picture(path: &Path) -> Result<Picture, String> {
-    let m = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    let m = std::fs::metadata(path).map_err(ooxml::why_not_read)?;
     if !m.is_file() || m.len() > MAX_FILE {
         return Err("La imagen es demasiado grande".into());
     }
-    let b = std::fs::read(path).map_err(|e| e.to_string())?;
+    let b = std::fs::read(path).map_err(ooxml::why_not_read)?;
     let unknown = "RustyOffice no sabe leer esa imagen: usa una PNG o JPEG";
     let (w, h) = render::image_read::dimensions(&b).ok_or(unknown)?;
     if w as u64 * h as u64 > MAX_PIXELS {

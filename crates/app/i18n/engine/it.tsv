@@ -1551,3 +1551,6 @@ Los encabezados y pies de una sección que empieza a mitad de página se guardan
 las viñetas de las ecuaciones que van solas se guardan, pero otros programas no las enseñan	i punti elenco delle equazioni da sole vengono salvati, ma gli altri programmi non li mostrano
 el pie de las diapositivas cuyo patrón no tiene sitio para él se pierde	il piè di pagina delle diapositive il cui schema non ha posto per esso va perso
 las miniaturas de otras páginas puestas en una diapositiva se pierden	le miniature di altre pagine inserite in una diapositiva vanno perse
+el archivo ya no está en su sitio	il file non è più al suo posto
+no tienes permiso para leer ese archivo	non hai il permesso di leggere quel file
+es una carpeta, y no un archivo	è una cartella, non un file

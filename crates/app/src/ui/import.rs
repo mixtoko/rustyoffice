@@ -307,7 +307,7 @@ impl App {
         let read = move || {
             // A strange file must never bring the application down.
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                let b = first.map_or_else(|| std::fs::read(&path).map_err(|e| e.to_string()), Ok)?;
+                let b = first.map_or_else(|| std::fs::read(&path).map_err(ooxml::why_not_read), Ok)?;
                 csv::import_fitting(b, &o, &name, fit, &closed).map(Box::new)
             }));
             r.unwrap_or_else(|_| Err("El archivo tiene algo que RustyOffice no sabe leer.".into()))

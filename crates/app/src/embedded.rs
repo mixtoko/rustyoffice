@@ -126,11 +126,11 @@ pub fn of_cells(t: &spreadsheet::clip_table::Pasted) -> Result<(Vec<u8>, Format)
 /// A file as an object: as it is if it can be inside another, or else translated.
 pub fn from_file(p: &Path) -> Result<(Vec<u8>, Format), String> {
     const FOREIGN: &str = "solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos";
-    let m = std::fs::metadata(p).map_err(|e| e.to_string())?;
+    let m = std::fs::metadata(p).map_err(ooxml::why_not_read)?;
     if !m.is_file() || m.len() > MAX_BYTES as u64 {
         return Err("el objeto es demasiado grande".into());
     }
-    let b = std::fs::read(p).map_err(|e| e.to_string())?;
+    let b = std::fs::read(p).map_err(ooxml::why_not_read)?;
     if let Some(f) = ooxml::embedded::format(&b) {
         return Ok((b, f));
     }
