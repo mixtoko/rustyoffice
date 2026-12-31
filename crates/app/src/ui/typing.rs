@@ -197,9 +197,6 @@ impl Typist {
         d.paint(&mut self.px);
         let after = d.said();
         let (before, after) = if ext == "odt" { (notes_alone(before, notes), notes_alone(after, d.notes_from())) } else { (before, after) };
-        // The carriage return that a formula gives, as `CHAR(13)`, is not seen, and reading leaves it out.
-        let seen = |v: Vec<String>| v.into_iter().map(|s| if s.contains('\r') { s.replace('\r', "") } else { s }).collect::<Vec<_>>();
-        let (before, after) = (seen(before), seen(after));
         if matches!(ext, "csv" | "tsv") && chosen.is_some_and(|x| x != d.reading()) {
             // The file does not say how somebody chose to read it: opened again, it is guessed.
         } else if matches!(ext, "csv" | "tsv") {
@@ -654,7 +651,9 @@ impl Desk {
                 .sheets
                 .iter()
                 .flat_map(|h| (0..CELLS.0).map(move |r| (h, r)))
-                .map(|(h, r)| (0..CELLS.1).map(|c| v.workbook.visible(h, r, c)).collect::<Vec<_>>().join("\t").trim_end_matches('\t').to_string())
+                .map(|(h, r)| (0..CELLS.1).map(|c| v.workbook.visible(h, r, c)).collect::<Vec<_>>().join("\t"))
+                // The carriage return that a formula gives, as `CHAR(13)`, is not seen, and reading leaves it out.
+                .map(|r| r.replace('\r', "").trim_end_matches('\t').to_string())
                 .collect(),
             Some(View::Slides(v)) => {
                 // Always the same one: the texts read are those of the slide in view.
