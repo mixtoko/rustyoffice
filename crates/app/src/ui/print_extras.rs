@@ -221,7 +221,7 @@ pub(super) fn file_has_forms(path: &Path) -> bool {
     }
 }
 fn has_any(b: &[u8], marks: &[&[u8]]) -> bool {
-    marks.iter().any(|m| b.windows(m.len()).any(|w| w == *m))
+    marks.iter().any(|m| memchr::memmem::find(b, m).is_some())
 }
 /// The same in a text of OpenDocument: content controls of those kinds, the old fields and the places to fill in.
 fn odf_form_markers(b: &[u8]) -> bool {
