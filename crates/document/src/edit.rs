@@ -393,6 +393,8 @@ pub struct Editor {
     pub unrecorded: bool,
     /// A control has just stopped taking its value from the data of the document. Whoever shows it takes it.
     pub unlinked: bool,
+    /// There are styles that were not there: whoever has the list of them takes it.
+    pub new_styles: bool,
     /// The step that gave a shape its first letters: the next ones go with them.
     first_words: u64,
     /// The last change did not need the whole document read again.
@@ -1540,6 +1542,7 @@ impl Editor {
             own_from: 0,
             unrecorded: false,
             unlinked: false,
+            new_styles: false,
             typed_in: None,
             over_link: None,
             first_words: 0,
@@ -5129,6 +5132,7 @@ impl Editor {
             own_from: _,
             unrecorded: _,
             unlinked: _,
+            new_styles: _,
             first_words: _,
             #[cfg(test)]
                 reread_alone: _,

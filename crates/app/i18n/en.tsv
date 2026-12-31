@@ -6706,3 +6706,12 @@ Los decimales van de 0 a 15	Decimals go from 0 to 15
 Las cifras enteras van de 0 a 15	Integer digits go from 0 to 15
 Escribe el alto de la fila	Type the row height
 La lista de esta celda solo admite estos valores:	The list of this cell only takes these values:
+Índice alfabético {}	Index {}
+Normal (web)	Normal (Web)
+HTML con formato previo	HTML Preformatted
+Encabezado del índice alfabético	Index Heading
+Dirección del sobre	Envelope Address
+Remitente del sobre	Envelope Return
+Texto sin interpretar	Uninterpreted Text
+Leyenda de tabla	Table Caption
+Leyenda debajo de la tabla	Table Caption Below
