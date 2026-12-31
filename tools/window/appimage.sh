@@ -154,7 +154,8 @@ front() {
     local w
     w=$(window "$@")
     [ -n "$w" ] || return 1
-    timeout 10 xdotool windowactivate --sync "$w" 2>/dev/null || return 1
+    # Right after the desktop starts, the first order may be lost, and what waits for it never ends.
+    timeout 5 xdotool windowactivate --sync "$w" 2>/dev/null || timeout 10 xdotool windowactivate --sync "$w" 2>/dev/null || return 1
     if [ "$on" = wayland ] && [ "$1" != rustyoffice ]; then
         timeout 10 xdotool mousemove --window "$w" 400 400 click 1 || return 1
     fi
