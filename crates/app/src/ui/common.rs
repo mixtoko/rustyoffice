@@ -255,8 +255,8 @@ impl App {
         let w = self.width(s, SIZE, false) + 28.;
         let c = [x, y, w, 30.];
         let over = inside(c, self.mouse.0, self.mouse.1);
-        o.push(Command::Rect { x, y, w, h: 30., color: if primary { t.accent } else if over { t.over } else { t.field } });
-        o.extend(render::frame(x, y, w, 30., 1., if over { t.text } else if primary { t.accent } else { t.line }));
+        o.push(Command::Rect { x, y, w, h: 30., color: if primary { t.button } else if over { t.over } else { t.field } });
+        o.extend(render::frame(x, y, w, 30., 1., if over { t.text } else if primary { t.button } else { t.line }));
         self.label(o, s, x + w / 2., y + 15., SIZE, if primary { 0xFFFFFF } else { t.text }, true);
         self.areas.push((c, a));
         w
@@ -267,9 +267,10 @@ impl App {
         let c = [x, y, w, 26.];
         let over = inside(c, self.mouse.0, self.mouse.1);
         o.push(Command::Rect { x, y, w, h: 26., color: if over { t.over } else { t.field } });
-        o.extend(render::frame(x, y, w, 26., 1., t.line));
+        o.extend(render::frame(x, y, w, 26., 1., t.handle));
         self.clipped(o, s, x + 8., y + 13., w - 30., SIZE, t.text);
         super::dialog::arrow(o, x + w - 12., y + 13., t.muted);
+        super::access::combo(c);
         self.areas.push((c, a));
     }
     /// Radio option with its text. Returns the width it takes.

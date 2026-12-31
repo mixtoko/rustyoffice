@@ -149,6 +149,10 @@ fn jpeg_2000() {
     // The numbers of a palette.
     o[8] = stream(&format!("{head}/ColorSpace[/Indexed/DeviceRGB 1<FF00000000FF>]"), grey);
     assert_eq!(of(&o), (60, 44, 2));
+    // Without its second half: it is seen, and told.
+    o[8] = stream(&format!("{head}/ColorSpace/DeviceRGB"), &color[..color.len() / 2]);
+    let (c, x, _) = read(assemble(&o, "/Root 1 0 R"));
+    assert!(c.warnings.len() == 1 && c.warnings[0].contains("le falta el final") && c.incomplete && x.contains(".png\""), "{:?}", c.warnings);
     // More colours than it has.
     o[8] = stream(&format!("{head}/ColorSpace/DeviceRGB"), grey);
     assert_eq!(read(assemble(&o, "/Root 1 0 R")).0.warnings.len(), 1);

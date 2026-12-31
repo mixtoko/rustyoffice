@@ -84,6 +84,8 @@ pub struct Presentation {
     pub advances: Vec<Option<u32>>,
     /// The slides with placeholders that nobody has filled: what they say, and what may be over them.
     pub unfilled: Vec<(usize, Vec<ShapeView>)>,
+    /// The slides with video or sound, and theirs.
+    pub clips: Vec<(usize, Vec<edit::MediaClip>)>,
     pub says: Says,
 }
 /// What the slides that were drawn say of the presentation, and is not in them: with another number of
@@ -1742,7 +1744,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     if macros {
         m.warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
     }
-    let mut r = Presentation { scale: l.layers.scale, margins: l.layers.margins, pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![], says: Says::default() };
+    let mut r = Presentation { scale: l.layers.scale, margins: l.layers.margins, pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![], clips: vec![], says: Says::default() };
     let ids: Vec<(String, (f32, f32))> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| Some((rels.get(s.rel("id")?)?.target.clone(), edit::page_size::of_sld_id(s).unwrap_or(document)))).take(5000).collect();
     let sids: Vec<Option<&str>> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter(|s| s.rel("id").is_some_and(|i| rels.contains_key(i))).take(5000).map(|s| s.attr("id")).collect();
     r.sections = edit::sections::starts(&x, &sids);
@@ -1775,6 +1777,10 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
         if !asking.is_empty() {
             asking.iter_mut().enumerate().for_each(|(k, f)| f.id = k as u32);
             r.unfilled.push((i, asking));
+        }
+        let clips = edit::media::read_clips(m.q, d, &p.rels);
+        if !clips.is_empty() {
+            r.clips.push((i, clips));
         }
         r.pages.push(page_idx);
         // Something to see as soon as possible.

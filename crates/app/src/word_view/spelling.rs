@@ -123,7 +123,7 @@ pub struct SpellService {
 /// Tests never touch the real configuration.
 fn personal_dict_path() -> Option<std::path::PathBuf> {
     #[cfg(test)]
-    let path = tests::OWN_PATH.with(|p| Some(p.clone()));
+    let path = crate::settings::here("dictionary.txt").or_else(|| tests::OWN_PATH.with(|p| Some(p.clone())));
     #[cfg(not(test))]
     let path = Personal::default_path();
     path

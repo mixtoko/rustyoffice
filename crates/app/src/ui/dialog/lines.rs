@@ -18,7 +18,7 @@ impl App {
     pub(super) fn dialog_lines(&mut self, o: &mut Vec<Command>, d: &mut Dialog, id: u8, c: Rect, t: &Theme) {
         let focus = d.focus == id;
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.handle }));
         let field = d.fields.entry(id).or_default();
         let bbox = [c[0] + 6., c[1] + 3., c[2] - 12., c[3] - 6.];
         let [x, y, w, h] = bbox;

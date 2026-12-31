@@ -4204,7 +4204,7 @@ forma::Duplicar	Duplikuj
 degradado::Radial	Promienisty
 menú::Líneas	Linie
 forma::Combinar	Połącz
-vertical::Medio	Środek
+vertical::Medio	Środek w pionie
 Enlazar con…	Połącz z…
 Quitar enlace	Usuń połączenie
 Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Kliknij puste pole tekstowe, w którym tekst będzie kontynuowany. Esc przerywa.
@@ -6650,3 +6650,11 @@ Texto sin interpretar	Tekst niezinterpretowany
 Leyenda de tabla	Podpis tabeli
 Leyenda debajo de la tabla	Podpis pod tabelą
 Campos de combinación	Pola scalania
+Todos los resultados	Wszystkie wyniki
+Excepción	Wyjątek
+Buscar y reemplazar	Znajdź i zamień
+Reemplazar todo	Zamień wszystko
+Regla horizontal	Linijka pozioma
+Regla vertical	Linijka pionowa
+Color del subrayado	Kolor podkreślenia
+Borde del fondo de los datos	Krawędź tła danych

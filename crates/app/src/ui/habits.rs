@@ -449,7 +449,7 @@ impl App {
             let s = crate::lang::tr(s);
             let w = self.raw_width(s, SIZE, false) + 20.;
             let c = [right - all - w, y + 3., w, FOOTER_HEIGHT - 6.];
-            o.push(Command::Rect { x: c[0], y: c[1], w, h: c[3], color: t.accent });
+            o.push(Command::Rect { x: c[0], y: c[1], w, h: c[3], color: t.button });
             self.raw_label(o, s, c[0] + 10., y + FOOTER_HEIGHT / 2., SIZE, 0xFFFFFF, false);
             self.areas.push((c, habit(h)));
             all += w + 6.;

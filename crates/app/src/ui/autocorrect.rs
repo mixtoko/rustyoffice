@@ -371,6 +371,12 @@ impl AutocorrectDialog {
     }
 }
 impl Content for AutocorrectDialog {
+    fn list_name(&self, id: u8) -> &'static str {
+        match id {
+            EXCEPTION => "Excepción",
+            _ => "",
+        }
+    }
     fn title(&self) -> String {
         "Opciones de autocorrección".into()
     }

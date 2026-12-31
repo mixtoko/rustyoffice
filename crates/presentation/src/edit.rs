@@ -40,7 +40,7 @@ mod notes;
 mod notes_master;
 pub use show::{KIOSK_RESTART, MAX_PAUSE, MAX_RESTART, CustomShow, Pointer, ShowRange, ShowSettings};
 mod outline;
-mod media;
+pub(crate) mod media;
 mod narration;
 pub mod media_length;
 mod charts;

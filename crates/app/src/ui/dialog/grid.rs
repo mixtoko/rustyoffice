@@ -89,6 +89,7 @@ impl App {
                     o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.bar });
                 }
                 let at = (i + g.top, j + g.left);
+                super::super::access::named(q, &format!("{}{}", ::spreadsheet::letters(at.1 as u32), at.0 + 1));
                 if at == g.at {
                     chosen = Some(q);
                     continue;

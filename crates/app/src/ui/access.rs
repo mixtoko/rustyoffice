@@ -43,6 +43,23 @@ struct Notes {
     pressed: Vec<(Rect, bool)>,
     /// Text of the fields drawn with a cursor, as shown.
     fields: Vec<(Rect, String)>,
+    /// What is not seen in what a button has drawn: what it is, or its name.
+    says: Vec<(Rect, Says)>,
+}
+impl Notes {
+    /// The name that painting gave to what is at `r`.
+    fn called(&self, r: Rect) -> Option<String> {
+        self.says.iter().find_map(|x| if let Says::Name(s) = &x.1 { Some(s.clone()).filter(|_| x.0 == r) } else { None })
+    }
+}
+/// What painting says of a button by where it is.
+enum Says {
+    Name(String),
+    /// The row of a list, chosen or not.
+    Row(bool),
+    Tab(bool),
+    /// It opens a list to choose from, and has what was chosen.
+    Combo,
 }
 thread_local! {
     static NOTES: RefCell<Notes> = RefCell::default();
@@ -69,6 +86,23 @@ pub(super) fn check(q: Rect, on: bool, radio: bool) {
 pub(super) fn pressed(c: Rect, on: bool) {
     note(|n| n.pressed.push((c, on)));
 }
+/// The name of a button that shows only a sign, or things that are not its name.
+pub(super) fn named(c: Rect, s: &str) {
+    note(|n| n.says.push((c, Says::Name(crate::lang::tr(s).to_string()))));
+}
+/// The same of a button that each thing of a list has: with the name of its own.
+pub(super) fn named_of(c: Rect, s: &str, of: &str) {
+    note(|n| n.says.push((c, Says::Name(format!("{}: {of}", crate::lang::tr(s))))));
+}
+pub(super) fn row(c: Rect, on: bool) {
+    note(|n| n.says.push((c, Says::Row(on))));
+}
+pub(super) fn tab(c: Rect, on: bool) {
+    note(|n| n.says.push((c, Says::Tab(on))));
+}
+pub(super) fn combo(c: Rect) {
+    note(|n| n.says.push((c, Says::Combo)));
+}
 pub(super) fn field(bbox: Rect, s: &str) {
     note(|n| n.fields.push((bbox, s.to_string())));
 }
@@ -77,7 +111,7 @@ pub(super) fn field(bbox: Rect, s: &str) {
 pub(super) fn unsaid<T>(f: impl FnOnce() -> T) -> T {
     let had = NOTES.with(|n| {
         let n = n.borrow();
-        (n.texts.len(), n.checks.len(), n.pressed.len(), n.fields.len())
+        (n.texts.len(), n.checks.len(), n.pressed.len(), n.fields.len(), n.says.len())
     });
     let r = f();
     note(|n| {
@@ -85,6 +119,7 @@ pub(super) fn unsaid<T>(f: impl FnOnce() -> T) -> T {
         n.checks.truncate(had.1);
         n.pressed.truncate(had.2);
         n.fields.truncate(had.3);
+        n.says.truncate(had.4);
     });
     r
 }
@@ -116,6 +151,8 @@ pub(super) struct State {
     targets: HashMap<NodeId, Target>,
     /// F6: the bar that has the keyboard and its button.
     pub pane: Option<(Pane, Action)>,
+    /// The panels painted: which of the areas is the one under each (see `App::panel`).
+    pub panels: Vec<usize>,
     /// Headings of the document being read: tab, version and outline level of each paragraph.
     headings: Option<(u64, Option<u64>, HashMap<u32, u8>)>,
 }
@@ -244,8 +281,10 @@ pub(super) fn untold(app: &mut App, painted: &[(f32, f32, String)]) -> Vec<(&'st
     let told: Vec<Rect> = app.access.targets.values().map(|t| match t {
         Target::Area(r) | Target::Field(_, r) | Target::Doc(r) => *r,
     }).collect();
-    // Of the drawings: the sign of a formula, the sample of the hyphens and the series of a chart being made.
-    let drawing = |s: &str| ["fx", "ab"].contains(&s) || s.starts_with("Serie ") || s.starts_with("Seria ");
+    // Of the drawings: the sign of a formula, the sample of the hyphens and the series and categories of a chart being made.
+    // And the title in the sample of a design.
+    let title = crate::lang::tr("Título");
+    let drawing = |s: &str| s == title || s.starts_with("Categoría ") || ["fx", "ab"].contains(&s) || s.starts_with("Serie ") || s.starts_with("Seria ");
     // Those of the picture of a button are known by its name.
     let texts = painted.iter().filter(|(x, y, _)| !told.iter().any(|r| crate::inside(*r, *x + 1., *y - 3.))).filter(|(x, _, s)| !symbolic(s) && !drawing(s) && !said.iter().any(|(a, t)| (a - x).abs() < 40. && (t == s || t.contains(s.trim_end_matches('…')))));
     let mut v: Vec<(&'static str, String)> = texts.map(|(x, y, s)| ("text not told", format!("{s:?} at {x:.0},{y:.0}"))).collect();
@@ -265,7 +304,7 @@ pub(super) fn untold(app: &mut App, painted: &[(f32, f32, String)]) -> Vec<(&'st
 }
 
 /// Areas that are not controls: the backdrops of dialogs and menus, the scroll bars.
-fn ignored(a: Action) -> bool {
+pub(super) fn ignored(a: Action) -> bool {
     // The arrows of a number are its own up and down.
     matches!(a, Action::Bar(_) | Action::CloseMenu | Action::Data(DataAction::Focus(u8::MAX)) | Action::MenuOff | Action::Side(SideAct::Spin(..)) | Action::Shared(shared::Cmd::Divider)) || format!("{a:?}").contains("Nothing")
 }
@@ -313,14 +352,21 @@ fn label_for(notes: &Notes, texts: &[usize], r: Rect) -> Option<usize> {
 }
 /// What a button without any text is called: one that is a picture, a colour or a box to drop things in.
 fn shown_only(a: Action, r: Rect, notes: &Notes, texts: &[usize]) -> String {
+    // Those of the panel beside the slide are as those of a dialog.
+    let a = if let Action::Side(SideAct::In(_, x)) = a { Action::Dialog(x) } else { a };
     let said = match a {
         Action::Herr(tools::Hr::Character(c)) => return c.to_string(),
         Action::EquationPiece(i) => return equation::piece(i).into(),
         Action::Common(common::Op::Builtin(i)) => crate::templates::BUILTIN.get(i as usize).map_or("", |p| p.name),
         Action::Dialog(dialog::Act::Open(dialog::Open::FunctionWizard)) => "Asistente de funciones",
         Action::Dialog(dialog::Act::Board) => "Vista previa",
-        Action::Dialog(dialog::Act::Palette(_) | dialog::Act::Combo(..)) | Action::Data(_) => match label_for(notes, texts, r) {
-            Some(t) => return plain(&notes.texts[t].s),
+        // The last one of a panel may be cut at the bottom, over the middle of its text.
+        Action::Dialog(dialog::Act::Toggle(_)) => {
+            let cut = |t: &&Drawn| t.rect[0] >= r[0] && t.rect[0] < r[0] + r[2] && t.rect[1] < r[1] + r[3] && t.rect[1] + t.rect[3] > r[1];
+            return texts.iter().map(|&t| &notes.texts[t]).find(cut).map(|t| plain(&t.s)).unwrap_or_default();
+        }
+        Action::Dialog(dialog::Act::Palette(_) | dialog::Act::Combo(..) | dialog::Act::DropDown(_)) | Action::Data(_) => match before(notes, texts, r) {
+            Some(s) => return s,
             None if matches!(a, Action::Dialog(dialog::Act::Combo(_, picker::Kind::Font))) => "Fuente",
             None => "",
         },
@@ -328,12 +374,11 @@ fn shown_only(a: Action, r: Rect, notes: &Notes, texts: &[usize]) -> String {
         Action::Shared(shared::Cmd::Palette) => "Buscar una orden",
         Action::Shared(shared::Cmd::FullScreen) => "Salir de pantalla completa",
         Action::PrintDialog(print::Press::Nearer) => "Ampliar",
-        Action::Picker(picker::Op::Spectrum) => "Color",
+        Action::Picker(picker::Op::Spectrum) => "Colores",
         // The cross of a panel does what its order does.
         Action::ObjectsPane(super::objects_pane::Pane::Toggle) => "Cerrar",
         Action::Spell(_) | Action::WriterLayout(_) => "Cerrar",
         a => match format!("{a:?}") {
-            a if a.contains("Eye(") => "Mostrar u ocultar",
             a if a.contains("Object(Properties)") || a.contains("Object(Pane)") => "Cerrar",
             _ => "",
         },
@@ -342,10 +387,20 @@ fn shown_only(a: Action, r: Rect, notes: &Notes, texts: &[usize]) -> String {
 }
 /// Buttons that stay pressed while what they do is on.
 fn toggles(a: Action) -> bool {
-    matches!(a, Action::Bold | Action::Italic | Action::Underline | Action::Strike | Action::HAlign(_) | Action::ListText(_) | Action::WrapText | Action::Merge | Action::Herr(tools::Hr::Choice(_)))
+    matches!(a, Action::Bold | Action::Italic | Action::Underline | Action::Strike | Action::HAlign(_) | Action::ListText(_) | Action::WrapText | Action::Merge | Action::Herr(tools::Hr::Choice(_) | tools::Hr::FindAll) | Action::VAlign(_) | Action::Letters(super::letters::Op::Position(_)) | Action::WriterLayout(writer_layout::Am::Marks | writer_layout::Am::Direction(_)) | Action::Shared(shared::Cmd::FindFormat | shared::Cmd::NewFormat))
 }
 fn opens_menu(a: Action) -> bool {
-    matches!(a, Action::Menus(menus::Go::Top(_) | menus::Go::Sub(..) | menus::Go::More) | Action::FileMenu | Action::StylesMenu | Action::FontsMenu | Action::MenuSize | Action::MenuColor(_) | Action::BordersMenu | Action::ChartMenu | Action::FormatMenu | Action::LineSpacingMenu | Action::InsertMenu | Action::TableMenu | Action::PageMenu | Action::RecentMenu(_)) || format!("{a:?}").contains("Menu")
+    matches!(a, Action::Ribbon(ribbon::Op::Part(ribbon::parts::Part::Slides(h))) if impress::at_hand::drops(h)) || matches!(a, Action::Menus(menus::Go::Top(_) | menus::Go::Sub(..) | menus::Go::More) | Action::FileMenu | Action::StylesMenu | Action::FontsMenu | Action::MenuSize | Action::MenuColor(_) | Action::BordersMenu | Action::ChartMenu | Action::FormatMenu | Action::LineSpacingMenu | Action::InsertMenu | Action::TableMenu | Action::PageMenu | Action::RecentMenu(_)) || format!("{a:?}").contains("Menu")
+}
+/// The text beside or over a control; if there is none so near, the one before it on its row.
+fn before(notes: &Notes, names: &[usize], r: Rect) -> Option<String> {
+    let row = || names.iter().copied().filter(|&t| {
+        let d = notes.texts[t].rect;
+        let y = d[1] + d[3] / 2.;
+        y >= r[1] && y <= r[1] + r[3] && d[0] + d[2] <= r[0] + 2.
+    }).max_by(|p, q| notes.texts[*p].rect[0].total_cmp(&notes.texts[*q].rect[0]));
+    let said = |t: Option<usize>| t.map(|t| plain(&notes.texts[t].s)).filter(|s| !s.is_empty());
+    said(label_for(notes, names, r)).or_else(|| said(row()))
 }
 fn plain(s: &str) -> String {
     s.replace(['▾', '✓'], "").split_whitespace().collect::<Vec<_>>().join(" ")
@@ -481,6 +536,7 @@ impl App {
             let id = b.id(("label", &d.s, d.rect[0] as i32, d.rect[1] as i32));
             items[group(d.rect)].push((d.rect, b.add(id, n)));
         }
+        self.tell_apart(b, &items[4]);
         for v in items.iter_mut() {
             v.light_sort_by(|p, q| ((p.0[1] / 8.) as i32, p.0[0]).partial_cmp(&((q.0[1] / 8.) as i32, q.0[0])).unwrap_or(std::cmp::Ordering::Equal));
         }
@@ -531,6 +587,9 @@ impl App {
             used_texts.insert(t);
         }
         let mut lists: HashMap<u8, Vec<NodeId>> = HashMap::new();
+        // The row that goes with what is typed, which keeps the keyboard.
+        let follows = self.dialog.as_ref().filter(|_| generic).and_then(|d| d.access_follows());
+        let mut chosen = None;
         // An option of a list or what another control has now is not the name of the one beside it.
         let within: Vec<Rect> = l.areas.iter().filter(|&&i| matches!(self.areas[i].1, Action::TextField(_) | Action::Data(DataAction::Focus(0..=0xFE)) | Action::Dialog(dialog::Act::Choose(..) | dialog::Act::DropDown(_) | dialog::Act::Button(_)))).map(|&i| self.areas[i].0).collect();
         let names: Vec<usize> = l.texts.iter().copied().filter(|&t| {
@@ -546,11 +605,21 @@ impl App {
             // The controls of a keyboard dialog know their kind, state and focus.
             let info = |id: u8| controls.iter().find(|c| c.id == id);
             let Some(id) = self.access_area(b, notes, (&l.texts, &names), &mut used_texts, r, a) else { continue };
+            if matches!(a, Action::Picker(picker::Op::Row(i)) if self.picker.open.as_ref().is_some_and(|p| p.chosen_row() == Some(i as usize))) {
+                chosen = Some(id);
+            }
             let mine = match a {
                 Action::TextField(FieldId::Dialog(c)) | Action::Dialog(dialog::Act::Toggle(c) | dialog::Act::DropDown(c) | dialog::Act::Palette(c) | dialog::Act::Button(c) | dialog::Act::Cuts(c, _)) => Some(c),
                 Action::Dialog(dialog::Act::Choose(c, _)) => Some(c),
                 Action::Dialog(dialog::Act::Accept) => Some(dialog::ACCEPT),
                 Action::Dialog(dialog::Act::Cancel) => Some(dialog::CANCEL),
+                Action::PrintDialog(print::Press::Choice(i, u8::MAX)) => {
+                    // Unless what is typed goes to a field in it.
+                    if self.print_row(i).is_some_and(|p| p.1) && !notes.fields.iter().any(|x| crate::inside(r, x.0[0] + 1., x.0[1] + 1.)) {
+                        focus = Some(id);
+                    }
+                    None
+                }
                 _ if self.ring_has(a) => {
                     focus = Some(id);
                     None
@@ -592,6 +661,9 @@ impl App {
                     if c.id == focus_id && on {
                         focus = Some(id);
                     }
+                    if follows == Some(c.id) && on {
+                        chosen = Some(id);
+                    }
                     continue;
                 }
                 if c.id == focus_id {
@@ -604,6 +676,12 @@ impl App {
             }
             items.push((r, id));
         }
+        if let (Some(f), Some(c)) = (focus, chosen) {
+            if let Some((_, n)) = b.nodes.iter_mut().find(|n| n.0 == f && n.0 != c) {
+                n.set_active_descendant(c);
+            }
+        }
+        self.tell_apart(b, &items);
         // Lists and tab rows of a keyboard dialog, each as one control with its options.
         for (c, v) in lists {
             let kind = controls.iter().find(|x| x.id == c).map(|x| x.kind);
@@ -617,7 +695,9 @@ impl App {
             if n.role() == Role::ListBox {
                 let own = self.dialog.as_ref().map_or("", |d| d.access_list(c));
                 let name = if own.is_empty() { label_for(notes, &names, r).map(|t| plain(&notes.texts[t].s)) } else { Some(crate::lang::tr(own).to_string()) };
-                if let Some(s) = name.filter(|s| !s.is_empty()) {
+                // One with nothing beside it is what the dialog is for.
+                let of = || self.dialog.as_ref().or_else(|| self.shown_form()).map(|d| crate::lang::tr(&d.access_title()).to_string());
+                if let Some(s) = name.filter(|s| !s.is_empty()).or_else(of) {
                     n.set_label(s);
                 }
             }
@@ -664,7 +744,8 @@ impl App {
             let checked = text.trim_start().starts_with('✓');
             let checkable = checked || text.starts_with("     ");
             let mut n = Node::new(if checkable { Role::MenuItemCheckBox } else { Role::MenuItem });
-            n.set_label(plain(&text));
+            // The tick can also be what it puts, as the sign of a list.
+            n.set_label(Some(plain(&text)).filter(|s| !s.is_empty()).unwrap_or_else(|| text.trim_start_matches("✓ ").trim().to_string()));
             if checkable {
                 n.set_toggled(Toggled::from(checked));
             }
@@ -751,10 +832,12 @@ impl App {
             crate::inside(r, x, y)
         }).collect();
         let text = plain(&inner.iter().map(|&t| notes.texts[t].s.as_str()).collect::<Vec<_>>().join(" "));
-        // A field of a panel that does not have the keyboard is a field too, with what it has.
-        if let Action::Data(DataAction::Focus(_)) = a {
-            let mut n = Node::new(Role::TextInput);
-            n.set_label(label_for(notes, names, r).map_or_else(|| crate::lang::tr("Campo de texto").to_string(), |t| plain(&notes.texts[t].s)));
+        // A field of a panel that does not have the keyboard is a field too, with what it has, and a cell
+        // of a table to fill in, also with nothing.
+        let cell = matches!(a, Action::Dialog(dialog::Act::Grid(..)));
+        if cell || matches!(a, Action::Data(DataAction::Focus(_))) {
+            let mut n = Node::new(if cell { Role::Cell } else { Role::TextInput });
+            n.set_label(notes.called(r).or_else(|| before(notes, names, r)).unwrap_or_else(|| crate::lang::tr("Campo de texto").into()));
             n.set_value(text);
             n.set_bounds(bounds(r));
             n.add_action(Ax::Click);
@@ -776,6 +859,8 @@ impl App {
         let name = match a {
             Action::Color(_, Some(k)) | Action::Dialog(dialog::Act::Color(_, Some(k))) | Action::WriterLayout(writer_layout::Am::Shade(Some(k)) | writer_layout::Am::Color(_, Some(k)) | writer_layout::Am::PageColor(Some(k)) | writer_layout::Am::More(writer_layout::more_tools::More::Shade(Some(k)))) | Action::Impress(impress::Op::Outline(Some(k))) => picker::theme_name(k).unwrap_or_else(|| picker::color_text(k)),
             Action::Table(f, c) => format!("{f} × {c}"),
+            // Each document has its cross.
+            Action::Close(i) => self.tabs.get(i).map_or(name.clone(), |t| format!("{name}: {}", t.title)),
             _ => name,
         };
         let name = match self.ribbon_name(a, r) {
@@ -789,7 +874,31 @@ impl App {
             Action::Ribbon(ribbon::Op::Style(i)) if name.is_empty() => self.ribbon_style(i as usize),
             _ => name,
         };
+        // A colour whose label is not beside it, or says less than what it is.
+        let name = match (a, &self.dialog) {
+            (Action::Dialog(dialog::Act::Palette(i)), Some(d)) if !d.access_list(i).is_empty() => crate::lang::tr(d.access_list(i)).to_string(),
+            _ => name,
+        };
         let name = if name.is_empty() { shown_only(a, r, notes, names) } else { name };
+        let says = || notes.says.iter().filter(|x| x.0 == r).map(|x| &x.1);
+        let name = notes.called(r).unwrap_or(name);
+        // A row of printing: what it is and what it has now.
+        let print = if let Action::PrintDialog(print::Press::Choice(i, u8::MAX)) = a { self.print_row(i) } else { None };
+        let name = print.map_or(name, |p| p.0);
+        // The arrows of a row, beside those of the sheets in the preview.
+        let name = match a {
+            Action::PrintDialog(print::Press::Step(i, _)) => match self.print_row(i) {
+                Some((row, _)) => format!("{}: {name}", row.split(": ").next().unwrap_or(&row)),
+                None => name,
+            },
+            _ => name,
+        };
+        let combo = says().any(|s| matches!(s, Says::Combo));
+        let name = match before(notes, names, r).filter(|_| combo) {
+            Some(of) if name.is_empty() || name == of => of,
+            Some(of) => format!("{of}: {name}"),
+            None => name,
+        };
         if name.is_empty() {
             return None;
         }
@@ -798,8 +907,13 @@ impl App {
             let (x, y) = centre(c.0);
             crate::inside(r, x, y)
         });
+        let on = says().find_map(|s| if let Says::Row(on) | Says::Tab(on) = s { Some(*on) } else { None });
         let role = match a {
             Action::Tab(_) | Action::Sheet(_) => Role::Tab,
+            _ if says().any(|s| matches!(s, Says::Tab(_))) => Role::Tab,
+            _ if combo => Role::ComboBox,
+            Action::PrintDialog(print::Press::Choice(_, u8::MAX)) => return Some(self.access_group(b, name, r, a)),
+            _ if on.is_some() && check.is_none() => Role::ListBoxOption,
             _ if check.is_some_and(|c| c.2) => Role::RadioButton,
             _ if check.is_some() => Role::CheckBox,
             _ => Role::Button,
@@ -807,7 +921,13 @@ impl App {
         let mut n = Node::new(role);
         n.set_label(name);
         n.set_bounds(bounds(r));
-        n.add_action(if role == Role::Tab { Ax::Click } else { Ax::Click });
+        n.add_action(Ax::Click);
+        if let Some(on) = on {
+            n.set_selected(on);
+        }
+        if combo {
+            n.set_has_popup(HasPopup::Listbox);
+        }
         match a {
             Action::Tab(i) => n.set_selected(i == self.current),
             Action::Sheet(i) => n.set_selected(matches!(self.view(), Some(View::Sheet(v)) if v.idx == i || v.in_group(i))),
@@ -815,18 +935,62 @@ impl App {
         }
         if let Some(c) = check {
             n.set_toggled(Toggled::from(c.1));
+        } else if notes.pressed.iter().any(|p| p.0 == r && p.1) {
+            n.set_toggled(Toggled::True);
         } else if toggles(a) {
-            let on = notes.pressed.iter().any(|p| p.0 == r && p.1);
-            n.set_toggled(Toggled::from(on));
+            n.set_toggled(Toggled::False);
         }
         if opens_menu(a) {
             n.set_has_popup(HasPopup::Menu);
+        }
+        // The arrow of a field with a list.
+        if matches!(a, Action::Dialog(dialog::Act::Combo(..)) | Action::Side(SideAct::In(_, dialog::Act::Combo(..)))) {
+            n.set_has_popup(HasPopup::Listbox);
         }
         let id = b.id(("area", format!("{a:?}")));
         b.target(id, Target::Area(r));
         Some(b.add(id, n))
     }
 
+    /// The fields and lists of a dialog that are in a table have the name of their row or of their column, and the buttons of the
+    /// placeholders of a slide are the same in each: those with the same name say which one of them they are. An option of printing, of what.
+    fn tell_apart(&self, b: &mut Builder, items: &[(Rect, NodeId)]) {
+        let mut same: Vec<(String, Vec<(Rect, NodeId)>)> = vec![];
+        for (r, id) in items {
+            let Some(n) = b.nodes.iter().find(|n| n.0 == *id).map(|n| &n.1) else { continue };
+            let holder = || self.areas.iter().any(|z| z.0 == *r && matches!(z.1, Action::Impress(impress::Op::Extra(impress::OpX::Holder(..)))));
+            if !(matches!(n.role(), Role::TextInput | Role::ComboBox | Role::RadioButton) || holder()) {
+                continue;
+            }
+            let name = n.label().unwrap_or_default();
+            match same.iter_mut().find(|s| s.0 == name) {
+                Some(s) => s.1.push((*r, *id)),
+                None => same.push((name.to_string(), vec![(*r, *id)])),
+            }
+        }
+        for (name, v) in same.iter().filter(|s| s.1.len() > 1) {
+            for (k, (r, id)) in v.iter().enumerate() {
+                let of = self.areas.iter().find(|z| z.0 == *r).and_then(|z| if let Action::PrintDialog(print::Press::Choice(i, 0..=0xFE)) = z.1 { self.print_row(i) } else { None });
+                let which = match of {
+                    Some((row, _)) => format!("{}: {name}", row.split(": ").next().unwrap_or(&row)),
+                    None => format!("{name} ({})", trf!("{} de {}", k + 1, v.len())),
+                };
+                if let Some(n) = b.nodes.iter_mut().find(|n| n.0 == *id) {
+                    n.1.set_label(which);
+                }
+            }
+        }
+    }
+    /// A row with controls of its own.
+    fn access_group(&self, b: &mut Builder, name: String, r: Rect, a: Action) -> NodeId {
+        let mut n = Node::new(Role::Group);
+        n.set_label(name);
+        n.set_bounds(bounds(r));
+        n.add_action(Ax::Click);
+        let id = b.id(("area", format!("{a:?}")));
+        b.target(id, Target::Area(r));
+        b.add(id, n)
+    }
     /// A control of the panel of properties says what it is, as in its dialog.
     fn access_side(&self, b: &mut Builder, notes: &Notes, texts: &[usize], r: Rect, a: Action) {
         let c = self.side_control(a);
@@ -848,7 +1012,13 @@ impl App {
                 n.set_has_popup(if c.kind == dialog::Ctl::Combo { HasPopup::Listbox } else { HasPopup::Dialog });
                 if let Some(t) = label_for(notes, texts, r) {
                     let (name, now) = (plain(&notes.texts[t].s), n.label().unwrap_or_default().to_string());
-                    n.set_label(if now.is_empty() { name } else { format!("{name}: {now}") });
+                    let name = match a {
+                        // The filling and the line have one each.
+                        Action::Side(SideAct::In(s, _)) if c.kind == dialog::Ctl::Color => format!("{}: {name}", crate::lang::tr(s.title())),
+                        _ if now.is_empty() || now == name => name,
+                        _ => format!("{name}: {now}"),
+                    };
+                    n.set_label(name);
                 }
             }
             _ => {}
@@ -892,17 +1062,13 @@ impl App {
             FieldId::SheetName => "Nombre de la hoja",
             FieldId::Notes => "Notas",
             FieldId::Equation => "Ecuación",
+            FieldId::Picker => self.picker.open.as_ref().map_or("", |p| p.field_name()),
+            FieldId::Dialog(i) => self.dialog.as_ref().map_or("", |d| d.access_list(i)),
             _ => "",
         };
         // After another control, what names both is further to the left; a field alone may say in grey what it is for.
-        let row = || names.iter().copied().filter(|&t| {
-            let d = notes.texts[t].rect;
-            let y = d[1] + d[3] / 2.;
-            y >= r[1] && y <= r[1] + r[3] && d[0] + d[2] <= r[0] + 2.
-        }).max_by(|p, q| notes.texts[*p].rect[0].total_cmp(&notes.texts[*q].rect[0]));
-        let said = |t: Option<usize>| t.map(|t| plain(&notes.texts[t].s)).filter(|s| !s.is_empty());
         let grey = || Some(plain(shown.iter().find(|s| !s.is_empty())?)).filter(|_| value.is_empty() && !password);
-        let near = || said(label_for(notes, names, r)).or_else(|| said(row())).or_else(grey);
+        let near = || notes.called(r).or_else(|| before(notes, names, r)).or_else(grey);
         let name = if fixed.is_empty() { near().unwrap_or_else(|| crate::lang::tr("Campo de texto").to_string()) } else { crate::lang::tr(fixed).to_string() };
         let role = if password {
             Role::PasswordInput

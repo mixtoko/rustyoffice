@@ -249,7 +249,7 @@ pub fn write_atomic(path: &Path, b: &[u8]) -> std::io::Result<()> {
 fn path() -> Option<PathBuf> {
     // Tests never read or write the user's settings.
     #[cfg(test)]
-    return HERE.with_borrow(|d| d.as_ref().map(|d| d.join("ajustes")));
+    return here("ajustes");
     #[cfg(not(test))]
     config_dir().map(|d| d.join("ajustes"))
 }
@@ -258,6 +258,11 @@ thread_local!(
     /// The folder of the settings of a test that saves them.
     pub static HERE: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) }
 );
+/// What the user keeps, in a test: only what it has put in its folder.
+#[cfg(test)]
+pub fn here(name: &str) -> Option<PathBuf> {
+    HERE.with_borrow(|d| d.as_ref().map(|d| d.join(name)))
+}
 fn global() -> &'static RwLock<Settings> {
     static A: OnceLock<RwLock<Settings>> = OnceLock::new();
     A.get_or_init(|| RwLock::new(path().map(|r| Settings::read(&r)).unwrap_or_default()))

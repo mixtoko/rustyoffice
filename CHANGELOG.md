@@ -5,6 +5,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- Accessibility: Find a Command tells the order that is chosen while typing and with the arrows, and so do the lists of fonts and sizes.
+- Accessibility: F6 also goes into the fields of the panels beside the document and of the find bar; Esc or F6 leave them.
+- Accessibility: the pin and the cross of a recent document, and a template that is seen only in part, have a name, with that of the document or the template. So do the lists and colours of the Properties panel in RustyImpress and RustyDraw.
+- Accessibility: two things of the same window are no longer called the same: the Replace field and its button, the crosses of the tabs and of the panels, the two rulers, the colours of a letter and of its underline, the options of printing and the fields of a dialog in rows.
+- Screen readers: buttons that show only a sign (those of finding and replacing, printing, reading, the groups and filters of a sheet, the crosses of the panels) are told by their name, and also the empty cells of the data of a chart, the index and shortcut lists and the search boxes that had none.
+- Screen readers: the options and rows of printing, the tabs of preferences and printing, the lists of styles, fonts, templates, objects and special characters, and what opens a list to choose from are told as what they are, with the one that is chosen.
+- F6 also goes to the panels beside the document (styles, navigator, changes, objects, watched cells, mail merge): the arrows go through what they have, Enter presses it, Page Up and Page Down move a long list and Esc goes back to the document.
+- Launcher: a recent file that is only half in view is told to screen readers too.
+- The light and dark themes are easier to read: the text in grey is darker (or lighter in the dark theme), the main buttons of the dark theme are a deeper blue under their white letters, and the edges of the fields and the scroll bars stand out from what is around them.
+- PDF: a JPEG 2000 picture that is cut before its end is still shown, but opening the file says that it has less detail or other colours, instead of taking it for good.
+- RustyImpress: a video or a sound shows its play mark as soon as the file is opened, and not only once something is changed.
 - PDF: scanned pages in JBIG2 coded as fax (MMR) are shown. Any with more than a few dozen rows was taken for one that asks for too much work, and left out. One that is cut before its picture is told, instead of being a white page
 - What the system says when a file cannot be read (it is no longer there, it is a folder, no permission) is in the language of the interface, and not in English
 - RustyWriter: the box of the styles says the name of the style of a list as soon as it is made. It said `ListParagraph`, its key in the file. The styles of code, lines and captions that come from Markdown and web pages, and the usual ones of envelopes and alphabetical indexes, have their name in every language.

@@ -407,6 +407,7 @@ impl App {
                     o.push(Command::Rect { x: c[0], y: c[1] + 26., w: c[2], h: 2., color: t.accent });
                 }
                 self.label(o, s, bx + pad, top + 14., SIZE, t.text, false);
+                access::tab(c, on);
                 self.areas.push((c, Action::Common(Op::Group(i as u8))));
                 bx += bw + 6.;
             }
@@ -459,6 +460,9 @@ impl App {
             let y0 = bbox[1].max(area[1]);
             let y1 = (bbox[1] + bbox[3]).min(area[1] + area[3]);
             if y1 > y0 {
+                access::row([bbox[0], y0, bbox[2], y1 - y0], chosen == Some(k));
+                // One that is seen only in part does not show it.
+                access::named([bbox[0], y0, bbox[2], y1 - y0], name);
                 self.areas.push(([bbox[0], y0, bbox[2], y1 - y0], Action::Common(*op)));
             }
         }

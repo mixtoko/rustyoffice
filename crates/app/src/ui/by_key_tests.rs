@@ -44,7 +44,7 @@ impl Walk {
             None => self.app.ring_at(),
         }
     }
-    fn tab(&mut self, back: bool) {
+    pub(super) fn tab(&mut self, back: bool) {
         // The cells of a grid and the lines with levels take Tab for them.
         let ctrl = self.app.dialog.as_ref().is_some_and(|d| d.in_grid() || d.in_levels());
         self.app.key(Key::Tab, Mods { shift: back, ctrl, ..Default::default() }, None);
@@ -57,9 +57,9 @@ impl Walk {
         }
     }
     /// Closes whatever is open.
-    fn close_all(&mut self) {
+    pub(super) fn close_all(&mut self) {
         for _ in 0..8 {
-            if !self.app.modal() {
+            if !self.app.modal() && self.app.picker.open.is_none() {
                 break;
             }
             self.app.key(Key::Esc, Mods::default(), None);
@@ -202,6 +202,7 @@ fn every_dialog_of_slides_by_key() {
 /// All those that the orders open, from each of these places: at least so many.
 fn by_key_from(starts: &[Start], least: usize) {
     let only = std::env::var("BY_KEY").unwrap_or_default();
+    let _kept = named::Kept::a_lot();
     let (mut titles, mut opened, mut wrong) = (HashSet::<String>::new(), HashSet::<String>::new(), vec![]);
     for &(name, make) in starts {
         let mut w = Walk::new(make, SIZE, false);
@@ -224,6 +225,7 @@ fn by_key_from(starts: &[Start], least: usize) {
                     continue;
                 }
                 let mut v = vec![];
+                w.named(&mut v);
                 w.by_key(&mut v);
                 w.open_path(&p);
                 w.keys_do(&mut v);
@@ -255,3 +257,122 @@ fn by_key_from(starts: &[Start], least: usize) {
     assert!(wrong.is_empty(), "{} wrong:\n{}", wrong.len(), wrong.join("\n"));
 }
 const SIZE: (usize, usize) = (1180, 900);
+
+/// Whether something is open, and what it and the document say.
+type Left = (bool, Option<String>, Option<String>);
+/// Escape leaves a dialog and the keyboard is where it was, also in the one it was opened from;
+/// Enter does what its main button does.
+fn leaves_and_accepts(starts: &[Start]) {
+    let only = std::env::var("BY_KEY").unwrap_or_default();
+    let (mut titles, mut wrong) = (HashSet::<String>::new(), vec![]);
+    for &(name, make) in starts {
+        let mut w = Walk::new(make, SIZE, false);
+        for (order, a) in w.orders() {
+            let s = format!("{a:?}");
+            if ["Libreoffice", "Quit", "Close", "Theme"].iter().any(|x| s.starts_with(x)) || !order.contains(&only) || !order.contains('…') {
+                continue;
+            }
+            let mut fresh = false;
+            let mut queue: Vec<Path> = vec![(a, vec![])];
+            while let Some(p) = queue.pop() {
+                w.close_all();
+                let before = w.with_keyboard();
+                if !w.open_path(&p) {
+                    fresh |= w.app.tabs.len() != 1 || w.app.modal();
+                    continue;
+                }
+                fresh = true;
+                let title = w.title();
+                if !titles.insert(format!("{title} {:?}", p.1)) {
+                    w.close_all();
+                    continue;
+                }
+                let what = format!("[{name}] {order} {:?} «{title}»", p.1);
+                if p.1.is_empty() {
+                    queue.extend(w.dialog_shown().map(|d| d.access_controls().0).unwrap_or_default().iter().filter(|c| c.kind == Ctl::Button && c.id < dialog::CANCEL).map(|c| (p.0, vec![Do::Button(c.id)])));
+                }
+                // Out of it.
+                w.app.key(Key::Esc, Mods::default(), None);
+                w.settle();
+                match p.1.first() {
+                    Some(Do::Button(b)) if w.app.modal() && w.title() != title => {
+                        if w.dialog_shown().is_some() && w.at_key() != Some(b.to_string()) {
+                            wrong.push(format!("{what}: Escape goes back to {:?}, not to its button", w.at_key()));
+                        }
+                    }
+                    // The first one leaves waiting for the keys of an order.
+                    Some(_) if title == "Cambiar los atajos de teclado" => {}
+                    // Going through the records of a sheet goes through its cells.
+                    Some(_) if title == "Formulario de datos" => {}
+                    _ if w.app.modal() => wrong.push(format!("{what}: Escape does not close it")),
+                    _ if w.with_keyboard() != before => wrong.push(format!("{what}: the keyboard was in {before:?} and is in {:?}", w.with_keyboard())),
+                    _ => {}
+                }
+                if !p.1.is_empty() {
+                    continue;
+                }
+                // Enter, as its main button if it is not on another one; with Ctrl where it starts a line.
+                let mut after = vec![];
+                for key in [false, true] {
+                    let mut w = Walk::new(make, SIZE, false);
+                    if !w.open_path(&p) || w.dialog_shown().is_none() || !w.painted_controls().contains(&dialog::ACCEPT.to_string()) || w.on_a_button() {
+                        break;
+                    }
+                    if key {
+                        w.app.key(Key::Enter, Mods::default(), None);
+                        w.settle();
+                        if w.app.modal() && w.title() == title && after.first().is_some_and(|b: &Left| !b.0 || b.1 != w.app.dialog.as_ref().and_then(|d| d.note.clone())) {
+                            w.app.key(Key::Enter, Mods { ctrl: true, ..Default::default() }, None);
+                        }
+                    } else {
+                        w.app.make(Action::Dialog(Act::Accept));
+                    }
+                    w.settle();
+                    // What another thread works out may not be there yet: again when it comes.
+                    while w.app.dialog.as_ref().is_some_and(|d| d.note.as_deref() == Some("Aún se está calculando")) {
+                        let e = w.rx.recv_timeout(std::time::Duration::from_secs(60)).expect("still working it out");
+                        w.app.handle_event(e);
+                        w.app.make(Action::Dialog(Act::Accept));
+                        w.settle();
+                    }
+                    after.push((w.app.modal(), w.app.dialog.as_ref().and_then(|d| d.note.clone()), w.app.tabs.first().and_then(|t| t.note.clone())));
+                }
+                if after.len() == 2 && after[0] != after[1] {
+                    wrong.push(format!("{what}: with its button {:?}, with Enter {:?}", after[0], after[1]));
+                }
+            }
+            if fresh {
+                w = Walk::new(make, SIZE, false);
+            }
+        }
+    }
+    eprintln!("{} dialogs", titles.len());
+    assert!(wrong.is_empty(), "{} wrong:\n{}", wrong.len(), wrong.join("\n"));
+}
+impl Walk {
+    fn on_a_button(&self) -> bool {
+        let at = self.at_key().and_then(|s| s.parse::<u8>().ok());
+        at.and_then(|i| self.value(i).filter(|_| i < dialog::CANCEL)).is_some_and(|v| v.0 == Ctl::Button)
+    }
+    /// What a screen reader is told that has the keyboard.
+    fn with_keyboard(&mut self) -> String {
+        crate::a11y::set_on(true);
+        self.paint(1.);
+        let t = self.app.access_tree();
+        crate::a11y::set_on(false);
+        let n = t.nodes.iter().find(|n| n.0 == t.focus).map(|n| &n.1);
+        n.map_or_else(|| "nothing".into(), |n| format!("{:?} {}", n.role(), n.label().unwrap_or_default()))
+    }
+}
+#[test]
+fn escape_and_enter_in_a_text() {
+    leaves_and_accepts(&orders_text::STARTS[..4]);
+}
+#[test]
+fn escape_and_enter_in_a_sheet() {
+    leaves_and_accepts(&orders_text::STARTS[4..9]);
+}
+#[test]
+fn escape_and_enter_in_slides() {
+    leaves_and_accepts(&orders::STARTS);
+}

@@ -1081,7 +1081,7 @@ impl App {
                 continue;
             }
             if inside([x, yy, w, MENU_ROW_H], mouse.0, mouse.1) {
-                o.push(Command::Rect { x: x + 2., y: yy, w: w - 4., h: MENU_ROW_H, color: 0x3D8BEB });
+                o.push(Command::Rect { x: x + 2., y: yy, w: w - 4., h: MENU_ROW_H, color: crate::DARK.button });
             }
             self.clipped(o, s, x + 14., yy + MENU_ROW_H / 2., w - 24., 15., 0xF0F2F5);
             yy += MENU_ROW_H;

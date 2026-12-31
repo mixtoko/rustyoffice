@@ -30,6 +30,9 @@ impl Dialog {
     pub(in crate::ui) fn access_list(&self, id: u8) -> &'static str {
         self.what.list_name(id)
     }
+    pub(in crate::ui) fn access_follows(&self) -> Option<u8> {
+        self.what.follows(self)
+    }
     /// The controls that take focus, as last painted, and which has it.
     pub(in crate::ui) fn access_controls(&self) -> (Vec<Info>, u8) {
         let mut keys = vec![];

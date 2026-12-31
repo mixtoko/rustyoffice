@@ -296,6 +296,7 @@ impl App {
             if on || inside(r, self.mouse.0, self.mouse.1) {
                 o.push(Command::Rect { x: r[0], y: r[1], w: r[2], h: r[3], color: if on { t.active_header } else { t.over } });
             }
+            access::row(r, on);
             self.areas.push((r, (doing.pick)(x.id)));
             let color = if x.hidden { t.muted } else { t.text };
             let said = if x.name.is_empty() { crate::lang::tr(kind_name(x.kind)) } else { &x.name };
@@ -311,6 +312,7 @@ impl App {
                     o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
                 }
                 eye(o, q[0] + 12., q[1] + 11., !x.hidden, color);
+                access::named_of(q, "Mostrar u ocultar", said);
                 self.areas.push((q, (doing.eye)(x.id)));
             }
             y += HEIGHT;

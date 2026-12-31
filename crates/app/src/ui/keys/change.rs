@@ -138,6 +138,14 @@ impl Change {
     }
 }
 impl Content for Change {
+    fn list_name(&self, id: u8) -> &'static str {
+        match id {
+            SEARCH => "Buscar",
+            ORDERS => "Órdenes",
+            KEYS => "Atajos de teclado",
+            _ => "",
+        }
+    }
     fn title(&self) -> String {
         "Cambiar los atajos de teclado".into()
     }

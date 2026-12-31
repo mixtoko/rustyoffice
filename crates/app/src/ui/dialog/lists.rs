@@ -233,7 +233,7 @@ pub(super) fn paint_marks(app: &mut App, o: &mut Vec<Command>, c: Rect, v: &[(f3
     for (i, (mark, text, s, on)) in v.iter().enumerate() {
         let y = c[1] + 4. + (i as f32 + 0.5) * step;
         let x = c[0] + 10. + mark.max(0.) * k;
-        let w = app.raw_label(o, s, x, y, 12., if *on { t.accent } else { 0x202020 }, false);
+        let w = app.raw_label(o, s, x, y, 12., if *on { crate::LIGHT.accent } else { 0x202020 }, false);
         let tx = (c[0] + 10. + text * k).max(x + w + 5.);
         o.push(Command::Rect { x: tx, y: y - 1.5, w: (c[0] + c[2] - 14. - tx).max(10.), h: 3., color: 0xD8D8D8 });
     }
