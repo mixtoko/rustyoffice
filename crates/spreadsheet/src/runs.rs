@@ -7,6 +7,8 @@ const MANY: usize = if cfg!(test) { 6 } else { 4_000 };
 const LONG: u32 = if cfg!(test) { 2 } else { 64 };
 /// With more than these there is more to look at among them than inside them.
 const MAX_STRETCHES: usize = 400;
+/// With more formulas out of the stretches it takes longer to tell which go first.
+const MAX_APART: usize = 2_000;
 /// From so many rows on it is done in parts at once. They are always as many: each one counts its work.
 const WIDE: u32 = if cfg!(test) { 8 } else { 8_192 };
 const PARTS: u32 = 4;
@@ -328,6 +330,7 @@ pub(super) fn stretch(l: &mut Workbook, order: Vec<Pos>, run: &mut Run) -> Vec<P
         return order;
     }
     let Some(mut all) = stretches(l, &order).filter(|v| !v.is_empty()) else { return order };
+    let order = heads(l, order, &all, run);
     // Those that are not in any of them, and the ones without a result that nobody is going to compute.
     let mut apart = Maps::default();
     let mut bad = Maps::default();
@@ -383,6 +386,49 @@ pub(super) fn stretch(l: &mut Workbook, order: Vec<Pos>, run: &mut Run) -> Vec<P
         }
     }
     rest
+}
+/// A running sum starts with a formula unlike the others, and one like that would leave its whole column to be
+/// computed one by one. Those that need nothing of the stretches go first; the rest of `order` is returned.
+fn heads(l: &mut Workbook, order: Vec<Pos>, all: &[Stretch], run: &mut Run) -> Vec<Pos> {
+    let alone = left(&order, all, |_| true);
+    if alone.is_empty() || alone.len() > MAX_APART {
+        return order;
+    }
+    let mut waiting = Maps::default();
+    alone.iter().for_each(|p| waiting.put(*p));
+    let whole = |s: &Stretch, x: &(usize, Corner, Corner)| {
+        let (a, b) = (s.reads(x, s.f0), s.reads(x, s.f1));
+        Range { f0: a.f0.min(b.f0), c0: a.c0.min(b.c0), f1: a.f1.max(b.f1), c1: a.c1.max(b.c1) }
+    };
+    if !all.iter().any(|s| s.refs.iter().any(|x| waiting.any_found(x.0, &whole(s, x)).is_some())) {
+        return order;
+    }
+    let mut reader = Reader::default();
+    let mut rest: Vec<(Pos, Vec<Read>)> = alone.iter().map(|p| (*p, reader.read(l, *p))).filter(|x| !x.1 .1).map(|(p, x)| (p, x.0)).collect();
+    rest.retain(|(_, v)| !v.iter().any(|r| all.iter().any(|s| r.reads(s.h) && s.takes(s.h, &r.range))));
+    let mut first = vec![];
+    // Those that need another one of these come after it nearly always.
+    for _ in 0..8 {
+        let before = first.len();
+        rest.retain(|(p, v)| {
+            let waits = v.iter().any(|r| r.any_found(&waiting).is_some());
+            if !waits {
+                waiting.remove(*p);
+                first.push(*p);
+            }
+            waits
+        });
+        if first.len() == before {
+            break;
+        }
+    }
+    if first.is_empty() {
+        return order;
+    }
+    // They are few, and there are no arrays: neither stretches nor cells taken or left.
+    pass(l, &first, run);
+    first.sort_unstable();
+    order.into_iter().filter(|p| first.binary_search(p).is_err()).collect()
 }
 /// How those of `s` were goes with the rest, as they will be computed again.
 fn one_by_one(l: &Workbook, s: &Stretch, run: &mut Run) {
@@ -460,3 +506,7 @@ fn downwards(l: &mut Workbook, s: &Stretch, bad: &Maps, run: &mut Run) -> bool {
     run.work += work;
     true
 }
+
+#[cfg(test)]
+#[path = "runs_tests.rs"]
+mod tests;

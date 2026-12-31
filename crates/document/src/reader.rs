@@ -1673,6 +1673,7 @@ impl DocReader<'_> {
             for (i, k) in ["top", "right", "bottom", "left"].iter().enumerate() {
                 s.margin[i] = twips(m, k).unwrap_or(72.).abs();
             }
+            s.exact = ["top", "bottom"].map(|k| twips(m, k).is_some_and(|v| v < 0.));
             (s.gutter, s.gutter_top) = (g, self.gutter_top);
             s.margin[if g > 0. && self.gutter_top { 0 } else { 3 }] += g;
             s.header_dist = twips(m, "header").unwrap_or(36.).max(0.);

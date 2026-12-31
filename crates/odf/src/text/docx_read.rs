@@ -791,6 +791,7 @@ impl L<'_, '_> {
         if let Some(m) = s.child("w:pgMar") {
             let v = |k: &str, d: f32| m.attr(k).and_then(tw).map(f32::abs).unwrap_or(d);
             p.margin = [v("w:top", 72.), v("w:right", 72.), v("w:bottom", 72.), v("w:left", 72.)];
+            p.exact = ["w:top", "w:bottom"].map(|k| m.attr(k).and_then(tw).is_some_and(|v| v < 0.));
             p.header_dist = v("w:header", 36.);
             p.footer_dist = v("w:footer", 36.);
             p.gutter = v("w:gutter", 0.).min(p.width / 2.);
@@ -899,6 +900,11 @@ impl L<'_, '_> {
             } else {
                 p.header = c;
             }
+        }
+        // Only if it is seen: with one that fits in its margin all is the same.
+        let over = |k: usize, c: &HeaderSet, room: f32| p.exact[k] && [&c.normal, &c.first_line, &c.even_pages].into_iter().flatten().any(|b| super::header_height::of(&self.doc, b, p.text_width()) > room + 1.);
+        if over(0, &p.header, p.margin[0] - p.header_dist) || over(1, &p.footer, p.margin[2] - p.footer_dist) {
+            self.doc.warn(super::unsaid::OVER);
         }
         let continuous = val(s, "w:type") == Some("continuous");
         if s.child("w:sectPrChange").is_some() {

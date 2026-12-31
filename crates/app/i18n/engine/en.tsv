@@ -1409,6 +1409,7 @@ Las animaciones de las letras se guardan en ODT, pero otros programas las enseñ
 Las diagonales de las celdas se guardan en ODT, pero otros programas no las enseñan.	Cell diagonals are saved in ODT, but other programs do not show them.
 Las filas ocultas de las tablas se guardan en ODT, pero otros programas las enseñan.	Hidden table rows are saved in ODT, but other programs show them.
 Las sangrías que cambian de lado en las páginas pares se guardan en ODT, pero otros programas las enseñan como las de las impares.	Indents that change sides on even pages are saved in ODT, but other programs show them as on odd ones.
+Los encabezados y pies que van sobre el texto se guardan en ODT, pero otros programas apartan el texto.	Headers and footers that go over the text are saved in ODT, but other programs move the text out of their way.
 Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.	Triple and wavy borders are saved in ODT, but other programs show them as solid or double.
 Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Bar borders and bar tabs are saved in ODT, but other programs do not show them.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Letter effects (glow, colored shadow, reflection, outline and gradient) are saved in ODT, but other programs do not show them.

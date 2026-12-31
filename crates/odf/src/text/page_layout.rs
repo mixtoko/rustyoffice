@@ -203,6 +203,9 @@ fn stamp(d: &Doc, p: &Page) -> String {
             None => o.push_str(" -"),
         }
     }
+    if p.exact != [false; 2] {
+        let _ = write!(o, " x {} {}", p.exact[0], p.exact[1]);
+    }
     if p.grid > 0. {
         let _ = write!(o, " g {:.2}pt", p.grid);
     }

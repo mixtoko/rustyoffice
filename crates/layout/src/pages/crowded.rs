@@ -16,10 +16,14 @@ impl Tall {
         Tall { all: v.iter().map(|p| p.height).sum(), one: v.iter().map(|p| p.height).fold(0., f32::max) }
     }
 }
+/// How far from the edge of the paper the text is with a header or a footer so tall.
+pub(super) fn edge(s: &Section, footer: bool, h: f32) -> f32 {
+    let (margin, dist) = if footer { (s.margin[2], s.footer_dist) } else { (s.margin[0], s.header_dist) };
+    if h > 0. && !s.exact[footer as usize] { margin.max(dist + h) } else { margin }
+}
 /// Where the text of a page begins and ends with a header and a footer of these heights.
 fn edges(s: &Section, [header, footer]: [f32; 2]) -> (f32, f32) {
-    let edge = |margin: f32, dist: f32, h: f32| if h > 0. { margin.max(dist + h) } else { margin };
-    (edge(s.margin[0], s.header_dist, header), s.height - edge(s.margin[2], s.footer_dist, footer))
+    (edge(s, false, header), s.height - edge(s, true, footer))
 }
 /// Where it begins and ends when they have to be cut. Not if what fills them is a picture or a row
 /// that cannot be parted: then the text goes over it.
@@ -36,7 +40,9 @@ fn shared(s: &Section, v: [Tall; 2]) -> Option<(f32, f32)> {
 /// The height the header and the footer keep, if they have to be cut.
 pub(super) fn rooms(s: &Section, v: [Tall; 2]) -> Option<[f32; 2]> {
     let (from, to) = shared(s, v)?;
-    Some([from - s.header_dist, s.height - s.footer_dist - to].map(|h| h.max(0.)))
+    let room = [from - s.header_dist, s.height - s.footer_dist - to].map(|h| h.max(0.));
+    // One with an exact margin goes over the text, and is whole.
+    Some([0, 1].map(|k| if s.exact[k] { f32::INFINITY } else { room[k] }))
 }
 /// Where the text of a page begins and ends: `whole` are the heights with what floats and pushes
 /// the text, `flow` those of the text alone.
@@ -96,6 +102,22 @@ mod tests {
         }
         // One that fits is all there.
         assert_eq!(band(&pages(10, 0, 3)[0], "head").2, 10);
+    }
+
+    /// With an exact margin the header goes over the text, whole, and the other one still pushes it.
+    #[test]
+    fn an_exact_margin_is_what_it_says() {
+        for (header, footer) in [(10, 10), (20, 5), (60, 60)] {
+            let mut d = document(lines(header, "head"), lines(footer, "foot"), 60);
+            d.sections[0].exact = [true, false];
+            let p = layout(&d, &mut Default::default());
+            let b = band(&p[0], "body");
+            assert!((b.0 - 40.).abs() < 1. && b.0 < band(&p[0], "head").1, "{b:?}");
+            assert!(b.1 <= band(&p[0], "foot").0 + 0.5);
+            d.sections[0].exact = [true; 2];
+            let p = layout(&d, &mut Default::default());
+            assert!(band(&p[0], "body").1 > band(&p[0], "foot").0 && band(&p[0], "body").1 <= 460.5);
+        }
     }
 
     /// A picture that takes the page does not leave it without text, and what is typed in a header that is
