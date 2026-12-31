@@ -960,7 +960,6 @@ no se pudo preparar la conversión: {}	ezin izan da bihurketa prestatu: {}
 no se pudo iniciar LibreOffice: {}	ezin izan da LibreOffice abiarazi: {}
 no se pudo abrir: {}	ezin izan da ireki: {}
 no se ha guardado: {}	ez da gorde: {}
-Primera página distinta	Lehen orria desberdina
 No se ha impreso: {}	Ez da inprimatu: {}
 Sin impresoras: {}	Inprimagailurik ez: {}
  × {} copias	 × {} kopia
@@ -1541,7 +1540,7 @@ Exportadas {} diapositivas como {}-N.png	{} diapositiba esportatu dira honela: {
 Este tiempo en todas	Denbora hau guztietan
 Pasar al hacer clic	Aurreratu klik egitean
 Pasar sola a los {} s	Aurreratu automatikoki {} s igarotakoan
-Pares e impares distintos	Bikoitiak eta bakoitiak desberdinak
+Pares e impares diferentes	Bikoitiak eta bakoitiak desberdinak
 Página X de Y	Orria: X / Y
      Bordes de página…	     Orriaren ertzak…
      Formato de página…	     Orriaren formatua…

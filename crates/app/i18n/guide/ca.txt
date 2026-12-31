@@ -40,9 +40,9 @@ Per a l'espai abans i després i els sagnats:
 Les del document són sempre a la barra de baix. Per a les d'una part, selecciona-la.
 * Posar una capçalera amb el logotip | paper amb membret, encapçalament
 Escriu el nom i l'adreça.
-Si és només per a la primera pàgina, marca {}.
+Si és només per a la primera pàgina, marca {} i escriu-lo a la pestanya {}.
 * Numerar les pàgines | número de pàgina, peu de pàgina
-Tria {} o {}.
+El número ja hi és, al centre. Per posar també quantes n'hi ha, escriu «de» al darrere i prem {}.
 * Numerar des de la segona pàgina | portada sense número, desplaçament de pàgina
 Posa el número al peu.
 Marca {}: la portada es queda sense número.
@@ -84,7 +84,7 @@ Tria {} i arrossega la imatge al seu lloc.
 * Posar una llegenda a una imatge | peu d'imatge, numerar les figures
 Prem la imatge.
 Tria l'etiqueta i escriu el text: el número es posa sol.
-Per tenir la llista de totes, tria {}.
+Per tenir la llista de totes, posa el cursor on la vulguis i tria {}.
 * Enganxar sense colors ni tipus de lletra | treure el format directe, text sense format
 Si ja està enganxat, selecciona'l.
 * Tapar dades abans d'enviar | censura, anonimitzar
@@ -150,7 +150,7 @@ Fes doble clic al gràfic per canviar-lo.
 Selecciona les cel·les abans d'escriure.
 Tria {}.
 * Separar nom i cognoms | text en columnes, dividir
-Selecciona la columna.
+Si a la dreta hi ha dades, insereix abans columnes buides. Selecciona la columna dels noms.
 Marca el que els separa.
 * Treure les files repetides | duplicats, únics
 Ves a la llista.
@@ -170,7 +170,8 @@ Un número i Retorn van a aquella diapositiva.
 * Posar una imatge | foto, logotip, retallar
 Per a treure el que sobra, selecciona-la.
 * Escriure notes per a qui presenta | notes de l'orador, pàgina de notes
-Escriu a sota de la diapositiva.
+Prem a sota de la diapositiva, a {}, i escriu.
+Si aquest lloc no es veu:
 Per imprimir-les, tria {} a {}.
 * Llegir les notes mentre es presenta | consola del presentador, dues pantalles
 Prem C: es veuen les notes, el rellotge i la diapositiva que ve.
@@ -179,6 +180,7 @@ Marca {} i prem {}.
 * Canviar l'aspecte de totes | tema, plantilla, fons
 Per canviar només els colors o la lletra:
 * Posar el logotip a totes | patró, diapositiva mestra
+Prem la primera miniatura de l'esquerra, que és la que val per a totes.
 Per tornar a les diapositives:
 * Fer que alguna cosa aparegui en prémer | animació, efecte d'entrada
 Selecciona l'objecte i tria l'efecte.

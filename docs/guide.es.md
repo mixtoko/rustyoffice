@@ -129,17 +129,17 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 1. **Insertar > Encabezado…**
 2. Escribe el nombre y la dirección.
-3. Si es solo para la primera página, marca «Primera página distinta». **Insertar > Campos y primera página…**
+3. Si es solo para la primera página, marca «Primera página diferente» y escríbelo en la pestaña «Primera página».
 
 ### Numerar las páginas
 
 1. **Insertar > Pie y número de página…**
-2. Elige «Número de página» o «Página X de Y». **Insertar > Campos y primera página…**
+2. El número ya está puesto, en el centro. Para poner también cuántas hay, escribe «de» detrás y pulsa «Páginas».
 
 ### Numerar desde la segunda página
 
 1. Pon el número en el pie. **Insertar > Pie y número de página…**
-2. Marca «Primera página distinta»: la portada se queda sin número. **Insertar > Campos y primera página…**
+2. Marca «Primera página diferente»: la portada se queda sin número. **Insertar > Campos y primera página…**
 3. Para que la segunda sea la 1, escribe 0 en «Empezar en (vacío: seguir)». **Formato > Formato de página…** (Mayús+Alt+P)
 
 ### Hacer un índice
@@ -209,7 +209,7 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 1. Pulsa la imagen. **Insertar > Leyenda…**
 2. Elige la etiqueta y escribe el texto: el número se pone solo.
-3. Para tener la lista de todas, elige «Índice de ilustraciones». **Insertar > Índices, referencias y citas…**
+3. Para tener la lista de todas, pon el cursor donde la quieras y elige «Índice de ilustraciones». **Insertar > Índices, referencias y citas…**
 
 ### Pegar sin colores ni tipos de letra
 
@@ -343,7 +343,7 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ### Separar nombre y apellidos
 
-1. Selecciona la columna. **Datos > Texto en columnas…**
+1. Si a la derecha hay datos, inserta antes columnas vacías. Selecciona la columna de los nombres. **Datos > Texto en columnas…**
 2. Marca lo que los separa.
 
 ### Quitar las filas repetidas
@@ -387,8 +387,8 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ### Escribir notas para quien presenta
 
-1. **Ver > Notas**
-2. Escribe debajo de la diapositiva.
+1. Pulsa debajo de la diapositiva, en «Haga clic para añadir notas», y escribe.
+2. Si no se ve ese sitio: **Ver > Notas**
 3. Para imprimirlas, elige «Diapositivas con notas» en «Contenido». **Archivo > Imprimir…** (Ctrl+P)
 
 ### Leer las notas mientras se presenta
@@ -409,7 +409,7 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 ### Poner el logotipo en todas
 
 1. **Ver > Patrón de diapositivas**
-2. **Insertar > Imagen…**
+2. Pulsa la primera miniatura de la izquierda, que es la que vale para todas. **Insertar > Imagen…**
 3. Para volver a las diapositivas: **Ver > Normal**
 
 ### Hacer que algo aparezca al pulsar

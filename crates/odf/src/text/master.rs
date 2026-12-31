@@ -121,6 +121,22 @@ fn cut(v: Vec<Child>) -> (Vec<Child>, Vec<Vec<Child>>) {
 fn content(b: &[u8]) -> Result<Tree, String> {
     Tree::read(&crate::repack::part(b, "content.xml")?).map_err(|e| e.to_string())
 }
+/// How an element of the body begins, as it is read: its paragraphs and its tabs are apart, and how an
+/// index is made is not text.
+fn beginning(e: &Elem, o: &mut String) {
+    if o.len() >= 200 || e.name.ends_with("-source") {
+        return;
+    }
+    if matches!(&*e.name, "text:p" | "text:h" | "text:tab" | "text:s" | "text:line-break") {
+        o.push(' ');
+    }
+    for h in &e.children {
+        match h {
+            Child::T(t) => o.push_str(&ooxml::xml::unescape(t.as_bytes())),
+            Child::E(e) => beginning(e, o),
+        }
+    }
+}
 /// What a master has.
 pub fn pieces(b: &[u8]) -> Result<Vec<Piece>, String> {
     let mut t = content(b)?;
@@ -133,11 +149,7 @@ pub fn pieces(b: &[u8]) -> Result<Vec<Piece>, String> {
         let mut text = String::new();
         for h in v {
             if let Child::E(e) = h {
-                e.walk(&mut |x| {
-                    if text.len() < 200 {
-                        text.extend(x.children.iter().filter_map(|h| if let Child::T(t) = h { Some(ooxml::xml::unescape(t.as_bytes())) } else { None }));
-                    }
-                });
+                beginning(e, &mut text);
                 text.push(' ');
             }
         }
@@ -216,6 +228,13 @@ mod tests {
         assert!(r.warnings.is_empty(), "{:?}", r.warnings);
         let x = String::from_utf8(ooxml::Package::from_bytes(r.bytes).unwrap().part("word/document.xml").unwrap()).unwrap();
         assert!(x.contains(&chapter_mark(0)) && !x.contains("old") && x.contains("kept") && x.contains("between"), "{x}");
+    }
+    /// Its paragraphs are not run together, and the names of the entries of an index are not text.
+    #[test]
+    fn its_own_text_is_told_as_it_is_read() {
+        let index = "<text:table-of-content><text:table-of-content-source><text:index-title-template>Index</text:index-title-template></text:table-of-content-source><text:index-body><text:index-title><text:p>Index</text:p></text:index-title><text:p><text:a>One<text:tab/>3</text:a></text:p><text:p>Two</text:p></text:index-body></text:table-of-content>";
+        let b = master(&format!("<text:p>The <text:span>water</text:span> cycle</text:p>{index}"));
+        assert_eq!(pieces(&b).unwrap(), [Piece::Text("The water cycle Index One 3 Two".into())]);
     }
     #[test]
     fn arranged_and_made() {

@@ -960,7 +960,6 @@ no se pudo preparar la conversión: {}	kon de conversie niet voorbereiden: {}
 no se pudo iniciar LibreOffice: {}	kon LibreOffice niet starten: {}
 no se pudo abrir: {}	kon niet openen: {}
 no se ha guardado: {}	niet opgeslagen: {}
-Primera página distinta	Eerste pagina afwijkend
 No se ha impreso: {}	Niet afgedrukt: {}
 Sin impresoras: {}	Geen printers: {}
  × {} copias	 × {} exemplaren
@@ -1541,7 +1540,7 @@ Exportadas {} diapositivas como {}-N.png	{} dia's geëxporteerd als {}-N.png
 Este tiempo en todas	Deze tijd op alle dia's
 Pasar al hacer clic	Verdergaan bij klikken
 Pasar sola a los {} s	Verdergaan na {} s
-Pares e impares distintos	Even en oneven verschillend
+Pares e impares diferentes	Even en oneven verschillend
 Página X de Y	Pagina X van Y
      Bordes de página…	     Paginaranden…
      Formato de página…	     Paginaopmaak…

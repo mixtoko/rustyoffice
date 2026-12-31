@@ -40,9 +40,9 @@ Aurreko eta ondorengo tarterako eta kosketarako:
 Dokumentukoak beheko barran daude beti. Zati batekoetarako, hautatu zatia.
 * Idazpuru bat jarri | goiburua, logotipoa
 Idatzi izena eta helbidea.
-Lehen orrirako bakarrik bada, markatu {}.
+Lehen orrirako bakarrik bada, markatu {} eta idatzi fitxa honetan: {}.
 * Orriak zenbakitu | orri-zenbakia, orri-oina
-Aukeratu {} edo {}.
+Zenbakia jarrita dago, erdian. Zenbat dauden ere jartzeko, idatzi «/» atzean eta sakatu {}.
 * Bigarren orritik zenbakitu | azala zenbakirik gabe, orri-desplazamendua
 Jarri zenbakia orri-oinean.
 Markatu {}: azala zenbakirik gabe geratzen da.
@@ -84,7 +84,7 @@ Aukeratu {} eta arrastatu irudia bere lekura.
 * Irudi bati epigrafea jarri | irudi-oina, irudiak zenbatu
 Egin klik irudian.
 Aukeratu etiketa eta idatzi testua: zenbakia bakarrik jartzen da.
-Guztien zerrenda izateko, aukeratu {}.
+Guztien zerrenda izateko, jarri kurtsorea nahi duzun lekuan eta aukeratu {}.
 * Kolorerik eta letra-tiporik gabe itsatsi | garbitu zuzeneko formatua, formaturik gabeko testua
 Itsatsita badago, hautatu.
 * Datuak estali bidali aurretik | zentsura, anonimizatu
@@ -150,7 +150,7 @@ Egin klik bikoitza grafikoan aldatzeko.
 Hautatu gelaxkak idatzi aurretik.
 Aukeratu {}.
 * Izena eta abizenak banandu | testua zutabeetara, zatitu
-Hautatu zutabea.
+Eskuinean daturik badago, txertatu lehenago zutabe hutsak. Hautatu izenen zutabea.
 Markatu zerk bereizten dituen.
 * Errepikatutako errenkadak kendu | bikoiztuak, bakarrak
 Joan zerrendara.
@@ -170,7 +170,8 @@ Zenbaki batek eta Sartu teklak diapositiba horretara eramaten dute.
 * Irudi bat jarri | argazkia, logotipoa, moztu
 Soberan dagoena kentzeko, hautatu.
 * Aurkezlearentzako oharrak idatzi | hizlariaren oharrak, oharren orria
-Idatzi diapositibaren azpian.
+Egin klik diapositibaren azpian, hemen: {}. Eta idatzi.
+Leku hori ikusten ez bada:
 Inprimatzeko, aukeratu {} hemen: {}.
 * Oharrak irakurri aurkeztu bitartean | aurkezlearen kontsola, bi pantaila
 Sakatu C: oharrak, erlojua eta hurrengo diapositiba ikusten dira.
@@ -179,6 +180,7 @@ Markatu {} eta sakatu {}.
 * Guztien itxura aldatu | gaia, txantiloia, atzeko planoa
 Koloreak edo letra bakarrik aldatzeko:
 * Logotipoa guztietan jarri | diapositiba maisua, patroia
+Egin klik ezkerreko lehen miniaturan: guztientzat balio du.
 Diapositibetara itzultzeko:
 * Zerbait klik egitean agertu | animazioa, sarrera-efektua
 Hautatu objektua eta aukeratu efektua.

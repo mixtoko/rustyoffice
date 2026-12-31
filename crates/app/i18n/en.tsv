@@ -983,7 +983,6 @@ no se pudo preparar la conversión: {}	could not prepare the conversion: {}
 no se pudo iniciar LibreOffice: {}	could not start LibreOffice: {}
 no se pudo abrir: {}	could not open: {}
 no se ha guardado: {}	not saved: {}
-Primera página distinta	Different First Page
 No se ha impreso: {}	Not printed: {}
 Sin impresoras: {}	No printers: {}
  × {} copias	 × {} copies
@@ -1582,7 +1581,7 @@ Exportadas {} diapositivas como {}-N.png	Exported {} slides as {}-N.png
 Este tiempo en todas	This Timing on All Slides
 Pasar al hacer clic	Advance on Click
 Pasar sola a los {} s	Advance After {} s
-Pares e impares distintos	Different Odd and Even Pages
+Pares e impares diferentes	Different Odd and Even Pages
 Página X de Y	Page X of Y
      Bordes de página…	     Page Borders…
      Formato de página…	     Page Format…
@@ -3202,10 +3201,10 @@ vacío: automático	empty: automatic
 No hay ninguna hoja	There is no sheet
 «{}» no es una celda ni un rango	“{}” is not a cell or a range
 Primera página	First page
-Primera página diferente	Different first page
+Primera página diferente	Different First Page
 Páginas impares	Odd pages
 Páginas pares	Even pages
-Páginas pares e impares diferentes	Different odd and even pages
+Páginas pares e impares diferentes	Different Odd and Even Pages
 Todas las páginas	All pages
 Por fondo	By background
 Por letra	By text color

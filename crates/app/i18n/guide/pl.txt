@@ -40,9 +40,9 @@ Odstęp przed i po oraz wcięcia:
 Liczba słów dokumentu jest zawsze na dolnym pasku. Aby policzyć część, zaznacz ją.
 * Wstaw papier firmowy | nagłówek, logo
 Wpisz nazwę i adres.
-Jeśli ma być tylko na pierwszej stronie, zaznacz {}.
+Jeśli ma być tylko na pierwszej stronie, zaznacz {} i wpisz go na karcie {}.
 * Ponumeruj strony | numer strony, stopka
-Wybierz {} lub {}.
+Numer już tam jest, na środku. Aby dodać liczbę stron, wpisz za nim „z” i naciśnij {}.
 * Numeruj od drugiej strony | okładka bez numeru, przesunięcie strony
 Wstaw numer w stopce.
 Zaznacz {}: okładka zostanie bez numeru.
@@ -84,7 +84,7 @@ Wybierz {} i przeciągnij obraz na miejsce.
 * Dodaj podpis do obrazu | numerowanie rysunków, spis ilustracji
 Kliknij obraz.
 Wybierz etykietę i wpisz tekst: numer doda się sam.
-Aby mieć spis wszystkich, wybierz {}.
+Aby mieć spis wszystkich, ustaw kursor tam, gdzie ma być, i wybierz {}.
 * Wklej bez kolorów i czcionek | wyczyść formatowanie bezpośrednie, tekst niesformatowany
 Jeśli tekst jest już wklejony, zaznacz go.
 * Zakryj dane przed wysłaniem | cenzura, redakcja, anonimizacja
@@ -150,7 +150,7 @@ Kliknij wykres dwukrotnie, aby go zmienić.
 Zaznacz komórki, zanim zaczniesz pisać.
 Wybierz {}.
 * Rozdziel imię i nazwisko | tekst jako kolumny, podziel
-Zaznacz kolumnę.
+Jeśli po prawej są dane, najpierw wstaw puste kolumny. Zaznacz kolumnę z nazwiskami.
 Zaznacz to, co je rozdziela.
 * Usuń powtórzone wiersze | duplikaty, unikatowe
 Przejdź do listy.
@@ -170,7 +170,8 @@ Numer i Enter przechodzą do tego slajdu.
 * Wstawianie obrazu | zdjęcie, logo, przycinanie
 Aby usunąć zbędne części, zaznacz go.
 * Napisz notatki dla prowadzącego | notatki prelegenta, strona notatek
-Pisz pod slajdem.
+Kliknij pod slajdem {} i pisz.
+Jeśli tego miejsca nie widać:
 Aby je wydrukować, wybierz {} w polu {}.
 * Czytaj notatki podczas pokazu | widok prezentera, konsola prezentera, dwa ekrany
 Naciśnij C: zobaczysz notatki, zegar i następny slajd.
@@ -179,6 +180,7 @@ Zaznacz {} i naciśnij {}.
 * Zmień wygląd wszystkich slajdów | motyw, szablon, tło
 Aby zmienić tylko kolory lub czcionki:
 * Umieść logo na wszystkich slajdach | wzorzec slajdów
+Kliknij pierwszą miniaturę po lewej: dotyczy wszystkich slajdów.
 Aby wrócić do slajdów:
 * Pokaż coś po kliknięciu | animacja, efekt wejścia
 Zaznacz obiekt i wybierz efekt.
