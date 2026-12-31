@@ -42,6 +42,8 @@ struct Shape {
     n: usize,
     /// Halvings that can be left undone.
     levels: u8,
+    /// Part of its data is missing.
+    cut: bool,
 }
 
 fn be16(b: &[u8], at: usize) -> Option<usize> {
@@ -135,6 +137,7 @@ fn look(b: &[u8]) -> Option<Shape> {
         return None;
     }
     // The parts of the tiles: nothing but comments and lengths before their data.
+    let (mut seen, mut cut) = (vec![false; tiles], false);
     while be16(b, at) == Some(0xFF90) {
         let start = at;
         let (_, sot) = segment(b, &mut at)?;
@@ -143,6 +146,11 @@ fn look(b: &[u8]) -> Option<Shape> {
         }
         let len = be32(sot, 2)? as usize;
         let end = if len == 0 { b.len() } else { start.checked_add(len)? };
+        if let Some(t) = be16(sot, 0).and_then(|t| seen.get_mut(t)) {
+            *t = true;
+        }
+        // One without a length goes up to the mark of the end.
+        cut |= end > b.len() || len == 0 && !b[b.len().saturating_sub(16)..].windows(2).any(|w| w == [0xFF, 0xD9]);
         while be16(b, at)? != 0xFF93 {
             let (0x58 | 0x64, _) = segment(b, &mut at)? else { return None };
         }
@@ -151,7 +159,8 @@ fn look(b: &[u8]) -> Option<Shape> {
         }
         at = end;
     }
-    Some(Shape { w, h, n, levels })
+    cut |= seen.contains(&false);
+    Some(Shape { w, h, n, levels, cut })
 }
 
 /// Whether a table of quantization steps is as long as the decoder reads it.
@@ -237,6 +246,9 @@ pub fn decode(f: &File, b: &[u8], index: bool) -> Option<Jpx> {
         Some(Jpx { w, h, n: s.n, v })
     })();
     f.jpx_time.set(left.saturating_sub(start.elapsed()));
+    if s.cut && r.is_some() {
+        f.cut_picture.set(true);
+    }
     r
 }
 
@@ -279,10 +291,27 @@ mod tests {
         }
     }
 
+    /// What there is of it is shown, and it is told.
+    #[test]
+    fn what_is_cut_is_told() {
+        for b in [COLOR, GREY] {
+            let cut = |b: &[u8]| {
+                let d = crate::Document::open(assemble(&sample_objects(), "/Root 1 0 R"), None).ok().unwrap();
+                decode(&d.file, b, false).map(|_| d.file.cut_picture.get())
+            };
+            assert_eq!(cut(b), Some(false));
+            // Without the mark of the end nothing is missing.
+            assert_eq!(cut(&b[..b.len() - 2]), Some(false));
+            for part in [3, 2] {
+                assert_eq!(cut(&b[..b.len() - b.len() / part]), Some(true), "{part}");
+            }
+        }
+    }
+
     #[test]
     fn headers() {
         let start = GREY.windows(2).position(|w| w == [0xFF, 0x90]).unwrap();
-        assert_eq!(look(GREY), Some(Shape { w: 60, h: 44, n: 1, levels: 2 }));
+        assert_eq!(look(GREY), Some(Shape { w: 60, h: 44, n: 1, levels: 2, cut: false }));
         // A style in the header of the tile, as long as a comment there.
         let with = |m: u8| {
             let mut b = GREY.to_vec();

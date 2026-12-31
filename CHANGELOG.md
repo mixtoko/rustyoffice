@@ -19,6 +19,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - F6 also goes to the panels beside the document (styles, navigator, changes, objects, watched cells, mail merge): the arrows go through what they have, Enter presses it, Page Up and Page Down move a long list and Esc goes back to the document.
 - Launcher: a recent file that is only half in view is told to screen readers too.
 - The light and dark themes are easier to read: the text in grey is darker (or lighter in the dark theme), the main buttons of the dark theme are a deeper blue under their white letters, and the edges of the fields and the scroll bars stand out from what is around them.
+- PDF: a JPEG 2000 picture that is cut before its end is still shown, but opening the file says that it has less detail or other colours, instead of taking it for good.
 - The page about AI agents says which texts that look like a formula can be written in a CSV, and how changes are signed when there is no name of an author.
 - RustyImpress: in an ODP, an equation alone in a list comes back to its place and with its bullet or its number. Saving says that other programs do not show the bullet.
 - RustyImpress: in an ODP, the colours of a gradient that are of the theme are still of the theme when it is opened again, or saved as PPTX.
