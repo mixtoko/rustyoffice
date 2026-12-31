@@ -1007,6 +1007,9 @@ impl OdtWriter<'_> {
                 let _ = write!(pages, " ro:{name}=\"{}\"", pt(dist));
             }
         }
+        if p.exact != [false; 2] {
+            let _ = write!(pages, " ro:exact=\"{}\"", p.exact.map(|e| if e { "1" } else { "0" }).join(" "));
+        }
         if p.columns <= 1 && (p.column_gap - Page::default().column_gap).abs() > 0.05 {
             let _ = write!(pages, " ro:column-gap=\"{}\"", pt(p.column_gap));
         }

@@ -21,7 +21,10 @@ impl Found<'_> {
     }
     /// Whether it is of the sheet `name`. `own`: the formula is in it.
     pub fn of(&self, name: &str, own: bool) -> bool {
-        self.sheet.map_or(own, |s| s.strip_suffix('!') == Some(name) || sheet_name(s).to_lowercase() == name.to_lowercase())
+        self.sheet.map_or(own, |s| match s.strip_suffix('!') {
+            Some(s) if s.is_ascii() && name.is_ascii() && !s.starts_with('\'') => s.eq_ignore_ascii_case(name),
+            _ => sheet_name(s).to_lowercase() == name.to_lowercase(),
+        })
     }
 }
 

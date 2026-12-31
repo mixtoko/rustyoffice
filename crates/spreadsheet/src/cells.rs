@@ -194,11 +194,12 @@ impl Editor {
                 s.carry(l, i, op, touched)
             })
         } else {
-            self.change_unrecorded(l, all).map(|photos| {
-                self.note_move(l, i, op);
-                // A cell can come up twice: its first snapshot wins.
+            // A cell can come up twice: its first snapshot wins.
+            self.change_several(l, all, (i, focus), |s, l, mut photos| {
+                s.note_move(l, i, op);
                 let mut seen = std::collections::HashSet::with_capacity(photos.len());
-                self.record_cells(photos.into_iter().filter(|f| seen.insert(f.pos)).collect(), (i, focus));
+                photos.retain(|f| seen.insert(f.pos));
+                photos
             })
         };
         self.moving = false;

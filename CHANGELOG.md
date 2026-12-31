@@ -11,8 +11,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: an XLS says which of its comments are always shown, and whether they are printed at the end. They were all hidden, and never printed.
 - RustyCalc: the text that comes out of a shape is printed whole, also after the last row with something and in the next page. It was cut.
 - RustyCalc: a letter at the edge between two pages, in a cell wider than the paper or in a text that goes on over the next cells, is printed whole in the first one. Half of it was in each.
+- RustyCalc: in a big workbook, cells could be dragged to another place only a few times: then it said that the file was too big, until it was opened again.
+- RustyCalc: in a sheet of 100,000 rows, dragging some cells to another place, or typing or filling a few that a running sum depends on, takes about half the time, and undoing it is immediate.
 - RustyCalc: a line of text at the edge between two pages, in a row taller than the paper, is printed whole in the first one. Half of it was in each.
 - RustyWriter: a header and a footer that take the whole page no longer go over the text. As in LibreOffice, the text keeps a line on each page and what does not fit of them is cut. A picture as tall as the page stays under the text.
+- RustyWriter: a DOCX, DOC or RTF whose top or bottom margin is exact (below zero in the file) has its header or footer over the text, as in Word and LibreOffice, instead of pushing it. It stays so when saved in DOCX, RTF and ODT.
 - RustyWriter: the text boxes of a header or footer grow with their text, and those that do not fit under it go up, as in LibreOffice, instead of being cut by the edge of the paper. The same with what the text goes round.
 - RustyImpress and RustyDraw: the dots, dashes or lines that fill the tabs of an ODP or ODG are drawn. They were kept in the file but not seen.
 - Accessibility: Find a Command tells the order that is chosen while typing and with the arrows, and so do the lists of fonts and sizes.

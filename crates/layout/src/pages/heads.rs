@@ -128,9 +128,8 @@ impl Engine<'_> {
     /// Remembers what the header or footer just measured leaves.
     pub(super) fn keep_room(&mut self, p: &PageState, footer: bool, story: &Arc<Vec<Block>>, h: f32) {
         let s = self.doc.shape(p.sec);
-        let (margin, dist) = if footer { (s.margin[2], s.footer_dist) } else { (s.margin[0], s.header_dist) };
         let boxes = self.story_boxes.get(&(Arc::as_ptr(story) as usize, p.sec, footer)).cloned().unwrap_or_default();
-        self.rooms.push(Room { sec: p.sec, footer, slot: self.slot(p), story: story.clone(), page: (p.num, p.first_line), edge: if h > 0. { margin.max(dist + h) } else { margin }, boxes });
+        self.rooms.push(Room { sec: p.sec, footer, slot: self.slot(p), story: story.clone(), page: (p.num, p.first_line), edge: crowded::edge(s, footer, h), boxes });
     }
     /// The header and footer of a page, with what is behind them and the borders of the page.
     pub(super) fn head(&mut self, p: &PageState, provisional: bool) -> DrawList {
