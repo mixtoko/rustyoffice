@@ -529,6 +529,34 @@ fn text_to_columns_asks_only_if_something_is_lost() {
     assert!(b.app.prompt.is_none() && b.app.dialog.is_none());
     assert_eq!((shown(&b, 0, 0), shown(&b, 1, 1)), ("Ana".into(), "Gil".into()));
 }
+/// What separates the texts is proposed, with a title or without it.
+#[test]
+fn text_to_columns_proposes_the_separator() {
+    let cases: [(&[&str], &[bool; 4], &str); 8] = [
+        (&["Ana Ruiz", "Luis Gil"], &[false, false, false, true], ""),
+        (&["Name", "Ana Ruiz", "Luis Gil"], &[false, false, false, true], ""),
+        (&["Full name", "Ruiz, Ana", "Gil, Luis"], &[false, false, true, false], ""),
+        (&["a, b;c", "d;e"], &[false, true, false, false], ""),
+        (&["a b|c", "d, e|f"], &[false; 4], "|"),
+        (&["a b\tc", "d;e\tf"], &[true, false, false, false], ""),
+        // Decimals.
+        (&["10,5 €", "7,25 €"], &[false, false, false, true], ""),
+        (&["alone"], &[false, true, false, false], ""),
+    ];
+    for (texts, boxes, other) in cases {
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        b.wait();
+        // As texts: an amount typed in would be a number.
+        let cells = texts.iter().enumerate().map(|(k, t)| (k as u32, 0, format!("'{t}"))).collect();
+        b.app.edit(|e, v| e.write(&mut v.workbook, 0, cells));
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range { f0: 0, f1: texts.len() as u32 - 1, c0: 0, c1: 0 });
+        b.action(Action::Dialog(dialog::Act::Open(dialog::Open::Columns)));
+        let d = b.app.dialog.as_ref().unwrap();
+        let on: Vec<bool> = d.content().rows(d).iter().flatten().filter_map(|c| match c { dialog::Control::Checkbox { id: 10..=13, on, .. } => Some(*on), _ => None }).collect();
+        assert_eq!((on.as_slice(), d.text(1)), (boxes.as_slice(), other), "{texts:?}");
+    }
+}
 /// Cut by their place, with the mouse and with the keyboard.
 #[test]
 fn text_of_a_fixed_width() {
