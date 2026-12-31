@@ -1556,3 +1556,4 @@ el archivo ya no está en su sitio	the file is no longer in its place
 no tienes permiso para leer ese archivo	you do not have permission to read that file
 es una carpeta, y no un archivo	it is a folder, not a file
 a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores	the end of a picture of the PDF is missing: it is shown with less detail or with other colours
+Tardaría demasiado en calcularse: las fórmulas leen muchas celdas para tantos resultados	It would take too long to calculate: the formulas read many cells for so many results

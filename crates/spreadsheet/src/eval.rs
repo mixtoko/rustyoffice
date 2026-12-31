@@ -26,6 +26,10 @@ mod cache;
 mod totals;
 #[path = "eval_stats.rs"]
 mod stats;
+/// Upper regularized incomplete gamma function.
+pub(crate) fn gamma_right(a: f64, x: f64) -> f64 {
+    stats::gamma_pq(a, x).1
+}
 #[path = "eval_engineering.rs"]
 mod engineering;
 #[path = "eval_finance.rs"]
@@ -44,7 +48,7 @@ mod lambda;
 mod pivotdata;
 pub use cache::Cache;
 pub use more::{CALC, SPILL};
-pub(crate) use more::{erfc, normal_inv, is_array, is_legacy, variable_name};
+pub(crate) use more::{Working, erfc, normal_inv, is_array, is_legacy, variable_name};
 #[path = "eval_lift.rs"]
 mod lift;
 #[path = "eval_refs.rs"]
@@ -1373,27 +1377,9 @@ impl<'a> Ctx<'a> {
                 let found = match mode {
                     0 | 2 => self.lookup_in(&x, &l, 0, mode == 2, order < 0),
                     m => {
-                        let mut v = l.v.clone();
-                        if order < 0 {
-                            v.reverse();
-                        }
                         // It does not need to be sorted: the closest one is chosen.
-                        let side = if m < 0 { Ordering::Less } else { Ordering::Greater };
-                        let mut best: Option<usize> = None;
-                        for (i, y) in v.iter().enumerate() {
-                            if std::mem::discriminant(&x) != std::mem::discriminant(y) {
-                                continue;
-                            }
-                            let c = compare(y, &x);
-                            if c == Some(Ordering::Equal) {
-                                best = Some(i);
-                                break;
-                            }
-                            if c == Some(side) && best.is_none_or(|j| compare(y, &v[j]) == Some(side.reverse())) {
-                                best = Some(i);
-                            }
-                        }
-                        best.ok_or(ND).map(|i| if order < 0 { v.len() - 1 - i } else { i })
+                        self.spend(if self.cache.is_some() { 1 } else { l.v.len() as u64 });
+                        l.nearest(&x, m < 0, order < 0).ok_or(ND)
                     }
                 };
                 let i = match found {
@@ -1728,7 +1714,7 @@ impl<'a> Ctx<'a> {
                 "NETWORKDAYS" | "WORKDAY" => {
                     let (begin, b) = (num(0)?.floor(), num(1)?.trunc());
                     let holidays: std::collections::HashSet<i64> = if a.len() > 2 { self.nums(&a[2..])?.iter().map(|x| x.floor() as i64).collect() } else { Default::default() };
-                    let workday = |d: i64| !matches!(date(d, self.workbook.f1904).3, 0 | 6) && !holidays.contains(&d);
+                    let working = more::Working { rest: [false, false, false, false, false, true, true], holidays, f1904: self.workbook.f1904 };
                     let begin = begin as i64;
                     if !(0..2_958_466).contains(&begin) {
                         return Err(NUM);
@@ -1739,17 +1725,9 @@ impl<'a> Ctx<'a> {
                         }
                         let end = b as i64;
                         let (x, y, s) = if end >= begin { (begin, end, 1.) } else { (end, begin, -1.) };
-                        return Ok(Num((x..=y).filter(|d| workday(*d)).count() as f64 * s));
+                        return Ok(Num(working.count(x, y) as f64 * s));
                     }
-                    let (mut d, mut remaining) = (begin, b.abs());
-                    while remaining > 0. {
-                        d += b.signum() as i64;
-                        if !(0..2_958_466).contains(&d) {
-                            return Err(NUM);
-                        }
-                        remaining -= workday(d) as u8 as f64;
-                    }
-                    Num(d as f64)
+                    Num(working.after(begin, b).ok_or(NUM)? as f64)
                 }
                 "NPV" => {
                     let r = num(0)?;
@@ -2060,11 +2038,17 @@ impl<'a> Ctx<'a> {
             }
             "COMBIN" => {
                 let (x, k) = (num(0)?.trunc(), num(1)?.trunc());
-                if k < 0. || x < k || x > 1e6 {
+                if k < 0. || x < k {
                     return Err(NUM);
                 }
                 let k = k.min(x - k);
-                o((1..=k as u64).fold(1., |a, i| a * (x - k + i as f64) / i as f64).round())
+                // It only grows, and is soon more than a number can be.
+                let (mut c, mut i) = (1., 0.);
+                while i < k && f64::is_finite(c) {
+                    i += 1.;
+                    c = c * (x - k + i) / i;
+                }
+                o(c.round())
             }
             "RAND" => Ok(Num(random())),
             "RANDBETWEEN" => {

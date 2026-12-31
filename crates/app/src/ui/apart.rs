@@ -155,6 +155,10 @@ impl App {
         let sheets = self.sheet_view().map(|v| v.chosen_sheets()).unwrap_or_default();
         self.edit_apart(cells.saturating_mul(sheets.len() as u64), move |e, l| e.on_sheets(l, &sheets, &what), then)
     }
+    /// How many cells there are in the whole workbook: a new sheet may have to write them all.
+    pub(super) fn cells_of_book(&mut self) -> u64 {
+        self.sheet_view().map_or(0, |v| v.workbook.sheets.iter().map(|h| h.num_cells() as u64).sum())
+    }
     /// How many cells there may be in those ranges of the sheet in view.
     pub(super) fn cells_in(&mut self, v: &[::spreadsheet::Range]) -> u64 {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return 0 };

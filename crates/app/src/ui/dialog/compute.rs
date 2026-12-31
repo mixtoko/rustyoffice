@@ -95,12 +95,13 @@ impl App {
         let apply = |app: &mut App, v: &Values| -> Result<(), String> {
             let x = Consolidation { sources: ranges(app, v.raw(1))?, function: v.choice(2), top: v.on(3), left: v.on(4), links: v.on(5) };
             let to = cell(app, v.text(6))?;
-            let r = app.dialog_edit(|e, w| e.consolidate(&mut w.workbook, &x, to))?;
-            app.go_to_new_sheet(to.0);
-            if let Some(v) = app.sheet_view() {
-                v.go_to_cell(r.f0, r.c0);
-            }
-            Ok(())
+            let cells = app.cells_of_book();
+            app.dialog_apart(cells, move |e, l| e.consolidate(l, &x, to), move |app, r| {
+                app.go_to_new_sheet(to.0);
+                if let Some(v) = app.sheet_view() {
+                    v.go_to_cell(r.f0, r.c0);
+                }
+            }).map(drop)
         };
         let mut f = Form::new("Consolidar", items, Box::new(apply));
         f.cells = &[(1, Points::Several("\n")), (6, Points::Cell)];
@@ -217,7 +218,9 @@ impl App {
                 }
             };
             let (row, col) = (input(2)?, input(3)?);
-            app.dialog_edit(|e, w| e.insert_data_table(&mut w.workbook, t.0, t.1, row, col))
+            // Each result is a calculation of what depends on the cell, which may be the whole workbook.
+            let cells = app.cells_of_book().saturating_mul(super::super::apart::size(&t.1));
+            app.dialog_apart(cells, move |e, l| e.insert_data_table(l, t.0, t.1, row, col), |_, ()| ()).map(drop)
         };
         let mut f = Form::new("Tabla de datos", items, Box::new(apply));
         f.labels = 220.;
@@ -318,9 +321,8 @@ impl App {
                 _ => Analysis::Histogram(if v.text(8).is_empty() { None } else { Some(whole(8)?) }),
             };
             let titles = v.on(3);
-            let n = app.dialog_edit(|e, w| e.analyze(&mut w.workbook, j, r, titles, &what))?;
-            app.go_to_new_sheet(n);
-            Ok(())
+            let cells = app.cells_of_book();
+            app.dialog_apart(cells, move |e, l| e.analyze(l, j, r, titles, &what), |app, n| app.go_to_new_sheet(n)).map(drop)
         };
         let mut f = Form::new("Análisis estadístico", items, Box::new(apply));
         f.cells = &[(2, Points::Range)];
@@ -354,9 +356,8 @@ impl App {
             let season = if v.text(5).is_empty() { None } else { Some(whole(5)?) };
             // One step is no season: it is what the formula takes as finding it out.
             let o = Forecast { titles: v.on(2), ahead: whole(3)?, confidence: v.number(4)? / 100., season: season.map(|k| if k == 1 { 0 } else { k }) };
-            let n = app.dialog_edit(|e, w| e.forecast_sheet(&mut w.workbook, j, r, &o))?;
-            app.go_to_new_sheet(n);
-            Ok(())
+            let cells = app.cells_of_book();
+            app.dialog_apart(cells, move |e, l| e.forecast_sheet(l, j, r, &o), |app, n| app.go_to_new_sheet(n)).map(drop)
         };
         let mut f = Form::new("Hoja de previsión", items, Box::new(apply));
         f.cells = &[(1, Points::Range)];
@@ -382,7 +383,8 @@ impl App {
             let (j, r) = v.range(app, 7)?;
             let intensity = [TableStyleIntensity::Light, TableStyleIntensity::Media, TableStyleIntensity::Dark][v.choice(1).min(2)];
             let look = Look { color: v.color(2).unwrap_or(0x808080), intensity, titles: v.on(3), total: v.on(4), bands: v.on(5), first_column: v.on(6) };
-            app.dialog_edit(|e, w| e.autoformat(&mut w.workbook, j, r, &look))
+            let cells = app.cells_in(&[r]);
+            app.dialog_apart(cells, move |e, l| e.autoformat(l, j, r, &look), |_, ()| ()).map(drop)
         };
         let mut f = Form::new("Formato de tabla", items, Box::new(apply));
         f.cells = &[(7, Points::Range)];

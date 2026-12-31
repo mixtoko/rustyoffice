@@ -542,3 +542,54 @@ fn a_rule_takes_away_a_line() {
     assert_eq!(of(0), Some((Some(true), Some(false), Some(false))));
     assert_eq!(of(1), Some((Some(true), Some(true), Some(true))));
 }
+/// XMATCH and XLOOKUP with the closest one, by an index: the same as looking at all of them.
+#[test]
+fn the_closest_one() {
+    use std::cmp::Ordering;
+    use Value::*;
+    let mut seed = 3u64;
+    let mut next = |n: u64| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) % n
+    };
+    let mut some = |k: u64| match next(k) {
+        0 => Empty,
+        1 => Log(next(2) == 0),
+        2 => Error(DIV0),
+        3..=5 => Txt(["a", "B", "ñu", "", "Pan", "pan"][next(6) as usize].into()),
+        6 => Num(0.1 + 0.2),
+        7 => Num(0.3),
+        8 => Num(-0.),
+        _ => Num(next(12) as f64 - 4.),
+    };
+    for _ in 0..60 {
+        let v: Vec<Value> = (0..40).map(|_| some(20)).collect();
+        let l = cache::List::new(v.clone());
+        for _ in 0..30 {
+            let x = some(20);
+            for (below, last) in [(true, false), (true, true), (false, false), (false, true)] {
+                let mut order: Vec<usize> = (0..v.len()).collect();
+                if last {
+                    order.reverse();
+                }
+                let side = if below { Ordering::Less } else { Ordering::Greater };
+                let mut best: Option<usize> = None;
+                for i in order {
+                    let y = &v[i];
+                    if std::mem::discriminant(&x) != std::mem::discriminant(y) {
+                        continue;
+                    }
+                    let c = compare(y, &x);
+                    if c == Some(Ordering::Equal) {
+                        best = Some(i);
+                        break;
+                    }
+                    if c == Some(side) && best.is_none_or(|j| compare(y, &v[j]) == Some(side.reverse())) {
+                        best = Some(i);
+                    }
+                }
+                assert_eq!(l.nearest(&x, below, last), best, "{x:?} {below} {last} in {v:?}");
+            }
+        }
+    }
+}
