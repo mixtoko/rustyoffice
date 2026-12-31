@@ -125,7 +125,7 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 
 - Patrones y diseños, ocho diseños de serie, diapositivas importadas de otras presentaciones, álbumes de fotos.
 - Unas 120 formas, curvas con edición de puntos, grupos que se editan por dentro, guías, alinear y distribuir.
-- 22 transiciones, efectos de entrada, salida y énfasis, trayectorias, desencadenantes, sonido y vídeos que se ven dentro de su diapositiva.
+- 21 transiciones, efectos de entrada, salida y énfasis, trayectorias, desencadenantes, sonido y vídeos que se ven dentro de su diapositiva.
 - Consola del presentador con notas, cronómetro y miniaturas; puntero láser, lápiz y rotulador durante el pase.
 
 [Todo lo que hace RustyImpress](docs/features.es.md#rustyimpress)
