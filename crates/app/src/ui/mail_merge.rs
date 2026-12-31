@@ -707,7 +707,7 @@ impl App {
 
         o.push(Command::Rect { x: x0, y: y0, w, h: height, color: t.bar });
         o.push(Command::Rect { x: x0, y: y0, w: 1. / self.e, h: height, color: t.line });
-        self.areas.push(([x0, y0, w, height], Action::MailMerge(Oc::Nothing)));
+        self.panel([x0, y0, w, height], Action::MailMerge(Oc::Nothing));
         let (xi, wi) = (x0 + 12., w - 24.);
         let mut y = y0 + 6.;
         self.label(o, "Combinar correspondencia", xi, y + 12., 15., t.text, false);

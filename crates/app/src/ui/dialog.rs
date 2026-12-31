@@ -317,6 +317,10 @@ pub(super) trait Content {
     fn list_name(&self, _id: u8) -> &'static str {
         ""
     }
+    /// The list whose chosen row changes with what is typed, and is told while typing.
+    fn follows(&self, _d: &Dialog) -> Option<u8> {
+        None
+    }
     fn title(&self) -> String;
     /// Whether what it colours can follow the theme of the document. If not, it takes the colours of
     /// the theme as any other.

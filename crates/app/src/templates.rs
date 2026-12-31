@@ -145,7 +145,13 @@ pub fn blank_workbook(a: &Settings) -> Package {
 
 // ---------- User templates ----------
 
+/// In a test, only what it has put in its folder.
+#[cfg(test)]
+pub fn folder() -> Option<PathBuf> {
+    crate::settings::here("Templates")
+}
 /// The user's templates folder. It does not need to exist.
+#[cfg(not(test))]
 pub fn folder() -> Option<PathBuf> {
     let home = crate::platform::home_dir()?;
     let d = std::env::var_os("XDG_TEMPLATES_DIR").map(PathBuf::from).filter(|p| p.is_absolute()).or_else(|| {

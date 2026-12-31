@@ -461,6 +461,8 @@ impl App {
             let y1 = (bbox[1] + bbox[3]).min(area[1] + area[3]);
             if y1 > y0 {
                 access::row([bbox[0], y0, bbox[2], y1 - y0], chosen == Some(k));
+                // One that is seen only in part does not show it.
+                access::named([bbox[0], y0, bbox[2], y1 - y0], name);
                 self.areas.push(([bbox[0], y0, bbox[2], y1 - y0], Action::Common(*op)));
             }
         }

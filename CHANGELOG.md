@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- Accessibility: Find a Command tells the order that is chosen while typing and with the arrows, and so do the lists of fonts and sizes.
+- Accessibility: F6 also goes into the fields of the panels beside the document and of the find bar; Esc or F6 leave them.
+- Accessibility: the pin and the cross of a recent document, and a template that is seen only in part, have a name, with that of the document or the template. So do the lists and colours of the Properties panel in RustyImpress and RustyDraw.
+- Accessibility: two things of the same window are no longer called the same: the Replace field and its button, the crosses of the tabs and of the panels, the two rulers, the colours of a letter and of its underline, the options of printing and the fields of a dialog in rows.
 - Screen readers: buttons that show only a sign (those of finding and replacing, printing, reading, the groups and filters of a sheet, the crosses of the panels) are told by their name, and also the empty cells of the data of a chart, the index and shortcut lists and the search boxes that had none.
 - Screen readers: the options and rows of printing, the tabs of preferences and printing, the lists of styles, fonts, templates, objects and special characters, and what opens a list to choose from are told as what they are, with the one that is chosen.
 - F6 also goes to the panels beside the document (styles, navigator, changes, objects, watched cells, mail merge): the arrows go through what they have, Enter presses it, Page Up and Page Down move a long list and Esc goes back to the document.

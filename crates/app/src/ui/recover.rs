@@ -741,7 +741,9 @@ impl App {
             o.push(Command::Rect { x: x + 12., y: y0 + ROW_H - 1., w: w - 24., h: 1. / self.e, color: t.line });
             let mut bx = x + w - 20.;
             for (s, a) in [("Descartar", Op::Discard(i as u16)), ("Guardar en…", Op::SaveIn(i as u16)), ("Recuperar", Op::Recover(i as u16))] {
-                bx -= self.width(s, SIZE, false) + 28.;
+                let bw = self.width(s, SIZE, false) + 28.;
+                bx -= bw;
+                access::named_of([bx, y0 + 14., bw, 30.], s, title);
                 self.dialog_button(o, s, bx, y0 + 14., false, Action::Common(a), t);
                 bx -= 6.;
             }

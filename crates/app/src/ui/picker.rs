@@ -291,6 +291,9 @@ impl Picker {
         }
         self.from = self.from.min(self.rows.len().saturating_sub(MAX_ROWS));
     }
+    pub(super) fn chosen_row(&self) -> Option<usize> {
+        self.which
+    }
     fn step(&mut self, d: i64) {
         if self.rows.is_empty() {
             return;

@@ -29,11 +29,11 @@ impl Entry {
 /// By name.
 pub(super) type Entries = Vec<Entry>;
 
-/// None in tests.
+/// In a test, only what it has put in its folder.
 fn path() -> Option<PathBuf> {
-    if cfg!(test) {
-        return None;
-    }
+    #[cfg(test)]
+    return crate::settings::here("autotext.txt");
+    #[cfg(not(test))]
     crate::settings::config_dir().map(|d| d.join("autotext.txt"))
 }
 /// One line for each: the name (and the short one), a tab and the HTML without line breaks.
