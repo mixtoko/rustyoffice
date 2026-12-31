@@ -2063,7 +2063,7 @@ impl App {
                 match d.finished.get(&i).filter(|h| h.0 == px) {
                     Some((_, b)) => o.push(Command::Image { x: bx, y: by, w: tw, h: th, data: b.clone(), clip: [0.; 4] }),
                     None => {
-                        self.label(o, "…", bx + tw / 2., by + th / 2., 14., 0x909090, true);
+                        self.label(o, "…", bx + tw / 2., by + th / 2., 14., 0x707070, true);
                         if d.requested.insert((i, px)) {
                             if let Some(tx) = &d.worker {
                                 let _ = tx.send(Request { plan: plan.clone(), sheet: i, px });
@@ -2103,7 +2103,7 @@ impl App {
         match there {
             Some((_, b)) => o.push(Command::Image { x, y, w, h, data: b.clone(), clip: [0.; 4] }),
             None => {
-                self.label(o, "…", x + w / 2., y + h / 2., 14., 0x909090, true);
+                self.label(o, "…", x + w / 2., y + h / 2., 14., 0x707070, true);
             }
         }
         if there.is_none_or(|v| v.0 != px) && d.requested.insert((d.sheet, px)) {
