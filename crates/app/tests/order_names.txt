@@ -1034,6 +1034,7 @@ Writer >Formato/Alinear
 Writer >Formato/Listas
 Writer >Formato/Texto
 Writer >Herramientas/Arreglar las líneas
+Writer >Herramientas/Campos de combinación
 Writer >Herramientas/Idioma
 Writer >Insertar/Dibujar a mano
 Writer >Insertar/Objeto
