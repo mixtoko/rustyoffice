@@ -24,6 +24,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Charts: category names so long that they took half of the height go in several lines or, if their words do not fit, are cut before. The bars were flattened. Those that were seen well are as they were.
 - `--convert` and `--pdf` make a form that can be filled in from a text with form fields, as Export as PDF does. The fields went as plain text.
 - Find a Command: in a saved file, "sign" gives Sign Digitally before the pencil to sign by hand.
+- RustyImpress and RustyDraw: the percentage of the zoom is that of the real size, as in PowerPoint and in RustyWriter: 100 % is no longer whatever fits in the window, which has its own order. It stays when the window changes its size. The first time, they open fitted to the window.
 - The page about AI agents says which texts that look like a formula can be written in a CSV, and how changes are signed when there is no name of an author.
 
 ## [0.14.6-beta] - 2026-12-30

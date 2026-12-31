@@ -99,8 +99,9 @@ impl State {
 fn key(c: Component) -> &'static str {
     match c {
         Component::Calc => "zoom_calc",
-        Component::Impress => "zoom_impress",
-        Component::Draw => "zoom_draw",
+        // Not `zoom_impress` and `zoom_draw`, where 100 was the size that fits the window.
+        Component::Impress => "size_impress",
+        Component::Draw => "size_draw",
         _ => "zoom_writer",
     }
 }
@@ -149,7 +150,7 @@ impl App {
                     v.default_zoom(n as f32 / 100.);
                 }
             }
-            Some(View::Slides(v)) if v.zoom() == 1. => {
+            Some(View::Slides(v)) if v.fits() => {
                 if let Choice::Percent(n) = c {
                     v.set_zoom(n as f32 / 100.);
                 }
@@ -161,6 +162,11 @@ impl App {
     pub(in crate::ui) fn zoom_used(&mut self) {
         if self.is_reading() {
             return;
+        }
+        if let (Some(View::Slides(v)), Some(k)) = (self.view(), self.zoom_key()) {
+            if v.fits() {
+                return self.shared.zoom.set(k, Choice::Whole);
+            }
         }
         if let (Some(k), Some(z)) = (self.zoom_key(), self.zoom_now()) {
             self.shared.zoom.set(k, Choice::Percent((z * 100.).round() as u16));
@@ -204,7 +210,7 @@ impl App {
             Some(View::Slides(v)) => match c {
                 Choice::Percent(n) => v.set_zoom(n as f32 / 100.),
                 Choice::Width => v.fit_width(),
-                _ => v.set_zoom(1.),
+                _ => v.fit_window(),
             },
             _ => return,
         }
@@ -229,7 +235,7 @@ impl App {
                 v
             }
             Some(View::Sheet(_)) => vec![op(mark(false, "Ajustar a la selección"), "", set(Choice::Selection)), op(mark(false, "Ancho de los datos"), "", set(Choice::Width)), op(mark(false, "Todos los datos"), "", set(Choice::Whole))],
-            Some(View::Slides(_)) => vec![op(mark(now == 1., "Ajustar a la ventana"), "Ctrl+0", set(Choice::Whole)), op(mark(false, "Ajustar al ancho"), "", set(Choice::Width))],
+            Some(View::Slides(v)) => vec![op(mark(v.fits(), "Ajustar a la ventana"), "Ctrl+0", set(Choice::Whole)), op(mark(false, "Ajustar al ancho"), "", set(Choice::Width))],
             _ => return,
         };
         v.push(rule());
@@ -278,6 +284,30 @@ mod tests {
         }
         for s in ["", "7", "9999", "pages1", "pages99", "x"] {
             assert_eq!(Choice::parse(s), None, "{s}");
+        }
+    }
+    /// 100 % of a slide or of a drawing is its real size, whatever the window; Fit to Window is something else.
+    #[test]
+    fn a_hundred_is_the_real_size() {
+        for new in [Action::Impress(crate::ui::impress::Op::NewPresentation), Action::New] {
+            let mut b = Bench::new();
+            if new == Action::New { b.app.new_drawing() } else { drop(b.app.make(new)) }
+            b.paint();
+            let k = |b: &mut Bench| b.app.slides().unwrap().position.k;
+            let fit = k(&mut b);
+            assert!((b.app.zoom_now().unwrap() - fit * 0.75).abs() < 1e-3);
+            for (n, real) in [(100, 4. / 3.), (200, 8. / 3.), (50, 2. / 3.)] {
+                b.app.make(Action::Shared(Cmd::Zoom(Op::Set(Choice::Percent(n)))));
+                b.paint();
+                assert!((k(&mut b) - real).abs() < 1e-3 && b.app.zoom_now() == Some(n as f32 / 100.), "{n}");
+            }
+            // The next one opens the same.
+            b.app.make(Action::Impress(crate::ui::impress::Op::NewPresentation));
+            b.paint();
+            assert_eq!(b.app.zoom_now() == Some(0.5), new != Action::New);
+            b.app.make(Action::Zoom(0));
+            b.paint();
+            assert!(b.app.slides().unwrap().fits());
         }
     }
     #[test]
