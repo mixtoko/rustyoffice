@@ -328,6 +328,13 @@ fn leaves_and_accepts(starts: &[Start]) {
                         w.app.make(Action::Dialog(Act::Accept));
                     }
                     w.settle();
+                    // What another thread works out may not be there yet: again when it comes.
+                    while w.app.dialog.as_ref().is_some_and(|d| d.note.as_deref() == Some("Aún se está calculando")) {
+                        let e = w.rx.recv_timeout(std::time::Duration::from_secs(60)).expect("still working it out");
+                        w.app.handle_event(e);
+                        w.app.make(Action::Dialog(Act::Accept));
+                        w.settle();
+                    }
                     after.push((w.app.modal(), w.app.dialog.as_ref().and_then(|d| d.note.clone()), w.app.tabs.first().and_then(|t| t.note.clone())));
                 }
                 if after.len() == 2 && after[0] != after[1] {
