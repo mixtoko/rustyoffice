@@ -2181,7 +2181,14 @@ impl<'a> Ctx<'a> {
                 let d = day(0)?;
                 let kind = if n == "ISOWEEKNUM" { 21 } else { opt(1, 1.)? as i64 };
                 // Days elapsed in the year of that date.
-                let day_of_year = |d: i64| (1..=366).find(|k| date(d - k, f1904).0 != date(d, f1904).0).unwrap_or(1) - 1;
+                let day_of_year = |d: i64| {
+                    let (year, mut same, mut other) = (date(d, f1904).0, 0, 366);
+                    while other - same > 1 {
+                        let k = (same + other) / 2;
+                        *if date(d - k, f1904).0 == year { &mut same } else { &mut other } = k;
+                    }
+                    same
+                };
                 match kind {
                     21 => {
                         let thursday = d - (date(d, f1904).3 as i64 + 6) % 7 + 3;

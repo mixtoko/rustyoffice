@@ -63,7 +63,7 @@ fn those_that_did_not_end() {
         }
     }
     // The same many times, as a column of them is.
-    for f in ["=SUM(XMATCH(A1:A100000,A1:A100000,1))", "=SUM(XMATCH(A1:A100000,A1:A100000,-1,-1))", "=SUM(COMBIN(SEQUENCE(200000),100000))", "=SUM(WORKDAY(SEQUENCE(20000),1000000))", "=SUM(NETWORKDAYS(SEQUENCE(20000),2000000))"] {
+    for f in ["=SUM(XMATCH(A1:A100000,A1:A100000,1))", "=SUM(XMATCH(A1:A100000,A1:A100000,-1,-1))", "=SUM(COMBIN(SEQUENCE(200000),100000))", "=SUM(LEN(ASC(SEQUENCE(1000000))))", "=SUM(WORKDAY(SEQUENCE(20000),1000000))", "=SUM(NETWORKDAYS(SEQUENCE(20000),2000000))"] {
         let (_, t) = given(&mut l, &mut e, f);
         assert!(t < 2 * MOST, "{f}: {t:?}");
     }
@@ -92,6 +92,26 @@ fn working_days_by_weeks() {
             }
             assert_eq!(given(&mut l, &mut e, &format!("=WORKDAY.INTL(45049,{n},\"{rest}\",A1:A9)")).0, Some(Value::Num(d as f64)), "{n} {rest}");
         }
+    }
+}
+
+/// The week of each day of some years, as counting the days from the first of January tells it.
+#[test]
+fn weeks_of_the_year() {
+    let (mut l, mut e) = start();
+    for from in [1, 60, 366, 45_290, 2_958_400] {
+        let f = format!("=WEEKNUM(SEQUENCE(60,1,{from}),21)&\" \"&WEEKNUM(SEQUENCE(60,1,{from}),2)");
+        e.write(&mut l, 0, vec![(0, 5, format!("={}", crate::functions::to_local(&f[1..])))]).unwrap();
+        for i in 0..60 {
+            let d = from + i as i64;
+            let elapsed = |d: i64| (1..=366).find(|k| ooxml::format::date(d - k, false).0 != ooxml::format::date(d, false).0).unwrap() - 1;
+            let date = |d| ooxml::format::date(d, false);
+            let thursday = d - (date(d).3 as i64 + 6) % 7 + 3;
+            let (k, first) = (elapsed(d), date(d - elapsed(d)).3 as i64);
+            let is = format!("{} {}", elapsed(thursday) / 7 + 1, (k + (first - 1).rem_euclid(7)) / 7 + 1);
+            assert_eq!(crate::eval::cell_value(&l, &l.sheets[0], i, 5), Value::Txt(is.as_str().into()), "{d}");
+        }
+        e.undo(&mut l, false).unwrap();
     }
 }
 
