@@ -1118,7 +1118,7 @@ fn read(id: u64, path: &Path, (whole, unseen): (bool, bool), sender: &EventSende
                 sender(Event::Slides(id, p));
             }
             let (mut q, conv) = package()?;
-            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), margins: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], unfilled: vec![], pages: p, warnings: vec![], says: Default::default() };
+            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), margins: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], unfilled: vec![], clips: vec![], pages: p, warnings: vec![], says: Default::default() };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
             if p.pages.is_empty() && conv.iter().any(|w| w == crate::formats::CUT) {
                 return Err("El archivo está cortado: le falta el final.".into());
@@ -1689,6 +1689,7 @@ impl App {
         let t = self.theme();
         let (aw, ah) = (w as f32 / e, h as f32 / e);
         self.areas.clear();
+        self.access.panels.clear();
         self.mini_bar_new_frame();
         self.pointer.frame = None;
         access::begin(aw, ah, e);
@@ -1964,6 +1965,13 @@ impl App {
         }
         self.raw_label(o, s, x + 10., y + h / 2., SIZE, t.text, false);
         self.areas.push((c, a));
+        w
+    }
+    /// The same with only a sign, and what it is called.
+    #[allow(clippy::too_many_arguments)]
+    fn sign_button(&mut self, o: &mut Vec<Command>, (s, name): (&str, &str), x: f32, y: f32, h: f32, a: Action, t: &Theme) -> f32 {
+        let w = self.button(o, s, x, y, h, a, t);
+        access::named([x, y, w, h], name);
         w
     }
     fn cross(o: &mut Vec<Command>, x: f32, y: f32, r: f32, color: u32) {
@@ -2263,7 +2271,7 @@ impl App {
         o.push(Command::Rect { x, y, w, h, color: t.bar });
         o.extend(render::frame(x, y, w, h, 1., t.line));
         // The box covers what is underneath.
-        self.areas.push(([x, y, w, h], Action::TextField(FieldId::Search)));
+        self.panel([x, y, w, h], Action::TextField(FieldId::Search));
         // Right of the fields: options, the count and five buttons.
         let right_side = if w < 480. { 142. } else { 258. };
         let options = self.option_buttons(o, x + w - right_side - 4., y + 6., t);
@@ -2281,7 +2289,7 @@ impl App {
             let c = [x + 6., y + 6. + i as f32 * 34., wide.max(20.), 26.];
             let focus = self.focus == Some(which);
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-            o.extend(render::frame(c[0], c[1], c[2], c[3], if focus { 2. } else { 1. }, if focus { t.accent } else { t.line }));
+            o.extend(render::frame(c[0], c[1], c[2], c[3], if focus { 2. } else { 1. }, if focus { t.accent } else { t.handle }));
             if k.text.is_empty() {
                 self.label(o, track, c[0] + 8., c[1] + 13., SIZE, t.muted, false);
             }
@@ -2313,6 +2321,11 @@ impl App {
         let mut bx2 = x + w - 139.;
         let list = self.herr.list.is_some();
         for (s, a) in [("☰", Action::Herr(tools::Hr::FindAll)), ("⇄", Action::ReplaceField), ("‹", Action::Next(-1)), ("›", Action::Next(1)), ("×", Action::CloseSearch)] {
+            match s {
+                "☰" => access::named([bx2, y + 5., 26., 28.], "Todos los resultados"),
+                "⇄" => access::named([bx2, y + 5., 26., 28.], "Buscar y reemplazar"),
+                _ => {}
+            }
             if list && s == "☰" {
                 o.push(Command::Rect { x: bx2, y: y + 5., w: 26., h: 28., color: t.over });
             }
@@ -2327,6 +2340,7 @@ impl App {
         if changes.is_some() {
             let a = self.button(o, "Reemplazar", bx_replace + 4., y + 39., 28., Action::Replace(false), t);
             let b = self.button(o, "Todo", bx_replace + 8. + a, y + 39., 28., Action::Replace(true), t);
+            access::named([bx_replace + 8. + a, y + 39., b, 28.], "Reemplazar todo");
             self.new_format_button(o, bx_replace + 12. + a + b, y + 39., t);
         }
         self.paint_results(o, x, y + h + 4., w, t);
@@ -2556,6 +2570,10 @@ impl App {
         };
         if self.sorter_zoom(d) {
             return;
+        }
+        if let (0, Some(View::Slides(v))) = (d, self.tabs.get_mut(self.current).map(|p| &mut p.view)) {
+            v.fit_window();
+            return self.zoom_used();
         }
         self.zoom_with(new);
     }

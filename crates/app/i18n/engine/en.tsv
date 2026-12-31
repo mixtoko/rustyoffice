@@ -1546,3 +1546,13 @@ Los bordes de letra que no son iguales en los cuatro lados se guardan en ODT, pe
 el borde de color de las letras se guarda, pero otros programas no lo enseñan	the coloured outline of the letters is kept, but other programs do not show it
 en un PPTX la inclinación de las imágenes solo la enseña este programa: en los demás salen derechas	in a PPTX only this program shows the slant of the pictures: in others they are upright
 algunas formas inclinadas salen derechas	some slanted shapes are shown upright
+Las guías fonéticas que están sobre una parte de un campo se pierden.	Phonetic guides over a part of a field are lost.
+Las guías fonéticas que están sobre algo más que texto, como un campo, no se guardan en RTF.	Phonetic guides over more than text, such as a field, are not saved in RTF.
+Los encabezados y pies de una sección que empieza a mitad de página se guardan en ODT, pero otros programas enseñan los de la sección anterior.	The headers and footers of a section that begins in the middle of a page are saved in ODT, but other programs show those of the section before it.
+las viñetas de las ecuaciones que van solas se guardan, pero otros programas no las enseñan	the bullets of equations that are alone are saved, but other programs do not show them
+el pie de las diapositivas cuyo patrón no tiene sitio para él se pierde	the footer of the slides whose master has no place for it is lost
+las miniaturas de otras páginas puestas en una diapositiva se pierden	the thumbnails of other pages placed in a slide are lost
+el archivo ya no está en su sitio	the file is no longer in its place
+no tienes permiso para leer ese archivo	you do not have permission to read that file
+es una carpeta, y no un archivo	it is a folder, not a file
+a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores	the end of a picture of the PDF is missing: it is shown with less detail or with other colours

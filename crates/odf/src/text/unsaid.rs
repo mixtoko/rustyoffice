@@ -34,6 +34,7 @@ const LOST: [&str; 25] = [
 /// Where the text of a page goes, and borders that are not in all of its pages.
 pub(super) const UPRIGHT: &str = "La alineación vertical de la página se guarda en ODT, pero otros programas ponen el texto arriba.";
 pub(super) const SOME_PAGES: &str = "Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT, pero otros programas los enseñan en todas.";
+pub(super) const OTHER_HEADS: &str = "Los encabezados y pies de una sección que empieza a mitad de página se guardan en ODT, pero otros programas enseñan los de la sección anterior.";
 /// What is said of an RTF, that has no place for what an ODT keeps.
 const PAGE_IN_RTF: [(&str, &str); 2] = [
     (UPRIGHT, "La alineación vertical de la página no se guarda en RTF."),
@@ -52,10 +53,10 @@ const IN_RTF: [(usize, &str); 11] = [
     (UNSEEN, "Las imágenes y los cuadros de texto ocultos se ven en RTF."),
     (BOXED, "Los marcos de las ecuaciones se guardan en RTF, pero LibreOffice no los enseña."),
 ];
-/// What is said of an RTF instead of something that is said of an ODT. It has words for the borders that an ODT has not, and
-/// for the numbering all in figures.
+/// What is said of an RTF instead of something that is said of an ODT. It has words for the borders that an ODT has not,
+/// for the numbering all in figures and for the headers of each section.
 pub(super) fn in_rtf(said: &str) -> Option<String> {
-    if said == LOST[BORDERS] || said == LOST[LEGAL] {
+    if said == LOST[BORDERS] || said == LOST[LEGAL] || said == OTHER_HEADS {
         return None;
     }
     let own = IN_RTF.iter().find(|x| LOST[x.0] == said).map(|x| x.1).or_else(|| PAGE_IN_RTF.iter().find(|x| x.0 == said).map(|x| x.1));

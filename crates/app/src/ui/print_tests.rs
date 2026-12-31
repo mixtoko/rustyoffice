@@ -250,7 +250,7 @@ fn slides_with_notes_and_handouts() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: i });
         p
     };
-    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![], says: Default::default() };
+    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![], clips: vec![], says: Default::default() };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("laminas-lp", "Laser\\n", "Laser");
@@ -363,7 +363,7 @@ fn links_between_slides_go_to_the_pdf() {
     open(&mut b, &r);
     let leads = |out: &Path| String::from_utf8_lossy(&std::fs::read(out).unwrap()).matches("/Dest[").count();
     let out = d.join("a.pdf");
-    b.app.export(out.clone());
+    b.app.export(out.clone(), true);
     until(&mut b, |a| a.tabs[0].conversion.is_none());
     assert_eq!((pdf_pages(&std::fs::read(&out).unwrap()), leads(&out)), (3, 2));
     // From the dialog, with the hidden one and without bookmarks.
@@ -477,11 +477,11 @@ fn hidden_slides_are_left_out_of_the_pdf() {
         p
     };
     let hidden = vec![false, true, false, false, true];
-    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![], says: Default::default() };
+    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![], clips: vec![], says: Default::default() };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let out = d.join("a.pdf");
-    b.app.export(out.clone());
+    b.app.export(out.clone(), true);
     until(&mut b, |a| a.tabs[0].conversion.is_none());
     assert_eq!(pdf_pages(&std::fs::read(&out).unwrap()), 3);
     let Some(t) = b.app.basic_job(Target::File(out)) else { panic!() };
@@ -578,7 +578,7 @@ fn the_paper_is_laid_out_here_and_the_preview_shows_it() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: 0xFF0000 + i });
         p
     };
-    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![Default::default(); 7], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![], says: Default::default() };
+    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![Default::default(); 7], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![], clips: vec![], says: Default::default() };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("folleto-lp", "Laser\\n", "Laser");
@@ -896,6 +896,51 @@ fn form_fields_and_tags() {
     b.app.make(Action::ExportPdf);
     assert!(dialog(&b).tagged);
     key(&mut b, Key::Esc, false, None);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+/// They are found in the other formats of a text too, just opened.
+#[test]
+fn the_form_fields_of_an_odt_go_to_its_pdf() {
+    let d = dir("formulario-odt");
+    let first = d.join("f.docx");
+    std::fs::write(&first, form_docx()).unwrap();
+    let mut b = Bench::new();
+    open(&mut b, &first);
+    for name in ["f.odt", "f.fodt", "plain.odt"] {
+        let r = d.join(name);
+        if name == "plain.odt" {
+            b = Bench::new();
+            b.app.new_document();
+        }
+        // A flat file is only read: it is made from the parts of the other one.
+        if name == "f.fodt" {
+            let mut q = ooxml::Package::open(&d.join("f.odt")).unwrap();
+            let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+            let flat = c.replace("office:document-content", "office:document").replacen("<office:document ", "<office:document office:mimetype=\"application/vnd.oasis.opendocument.text\" ", 1);
+            std::fs::write(&r, flat).unwrap();
+        } else {
+            b.app.convert_to(&r).unwrap();
+        }
+        let mut o = Bench::new();
+        open(&mut o, &r);
+        o.app.make(Action::ExportPdf);
+        if name == "plain.odt" {
+            assert!(!super::extras::file_has_forms(&r) && !dialog(&o).forms);
+            continue;
+        }
+        until(&mut o, |a| a.imp.dialog.as_ref().is_some_and(|d| d.panes[0].1.contains(&Row::Forms)));
+        let output = d.join("f.pdf");
+        let Some(WindowCommand::SaveAs { id, .. }) = key(&mut o, Key::Enter, false, None) else { panic!("asks for the file") };
+        o.app.handle_event(Event::Save(id, Some(output.clone())));
+        until(&mut o, |a| a.tabs[0].conversion.is_none());
+        let t = String::from_utf8_lossy(&std::fs::read(&output).unwrap()).into_owned();
+        let fields = |t: &str| ["/FT/Tx", "/FT/Btn", "/FT/Ch"].map(|k| t.matches(k).count());
+        assert!(t.contains("/AcroForm") && !fields(&t).contains(&0), "{name}");
+        // From the command line, the same ones.
+        crate::convert(&r, &output, false).unwrap();
+        assert_eq!(fields(&String::from_utf8_lossy(&std::fs::read(&output).unwrap())), fields(&t), "{name}");
+    }
     let _ = std::fs::remove_dir_all(d);
 }
 

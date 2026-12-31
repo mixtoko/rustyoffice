@@ -40,9 +40,9 @@ Para o espaço antes e depois e os recuos:
 As do documento estão sempre na barra de baixo. Para as de uma parte, selecione-a.
 * Pôr um papel timbrado | cabeçalho, logotipo
 Escreva o nome e o endereço.
-Se for só para a primeira página, marque {}.
+Se for só para a primeira página, marque {} e escreva-o na guia {}.
 * Numerar as páginas | número de página, rodapé
-Escolha {} ou {}.
+O número já está lá, no centro. Para pôr também quantas são, escreva “de” depois e clique em {}.
 * Numerar a partir da segunda página | capa sem número, deslocamento de página
 Ponha o número no rodapé.
 Marque {}: a capa fica sem número.
@@ -72,6 +72,11 @@ Abra a versão nova e escolha depois a antiga.
 * Pôr uma nota de rodapé | nota de fim, referência
 Ponha o cursor depois da palavra.
 Para mudar os números ou o lugar:
+* Citar um livro e fazer a bibliografia | citação, referências, fontes, ABNT, APA
+Depois do que você cita, escolha {}. Na primeira vez, escreva os dados da fonte; depois, procure-a na lista.
+Onde fica a lista de fontes, escolha {} no mesmo menu.
+Para corrigir uma fonte ou mudar o estilo das citações, escolha ali {}.
+Se faltar alguma fonte na bibliografia, atualize-a.
 * Repetir os títulos de uma tabela | cabeçalho da tabela em cada página
 Ponha o cursor na tabela.
 Digite 1 em {}.
@@ -84,7 +89,7 @@ Escolha {} e arraste a imagem para o seu lugar.
 * Pôr uma legenda em uma imagem | numerar as figuras, lista de figuras
 Clique na imagem.
 Escolha o rótulo e digite o texto: o número entra sozinho.
-Para ter a lista de todas, escolha {}.
+Para ter a lista de todas, ponha o cursor onde a quer e escolha {}.
 * Colar sem cores nem fontes | limpar formatação direta, texto sem formatação
 Se já estiver colado, selecione-o.
 * Tapar dados antes de enviar | censura, tarja, anonimizar
@@ -150,7 +155,7 @@ Clique duas vezes no gráfico para alterá-lo.
 Selecione as células antes de escrever.
 Escolha {}.
 * Separar nome e sobrenome | texto para colunas, dividir
-Selecione a coluna.
+Se houver dados à direita, insira antes colunas vazias. Selecione a coluna dos nomes.
 Marque o que os separa.
 * Tirar as linhas repetidas | duplicatas, únicos
 Vá para a lista.
@@ -170,7 +175,8 @@ Um número e Enter vão para esse slide.
 * Colocar uma imagem | foto, logotipo, cortar
 Para tirar o que sobra, selecione-a.
 * Escrever anotações para quem apresenta | anotações do orador, página de anotações
-Escreva embaixo do slide.
+Clique embaixo do slide, em {}, e escreva.
+Se esse lugar não aparecer:
 Para imprimi-las, escolha {} em {}.
 * Ler as anotações enquanto se apresenta | console do apresentador, modo de exibição do apresentador, duas telas
 Pressione C: aparecem as anotações, o relógio e o próximo slide.
@@ -179,6 +185,7 @@ Marque {} e clique em {}.
 * Mudar o aspecto de todos | tema, modelo, plano de fundo
 Para mudar só as cores ou a fonte:
 * Pôr o logotipo em todos | slide mestre
+Clique na primeira miniatura à esquerda, que é a que vale para todos.
 Para voltar aos slides:
 * Fazer algo aparecer ao clicar | animação, efeito de entrada
 Selecione o objeto e escolha o efeito.

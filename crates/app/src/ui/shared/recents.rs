@@ -223,6 +223,7 @@ impl App {
                 let color = if r.pinned { t.accent } else { t.muted };
                 crate::launcher::pin(o, q[0] + 12., q[1] + 11., color);
             }
+            access::named_of(q, if r.pinned { "Quitar de los fijados" } else { "Fijar en la lista" }, &name);
             self.areas.push((q, own(Op::Pin(i as u8))));
             if over || i == p.at {
                 let q = [c[0] + c[2] - 28., yy + 9., 22., 22.];
@@ -230,6 +231,7 @@ impl App {
                 if inside(q, self.mouse.0, self.mouse.1) {
                     self.help = Some(("Quitar de la lista (Supr)", q[0], q[1] + q[3]));
                 }
+                access::named_of(q, "Quitar de la lista", &name);
                 self.areas.push((q, own(Op::Remove(i as u8))));
             }
         }

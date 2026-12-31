@@ -46,7 +46,7 @@ impl App {
             // As it is, with its password if it has one. What it says of people may be from before it was asked to go.
             std::fs::copy(&p.path, &f).map_err(|e| e.to_string())?;
             crate::platform::make_private(&f);
-            let old = std::fs::read(&f).map_err(|e| e.to_string())?;
+            let old = std::fs::read(&f).map_err(ooxml::why_not_read)?;
             let (new, told) = crate::ui::tools::properties::outgoing_file(&p.path, &old, p.password.as_ref());
             if let Some(b) = new {
                 ooxml::save_atomic(&f, &b).map_err(|e| e.to_string())?;

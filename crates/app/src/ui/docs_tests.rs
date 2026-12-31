@@ -259,6 +259,15 @@ fn tables_are_right() {
     set_global(Lang::Es);
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+/// "None" and "Random" are in the list, and are not kinds.
+#[test]
+fn as_many_transitions_as_it_says() {
+    let n = presentation::transition::KINDS.len() - 2;
+    for (file, says) in [("docs/features.md", "kinds of transition ("), ("docs/features.es.md", "tipos de transición ("), ("README.md", "transitions, "), ("README.es.md", "transiciones, ")] {
+        let t = std::fs::read_to_string(format!("{}/../../{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        assert!(t.contains(&format!(" {n} {says}")), "{file}: they are {n}");
+    }
+}
 /// `PLACES=file cargo test -p app list_places -- --ignored` writes where everything is.
 #[test]
 #[ignore = "it writes a list to look at"]

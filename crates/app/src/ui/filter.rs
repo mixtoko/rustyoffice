@@ -283,6 +283,7 @@ impl App {
     pub(super) fn filter_buttons(&mut self) {
         let Some(View::Sheet(v)) = self.view() else { return };
         let b = v.buttons.clone();
+        b.iter().for_each(|(c, col)| access::named(*c, &format!("{}: {}", crate::lang::tr("Filtro"), ::spreadsheet::r1c1::column(*col))));
         self.areas.extend(b.into_iter().map(|(c, col)| (c, Action::FilterMenu(col))));
     }
     pub(super) fn paint_filter(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {

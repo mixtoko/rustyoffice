@@ -875,7 +875,7 @@ no se está escribiendo	non se está a escribir
 no se ha podido hacer	non se puido facer
 no se puede editar	non se pode editar
 tiene algo que no se sabe cambiar	ten algo que non se sabe cambiar
-Haga clic para añadir notas	Prema para engadir notas
+Haz clic para añadir notas	Prema para engadir notas
 Nueva	Nova
 Organizar	Dispor
 Transición	Transición
@@ -944,10 +944,10 @@ Borrar	Eliminar
 Debe dar VERDADERO; como si fuera la de la primera celda	Debe dar VERDADERO; coma se fose a da primeira cela
 Solo lo dice; se puede dejar o cancelar.	Só o di; pódese deixar ou cancelar.
 Hoja1	Folla1
-Haga clic para añadir un título	Prema para engadir un título
-Haga clic para añadir un subtítulo	Prema para engadir un subtítulo
-Haga clic para añadir texto	Prema para engadir texto
-Haga clic para añadir una imagen	Prema para engadir unha imaxe
+Haz clic para añadir un título	Prema para engadir un título
+Haz clic para añadir un subtítulo	Prema para engadir un subtítulo
+Haz clic para añadir texto	Prema para engadir texto
+Haz clic para añadir una imagen	Prema para engadir unha imaxe
 Supr	Supr
 Intro	Intro
 Inicio	Inicio
@@ -960,7 +960,6 @@ no se pudo preparar la conversión: {}	non se puido preparar a conversión: {}
 no se pudo iniciar LibreOffice: {}	non se puido iniciar LibreOffice: {}
 no se pudo abrir: {}	non se puido abrir: {}
 no se ha guardado: {}	non se gardou: {}
-Primera página distinta	Primeira páxina distinta
 No se ha impreso: {}	Non se imprimiu: {}
 Sin impresoras: {}	Sen impresoras: {}
  × {} copias	 × {} copias
@@ -1541,7 +1540,7 @@ Exportadas {} diapositivas como {}-N.png	Exportadas {} diapositivas como {}-N.pn
 Este tiempo en todas	Este tempo en todas
 Pasar al hacer clic	Pasar ao premer
 Pasar sola a los {} s	Pasar soa aos {} s
-Pares e impares distintos	Pares e impares distintas
+Pares e impares diferentes	Pares e impares diferentes
 Página X de Y	Páxina X de Y
      Bordes de página…	     Bordos de páxina…
      Formato de página…	     Formato de páxina…
@@ -4962,8 +4961,8 @@ Tamaño del segundo (%)	Tamaño do segundo (%)
 Unidad base	Unidade base
 Van aparte las últimas de la tabla.	Van á parte as últimas da táboa.
 Otros	Outros
-Haga clic para cambiar el estilo del texto	Prema para cambiar o estilo do texto
-Haga clic para cambiar el estilo del título	Prema para cambiar o estilo do título
+Haz clic para cambiar el estilo del texto	Prema para cambiar o estilo do texto
+Haz clic para cambiar el estilo del título	Prema para cambiar o estilo do título
 Segundo nivel	Segundo nivel
 Tercer nivel	Terceiro nivel
 Cuarto nivel	Cuarto nivel
@@ -5467,9 +5466,9 @@ El esquema es solo texto: el formato se cambia en la vista Normal	O esquema é s
 Entre lo elegido no hay líneas que puedan cambiar de nivel	Entre o elixido non hai liñas que poidan cambiar de nivel
 una presentación admite hasta {} diapositivas desde un esquema	unha presentación admite ata {} diapositivas desde un esquema
 Presentaciones y esquemas	Presentacións e esquemas
-Haga clic para añadir un gráfico	Prema para engadir unha gráfica
-Haga clic para añadir una tabla	Prema para engadir unha táboa
-Haga clic para añadir audio o vídeo	Prema para engadir son ou vídeo
+Haz clic para añadir un gráfico	Prema para engadir unha gráfica
+Haz clic para añadir una tabla	Prema para engadir unha táboa
+Haz clic para añadir audio o vídeo	Prema para engadir son ou vídeo
 1 tabla actualizada	1 táboa actualizada
 {} tablas actualizadas	{} táboas actualizadas
 Actualizar los datos traídos	Actualizar os datos traídos
@@ -6640,3 +6639,22 @@ Este campo tomaba su valor de los datos del documento: ahora se queda con lo que
 Los decimales van de 0 a 15	Os decimais van de 0 a 15
 Las cifras enteras van de 0 a 15	As cifras enteiras van de 0 a 15
 Escribe el alto de la fila	Escribe a altura da fila
+La lista de esta celda solo admite estos valores:	A lista desta cela só admite estes valores:
+Índice alfabético {}	Índice alfabético {}
+Normal (web)	Normal (web)
+HTML con formato previo	HTML con formato previo
+Encabezado del índice alfabético	Cabeceira do índice alfabético
+Dirección del sobre	Enderezo do sobre
+Remitente del sobre	Remitente do sobre
+Texto sin interpretar	Texto sen interpretar
+Leyenda de tabla	Lenda de táboa
+Leyenda debajo de la tabla	Lenda debaixo da táboa
+Campos de combinación	Campos de combinación
+Todos los resultados	Todos os resultados
+Excepción	Excepción
+Buscar y reemplazar	Buscar e substituír
+Reemplazar todo	Substituír todo
+Regla horizontal	Regra horizontal
+Regla vertical	Regra vertical
+Color del subrayado	Cor do subliñado
+Borde del fondo de los datos	Bordo do fondo dos datos

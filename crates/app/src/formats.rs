@@ -215,7 +215,7 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
 /// shows them (`embedded::shown`) or does not look at them.
 /// `once`: it is only read, and big sheets do not have to be compressed.
 fn read_unpainted(p: &Path, once: bool) -> Result<(Vec<u8>, Vec<String>), String> {
-    interpret(p, std::fs::read(p).map_err(|e| e.to_string())?, once)
+    interpret(p, std::fs::read(p).map_err(ooxml::why_not_read)?, once)
 }
 /// The warning of a file that is not whole. It is not written over, in case somebody can get more from it.
 pub const CUT: &str = "el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre";
@@ -615,7 +615,7 @@ fn inside_for_office(b: Vec<u8>, lost: &mut Vec<String>) -> Vec<u8> {
 
 /// An OpenDocument file as it is, without its password.
 pub fn opendocument(p: &Path) -> Result<Vec<u8>, String> {
-    crate::encrypted::open_odf(p, std::fs::read(p).map_err(|e| e.to_string())?)
+    crate::encrypted::open_odf(p, std::fs::read(p).map_err(ooxml::why_not_read)?)
 }
 /// One that is not in the disk, like the version another keeps, as OOXML and with the extension that says its kind.
 pub fn from_opendocument(b: &[u8]) -> Result<(Vec<u8>, &'static str), String> {

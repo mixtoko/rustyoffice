@@ -41,6 +41,7 @@ Help(Agents)	mcp; artificial intelligence; assistant; copilot; chatgpt; claude
 Help(About)	version; product information
 Image	insert picture; picture from file; picture; insert image; pictures; online pictures; photo
 Signing(ExportSigned)	digital signature; sign document; certificate
+~Firmar digitalmente…	!sign
 ~Quitar formato	clear formatting; clear all formatting; remove formatting
 ~Tamaño de la letra	font size
 ~Color de la letra	font color; text color
@@ -281,6 +282,8 @@ Spell(Check)	editor
 ObjectsPane(Toggle)	selection pane; navigator; hide object; navigation pane; select objects
 MailMerge(Find)	find entry; search recipients; find record
 MailMerge(Shade)	highlight merge fields; field shadings
+Ribbon(Part(Address))	insert address block
+Ribbon(Part(Greeting))	salutation; insert greeting line; dear
 Shared(Object(Picture))	paste special; paste as bitmap; copy as picture
 ~Ir al principio del documento	beginning of document; first page
 ~Ir al final del documento	last page

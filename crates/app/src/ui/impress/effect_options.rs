@@ -141,12 +141,12 @@ impl App {
         let read = || {
             use std::io::Read;
             let bad = "solo se pueden usar sonidos WAV de hasta 50 MB";
-            let m = std::fs::metadata(path).map_err(|e| e.to_string())?;
+            let m = std::fs::metadata(path).map_err(ooxml::why_not_read)?;
             if !m.is_file() || m.len() > MAX_SOUND as u64 {
                 return Err(bad.to_string());
             }
             let mut b = vec![];
-            std::fs::File::open(path).map_err(|e| e.to_string())?.take(MAX_SOUND as u64 + 1).read_to_end(&mut b).map_err(|e| e.to_string())?;
+            std::fs::File::open(path).map_err(ooxml::why_not_read)?.take(MAX_SOUND as u64 + 1).read_to_end(&mut b).map_err(|e| e.to_string())?;
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             if is_wav(&b) { Ok((b, name)) } else { Err(bad.to_string()) }
         };

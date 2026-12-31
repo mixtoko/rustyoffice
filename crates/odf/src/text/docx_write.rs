@@ -130,6 +130,8 @@ struct DocxWriter<'a> {
     change: Option<(usize, Mark)>,
     /// What closes the text with a phonetic guide that is being written.
     ruby: String,
+    /// What goes before and after the result of the field that comes, when it has a guide over it.
+    guided: Option<(String, String)>,
     /// The change that is all of it, which goes around it and not inside.
     ruby_change: Option<usize>,
     /// The tracked change of format of the text being written, and how many there have been.
@@ -198,6 +200,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         next_bookmark: 1,
         change: None,
         ruby: String::new(),
+        guided: None,
         ruby_change: None,
         format: None,
         formats: 0,
@@ -1085,11 +1088,11 @@ impl DocxWriter<'_> {
                     self.run(o, &r, "<w:fldChar w:fldCharType=\"end\"/>");
                 }
                 // Inside one that says all of it.
-                Ins::Field { text, pc, .. } if super::forms::whole_field(&p.ins, n) => self.run(o, &rpr(pc, None), &format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(text))),
+                Ins::Field { text, pc, .. } if super::forms::whole_field(&p.ins, n) => self.shown_of_field(o, &rpr(pc, None), &format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(text))),
                 Ins::Field { field: Field::Formula(f), text, pc } => {
                     let r = rpr(pc, None);
                     let _ = write!(o, "<w:fldSimple w:instr=\" ={} \">", xml_escape(f));
-                    self.run(o, &r, &format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(text)));
+                    self.shown_of_field(o, &r, &format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(text)));
                     o.push_str("</w:fldSimple>");
                 }
                 Ins::Field { field: Field::If(c), text, pc } => {
@@ -1168,12 +1171,14 @@ impl DocxWriter<'_> {
                     // A simple one would stay when what is in it goes.
                     if self.change.is_some() && format.is_empty() {
                         let mark = |k: &str| format!("<w:fldChar w:fldCharType=\"{k}\"/>");
-                        for x in [mark("begin"), format!("<w:instrText xml:space=\"preserve\">{instr}</w:instrText>"), mark("separate"), text, mark("end")] {
+                        for x in [mark("begin"), format!("<w:instrText xml:space=\"preserve\">{instr}</w:instrText>"), mark("separate")] {
                             self.run(o, &r, &x);
                         }
+                        self.shown_of_field(o, &r, &text);
+                        self.run(o, &r, &mark("end"));
                     } else {
                         let _ = write!(o, "<w:fldSimple w:instr=\"{instr}\"{format}>");
-                        self.run(o, &r, &text);
+                        self.shown_of_field(o, &r, &text);
                         o.push_str("</w:fldSimple>");
                     }
                 }
@@ -1210,18 +1215,27 @@ impl DocxWriter<'_> {
                     }
                     let half = |v: f32| (v * 2.).round();
                     let (begin, end) = self.around();
-                    self.ruby_change = self.change.as_ref().map(|c| c.0);
-                    let _ = write!(
-                        o,
+                    let mut start = format!(
                         "{begin}<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"{}\"/><w:hps w:val=\"{}\"/><w:hpsRaise w:val=\"{}\"/><w:hpsBaseText w:val=\"{}\"/><w:lid w:val=\"{}\"/></w:rubyPr><w:rt>",
                         r.align.word(), half(size), half(r.raise.unwrap_or(base)), half(base), xml_escape(pc.lang.as_deref().unwrap_or("ja-JP"))
                     );
-                    self.ruby = format!("</w:rubyBase></w:ruby></w:r>{end}");
+                    let end = format!("</w:rubyBase></w:ruby></w:r>{end}");
+                    // It goes around the change, and has none inside.
+                    let ruby_change = self.change.as_ref().map(|c| c.0);
+                    let before = (std::mem::replace(&mut self.ruby, end.clone()), std::mem::replace(&mut self.ruby_change, ruby_change));
                     let text = format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(&r.text));
-                    self.run(o, &rpr(&pc, r.style.as_deref().map(|s| self.id(s)).as_deref()), &text);
-                    o.push_str("</w:rt><w:rubyBase>");
-                    open.add(self.ruby.clone());
+                    let look = rpr(&pc, r.style.as_deref().map(|s| self.id(s)).as_deref());
+                    self.run(&mut start, &look, &text);
+                    start.push_str("</w:rt><w:rubyBase>");
+                    if super::ruby::over_field(&p.ins, n) {
+                        (self.ruby, self.ruby_change) = before;
+                        self.guided = Some((start, end));
+                        continue;
+                    }
+                    o.push_str(&start);
+                    open.add(end);
                 }
+                Ins::RubyEnd if self.ruby.is_empty() => self.guided = None,
                 Ins::RubyEnd => {
                     let end = std::mem::take(&mut self.ruby);
                     open.close(o, &end);
@@ -1375,6 +1389,16 @@ impl DocxWriter<'_> {
             }
             None => (String::new(), String::new()),
         }
+    }
+    /// The result of a field, with its guide if it has one.
+    fn shown_of_field(&mut self, o: &mut String, rpr: &str, x: &str) {
+        let Some((start, end)) = self.guided.take() else { return self.run(o, rpr, x) };
+        o.push_str(&start);
+        let was = std::mem::replace(&mut self.ruby_change, self.change.as_ref().map(|c| c.0));
+        self.ruby = end;
+        self.run(o, rpr, x);
+        o.push_str(&std::mem::take(&mut self.ruby));
+        self.ruby_change = was;
     }
     /// A run of text, inside its tracked change if there is one.
     fn run(&self, o: &mut String, rpr: &str, x: &str) {

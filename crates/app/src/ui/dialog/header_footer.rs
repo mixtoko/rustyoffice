@@ -131,6 +131,12 @@ impl Content for HeaderFooter {
     fn follows_theme(&self) -> bool {
         false
     }
+    fn list_name(&self, id: u8) -> &'static str {
+        match id {
+            COLOR => "Color del texto",
+            _ => "",
+        }
+    }
     fn title(&self) -> String {
         name("Encabezado y pie de página")
     }

@@ -109,7 +109,7 @@ fn said(e: &str) -> String {
 /// The bytes of a file, if it is one and it is not too large.
 fn bytes_of(p: &Path) -> Result<Vec<u8>, String> {
     use std::io::Read as _;
-    let m = std::fs::metadata(p).map_err(|e| e.to_string())?;
+    let m = std::fs::metadata(p).map_err(ooxml::why_not_read)?;
     if !m.is_file() {
         return Err(said("No es un archivo"));
     }

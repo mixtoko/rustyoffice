@@ -1602,3 +1602,19 @@ fn many_merged_ranges_do_not_slow_the_heights() {
     let took = t.elapsed();
     assert!(took.as_secs() < 2, "{took:?}");
 }
+/// A carriage return is not read back from the file: a formula that gives one, or a text that brings it, does not
+/// stop the workbook from being saved.
+#[test]
+fn carriage_returns_do_not_stop_saving() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "=\"a\"&CHAR(13)&CHAR(10)&\"b\""), ("A2", "=CHAR(13)"), ("A3", "=LEN(A1)")]);
+    let back = saved(&mut e, &l);
+    assert_eq!((ve(&back, 0, "A1").as_str(), ve(&back, 0, "A2").as_str(), ve(&back, 0, "A3").as_str()), ("a\nb", "", "4"));
+    assert_eq!(f(&back, 0, "A1"), f(&l, 0, "A1"));
+    // From an XML, as it is: its figures are too many for a number.
+    let x = b"<r><d a='999999\r\n9999999999'/><d a='b'/></r>";
+    let c = crate::brought::choices(x).unwrap();
+    let t = crate::brought::extract(x, &c.list[c.best].which).unwrap();
+    e.put_brought(&mut l, 0, (5, 0), &t, None).unwrap();
+    assert_eq!(ve(&saved(&mut e, &l), 0, "A7"), "999999\n9999999999");
+}

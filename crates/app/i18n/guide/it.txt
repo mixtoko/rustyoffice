@@ -40,9 +40,9 @@ Per lo spazio prima e dopo e i rientri:
 Quelle del documento sono sempre nella barra in basso. Per una parte, selezionala.
 * Mettere un'intestazione | carta intestata, logo
 Scrivi il nome e l'indirizzo.
-Se è solo per la prima pagina, spunta {}.
+Se è solo per la prima pagina, spunta {} e scrivila nella scheda {}.
 * Numerare le pagine | numero di pagina, piè di pagina
-Scegli {} o {}.
+Il numero c'è già, al centro. Per mettere anche quante sono, scrivi «di» dopo e premi {}.
 * Numerare dalla seconda pagina | copertina senza numero, scostamento di pagina
 Metti il numero nel piè di pagina.
 Spunta {}: la copertina resta senza numero.
@@ -72,6 +72,11 @@ Apri la versione nuova e scegli poi quella vecchia.
 * Mettere una nota a piè di pagina | nota di chiusura, riferimento
 Metti il cursore dopo la parola.
 Per cambiare i numeri o il posto:
+* Citare un libro e fare la bibliografia | citazione, riferimenti, fonti, APA
+Dopo ciò che citi, scegli {}. La prima volta, scrivi i dati della fonte; poi, cercala nell'elenco.
+Dove va l'elenco delle fonti, scegli {} nello stesso menu.
+Per correggere una fonte o cambiare lo stile delle citazioni, scegli lì {}.
+Se nella bibliografia manca una fonte, aggiornala.
 * Ripetere i titoli di una tabella | riga di intestazione su ogni pagina
 Metti il cursore nella tabella.
 Scrivi 1 in {}.
@@ -84,7 +89,7 @@ Scegli {} e trascina l'immagine al suo posto.
 * Mettere una didascalia a un'immagine | numerare le figure, indice delle figure
 Premi l'immagine.
 Scegli l'etichetta e scrivi il testo: il numero si mette da solo.
-Per avere l'elenco di tutte, scegli {}.
+Per avere l'elenco di tutte, metti il cursore dove lo vuoi e scegli {}.
 * Incollare senza colori né caratteri | rimuovi formattazione diretta, testo non formattato
 Se è già incollato, selezionalo.
 * Coprire dati prima di inviare | censura, anonimizzare
@@ -150,7 +155,7 @@ Fai doppio clic sul grafico per cambiarlo.
 Seleziona le celle prima di scrivere.
 Scegli {}.
 * Separare nome e cognome | testo in colonne, dividere
-Seleziona la colonna.
+Se a destra ci sono dati, inserisci prima delle colonne vuote. Seleziona la colonna dei nomi.
 Spunta ciò che li separa.
 * Togliere le righe ripetute | duplicati, univoci
 Vai nell'elenco.
@@ -170,7 +175,8 @@ Un numero e Invio vanno a quella diapositiva.
 * Inserire un'immagine | foto, logo, ritagliare
 Per togliere ciò che non serve, selezionala.
 * Scrivere note per chi presenta | note del relatore, pagina note
-Scrivi sotto la diapositiva.
+Premi sotto la diapositiva, su {}, e scrivi.
+Se quel punto non si vede:
 Per stamparle, scegli {} in {}.
 * Leggere le note mentre si presenta | console del relatore, visualizzazione relatore, due schermi
 Premi C: si vedono le note, l'orologio e la diapositiva seguente.
@@ -179,6 +185,7 @@ Spunta {} e premi {}.
 * Cambiare l'aspetto di tutte | tema, modello, sfondo
 Per cambiare solo i colori o i caratteri:
 * Mettere il logo su tutte | schema diapositiva, diapositiva master
+Premi la prima miniatura a sinistra, quella che vale per tutte.
 Per tornare alle diapositive:
 * Far apparire qualcosa con un clic | animazione, effetto di entrata
 Seleziona l'oggetto e scegli l'effetto.

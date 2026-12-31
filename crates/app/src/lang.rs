@@ -477,7 +477,7 @@ pub fn style_name(name: &str, own: bool) -> String {
     if own {
         return name.into();
     }
-    for t in ["Título {}", "Índice {}"] {
+    for t in ["Título {}", "Índice {}", "Índice alfabético {}"] {
         if let Some(n) = name.strip_prefix(&t[..t.len() - 2]).filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
             return tr(t).replace("{}", n);
         }

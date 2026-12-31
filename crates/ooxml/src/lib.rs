@@ -760,6 +760,15 @@ fn days_since_1970(a: i64, m: i64, d: i64) -> i64 {
     era * 146097 + already * 365 + already / 4 - already / 100 + day - 719468
 }
 
+/// Why a file could not be read. What the system says is in its language, or in English.
+pub fn why_not_read(e: std::io::Error) -> String {
+    match e.kind() {
+        std::io::ErrorKind::PermissionDenied => "no tienes permiso para leer ese archivo".into(),
+        std::io::ErrorKind::NotFound => "el archivo ya no está en su sitio".into(),
+        std::io::ErrorKind::IsADirectory => "es una carpeta, y no un archivo".into(),
+        _ => e.to_string(),
+    }
+}
 /// Why a file could not be written.
 pub fn why_not_written(e: &std::io::Error) -> String {
     match e.kind() {

@@ -384,7 +384,7 @@ impl SlidesView {
             let shape = f.shape_text(&face, &(click + 1).to_string());
             let w = shape.width * 11. + 8.;
             let (bx, by) = (x - w - 3. - dx, y);
-            o.push(Command::Rect { x: bx, y: by, w, h: 15., color: if output { 0xC0504D } else { t.accent } });
+            o.push(Command::Rect { x: bx, y: by, w, h: 15., color: if output { 0xC0504D } else { t.button } });
             o.push(Command::Text { x: bx + 4., y: by + 11.5, size: 11., color: 0xFFFFFF, shape, rotation: 0. });
             placed.push((id, w + 2.));
         }
@@ -457,7 +457,7 @@ impl App {
             }
             None => {
                 if text.is_empty() {
-                    self.label(o, "Haga clic para añadir notas", c[0], c[1] + c[3].min(face.height() * size) / 2., size, t.muted, false);
+                    self.label(o, "Haz clic para añadir notas", c[0], c[1] + c[3].min(face.height() * size) / 2., size, t.muted, false);
                 } else {
                     let (step, y0) = (rich.step, c[1] + 1. - down);
                     o.push(Command::Clip { x: n[0], y: n[1] + 1., w: n[2], h: n[3] - 1. });

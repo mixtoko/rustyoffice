@@ -243,6 +243,10 @@ impl Content for ImageDialog {
     fn title(&self) -> String {
         "Exportar como imagen".into()
     }
+    // Its row has no name: it is the size, said as the one over it says.
+    fn list_name(&self, id: u8) -> &'static str {
+        if id == SIZE { "Tamaño" } else { "" }
+    }
     fn width(&self) -> f32 {
         440.
     }

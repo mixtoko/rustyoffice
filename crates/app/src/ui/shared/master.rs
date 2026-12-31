@@ -118,7 +118,7 @@ impl App {
             return self.notify("Guarda antes tus cambios en otro documento: el maestro se lee de nuevo al cambiar sus capítulos");
         }
         let path = p.path.clone();
-        let read = std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| Ok((odf::text::pieces(&b)?, b)));
+        let read = std::fs::read(&path).map_err(ooxml::why_not_read).and_then(|b| Ok((odf::text::pieces(&b)?, b)));
         match read {
             Ok((v, bytes)) => {
                 let list = v.into_iter().enumerate().map(|(i, p)| (Put::Old(i), p)).collect();

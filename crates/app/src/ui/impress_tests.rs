@@ -212,7 +212,7 @@ fn presents_with_transitions_and_returns() {
     b.app.new_document();
     let page_idx = |n: usize| layout::Page { width: 400., height: 300., commands: vec![Command::Rect { x: 0., y: 0., w: 400., h: 300., color: n as u32 + 1 }], ..Default::default() };
     let tr = Transition { kind: Kind::Push, dir: Direction::Left, ms: 60_000 };
-    b.app.set_slides(0, presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..4).map(page_idx).collect(), hidden_items: vec![false, true, false, false], notes: vec!["una nota".into(); 4], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![tr; 4], advances: vec![], unfilled: vec![], says: Default::default() });
+    b.app.set_slides(0, presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..4).map(page_idx).collect(), hidden_items: vec![false, true, false, false], notes: vec!["una nota".into(); 4], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![tr; 4], advances: vec![], unfilled: vec![], clips: vec![], says: Default::default() });
     b.paint();
     assert_eq!(b.press_key(Key::F5, false, false), Some(WindowCommand::Fullscreen(true)));
     // Skips the hidden one and, after the last, warns before exiting.
@@ -528,17 +528,18 @@ fn shapes_fly_wipe_or_zoom_in_and_out() {
 fn zoom_sorter_master_and_other_layout() {
     let mut b = Bench::presentation();
     b.ids();
+    let fit = b.vl().zoom();
     // Ctrl++ zooms in; the wheel then scrolls the slide instead of changing it.
     b.press_key(Key::Char('+'), true, false);
     b.press_key(Key::Char('+'), true, false);
-    assert!(b.vl().zoom() > 1.2);
+    assert!(b.vl().zoom() > fit * 1.1);
     let l = b.vl().position.canvas;
     b.app.move_to(l[0] + l[2] / 2., l[1] + l[3] / 2.);
     b.app.wheel(0., 40., Mods::default());
     b.paint();
     assert!(b.vl().extra.scroll_off.1 > 0., "scrolls the zoomed slide");
     b.press_key(Key::Char('0'), true, false);
-    assert_eq!((b.vl().zoom(), b.vl().extra.scroll_off), (1., (0., 0.)));
+    assert_eq!((b.vl().zoom(), b.vl().extra.scroll_off), (fit, (0., 0.)));
     // Sorter: the third slide dragged to the front, and back with a double click.
     for _ in 0..2 {
         b.press_key(Key::Char('m'), true, false);

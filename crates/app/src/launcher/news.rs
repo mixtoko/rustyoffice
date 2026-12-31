@@ -270,7 +270,7 @@ impl Launcher {
             }
             let c = [x, by, w, 30.];
             let (first, over) = (i == 0, inside(c, self.mouse.0, self.mouse.1));
-            o.push(Command::Rect { x, y: by, w, h: 30., color: if first { t.accent } else if over { t.over } else { t.field } });
+            o.push(Command::Rect { x, y: by, w, h: 30., color: if first { t.button } else if over { t.over } else { t.field } });
             o.extend(render::frame(x, by, w, 30., 1., if over { t.text } else { t.line }));
             if self.focus == Some(Button::News(p)) {
                 o.extend(render::frame(x - 3., by - 3., w + 6., 36., 2., t.accent));

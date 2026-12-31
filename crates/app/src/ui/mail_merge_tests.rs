@@ -228,9 +228,14 @@ fn address_greeting_and_print() {
     let shown = b.app.dialog.as_ref().unwrap().fields.values().any(|f| f.text == "«Nombre» «Apellidos»\n«Calle»\n«CP» «Ciudad»");
     assert!(shown);
     b.key(Key::Esc, false);
-    b.app.make(c(Oc::Address));
+    // From the menus, and not only from the ribbon.
+    use crate::ui::ribbon::parts::{part, Part};
+    for a in [part(Part::Fields), part(Part::Address), part(Part::Greeting)] {
+        assert!(b.app.menu_with(a).is_some(), "{a:?}");
+    }
+    b.app.make(part(Part::Address));
     b.key(Key::Enter, false);
-    b.app.make(c(Oc::Greeting));
+    b.app.make(part(Part::Greeting));
     b.action(c(Oc::Preview));
     let s = seen(&b);
     assert!(s.contains("Ana Paz") && s.contains("Real 1") && s.contains("36200 Vigo") && s.contains("Estimado/a Ana Paz:"), "{s}");

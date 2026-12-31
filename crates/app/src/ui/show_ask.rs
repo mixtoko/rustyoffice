@@ -48,7 +48,7 @@ impl App {
         let buttons = [[x + w - 240., by, 105., 32.], [x + w - 125., by, 105., 32.]];
         for (k, (b, s)) in buttons.iter().zip(["Abrir", "Cancelar"]).enumerate() {
             let over = inside(*b, mouse.0, mouse.1);
-            o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: if k == 0 { 0x3D8BEB } else { 0x3A4048 } });
+            o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: if k == 0 { crate::DARK.button } else { 0x3A4048 } });
             if over {
                 o.extend(render::frame(b[0], b[1], b[2], b[3], 1., 0xF0F2F5));
             }

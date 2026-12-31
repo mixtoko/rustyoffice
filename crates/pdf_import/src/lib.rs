@@ -378,6 +378,10 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         warn(TOO_MUCH);
         incomplete = true;
     }
+    if doc.file.cut_picture.get() {
+        warn("a una imagen del PDF le falta el final: se ve con menos detalle o con otros colores");
+        incomplete = true;
+    }
     if w.downscaled {
         warn("algunas imágenes del PDF se han guardado con menos resolución para que quepan");
     }

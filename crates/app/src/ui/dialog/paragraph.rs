@@ -462,10 +462,12 @@ impl Content for Form {
                 self.special = (i as usize).min(2);
             }
             Act::Choose(RULE, i) => {
-                let i = (i as usize).min(6);
-                // Lines and points are not the same number.
+                let i = (i as usize).min(RULES.len() - 1);
+                // Lines, the height of a line and what is added to it are not the same number.
                 if (i == 4) != (self.rule <= 4) || i > 4 {
-                    if i > 4 && self.rule <= 4 {
+                    if i == 7 && self.rule != 7 {
+                        d.set(LINE, "2");
+                    } else if i > 4 && (self.rule <= 4 || self.rule == 7 && i < 7) {
                         d.set(LINE, "14");
                     } else if i == 4 && self.rule > 4 {
                         d.set(LINE, "1,15");

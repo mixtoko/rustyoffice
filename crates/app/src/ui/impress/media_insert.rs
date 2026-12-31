@@ -78,14 +78,14 @@ fn stills() -> Option<Stills> {
 /// What says it is in the first bytes of a file.
 fn head_of(name: &str, path: &std::path::Path) -> Result<(std::fs::File, Vec<u8>, &'static str), String> {
     use std::io::Read;
-    let m = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    let m = std::fs::metadata(path).map_err(ooxml::why_not_read)?;
     if !m.is_file() {
         return Err("no es un archivo".to_string());
     }
     if m.len() > MAX_INSERT {
         return Err("el vídeo o sonido es demasiado grande".to_string());
     }
-    let mut f = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut f = std::fs::File::open(path).map_err(ooxml::why_not_read)?;
     let mut head = vec![];
     (&mut f).take(64).read_to_end(&mut head).map_err(|e| e.to_string())?;
     let (_, mime) = media_kind(name, &head).ok_or("ese archivo no es un vídeo o sonido conocido")?;

@@ -97,6 +97,8 @@ pub(crate) fn last_whole(w: &What) -> Option<&State> {
 }
 /// The size of a row or a column without one of its own.
 pub(crate) const USUAL: f32 = f32::NAN;
+/// A row, its height, and whether it was going to be written; `None`: it is as its part says.
+type Tall = (u32, f32, Option<bool>);
 /// See [`Editor::write_apart`].
 struct Apart {
     i: usize,
@@ -124,7 +126,7 @@ pub(crate) enum What {
     /// Widths of columns of a sheet that followed from another change; [`USUAL`] for none of its own.
     Widths(usize, Vec<(u32, u32, f32)>),
     /// The same with the heights of rows.
-    Heights(usize, Vec<(u32, f32)>),
+    Heights(usize, Vec<Tall>),
     /// The results of long columns of formulas that another change made different.
     Results(Vec<Were>),
 }
@@ -795,14 +797,22 @@ impl Editor {
         self.follows(What::Widths(i, was), 100);
     }
     /// The same with the rows.
-    fn swap_heights(&mut self, l: &mut Workbook, i: usize, v: &[(u32, f32)]) -> Vec<(u32, f32)> {
-        let was = v.iter().map(|(f, _)| (*f, l.sheets[i].height.own(*f).unwrap_or(USUAL))).collect();
-        for (f, t) in v {
+    fn swap_heights(&mut self, l: &mut Workbook, i: usize, v: &[Tall]) -> Vec<Tall> {
+        let was = v.iter().map(|(f, _, _)| (*f, l.sheets[i].height.own(*f).unwrap_or(USUAL), self.says_height(i, *f))).collect();
+        // A row may be as tall as its text without its part saying it: it is not said now either.
+        let doubts: Vec<u32> = v.iter().filter(|x| x.2.is_none() && !x.1.is_nan()).map(|x| x.0).collect();
+        let silent = if doubts.is_empty() || v.len() > 8 { vec![] } else { self.without_height(i, doubts) };
+        for (f, t, said) in v {
             let height = &mut Arc::make_mut(&mut l.sheets[i]).height;
             if t.is_nan() { height.clear(*f, *f) } else { height.set(*f, *f, *t) }
-            self.k[i].rows.entry(*f).or_default().0 = Some((*t, false));
+            let silent = *said == Some(false) || silent.contains(f);
+            self.k[i].rows.entry(*f).or_default().0 = Some((if silent { USUAL } else { *t }, false));
         }
         was
+    }
+    /// The height of that row is going to be written.
+    fn says_height(&self, i: usize, f: u32) -> Option<bool> {
+        self.k[i].rows.get(&f)?.0.map(|x| !x.0.is_nan())
     }
     /// What followed from the last step is part of it.
     fn follows(&mut self, what: What, weight: usize) {
@@ -2037,7 +2047,7 @@ impl Editor {
         }
     }
     /// The same inside a step that keeps everything. Returns the heights there were.
-    pub(crate) fn grow_rows(&mut self, l: &mut Workbook, i: usize, mut rows: Vec<u32>) -> Vec<(u32, f32)> {
+    pub(crate) fn grow_rows(&mut self, l: &mut Workbook, i: usize, mut rows: Vec<u32>) -> Vec<Tall> {
         let mut was = vec![];
         rows.light_sort();
         rows.dedup();
@@ -2066,7 +2076,7 @@ impl Editor {
                 }
             }
             if t > current + 1. {
-                was.push((f, h.height.own(f).unwrap_or(USUAL)));
+                was.push((f, h.height.own(f).unwrap_or(USUAL), self.says_height(i, f)));
                 Arc::make_mut(&mut l.sheets[i]).height.set(f, f, t);
                 self.k[i].rows.entry(f).or_default().0 = Some((t, false));
             }
@@ -2802,6 +2812,11 @@ fn once(v: Vec<crate::cells::Change>) -> Vec<crate::cells::Change> {
     o
 }
 
+/// Whether two texts say the same. The carriage returns that a formula gives (`CHAR(13)`) are written, and
+/// reading leaves them out, as they are not seen.
+fn same_text(a: &str, b: &str) -> bool {
+    a == b || a.contains('\r') && a.chars().filter(|c| *c != '\r').eq(b.chars().filter(|c| *c != '\r'))
+}
 /// First difference between what is visible and what has been saved.
 fn distinct(a: &Workbook, b: &Workbook) -> Option<String> {
     if a.sheets.len() != b.sheets.len() {
@@ -2831,7 +2846,7 @@ fn distinct(a: &Workbook, b: &Workbook) -> Option<String> {
                     let sv = |h: &Sheet| h.no_value.contains(&(*f, c.col as u32));
                     let value = sv(x) || sv(y) || c.kind == Kind::Error && d.kind == Kind::Error || match (c.kind, d.kind) {
                         (Kind::Num, Kind::Num) => c.datum == d.datum,
-                        (Kind::Inline | Kind::SharedStr, Kind::Inline | Kind::SharedStr) => a.raw(x, c) == b.raw(y, d) && same_runs(a.rich_runs(c), b.rich_runs(d)),
+                        (Kind::Inline | Kind::SharedStr, Kind::Inline | Kind::SharedStr) => same_text(a.raw(x, c), b.raw(y, d)) && same_runs(a.rich_runs(c), b.rich_runs(d)),
                         (s, t) => s == t && c.datum == d.datum,
                     };
                     pos && value

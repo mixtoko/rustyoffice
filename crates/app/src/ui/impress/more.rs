@@ -142,26 +142,38 @@ pub(in crate::ui) struct Extra {
     pub no_images: bool,
 }
 
-/// Largest zoom, over fit to window.
-const ZOOM_MAX: f32 = 4.;
+/// The smallest zoom and the largest one.
+const ZOOM: [f32; 2] = [0.25, 4.];
+/// Pixels of a point at its real size: 96 in an inch.
+const REAL: f32 = 96. / 72.;
 /// Width of an exported slide, in pixels.
 pub(super) const PNG_WIDTH: usize = 1920;
 
 impl SlidesView {
+    /// 1 is its real size, as in PowerPoint and in the other programs of the suite.
     pub(in crate::ui) fn zoom(&self) -> f32 {
-        self.extra.zoom.unwrap_or(1.)
+        self.extra.zoom.unwrap_or(if self.extra.fitting > 0. { self.extra.fitting / REAL } else { 1. })
+    }
+    /// Whether it is as large as the window lets.
+    pub(in crate::ui) fn fits(&self) -> bool {
+        self.extra.zoom.is_none()
+    }
+    pub(in crate::ui) fn fit_window(&mut self) {
+        self.extra.zoom = None;
+        self.extra.scroll_off = (0., 0.);
     }
     pub(in crate::ui) fn set_zoom(&mut self, z: f32) {
-        let z = z.clamp(0.25, ZOOM_MAX);
-        self.extra.zoom = ((z - 1.).abs() > 0.001).then_some(z);
-        if self.extra.zoom.is_none() {
-            self.extra.scroll_off = (0., 0.);
+        let fit = self.extra.fitting / REAL;
+        if (z - fit).abs() < 0.001 {
+            return self.fit_window();
         }
+        // One that fits outside of them can still be made larger and smaller.
+        self.extra.zoom = Some(z.clamp(if fit > 0. { fit.min(ZOOM[0]) } else { ZOOM[0] }, fit.max(ZOOM[1])));
     }
     pub(in crate::ui) fn fit_width(&mut self) {
         let (sw, _) = self.sizes();
-        if self.extra.fitting > 0. && sw > 0. {
-            self.set_zoom((self.position.canvas[2] - 40.) / (sw * self.extra.fitting));
+        if sw > 0. {
+            self.set_zoom((self.position.canvas[2] - 40.) / sw / REAL);
         }
     }
     /// The zoom and the scroll that show that part of the page, whole and centred.
@@ -170,8 +182,8 @@ impl SlidesView {
         if kfit <= 0. {
             return;
         }
-        self.set_zoom(((l[2] - 60.) / (x1 - x0).max(1.)).min((l[3] - 60.) / (y1 - y0).max(1.)) / kfit);
-        let k = kfit * self.zoom();
+        self.set_zoom(((l[2] - 60.) / (x1 - x0).max(1.)).min((l[3] - 60.) / (y1 - y0).max(1.)) / REAL);
+        let k = REAL * self.zoom();
         self.extra.scroll_off = (20. + (x0 + x1) / 2. * k - l[2] / 2., 18. + (y0 + y1) / 2. * k - l[3] / 2.);
         self.place(kfit);
     }
@@ -188,7 +200,7 @@ impl SlidesView {
         let l = s.canvas;
         if self.extra.zoom.is_some() && inside(l, mouse.0, mouse.1) {
             let p = ((mouse.0 - s.ox) / s.k.max(0.01), (mouse.1 - s.oy) / s.k.max(0.01));
-            let k = kfit * self.zoom();
+            let k = REAL * self.zoom();
             // `place` puts the slide at margin minus scroll: the scroll that leaves `p` there.
             self.extra.scroll_off = (l[0] + 20. - (mouse.0 - p.0 * k), l[1] + 18. - (mouse.1 - p.1 * k));
         }
@@ -210,10 +222,10 @@ impl SlidesView {
     /// Places the slide in its area, zoomed and scrolled. `k` is the fitting scale.
     pub(super) fn place(&mut self, k: f32) {
         let (sw, sh) = self.sizes();
-        let z = self.zoom();
         self.extra.fitting = k;
+        let k = REAL * self.zoom();
         let s = &mut self.position;
-        s.k = (k * z).max(0.01);
+        s.k = k.max(0.01);
         let l = s.canvas;
         let (w, h) = (sw * s.k, sh * s.k);
         let d = &mut self.extra.scroll_off;

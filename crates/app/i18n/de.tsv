@@ -894,7 +894,7 @@ no se está escribiendo	keine Textbearbeitung aktiv
 no se ha podido hacer	konnte nicht ausgeführt werden
 no se puede editar	kann nicht bearbeitet werden
 tiene algo que no se sabe cambiar	es enthält etwas, das nicht geändert werden kann
-Haga clic para añadir notas	Notizen durch Klicken hinzufügen
+Haz clic para añadir notas	Notizen durch Klicken hinzufügen
 Nueva	Neu
 Organizar	Anordnen
 Transición	Übergang
@@ -965,10 +965,10 @@ Borrar	Löschen
 Debe dar VERDADERO; como si fuera la de la primera celda	Muss WAHR ergeben; geschrieben wie für die erste Zelle
 Solo lo dice; se puede dejar o cancelar.	Nur ein Hinweis; der Wert kann beibehalten oder verworfen werden.
 Hoja1	Tabelle1
-Haga clic para añadir un título	Titel durch Klicken hinzufügen
-Haga clic para añadir un subtítulo	Text durch Klicken hinzufügen
-Haga clic para añadir texto	Text durch Klicken hinzufügen
-Haga clic para añadir una imagen	Bild durch Klicken hinzufügen
+Haz clic para añadir un título	Titel durch Klicken hinzufügen
+Haz clic para añadir un subtítulo	Text durch Klicken hinzufügen
+Haz clic para añadir texto	Text durch Klicken hinzufügen
+Haz clic para añadir una imagen	Bild durch Klicken hinzufügen
 Supr	Entf
 Intro	Eingabe
 Inicio	Pos1
@@ -981,7 +981,6 @@ no se pudo preparar la conversión: {}	die Konvertierung konnte nicht vorbereite
 no se pudo iniciar LibreOffice: {}	LibreOffice konnte nicht gestartet werden: {}
 no se pudo abrir: {}	konnte nicht geöffnet werden: {}
 no se ha guardado: {}	nicht gespeichert: {}
-Primera página distinta	Erste Seite anders
 No se ha impreso: {}	Nicht gedruckt: {}
 Sin impresoras: {}	Keine Drucker: {}
  × {} copias	 × {} Exemplare
@@ -1580,7 +1579,7 @@ Exportadas {} diapositivas como {}-N.png	{} Folien als {}-N.png exportiert
 Este tiempo en todas	Diese Zeit auf allen Folien
 Pasar al hacer clic	Bei Mausklick wechseln
 Pasar sola a los {} s	Nach {} s wechseln
-Pares e impares distintos	Gerade und ungerade Seiten unterschiedlich
+Pares e impares diferentes	Gerade und ungerade Seiten unterschiedlich
 Página X de Y	Seite X von Y
      Bordes de página…	     Seitenumrandung…
      Formato de página…	     Seitenformat…
@@ -5026,8 +5025,8 @@ Tamaño del segundo (%)	Größe des zweiten (%)
 Unidad base	Basiseinheit
 Van aparte las últimas de la tabla.	Ausgelagert werden die letzten der Tabelle.
 Otros	Sonstige
-Haga clic para cambiar el estilo del texto	Klicken, um das Format des Textes zu ändern
-Haga clic para cambiar el estilo del título	Klicken, um das Format des Titels zu ändern
+Haz clic para cambiar el estilo del texto	Klicken, um das Format des Textes zu ändern
+Haz clic para cambiar el estilo del título	Klicken, um das Format des Titels zu ändern
 Segundo nivel	Zweite Ebene
 Tercer nivel	Dritte Ebene
 Cuarto nivel	Vierte Ebene
@@ -5531,9 +5530,9 @@ El esquema es solo texto: el formato se cambia en la vista Normal	Die Gliederung
 Entre lo elegido no hay líneas que puedan cambiar de nivel	In der Auswahl gibt es keine Zeile, deren Ebene sich ändern lässt
 una presentación admite hasta {} diapositivas desde un esquema	eine Präsentation nimmt bis zu {} Folien aus einer Gliederung auf
 Presentaciones y esquemas	Präsentationen und Gliederungen
-Haga clic para añadir un gráfico	Diagramm durch Klicken hinzufügen
-Haga clic para añadir una tabla	Tabelle durch Klicken hinzufügen
-Haga clic para añadir audio o vídeo	Audio oder Video durch Klicken hinzufügen
+Haz clic para añadir un gráfico	Diagramm durch Klicken hinzufügen
+Haz clic para añadir una tabla	Tabelle durch Klicken hinzufügen
+Haz clic para añadir audio o vídeo	Audio oder Video durch Klicken hinzufügen
 1 tabla actualizada	1 Tabelle aktualisiert
 {} tablas actualizadas	{} Tabellen aktualisiert
 Actualizar los datos traídos	Importierte Daten aktualisieren
@@ -6704,3 +6703,22 @@ Este campo tomaba su valor de los datos del documento: ahora se queda con lo que
 Los decimales van de 0 a 15	Dezimalstellen gehen von 0 bis 15
 Las cifras enteras van de 0 a 15	Ganze Stellen gehen von 0 bis 15
 Escribe el alto de la fila	Geben Sie die Zeilenhöhe ein
+La lista de esta celda solo admite estos valores:	Die Liste dieser Zelle lässt nur diese Werte zu:
+Índice alfabético {}	Stichwortverzeichnis {}
+Normal (web)	Standard (Web)
+HTML con formato previo	HTML vorformatiert
+Encabezado del índice alfabético	Überschrift des Stichwortverzeichnisses
+Dirección del sobre	Umschlagadresse
+Remitente del sobre	Umschlagabsender
+Texto sin interpretar	Nicht interpretierter Text
+Leyenda de tabla	Tabellenbeschriftung
+Leyenda debajo de la tabla	Beschriftung unter der Tabelle
+Campos de combinación	Seriendruckfelder
+Todos los resultados	Alle Ergebnisse
+Excepción	Ausnahme
+Buscar y reemplazar	Suchen und ersetzen
+Reemplazar todo	Alles ersetzen
+Regla horizontal	Horizontales Lineal
+Regla vertical	Vertikales Lineal
+Color del subrayado	Unterstreichungsfarbe
+Borde del fondo de los datos	Umrandung des Datenhintergrunds

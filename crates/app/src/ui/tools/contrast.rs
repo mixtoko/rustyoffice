@@ -13,6 +13,7 @@ pub(crate) const HIGH_CONTRAST_LIGHT: Theme = Theme {
     text: 0x000000,
     muted: 0x262626,
     accent: 0x0037B3,
+    button: 0x0037B3,
     workspace: 0xD9D9D9,
     sheet_border: 0x000000,
     active_header: 0xB9CCFF,
@@ -28,6 +29,7 @@ pub(crate) const HIGH_CONTRAST_DARK: Theme = Theme {
     text: 0xFFFFFF,
     muted: 0xE6E6E6,
     accent: 0x1F6FF0,
+    button: 0x1F6FF0,
     workspace: 0x262626,
     sheet_border: 0xFFFFFF,
     active_header: 0x003C8F,
@@ -100,7 +102,33 @@ mod tests {
             }
             assert!(contrast(t.line, t.bar) >= 3.);
             assert!(contrast(t.accent, t.field) >= 3., "focus rings show");
-            assert!(contrast(0xFFFFFF, t.accent) >= 4.5, "white text on the main buttons");
+            assert!(contrast(0xFFFFFF, t.button) >= 4.5, "white text on the main buttons");
+        }
+    }
+    /// WCAG AA: 4.5:1 what is read and 3:1 what is pressed, or shows where one is.
+    #[test]
+    fn the_usual_ones_too() {
+        for (name, t) in [("light", &crate::LIGHT), ("dark", &crate::DARK)] {
+            let mut bad = vec![];
+            let mut check = |what: &str, a: u32, b: u32, least: f64| {
+                let k = contrast(a, b);
+                if k < least {
+                    bad.push(format!("{name}, {what}: {a:06X} on {b:06X}, {k:.2}"));
+                }
+            };
+            for b in [t.background, t.bar, t.field, t.over, t.workspace, t.active_header] {
+                check("text", t.text, b, 4.5);
+                check("muted", t.muted, b, 4.5);
+            }
+            check("warning", t.text, t.warning, 4.5);
+            check("main button", 0xFFFFFF, t.button, 4.5);
+            for b in [t.bar, t.field] {
+                check("text with the accent", t.accent, b, 4.5);
+                check("focus", t.accent, b, 3.);
+                check("main button around", t.button, b, 3.);
+                check("edge of a field", t.handle, b, 3.);
+            }
+            assert!(bad.is_empty(), "{bad:#?}");
         }
     }
 }

@@ -558,7 +558,7 @@ impl Content for Sign {
         let (look, field) = if self.pdf { (self.placed.borrow().stamp()?, self.placed.borrow().object()) } else { (None, None) };
         let pw = super::password::take(d, PASSWORD);
         let b = match std::fs::metadata(&self.certificate) {
-            Ok(m) if m.len() <= MAX_CERTIFICATE => std::fs::read(&self.certificate).map_err(|e| e.to_string())?,
+            Ok(m) if m.len() <= MAX_CERTIFICATE => std::fs::read(&self.certificate).map_err(ooxml::why_not_read)?,
             Ok(_) => return Err("Ese archivo no es un certificado".into()),
             Err(e) => return Err(e.to_string()),
         };
@@ -638,7 +638,7 @@ fn sign_in_thread(b: Vec<u8>, pw: encryption::Password, w: What, em: EventSender
     let now = ::signatures::date::now();
     let signer = id.cert.subject.display();
     let r = if id.cert.valid_at(now) {
-        std::fs::read(&w.path).map_err(|e| e.to_string()).and_then(|b| signed(b, &w, &id, now))
+        std::fs::read(&w.path).map_err(ooxml::why_not_read).and_then(|b| signed(b, &w, &id, now))
     } else {
         Err(crate::lang::tr("el certificado ha caducado o aún no es válido").to_string())
     };
@@ -1029,7 +1029,7 @@ impl App {
         let copying = self.shared.files.copying;
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let note = if copying { trf!("Copia guardada en {}", name) } else { crate::lang::tr("Guardado").into() };
-        let r = std::fs::read(&p.path).map_err(|e| e.to_string()).and_then(|b| ooxml::save_atomic(path, &b).map_err(|e| e.to_string()).map(|()| said(note, &b)));
+        let r = std::fs::read(&p.path).map_err(ooxml::why_not_read).and_then(|b| ooxml::save_atomic(path, &b).map_err(|e| e.to_string()).map(|()| said(note, &b)));
         let p = &mut self.tabs[i];
         match r {
             Ok(note) if copying => p.note = Some(note),

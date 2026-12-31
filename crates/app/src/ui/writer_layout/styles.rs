@@ -122,6 +122,8 @@ impl App {
                     if !count.is_empty() {
                         self.label(o, &count, c[0] + c[2] - 8. - buttons - wc + 4., y + ROW_H / 2., 12., t.muted, false);
                     }
+                    access::named(r, &name);
+                    access::row(r, es);
                     self.areas.push((r, Action::WriterLayout(Am::Apply(*i as u16))));
                     if over {
                         let mut bx = c[0] + c[2] - 6. - buttons;

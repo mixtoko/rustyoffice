@@ -232,6 +232,14 @@ fn spectrum(column: usize, row: usize) -> u32 {
 }
 
 impl Picker {
+    /// What is looked for in its field.
+    pub(super) fn field_name(&self) -> &'static str {
+        match self.kind {
+            Kind::Font => "Fuente",
+            Kind::Size => "Tamaño",
+            Kind::Color(_) => "Color",
+        }
+    }
     pub(super) fn is_of_colors(&self) -> bool {
         matches!(self.kind, Kind::Color(_))
     }
@@ -282,6 +290,9 @@ impl Picker {
             self.from = self.from.clamp((i + 1).saturating_sub(MAX_ROWS), i);
         }
         self.from = self.from.min(self.rows.len().saturating_sub(MAX_ROWS));
+    }
+    pub(super) fn chosen_row(&self) -> Option<usize> {
+        self.which
     }
     fn step(&mut self, d: i64) {
         if self.rows.is_empty() {
@@ -688,6 +699,7 @@ impl App {
                     }
                 }
             }
+            access::row(c, p.which == Some(i));
             self.areas.push((c, Action::Picker(Op::Row(i as u16))));
             yy += ROW_H;
             if p.recent > 0 && i + 1 == p.recent {

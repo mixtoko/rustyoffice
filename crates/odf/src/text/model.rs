@@ -1597,6 +1597,12 @@ impl Doc {
             let same = (a.width - b.width).abs() < 0.5 && (a.height - b.height).abs() < 0.5;
             self.sections[i].continuous &= same;
         }
+        // In the pages that come next. A different first page only counts there if it is of this section.
+        let seen = |c: &HeaderSet, was: &HeaderSet| c.normal != was.normal || c.even_pages != was.even_pages || c.first_line.is_some() && c.first_line != was.normal;
+        let mut pages = (1..self.sections.len()).filter(|i| self.heads_change(*i)).map(|i| [i - 1, i].map(|k| &self.sections[k].page));
+        if pages.any(|[was, p]| seen(&p.header, &was.header) || seen(&p.footer, &was.footer)) {
+            self.warn(super::unsaid::OTHER_HEADS);
+        }
         let mut ended = false;
         for (i, s) in self.sections.iter_mut().enumerate() {
             let mut starts = i == 0 || !s.continuous;
@@ -1626,6 +1632,12 @@ impl Doc {
                 s.blocks.push(b);
             }
         }
+    }
+    /// Whether section `i` goes on in the page of the one before, with other headers or footers. ODF only
+    /// changes them with the page.
+    pub fn heads_change(&self, i: usize) -> bool {
+        let Some([a, s]) = i.checked_sub(1).and_then(|k| self.sections.get(k..=i)) else { return false };
+        s.continuous && (s.page.header != a.page.header || s.page.footer != a.page.footer)
     }
     /// Text of all the body paragraphs, to check conversions.
     pub fn texts(&self) -> Vec<String> {

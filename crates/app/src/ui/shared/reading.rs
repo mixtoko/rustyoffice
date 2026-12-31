@@ -109,9 +109,9 @@ impl App {
         let w = self.width(end, SIZE, false) + 20.;
         // In the middle, or beside the way out in a narrow window.
         let mut x = ((aw - middle) / 2. - 34.).min(aw - w - middle - 80.).max(2.);
-        x += self.button(o, "‹", x, y + 1., h, order(ReadOp::Turn(true)), t);
+        x += self.sign_button(o, ("‹", "Página anterior"), x, y + 1., h, order(ReadOp::Turn(true)), t);
         self.raw_label(o, &text, x + 6., y + FOOTER_HEIGHT / 2., SIZE, t.text, false);
-        self.button(o, "›", x + middle + 12., y + 1., h, order(ReadOp::Turn(false)), t);
+        self.sign_button(o, ("›", "Página siguiente"), x + middle + 12., y + 1., h, order(ReadOp::Turn(false)), t);
         self.button(o, end, aw - w - 6., y + 1., h, order(ReadOp::Toggle), t);
         let fit = if wide { "Página entera" } else { "Ancho de página" };
         let left = aw - w - self.width(fit, SIZE, false) - 28.;

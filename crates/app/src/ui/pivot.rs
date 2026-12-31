@@ -853,6 +853,7 @@ impl App {
                     self.raw_clipped(o, n, lx + 6., yy + 11., lw - 12., SIZE, if in_use && i != selected { t.accent } else { t.text });
                 }
             }
+            access::row(c, i == selected);
             self.areas.push((c, Action::Data(DataAction::DField(i as u16))));
         }
         if total > rows {
@@ -873,6 +874,7 @@ impl App {
             let over = inside(c, self.mouse.0, self.mouse.1);
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if over && grabbed.is_some() { t.active_header } else { t.field } });
             o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
+            access::named(c, crate::lang::trc("menú", BOXES[k as usize]));
             self.areas.push((c, Action::Data(DataAction::DBox(k))));
             for (i, s) in bboxes[k as usize].iter().enumerate().take(fit) {
                 let the_values = matches!(k, 1 | 2) && axes[k as usize - 1].get(i) == Some(&None);

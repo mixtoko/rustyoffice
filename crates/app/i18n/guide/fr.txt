@@ -40,9 +40,9 @@ Pour l'espace avant et après, et les retraits :
 Ceux du document sont toujours dans la barre du bas. Pour une partie, sélectionnez-la.
 * Mettre un en-tête de lettre | papier à en-tête, logo
 Tapez le nom et l'adresse.
-Si c'est seulement pour la première page, cochez {}.
+Si c'est seulement pour la première page, cochez {} et tapez-le dans l'onglet {}.
 * Numéroter les pages | numéro de page, pied de page
-Choisissez {} ou {}.
+Le numéro y est déjà, au centre. Pour ajouter le total, tapez «sur» après et cliquez sur {}.
 * Numéroter à partir de la deuxième page | couverture sans numéro, décalage de page
 Mettez le numéro dans le pied de page.
 Cochez {} : la couverture reste sans numéro.
@@ -72,6 +72,11 @@ Ouvrez la nouvelle version, puis choisissez l'ancienne.
 * Mettre une note de bas de page | note de fin, référence
 Placez le curseur après le mot.
 Pour changer les numéros ou l'emplacement :
+* Citer un livre et faire la bibliographie | citation, références, sources, APA
+Après ce que vous citez, choisissez {}. La première fois, écrivez les données de la source ; ensuite, cherchez-la dans la liste.
+À l'endroit de la liste des sources, choisissez {} dans le même menu.
+Pour corriger une source ou changer le style des citations, choisissez-y {}.
+S'il manque une source dans la bibliographie, mettez-la à jour.
 * Répéter les titres d'un tableau | ligne d'en-tête sur chaque page
 Placez le curseur dans le tableau.
 Tapez 1 dans {}.
@@ -84,7 +89,7 @@ Choisissez {} et faites glisser l'image à sa place.
 * Ajouter une légende à une image | numéroter les figures, table des illustrations
 Cliquez sur l'image.
 Choisissez l'étiquette et tapez le texte : le numéro se met tout seul.
-Pour en avoir la liste, choisissez {}.
+Pour en avoir la liste, placez le curseur où vous la voulez et choisissez {}.
 * Coller sans couleurs ni polices | effacer le formatage direct, texte non formaté
 Si c'est déjà collé, sélectionnez-le.
 * Masquer des données avant l'envoi | caviarder, censurer, anonymiser
@@ -150,7 +155,7 @@ Double-cliquez sur le graphique pour le changer.
 Sélectionnez les cellules avant de taper.
 Choisissez {}.
 * Séparer nom et prénom | texte en colonnes, convertir
-Sélectionnez la colonne.
+S'il y a des données à droite, insérez d'abord des colonnes vides. Sélectionnez la colonne des noms.
 Cochez ce qui les sépare.
 * Supprimer les lignes répétées | doublons, uniques
 Allez dans la liste.
@@ -170,7 +175,8 @@ Un numéro puis Entrée va à cette diapositive.
 * Ajouter une image | photo, logo, rogner
 Pour enlever ce qui est en trop, sélectionnez-la.
 * Écrire des notes pour l'orateur | commentaires, page de notes
-Tapez sous la diapositive.
+Cliquez sous la diapositive, sur {}, et tapez.
+Si cet endroit n'est pas visible :
 Pour les imprimer, choisissez {} dans {}.
 * Lire les notes pendant la présentation | mode présentateur, console de présentation, deux écrans
 Appuyez sur C : vous voyez les notes, l'horloge et la diapositive suivante.
@@ -179,6 +185,7 @@ Cochez {} et cliquez sur {}.
 * Changer l'aspect de toutes | thème, modèle, arrière-plan
 Pour changer seulement les couleurs ou les polices :
 * Mettre le logo sur toutes | masque des diapositives, diapo maîtresse
+Cliquez sur la première miniature à gauche, celle qui vaut pour toutes.
 Pour revenir aux diapositives :
 * Faire apparaître quelque chose au clic | animation, effet d'entrée
 Sélectionnez l'objet et choisissez l'effet.

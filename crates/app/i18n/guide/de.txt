@@ -40,9 +40,9 @@ Für den Abstand davor und danach und die Einzüge:
 Die des Dokuments stehen immer in der Leiste unten. Für einen Teil diesen auswählen.
 * Einen Briefkopf einfügen | Kopfzeile, Logo, Briefpapier
 Name und Anschrift eingeben.
-Wenn er nur für die erste Seite ist, {} ankreuzen.
+Wenn er nur für die erste Seite ist, {} ankreuzen und ihn auf der Registerkarte {} eingeben.
 * Seiten nummerieren | Seitenzahl, Fußzeile
-{} oder {} wählen.
+Die Nummer steht schon in der Mitte. Für die Gesamtzahl dahinter „von“ eingeben und auf {} klicken.
 * Ab der zweiten Seite nummerieren | Deckblatt ohne Nummer, Seitenversatz
 Die Nummer in die Fußzeile setzen.
 {} ankreuzen: Das Deckblatt bleibt ohne Nummer.
@@ -72,6 +72,11 @@ Die neue Fassung öffnen, dann die alte auswählen.
 * Eine Fußnote einfügen | Endnote, Verweis
 Den Cursor hinter das Wort setzen.
 Um die Nummern oder den Platz zu ändern:
+* Ein Buch zitieren und das Literaturverzeichnis erstellen | Zitat, Quellen, Bibliografie, APA
+Hinter dem Zitierten {} wählen. Beim ersten Mal die Angaben zur Quelle eingeben, danach in der Liste suchen.
+Wo die Liste der Quellen stehen soll, im selben Menü {} wählen.
+Um eine Quelle zu korrigieren oder den Zitierstil zu ändern, dort {} wählen.
+Fehlt eine Quelle im Literaturverzeichnis, es aktualisieren.
 * Tabellenüberschriften wiederholen | Kopfzeile der Tabelle auf jeder Seite
 Den Cursor in die Tabelle setzen.
 1 bei {} eingeben.
@@ -84,7 +89,7 @@ Mit der rechten Maustaste auf das Bild klicken und {} wählen.
 * Ein Bild beschriften | Bildunterschrift, Abbildungen nummerieren
 Auf das Bild klicken.
 Die Bezeichnung wählen und den Text eingeben: Die Nummer kommt von selbst.
-Für eine Liste aller Bilder {} wählen.
+Für eine Liste aller Bilder den Cursor an die gewünschte Stelle setzen und {} wählen.
 * Ohne Farben und Schriften einfügen | direkte Formatierung löschen, unformatierter Text
 Falls schon eingefügt, den Text auswählen.
 * Daten vor dem Senden schwärzen | Zensur, anonymisieren
@@ -150,7 +155,7 @@ Zum Ändern doppelt auf das Diagramm klicken.
 Die Zellen vor dem Eingeben auswählen.
 {} wählen.
 * Vor- und Nachnamen trennen | Text in Spalten
-Die Spalte auswählen.
+Wenn rechts daneben Daten stehen, vorher leere Spalten einfügen. Die Spalte mit den Namen auswählen.
 Ankreuzen, was sie trennt.
 * Doppelte Zeilen entfernen | Duplikate, eindeutig
 In die Liste gehen.
@@ -170,7 +175,8 @@ Eine Zahl und die Eingabetaste gehen zu dieser Folie.
 * Ein Bild einfügen | Foto, Logo, zuschneiden
 Um Überflüssiges zu entfernen, es auswählen.
 * Notizen für den Vortrag schreiben | Sprechernotizen, Notizseite
-Unter die Folie schreiben.
+Unter der Folie auf {} klicken und schreiben.
+Wenn diese Stelle nicht zu sehen ist:
 Zum Drucken {} bei {} wählen.
 * Die Notizen beim Vortrag lesen | Referentenansicht, Presenter Console, zwei Bildschirme
 C drücken: Notizen, Uhr und nächste Folie sind zu sehen.
@@ -179,6 +185,7 @@ C drücken: Notizen, Uhr und nächste Folie sind zu sehen.
 * Das Aussehen aller Folien ändern | Design, Vorlage, Hintergrund
 Um nur Farben oder Schriften zu ändern:
 * Das Logo auf alle Folien setzen | Folienmaster, Masterfolie
+Auf die erste Miniatur links klicken: Sie gilt für alle.
 Um zu den Folien zurückzukehren:
 * Etwas beim Klicken erscheinen lassen | Animation, Eingangseffekt
 Das Objekt auswählen und den Effekt wählen.

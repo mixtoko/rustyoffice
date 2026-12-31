@@ -707,11 +707,11 @@ impl App {
 
         o.push(Command::Rect { x: x0, y: y0, w, h: height, color: t.bar });
         o.push(Command::Rect { x: x0, y: y0, w: 1. / self.e, h: height, color: t.line });
-        self.areas.push(([x0, y0, w, height], Action::MailMerge(Oc::Nothing)));
+        self.panel([x0, y0, w, height], Action::MailMerge(Oc::Nothing));
         let (xi, wi) = (x0 + 12., w - 24.);
         let mut y = y0 + 6.;
         self.label(o, "Combinar correspondencia", xi, y + 12., 15., t.text, false);
-        self.button(o, "×", x0 + w - 32., y, 24., Action::MailMerge(Oc::Close), t);
+        self.sign_button(o, ("×", "Cerrar"), x0 + w - 32., y, 24., Action::MailMerge(Oc::Close), t);
         y += 30.;
         let section = |s: &mut Self, o: &mut Vec<Command>, txt: &str, y: f32| {
             s.label(o, txt, xi, y + 8., 12., t.muted, false);
@@ -794,7 +794,7 @@ impl App {
         self.areas.push((c, Action::MailMerge(Oc::FilterMenu)));
         let c = [xi + lw + 6., y, wi - lw - 6., 24.];
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.handle }));
         if filter.text.is_empty() && !focus {
             self.label(o, "Filtrar…", c[0] + 6., y + 12., 13., t.muted, false);
         } else {

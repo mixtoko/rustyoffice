@@ -76,7 +76,7 @@ impl Clips {
         if !is_file(&to, len) && std::fs::hard_link(from, &to).is_err() && !is_file(&to, len) {
             // There are no links here, or something else has its name, which this replaces: of a link, the link.
             let own = base.join(format!("{}-{}.tmp", std::process::id(), number()));
-            let copied = std::fs::read(from).map_err(|e| e.to_string()).and_then(|b| write_new(&own, &b));
+            let copied = std::fs::read(from).map_err(ooxml::why_not_read).and_then(|b| write_new(&own, &b));
             let there = copied.and_then(|_| std::fs::rename(&own, &to).map_err(|e| e.to_string()));
             if let Err(e) = there {
                 let _ = std::fs::remove_file(&own);

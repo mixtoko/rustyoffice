@@ -107,7 +107,7 @@ impl App {
                 By { x, top, bottom, under: !up && bottom - top > 2. * size * v.k() * 1.6 }
             }
             View::Slides(v) => {
-                let line = size * v.zoom() * v.extra.fitting;
+                let line = size * v.position.k;
                 By { x, top: y.min(self.pressed.1) - line, bottom: y.max(self.pressed.1) + line, under: !up && y - self.pressed.1 > line }
             }
             View::Sheet(_) if cell => {

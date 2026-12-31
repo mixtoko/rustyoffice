@@ -436,6 +436,8 @@ impl App {
                 self.help = Some((help, self.mouse.0, self.mouse.1));
             }
             self.raw_label(o, s, bx + 6., y + 13., 13., t.text, false);
+            access::named(c, help);
+            access::pressed(c, on);
             self.areas.push((c, action));
             bx += w + 2.;
         }
@@ -451,7 +453,7 @@ impl App {
         o.push(Command::Rect { x, y, w, h, color: t.bar });
         o.extend(render::frame(x, y, w, h, 1., t.line));
         // Covers what is under it; the wheel scrolls it.
-        self.areas.push(([x, y, w, h], Action::Herr(Hr::FindAll)));
+        self.panel([x, y, w, h], Action::Herr(Hr::FindAll));
         let title = match n {
             0 => crate::lang::tr("Sin resultados").to_string(),
             1 => crate::lang::tr("1 resultado").to_string(),

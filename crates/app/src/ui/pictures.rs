@@ -17,7 +17,7 @@ pub(crate) struct Picture {
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, String> {
-    let m = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    let m = std::fs::metadata(path).map_err(ooxml::why_not_read)?;
     if m.len() > MAX_FILE {
         return Err("la imagen es demasiado grande".into());
     }
@@ -239,5 +239,12 @@ mod tests {
         assert_eq!(inserted(App::new_workbook, "xlsx"), ["png", "png", "png", "svg"]);
         // In slides and drawings the SVG becomes shapes.
         assert_eq!(inserted(App::new_presentation, "pptx"), ["png", "png"]);
+    }
+    /// What the system says is in English, or in its own language.
+    #[test]
+    fn a_picture_that_is_gone_says_so() {
+        let e = plain_image(Path::new("/there/is/none.png")).unwrap_err();
+        assert_eq!(e, "el archivo ya no está en su sitio");
+        assert_eq!(crate::lang::in_language(crate::lang::Lang::En, &e), "the file is no longer in its place");
     }
 }
