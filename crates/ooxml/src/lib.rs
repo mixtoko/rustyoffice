@@ -11,6 +11,7 @@ pub mod ink;
 pub mod named_section;
 pub mod note_signs;
 pub mod odf_lines;
+pub mod odf_tabs;
 pub mod tree;
 pub mod parts;
 pub mod format;

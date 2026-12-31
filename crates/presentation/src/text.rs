@@ -6,6 +6,7 @@ use document::Underline;
 use ooxml::{odf_lines::OdfLines, xml::Node};
 use std::sync::Arc;
 
+mod leaders;
 mod stacked;
 
 /// Size of the small capitals.
@@ -124,7 +125,8 @@ enum Piece {
     Word { letter: usize, text: String, useful: f32, width: f32, short: bool, begin: usize, end: usize },
     /// An equation, with the letters whose size and colour it has.
     Equation(usize, crate::equation::Placed),
-    Tab,
+    /// The letters it is written with.
+    Tab(usize),
     Break,
 }
 #[derive(Default)]
@@ -169,6 +171,8 @@ struct Paragraph {
     /// Then, the direction of each byte of its text and where each piece starts in it. It is that of
     /// the whole paragraph: what starts a line depends on what ended the one before.
     levels: (Vec<u8>, Vec<usize>),
+    /// The tabs that are filled, by their piece, and what with.
+    leaders: Vec<(usize, char)>,
 }
 
 /// What the text inherits, from the most specific to the most general.
@@ -504,7 +508,7 @@ impl Slide<'_, '_> {
             let mut c = 0;
             for (i, q) in t.split('\t').enumerate() {
                 if i > 0 {
-                    pieces.push(Piece::Tab);
+                    pieces.push(Piece::Tab(k));
                     c += 1;
                 }
                 for (j, q) in q.split(['\n', '\u{b}']).enumerate() {
@@ -637,6 +641,7 @@ impl Slide<'_, '_> {
         let inter = if own.is_some() { Ok((1. - scale.1).max(0.1)) } else { inter };
         // Where each stops, and which part of the text up to the next one goes before it.
         let tabs: Vec<(f32, f32)> = child("tabLst").map(|t| t.all_items("tab").map(|t| (emu(t, "pos"), match t.attr("algn") { Some("dec") => DECIMAL, Some("r") => 1., Some("ctr") => 0.5, _ => 0. })).collect()).unwrap_or_default();
+        let signs = if tabs.is_empty() { vec![] } else { all_items.iter().find(|d| d.child("tabLst").is_some()).map(|d| leaders::of(d)).unwrap_or_default() };
         let tab = Some(length("defTabSz")).filter(|t| *t > 1.).unwrap_or(72.);
         let own_align = crate::equation::alignment(p);
         let align = own_align.unwrap_or_else(|| match all_items.iter().find_map(|d| d.attr("algn")) {
@@ -667,7 +672,7 @@ impl Slide<'_, '_> {
             ParaInfo { align, rtl, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start, sign_color: own_color, sign_size, right, tabs: stops }
         });
         let bidi = rtl || pieces.iter().any(|p| matches!(p, Piece::Word { text, .. } if render::bidi::has_rtl(text)));
-        let mut q = Paragraph { letters, pieces, lines: vec![], bullet, picture, left, right: if rtl { 0. } else { right }, indent, before, after, align, inter, adds: matches!(own, Some(OdfLines::Added(_))), para: 0, logical, info, is_blank: None, rtl, bidi, levels: Default::default() };
+        let mut q = Paragraph { letters, pieces, lines: vec![], bullet, picture, left, right: if rtl { 0. } else { right }, indent, before, after, align, inter, adds: matches!(own, Some(OdfLines::Added(_))), para: 0, logical, info, is_blank: None, rtl, bidi, levels: Default::default(), leaders: vec![] };
         if bidi {
             q.levels = q.directions();
         }
@@ -683,7 +688,7 @@ impl Slide<'_, '_> {
                 });
             }
         }
-        q.distribute((width - q.right).max(1.), (&tabs, tab), &points);
+        q.distribute((width - q.right).max(1.), (&tabs, tab), &points, &signs);
         let (as_it_is, even) = (self.m.font_lines, self.m.even_lines);
         for l in &mut q.lines {
             let mut measure = |x: &Char| {
@@ -753,7 +758,7 @@ impl Slide<'_, '_> {
                         let shape = self.m.fonts.shape_text(&l.face, &e.said);
                         line.push(crate::fontwork::Piece { shape, size: l.size, color: l.color, para: k, run: l.run });
                     }
-                    Piece::Tab => {
+                    Piece::Tab(_) => {
                         if let Some(l) = q.letters.first() {
                             let shape = self.m.fonts.shape_text(&l.face, " ");
                             line.push(crate::fontwork::Piece { shape, size: l.size, color: l.color, para: k, run: l.run });
@@ -1067,12 +1072,12 @@ impl Piece {
         match self {
             Piece::Word { useful, width, .. } => (*useful, *width),
             Piece::Equation(_, e) => (e.drawn.width, e.drawn.width),
-            Piece::Tab | Piece::Break => (0., 0.),
+            Piece::Tab(_) | Piece::Break => (0., 0.),
         }
     }
 }
 impl Paragraph {
-    fn distribute(&mut self, width: f32, (tabs, tab): (&[(f32, f32)], f32), points: &[Option<f32>]) {
+    fn distribute(&mut self, width: f32, (tabs, tab): (&[(f32, f32)], f32), points: &[Option<f32>], signs: &[Option<char>]) {
         let v = self.bullet.as_ref().map_or(0., |(l, f)| self.picture.as_ref().map_or(f.width * l.size + l.size * 0.25, |p| p.1));
         // With a bullet the text starts at the margin; if it does not fit, after the bullet.
         let first_line = if self.bullet.is_some() { (self.left + self.indent + v).max(if self.indent < 0. { self.left } else { 0. }) } else { self.left + self.indent };
@@ -1087,8 +1092,12 @@ impl Paragraph {
                     self.lines.push(std::mem::take(&mut l));
                     (x, is_blank) = (left, true);
                 }
-                Piece::Tab => {
-                    let (stop, before) = tabs.iter().copied().find(|t| t.0 > x + 0.5).unwrap_or((((x + 0.5) / tab).floor() * tab + tab, 0.));
+                Piece::Tab(_) => {
+                    let at = tabs.iter().position(|t| t.0 > x + 0.5);
+                    let (stop, before) = at.map_or((((x + 0.5) / tab).floor() * tab + tab, 0.), |k| tabs[k]);
+                    if let Some(sign) = at.and_then(|k| *signs.get(k)?) {
+                        self.leaders.push((i, sign));
+                    }
                     let mut a = stop;
                     if before > 0. {
                         let (mut all, mut text) = (0., 0.);
@@ -1113,7 +1122,7 @@ impl Paragraph {
                     let (useful, w) = p.widths();
                     if x + useful > width + 0.1 && !is_blank {
                         // Go back from the last place where it can be broken.
-                        let cut = l.pieces.iter().rposition(|q| matches!(self.pieces[q.1], Piece::Word { short: true, .. } | Piece::Equation(..) | Piece::Tab));
+                        let cut = l.pieces.iter().rposition(|q| matches!(self.pieces[q.1], Piece::Word { short: true, .. } | Piece::Equation(..) | Piece::Tab(_)));
                         let queue = cut.map_or(vec![], |c| l.pieces.split_off(c + 1));
                         self.lines.push(std::mem::take(&mut l));
                         x = left;
@@ -1132,7 +1141,7 @@ impl Paragraph {
         self.lines.push(l);
         for l in &mut self.lines {
             l.width = l.pieces.last().map_or(0., |q| q.0 + match &self.pieces[q.1] {
-                Piece::Tab | Piece::Break => q.2,
+                Piece::Tab(_) | Piece::Break => q.2,
                 p => p.widths().0,
             });
         }
@@ -1195,6 +1204,9 @@ impl Paragraph {
             let Piece::Word { letter, text, .. } = &self.pieces[k] else {
                 if let Some(t) = o.texts.last_mut() {
                     t.following = After::Tab;
+                }
+                if let Piece::Tab(letter) = &self.pieces[k] {
+                    self.paint_leader(k, *letter, (dx + px + more, w0, base), f, o);
                 }
                 continue;
             };
@@ -1319,7 +1331,7 @@ impl Paragraph {
                 Piece::Word { text, .. } => text.as_str(),
                 // An object, which goes the way of what is around it.
                 Piece::Equation(..) => "\u{FFFC}",
-                Piece::Tab => "\t",
+                Piece::Tab(_) => "\t",
                 Piece::Break => " ",
             });
         }

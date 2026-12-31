@@ -260,4 +260,32 @@ mod tests {
         let v = printed(44, "overflow");
         assert!(v.len() == 2 && v[0] > 0 && v[1] > 0 && v.iter().sum::<usize>() >= 11, "{v:?}");
     }
+
+    /// The same with one of a group, with what the group is moved and scaled.
+    #[test]
+    fn the_text_that_comes_out_of_a_shape_of_a_group_is_printed() {
+        let (mut l, mut e) = book(vec![(0, 0, "x".into())]);
+        let shape = |text: &str| spreadsheet::shapes::Shape { text: text.into(), size: 11., ..spreadsheet::shapes::Shape::new("rect") };
+        let lines: Vec<String> = (1..=12).map(|i| format!("line{i}")).collect();
+        let a = e.insert_shape(&mut l, 0, [70., 800., 200., 60.], &shape(&lines.join("\n"))).unwrap();
+        let b = e.insert_shape(&mut l, 0, [300., 800., 100., 60.], &shape("beside")).unwrap();
+        e.group_items(&mut l, 0, &[a, b]).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let part = "xl/drawings/drawing1.xml";
+        let d = String::from_utf8(q.part(part).unwrap().to_vec()).unwrap();
+        assert!(d.contains("grpSp") && d.contains("vertOverflow=\"clip\""));
+        let mut printed = |over: &str| {
+            let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            q.set(part, d.replace("vertOverflow=\"clip\"", &format!("vertOverflow=\"{over}\"")).replace("anchor=\"ctr\"", "anchor=\"t\"").into_bytes());
+            let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+            assert!(l.sheets[0].objects.iter().any(|o| matches!(o.content, Content::Group(_))));
+            pages(&l).iter().map(|p| {
+                let clip = p.commands.iter().find_map(|c| if let Command::Clip { y, h, .. } = c { Some((*y, y + h)) } else { None }).unwrap();
+                texts(p).into_iter().filter(|t| t.0.starts_with("line") && t.2 > clip.0 + 5. && t.2 < clip.1).count()
+            }).sum::<usize>()
+        };
+        let whole = printed("overflow");
+        assert!(whole >= 11, "{whole}");
+        assert!(printed("clip") < 6);
+    }
 }

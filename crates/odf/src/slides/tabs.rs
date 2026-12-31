@@ -1,7 +1,6 @@
 //! What fills the tabs of ODF, and what their decimals are aligned at. OOXML has neither in a drawing: they
 //! go in an extension of the paragraph, each with the place of its stop, while it stays there.
 use super::dom::{xml_escape, El};
-use super::extras::URI;
 use super::model::{Emu, Paragraph, MAX_TABS};
 use super::read_odp::length;
 use ooxml::xml::Node;
@@ -22,9 +21,9 @@ pub(super) fn from_odf(l: &El) -> Option<Box<str>> {
     let mut o = String::new();
     for t in l.all_items("style:tab-stop").take(MAX_TABS).filter(|t| t.attr("style:position").and_then(length).is_some()) {
         o.push(match (one(t.attr("style:leader-text")), t.attr("style:leader-style")) {
-            (_, Some("none")) => ' ',
+            // The usual style is none, whatever its text is.
+            (_, None | Some("none")) => ' ',
             (Some(c), _) => c,
-            (None, None) => ' ',
             (None, Some("dotted")) => '.',
             (None, Some(_)) => '_',
         });
@@ -48,17 +47,7 @@ pub(super) fn to_pptx(p: &Paragraph) -> String {
 /// From an `a:pPr`, for the stops that are still in their place.
 pub(super) fn from_pptx(p: &Node) -> Option<Box<str>> {
     let l = p.child("tabLst")?;
-    let v = p.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some(URI))?.child("odf")?.attr("tabs")?;
-    let mut said: Vec<(Emu, char, char)> = vec![];
-    let mut c = v.chars();
-    loop {
-        let n: String = c.by_ref().take_while(|c| *c != ' ').take(12).collect();
-        let (Ok(n), Some(a), Some(b)) = (n.parse(), c.next(), c.next()) else { break };
-        said.push((n, a, b));
-        if said.len() >= MAX_TABS {
-            break;
-        }
-    }
+    let said = ooxml::odf_tabs::read(p, MAX_TABS);
     let mut o = String::new();
     for t in l.all_items("tab").take(MAX_TABS).filter_map(|t| t.num::<Emu>("pos")) {
         let (a, b) = said.iter().find(|s| s.0 == t).map_or((' ', ' '), |s| (s.1, s.2));
