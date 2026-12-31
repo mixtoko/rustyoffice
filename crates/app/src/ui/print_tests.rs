@@ -363,7 +363,7 @@ fn links_between_slides_go_to_the_pdf() {
     open(&mut b, &r);
     let leads = |out: &Path| String::from_utf8_lossy(&std::fs::read(out).unwrap()).matches("/Dest[").count();
     let out = d.join("a.pdf");
-    b.app.export(out.clone());
+    b.app.export(out.clone(), true);
     until(&mut b, |a| a.tabs[0].conversion.is_none());
     assert_eq!((pdf_pages(&std::fs::read(&out).unwrap()), leads(&out)), (3, 2));
     // From the dialog, with the hidden one and without bookmarks.
@@ -481,7 +481,7 @@ fn hidden_slides_are_left_out_of_the_pdf() {
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let out = d.join("a.pdf");
-    b.app.export(out.clone());
+    b.app.export(out.clone(), true);
     until(&mut b, |a| a.tabs[0].conversion.is_none());
     assert_eq!(pdf_pages(&std::fs::read(&out).unwrap()), 3);
     let Some(t) = b.app.basic_job(Target::File(out)) else { panic!() };

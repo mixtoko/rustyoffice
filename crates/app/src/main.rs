@@ -609,7 +609,7 @@ pub fn convert(file: &std::path::Path, output: &std::path::Path, pdf: bool) -> R
     converted(file, output, pdf, false)
 }
 /// A PDF with the columns of a workbook as wide as on screen. LibreOffice prints them so, and Excel
-/// somewhat wider: this is to compare the pages of both programs.
+/// somewhat wider; and with no form fields, whose text is not in the page: this is to compare the pages of both programs.
 pub fn pdf_as_on_screen(file: &std::path::Path, output: &std::path::Path) -> Result<Vec<String>, String> {
     converted(file, output, true, true)
 }
@@ -634,7 +634,7 @@ fn converted(file: &std::path::Path, output: &std::path::Path, pdf: bool, on_scr
     if on_screen {
         app.measured_columns();
     }
-    app.export(output.clone());
+    app.export(output.clone(), !on_screen);
     while app.is_loading() {
         let _ = app.handle_event(rx.recv().map_err(|e| e.to_string())?);
     }
