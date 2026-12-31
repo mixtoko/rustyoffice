@@ -110,7 +110,7 @@ fn find(folder: &Path, c: &Chapter, left: &mut [u64; 2]) -> Found {
     if !take(0, size) {
         return Found::Bad(crate::lang::tr("los capítulos son demasiado grandes").into());
     }
-    match std::fs::read(&path).map_err(|e| e.to_string()).and_then(chapter) {
+    match std::fs::read(&path).map_err(ooxml::why_not_read).and_then(chapter) {
         Ok(b) if !take(1, unpacked(&b)) => Found::Bad(crate::lang::tr("los capítulos son demasiado grandes").into()),
         Ok(b) => Found::Read(b),
         Err(e) => Found::Bad(crate::lang::message(&e).to_string()),

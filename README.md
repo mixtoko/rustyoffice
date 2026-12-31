@@ -123,7 +123,7 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 
 - Masters and layouts, eight built-in designs, slides imported from other presentations, photo albums.
 - About 120 shapes, curves with point editing, groups edited from inside, guides, align and distribute.
-- 22 transitions, entrance, exit and emphasis effects, motion paths, triggers, audio, and videos that play inside their slide.
+- 21 transitions, entrance, exit and emphasis effects, motion paths, triggers, audio, and videos that play inside their slide.
 - A presenter console with notes, timer and thumbnails; laser pointer, pen and highlighter during the show.
 
 [Everything RustyImpress does](docs/features.md#rustyimpress)

@@ -90,11 +90,11 @@ fn slides_of(v: Vec<Piece>) -> Vec<Lines> {
 pub(in crate::ui) fn read_outline(path: &Path) -> Option<Result<Vec<Lines>, String>> {
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     let r = if matches!(ext.as_str(), "txt" | "text" | "md" | "markdown") {
-        std::fs::metadata(path).map_err(|e| e.to_string()).and_then(|m| {
+        std::fs::metadata(path).map_err(ooxml::why_not_read).and_then(|m| {
             if m.len() > MAX_TEXT {
                 return Err(crate::lang::tr("El archivo es demasiado grande").to_string());
             }
-            let b = std::fs::read(path).map_err(|e| e.to_string())?;
+            let b = std::fs::read(path).map_err(ooxml::why_not_read)?;
             Ok(slides_of(pieces_of(&::document::plain::decode(&b))))
         })
     } else if class(path) == Class::Word {

@@ -1552,3 +1552,6 @@ Los encabezados y pies de una sección que empieza a mitad de página se guardan
 las viñetas de las ecuaciones que van solas se guardan, pero otros programas no las enseñan	the bullets of equations that are alone are saved, but other programs do not show them
 el pie de las diapositivas cuyo patrón no tiene sitio para él se pierde	the footer of the slides whose master has no place for it is lost
 las miniaturas de otras páginas puestas en una diapositiva se pierden	the thumbnails of other pages placed in a slide are lost
+el archivo ya no está en su sitio	the file is no longer in its place
+no tienes permiso para leer ese archivo	you do not have permission to read that file
+es una carpeta, y no un archivo	it is a folder, not a file

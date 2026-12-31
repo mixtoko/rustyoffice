@@ -58,7 +58,7 @@ pub(in super::super) fn load(target: &str, base: Option<&Path>) -> Result<Workbo
     if !file_link::own(&f) || !matches!(kind, crate::ui::Class::Sheet | crate::ui::Class::Csv) {
         return Err(tr("No es una hoja de cálculo"));
     }
-    if std::fs::metadata(&f).map_err(|e| e.to_string())?.len() > MAX_FILE {
+    if std::fs::metadata(&f).map_err(ooxml::why_not_read)?.len() > MAX_FILE {
         return Err(tr("El archivo es demasiado grande"));
     }
     let text = |e: ooxml::Error| e.to_string();

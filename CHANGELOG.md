@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- PDF: scanned pages in JBIG2 coded as fax (MMR) are shown. Any with more than a few dozen rows was taken for one that asks for too much work, and left out. One that is cut before its picture is told, instead of being a white page
+- What the system says when a file cannot be read (it is no longer there, it is a folder, no permission) is in the language of the interface, and not in English
 - RustyWriter: the box of the styles says the name of the style of a list as soon as it is made. It said `ListParagraph`, its key in the file. The styles of code, lines and captions that come from Markdown and web pages, and the usual ones of envelopes and alphabetical indexes, have their name in every language.
 - RustyWriter: "Added to each line" in the line spacing of the paragraph dialog puts it. It put "At least".
 - In Markdown, a note written after a block of HTML stays a note when the file is saved: the empty line between them was lost, and the note became part of the HTML.
@@ -33,6 +35,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a phonetic guide over a citation, a merge field or another field is kept in ODT. It was lost without a word; one over only a part of the field, which ODT cannot have, is lost still, and it is said when saving. Saving as RTF says that it does not keep those over more than text.
 - RustyWriter: in an ODT, a section that begins in the middle of a page keeps its own headers and footers, and its different first page. When it was opened again it had those of the section before. Saving says that other programs show those.
 - RustyWriter: in an ODT, a watermark in a page with no margin above or below stays where it was. It moved some points when the document was opened again.
+
+### Added
+- RustyWriter: the merge fields, the address block and the greeting line are in the menus too (Tools > Merge Fields), and not only in the ribbon.
 
 ## [0.14.6-beta] - 2026-12-30
 

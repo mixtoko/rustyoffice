@@ -99,11 +99,11 @@ fn told(e: &pdf_import::Error) -> String {
 }
 
 fn read(path: &Path, key: &Key) -> Result<Form, String> {
-    let m = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    let m = std::fs::metadata(path).map_err(ooxml::why_not_read)?;
     if m.len() > pdf_import::MAX_FILE as u64 {
         return Err(told(&pdf_import::Error::TooLarge));
     }
-    let b = std::fs::read(path).map_err(|e| e.to_string())?;
+    let b = std::fs::read(path).map_err(ooxml::why_not_read)?;
     forms::read(&b, word(key)).map_err(|e| told(&e))
 }
 
@@ -148,7 +148,7 @@ fn copy(path: &Path, key: &Key, was: Stamp, changes: &[(u32, Value)], to: &Path)
 }
 
 fn fill(path: &Path, key: &Key, changes: &[(u32, Value)]) -> Result<Vec<u8>, String> {
-    let b = std::fs::read(path).map_err(|e| e.to_string())?;
+    let b = std::fs::read(path).map_err(ooxml::why_not_read)?;
     let fonts = std::cell::RefCell::new(render::Fonts::default());
     let shapes = |s: &str, look: pdf_import::field_look::Face| {
         let family = if look.fixed { "Liberation Mono" } else if look.serif { "Liberation Serif" } else { "Liberation Sans" };

@@ -212,6 +212,8 @@ Lists(Chapters)	numérotation des chapitres
 ObjectsPane(Toggle)	volet sélection; navigateur; masquer un objet
 MailMerge(Find)	trouver un destinataire; rechercher un enregistrement
 MailMerge(Shade)	champs en surbrillance; trame de fond des champs
+Ribbon(Part(Address))	insérer un bloc d'adresse
+Ribbon(Part(Greeting))	salutation; formule d'appel
 Shared(Object(Picture))	collage spécial; coller en bitmap
 =impress
 Impress(Tone(Grey))	affichage en nuances de gris; niveaux de gris

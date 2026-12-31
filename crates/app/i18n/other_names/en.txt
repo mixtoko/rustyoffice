@@ -282,6 +282,8 @@ Spell(Check)	editor
 ObjectsPane(Toggle)	selection pane; navigator; hide object; navigation pane; select objects
 MailMerge(Find)	find entry; search recipients; find record
 MailMerge(Shade)	highlight merge fields; field shadings
+Ribbon(Part(Address))	insert address block
+Ribbon(Part(Greeting))	salutation; insert greeting line; dear
 Shared(Object(Picture))	paste special; paste as bitmap; copy as picture
 ~Ir al principio del documento	beginning of document; first page
 ~Ir al final del documento	last page

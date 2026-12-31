@@ -6,8 +6,8 @@ pub(in crate::ui) fn is_svg(path: &Path) -> bool {
     path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"))
 }
 pub(in crate::ui) fn read(path: &Path) -> Result<Vec<u8>, String> {
-    let m = std::fs::metadata(path).map_err(|e| e.to_string())?;
-    if m.len() > 20 << 20 { Err("el SVG es demasiado grande".into()) } else { std::fs::read(path).map_err(|e| e.to_string()) }
+    let m = std::fs::metadata(path).map_err(ooxml::why_not_read)?;
+    if m.len() > 20 << 20 { Err("el SVG es demasiado grande".into()) } else { std::fs::read(path).map_err(ooxml::why_not_read) }
 }
 
 impl App {

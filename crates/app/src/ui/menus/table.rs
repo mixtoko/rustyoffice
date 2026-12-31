@@ -12,6 +12,7 @@ use crate::ui::data::DataAction as Da;
 use crate::ui::data_tools::{Group, Tool as Dt};
 use crate::ui::objects::Ask;
 use crate::ui::paste_look::Look;
+use crate::ui::ribbon::parts::{part, Part};
 use crate::ui::pencil::{order as pencil, PencilCmd, Tool as InHand};
 use ::spreadsheet::objects_many::Order;
 use crate::ui::dialog::{Act, Open};
@@ -693,6 +694,10 @@ const BARS: Row = Always("Personalizar las barras…", "", super::super::my_bars
 const KEYS: Row = Always("Cambiar los atajos de teclado…", "", Action::Keys(Do::Change));
 const PREFERENCES: Row = Always("Preferencias…", "", Action::Common(Common::Preferences));
 
+/// Without the data of the list yet, they open the pane that asks for them.
+const MERGE_FIELDS: Row = Sub("Campos de combinación", &[
+    Always("Insertar campo combinado", "", part(Part::Fields)), Always("Bloque de direcciones", "", part(Part::Address)), Always("Línea de saludo", "", part(Part::Greeting)),
+], &[]);
 const TOOLS_WRITER: &[Row] = &[
     SPELLING, WHILE_TYPING, SYNONYMS,
     Sub("Idioma", &[DOCUMENT_LANGUAGE, TEXT_LANGUAGE, DICTIONARIES, OWN_WORDS, Line, Do("Separación silábica automática", wl(Am::Hyphenation)), Do("Opciones de separación silábica…", wl(Am::HyphenOptions))], &[Menu(spell(Oo::Tools))]),
@@ -700,7 +705,7 @@ const TOOLS_WRITER: &[Row] = &[
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Always("Texto automático…", "Ctrl+F3", wl(Am::AutoText)), Line,
     Always("Numerar los títulos…", "", Action::Lists(Li::Chapters)), Do("Numeración de líneas…", wl(Am::LineNumbering)), Always("Numeración de las notas…", "", wl(Am::NotesDialog)), Always("Convertir las notas al pie en notas al final", "", wm(Wm::AllNotes(true))), Always("Convertir las notas al final en notas al pie", "", wm(Wm::AllNotes(false))), Always("Actualizar índices y referencias", "F9", wl(Am::UpdateAll)), Do("Ordenar párrafos…", wt(Wt::SortText)),
     Sub("Arreglar las líneas", &[Always("Unir las líneas cortadas", "", wm(Wm::Lines(Tidy::Cut))), Always("Unir en un solo párrafo", "", wm(Wm::Lines(Tidy::One))), Always("Quitar las líneas en blanco", "", wm(Wm::Lines(Tidy::Blank)))], &[]), Line,
-    Do("Combinar correspondencia…", Action::MailMerge(mail_merge::Oc::Open)), Always("Buscar destinatario…", "", Action::MailMerge(mail_merge::Oc::Find)), Always("Resaltar los campos de combinación", "", Action::MailMerge(mail_merge::Oc::Shade)), Always("Proteger el documento…", "", wl(Am::Protect)), Always("Ir a la siguiente zona editable", "", wl(Am::NextZone)), Always("Censurar…", "", wl(Am::Redact(RedactOp::Menu))), Rest, Line,
+    Do("Combinar correspondencia…", Action::MailMerge(mail_merge::Oc::Open)), MERGE_FIELDS, Always("Buscar destinatario…", "", Action::MailMerge(mail_merge::Oc::Find)), Always("Resaltar los campos de combinación", "", Action::MailMerge(mail_merge::Oc::Shade)), Always("Proteger el documento…", "", wl(Am::Protect)), Always("Ir a la siguiente zona editable", "", wl(Am::NextZone)), Always("Censurar…", "", wl(Am::Redact(RedactOp::Menu))), Rest, Line,
     BARS, KEYS, PREFERENCES,
 ];
 const TOOLS_CALC: &[Row] = &[

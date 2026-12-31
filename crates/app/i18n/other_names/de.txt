@@ -212,6 +212,8 @@ Lists(Chapters)	kapitelnummerierung
 ObjectsPane(Toggle)	auswahlbereich; navigator; objekt ausblenden
 MailMerge(Find)	empfänger suchen; datensatz suchen; eintrag suchen
 MailMerge(Shade)	feldschattierungen; seriendruckfelder hervorheben
+Ribbon(Part(Address))	adressblock einfügen; briefkopfadresse
+Ribbon(Part(Greeting))	anrede; briefanrede
 Shared(Object(Picture))	inhalte einfügen; als bitmap einfügen
 =impress
 Impress(Tone(Grey))	Graustufenansicht; Graustufen

@@ -331,7 +331,7 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
             let e = match (ready, file) {
                 (Some(e), _) => e,
                 (None, r) if !edited.is_empty() => super::outline::from_edited(&edited, r.as_deref(), font.ready().unwrap_or(&[])),
-                (None, Some(r)) => std::fs::read(r).map_err(|e| e.to_string()).and_then(super::outline::from_file).unwrap_or_default(),
+                (None, Some(r)) => std::fs::read(r).map_err(ooxml::why_not_read).and_then(super::outline::from_file).unwrap_or_default(),
                 _ => Outline::default(),
             };
             let set = |p: usize, y: f32| if direct { source.get(&p).map(|q| (*q, y)) } else { source.get(&p).map(|q| (*q, 0.)) };
