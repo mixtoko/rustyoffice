@@ -39,15 +39,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: an ODT, FODT or RTF with form fields exported to PDF just after opening it makes a form that can be filled in, as a DOCX did. The option was not there, and the fields went as plain text.
 - RustyWriter: Chapters of the Master Document tells the text of the master as it is read. The words of its paragraphs and of its index were run together and out of order.
 - User guide: numbering the pages, a letterhead only on the first page, the logo on every slide and the notes for the speaker now say the steps that do it. Followed as they were, the number went into the text, the letterhead to every page but the first, the logo to a single layout, and the notes were hidden. The list of figures and splitting names say where to put the cursor and to leave empty columns first.
-- The page about AI agents says which texts that look like a formula can be written in a CSV, and how changes are signed when there is no name of an author.
-- RustyImpress: in an ODP, an equation alone in a list comes back to its place and with its bullet or its number. Saving says that other programs do not show the bullet.
-- RustyImpress: in an ODP, the colours of a gradient that are of the theme are still of the theme when it is opened again, or saved as PPTX.
-- RustyImpress: saving an ODP as PPTX says that the thumbnails of other pages that are in a slide are lost, and the footer of the slides whose master has no place for it.
-- RustyCalc: undoing what made a row taller leaves its height out of the file if it was not there.
-- RustyCalc: when all the rows from one on are hidden at once, one that gets something in it, like the results of an array, is still hidden when the workbook is opened again.
-- RustyWriter: a phonetic guide over a citation, a merge field or another field is kept in ODT. It was lost without a word; one over only a part of the field, which ODT cannot have, is lost still, and it is said when saving. Saving as RTF says that it does not keep those over more than text.
-- RustyWriter: in an ODT, a section that begins in the middle of a page keeps its own headers and footers, and its different first page. When it was opened again it had those of the section before. Saving says that other programs show those.
-- RustyWriter: in an ODT, a watermark in a page with no margin above or below stays where it was. It moved some points when the document was opened again.
 
 ## [0.14.6-beta] - 2026-12-30
 
