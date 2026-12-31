@@ -329,9 +329,13 @@ fn leaves_and_accepts(starts: &[Start]) {
                     }
                     w.settle();
                     // What another thread works out may not be there yet: again when it comes.
+                    let began = std::time::Instant::now();
                     while w.app.dialog.as_ref().is_some_and(|d| d.note.as_deref() == Some("Aún se está calculando")) {
-                        let e = w.rx.recv_timeout(std::time::Duration::from_secs(60)).expect("still working it out");
-                        w.app.handle_event(e);
+                        assert!(began.elapsed().as_secs() < 120, "still working it out");
+                        // It may have come while the window was painted: then there is nothing else to wait for.
+                        if let Ok(e) = w.rx.recv_timeout(std::time::Duration::from_millis(100)) {
+                            w.app.handle_event(e);
+                        }
                         w.app.make(Action::Dialog(Act::Accept));
                         w.settle();
                     }
