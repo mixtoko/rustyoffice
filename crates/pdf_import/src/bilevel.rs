@@ -42,6 +42,8 @@ struct Plan {
     tables: usize,
     symbols: u64,
     states: usize,
+    /// It has been cut short before anything that draws.
+    lost: bool,
     /// Symbols each dictionary gives.
     gives: HashMap<u32, u64>,
 }
@@ -118,6 +120,8 @@ impl Plan {
             }
             v.push(s);
         }
+        // (After the last one there may be a few bytes that are nothing. No segment has less than 11.)
+        self.lost = b.len() - at.min(b.len()) >= 11 && !v.iter().any(|s| matches!(s.kind, 1..=47));
         // They are decoded in the order of their numbers, not in that of the file.
         v.light_sort_by_key(|s| s.number);
         v.iter().all(|s| self.takes_segment(s))
@@ -155,6 +159,33 @@ impl Plan {
     }
 }
 
+/// The page of a JBIG2 picture with only its regions coded as fax, and the rows and pixels they have. Their
+/// decoder checks once in each row and not every so many pixels, so what they take is measured
+/// apart. `None` without any, or if they go over `most` pixels.
+fn as_fax(b: &[u8], most: u64) -> Option<(Vec<u8>, usize, u64)> {
+    let (mut v, mut at, mut rows, mut pixels) = (vec![], 0, 0, 0u64);
+    while at < b.len() {
+        let from = at;
+        let Some(s) = Segment::read(b, &mut at) else { break };
+        match s.kind {
+            38 | 39 if s.data.get(17).is_some_and(|x| x & 1 != 0) => {
+                let (w, h) = (number(&s.data[..4]) as u64, number(&s.data[4..8]) as u64);
+                // A row costs something however narrow.
+                pixels = pixels.saturating_add((w + 64) * h);
+                if pixels > most {
+                    return None;
+                }
+                rows += h as usize + 1;
+            }
+            // Of the page, and what draws nothing.
+            48..=51 | 62 => {}
+            _ => continue,
+        }
+        v.extend(&b[from..at]);
+    }
+    (rows > 0).then_some((v, rows, pixels))
+}
+
 /// Whether it is still worth going on: somebody cancelled, or it has worked too much.
 #[derive(Clone)]
 struct Meter {
@@ -176,6 +207,32 @@ fn parms(f: &File, s: &Stream) -> Option<Dict> {
         Obj::Array(a) => f.resolve(a.last()?).as_dict().cloned(),
         p => p.as_dict().cloned(),
     }
+}
+
+/// A JBIG2 page and its shared data, to `h` rows of `w` bits.
+fn jbig2_page(data: &[u8], shared: Option<&[u8]>, set: &hayro_jbig2::DecodeSettings, w: usize, h: usize) -> Option<Vec<u8>> {
+    let globals = match shared {
+        Some(g) => Some(hayro_jbig2::Globals::new(g, set).ok()?),
+        None => None,
+    };
+    let page = hayro_jbig2::Page::new_embedded(data, globals.as_ref(), set).ok()?;
+    let (pw, ph) = (page.width() as usize, page.height() as usize);
+    if pw.saturating_mul(ph) > w.saturating_mul(h).saturating_mul(2).max(8 << 20) {
+        return None;
+    }
+    let b = page.decode().ok()?;
+    let row = w.div_ceil(8);
+    let mut v = vec![0xFF; row * h];
+    for (out, line) in v.chunks_exact_mut(row).zip(b.rows()) {
+        for (o, x) in out.iter_mut().zip(line.iter().flat_map(|x| x.to_be_bytes())) {
+            *o = !x;
+        }
+        // Past its width there may be anything.
+        for x in pw..(pw.div_ceil(32) * 32).min(w) {
+            out[x / 8] |= 0x80 >> (x % 8);
+        }
+    }
+    Some(v)
 }
 
 /// Decodes `data` to `h` rows of `w` bits. The caller has counted the pixels.
@@ -222,43 +279,36 @@ pub fn decode(f: &File, s: &Stream, data: &[u8], codec: Codec, w: usize, h: usiz
         }
         Codec::Jbig2 => {
             let most = (w * h / CHECK).saturating_mul(MAX_TIMES) + FREE_CHECKS;
-            let m = meter(most);
-            let used = m.checks.clone();
-            let set = hayro_jbig2::DecodeSettings { strict: false, memory_limit: Some(MAX_MEMORY), cancel: Some(hayro_jbig2::CancelHandle::new(move || m.stop())) };
             let shared = match get(b"JBIG2Globals") {
                 Some(g) => Some(f.decode_image(g.as_stream()?, MAX_GLOBALS)?.0),
                 None => None,
             };
             let mut plan = Plan::default();
-            if !shared.iter().all(|g| plan.takes(g)) || !plan.takes(data) {
+            if !shared.iter().all(|g| plan.takes(g)) || !plan.takes(data) || plan.lost {
                 return None;
             }
-            let r = (|| {
-                let globals = match &shared {
-                    Some(g) => Some(hayro_jbig2::Globals::new(g, &set).ok()?),
-                    None => None,
-                };
-                let page = hayro_jbig2::Page::new_embedded(data, globals.as_ref(), &set).ok()?;
-                let (pw, ph) = (page.width() as usize, page.height() as usize);
-                if pw.saturating_mul(ph) > w.saturating_mul(h).saturating_mul(2).max(8 << 20) {
+            let run = |data: &[u8], shared: Option<&[u8]>, most: usize| {
+                let m = meter(most);
+                let used = m.checks.clone();
+                let set = hayro_jbig2::DecodeSettings { strict: false, memory_limit: Some(MAX_MEMORY), cancel: Some(hayro_jbig2::CancelHandle::new(move || m.stop())) };
+                let r = jbig2_page(data, shared, &set, w, h);
+                (r, used.load(Ordering::Relaxed).min(most))
+            };
+            let mut rows = 0;
+            if let Some((fax, n, pixels)) = as_fax(data, (w * h).saturating_mul(MAX_TIMES).max(8 << 20) as u64) {
+                if !f.spend_samples((pixels as usize).saturating_sub(w * h)) {
                     return None;
                 }
-                let b = page.decode().ok()?;
-                let row = w.div_ceil(8);
-                let mut v = vec![0xFF; row * h];
-                for (out, line) in v.chunks_exact_mut(row).zip(b.rows()) {
-                    for (o, x) in out.iter_mut().zip(line.iter().flat_map(|x| x.to_be_bytes())) {
-                        *o = !x;
-                    }
-                    // Past its width there may be anything.
-                    for x in pw..(pw.div_ceil(32) * 32).min(w) {
-                        out[x / 8] |= 0x80 >> (x % 8);
-                    }
+                let r = run(&fax, None, most + n);
+                // Most often there is nothing else.
+                if fax.len() == data.len() && shared.is_none() {
+                    return r.0;
                 }
-                Some(v)
-            })();
+                rows = r.1;
+            }
+            let (r, used) = run(data, shared.as_deref(), most + rows);
             // What it worked beyond its pixels, already counted, goes against the document.
-            let more = used.load(Ordering::Relaxed).min(most).saturating_mul(CHECK).saturating_sub(w * h);
+            let more = used.saturating_sub(rows).saturating_mul(CHECK).saturating_sub(w * h);
             f.spend_samples(more.saturating_mul(WEIGHT)).then_some(r).flatten()
         }
         _ => None,
@@ -355,6 +405,37 @@ mod tests {
         for n in 0..b.len() {
             let _ = read("/Filter/JBIG2Decode", &b[..n], 8, 2);
         }
+    }
+
+    /// A page of `h` rows with a region in fax, all white but for one black pixel in each row.
+    fn scan(w: u32, h: u32) -> Vec<u8> {
+        let be = |v: u32| v.to_be_bytes();
+        let size = [be(w), be(h), be(0), be(0)].concat();
+        // The first row: horizontal, white 0 (00110101), black 1 (010), V0. The others, V0 three times.
+        let mut bits: Vec<bool> = "001001101010101".chars().map(|c| c == '1').collect();
+        bits.extend(vec![true; 3 * (h as usize - 1)]);
+        let fax: Vec<u8> = bits.chunks(8).map(|c| c.iter().enumerate().fold(0, |a, (i, b)| a | (*b as u8) << (7 - i))).collect();
+        [segment(0, 48, &[], &[&size[..], &[0; 3]].concat()), segment(1, 38, &[], &[&size[..], &[0, 1], &fax].concat())].concat()
+    }
+
+    /// The decoder of fax checks in each row, which is not the work of so many pixels.
+    #[test]
+    fn a_whole_page_in_fax() {
+        let (w, h) = (2480, 3508);
+        let row = [&[0x7F][..], &[0xFF; 309]].concat();
+        let b = scan(w, h);
+        assert!(read("/Filter/JBIG2Decode", &b, w as usize, h as usize).unwrap() == row.repeat(h as usize));
+        // With a region of another kind on its corner, which goes the other way.
+        let other = [&64u32.to_be_bytes()[..], &64u32.to_be_bytes(), &[0; 8], &[0, 0, 3, 255, 253, 255, 2, 254, 254, 254, 0x55, 0xAA, 0xFF, 0xAC]].concat();
+        let v = read("/Filter/JBIG2Decode", &[b.clone(), segment(2, 38, &[], &other)].concat(), w as usize, h as usize).unwrap();
+        // Cut before the region it is not a white page.
+        assert_eq!(read("/Filter/JBIG2Decode", &b[..60], w as usize, h as usize), None);
+        assert!(read("/Filter/JBIG2Decode", &[&b[..30], b"\r\n"].concat(), w as usize, h as usize).is_some());
+        assert!(v[..310 * 64] != row.repeat(64) && v[310 * 64..] == row.repeat(h as usize - 64));
+        // The same region over and over is too much, and so are rows without end.
+        let fax = |k: usize| as_fax(&[&b[..], &b[30..].repeat(k)].concat(), 4 * w as u64 * h as u64).is_some();
+        assert!(fax(2) && !fax(4));
+        assert!(as_fax(&scan(1, 1 << 20), 8 << 20).is_none());
     }
 
     /// A segment with its number, kind and data, naming others.
